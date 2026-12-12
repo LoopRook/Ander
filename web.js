@@ -132,7 +132,10 @@ W17.A1={h:826,css:`
 .ring{position:absolute;left:0;top:0;pointer-events:none;transform:rotate(-90deg);transition:transform .5s cubic-bezier(.2,1,.3,1),width .5s,height .5s,opacity .3s;opacity:0;overflow:visible}.ring path{fill:none;stroke:var(--wr,#fff);stroke-width:.03;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100}
 .sample .ring,.next .ring{opacity:1}
 .sub{top:156px}
-`,html:`<div class=hd><button id=bk class=pl hidden>${BACK17}Back</button><button id=mu class=rb>${SPK17}<i id=ml class=vh></i></button></div><div class=nm1 id=nm aria-hidden=true></div><p class=sub id=sub></p><div id=stg><svg class=ring id=rg viewBox="0 0 1 1" preserveAspectRatio=none aria-hidden=true><path class=rg pathLength=100 id=rgp /></svg></div>`+FOOT_A17(612,722),
+.nd .nm{display:none}
+#chips{position:absolute;left:0;top:196px;width:392px;height:404px;pointer-events:none;z-index:6}
+.chip{position:absolute;left:0;top:0;transform:translateX(-50%);height:30px;padding:0 12px;border-radius:15px;background:var(--panel);color:var(--pt);font-family:inherit;font-size:14px;font-weight:700;line-height:30px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 16px -6px var(--sh);pointer-events:auto;transition:left .5s cubic-bezier(.2,1,.3,1),top .5s cubic-bezier(.2,1,.3,1),opacity .3s}
+`,html:`<div class=hd><button id=bk class=pl hidden>${BACK17}Back</button><button id=mu class=rb>${SPK17}<i id=ml class=vh></i></button></div><div class=nm1 id=nm aria-hidden=true></div><p class=sub id=sub></p><div id=stg><svg class=ring id=rg viewBox="0 0 1 1" preserveAspectRatio=none aria-hidden=true><path class=rg pathLength=100 id=rgp /></svg></div><div id=chips></div>`+FOOT_A17(612,722),
 draw(s,H){const stg=H.$('#stg'),{c,ns,full}=s,nm=H.N[c];
  const SL=[[64,62,108],[330,62,116],[340,262,96],[62,300,104],[250,346,112]],MID=[196,205,full?300:236];
  const place=(e,x,y,d,z)=>{e.style.width=e.style.height=d+'px';e.style.transform=`translate(${x-d/2}px,${y-d/2}px)`;e.style.zIndex=z};
@@ -141,6 +144,9 @@ draw(s,H){const stg=H.$('#stg'),{c,ns,full}=s,nm=H.N[c];
  for(const id in nodes){const e=nodes[id],mid=id===c;e.style.opacity=1;if(mid)place(e,...MID,3);else{const i=ns.indexOf(id),p=SL[i];place(e,p[0],p[1],p[2],2);e.style.setProperty('--i',i);e.dataset.cx=p[0]}
   e.classList.toggle('mid',mid);e.classList.toggle('cand',!mid);e.classList.toggle('heard',H.heard().has(id));
   const f=H.fact(id);e.setAttribute('aria-label',mid?((s.mode==='sample'||full?'Stop sample of ':'Hear again: ')+nm):`Hear ${H.N[id]}. ${f.line}. Similar to ${nm}.`);const cs=chipShift17(H.N[id].length,e.dataset.cx||0);e.style.setProperty('--cs',cs+'px')}
+ const ch=H.$('#chips');for(const e of [...ch.children])if(full||!ns.includes(e.dataset.c)){e.style.opacity=0;e.style.pointerEvents='none';e.dataset.c='';setTimeout(()=>e.remove(),320)}
+ if(!full)ns.forEach((id,i)=>{const p=SL[i];let e=ch.querySelector(`[data-c="${id}"]`);if(!e){e=document.createElement('button');e.className='chip';e.dataset.c=id;e.dataset.n=id;e.tabIndex=-1;e.setAttribute('aria-hidden','true');e.textContent=H.N[id];e.style.transition='opacity .3s';e.style.left=(p[0]+chipShift17(H.N[id].length,p[0]))+'px';e.style.top=(p[1]+p[2]/2-24)+'px';e.style.opacity=0;ch.append(e);e.offsetWidth;e.style.transition=''}
+  e.style.opacity=1;e.style.left=(p[0]+chipShift17(H.N[id].length,p[0]))+'px';e.style.top=(p[1]+p[2]/2-24)+'px'});
  const r=H.$('#rg');r.style.width=r.style.height=(MID[2]+14)+'px';r.style.transform=`translate(${MID[0]-MID[2]/2-7}px,${MID[1]-MID[2]/2-7}px) rotate(-90deg)`;H.$('#rgp').setAttribute('d',SHPD17[shp17(c)]);
  const e=H.$('#nm');e.textContent=nm;e.style.fontSize=Math.min(78,Math.floor(348/(nm.length*.6)))+'px'}};
 
