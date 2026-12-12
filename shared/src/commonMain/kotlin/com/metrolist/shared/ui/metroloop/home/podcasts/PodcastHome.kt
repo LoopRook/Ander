@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.metroloop.home.podcasts
 
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
 import kotlinx.atomicfu.locks.synchronized
@@ -42,6 +43,9 @@ private const val SHOWS_PER_CHECK = 25
 /** A failed show, or an empty page, is asked again after half an hour, not on every refresh. */
 private const val RETRY_MS = 30L * 60_000L
 
+/** The Podcasts page's own cool-off key; no show id can collide with it. */
+private const val SUGGESTIONS_KEY = "FEmusic_non_music_audio"
+
 class PodcastHome(
     private val source: PodcastHomeSource,
     private val clock: Clock,
@@ -66,6 +70,9 @@ class PodcastHome(
     @Volatile
     private var newest: List<Episode> = emptyList()
 
+    @Volatile
+    private var suggested: PodcastSuggestions = PodcastSuggestions()
+
     /** Saved data shows at once, then each saved show's first page is checked once a day. */
     suspend fun refresh() {
         if (paused()) {
@@ -78,7 +85,7 @@ class PodcastHome(
     }
 
     /** The episode a time panel would offer, or null when nothing fits. */
-    fun fits(choice: TimeChoice): Episode? = fitsIn(choice, facts, newest)
+    fun fits(choice: TimeChoice): Episode? = fitsIn(choice, facts, newest, suggested.episodes)
 
     private suspend fun doRefresh() {
         val now = clock.now().toEpochMilliseconds()
@@ -103,6 +110,15 @@ class PodcastHome(
                     onFailure = { recordFailure(showId, now) },
                 )
             }
+            if (loaded.shows.size < SUGGESTED_BELOW_SHOWS && store.suggestionsDay != today && !cooling(SUGGESTIONS_KEY, now)) {
+                answering { source.podcastsPage() }.fold(
+                    onSuccess = { page ->
+                        clearFailure(SUGGESTIONS_KEY)
+                        store = store.withSuggestions(page, today)
+                    },
+                    onFailure = { recordFailure(SUGGESTIONS_KEY, now) },
+                )
+            }
         }
         // A failed or empty page is not marked checked, so the next day's check still sees a first check.
         val settled = store
@@ -113,9 +129,14 @@ class PodcastHome(
             return
         }
 
+        val blocked = BlockedContent.snapshot()
+        val suggestion = suggestions(loaded, store)
+        val suggestedShows = suggestion.shows.filterNot { blocked.isShowBlocked(it) }
+        val suggestedEpisodes = suggestion.episodes.filterNot { blocked.isEpisodeBlocked(it) }
         val groups = newEpisodes(store, today).forShows(loaded.shows)
         facts = loaded
         newest = groups.flatMap { it.episodes }
+        suggested = PodcastSuggestions(suggestedShows, suggestedEpisodes)
         _state.value =
             PodcastHomeState(
                 carryOn = carryOn(loaded),
@@ -123,6 +144,8 @@ class PodcastHome(
                 shows = yourShows(loaded, store),
                 saved = loaded.saved,
                 loading = false,
+                suggested = suggestedShows,
+                suggestedEpisodes = suggestedEpisodes,
             )
     }
 
@@ -195,6 +218,7 @@ class PodcastHome(
     private fun clear() {
         facts = PodcastFacts(emptyList(), emptyList(), emptyList())
         newest = emptyList()
+        suggested = PodcastSuggestions()
         _state.value = PodcastHomeState()
     }
 

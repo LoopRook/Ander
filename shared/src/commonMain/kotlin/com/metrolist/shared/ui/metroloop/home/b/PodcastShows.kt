@@ -34,6 +34,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_podcast_newest_day
 import com.metrolist.shared.generated.resources.metroloop_podcast_newest_today
 import com.metrolist.shared.generated.resources.metroloop_podcast_newest_yesterday
+import com.metrolist.shared.generated.resources.metroloop_podcast_popular_heading
 import com.metrolist.shared.generated.resources.metroloop_podcast_shows_heading
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
@@ -69,8 +70,7 @@ fun PodcastShows(
             val row = index / PODCAST_SHOW_COLUMNS
             ShowCard(
                 show = show,
-                newest = newest,
-                today = today,
+                subtitle = showNewestText(newest, today),
                 look = look,
                 metrics = metrics,
                 onOpen = { actions.openShow(show.id) },
@@ -84,24 +84,60 @@ fun PodcastShows(
     }
 }
 
+/** "Popular on YouTube Music": the same cards as Your shows, from the Podcasts page and with no newest day. */
+@Composable
+fun PodcastSuggested(
+    shows: List<PodcastItem>,
+    look: HomeLook,
+    metrics: HomeBMetrics,
+    maxGridRows: Int,
+    actions: HomeBPodcastActions,
+) {
+    val visible = shows.take(maxGridRows * PODCAST_SHOW_COLUMNS)
+    if (visible.isEmpty()) return
+    Box(Modifier.fillMaxSize()) {
+        PodcastHeading(stringResource(Res.string.metroloop_podcast_popular_heading), look, metrics, PODCAST_LIST_HEADING_TOP)
+        visible.forEachIndexed { index, show ->
+            val column = index % PODCAST_SHOW_COLUMNS
+            val row = index / PODCAST_SHOW_COLUMNS
+            ShowCard(
+                show = show,
+                subtitle = null,
+                look = look,
+                metrics = metrics,
+                onOpen = { actions.openShow(show.id) },
+                modifier =
+                    Modifier.offset(
+                        x = metrics.dp(SIDE + column * (CARD_WIDTH + PODCAST_SHOW_GAP)),
+                        y = metrics.dp(PODCAST_LIST_ROWS_TOP + row * (PODCAST_SHOW_CARD_HEIGHT + PODCAST_SHOW_GAP)),
+                    ),
+            )
+        }
+    }
+}
+
+/** When the show's newest episode came, as the card's second line; null when the day is unknown or older than a week. */
+@Composable
+private fun showNewestText(
+    newest: LocalDate?,
+    today: LocalDate,
+): String? =
+    when (val word = dayWord(newest, today)) {
+        null -> null
+        DayWord.Today -> stringResource(Res.string.metroloop_podcast_newest_today)
+        DayWord.Yesterday -> stringResource(Res.string.metroloop_podcast_newest_yesterday)
+        is DayWord.Weekday -> stringResource(Res.string.metroloop_podcast_newest_day, dayWordText(word).lowercase())
+    }
+
 @Composable
 private fun ShowCard(
     show: PodcastItem,
-    newest: LocalDate?,
-    today: LocalDate,
+    subtitle: String?,
     look: HomeLook,
     metrics: HomeBMetrics,
     onOpen: () -> Unit,
     modifier: Modifier,
 ) {
-    val word = dayWord(newest, today)
-    val subtitle =
-        when (word) {
-            null -> null
-            DayWord.Today -> stringResource(Res.string.metroloop_podcast_newest_today)
-            DayWord.Yesterday -> stringResource(Res.string.metroloop_podcast_newest_yesterday)
-            is DayWord.Weekday -> stringResource(Res.string.metroloop_podcast_newest_day, dayWordText(word).lowercase())
-        }
     Box(
         modifier
             .size(width = metrics.dp(CARD_WIDTH), height = metrics.dp(PODCAST_SHOW_CARD_HEIGHT))

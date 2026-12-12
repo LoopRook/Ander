@@ -80,6 +80,29 @@ class PodcastLayoutTest {
     }
 
     @Test
+    fun popularFollowsYourShowsOrTakesTheirPlace() {
+        val withShows = full().copy(suggested = listOf(show))
+        assertEquals(
+            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.SHOWS, PodcastPart.POPULAR),
+            podcastSections(withShows, HomeTopButtons.WITH_NAMES).map { it.part },
+        )
+
+        val noShows = full().copy(shows = emptyList(), suggested = listOf(show))
+        assertEquals(
+            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.POPULAR),
+            podcastSections(noShows, HomeTopButtons.WITH_NAMES).map { it.part },
+        )
+
+        // The same card grid as Your shows: two cards fill one row, three need two.
+        fun popularHeight(cards: Int) =
+            podcastSections(noShows.copy(suggested = List(cards) { show.copy(id = "p$it") }), HomeTopButtons.WITH_NAMES)
+                .single { it.part == PodcastPart.POPULAR }
+                .height
+        assertEquals(PODCAST_LIST_ROWS_TOP + PODCAST_SHOW_CARD_HEIGHT, popularHeight(2))
+        assertEquals(PODCAST_LIST_ROWS_TOP + 2 * PODCAST_SHOW_CARD_HEIGHT + PODCAST_SHOW_GAP, popularHeight(3))
+    }
+
+    @Test
     fun emptyPartsAreLeftOutAndTheRestClosesUp() {
         val noShows = podcastSections(full().copy(shows = emptyList()), HomeTopButtons.WITH_NAMES)
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW), noShows.map { it.part })

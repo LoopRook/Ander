@@ -188,6 +188,10 @@ fun HomeBPodcastPage(
                                 PodcastPart.SHOWS -> {
                                     PodcastShows(state.shows, today, look, metrics, rowsThatFit(section), actions)
                                 }
+
+                                PodcastPart.POPULAR -> {
+                                    PodcastSuggested(state.suggested, look, metrics, rowsThatFit(section), actions)
+                                }
                             }
                         }
                     }

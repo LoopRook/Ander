@@ -32,8 +32,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -206,6 +208,67 @@ class PodcastHomeTest {
             assertTrue(shown.shows.isEmpty())
         }
 
+    @Test
+    fun suggestionsAreFetchedOnceADay() =
+        runTest {
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+            source.suggestionPage =
+                PodcastsPage(shows = listOf(show("popular")), episodes = listOf(item("popular-1", "today").copy(podcastId = "popular")))
+
+            home.refresh()
+
+            assertEquals(1, source.calls.count { it == "suggestions" })
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("popular-1"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
+
+            home.refresh()
+            assertEquals(1, source.calls.count { it == "suggestions" })
+
+            now = now.plus(1.days)
+            home.refresh()
+            assertEquals(2, source.calls.count { it == "suggestions" })
+        }
+
+    @Test
+    fun suggestionsDroppedOnAccountChange() =
+        runTest {
+            val store =
+                EpisodeStore(
+                    suggestedShows = listOf(show("popular")),
+                    suggestedEpisodes = listOf(Episode(song("popular-1"), "popular", 600_000, 0, lastPlayed = null)),
+                    suggestionsDay = today(),
+                    account = "account-a",
+                )
+            settings.metroloopHomePodcastsJson = episodeStoreJson.encodeToString(store)
+            source.accountId = "account-b"
+            source.offline = true
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+
+            home.refresh()
+
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
+            val kept = episodeStoreJson.decodeFromString<EpisodeStore>(settings.metroloopHomePodcastsJson)
+            assertEquals("account-b", kept.account)
+            assertTrue(kept.suggestedShows.isEmpty())
+            assertTrue(kept.suggestedEpisodes.isEmpty())
+            assertNull(kept.suggestionsDay)
+        }
+
     private fun today(): LocalDate = now.toLocalDateTime(zone).date
 
     private fun song(id: String) =
@@ -242,6 +305,7 @@ class PodcastHomeTest {
 
     private class FakePodcastSource : PodcastHomeSource {
         var factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+        var suggestionPage = PodcastsPage()
         var offline = false
         var accountId = "account-a"
         val pages = HashMap<String, List<EpisodeItem>>()
@@ -255,6 +319,11 @@ class PodcastHomeTest {
         override suspend fun facts(now: Long): PodcastFacts {
             calls += "facts"
             return factsValue
+        }
+
+        override suspend fun podcastsPage(): PodcastsPage {
+            calls += "suggestions"
+            return suggestionPage
         }
 
         override suspend fun showPage(showId: String): List<EpisodeItem> {

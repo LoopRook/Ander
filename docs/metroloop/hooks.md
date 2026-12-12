@@ -236,6 +236,16 @@ The picks and service are in `shared/.../ui/metroloop/home/podcasts/`; only the 
 | `state/GlobalYouTube.kt` | `applyContentRegion` clears `metroloopHomePodcastsJson` in both resets (country and language) where the T47 picks are cleared. |
 | `viewmodels/HomeViewModel.kt` | The session-change branch and `invalidateCacheForLocaleChange` clear `metroloopHomePodcastsJson` beside the T47 picks. |
 
+### T66: podcast suggestions
+
+The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloop/home/podcasts/`, `home/b/`) plus one string; no upstream file changes.
+
+| File | Hook |
+|---|---|
+| `api/YouTubeBrowseOperations.kt` | Read only: `getHomePageData(browseId = "FEmusic_non_music_audio")` reads YouTube Music's Podcasts page (the `FEmusic_podcasts` alias answers with the same page), at most once a day and only while the owner saves fewer than three shows. Two shelves matter: shows (`MPSP` ids) and "Popular episodes". |
+| `settings/PlatformSettings.kt`, `settings/Settings.kt`, `auth/YouTubeSession.kt`, `state/GlobalYouTube.kt`, `viewmodels/HomeViewModel.kt` | Unchanged: the suggestions ride the T56 store (`metroloopHomePodcastsJson`), so the existing account and language resets drop them with the first-seen store. |
+| `composeResources/values/metroloop_strings.xml` | `metroloop_podcast_popular_heading` ("Popular on YouTube Music"). |
+
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/BottomSheet.kt` (MetroLoop morph, sheetOverlay, T40)
 
 | Lines | Purpose |

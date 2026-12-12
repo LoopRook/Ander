@@ -42,6 +42,10 @@ data class EpisodeStore(
     val checked: Map<String, LocalDate> = emptyMap(),
     // MetroLoop: T56 the store belongs to one account; another account throws it away.
     val account: String? = null,
+    // MetroLoop: T66 YouTube Music's Podcasts page, kept only while the owner saves fewer than three shows.
+    val suggestedShows: List<PodcastItem> = emptyList(),
+    val suggestedEpisodes: List<Episode> = emptyList(),
+    val suggestionsDay: LocalDate? = null,
 )
 
 /**
@@ -114,12 +118,13 @@ enum class TimeChoice { FIFTEEN, THIRTY, HOUR_PLUS }
 
 /**
  * The episode to offer: unfinished first (in Carry on's order), then the newest from New episodes, then Saved
- * episodes. An unknown or zero length never fits; 60+ means an hour or more.
+ * episodes, then the Podcasts page's suggestions. An unknown or zero length never fits; 60+ means an hour or more.
  */
 fun fitsIn(
     choice: TimeChoice,
     facts: PodcastFacts,
     newest: List<Episode>,
+    suggested: List<Episode> = emptyList(),
 ): Episode? {
     val used = HashSet<String>()
 
@@ -139,6 +144,7 @@ fun fitsIn(
     for (episode in carryOn(facts)) pick(episode)?.let { return it }
     for (episode in newest) pick(episode)?.let { return it }
     for (episode in facts.saved) pick(episode)?.let { return it }
+    for (episode in suggested) pick(episode)?.let { return it }
     return null
 }
 
@@ -204,12 +210,66 @@ fun yourShows(
         )
 }
 
+/** The Podcasts page stops being offered once the owner saves this many shows. */
+const val SUGGESTED_BELOW_SHOWS = 3
+
+/** At most this many shows and this many episodes are taken from the Podcasts page. */
+const val SUGGESTED_SHOWS_MAX = 6
+const val SUGGESTED_EPISODES_MAX = 10
+
+/** Shows and episodes from YouTube Music's Podcasts page; both are empty once the owner has podcasts of their own. */
+data class PodcastSuggestions(
+    val shows: List<PodcastItem> = emptyList(),
+    val episodes: List<Episode> = emptyList(),
+)
+
+/**
+ * Up to six shows and ten episodes from the Podcasts page while [facts] has fewer than three saved shows, and nothing
+ * from three on. A show the owner already saves is never suggested.
+ */
+fun suggestions(
+    facts: PodcastFacts,
+    store: EpisodeStore,
+): PodcastSuggestions {
+    if (facts.shows.size >= SUGGESTED_BELOW_SHOWS) return PodcastSuggestions()
+    val own = facts.shows.mapTo(HashSet()) { it.id }
+    return PodcastSuggestions(
+        shows = store.suggestedShows.filterNot { it.id in own }.take(SUGGESTED_SHOWS_MAX),
+        episodes = store.suggestedEpisodes.filter { it.hasShow }.take(SUGGESTED_EPISODES_MAX),
+    )
+}
+
+/**
+ * Keeps the Podcasts page for [today]. An empty page is not proof that YouTube has nothing, so it keeps the page it
+ * had and stays unchecked, exactly as a saved show's empty first page does.
+ */
+fun EpisodeStore.withSuggestions(
+    page: PodcastsPage,
+    today: LocalDate,
+): EpisodeStore {
+    if (page.shows.isEmpty() && page.episodes.isEmpty()) return this
+    return copy(
+        suggestedShows = page.shows.distinctBy { it.id },
+        suggestedEpisodes = page.episodes.mapNotNull { it.toSuggestion() }.distinctBy { it.song.id },
+        suggestionsDay = today,
+    )
+}
+
+/** An episode of the Podcasts page as the side uses it; one that names no show is not a podcast episode. */
+private fun EpisodeItem.toSuggestion(): Episode? {
+    val showId = podcastId?.takeIf { it.isNotBlank() } ?: return null
+    return toEpisode(showId)
+}
+
 data class PodcastHomeState(
     val carryOn: List<Episode> = emptyList(),
     val newEpisodes: List<DayGroup> = emptyList(),
     val shows: List<Pair<PodcastItem, LocalDate?>> = emptyList(),
     val saved: List<Episode> = emptyList(),
     val loading: Boolean = false,
+    // MetroLoop: T66 YouTube Music's Podcasts page, shown while the owner saves fewer than three shows.
+    val suggested: List<PodcastItem> = emptyList(),
+    val suggestedEpisodes: List<Episode> = emptyList(),
 )
 
 private fun EpisodeItem.toEpisode(showId: String): Episode {

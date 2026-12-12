@@ -16,9 +16,10 @@ import kotlinx.datetime.LocalDate
 
 /**
  * The parts of the podcast side, top to bottom. TITLE is the bare "Podcasts" title and stands in only when Carry on is
- * missing (Carry on draws the title itself, in its own 3D).
+ * missing (Carry on draws the title itself, in its own 3D). POPULAR is YouTube Music's Podcasts page, shown while the
+ * owner saves fewer than three shows.
  */
-enum class PodcastPart { TITLE, CARRY_ON, TIME, NEW, SHOWS }
+enum class PodcastPart { TITLE, CARRY_ON, TIME, NEW, SHOWS, POPULAR }
 
 /** One part's place on the page, in design units. */
 data class PodcastSection(
@@ -78,13 +79,14 @@ fun podcastPartHasData(
         PodcastPart.TIME -> state.carryOn.isNotEmpty() || state.saved.isNotEmpty() || newRowCount(state) > 0
         PodcastPart.NEW -> newRowCount(state) > 0
         PodcastPart.SHOWS -> state.shows.isNotEmpty()
+        PodcastPart.POPULAR -> state.suggested.isNotEmpty()
     }
 
 /** How far under a part's top its first content (its heading) starts. */
 private fun contentOffset(part: PodcastPart): Float =
     when (part) {
         PodcastPart.TIME -> PODCAST_TIME_HEADING_TOP
-        PodcastPart.NEW, PodcastPart.SHOWS -> PODCAST_LIST_HEADING_TOP
+        PodcastPart.NEW, PodcastPart.SHOWS, PodcastPart.POPULAR -> PODCAST_LIST_HEADING_TOP
         else -> 0f
     }
 
@@ -93,10 +95,11 @@ private fun layoutOf(
     time: Boolean,
     newRows: Int,
     shows: Int,
+    suggested: Int,
     top: HomeTopButtons,
 ): List<PodcastSection> {
     val iconsOnly = top == HomeTopButtons.ICONS_ONLY
-    val out = ArrayList<PodcastSection>(5)
+    val out = ArrayList<PodcastSection>(6)
     // The title is always at the top: Carry on draws it inside its 704, otherwise the bare title is its own part. The
     // next part's first content then sits the same 17.5 under it as the dial does. Icons only moves it all up 46.
     var y = if (iconsOnly) -PODCAST_ICONS_ONLY_SHIFT else 0f
@@ -122,6 +125,7 @@ private fun layoutOf(
     if (time) place(PodcastPart.TIME, TIME_HEIGHT)
     if (newRows > 0) place(PodcastPart.NEW, newHeight(newRows))
     if (shows > 0) place(PodcastPart.SHOWS, showsHeight(gridRows(shows)))
+    if (suggested > 0) place(PodcastPart.POPULAR, showsHeight(gridRows(suggested)))
     return out
 }
 
@@ -138,6 +142,7 @@ fun podcastSections(
         time = podcastPartHasData(PodcastPart.TIME, state),
         newRows = newRowCount(state),
         shows = state.shows.size,
+        suggested = state.suggested.size,
         top = top,
     )
 
@@ -159,6 +164,7 @@ fun stablePodcastSections(
             time = podcastPartHasData(PodcastPart.TIME, state),
             newRows = newRowCount(state),
             shows = state.shows.size,
+            suggested = state.suggested.size,
             top = top,
         )
     }
@@ -178,7 +184,7 @@ fun rowsThatFit(section: PodcastSection): Int =
             ((section.height - PODCAST_LIST_ROWS_TOP) / PODCAST_NEW_ROW_HEIGHT + 0.001f).toInt()
         }
 
-        PodcastPart.SHOWS -> {
+        PodcastPart.SHOWS, PodcastPart.POPULAR -> {
             ((section.height - PODCAST_LIST_ROWS_TOP + PODCAST_SHOW_GAP) / (PODCAST_SHOW_CARD_HEIGHT + PODCAST_SHOW_GAP) + 0.001f).toInt()
         }
 

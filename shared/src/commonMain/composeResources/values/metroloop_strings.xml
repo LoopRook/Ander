@@ -162,6 +162,8 @@
     <string name="metroloop_podcast_nothing_60">Nothing runs an hour or longer right now.</string>
     <string name="metroloop_podcast_new_heading">New episodes</string>
     <string name="metroloop_podcast_shows_heading">Your shows</string>
+    <!-- T66: YouTube Music's Podcasts page, shown while the owner saves fewer than three shows. -->
+    <string name="metroloop_podcast_popular_heading">Popular on YouTube Music</string>
     <string name="metroloop_podcast_today">Today</string>
     <string name="metroloop_podcast_yesterday">Yesterday</string>
     <string name="metroloop_podcast_monday">Monday</string>

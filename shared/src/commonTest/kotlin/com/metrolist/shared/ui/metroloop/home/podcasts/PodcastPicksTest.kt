@@ -204,6 +204,49 @@ class PodcastPicksTest {
         )
     }
 
+    @Test
+    fun suggestionsOnlyBelowThreeShows() {
+        val store =
+            EpisodeStore(
+                suggestedShows = (1..9).map { show("s$it", savedAt = null) },
+                suggestedEpisodes = (1..15).map { suggested("e$it") },
+            )
+
+        val noShows = suggestions(PodcastFacts(emptyList(), emptyList(), emptyList()), store)
+        assertEquals(6, noShows.shows.size)
+        assertEquals((1..10).map { "e$it" }, noShows.episodes.map { it.song.id })
+
+        val twoShows = suggestions(PodcastFacts(emptyList(), emptyList(), listOf(show("s1", null), show("mine", null))), store)
+        assertEquals(listOf("s2", "s3", "s4", "s5", "s6", "s7"), twoShows.shows.map { it.id })
+
+        val threeShows =
+            suggestions(
+                PodcastFacts(emptyList(), emptyList(), listOf(show("a", null), show("b", null), show("c", null))),
+                store,
+            )
+        assertTrue(threeShows.shows.isEmpty())
+        assertTrue(threeShows.episodes.isEmpty())
+    }
+
+    @Test
+    fun fitsInUsesSuggestedEpisodesLast() {
+        val own = withLeft("own", 10)
+        val suggestion = withLeft("s", 12)
+        val none = PodcastFacts(emptyList(), emptyList(), emptyList())
+
+        assertEquals(
+            "own",
+            fitsIn(TimeChoice.FIFTEEN, PodcastFacts(emptyList(), listOf(own), emptyList()), emptyList(), listOf(suggestion))?.song?.id,
+        )
+        assertEquals("s", fitsIn(TimeChoice.FIFTEEN, none, emptyList(), listOf(suggestion))?.song?.id)
+        assertNull(fitsIn(TimeChoice.HOUR_PLUS, none, emptyList(), listOf(suggestion)))
+
+        val withoutShow = Episode(song("v"), null, 600_000, 0, lastPlayed = null)
+        val withoutLength = Episode(song("u"), "Sample show", null, 0, lastPlayed = null)
+        assertNull(fitsIn(TimeChoice.THIRTY, none, emptyList(), listOf(withoutShow)))
+        assertNull(fitsIn(TimeChoice.THIRTY, none, emptyList(), listOf(withoutLength)))
+    }
+
     private fun fits(
         choice: TimeChoice,
         minutesLeft: Int,
@@ -213,6 +256,8 @@ class PodcastPicksTest {
         id: String,
         minutes: Int,
     ): Episode = Episode(song(id), "Sample show", minutes * 60_000L + 1_000L, 1_000L, lastPlayed = null)
+
+    private fun suggested(id: String): Episode = Episode(song(id), "Sample show", 600_000, 0, lastPlayed = null)
 
     private fun song(id: String) =
         SongItem(
