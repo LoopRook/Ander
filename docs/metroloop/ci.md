@@ -115,19 +115,19 @@ Base64 the keystore on Windows with PowerShell, without printing it:
 ```powershell
 $keystore = "$HOME\keys\metroloop-release.p12"
 [Convert]::ToBase64String([IO.File]::ReadAllBytes($keystore)) |
-  gh secret set METROLOOP_KEYSTORE_BASE64 --repo LoopRook/MetroLoop
+  gh secret set METROLOOP_KEYSTORE_BASE64 --repo LoopRook/Ander
 ```
 
 `gh secret set` reads the value from standard input. For the other three, run the command and
 paste the value at the hidden prompt:
 
 ```powershell
-gh secret set KEYSTORE_PASSWORD --repo LoopRook/MetroLoop
-gh secret set KEY_ALIAS --repo LoopRook/MetroLoop
-gh secret set KEY_PASSWORD --repo LoopRook/MetroLoop
+gh secret set KEYSTORE_PASSWORD --repo LoopRook/Ander
+gh secret set KEY_ALIAS --repo LoopRook/Ander
+gh secret set KEY_PASSWORD --repo LoopRook/Ander
 ```
 
-`gh secret list --repo LoopRook/MetroLoop` shows the names only. A PKCS#12 (`.p12`) keystore is
+`gh secret list --repo LoopRook/Ander` shows the names only. A PKCS#12 (`.p12`) keystore is
 what `keytool` produces on modern JDKs; a `.jks` file works too because the workflow only decodes
 the bytes. Back the file up somewhere outside the repository; losing it means installed builds
 can no longer be updated.
@@ -194,7 +194,7 @@ MetroLoop has its own semantic version and does not follow Metrolist's numbers.
 
 | Key | Value now | Used by |
 |---|---|---|
-| `appId` | `com.metroloop.music` | `applicationId` in `androidApp/build.gradle.kts` (debug adds `.debug`) |
+| `appId` | `com.ander.music` | `applicationId` in `androidApp/build.gradle.kts` (debug adds `.debug`) |
 | `displayName` | `MetroLoop` | launcher label (debug adds ` Debug`) |
 | `iconResource` | `mipmap/ic_launcher` | the manifest's application icon and the default launcher entries (`.MainActivityOriginal`, `.MainActivityDynamicBg`, `.MainActivityDefault`, `.MainActivityDynamic`), through the `appIcon` placeholder; the build fails if no such resource exists. The themed icons in the app's icon picker keep their own icons. |
 | `versionCodeFloor` | `157` | the build and the release workflow refuse a lower `versionCode` (see Versioning) |
@@ -229,7 +229,7 @@ the owner chose to leave the remaining "Metrolist" strings until a rebrand, so u
    updater's `PREFERRED_APK_NAMES` (`AppUpdateManager.kt`: `Metrolist.apk`, `Metrolist-Android-release.apk`, `nightly-Metrolist-Android-release.apk`),
    and the `Metrolist.apk` rename in `metroloop-release.yml`'s collect step, if the new name should still accept them or drop them.
    The updater's `User-Agent` and the downloaded file name (`Metrolist-<version>.apk`) in the same file say "Metrolist" too.
-   The release URLs name the repository (`LoopRook/MetroLoop`): update them if the repository is renamed (`RELEASES_URL`, `NIGHTLY_RELEASE_URL`, the
+   The release URLs name the repository (`LoopRook/Ander`): update them if the repository is renamed (`RELEASES_URL`, `NIGHTLY_RELEASE_URL`, the
    workflow, the `gh secret set` commands in this document and `docs/`).
 6. **Strings audit below**: rename the RENAME-ON-REBRAND rows in base `values/strings.xml`. Translations in the 60 `values-*` folders follow
    (find them by string name); they are not audited here.

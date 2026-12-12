@@ -1,7 +1,7 @@
 name: MetroLoop release
 
 # MetroLoop: a pushed vX.Y.Z tag builds a signed release APK and publishes it as a
-# GitHub release. The in-app updater reads LoopRook/MetroLoop releases and downloads
+# GitHub release. The in-app updater reads LoopRook/Ander releases and downloads
 # the asset named by releaseApkName in metroloop.properties (MetroLoop.apk).
 on:
   push:

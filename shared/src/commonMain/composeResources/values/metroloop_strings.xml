@@ -2,7 +2,7 @@
 <resources>
     <!-- MetroLoop strings: use via shared Res.string only; androidApp's R.string generator (androidApp/build.gradle.kts) does not read this file. -->
     <!-- The style name lives here; user-facing labels reference it so a future rename is a one-line edit. -->
-    <string name="metroloop_style_name">MetroLoop style</string>
+    <string name="metroloop_style_name">Ander style</string>
     <string name="metroloop_player_style">Player preset</string>
     <string name="metroloop_player_style_desc">Pick a preset to set the layout, background, motion and progress bar options below. Each option can still be changed on its own.</string>
     <string name="metroloop_group_layout">Layout</string>
@@ -55,12 +55,12 @@
     <string name="metroloop_lyrics_kinetic">Kinetic</string>
     <string name="metroloop_lyrics_timeline">Timeline</string>
     <string name="metroloop_lyrics_instrumental_break">Instrumental break</string>
-    <!-- T39: Home styles (debug builds only). Working names Bold and Depth are one entry each. -->
+    <!-- T39: Home styles (debug builds only). Names: Mural and Slate, one entry each. -->
     <string name="metroloop_group_home">Home page</string>
     <string name="metroloop_home_style">Home style</string>
     <string name="metroloop_home_style_desc">Outside the player, these colours replace the app theme. The player keeps the app theme.</string>
-    <string name="metroloop_home_style_a">Bold</string>
-    <string name="metroloop_home_style_b">Depth</string>
+    <string name="metroloop_home_style_a">Mural</string>
+    <string name="metroloop_home_style_b">Slate</string>
     <string name="metroloop_home_theme">Theme</string>
     <string name="metroloop_home_theme_light">Light</string>
     <string name="metroloop_home_theme_dark">Dark</string>
