@@ -346,7 +346,7 @@ tx('#sub',{idle:first?'Tap an artist to hear them.':'Tap someone to keep going.'
 tx('#gl',mode==='full'||mode==='next'?'Stop':'Full song');$$('.gp').forEach(p=>p.setAttribute('d',mode==='full'||mode==='next'?'M6 6h12v12H6z':'M6 4v16l14-8z'));
 sa($('#go'),'aria-label',mode==='full'||mode==='next'?'Stop the full song':'Play the whole song by '+N[c]);
 const lk=kept.includes(c);sa($('#kp'),'aria-pressed',lk);tx('#kl',lk?'Liked':'Like');sa($('#kp'),'aria-label',lk?'Unlike this song':'Like this song');
-sa($('#mu'),'aria-pressed',muted);tx('#ml',muted?'Sound off':'Sound on');sa($('#mu'),'aria-label','Sound for samples');
+
 const bk=$('#bk');if(bk){bk.hidden=first||full;sa(bk,'aria-label','Go back to '+(prev?N[prev]:''))}
 const l=path.slice(1);tx('#tp',l.length?`${l.length} new artist${l.length>1?'s':''} since Dune Telegraph`:'Your trail shows up here');
 const tr=$('#tr');if(tr){const idx=path.map((n,i)=>i).slice(-7);tr.innerHTML=idx.map(i=>`<button class="tk${kept.includes(path[i])?' k':''}${i===path.length-1?' now':''}" data-j=${i} aria-label="${i===path.length-1?'You are here: ':'Go back to '}${N[path[i]]}"><img alt="" src="${SRC(path[i])}"></button>`).join('')}
@@ -373,7 +373,7 @@ draw();new IntersectionObserver(x=>{if(x[0].isIntersecting)quiet();else clearTim
 return{root:R,on:()=>mode!=='idle',stop:()=>end(),mode:()=>mode,path:()=>path,hint:v=>{hint=v;quiet()}}}
 
 /* shared by the Slate options */
-const HDR_B17=`<div class=hd><button id=bk class=hb hidden>${BACK17}Back</button><button id=mu class="hb sq1">${SPK17}<i id=ml class=vh></i></button></div>`;
+const HDR_B17=`<div class=hd><button id=bk class=hb hidden>${BACK17}Back</button></div>`;
 const RING_B17='<svg class=ring aria-hidden=true><rect class=rg pathLength=100 /></svg>';
 const TRL_B17=top=>`<div class=trail style="top:${top}px"><p id=tp></p><div class=r id=tr></div></div>`;
 const putB17=(e,[x,y,w,h,z])=>{e.style.left=x+'px';e.style.top=y+'px';e.style.width=w+'px';e.style.height=h+'px';e.style.transform=`translateZ(${z}px)`};
