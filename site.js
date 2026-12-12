@@ -121,7 +121,7 @@
     if (!b) return;
     const g = b.parentElement, key = g.dataset.k, v = b.dataset.v;
     pressKey(key, v);
-    if (key === 'style') { if (v !== state.style) { state.style = v; keepPlace(() => { show(); mixAll(); }); } return; }
+    if (key === 'style') { if (v !== state.style) { state.style = v; keepPlace(() => { show(); mixAll(); drawWeb(); }); } return; }
     if (key === 'theme') { state.theme = v; paintTheme(); for (const k in frames) set(k, k === 'a' ? 'th' : 'lgt', THEME[k][v]); return; }
     if (key === 'mat') { state.mat[state.style] = v; set(state.style, 'mat', v); return; }
     if (key === 'shp') { state.shp = v; mats.dataset.shape = v; for (const k in frames) set(k, 'shp', v); return; }
@@ -209,46 +209,25 @@
   mixAll();
 
   /* ------------------------------------------------------------ Go somewhere new (silent) */
-  const G = {
-    a5: ['g3', 'a3', 'g5', 'a4', 'a1'], g3: ['g1', 'g6', 'a3', 'g4', 'a5'], g1: ['g4', 'g2', 'g5', 'a4', 'g3'],
-    a3: ['g5', 'g3', 'g2', 'g6', 'a5'], g5: ['a7', 'g1', 'g4', 'a3', 'a5'], a4: ['g6', 'g1', 'g2', 'a6', 'a5'],
-    a1: ['a6', 'a2', 'a7', 'g2', 'a5'], a6: ['a7', 'a2', 'g6', 'a4', 'a1'], a2: ['g2', 'a7', 'a6', 'g5', 'a1'],
-    a7: ['a6', 'g5', 'a2', 'g4', 'a1'], g2: ['g6', 'g4', 'a2', 'g1', 'a3'], g4: ['g1', 'g2', 'a7', 'g5', 'g3'],
-    g6: ['a4', 'g3', 'g2', 'a6', 'g4']
+  /* The same web as in the phones, drawn by web.js: Petals in Mural, Floating panels in Slate. */
+  const web = $('#web'), webfit = $('#webfit');
+  let webStyle = '';
+  const fitWeb = () => {
+    const h = AnderWeb.height(webStyle);
+    const s = Math.min(1, webfit.clientWidth / 392);
+    web.style.height = h + 'px';
+    web.style.transform = `scale(${s})`;
+    web.style.marginLeft = Math.max(0, (webfit.clientWidth - 392 * s) / 2) + 'px';
+    webfit.style.height = h * s + 'px';
   };
-  const MID = [196, 184], RING = [[196, 42], [328, 140], [290, 318], [102, 318], [64, 140]];
-  const web = $('#web'), lines = $('.lines', web);
-  lines.innerHTML = RING.map(p => `<line x1="${MID[0]}" y1="${MID[1]}" x2="${p[0]}" y2="${p[1]}"/>`).join('');
-  let mid = 'a5';
-  const pos = (e, [x, y]) => { e.style.left = x / 392 * 100 + '%'; e.style.top = y / 404 * 100 + '%'; };
   const drawWeb = () => {
-    const want = { [mid]: MID };
-    G[mid].forEach((n, i) => want[n] = RING[i]);
-    for (const e of $$('.nd', web)) if (!want[e.dataset.n]) {
-      e.style.opacity = 0; e.disabled = true; e.dataset.n = '';
-      setTimeout(() => e.remove(), reduce.matches ? 0 : 320);
-    }
-    for (const n in want) {
-      let e = $(`.nd[data-n="${n}"]`, web);
-      if (!e) {
-        e = document.createElement('button');
-        e.type = 'button'; e.className = 'nd'; e.dataset.n = n;
-        e.innerHTML = `<img src="${cover(n)}" alt="" width="124" height="124"><span>${N[n]}</span>`;
-        pos(e, MID); e.style.opacity = 0; web.append(e); e.offsetWidth;
-      }
-      e.style.opacity = 1; pos(e, want[n]);
-      e.classList.toggle('mid', n === mid);
-      e.setAttribute('aria-label', n === mid ? `${N[n]}, in the middle` : `Move ${N[n]} to the middle`);
-    }
-    $('#webcap').textContent = `In the middle: ${N[mid]}`;
+    const st = state.style === 'a' ? 'A' : 'B';
+    if (st === webStyle) return;
+    webStyle = st;
+    AnderWeb.mount(web, st);
+    fitWeb();
   };
-  web.addEventListener('click', e => {
-    const b = e.target.closest('.nd');
-    if (!b || !b.dataset.n || b.dataset.n === mid) return;
-    mid = b.dataset.n;
-    drawWeb();
-    $(`.nd[data-n="${mid}"]`, web).focus({ preventScroll: true });
-  });
+  addEventListener('resize', () => { if (webStyle) fitWeb(); });
   drawWeb();
 
   /* ------------------------------------------------------------ How long have you got? */
@@ -264,8 +243,8 @@
     for (const b of $$('.mins button')) b.setAttribute('aria-pressed', b.dataset.m === String(m));
     $('.fit').style.setProperty('--fk', x.fk);
     $('#ep').innerHTML = `<div class="et"><span class="show">${x.show}</span><b>${x.t}</b>` +
-      (x.left ? `<div class="bar"><i style="width:${x.p}%"></i></div><span class="left">${x.left} minutes left</span>`
-              : `<span class="left">${x.len} minutes, not started</span>`) +
+      `<div class="bar"><i style="width:${x.left ? x.p : 0}%"></i></div>` +
+      (x.left ? `<span class="left">${x.left} minutes left</span>` : `<span class="left">${x.len} minutes, not started</span>`) +
       `</div><img src="${cover(x.a)}" alt="" width="112" height="112">` +
       `<button type="button" class="plb" aria-label="Play ${x.t}"><svg aria-hidden="true"><use href="#i-play"/></svg></button>`;
   };

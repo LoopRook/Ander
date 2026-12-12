@@ -14,6 +14,7 @@ Then go to http://localhost:8000/
 ## Files
 
 - `index.html`, `site.css`, `site.js`: the page.
+- `web.js`: the Go somewhere new piece on the page itself. The same drawing as in the phones, without sound.
 - `phone-a.html`, `phone-b.html`: the two demos (style A and style B). The page shows them in frames and sets
   theme, bar material and shape through `phone.js`.
   Go somewhere new is Petals in Mural and Floating panels in Slate. Your shows on the podcast side is a washed

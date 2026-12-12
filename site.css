@@ -220,24 +220,12 @@ html[data-style=a] .slab .cap{width:214px;min-height:0;padding:16px 18px 18px;bo
 html[data-style=a] .cap b{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
 html[data-style=a] .cap span{position:static;display:block;margin-top:6px;font-size:13.5px;color:#4a4d55}
 
-/* ---- The web */
+/* ---- The web: the same drawing as in the phones (web.js), kept at its own size and scaled down on narrow screens */
 .webwrap{justify-self:center;width:100%;max-width:520px}
-.web{position:relative;width:100%;aspect-ratio:392/404}
-.web .lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.web .lines line{stroke:color-mix(in srgb,var(--ink) 30%,transparent);stroke-width:1.5;transition:opacity .3s}
-.nd{position:absolute;left:0;top:0;width:31.6%;aspect-ratio:1;margin:-15.8% 0 0 -15.8%;padding:0;border:0;background:none;cursor:pointer;color:inherit;font:inherit;
-  transition:left .5s cubic-bezier(.2,1,.3,1),top .5s cubic-bezier(.2,1,.3,1),transform .5s cubic-bezier(.2,1,.3,1),opacity .3s}
-.nd img{width:100%;height:100%;border-radius:4px;box-shadow:0 18px 26px -6px var(--sh)}
-.nd span{position:absolute;left:-40%;right:-40%;top:104%;text-align:center;font-weight:600;white-space:nowrap}
-.nd.mid{transform:scale(1.02);z-index:2}
-.nd.mid span{display:none}
-.nd.mid::after{content:"";position:absolute;inset:-7px;border:3px solid color-mix(in srgb,var(--ink) 80%,transparent);border-radius:7px}
-.nd:not(.mid){transform:scale(.56)}
-.nd:not(.mid) span{font-size:clamp(18px,2.3vw,26px)}
-.webcap{text-align:center;margin:14px 0 0;font-weight:700;font-size:clamp(18px,2vw,24px);letter-spacing:-.03em}
-html[data-style=a] .nd img{border-radius:50%;box-shadow:0 8px 26px var(--sh)}
-html[data-style=a] .nd.mid::after{border-radius:50%;inset:-6px}
-html[data-style=a] .nd span{font-weight:700}
+.webfit{position:relative;width:100%}
+.web{position:absolute;left:0;top:0;width:392px;transform-origin:0 0}
+html[data-style=a] .webwrap{--wi:var(--ink);--wi2:var(--ink2);--wp:var(--panel);--wl:color-mix(in srgb,var(--ink) 22%,transparent);--ws:var(--sh);--wr:var(--ink);--ww:var(--panel)}
+html[data-style=a][data-theme=dark] .webwrap,html[data-style=a][data-theme=cover] .webwrap{--wp:#ffffff1f;--ww:#111}
 
 /* ---- How long have you got? */
 .fit{display:flex;flex-direction:column;gap:22px;max-width:560px;justify-self:center;width:100%}
@@ -379,3 +367,8 @@ html[data-style=a] .dock .seg button{border-radius:50%}
 html[data-style=a] .pick h3{font-size:clamp(24px,2.3vw,34px);overflow-wrap:normal;hyphens:manual}
 html[data-style=b] .ep{padding-bottom:58px}
 html[data-style=a] .pick .kind{background:#0000009a;padding:4px 11px;border-radius:999px;color:#fff;text-shadow:none}
+
+/* How long have you got: the panel keeps one height. Title takes two lines, the bar is always drawn. */
+.ep{--lh:1.05}html[data-style=a] .ep{--lh:1.12}
+.ep b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:var(--lh);min-height:calc(var(--lh)*2em)}
+.ep .show,.ep .left{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
