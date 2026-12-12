@@ -2,6 +2,7 @@
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T56: fetching the podcast side's facts and new episodes, saving the first-seen store, and publishing the state the
  * page draws. The rules themselves are in PodcastPicks.kt; this file only feeds them and never logs a title.
+ * T67: local progress, saved episodes and shows are watched in the background and republished after a short settle.
  */
 
 package com.metrolist.shared.ui.metroloop.home.podcasts
@@ -15,12 +16,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -42,13 +49,17 @@ private const val SHOWS_PER_CHECK = 25
 /** A failed show, or an empty page, is asked again after half an hour, not on every refresh. */
 private const val RETRY_MS = 30L * 60_000L
 
+/** Progress, saved episodes and shows change in bursts; publish once after they settle. */
+private const val LIVE_DEBOUNCE_MS = 1_000L
+
 class PodcastHome(
     private val source: PodcastHomeSource,
     private val clock: Clock,
     private val zone: () -> TimeZone,
-    @Suppress("UNUSED_PARAMETER") scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val settings: Settings = Settings.shared,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val observeDispatcher: CoroutineDispatcher = dispatcher,
 ) {
     private val _state = MutableStateFlow(PodcastHomeState())
     val state: StateFlow<PodcastHomeState> = _state.asStateFlow()
@@ -59,6 +70,7 @@ class PodcastHome(
     private val memory = Any()
     private val triedToday = HashMap<String, LocalDate>()
     private val failedAt = HashMap<String, Long>()
+    private var observation: Job? = null
 
     @Volatile
     private var facts: PodcastFacts = PodcastFacts(emptyList(), emptyList(), emptyList())
@@ -66,12 +78,14 @@ class PodcastHome(
     @Volatile
     private var newest: List<Episode> = emptyList()
 
-    /** Saved data shows at once, then each saved show's first page is checked once a day. */
+    /** Saved data shows at once, then each saved show's first page is checked once a day. Local changes stay live. */
     suspend fun refresh() {
         if (paused()) {
+            stopObservation()
             clear()
             return
         }
+        startObservation()
         withContext(dispatcher) {
             refreshLock.withLock { doRefresh() }
         }
@@ -79,6 +93,47 @@ class PodcastHome(
 
     /** The episode a time panel would offer, or null when nothing fits. */
     fun fits(choice: TimeChoice): Episode? = fitsIn(choice, facts, newest)
+
+    private fun startObservation() {
+        if (observation?.isActive == true) return
+        observation = scope.launch(observeDispatcher) { observeLocal() }
+    }
+
+    private fun stopObservation() {
+        observation?.cancel()
+        observation = null
+    }
+
+    /** Local facts only: playback progress, saved episodes and shows. A burst of writes publishes once. */
+    @OptIn(FlowPreview::class)
+    private suspend fun observeLocal() {
+        source
+            .localFacts { clock.now().toEpochMilliseconds() }
+            .debounce(LIVE_DEBOUNCE_MS)
+            .takeWhile { !paused() }
+            .onCompletion { if (paused()) clear() }
+            .collect { loaded -> publishLocal(loaded) }
+    }
+
+    private suspend fun publishLocal(loaded: PodcastFacts) {
+        if (paused()) {
+            clear()
+            return
+        }
+        val store = storeLock.withLock { storeFor(source.account()) }
+        // New episodes come from the daily pages, not from the local changes; keep them and drop those of unsaved shows.
+        val groups = _state.value.newEpisodes.forShows(loaded.shows)
+        facts = loaded
+        newest = groups.flatMap { it.episodes }
+        _state.value =
+            PodcastHomeState(
+                carryOn = carryOn(loaded),
+                newEpisodes = groups,
+                shows = yourShows(loaded, store),
+                saved = loaded.saved,
+                loading = _state.value.loading,
+            )
+    }
 
     private suspend fun doRefresh() {
         val now = clock.now().toEpochMilliseconds()

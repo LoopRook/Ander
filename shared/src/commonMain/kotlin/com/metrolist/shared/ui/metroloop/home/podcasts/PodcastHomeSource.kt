@@ -2,6 +2,7 @@
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T56: everything the podcast side needs from the phone and YouTube, behind one small interface so the rules can be
  * driven by a fake in tests. The real one is at the bottom of this file.
+ * T67: [localFacts] follows the phone's own flows, so progress and saves show without a refresh or a side switch.
  */
 
 package com.metrolist.shared.ui.metroloop.home.podcasts
@@ -12,7 +13,10 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
 
 /**
  * What the podcast service needs from the phone and YouTube Music. Each method either answers or throws; an empty
@@ -20,6 +24,12 @@ import kotlinx.coroutines.flow.first
  */
 interface PodcastHomeSource {
     suspend fun facts(now: Long): PodcastFacts
+
+    /**
+     * The same facts, read again whenever the phone's episode progress, saved episodes, subscribed podcasts or
+     * bookmarked podcast channels change. No network. [now] is called for each read.
+     */
+    fun localFacts(now: () -> Long): Flow<PodcastFacts>
 
     /** One saved show's first page. Throws when the request fails, so the show is not marked checked. */
     suspend fun showPage(showId: String): List<EpisodeItem>
@@ -35,6 +45,15 @@ class YouTubePodcastHomeSource(
     private val youtube: YouTubeRepository = GlobalYouTube.repository,
 ) : PodcastHomeSource {
     override suspend fun facts(now: Long): PodcastFacts = database.podcastFacts(now)
+
+    override fun localFacts(now: () -> Long): Flow<PodcastFacts> =
+        combine(
+            database.dao().episodeListeningProgress(),
+            database.dao().savedPodcastEpisodesByCreateDateAsc(),
+            database.dao().subscribedPodcasts(),
+            database.dao().bookmarkedPodcastChannels(),
+        ) { _, _, _, _ -> Unit }
+            .mapLatest { database.podcastFacts(now()) }
 
     override suspend fun showPage(showId: String): List<EpisodeItem> {
         check(online()) { "Offline" }
