@@ -32,8 +32,8 @@
   const state = { style: 'a', theme: sysDark ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' }, shp: 'float', mst: 'names', csd: 'acr' };
   const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover' }, b: { light: 'light', dark: 'dark', cover: 'cover' } };
   const HELP = {
-    a: 'Very large type, full-size pictures and shaped covers. The names of both styles are still open.',
-    b: 'Grey walls, square panels with real shadows, one big fact on each. The names of both styles are still open.'
+    a: 'Very large type, full-size pictures and shaped covers.',
+    b: 'Grey walls, square panels with real shadows, one big fact on each.'
   };
 
   const post = (k, m) => { const w = frames[k].contentWindow; if (w && frames[k].dataset.ready) w.postMessage(m, '*'); };
