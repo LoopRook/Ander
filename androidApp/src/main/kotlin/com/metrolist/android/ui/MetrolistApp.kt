@@ -362,6 +362,7 @@ import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.menu.settingsPage
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
+import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T60
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HOME_BAR_WAVE_FADE_IN_END // MetroLoop: T41
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
@@ -908,7 +909,13 @@ fun MetrolistApp(
                         !useDesktopLayout &&
                         !isLandscape &&
                         LocalConfiguration.current.smallestScreenWidthDp < 600,
-                cover = homeCoverColor,
+                // MetroLoop: T60 style A's page tint follows the colour of the cover that leads Your Mix, ahead of the playing song's
+                cover =
+                    if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_A) {
+                        HomeAMixLeaderColor.color ?: homeCoverColor
+                    } else {
+                        homeCoverColor
+                    },
             )
         val homeBarActive = homeLook != null // MetroLoop: T40
         val homeBarShape = Settings.shared.metroLoopHomeBarShape // MetroLoop: T40

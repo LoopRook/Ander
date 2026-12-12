@@ -115,17 +115,55 @@ const val MIX_A_PLAY_LEFT = 288f
 const val MIX_A_PLAY_TOP = 574f
 const val MIX_A_PLAY_SIZE = 84f
 
-private const val LED_LINE = 26.6f
-private const val LED_GAP = 1f
-private const val WITH_LINE = 21f
-private const val WITH_MAX_LINES = 2
-private const val NUMBERS_GAP = 5f
+/** The text block's bottom edge (the slot's 676 less 22) and the highest its top may go: 13 units above the measured top, clear of every cover. */
+const val MIX_A_WHY_BOTTOM = 654f
+const val MIX_A_WHY_MAX_HEIGHT = MIX_A_WHY_BOTTOM - (MIX_A_WHY_TOP - 13f)
+const val MIX_A_WHY_LED_GAP = 1f
+const val MIX_A_WHY_NUMBERS_GAP = 5f
 
 /**
- * The tallest the text block can be at [fontScale] with its line limits, in design units. It must end inside the slot (676)
- * so a long name or a big font never reaches the heading of the next part.
+ * How many lines "One mix, with ..." may take (0 to [wanted]) so the block stays within [available] height. "Led by" and the
+ * numbers line keep their [fixed] height first (with the gaps); the one-mix line gives way before them. All in one unit.
  */
-fun mixAWhyWorstHeight(fontScale: Float): Float = (LED_LINE + LED_GAP + WITH_LINE * WITH_MAX_LINES + NUMBERS_GAP + WITH_LINE) * fontScale
+fun mixAOneMixLines(
+    available: Float,
+    fixed: Float,
+    lineHeight: Float,
+    wanted: Int = 2,
+): Int = if (lineHeight <= 0f) 0 else ((available - fixed) / lineHeight).toInt().coerceIn(0, wanted)
+
+/**
+ * The covers that are drawn, by artist id: the first five, except that the mix's own leader is always among them (first)
+ * when it is one of the nine, so the part can show and play the mix on hand.
+ */
+fun mixACoverIds(
+    ids: List<String>,
+    mixLeaderId: String?,
+): List<String> {
+    val top = ids.take(MIX_A_COVERS)
+    if (mixLeaderId == null || mixLeaderId in top || mixLeaderId !in ids) return top
+    return listOf(mixLeaderId) + ids.filter { it != mixLeaderId }.take(MIX_A_COVERS - 1)
+}
+
+/**
+ * (songs, new to you) for the leader shown. As in style B it is null while the mix on hand belongs to another shown cover;
+ * a mix whose leader is not a cover at all is used as it is, so the play button never waits for a mix that cannot come.
+ * [settled] is false while the mix holds only history songs (T65): then it is not ready, whoever leads.
+ */
+fun mixANumbers(
+    shownId: String,
+    coverIds: List<String>,
+    mixLeaderId: String?,
+    songs: Int,
+    newToYou: Int,
+    settled: Boolean,
+): Pair<Int, Int>? =
+    when {
+        mixLeaderId == null || !settled -> null
+        mixLeaderId == shownId -> songs to newToYou
+        mixLeaderId !in coverIds -> songs to newToYou
+        else -> null
+    }
 
 /** One cover's box at shrink [progress], without building the whole table (it is read for every cover on every frame). */
 fun mixASlot(

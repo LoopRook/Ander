@@ -223,6 +223,14 @@ Style A's pages are MetroLoop's own (`shared/.../ui/metroloop/home/a/`, `android
 | `shared/.../ui/metroloop/home/side/HomeSide.kt` | New `HomeSideUse` and `homeSideUse(style, placementA, podcastsHidden)`: which styles get the bar button and side back | MetroLoop's own file; MetrolistApp reads it (T59 lines above). |
 | `shared/.../ui/metroloop/home/HomeLook.kt` (`// MetroLoop: T59`) | Style A's From the cover lettering uses `fromCoverInk` (the mockup's OKLab rule, then moved until it reads 4.5:1) instead of the cover moved towards black or white | MetroLoop's own file. Only the hidden style A Custom look changes. |
 
+### T60: style A's Your Mix (upstream hook)
+
+Your Mix is MetroLoop's own (`shared/.../ui/metroloop/home/a/HomeAMix.kt`). Search the files for `// MetroLoop: T60`.
+
+| File | Change | Why |
+|---|---|---|
+| `androidApp/.../ui/MetrolistApp.kt` | One import (`HomeAMixLeaderColor`) and the `cover =` argument of `rememberHomeLook`: while style A is on it is `HomeAMixLeaderColor.color ?: homeCoverColor`, otherwise `homeCoverColor` as before | Style A's page tint follows the cover that leads Your Mix, not the playing song. Style B's look is unchanged. |
+
 ### T56: podcast picks (upstream hooks)
 
 The picks and service are in `shared/.../ui/metroloop/home/podcasts/`; only the saved text and one parser parameter are touched outside it. Search the files for `// MetroLoop: T56`.

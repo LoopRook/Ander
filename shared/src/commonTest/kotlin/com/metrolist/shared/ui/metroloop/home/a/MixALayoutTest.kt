@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.metroloop.home.a
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MixALayoutTest {
@@ -121,16 +122,92 @@ class MixALayoutTest {
 }
 
 class MixAWhyFitTest {
+    private val gaps = MIX_A_WHY_LED_GAP + MIX_A_WHY_NUMBERS_GAP
+
     @Test
-    fun theBlockIsAsTallAsMeasuredAtNormalSize() {
-        // 26.6 + 1 + two lines of 21 + 5 + the numbers line 21 = 95.6, inside the measured 104.
-        assertTrue(mixAWhyWorstHeight(1f) <= MIX_A_WHY_HEIGHT)
+    fun theBlockMayGrowUpwardOnlyThirteenUnitsAboveItsMeasuredTop() {
+        assertEquals(MIX_A_WHY_BOTTOM - (MIX_A_WHY_TOP - 13f), MIX_A_WHY_MAX_HEIGHT)
+        // The lowest cover in any layout ends at 522 (cover 4 open: 420 + 102), so the block's top never goes above that.
+        assertTrue(MIX_A_WHY_BOTTOM - MIX_A_WHY_MAX_HEIGHT > 522f)
     }
 
     @Test
-    fun aLongNameAtOnePointThreeTimesStaysInsideTheSlotAndClearOfThePlayButton() {
-        // Names are cut to the line limits, so the worst height is a fixed number; it ends before the slot ends.
-        assertTrue(MIX_A_WHY_TOP + mixAWhyWorstHeight(1.3f) <= HOME_A_MIX_HEIGHT)
+    fun atNormalSizeBothLinesFitWithTheNumbersOnTwoLines() {
+        // Led by 26.6, numbers on two lines 42, gaps 6: 74.6 of 117 leaves room for both one-mix lines.
+        assertEquals(2, mixAOneMixLines(MIX_A_WHY_MAX_HEIGHT, 26.6f + gaps + 42f, 21f))
+    }
+
+    @Test
+    fun atOnePointThreeTheOneMixLineGivesWayBeforeTheNumbers() {
+        val s = 1.3f
+        // Numbers wrapped to two lines: nothing is left for the one-mix line, and the numbers keep their two lines.
+        val twoLines = mixAOneMixLines(MIX_A_WHY_MAX_HEIGHT, 26.6f * s + gaps + 2 * 21f * s, 21f * s)
+        assertEquals(0, twoLines)
+        assertTrue(26.6f * s + gaps + 2 * 21f * s <= MIX_A_WHY_MAX_HEIGHT, "the led line and the numbers alone must fit")
+        // Numbers on one line: one line of the sentence fits.
+        assertEquals(1, mixAOneMixLines(MIX_A_WHY_MAX_HEIGHT, 26.6f * s + gaps + 21f * s, 21f * s))
+    }
+
+    @Test
+    fun theBlockNeverGrowsPastTheLimitWhateverTheNames() {
+        // Names only change how many characters a line holds; the line count is capped, so the height is bounded by the fit.
+        for (scale in listOf(1f, 1.15f, 1.3f)) {
+            for (numberLines in 1..2) {
+                val fixed = 26.6f * scale + gaps + numberLines * 21f * scale
+                val lines = mixAOneMixLines(MIX_A_WHY_MAX_HEIGHT, fixed, 21f * scale)
+                assertTrue(fixed + lines * 21f * scale <= MIX_A_WHY_MAX_HEIGHT, "scale $scale, $numberLines number lines")
+            }
+        }
+    }
+
+    @Test
+    fun theTextClearsThePlayButton() {
         assertTrue(MIX_A_WHY_LEFT + MIX_A_WHY_WIDTH < MIX_A_PLAY_LEFT)
+    }
+}
+
+class MixACoversTest {
+    private val ids = (1..9).map { "a$it" }
+
+    @Test
+    fun theFirstFiveAreShownWhenTheMixLeaderIsAmongThem() {
+        assertEquals(ids.take(5), mixACoverIds(ids, "a3"))
+        assertEquals(ids.take(5), mixACoverIds(ids, null))
+    }
+
+    @Test
+    fun aMixLeaderFromSixToNineTakesTheFirstPlace() {
+        for (n in 6..9) {
+            val covers = mixACoverIds(ids, "a$n")
+            assertEquals(5, covers.size)
+            assertEquals("a$n", covers.first())
+            assertEquals(ids.take(4), covers.drop(1))
+        }
+    }
+
+    @Test
+    fun anUnknownMixLeaderChangesNothing() {
+        assertEquals(ids.take(5), mixACoverIds(ids, "gone"))
+    }
+
+    @Test
+    fun fewerThanFiveStayAsTheyAre() {
+        assertEquals(listOf("a1", "a2"), mixACoverIds(listOf("a1", "a2"), "a2"))
+    }
+
+    @Test
+    fun theNumbersWaitOnlyForACoverThatCanStillCome() {
+        val covers = listOf("a7", "a1", "a2", "a3", "a4")
+        // The mix is the shown leader's: numbers.
+        assertEquals(30 to 12, mixANumbers("a7", covers, "a7", 30, 12, true))
+        // The mix belongs to another shown cover: wait (getting ready).
+        assertNull(mixANumbers("a1", covers, "a7", 30, 12, true))
+        // No mix yet: wait.
+        assertNull(mixANumbers("a1", covers, null, 0, 0, true))
+        // The mix's leader is not a cover at all: use the mix as it is, never wait for it.
+        assertEquals(30 to 12, mixANumbers("a1", covers, "a9", 30, 12, true))
+        // A mix that is not settled yet (T65) is not ready, led by anyone, and for a leader outside the covers too.
+        assertNull(mixANumbers("a7", covers, "a7", 30, 12, false))
+        assertNull(mixANumbers("a1", covers, "a9", 30, 12, false))
     }
 }
