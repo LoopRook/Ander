@@ -137,13 +137,13 @@ private fun resolveStyleA(input: HomeLookInput): HomeLook {
     val isDark = ink.luminance() > background.luminance()
     // A bright cover would swallow white text; the pictures show the tint darkened until it does not.
     val darkenedTop = darkenUntilReadable(input.cover ?: TintDarkA, InkALight, TEXT_CONTRAST)
+    // T70 (owner, 2026-12-12, on trial): Dark takes a hint of the cover at the top. Set COVER_SHARE_TOP_A_DARK to 0 to
+    // remove it, or read it from a setting to make it an option.
     val backgroundTop =
         when (theme) {
             HomeThemeChoice.LIGHT -> input.cover?.let { mixSrgb(it, TintLightA, COVER_SHARE_TOP_A) } ?: TintLightA
             HomeThemeChoice.FROM_COVER -> darkenedTop
             HomeThemeChoice.CUSTOM -> background
-            // T70 (owner, 2026-12-12, on trial): Dark takes a hint of the cover at the top. Set COVER_SHARE_TOP_A_DARK to 0
-            // to remove it, or read it from a setting to make it an option.
             else -> darkTopA(input.cover)
         }
     val accent =
