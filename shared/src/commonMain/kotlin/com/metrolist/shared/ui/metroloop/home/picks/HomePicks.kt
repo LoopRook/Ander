@@ -23,9 +23,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +62,9 @@ private const val RECAP_DAYS = 7
 /** A failed request, or an empty radio, is asked again after half an hour, not on every refresh. */
 private const val RETRY_MS = 30L * 60_000L
 
+/** A leader's radio is asked for this many times at most; then their history-only mix is settled and shown as it is. */
+private const val MAX_MIX_TRIES = 3
+
 /** The release store is written every this many artist pages, and at the end. */
 private const val STORE_PAGES_PER_WRITE = 5
 
@@ -85,6 +91,8 @@ data class HomePicksState(
     val web: WebStop? = null,
     val sample: Sample? = null,
     val loading: Boolean = false,
+    /** The shown mix has its radio answer; until it does, the page shows the getting-ready panel and play stays off. */
+    val mixSettled: Boolean = false,
 )
 
 /**
@@ -141,6 +149,7 @@ private data class CacheKey(
 private class RadioAnswer(
     val songs: List<SongItem>,
     val good: Boolean,
+    val tries: Int = 0,
 )
 
 /**
@@ -173,6 +182,10 @@ class HomePicks(
 
     /** One radio request at a time per leader: a tap waits for preparation's answer instead of asking again. */
     private val radioCalls = HashMap<String, CompletableDeferred<RadioAnswer>>()
+
+    /** How many radio answers each leader has had today, and the pending retry after a failure. */
+    private val mixAttempts = HashMap<String, Int>()
+    private val mixRetries = HashMap<String, Job>()
     private var cacheKey: CacheKey? = null
     private val epochs = HashMap<String, Int>()
     private val failedAt = HashMap<String, Long>()
@@ -229,9 +242,7 @@ class HomePicks(
                 return@withContext
             }
             val now = clock.now().toEpochMilliseconds()
-            val radio = radioFor(artistId, now)
-            val mix = buildMix(leader, started.leaders, facts, radio.songs, ask.day, offline = false)
-            commitMix(ask, epoch, artistId, mix, radio.good)
+            fetchMix(ask, leader, started.leaders, facts, now, force = true)
         }
     }
 
@@ -482,9 +493,7 @@ class HomePicks(
                     it.id != current.leaderId && it.id !in current.mixSettled && it.id !in tried
                 } ?: return
             tried += leader.id
-            val radio = radioFor(leader.id, now)
-            val mix = buildMix(leader, current.leaders, facts, radio.songs, ask.day, offline = false)
-            commitPreparedMix(ask, leader.id, mix, radio.good)
+            fetchMix(ask, leader, current.leaders, facts, now, force = false)
         }
     }
 
@@ -514,9 +523,7 @@ class HomePicks(
             commitMix(ask, epoch, leaderId, mix, settled = true, requireLeader = false)
             return
         }
-        val radio = radioFor(leader.id, now)
-        val mix = buildMix(leader, leaders, facts, radio.songs, ask.day, offline = false)
-        commitMix(ask, epoch, leader.id, mix, radio.good)
+        fetchMix(ask, leader, leaders, facts, now, force = false)
     }
 
     private suspend fun commitMix(
@@ -555,6 +562,40 @@ class HomePicks(
             val mixSettled = if (settled) current.mixSettled + leaderId else current.mixSettled
             current.copy(mixes = mixes, mixSettled = mixSettled)
         }
+    }
+
+    /**
+     * Asks for [leader]'s radio, builds the mix and saves it. A failed answer leaves the mix unsettled for a retry after
+     * the cool-off; after [MAX_MIX_TRIES] tries the history-only mix is settled and shown with its real count.
+     */
+    private suspend fun fetchMix(
+        ask: Ask,
+        leader: KnownArtist,
+        leaders: List<KnownArtist>,
+        facts: ListeningFacts,
+        now: Long,
+        force: Boolean,
+    ): Boolean {
+        val tried = mixTries(leader.id)
+        val radio =
+            if (tried >= MAX_MIX_TRIES) {
+                RadioAnswer(emptyList(), good = false, tries = tried)
+            } else {
+                radioFor(leader.id, now, force)
+            }
+        val mix = buildMix(leader, leaders, facts, radio.songs, ask.day, offline = false)
+        val settled = radio.good || radio.tries >= MAX_MIX_TRIES
+        if (currentRecord()?.leaderId == leader.id) {
+            commitMix(ask, epoch(EPOCH_MIX), leader.id, mix, settled)
+        } else {
+            commitPreparedMix(ask, leader.id, mix, settled)
+        }
+        if (settled) {
+            synchronized(memory) { mixRetries.remove(leader.id)?.cancel() }
+        } else {
+            scheduleMixRetry(ask, leader.id)
+        }
+        return settled
     }
 
     private suspend fun makeTodayPart(
@@ -994,6 +1035,7 @@ class HomePicks(
                 web = saved.web,
                 sample = saved.sample,
                 loading = loading,
+                mixSettled = saved.leaderId?.let { it in saved.mixSettled } == true,
             )
     }
 
@@ -1056,6 +1098,9 @@ class HomePicks(
             pageCache.clear()
             pageLocks.clear()
             radioCalls.clear()
+            mixRetries.values.forEach { it.cancel() }
+            mixRetries.clear()
+            mixAttempts.clear()
             cacheKey = null
         }
 
@@ -1079,6 +1124,56 @@ class HomePicks(
         synchronized(memory) { failedAt.remove(key) }
     }
 
+    private fun mixTries(id: String): Int = synchronized(memory) { mixAttempts[id] ?: 0 }
+
+    private fun bumpMixTry(id: String): Int =
+        synchronized(memory) {
+            val next = (mixAttempts[id] ?: 0) + 1
+            mixAttempts[id] = next
+            next
+        }
+
+    /** Waits out the radio's cool-off, then tries the leader again; an always-failing leader settles on its third try. */
+    private fun scheduleMixRetry(
+        ask: Ask,
+        leaderId: String,
+    ) {
+        if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
+        lateinit var job: Job
+        job =
+            scope.launch(dispatcher, start = CoroutineStart.LAZY) {
+                delay(RETRY_MS)
+                synchronized(memory) {
+                    if (mixRetries[leaderId] === job) mixRetries.remove(leaderId)
+                }
+                retryMix(ask, leaderId)
+            }
+        synchronized(memory) {
+            mixRetries.put(leaderId, job)?.cancel()
+        }
+        job.start()
+    }
+
+    private suspend fun retryMix(
+        ask: Ask,
+        leaderId: String,
+    ) {
+        if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
+        val current = currentRecord() ?: return
+        if (!askMatches(current, ask)) return
+        if (leaderId in current.mixSettled) return
+        val leader = current.leaders.firstOrNull { it.id == leaderId } ?: return
+        val now = clock.now().toEpochMilliseconds()
+        if (mixTries(leaderId) < MAX_MIX_TRIES && cooling("radio:$leaderId", now)) {
+            scheduleMixRetry(ask, leaderId)
+            return
+        }
+        val facts = answering { source.facts(now) }.getOrNull() ?: return
+        val latest = currentRecord() ?: return
+        if (!askMatches(latest, ask) || leaderId in latest.mixSettled) return
+        fetchMix(ask, leader, latest.leaders, facts, now, force = false)
+    }
+
     private fun ensurePageCache(ask: Ask) {
         val key = CacheKey(ask.account, ask.language, ask.day)
         synchronized(memory) {
@@ -1086,6 +1181,9 @@ class HomePicks(
                 pageCache.clear()
                 pageLocks.clear()
                 radioCalls.clear()
+                mixRetries.values.forEach { it.cancel() }
+                mixRetries.clear()
+                mixAttempts.clear()
                 cacheKey = key
             }
         }
@@ -1133,9 +1231,10 @@ class HomePicks(
     private suspend fun radioFor(
         id: String,
         now: Long,
+        force: Boolean = false,
     ): RadioAnswer {
         val key = "radio:$id"
-        if (cooling(key, now)) return RadioAnswer(emptyList(), good = false)
+        if (!force && cooling(key, now)) return RadioAnswer(emptyList(), good = false, tries = mixTries(id))
         val mine = CompletableDeferred<RadioAnswer>()
         val shared =
             synchronized(memory) {
@@ -1144,10 +1243,11 @@ class HomePicks(
         if (shared !== mine) return shared.await()
         try {
             val result = answering { request { source.artistRadio(id) } }
+            val tries = bumpMixTry(id)
             val songs = result.getOrNull().orEmpty().let(::playable)
             val good = result.isSuccess && songs.isNotEmpty()
             if (good) clearFailure(key) else recordFailure(key, now)
-            return RadioAnswer(songs, good).also { mine.complete(it) }
+            return RadioAnswer(songs, good, tries).also { mine.complete(it) }
         } catch (e: Throwable) {
             mine.completeExceptionally(e)
             throw e
@@ -1304,6 +1404,7 @@ class HomePicks(
         val leaderId = saved.leaderId?.takeIf { id -> leaders.any { it.id == id } } ?: leaderOfTheDay(leaders, today)?.id
         val leader = leaderId?.let { id -> leaders.firstOrNull { it.id == id } }
         val kept = saved.mixOf(leaderId)?.let { mix -> mix.copy(songs = mix.songs.filter { downloadedSong(it, facts) }) }
+        val keptSettled = leaderId?.let { it in saved.mixSettled } == true
         val mix =
             when {
                 kept != null && kept.songs.isNotEmpty() -> kept
@@ -1322,6 +1423,8 @@ class HomePicks(
             web = null,
             sample = null,
             loading = false,
+            // Offline is its own answer: a downloaded-only mix built here is finished, but a saved unfinished one stays so.
+            mixSettled = if (kept != null && kept.songs.isNotEmpty()) keptSettled else mix != null,
         )
     }
 }

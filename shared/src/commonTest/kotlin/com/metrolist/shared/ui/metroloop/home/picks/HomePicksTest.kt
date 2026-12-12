@@ -26,6 +26,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -356,11 +358,13 @@ class HomePicksTest {
                 picks.state.value.mix
                     ?.leaderId,
             )
-            assertEquals(1, source.calls.count { it == "radio:${target.id}" }, "a failed radio is not asked again at once")
+            assertEquals(2, source.calls.count { it == "radio:${target.id}" }, "a tap asks the failed leader again at once")
 
             now += 31.minutes
+            source.radios[target.id] = (1..5).map { song("again-$it", "Again $it", target.id, target.name) }
             picks.lead(target.id)
-            assertEquals(2, source.calls.count { it == "radio:${target.id}" }, "lead retries the failed leader later")
+            assertEquals(3, source.calls.count { it == "radio:${target.id}" }, "lead retries the failed leader later")
+            assertTrue(target.id in savedPicks().mixSettled)
         }
 
     @Test
@@ -383,6 +387,100 @@ class HomePicksTest {
             assertTrue(later.none { it.id in savedPicks().mixSettled }, "no later leader was prepared after the cancel")
             assertTrue(later.none { leader -> source.calls.count { it == "radio:${leader.id}" } > 0 })
             assertFalse(target.id in savedPicks().mixSettled)
+        }
+
+    @Test
+    fun aFailedLeaderIsRetriedAfterCoolOff() =
+        runTest {
+            configureRealistic()
+            val facts = richFacts()
+            val leaders = mixLeaders(facts)
+            val dayLeader = assertNotNull(leaderOfTheDay(leaders, LocalDate(2026, 12, 10)))
+            val target = leaders.first { it.id != dayLeader.id }
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val timedScope = CoroutineScope(SupervisorJob() + dispatcher)
+            val timed = HomePicks(source, clock, { zone }, timedScope, settings, dispatcher)
+
+            source.radios[target.id] = emptyList()
+            timed.refresh()
+            assertEquals(1, source.calls.count { it == "radio:${target.id}" })
+            assertFalse(target.id in savedPicks().mixSettled)
+
+            source.radios[target.id] = (1..5).map { song("retry-$it", "Retry $it", target.id, target.name) }
+            now += 31.minutes
+            advanceTimeBy(31.minutes)
+            runCurrent()
+
+            assertEquals(2, source.calls.count { it == "radio:${target.id}" }, "the retry after the cool-off asked again")
+            assertTrue(target.id in savedPicks().mixSettled)
+            assertEquals(5, savedPicks().mixes.getValue(target.id).newToYou)
+            timedScope.cancel()
+        }
+
+    @Test
+    fun aLeaderThatAlwaysFailsSettlesAfterThreeTries() =
+        runTest {
+            configureRealistic()
+            val facts = richFacts()
+            val leaders = mixLeaders(facts)
+            val dayLeader = assertNotNull(leaderOfTheDay(leaders, LocalDate(2026, 12, 10)))
+            val target = leaders.first { it.id != dayLeader.id }
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val timedScope = CoroutineScope(SupervisorJob() + dispatcher)
+            val timed = HomePicks(source, clock, { zone }, timedScope, settings, dispatcher)
+
+            source.radios[target.id] = emptyList()
+            timed.refresh()
+            assertEquals(1, source.calls.count { it == "radio:${target.id}" })
+            assertFalse(target.id in savedPicks().mixSettled)
+
+            repeat(2) {
+                now += 31.minutes
+                advanceTimeBy(31.minutes)
+                runCurrent()
+            }
+
+            assertEquals(3, source.calls.count { it == "radio:${target.id}" }, "three tries at most")
+            assertTrue(target.id in savedPicks().mixSettled, "a radio that always fails still settles")
+            assertEquals(0, savedPicks().mixes.getValue(target.id).newToYou, "the settled mix is the history-only one")
+
+            now += 31.minutes
+            advanceTimeBy(31.minutes)
+            runCurrent()
+            assertEquals(3, source.calls.count { it == "radio:${target.id}" }, "no fourth try")
+            timedScope.cancel()
+        }
+
+    @Test
+    fun leadingAnUnsettledLeaderAsksAgainAtOnce() =
+        runTest {
+            configureRealistic()
+            val facts = richFacts()
+            val leaders = mixLeaders(facts)
+            val dayLeader = assertNotNull(leaderOfTheDay(leaders, LocalDate(2026, 12, 10)))
+            val target = leaders.first { it.id != dayLeader.id }
+            source.radios[target.id] = emptyList()
+            picks.refresh()
+            assertEquals(1, source.calls.count { it == "radio:${target.id}" })
+            assertFalse(target.id in savedPicks().mixSettled)
+
+            picks.lead(target.id)
+            assertEquals(
+                2,
+                source.calls.count { it == "radio:${target.id}" },
+                "a tap asks again at once, also inside the cool-off",
+            )
+            assertEquals(
+                target.id,
+                picks.state.value.mix
+                    ?.leaderId,
+            )
+            assertFalse(picks.state.value.mixSettled, "the unfinished mix is not shown as finished")
+
+            source.radios[target.id] = (1..5).map { song("lead-$it", "Lead $it", target.id, target.name) }
+            picks.lead(target.id)
+            assertTrue(picks.state.value.mixSettled)
+            assertTrue(target.id in savedPicks().mixSettled)
         }
 
     @Test
@@ -992,24 +1090,19 @@ class HomePicksTest {
                     ?.leaderId,
             )
             assertFalse("UCleader2" in savedPicks().mixSettled)
-            assertEquals(1, source.calls.count { it == "radio:UCleader2" })
-
-            picks.lead("UCleader1")
-            picks.lead("UCleader2")
-            assertEquals(1, source.calls.count { it == "radio:UCleader2" }, "an empty radio is not asked again at once")
+            assertEquals(2, source.calls.count { it == "radio:UCleader2" }, "a tap asks again at once")
 
             now += 31.minutes
             picks.lead("UCleader1")
             picks.lead("UCleader2")
-            assertEquals(2, source.calls.count { it == "radio:UCleader2" })
+            assertEquals(3, source.calls.count { it == "radio:UCleader2" }, "the later tap tries again")
+            assertTrue("UCleader2" in savedPicks().mixSettled, "after three tries the history-only mix settles")
 
-            val unsettled = savedPicks().leaders.firstOrNull { it.id !in savedPicks().mixSettled }
-            assertNotNull(unsettled)
             source.offline = true
             val radiosBefore = source.calls.count { it.startsWith("radio:") }
-            picks.lead(unsettled.id)
+            picks.lead("UCleader2")
             assertEquals(
-                unsettled.id,
+                "UCleader2",
                 picks.state.value.mix
                     ?.leaderId,
             )

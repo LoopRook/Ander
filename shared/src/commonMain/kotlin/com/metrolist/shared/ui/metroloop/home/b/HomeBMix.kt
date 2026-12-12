@@ -134,7 +134,7 @@ fun HomeBMix(
     val leaderIndex = if (mixLook == HomeMixLook.NAMES) selected else order.firstOrNull() ?: 0
     val leader = leaders.getOrNull(leaderIndex)
     val slots = remember(mixLook, count, leaderIndex, order) { mixSlots(mixLook, count, leaderIndex, order) }
-    val counts = mixCounts(leader?.id ?: mix?.leaderId.orEmpty(), mix)
+    val counts = mixCounts(leader?.id ?: mix?.leaderId.orEmpty(), mix, state.mixSettled)
 
     fun lead(index: Int) {
         val id = leaders[index].id
