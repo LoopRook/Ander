@@ -16,6 +16,8 @@ Then go to http://localhost:8000/
 - `index.html`, `site.css`, `site.js`: the page.
 - `phone-a.html`, `phone-b.html`: the two demos (style A and style B). The page shows them in frames and sets
   theme, bar material and shape through `phone.js`.
+  Go somewhere new is Petals in Mural and Floating panels in Slate. Your shows on the podcast side is a washed
+  list with chips in Mural, and a slim list of floating panels with a sort button in Slate.
 - `covers/`: the 13 drawn covers. `python tools/make_covers.py` redraws them.
 - `share.jpg`: the 1200 by 630 picture for link previews. `python tools/make_share.py` redraws it from `tools/share.html`.
 - `fonts/`: Inter, with its licence (`OFL.txt`).

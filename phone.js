@@ -39,9 +39,19 @@
 
   /* Liked music opens a list of songs */
   ph.addEventListener('click', e => {
-    if (!e.target.closest('.liked,.heartb,.pill:not([data-saved])')) return;
+    if (!e.target.closest('.liked,.heartb,.pill:not([data-saved]):not([data-show])')) return;
     openPage('#8a3048', `${bk(from())}<div class=pgh><div><b>Liked music</b><span>${Q.length} songs</span></div></div>` +
       Q.map(([a, t, u]) => song(a, t, u)).join(''));
+  });
+
+  /* See songs under Your Mix opens the mix as a list */
+  ph.addEventListener('click', e => {
+    if (!e.target.closest('[data-mixsongs]')) return;
+    const lead = typeof ord !== 'undefined' ? ord[0] : null;
+    const first = Q.findIndex(x => x[0] === lead);
+    const list = first > 0 ? [Q[first], ...Q.filter((_, i) => i !== first)] : Q;
+    openPage('#3a4a7a', `${bk(from())}<div class=pgh><div><b>Your Mix</b><span>12 new to you, 30 songs</span></div></div>` +
+      list.map(([a, t, u]) => song(a, t, u)).join(''));
   });
 
   /* Only one sound at a time across the page: say when a sample or song starts */
