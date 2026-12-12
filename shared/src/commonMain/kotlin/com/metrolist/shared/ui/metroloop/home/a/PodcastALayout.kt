@@ -1,0 +1,186 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T63: the pure numbers and rules behind style A's podcast side (research/style-a-measurements.md sections 5 and 10).
+ * Every position is a design unit from a 392 wide phone, measured from the top of its slot; [HomeAMetrics] turns one
+ * into dp. The tap-to-swap order is ids only, so the episodes drawn are always the current ones.
+ */
+
+package com.metrolist.shared.ui.metroloop.home.a
+
+import androidx.compose.ui.graphics.Color
+import com.metrolist.shared.ui.metroloop.home.b.PODCAST_CARRY_MAX
+import com.metrolist.shared.ui.metroloop.home.b.resolveCarry
+import com.metrolist.shared.ui.metroloop.home.mixSrgb
+import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
+import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import kotlinx.datetime.LocalDate
+
+// Carry on: the card fills the slot's 376, 12 in from each edge.
+const val PODCAST_A_CARRY_LEFT = 12f
+const val PODCAST_A_CARRY_WIDTH = 368f
+const val PODCAST_A_CARRY_HEIGHT = 376f
+const val PODCAST_A_CARRY_RADIUS = 32f
+const val PODCAST_A_CARRY_PAD = 22f
+const val PODCAST_A_CARRY_TITLE_CLEAR = 78f
+const val PODCAST_A_CARRY_PLAY = 62f
+
+/** The play button sits 10 from the card's right edge (mockup x 296) and 44 above its bottom. */
+const val PODCAST_A_CARRY_PLAY_RIGHT = 10f
+const val PODCAST_A_CARRY_PLAY_BOTTOM = 44f
+const val PODCAST_A_PROGRESS_HEIGHT = 7f
+const val PODCAST_A_PROGRESS_RADIUS = 4f
+
+/** Section headings are 22 sp and the rows start 42.8 (30.8 heading, 12 gap) under the part's top. */
+const val PODCAST_A_ROW_TOP = 42.8f
+const val PODCAST_A_SIDE = 20f
+const val PODCAST_A_ROW_GAP = 14f
+
+// Also unfinished: 132 wide cards, 195.5 tall.
+const val PODCAST_A_ALSO_ITEM = 132f
+const val PODCAST_A_ALSO_COVER = 132f
+const val PODCAST_A_ALSO_ROW_HEIGHT = 195.5f
+const val PODCAST_A_ALSO_COVER_RADIUS = 16f
+const val PODCAST_A_ALSO_BAR_HEIGHT = 4f
+
+// How long have you got?: the panel is 368 x 214, 12 in from each edge, 20 of padding.
+const val PODCAST_A_PANEL_LEFT = 12f
+const val PODCAST_A_PANEL_WIDTH = 368f
+const val PODCAST_A_PANEL_HEIGHT = 214f
+const val PODCAST_A_PANEL_RADIUS = 32f
+const val PODCAST_A_PANEL_PAD = 20f
+const val PODCAST_A_PANEL_GAP = 18f
+const val PODCAST_A_FIT_HEIGHT = 78f
+const val PODCAST_A_FIT_RADIUS = 22f
+const val PODCAST_A_FIT_GAP = 8f
+const val PODCAST_A_FIT_NUMBER_SP = 34f
+const val PODCAST_A_FIT_LABEL_SP = 12f
+const val PODCAST_A_RESULT_COVER = 78f
+const val PODCAST_A_RESULT_COVER_RADIUS = 16f
+const val PODCAST_A_RESULT_PLAY = 54f
+const val PODCAST_A_RESULT_GAP = 14f
+
+// New episodes by day: 88 sp giant words, then the slabs from 118.
+const val PODCAST_A_NEW_GIANT_SP = 88f
+const val PODCAST_A_NEW_STRIP_TOP = 118f
+const val PODCAST_A_SLAB_WIDTH = 312f
+const val PODCAST_A_SLAB_HEIGHT = 350f
+const val PODCAST_A_SLAB_GAP = 26f
+const val PODCAST_A_SLAB_END_PAD = 60f
+
+/** One slab step: 312 wide plus the 26 gap (the mockup's scrollLeft / 338). */
+const val PODCAST_A_SLAB_STEP = PODCAST_A_SLAB_WIDTH + PODCAST_A_SLAB_GAP
+const val PODCAST_A_SLAB_PICTURE = 282f
+const val PODCAST_A_SLAB_PICTURE_RADIUS = 10f
+const val PODCAST_A_CAPTION_WIDTH = 214f
+const val PODCAST_A_CAPTION_BOTTOM = 8f
+const val PODCAST_A_CAPTION_PAD_X = 18f
+const val PODCAST_A_CAPTION_PAD_TOP = 16f
+const val PODCAST_A_CAPTION_PAD_BOTTOM = 18f
+const val PODCAST_A_CAPTION_RADIUS = 10f
+
+/** The pictures slide 20 each way and the captions 46 as a slab passes (measurements section 5). */
+const val PODCAST_A_PICTURE_PARALLAX = 20f
+const val PODCAST_A_CAPTION_PARALLAX = 46f
+
+// Your shows: 156 wide cards, 204.2 tall.
+const val PODCAST_A_SHOWS_ITEM = 156f
+const val PODCAST_A_SHOWS_COVER = 156f
+const val PODCAST_A_SHOWS_COVER_RADIUS = 15f
+const val PODCAST_A_SHOWS_ROW_HEIGHT = 204.2f
+const val PODCAST_A_BADGE_RIGHT = 8f
+const val PODCAST_A_BADGE_TOP = 8f
+const val PODCAST_A_BADGE_RADIUS = 11f
+
+/** The carry card's title width: the text block, less the 78 the play button needs. */
+fun podcastACarryTitleWidth(): Float = PODCAST_A_CARRY_WIDTH - 2 * PODCAST_A_CARRY_PAD - PODCAST_A_CARRY_TITLE_CLEAR
+
+/** The carry play button's left edge from the card's left. */
+fun podcastACarryPlayX(): Float = PODCAST_A_CARRY_WIDTH - PODCAST_A_CARRY_PLAY_RIGHT - PODCAST_A_CARRY_PLAY
+
+/** The How long result title's width: between the cover and the play button of the result row. */
+fun podcastAHowLongTitleWidth(): Float =
+    PODCAST_A_PANEL_WIDTH - 2 * PODCAST_A_PANEL_PAD - PODCAST_A_RESULT_COVER - PODCAST_A_RESULT_GAP -
+        PODCAST_A_RESULT_PLAY - PODCAST_A_RESULT_GAP
+
+/** The How long result play button's left edge from the panel's left. */
+fun podcastAHowLongPlayX(): Float = PODCAST_A_PANEL_WIDTH - PODCAST_A_PANEL_PAD - PODCAST_A_RESULT_PLAY
+
+/** The How long panel colour: 78% of the picked episode's cover, 22% near black (measurements section 10). */
+fun podcastAPanelColor(cover: Color): Color = mixSrgb(cover, Color(0xFF111111), 0.78f)
+
+/** How much of [episode] has been heard, 0 to 1; an unknown or zero length is 0. */
+fun podcastAHeardShare(episode: Episode): Float {
+    val length = episode.lengthMs ?: return 0f
+    if (length <= 0L) return 0f
+    return ((episode.positionMs ?: 0L).toFloat() / length).coerceIn(0f, 1f)
+}
+
+/** One slab of New episodes by day: the episode and the day its group carries. */
+data class PodcastASlab(
+    val episode: Episode,
+    val day: LocalDate?,
+)
+
+/** Every new episode, in day order, one slab each; a day that could not be read goes last as the picks put it. */
+fun podcastASlabs(state: PodcastHomeState): List<PodcastASlab> =
+    state.newEpisodes.flatMap { group -> group.episodes.map { PodcastASlab(it, group.day) } }
+
+/** How many of [state]'s new episodes belong to [showId]; null when none do, so no badge is shown. */
+fun podcastAShowNewCount(
+    state: PodcastHomeState,
+    showId: String,
+): Int? {
+    if (showId.isBlank()) return null
+    val count =
+        state.newEpisodes.sumOf { group ->
+            group.episodes.count { episode -> (episode.showId ?: episode.song.podcastId) == showId }
+        }
+    return count.takeIf { it > 0 }
+}
+
+/**
+ * The card and the Also row for [order], read from the current [episodes] so time left is never stale, and reset to
+ * the first [PODCAST_CARRY_MAX] when [order] is not about them any more.
+ */
+fun podcastACarryShown(
+    episodes: List<Episode>,
+    order: List<String>,
+): List<Episode> = resolveCarry(episodes.take(PODCAST_CARRY_MAX), order)
+
+/** The Also row: the unfinished episodes the card is not showing. */
+fun podcastAAlsoRow(
+    episodes: List<Episode>,
+    order: List<String>,
+): List<Episode> = podcastACarryShown(episodes, order).drop(1)
+
+/**
+ * How far left the giant words are moved, in pixels: the first word's start at step 0, the next word's at step 1, and
+ * between the two in a straight line, as the mockup's offsetLeft interpolation does. [starts] are the words' x positions.
+ */
+fun podcastAWordOffset(
+    starts: List<Float>,
+    step: Float,
+): Float {
+    if (starts.size < 2) return 0f
+    val t = step.coerceIn(0f, starts.size - 1.001f)
+    val index = t.toInt()
+    return starts[index] + (starts[index + 1] - starts[index]) * (t - index)
+}
+
+/** The strip's step (0 at rest, 1 on the next slab) for [scrollPx]; 0 when a step has no width. */
+fun podcastASlabStep(
+    scrollPx: Float,
+    stepPx: Float,
+): Float = if (stepPx <= 0f) 0f else scrollPx / stepPx
+
+/** A caption's sideways offset at [step]: 46 per slab away from the strip's left, minus the scroll. */
+fun podcastASlabCaptionOffset(
+    index: Int,
+    step: Float,
+): Float = (index - step) * PODCAST_A_CAPTION_PARALLAX
+
+/** A picture's sideways offset at [step]: -20 per slab, so it slides the other way. */
+fun podcastASlabPictureOffset(
+    index: Int,
+    step: Float,
+): Float = (step - index) * PODCAST_A_PICTURE_PARALLAX

@@ -201,6 +201,14 @@
     <!-- T59: style A's frame, until its parts are built. -->
     <string name="metroloop_homea_carry_on">Carry on</string>
     <string name="metroloop_homea_also_unfinished">Also unfinished</string>
+    <!-- T63: style A's podcast parts (Carry on, Also unfinished, How long, New episodes, Your shows). -->
+    <string name="metroloop_homea_carry_on_show">Carry on, %1$s</string>
+    <string name="metroloop_homea_put_on_top">Put %1$s on top</string>
+    <string name="metroloop_homea_min_and_show">%1$d min, %2$s</string>
+    <plurals name="metroloop_homea_show_new">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
     <string name="metroloop_home_top_buttons">Top buttons</string>
     <string name="metroloop_home_top_buttons_with_names">With names</string>
     <string name="metroloop_home_top_buttons_icons_only">Icons only</string>
