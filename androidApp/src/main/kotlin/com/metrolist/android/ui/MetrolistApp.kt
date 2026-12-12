@@ -204,6 +204,7 @@ import com.metrolist.android.ui.components.calculateMiniPlayerInsets
 import com.metrolist.android.ui.components.calculateNavigationContentInset
 import com.metrolist.android.ui.components.shouldUseDesktopCaption
 import com.metrolist.android.ui.components.shouldUseDesktopMiniPlayer
+import com.metrolist.android.ui.metroloop.HomeARoute // MetroLoop: T59
 import com.metrolist.android.ui.metroloop.HomeBRoute // MetroLoop: T49
 import com.metrolist.android.ui.metroloop.HomeBSlots // MetroLoop: T49
 import com.metrolist.android.ui.metroloop.rememberHomeBAccountExtras // MetroLoop: T49
@@ -361,8 +362,7 @@ import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.menu.settingsPage
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
-import com.metrolist.shared.ui.metroloop.home.b.HomeSide // MetroLoop: T58
-import com.metrolist.shared.ui.metroloop.home.b.HomeSideHolder // MetroLoop: T58
+import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T60
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HOME_BAR_WAVE_FADE_IN_END // MetroLoop: T41
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
@@ -381,6 +381,9 @@ import com.metrolist.shared.ui.metroloop.home.bar.homeBarTabsHeight // MetroLoop
 import com.metrolist.shared.ui.metroloop.home.bar.homeButtonPlace // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.rememberLiveBackdrop // MetroLoop: T41
 import com.metrolist.shared.ui.metroloop.home.rememberHomeLook // MetroLoop: T39
+import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
+import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
+import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.morph.metroLoopPrismOverlay // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
@@ -906,7 +909,13 @@ fun MetrolistApp(
                         !useDesktopLayout &&
                         !isLandscape &&
                         LocalConfiguration.current.smallestScreenWidthDp < 600,
-                cover = homeCoverColor,
+                // MetroLoop: T60 style A's page tint follows the colour of the cover that leads Your Mix, ahead of the playing song's
+                cover =
+                    if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_A) {
+                        HomeAMixLeaderColor.color ?: homeCoverColor
+                    } else {
+                        homeCoverColor
+                    },
             )
         val homeBarActive = homeLook != null // MetroLoop: T40
         val homeBarShape = Settings.shared.metroLoopHomeBarShape // MetroLoop: T40
@@ -965,9 +974,10 @@ fun MetrolistApp(
             }
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
+        val homeForkStyles = setOf(HomeStyle.HOME_A, HomeStyle.HOME_B) // MetroLoop: T59
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens &&
-                !(homeLook?.style == HomeStyle.HOME_B && currentRoute == Screen.Home) // MetroLoop: T49
+                !(homeLook?.style in homeForkStyles && currentRoute == Screen.Home) // MetroLoop: T49, T59
 
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
         val topAppBarScrollBehavior = appBarScrollBehavior()
@@ -1053,11 +1063,14 @@ fun MetrolistApp(
                 MiniPlayerHeight
             }
         val homeBarNames = Settings.shared.metroLoopHomeBarNames // MetroLoop: T48
-        // MetroLoop: T58 the Podcasts/Music button: style B with podcasts not hidden. It always goes Home, on the side it names.
+        // MetroLoop: T58 the Podcasts/Music button: style B with podcasts not hidden, and style A when "Podcasts sits" says the bar (T59).
+        // It always goes Home, on the side it names. Side back applies to both styles, with or without the button.
         val homeSideChoice by HomeSideHolder.state.side.collectAsState()
         LaunchedEffect(Settings.shared.hidePodcasts) { HomeSideHolder.state.refresh() }
-        val homeSideButtonOn = homeLook?.style == HomeStyle.HOME_B && !Settings.shared.hidePodcasts
-        val homeSideOnPodcasts = homeSideButtonOn && homeSideChoice == HomeSide.PODCASTS
+        val homeSideRules = // MetroLoop: T59
+            homeSideUse(homeLook?.style ?: HomeStyle.METROLIST, Settings.shared.metroLoopHomePodcastsA, Settings.shared.hidePodcasts)
+        val homeSideButtonOn = homeSideRules.barButton // MetroLoop: T59
+        val homeSideOnPodcasts = homeSideRules.sideActive && homeSideChoice == HomeSide.PODCASTS // MetroLoop: T59
         val homeSideBackEnabled = homeSideOnPodcasts && currentRoute == Screen.Home
         val homeSideButton =
             if (homeSideButtonOn) {
@@ -1166,7 +1179,7 @@ fun MetrolistApp(
 
         var tvAppHasFocus by remember { mutableStateOf(false) }
         val homeBSlots = remember { HomeBSlots() } // MetroLoop: T49
-        val homeBOn = homeLook?.style == HomeStyle.HOME_B // MetroLoop: T49
+        val homeBOn = homeLook?.style in homeForkStyles // MetroLoop: T49, T59 style A or B is on
         NavigationContentProvider(
             miniPlayerContentInset,
             LocalTvAppHasFocus provides { tvAppHasFocus },
@@ -2953,6 +2966,10 @@ fun getEntryProvider(
                 HomeBRoute(homeBLook, homeScrollToTopEvents) // MetroLoop: T49
                 return@entry // MetroLoop: T49
             } // MetroLoop: T49
+            if (homeBLook?.style == HomeStyle.HOME_A) { // MetroLoop: T59
+                HomeARoute(homeBLook, homeScrollToTopEvents) // MetroLoop: T59
+                return@entry // MetroLoop: T59
+            } // MetroLoop: T59
             HomeScreen(
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },

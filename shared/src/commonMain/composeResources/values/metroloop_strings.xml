@@ -195,6 +195,12 @@
     <string name="metroloop_picks_day">Day: %1$s</string>
     <!-- T49: style B's Home page, its top buttons and settings (debug builds only). -->
     <string name="metroloop_home_liked_music">Liked music</string>
+    <string name="metroloop_home_podcasts_sits">Podcasts sits</string>
+    <string name="metroloop_home_podcasts_switch">Switch at the top</string>
+    <string name="metroloop_home_podcasts_button">Button in the bottom bar</string>
+    <!-- T59: style A's frame, until its parts are built. -->
+    <string name="metroloop_homea_carry_on">Carry on</string>
+    <string name="metroloop_homea_also_unfinished">Also unfinished</string>
     <string name="metroloop_home_top_buttons">Top buttons</string>
     <string name="metroloop_home_top_buttons_with_names">With names</string>
     <string name="metroloop_home_top_buttons_icons_only">Icons only</string>
@@ -222,4 +228,25 @@
     <string name="metroloop_homeb_mix_play">Play your mix</string>
     <string name="metroloop_homeb_mix_getting_ready">Getting %1$s's mix ready…</string>
     <string name="metroloop_homeb_mix_lead_this">Lead with %1$s</string>
+    <string name="metroloop_homea_mix_one_mix">One mix, with %1$s, %2$s and songs you haven't heard.</string>
+    <string name="metroloop_homea_mix_one_mix_two">One mix, with %1$s and songs you haven't heard.</string>
+    <string name="metroloop_homea_mix_one_mix_one">One mix of songs you know and songs you haven't heard.</string>
+    <string name="metroloop_homea_mix_title">Your
+Mix</string>
+    <string name="metroloop_homea_mix_numbers">%1$s · %2$s, %3$s</string>
+    <string name="metroloop_homea_mix_leading">Leading</string>
+    <plurals name="metroloop_homea_mix_new_to_you">
+        <item quantity="one">%1$d new to you</item>
+        <item quantity="other">%1$d new to you</item>
+    </plurals>
+    <plurals name="metroloop_homea_mix_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <plurals name="metroloop_homeb_mix_new_to_you_count">
+        <item quantity="one">%1$d new
+to you</item>
+        <item quantity="other">%1$d new
+to you</item>
+    </plurals>
 </resources>
