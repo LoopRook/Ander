@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.metroloop.home
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
@@ -82,6 +83,21 @@ class HomeLookTest {
                 "$style",
             )
         }
+    }
+
+    @Test
+    fun styleADarkTakesAHintOfTheCoverAtTheTop() {
+        val plain = resolveHomeLook(input(HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK))
+        assertEquals(hex("#2a2b30"), plain.backgroundTop, "no cover: the fixed grey")
+        for (cover in listOf(hex("#c8202c"), hex("#2f6fb0"), hex("#f2ff00"), hex("#ffffff"))) {
+            val look = resolveHomeLook(input(HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover))
+            assertTrue(look.backgroundTop != plain.backgroundTop, "cover $cover tints the top")
+            assertEquals(plain.background, look.background, "cover $cover leaves the page below alone")
+            assertTrue(contrastRatio(look.ink, look.backgroundTop) >= 4.5, "cover $cover keeps white text readable")
+        }
+        // Round 18 measured #372a2f for the red leader (#c8202c family) at 15%: the top stays dark.
+        val red = resolveHomeLook(input(HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = hex("#c8202c")))
+        assertTrue(red.backgroundTop.luminance() < 0.05f, "the top still reads as Dark")
     }
 
     @Test
