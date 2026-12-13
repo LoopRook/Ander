@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -31,6 +32,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.android.LocalAppAccountButton
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalOpenPlayer
@@ -100,6 +104,11 @@ fun HomeBRoute(
         snapshotFlow { podcastScroll.value }.collect { HomeSideHolder.podcastScrollValue = it }
     }
     LaunchedEffect(podcastHome, side) { if (side == HomeSide.PODCASTS) podcastHome.refresh() }
+    // T67: the live watcher runs only while the podcast side is on screen and the app is in front.
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val podcastOnScreen = side == HomeSide.PODCASTS && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(podcastHome, podcastOnScreen) { podcastHome.setVisible(podcastOnScreen) }
+    DisposableEffect(podcastHome) { onDispose { podcastHome.setVisible(false) } }
     var lastScrollToTopEvent by rememberSaveable { mutableLongStateOf(-1L) }
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { event ->
