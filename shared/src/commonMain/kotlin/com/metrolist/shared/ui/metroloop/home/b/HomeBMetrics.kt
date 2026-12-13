@@ -1,7 +1,9 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T49: the pure numbers behind style B's page. Scene geometry is drawn for a 392 dp phone; every scene number is a
- * "design unit" and [HomeBMetrics] turns it into dp for the real width. Text sizes are in sp and never scaled.
+ * "design unit" and [HomeBMetrics] turns it into dp for the real width. Text in a box sized in design units (Three for
+ * today, New this week) scales with the width too, and still follows the phone's text-size setting. The other parts
+ * draw plain sp, as before.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -82,7 +84,6 @@ const val HOME_B_TOP_ROW_HEIGHT = 92f
 const val HOME_B_ICONS_ONLY_ROW_TOP = 60f
 const val HOME_B_TOP_ROW_BAND_HEIGHT = 48f
 private const val MIX_HEIGHT = 692f
-private const val TODAY_HEIGHT = 590f
 private const val NEW_GAP = 10f
 private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
@@ -111,8 +112,9 @@ fun homeBSections(
         y += MIX_HEIGHT
     }
     if (homeBPartHasData(HomeBPart.TODAY, state)) {
-        out += HomeBSection(HomeBPart.TODAY, y, TODAY_HEIGHT)
-        y += TODAY_HEIGHT
+        val todayHeight = todaySceneHeight(state.today)
+        out += HomeBSection(HomeBPart.TODAY, y, todayHeight)
+        y += todayHeight
     }
     val hasNew = homeBPartHasData(HomeBPart.NEW, state)
     if (hasNew) {
@@ -138,6 +140,66 @@ fun homeBPartHasData(
         HomeBPart.NEW -> state.releases.isNotEmpty()
         HomeBPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
     }
+
+/** Where the Today part is against the visible part of the page. */
+enum class TodayZone { ABOVE, VISIBLE, BELOW }
+
+/** What to do about a change in the Today part's wanted height; see [planTodayHeight]. */
+enum class TodayHeightAction { KEEP, HOLD, SNAP }
+
+/** [scrollDelta] (design units) is how far to move the scroll with a [TodayHeightAction.SNAP], so what is in view stays put. */
+data class TodayHeightPlan(
+    val action: TodayHeightAction,
+    val scrollDelta: Float = 0f,
+)
+
+/** Whether the Today part, at [top] with [height], lies above, in, or below the viewport that starts at [scroll]. */
+fun todayZone(
+    top: Float,
+    height: Float,
+    scroll: Float,
+    viewport: Float,
+): TodayZone =
+    when {
+        top + height <= scroll -> TodayZone.ABOVE
+        top >= scroll + viewport -> TodayZone.BELOW
+        else -> TodayZone.VISIBLE
+    }
+
+/**
+ * How the Today part goes from the [shown] height to the [wanted] one without moving what the reader is looking at.
+ * Every change is taken at once, in the frame it is asked for. Only above the viewport does it need care: growth moves
+ * the scroll by the same amount, and a shrink is held until the reader is back at the part (or the page is entered again).
+ */
+fun planTodayHeight(
+    shown: Float,
+    wanted: Float,
+    top: Float,
+    scroll: Float,
+    viewport: Float,
+): TodayHeightPlan {
+    if (wanted == shown) return TodayHeightPlan(TodayHeightAction.KEEP)
+    if (todayZone(top, shown, scroll, viewport) != TodayZone.ABOVE) return TodayHeightPlan(TodayHeightAction.SNAP)
+    return if (wanted > shown) TodayHeightPlan(TodayHeightAction.SNAP, wanted - shown) else TodayHeightPlan(TodayHeightAction.HOLD)
+}
+
+/** [layout] with the Today part at [height]: every part below it moves by the change and keeps its gaps. */
+fun withTodayHeight(
+    layout: List<HomeBSection>,
+    height: Float,
+): List<HomeBSection> {
+    val index = layout.indexOfFirst { it.part == HomeBPart.TODAY }
+    if (index < 0) return layout
+    val change = height - layout[index].height
+    if (change == 0f) return layout
+    return layout.mapIndexed { i, section ->
+        when {
+            i == index -> section.copy(height = height)
+            i > index -> section.copy(top = section.top + change)
+            else -> section
+        }
+    }
+}
 
 /** One part's drawn position on the page, in design units from the top of the scroll content (also used for tilt). */
 data class HomeBDrawnSection(
@@ -180,8 +242,9 @@ fun homeBPagePlacement(
 
 /**
  * The layout to use now. Nothing may jump while picks are still arriving, so the layout last used ([previous]) is kept
- * while [loading]. A new layout is taken when loading has ended, or when nothing has been laid out yet and there is
- * something to lay out. While the very first refresh runs with nothing to show, the Your Mix slot is reserved.
+ * while [loading]. A new layout is taken when loading has ended, when nothing has been laid out yet and there is
+ * something to lay out, or when the held Today part is too short for panels that arrived since. While the very first
+ * refresh runs with nothing to show, the Your Mix slot is reserved.
  */
 fun stableSections(
     previous: List<HomeBSection>?,
@@ -190,7 +253,7 @@ fun stableSections(
     loading: Boolean,
 ): List<HomeBSection> {
     val next = homeBSections(state, top)
-    if (!previous.isNullOrEmpty()) return if (loading) previous else next
+    if (!previous.isNullOrEmpty()) return if (loading && !todayOutgrew(previous, next)) previous else next
     if (loading && next.none { it.part == HomeBPart.MIX }) {
         return homeBSections(
             state.copy(mix = YourMix(leaderId = "", songs = emptyList(), newIds = emptySet()), mixSettled = true),
@@ -198,6 +261,16 @@ fun stableSections(
         )
     }
     return next
+}
+
+/** True when the held Today part is shorter than the new one needs: its panels would otherwise draw over the next part. */
+private fun todayOutgrew(
+    previous: List<HomeBSection>,
+    next: List<HomeBSection>,
+): Boolean {
+    val held = previous.firstOrNull { it.part == HomeBPart.TODAY } ?: return false
+    val now = next.firstOrNull { it.part == HomeBPart.TODAY } ?: return false
+    return now.height > held.height
 }
 
 /** The sections of [layout] that have data: a held slot with no data stays empty, data without a slot waits. */

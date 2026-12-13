@@ -77,13 +77,13 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import org.jetbrains.compose.resources.stringResource
 
-private const val TODAY_SCENE_HEIGHT = 590f
 private const val TODAY_PERSPECTIVE = 900f
 private const val ANDROID_CAMERA_UNIT = 72f
 
 // Zero-tilt projection of CSS (left: 4, top: 8, translateZ: -40) with perspective 900 at origin (196, 247.8).
 private const val HEADING_X = 12.2f
 private const val HEADING_Y = 18.2f
+private const val HEADING_SP = 24f
 private const val PANEL_PAD_TOP = 15f
 private const val PANEL_PAD_X = 16f
 private const val PANEL_NEAR_PAD_START = 40f
@@ -95,6 +95,8 @@ private const val TEXT_PIC_CLEARANCE = 4f
 private const val TITLE_STEP_SP = 1f
 private const val TITLE_LINE_HEIGHT_FACTOR = 0.92f
 private const val DETAIL_MAX_LINES = 3
+private const val DETAIL_SP = 11.5f
+private const val DETAIL_LINE_HEIGHT_FACTOR = 1.35f
 
 private val PanelClipShape = RoundedCornerShape(2.dp)
 private val PanelInk = Color(0xFF141517)
@@ -108,6 +110,7 @@ fun HomeBToday(
     look: HomeLook,
     metrics: HomeBMetrics,
     sceneTop: Float,
+    sceneHeight: Float,
     scroll: () -> Float,
     actions: HomeBActions,
 ) {
@@ -123,7 +126,7 @@ fun HomeBToday(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                rotationX = sceneTiltX(sceneTop, TODAY_SCENE_HEIGHT, scroll(), animationsOn)
+                rotationX = sceneTiltX(sceneTop, sceneHeight, scroll(), animationsOn)
                 cameraDistance = (TODAY_PERSPECTIVE / ANDROID_CAMERA_UNIT) * metrics.scale * density
                 transformOrigin = TransformOrigin(0.5f, 0.5f)
             },
@@ -133,7 +136,7 @@ fun HomeBToday(
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
+            fontSize = (HEADING_SP * metrics.scale).sp,
             letterSpacing = (-0.04).em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -190,14 +193,16 @@ private fun TodayPanelCard(
     val titleColor = if (spot.dark) DarkPanelInk else PanelInk
     val detailColor = if (spot.dark) DarkPanelInkSoft else PanelInkSoft
     val padStart = if (spot.kind == PickKind.SOMEWHERE_NEAR) PANEL_NEAR_PAD_START else PANEL_PAD_X
+    // The boxes are sized in design units, so their text scales with the width too (and still follows the text-size setting).
+    val textScale = metrics.scale
     val detailStyle =
-        remember(fontFamily, detailColor) {
+        remember(fontFamily, detailColor, textScale) {
             TextStyle(
                 color = detailColor,
                 fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 11.5.sp,
-                lineHeight = (11.5f * 1.35f).sp,
+                fontSize = (DETAIL_SP * textScale).sp,
+                lineHeight = (DETAIL_SP * DETAIL_LINE_HEIGHT_FACTOR * textScale).sp,
             )
         }
 
@@ -214,7 +219,7 @@ private fun TodayPanelCard(
         }
 
     val fittedTitle =
-        remember(pick.item.title, reason, spot, titleMaxWidthPx, detailWidthPx, density.density, density.fontScale, fontFamily) {
+        remember(pick.item.title, reason, spot, titleMaxWidthPx, detailWidthPx, density.density, density.fontScale, fontFamily, textScale) {
             val detailHeightPx =
                 textMeasurer
                     .measure(
@@ -238,7 +243,7 @@ private fun TodayPanelCard(
                         metrics.dp(spot.h - spot.picture - PANEL_PAD_TOP - gap - TEXT_PIC_CLEARANCE).roundToPx() - detailHeightPx
                     }
                 }.coerceAtLeast(0).toFloat()
-            val oneLineFloorPx = with(density) { (PANEL_TITLE_MIN_SP * TITLE_LINE_HEIGHT_FACTOR).sp.toPx() }
+            val oneLineFloorPx = with(density) { (PANEL_TITLE_MIN_SP * TITLE_LINE_HEIGHT_FACTOR * textScale).sp.toPx() }
 
             fitTitleForBudget(
                 maxSp = spot.titleSp,
@@ -255,9 +260,9 @@ private fun TodayPanelCard(
                             TextStyle(
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = sp.sp,
+                                fontSize = (sp * textScale).sp,
                                 letterSpacing = (-0.05).em,
-                                lineHeight = (sp * TITLE_LINE_HEIGHT_FACTOR).sp,
+                                lineHeight = (sp * TITLE_LINE_HEIGHT_FACTOR * textScale).sp,
                             ),
                         maxLines = maxLines,
                         overflow = TextOverflow.Ellipsis,
@@ -305,9 +310,9 @@ private fun TodayPanelCard(
                     color = titleColor,
                     fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = fittedTitle.sp.sp,
+                    fontSize = (fittedTitle.sp * textScale).sp,
                     letterSpacing = (-0.05).em,
-                    lineHeight = (fittedTitle.sp * TITLE_LINE_HEIGHT_FACTOR).sp,
+                    lineHeight = (fittedTitle.sp * TITLE_LINE_HEIGHT_FACTOR * textScale).sp,
                     maxLines = fittedTitle.maxLines,
                     overflow = if (fittedTitle.ellipsize) TextOverflow.Ellipsis else TextOverflow.Clip,
                     modifier =
@@ -349,9 +354,9 @@ private fun TodayPanelCard(
                         color = titleColor,
                         fontFamily = fontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = fittedTitle.sp.sp,
+                        fontSize = (fittedTitle.sp * textScale).sp,
                         letterSpacing = (-0.05).em,
-                        lineHeight = (fittedTitle.sp * TITLE_LINE_HEIGHT_FACTOR).sp,
+                        lineHeight = (fittedTitle.sp * TITLE_LINE_HEIGHT_FACTOR * textScale).sp,
                         maxLines = fittedTitle.maxLines,
                         overflow = if (fittedTitle.ellipsize) TextOverflow.Ellipsis else TextOverflow.Clip,
                     )

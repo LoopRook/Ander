@@ -31,6 +31,7 @@ object HomePicksHolder {
     fun get(database: MusicDatabase): HomePicks {
         val existing = picks
         if (existing != null && owner === database) return existing
+        existing?.close()
         return HomePicks(
             source = YouTubeHomePicksSource(database),
             clock = Clock.System,
