@@ -139,6 +139,7 @@ private fun panelStep(
         // The mockup has no such pair next to each other: they share the right side, so Come back overlaps the lower part of
         // Somewhere near by as much as it overlaps Go deeper.
         above == PickKind.SOMEWHERE_NEAR && below == PickKind.COME_BACK -> a.h - overlap
+
         else -> b.y - a.y
     }
 }
