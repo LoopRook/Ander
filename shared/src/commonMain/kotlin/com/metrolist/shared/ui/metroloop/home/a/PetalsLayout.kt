@@ -17,8 +17,10 @@ import com.metrolist.shared.ui.metroloop.home.picks.WebStop
 
 /** The part's heading, then the artist name in giant type: its place, its widest line and its largest size. */
 const val PETALS_HEADING_TOP = 54f
+const val PETALS_HEADING_FONT = 22f
+const val PETALS_HEADING_LINE = 22.44f
+const val PETALS_HEADING_BOTTOM = 76.44f
 const val PETALS_NAME_TOP = 80f
-const val PETALS_NAME_HEIGHT = 76f
 const val PETALS_NAME_WIDTH = 348f
 const val PETALS_NAME_MAX_SP = 78f
 const val PETALS_NAME_MIN_SP = 20f
@@ -26,7 +28,9 @@ const val PETALS_NAME_MIN_SP = 20f
 /** The help line starts under the name; the collage starts under that (the mockup's 156 and 196). */
 const val PETALS_HELP_TOP = 156f
 const val PETALS_STAGE_TOP = 196f
-const val PETALS_STAGE_HEIGHT = 404f
+
+/** The stage must hold the lowest chip: 196 + 412 = 608, and the lowest chip ends at 604. */
+const val PETALS_STAGE_HEIGHT = 412f
 
 /** The stage is the whole phone width; covers and chips live inside it. */
 const val PETALS_BLOCK_WIDTH = 392f
@@ -60,8 +64,18 @@ const val PETALS_CHIP_GAP = 6f
 const val PETALS_CHIP_PADDING = 12f
 const val PETALS_CHIP_MAX_WIDTH = 150f
 
+/**
+ * The two top chips sit in rows that overlap (92 to 122 and 96 to 126), so their pills may never meet: a cap of 184
+ * leaves 8 between a left pill at 8 and a right pill at 384. Lower chips have their own rows and do not need it, but one
+ * cap keeps every pair apart if the places ever change.
+ */
+const val PETALS_CHIP_CAP = 184f
+
 /** A chip keeps this far from the block's sides. */
 const val PETALS_CHIP_MARGIN = 8f
+
+/** The chip's text size in design units; like every size in the block it scales with the phone width. */
+const val PETALS_CHIP_SP = 14f
 
 /** The discovered curve of the mockup's six clips: f6, k11, c, f8, f5, f7. */
 enum class PetalsShape(
@@ -114,9 +128,6 @@ data class PetalsRect(
 ) {
     val right: Float get() = left + width
     val bottom: Float get() = top + height
-
-    /** True when the two boxes share more than an edge. */
-    fun overlaps(other: PetalsRect): Boolean = left < other.right && other.left < right && top < other.bottom && other.top < bottom
 }
 
 /** A name chip and the artist it belongs to. */
@@ -125,17 +136,6 @@ data class PetalsChip(
     val name: String,
     val rect: PetalsRect,
 )
-
-/** One thing the web draws, in draw order: every cover first, then every chip above all of them. */
-sealed interface PetalsLayer {
-    data class Cover(
-        val cover: PetalsCover,
-    ) : PetalsLayer
-
-    data class Chip(
-        val chip: PetalsChip,
-    ) : PetalsLayer
-}
 
 /**
  * The covers drawn for [stop]: the middle one first, then the ones around it in the five places, with no artist twice
@@ -157,29 +157,46 @@ fun optimisticPetalsCovers(
 }
 
 /**
- * The giant name's size: the mockup's 78, shrunk so a long name fits the 348 wide line (0.6 of the size per letter), and
- * never below 20. [fontScale] keeps the rendered line the same width when the owner's text setting is larger.
+ * Where the heading starts: its line box ends at the mockup's 76.44 design units, so a larger text setting moves it up
+ * instead of down into the giant name. At 1.0 this is the mockup's 54.
+ */
+fun petalsHeadingTop(fontScale: Float): Float =
+    (PETALS_HEADING_BOTTOM - PETALS_HEADING_LINE * fontScale.coerceAtLeast(0.1f)).coerceAtLeast(0f)
+
+/** The giant name's design size before the screen and text scales: the mockup's 78, fitted to 348, and at least 20. */
+fun petalsNameDesignSp(name: String): Float {
+    val fit = PETALS_NAME_WIDTH / (name.length.coerceAtLeast(1) * 0.6f)
+    return minOf(PETALS_NAME_MAX_SP, fit).coerceAtLeast(PETALS_NAME_MIN_SP)
+}
+
+/**
+ * The giant name's size in sp for a screen of [widthScale] and a text setting of [fontScale]. Dividing by the text scale
+ * keeps the drawn line at its design size when the owner asks for larger text; multiplying by the screen scale keeps it
+ * fitting the same 348 design units on a narrower phone.
  */
 fun petalsNameSp(
     name: String,
     fontScale: Float = 1f,
-): Float {
-    val perLetter = 0.6f * fontScale.coerceAtLeast(0.1f)
-    val fit = PETALS_NAME_WIDTH / (name.length.coerceAtLeast(1) * perLetter)
-    return minOf(PETALS_NAME_MAX_SP, fit).coerceAtLeast(PETALS_NAME_MIN_SP)
-}
+    widthScale: Float = 1f,
+): Float = petalsNameDesignSp(name) * widthScale / fontScale.coerceAtLeast(0.1f)
+
+/** The chip's text size in sp: 14 design units, scaled with the phone width like the pill around it. */
+fun petalsChipSp(widthScale: Float): Float = PETALS_CHIP_SP * widthScale
 
 /** The mockup's 7.8 per letter at 700 weight, rounded up for headroom; the padding does not grow with the text. */
 private const val CHIP_LETTER_WIDTH = 8f
 
-/** The chip's width: its text plus 24, capped at the mockup's 150 scaled with the text size, and never past the block. */
+/**
+ * The chip's width: its text plus 24, capped at the mockup's 150 scaled with the text size, at [PETALS_CHIP_CAP] so the
+ * two top pills can never meet, and never past the block.
+ */
 fun petalsChipWidth(
     name: String,
     fontScale: Float = 1f,
 ): Float {
     val scale = fontScale.coerceAtLeast(0.1f)
     val wanted = name.length * CHIP_LETTER_WIDTH * scale + PETALS_CHIP_PADDING * 2f
-    return minOf(PETALS_CHIP_MAX_WIDTH * scale, wanted, PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN * 2f)
+    return minOf(PETALS_CHIP_MAX_WIDTH * scale, PETALS_CHIP_CAP, wanted, PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN * 2f)
 }
 
 /**
@@ -217,13 +234,4 @@ fun petalsChips(
             val name = names[cover.artistId].orEmpty()
             PetalsChip(cover.artistId, name, petalsChipRect(name, cover.x, cover.y, cover.size, fontScale))
         }
-}
-
-/** Everything drawn, in order: the outer covers, the middle cover over them, then the chips above all of them. */
-fun petalsLayers(
-    stop: WebStop,
-    fontScale: Float = 1f,
-): List<PetalsLayer> {
-    val covers = petalsCovers(stop).sortedBy { if (it.centre) 1 else 0 }
-    return covers.map { PetalsLayer.Cover(it) } + petalsChips(stop, fontScale).map { PetalsLayer.Chip(it) }
 }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,7 +81,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-private const val CHIP_SP = 14f
 private const val CHIP_SHADOW_DP = 8f
 private const val COVER_PRESS_MS = 120
 private const val COVER_PRESS_SCALE = 0.95f
@@ -127,6 +127,12 @@ private class WebNodeMotion(
 
     /** Whether this cover is drawn with a name chip; false for the middle and for a middle that is fading out. */
     var around by mutableStateOf(false)
+
+    /** Whether the chip is still drawn; a cover that becomes the middle fades its chip out first. */
+    var chipShown by mutableStateOf(false)
+
+    /** The chip's own fade, so a cover that becomes the middle does not lose its chip in one frame. */
+    val chipAlpha = Animatable(1f)
 }
 
 @Composable
@@ -158,7 +164,12 @@ internal fun HomeAWeb(
     val heading = stringResource(Res.string.metroloop_homeb_web_heading)
     val help = stringResource(Res.string.metroloop_homea_web_help)
     val side = area.metrics.dp(WEB_A_SIDE)
-    val nameSize = petalsNameSp(centreName, fontScale)
+    val widthScale = area.metrics.scale
+    val nameSize = petalsNameSp(centreName, fontScale, widthScale)
+    val headingSp = PETALS_HEADING_FONT * widthScale
+    val headingLineSp = PETALS_HEADING_LINE * widthScale
+    val helpSp = 15f * widthScale
+    val helpLineSp = 21f * widthScale
 
     // The nudge: 200 ms after the web comes into view, again 4 s later, and never after a cover was used.
     val windowHeight = LocalWindowInfo.current.containerSize.height
@@ -179,18 +190,41 @@ internal fun HomeAWeb(
         }
     }
 
+    fun tap(
+        artist: ArtistItem,
+        centre: Boolean,
+    ) {
+        if (centre) {
+            used = true
+            WebANudgeSession.used = true
+            actions.openArtist(artist.id)
+        } else if (tapped == null) {
+            tapped = artist.id
+            used = true
+            WebANudgeSession.used = true
+            // If the web has not moved when this ends, the covers go back; if the artist has no similar artists, open
+            // that artist's page instead of leaving a dead-end web.
+            actions.goTo(artist) { result ->
+                tapped = null
+                if (active && result == WebMoveResult.NO_SIMILAR) {
+                    actions.openArtist(artist.id)
+                }
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Text(
             text = heading,
             modifier =
                 Modifier
-                    .offset(x = side, y = area.metrics.dp(PETALS_HEADING_TOP))
+                    .offset(x = side, y = area.metrics.dp(petalsHeadingTop(fontScale)))
                     .width(area.metrics.dp(PETALS_BLOCK_WIDTH - WEB_A_SIDE * 2f)),
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            lineHeight = 22.44.sp,
+            fontSize = headingSp.sp,
+            lineHeight = headingLineSp.sp,
             letterSpacing = (-0.02).em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -222,8 +256,8 @@ internal fun HomeAWeb(
             color = look.inkSoft,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Normal,
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
+            fontSize = helpSp.sp,
+            lineHeight = helpLineSp.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -247,32 +281,15 @@ internal fun HomeAWeb(
                         look = look,
                         area = area,
                         pxPerDesign = pxPerDesign,
-                        onTap = { artist ->
-                            if (motion.artistId == centreId) {
-                                used = true
-                                WebANudgeSession.used = true
-                                actions.openArtist(artist.id)
-                            } else if (tapped == null) {
-                                tapped = artist.id
-                                used = true
-                                WebANudgeSession.used = true
-                                // If the web has not moved when this ends, the covers go back; if the artist has no
-                                // similar artists, open that artist's page instead of leaving a dead-end web.
-                                actions.goTo(artist) { result ->
-                                    tapped = null
-                                    if (active && result == WebMoveResult.NO_SIMILAR) {
-                                        actions.openArtist(artist.id)
-                                    }
-                                }
-                            }
-                        },
+                        onTap = { artist -> tap(artist, motion.artistId == centreId) },
                     )
                 }
             }
-            // The name chips are their own layer above every cover, so no cover ever draws over one.
-            motions.filter { it.around }.forEach { motion ->
+            // The name chips are their own layer above every cover, so no cover ever draws over one. A chip taps the
+            // same artist as its cover, but it stays out of TalkBack: the cover already carries the label.
+            motions.filter { it.chipShown }.forEach { motion ->
                 key("chip:${motion.artistId}") {
-                    PetalsChipView(motion, look, area, pxPerDesign, fontScale)
+                    PetalsChipView(motion, look, area, pxPerDesign, fontScale, onTap = { artist -> tap(artist, centre = false) })
                 }
             }
         }
@@ -377,7 +394,7 @@ private fun PetalsCoverView(
     }
 }
 
-/** The name chip under an outer cover: on its own layer, following the cover, never read twice by TalkBack. */
+/** The name chip under an outer cover: on its own layer, tapping like its cover, never read twice by TalkBack. */
 @Composable
 private fun PetalsChipView(
     motion: WebNodeMotion,
@@ -385,12 +402,16 @@ private fun PetalsChipView(
     area: HomeASlotArea,
     pxPerDesign: Float,
     fontScale: Float,
+    onTap: (ArtistItem) -> Unit,
 ) {
     val artist = motion.artist ?: return
+    if (!motion.chipShown) return
     val name = artist.title
     val width = petalsChipWidth(name, fontScale)
+    val chipSp = petalsChipSp(area.metrics.scale)
     val shadow = if (look.isDark) ShadowDark else ShadowLight
     val corner = RoundedCornerShape(area.metrics.dp(PETALS_CHIP_HEIGHT / 2f))
+    val source = remember { MutableInteractionSource() }
     Box(
         Modifier
             .offset {
@@ -402,20 +423,27 @@ private fun PetalsChipView(
                 // A cover that is still growing in shows its name only as it nears its size.
                 val target = motion.targetSize.coerceAtLeast(1f)
                 val grown = ((motion.size.value / target - ENTER_RATIO) / (1f - ENTER_RATIO)).coerceIn(0f, 1f)
-                alpha = motion.alpha.value * grown
+                alpha = motion.alpha.value * motion.chipAlpha.value * grown
             }.shadow(area.metrics.dp(CHIP_SHADOW_DP), corner, clip = false, ambientColor = shadow, spotColor = shadow)
             .background(look.panel, corner)
-            // The cover already says "Open <artist>. Similar to <centre>"; the chip must not be a stop of its own.
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                role = Role.Button,
+                onClick = { onTap(artist) },
+            )
+            // The cover already says "Open <artist>. Similar to <centre>"; the chip is touch only, not a focus stop.
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = name,
+            modifier = Modifier.padding(horizontal = area.metrics.dp(PETALS_CHIP_PADDING)),
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = CHIP_SP.sp,
-            lineHeight = (CHIP_SP * 1.2f).sp,
+            fontSize = chipSp.sp,
+            lineHeight = (chipSp * 1.2f).sp,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -437,7 +465,10 @@ private fun rememberAWebMotions(
         remember {
             targets.mapTo(mutableStateListOf()) { cover ->
                 WebNodeMotion(cover.artistId, artists[cover.artistId], cover.x, cover.y, cover.size, 1f)
-                    .also { it.around = !cover.centre }
+                    .also {
+                        it.around = !cover.centre
+                        it.chipShown = !cover.centre
+                    }
             }
         }
     LaunchedEffect(targets, animationsOn) {
@@ -462,6 +493,24 @@ private fun rememberAWebMotions(
                 ).also { motions += it }
             motion.around = !target.centre
             motion.targetSize = target.size
+            if (target.centre) {
+                // A cover that becomes the middle fades its chip out while it moves there, instead of popping.
+                if (motion.chipShown) {
+                    launch {
+                        if (animationsOn) {
+                            motion.chipAlpha.animateTo(0f, tween(MOVE_MS, easing = FadeEasing))
+                        } else {
+                            motion.chipAlpha.snapTo(0f)
+                        }
+                        if (!motion.around) motion.chipShown = false
+                    }
+                }
+            } else {
+                motion.chipShown = true
+                launch {
+                    if (animationsOn) motion.chipAlpha.animateTo(1f, tween(FADE_MS)) else motion.chipAlpha.snapTo(1f)
+                }
+            }
             launch { motion.moveTo(target, animationsOn) }
         }
     }

@@ -33,6 +33,24 @@ class WebALayoutTest {
             ),
         )
 
+    /** Every name long enough to reach the chip cap, so the pairs are tested at their widest. */
+    private val longStop =
+        WebStop(
+            artist("lead", "Lowfield Choir"),
+            listOf(
+                artist("a", "Florence and the Machine Tribute"),
+                artist("b", "Mumford and Sons Band"),
+                artist("c", "The Extremely Long Artist Name"),
+                artist("d", "Second Window Ensemble"),
+                artist("e", "Amber Hours Orchestra"),
+            ),
+        )
+
+    private fun overlaps(
+        a: PetalsRect,
+        b: PetalsRect,
+    ): Boolean = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
     @Test
     fun theCoversTakeThePetalsPlacesAndSizes() {
         val covers = petalsCovers(stop)
@@ -56,32 +74,34 @@ class WebALayoutTest {
     }
 
     @Test
-    fun everyChipSitsInsideTheBlockAndNoCoverIsDrawnOverOne() {
+    fun everyChipSitsInsideTheStageAndTheBlock() {
         for (scale in listOf(1f, 1.3f)) {
-            val layers = petalsLayers(stop, scale)
-            layers.forEachIndexed { index, layer ->
-                if (layer !is PetalsLayer.Chip) return@forEachIndexed
-                val chip = layer.chip.rect
-                val top = PETALS_STAGE_TOP + chip.top
-                assertTrue(chip.left >= 0f, "${layer.chip.name} leaves the left edge")
-                assertTrue(chip.right <= PETALS_BLOCK_WIDTH, "${layer.chip.name} leaves the right edge")
-                assertTrue(top >= 0f, "${layer.chip.name} starts above the block")
-                assertTrue(top + chip.height <= HOME_A_WEB_HEIGHT, "${layer.chip.name} runs past the block")
-                // Nothing drawn after the chip may hide it.
-                for (later in layers.drop(index + 1)) {
-                    if (later is PetalsLayer.Cover) {
-                        assertFalse(
-                            chip.overlaps(
-                                PetalsRect(
-                                    later.cover.x - later.cover.size / 2f,
-                                    PETALS_STAGE_TOP + later.cover.y - later.cover.size / 2f,
-                                    later.cover.size,
-                                    later.cover.size,
-                                ),
-                            ),
-                            "${later.cover.artistId} is drawn over ${layer.chip.name}'s chip",
-                        )
-                    }
+            for (chip in petalsChips(stop, scale)) {
+                val rect = chip.rect
+                val top = PETALS_STAGE_TOP + rect.top
+                assertTrue(rect.left >= 0f, "${chip.name} leaves the left edge")
+                assertTrue(rect.right <= PETALS_BLOCK_WIDTH, "${chip.name} leaves the right edge")
+                assertTrue(top >= PETALS_STAGE_TOP, "${chip.name} starts above the stage")
+                assertTrue(
+                    top + rect.height <= PETALS_STAGE_TOP + PETALS_STAGE_HEIGHT,
+                    "${chip.name} runs past the stage",
+                )
+                assertTrue(top + rect.height <= HOME_A_WEB_HEIGHT, "${chip.name} runs past the part")
+            }
+        }
+    }
+
+    @Test
+    fun noTwoChipsOverlapAtNormalOrLargeText() {
+        for (scale in listOf(1f, 1.3f)) {
+            val chips = petalsChips(longStop, scale)
+            assertEquals(5, chips.size)
+            for (i in chips.indices) {
+                for (j in i + 1 until chips.size) {
+                    assertFalse(
+                        overlaps(chips[i].rect, chips[j].rect),
+                        "${chips[i].name} overlaps ${chips[j].name} at $scale",
+                    )
                 }
             }
         }
@@ -94,12 +114,13 @@ class WebALayoutTest {
             val width = petalsChipWidth("Lowfield Choir", scale)
             assertTrue(width >= 14 * 8f * scale + 24f, "the chip is narrower than its text at $scale")
             assertTrue(width <= 150f * scale + 0.01f, "the chip is wider than the mockup's cap at $scale")
+            assertTrue(width <= PETALS_CHIP_CAP, "the chip is wider than the pair cap at $scale")
         }
-        // A name longer than the chip may hold is ellipsized, not pushed off the block.
+        // A name longer than the cap allows is ellipsized, not pushed off the block.
         val long = "The Longfield Community Choir of Somewhere Else"
         for (scale in listOf(1f, 1.3f)) {
             val width = petalsChipWidth(long, scale)
-            assertEquals(150f * scale, width, 0.01f)
+            assertEquals(minOf(150f * scale, PETALS_CHIP_CAP), width, 0.01f)
             val rect = petalsChipRect(long, 340f, 262f, 96f, scale)
             assertTrue(rect.left >= PETALS_CHIP_MARGIN, "the long chip leaves the left edge")
             assertTrue(rect.right <= PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN, "the long chip leaves the right edge")
@@ -107,11 +128,29 @@ class WebALayoutTest {
     }
 
     @Test
-    fun theGiantNameShrinksForLongNamesAndForLargerText() {
-        assertEquals(78f, petalsNameSp("Vela", 1f))
-        assertEquals(58f, petalsNameSp("Lowfield Q", 1f), 0.01f)
-        assertTrue(petalsNameSp("A very long invented artist name that will not fit", 1f) >= PETALS_NAME_MIN_SP)
-        assertTrue(petalsNameSp("Lowfield Q", 1.3f) < petalsNameSp("Lowfield Q", 1f))
+    fun theGiantNameClearsTheHelpAndTheHeadingAtEveryWidth() {
+        assertEquals(PETALS_HEADING_TOP, petalsHeadingTop(1f), 0.01f)
+        assertEquals(78f, petalsNameDesignSp("Vela"))
+        assertEquals(58f, petalsNameDesignSp("Lowfield Q"), 0.01f)
+        for (width in listOf(392f, 320f)) {
+            val metrics = homeAMetrics(width)
+            for (text in listOf(1f, 1.3f)) {
+                val nameSp = petalsNameSp("Vela", text, metrics.scale)
+                val nameTop = metrics.dp(PETALS_NAME_TOP).value
+                val nameLine = nameSp * 0.95f * text
+                val helpTop = metrics.dp(PETALS_HELP_TOP).value
+                assertTrue(nameTop + nameLine <= helpTop + 0.01f, "the name reaches the help at $width / $text")
+                val headingTop = metrics.dp(petalsHeadingTop(text)).value
+                val headingLine = PETALS_HEADING_LINE * metrics.scale * text
+                assertTrue(headingTop + headingLine <= nameTop + 0.01f, "the heading reaches the name at $width / $text")
+            }
+        }
+    }
+
+    @Test
+    fun chipTextScalesWithThePhoneWidth() {
+        assertEquals(14f, petalsChipSp(1f), 0.001f)
+        assertEquals(14f * 320f / 392f, petalsChipSp(homeAMetrics(320f).scale), 0.001f)
     }
 
     @Test
