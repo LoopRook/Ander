@@ -45,11 +45,8 @@ class PodcastAShowsListTest {
         assertEquals(16f + 19.6f + 8f + 52f, oneChip, 0.01f)
         val many = podcastACaughtHeight(List(40) { "Caught $it" })
         assertTrue(many > oneChip)
-        assertEquals(
-            PODCAST_A_ROW_TOP + podcastAListHeight(2) + oneChip,
-            podcastAShowsHeight(statuses(2, 1).dropLast(1) + ShowStatus(PodcastItem("c", "Show", null), 0, null, false), HomeShowsLookA.LIST),
-            0.01f,
-        )
+        val list = statuses(2, 0) + ShowStatus(PodcastItem("c", "Show", null), 0, null, false)
+        assertEquals(PODCAST_A_ROW_TOP + podcastAListHeight(2) + oneChip, podcastAShowsHeight(list, HomeShowsLookA.LIST), 0.01f)
     }
 
     @Test

@@ -189,7 +189,17 @@ fun HomeBPodcastPage(
                                 }
 
                                 PodcastPart.SHOWS -> {
-                                    PodcastShows(state, look, metrics, section.top, section.height, scrollUnits, showsOrder, onShowsOrder, actions)
+                                    PodcastShows(
+                                        state = state,
+                                        look = look,
+                                        metrics = metrics,
+                                        sectionTop = section.top,
+                                        sectionHeight = section.height,
+                                        scroll = scrollUnits,
+                                        order = showsOrder,
+                                        onOrder = onShowsOrder,
+                                        actions = actions,
+                                    )
                                 }
                             }
                         }

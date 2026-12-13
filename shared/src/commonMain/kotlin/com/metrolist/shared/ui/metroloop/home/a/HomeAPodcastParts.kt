@@ -88,9 +88,9 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_time_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_heading
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.PODCAST_CARRY_MAX
 import com.metrolist.shared.ui.metroloop.home.b.PodcastTimeMemory

@@ -8,10 +8,10 @@
 package com.metrolist.shared.ui.metroloop.home.a
 
 import androidx.compose.ui.graphics.Color
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.TEXT_CONTRAST
 import com.metrolist.shared.ui.metroloop.home.b.PODCAST_CARRY_MAX
 import com.metrolist.shared.ui.metroloop.home.b.resolveCarry
-import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.b.wholeMinutes
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.moveUntilReadable
@@ -135,8 +135,10 @@ const val PODCAST_A_CHIP_LETTER = 8.1f
 const val PODCAST_A_SHOWS_WIDTH = 392f
 
 /** A caught-up chip's width for [name], as the row count assumes it; the real chip is never wider. */
-fun podcastAChipWidth(name: String): Float =
-    PODCAST_A_CHIP_PAD_START + PODCAST_A_CHIP_COVER + PODCAST_A_CHIP_COVER_GAP + name.length * PODCAST_A_CHIP_LETTER + PODCAST_A_CHIP_PAD_END
+fun podcastAChipWidth(name: String): Float {
+    val fixed = PODCAST_A_CHIP_PAD_START + PODCAST_A_CHIP_COVER + PODCAST_A_CHIP_COVER_GAP + PODCAST_A_CHIP_PAD_END
+    return fixed + name.length * PODCAST_A_CHIP_LETTER
+}
 
 /** How tall the caught-up block is for [names]: its label and its chip rows, with the gap above; 0 for none. */
 fun podcastACaughtHeight(names: List<String>): Float {

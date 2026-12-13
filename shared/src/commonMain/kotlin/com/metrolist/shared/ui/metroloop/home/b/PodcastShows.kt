@@ -148,12 +148,9 @@ private fun SortButton(
     metrics: HomeBMetrics,
     onClick: () -> Unit,
 ) {
-    val label =
-        stringResource(if (order == HomeShowsOrderB.NEW_FIRST) Res.string.metroloop_shows_sort_new else Res.string.metroloop_shows_sort_time)
-    val description =
-        stringResource(
-            if (order == HomeShowsOrderB.NEW_FIRST) Res.string.metroloop_shows_sort_new_desc else Res.string.metroloop_shows_sort_time_desc,
-        )
+    val newFirst = order == HomeShowsOrderB.NEW_FIRST
+    val label = stringResource(if (newFirst) Res.string.metroloop_shows_sort_new else Res.string.metroloop_shows_sort_time)
+    val description = stringResource(if (newFirst) Res.string.metroloop_shows_sort_new_desc else Res.string.metroloop_shows_sort_time_desc)
     val size = maxOf(48.dp, metrics.dp(SORT_SIZE))
     Box(
         Modifier

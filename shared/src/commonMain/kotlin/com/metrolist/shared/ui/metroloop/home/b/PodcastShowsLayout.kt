@@ -72,7 +72,10 @@ sealed interface ShowsScene {
 }
 
 /** A caught-up chip's width for [name], as the row count assumes it. */
-fun showsChipWidth(name: String): Float = SHOWS_CHIP_PAD_START + SHOWS_CHIP_COVER + SHOWS_CHIP_COVER_GAP + name.length * SHOWS_CHIP_LETTER + SHOWS_CHIP_PAD_END
+fun showsChipWidth(name: String): Float {
+    val fixed = SHOWS_CHIP_PAD_START + SHOWS_CHIP_COVER + SHOWS_CHIP_COVER_GAP + SHOWS_CHIP_PAD_END
+    return fixed + name.length * SHOWS_CHIP_LETTER
+}
 
 /** The caught-up panel's height for [names]: padding, title and the chip rows. */
 fun showsCaughtPanelHeight(names: List<String>): Float {
