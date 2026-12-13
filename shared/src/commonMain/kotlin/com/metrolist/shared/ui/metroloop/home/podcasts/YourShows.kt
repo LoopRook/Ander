@@ -125,4 +125,3 @@ data class ShowsMetrics(
     /** The height in design units of [sp] of text at its line height, once the phone's text size is applied. */
     fun text(sp: Float): Float = units(sp * fontScale)
 }
-
