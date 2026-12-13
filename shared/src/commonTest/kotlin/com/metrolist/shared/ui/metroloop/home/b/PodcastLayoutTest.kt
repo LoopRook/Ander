@@ -242,4 +242,16 @@ class PodcastLayoutTest {
         assertNull(wholeMinutes(0L))
         assertNull(wholeMinutes(null))
     }
+
+    @Test
+    fun theTimeResultKeepsOneHeightForEveryChoiceAndAlwaysHasAProgressRow() {
+        // The result lives in a fixed 176 box for 15, 30, 60+ and "nothing fits"; the bar sits inside it.
+        assertEquals(176f, TIME_RESULT.height)
+        assertTrue(TIME_PROGRESS_BOTTOM + TIME_PROGRESS_HEIGHT <= TIME_RESULT.height)
+        assertTrue(TIME_PROGRESS_LEFT + TIME_PROGRESS_WIDTH <= TIME_RESULT.width - 16f)
+        // Started shows the fill, unstarted and unknown show the empty track, never a shorter row.
+        assertEquals(0.25f, timeHeardShare(episode("a")))
+        assertEquals(0f, timeHeardShare(episode("a").copy(positionMs = null)))
+        assertEquals(0f, timeHeardShare(episode("a").copy(lengthMs = null)))
+    }
 }

@@ -209,6 +209,13 @@ fun dialNumber(leftMs: Long?): String? {
 /** Whole minutes of [ms], rounded up; null when unknown or zero, so no "0 min" is ever shown. */
 fun wholeMinutes(ms: Long?): Int? = if (ms == null || ms <= 0L) null else minutesCeil(ms)
 
+/** How much of [episode] has been heard, 0 to 1; an unknown or zero length is 0, so its bar is the empty track. */
+fun timeHeardShare(episode: Episode): Float {
+    val length = episode.lengthMs ?: return 0f
+    if (length <= 0L) return 0f
+    return ((episode.positionMs ?: 0L).toFloat() / length).coerceIn(0f, 1f)
+}
+
 /** A day named for a heading line: today, yesterday, or the weekday within the last week; null when older or ahead. */
 sealed interface DayWord {
     data object Today : DayWord
@@ -283,6 +290,14 @@ const val CARRY_TIP_TOP = 658f
 
 val TIME_RESULT = Place(44f, 176f, 304f, 176f, 24f)
 val TIME_PLAY = Place(28f, 284f, 78f, 78f, 70f)
+
+/** The result card's progress bar, always drawn inside its fixed 176 box (an unstarted episode shows the empty track). */
+const val TIME_PROGRESS_HEIGHT = 4f
+const val TIME_PROGRESS_BOTTOM = 10f
+
+/** It starts clear of the red play button that overlaps the card's bottom left. */
+const val TIME_PROGRESS_LEFT = 60f
+const val TIME_PROGRESS_WIDTH = 136f
 
 private const val TIME_PANEL_NEAR = 52f
 private const val TIME_PANEL_FAR = -30f
