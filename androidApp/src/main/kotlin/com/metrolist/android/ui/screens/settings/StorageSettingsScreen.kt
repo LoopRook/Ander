@@ -177,7 +177,10 @@ fun StorageSettingsScreen(
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val animatedArtworkService: AnimatedArtworkService = koinInject()
     val database: MusicDatabase = koinInject()
-    val folderAudioImport = remember(context, database, audioCacheManager) { FolderAudioImport(context, database, audioCacheManager) }
+    val folderAudioImport =
+        remember(context, database, audioCacheManager) {
+            FolderAudioImport(context, database, audioCacheManager)
+        }
 
     val songCacheTypeString = stringResource(Res.string.song_cache).lowercase()
     val imageCacheTypeString = stringResource(Res.string.image_cache).lowercase()
@@ -236,7 +239,10 @@ fun StorageSettingsScreen(
     var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
     var cacheLimitRequestId by remember { mutableIntStateOf(0) }
 
-    fun selectDownloadLocation(location: String, offerFolderImportAfterMigration: Boolean = false) {
+    fun selectDownloadLocation(
+        location: String,
+        offerFolderImportAfterMigration: Boolean = false,
+    ) {
         Settings.shared.downloadLocation = location
         downloadLocation = location
         migrationFailed = false
@@ -395,6 +401,8 @@ fun StorageSettingsScreen(
                         folderAudioImport.import(path) { progress ->
                             folderImportProgress = progress
                         }
+                    folderImportRunning = false
+                    folderImportProgress = null
                     folderImportResult = result
                     refreshStorageSizes()
                 } catch (e: CancellationException) {
@@ -949,7 +957,8 @@ fun StorageSettingsScreen(
                         isLast = !isCustomLocation,
                     )
                     if (isCustomLocation) {
-                        val hasCustomFolder = Settings.shared.customDownloadPath.isNotBlank()
+                        val hasCustomFolder =
+                            customDownloadPath.isNotBlank() && hasPersistedFolderAccess(context, customDownloadPath)
                         SettingsSubScreenItemRow(
                             item =
                                 SettingsSubScreenItem(

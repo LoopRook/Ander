@@ -55,7 +55,11 @@ fun matchFolderAudioFiles(
     var duplicates = 0
 
     for (file in files.sortedBy { it.documentUri }) {
-        val identity = file.identity() ?: run { unmatched++; continue }
+        val identity =
+            file.identity() ?: run {
+                unmatched++
+                continue
+            }
         val candidates = byTitleAndArtist[identity.key].orEmpty()
         val withinDuration =
             if (file.durationMs == null) {
@@ -68,9 +72,18 @@ fun matchFolderAudioFiles(
             }
         val song = withinDuration.singleOrNull()
         when {
-            song == null -> unmatched++
-            song.alreadyDownloaded -> alreadyDownloaded++
-            song.id in claimed -> duplicates++
+            song == null -> {
+                unmatched++
+            }
+
+            song.alreadyDownloaded -> {
+                alreadyDownloaded++
+            }
+
+            song.id in claimed -> {
+                duplicates++
+            }
+
             else -> {
                 claimed += song.id
                 matches += FolderImportMatch(song.id, file)
@@ -100,7 +113,9 @@ internal fun normalizeFolderMatchText(value: String): String =
         }
     }
 
-private data class FileIdentity(val key: String)
+private data class FileIdentity(
+    val key: String,
+)
 
 private fun FolderAudioFile.identity(): FileIdentity? {
     val taggedTitle = title?.takeIf(String::isNotBlank)

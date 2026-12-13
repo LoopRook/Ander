@@ -10,12 +10,12 @@ import com.metrolist.shared.storage.FolderAudioFile
 import com.metrolist.shared.storage.FolderImportMatches
 import com.metrolist.shared.storage.FolderSong
 import com.metrolist.shared.storage.matchFolderAudioFiles
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.util.Locale
 
 /**
  * Indexes audio that is already in the chosen folder as downloads. It never copies, moves or deletes a
