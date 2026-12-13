@@ -758,6 +758,7 @@ class ExoPlaybackPlayer(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (source !== exo || controllerClock != null) return
                 _isPlaying.value = isPlaying
+                if (isPlaying) SkipLatencyLog.firstAudio(exo.currentPosition.coerceAtLeast(0L)) // MetroLoop: T81
                 sabrPlaybackCache.setPlaying(isPlaying)
                 recordPlaybackState("Android audio rendering changed.")
                 val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
@@ -1211,6 +1212,7 @@ class ExoPlaybackPlayer(
         )
         exo.pause()
         exo.stop()
+        SkipLatencyLog.stopped() // MetroLoop: T81
         sabrPlaybackCache.release(activeAudioSource)
         activeAudioSource?.closePlaybackSource()
         activeAudioSource = null
@@ -2434,6 +2436,7 @@ class ExoPlaybackPlayer(
                 } else {
                     selectedSong
                 }
+            SkipLatencyLog.noteCommandIfNone(ItemChangeCause.AUTO_ADVANCE) // MetroLoop: T81
             if (swapToPreloaded(token, resource, song, 1f)) return
         }
         val restorePositionMs = nextPlaylistPreviousPositionMs ?: _currentPosition.value
@@ -2665,6 +2668,10 @@ class ExoPlaybackPlayer(
         )
         if (previousInstance > 0L) previousReporter.onPlaybackStopped(previousInstance, previousPosition)
         retirePlaybackReporter(previousReporter)
+        // MetroLoop: T81. A promotion has no resolve or prepare of its own; the first audio is now if the player already plays.
+        SkipLatencyLog.beginItem(requestCounter, ItemChangePath.PROMOTE, candidate.currentPosition.coerceAtLeast(0L), PreloadState.READY)
+        SkipLatencyLog.mark(requestCounter, SkipMark.PREPARED)
+        if (candidate.isPlaying) SkipLatencyLog.firstAudio(candidate.currentPosition.coerceAtLeast(0L))
         return true
     }
 
@@ -3402,9 +3409,14 @@ class ExoPlaybackPlayer(
         backward: Boolean = false,
     ) {
         song ?: return
+        // MetroLoop: T81. What the next-track preload was doing when this request dropped it (a prepared player means the
+        // request was chosen although a preload was waiting).
+        val preloadWas =
+            if (nextPlayer != null || nextPlaylistIndex != C.INDEX_UNSET) PreloadState.READY else SkipLatencyLog.preloadProbe()
         cancelNextInternal()
         val startPositionMs = positionMs.coerceAtLeast(0L)
         requestCounter++
+        SkipLatencyLog.beginItem(requestCounter, ItemChangePath.REQUEST, startPositionMs, preloadWas) // MetroLoop: T81
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         queueTrackChangePending = true
         playbackTransitions.beginQueue()

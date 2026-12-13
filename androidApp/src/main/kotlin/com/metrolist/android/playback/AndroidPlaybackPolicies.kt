@@ -138,6 +138,9 @@ import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 internal const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
+
+/** MetroLoop: T81. On cellular the next track's stream address is looked up this far into the current track. */
+internal const val NEXT_STREAM_WARM_DELAY_MS = 1_500L
 internal const val CROSSFADE_UPDATE_INTERVAL_MS = 16L
 
 internal typealias AndroidCrossfadeState = PlaybackCrossfadeState<SongItem>
@@ -217,6 +220,26 @@ internal fun shouldPreloadNextTrack(
     stopAfterCurrentSong: Boolean,
 ): Boolean =
     playbackPositionMs >= NEXT_TRACK_PRELOAD_DELAY_MS &&
+        nextVideoId != null &&
+        repeatMode != Player.REPEAT_MODE_ONE &&
+        !stopAfterCurrentSong
+
+/**
+ * MetroLoop: T81. Whether to look up the next track's stream address now, without loading any audio. Only on cellular: the full
+ * preload starts 5 s in and needs the address first, and a skip before it is ready has to wait for that lookup on a slow link.
+ * The lookup is a few kilobytes and its result is kept by the resolver, so a skip (or the later preload) finds it ready.
+ */
+internal fun shouldWarmNextStream(
+    playbackPositionMs: Long,
+    nextVideoId: String?,
+    repeatMode: Int,
+    stopAfterCurrentSong: Boolean,
+    connected: Boolean,
+    cellular: Boolean,
+): Boolean =
+    connected &&
+        cellular &&
+        playbackPositionMs >= NEXT_STREAM_WARM_DELAY_MS &&
         nextVideoId != null &&
         repeatMode != Player.REPEAT_MODE_ONE &&
         !stopAfterCurrentSong

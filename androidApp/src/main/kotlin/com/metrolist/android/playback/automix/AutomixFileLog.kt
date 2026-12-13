@@ -65,7 +65,7 @@ class AutomixFileLogTree(
         message: String,
         t: Throwable?,
     ) {
-        if (tag != "Automix" && tag != "MetroLoopAutomix") return
+        if (tag !in COPIED_TAGS) return
         val line = format(clock(), priority, tag, message)
         try {
             executor.execute { file.append(line) }
@@ -75,6 +75,9 @@ class AutomixFileLogTree(
     }
 
     companion object {
+        /** The Automix tags, and the T81 skip-latency lines (`SkipLatencyLog`), which are read from the same file after a drive. */
+        val COPIED_TAGS = setOf("Automix", "MetroLoopAutomix", "SkipLatency")
+
         /** The tree for [directory], or null when [debug] is false (release builds write nothing). */
         fun createOrNull(
             directory: File,

@@ -204,6 +204,16 @@ import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
 private const val QUEUE_RESOLVE_RETRY_DELAY_MS = 350L
 
+// MetroLoop: T81. The player commands that change the playing item.
+private val ITEM_CHANGE_COMMANDS =
+    setOf(
+        Player.COMMAND_SEEK_TO_NEXT,
+        Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_PREVIOUS,
+        Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+    )
+
 internal suspend fun observeAndroidScrobbles(
     player: AndroidPlaybackPlayer,
     onState: (SongItem?, Boolean, Boolean) -> Unit,
@@ -2273,6 +2283,7 @@ class MusicService :
                         errorReason = resolveTimeoutMessage,
                         failure = TimeoutException("Queue stream resolution exceeded its 30000ms deadline"),
                     )
+                SkipLatencyLog.mark(request.requestId, SkipMark.RESOLVE_START) // MetroLoop: T81
                 var result =
                     selection.cachedAudio?.let { PlaybackFetchResult(resource = it) }
                         ?: resolveWithinBudget()
@@ -2337,6 +2348,7 @@ class MusicService :
                             )
                         }
                 }
+                SkipLatencyLog.mark(request.requestId, SkipMark.RESOLVE_END) // MetroLoop: T81
                 if (result.resource == null) {
                     fallbackToOriginalAudioSelection(sourceSong, playbackSong, targetPosition, cachedAudio)?.let { fallback ->
                         playbackSong = fallback.song
@@ -2374,6 +2386,7 @@ class MusicService :
                     if (wantVideo && resource.hasVideo) {
                         videoMode.markQueueTarget(playbackSong.id)
                     }
+                    SkipLatencyLog.mark(request.requestId, SkipMark.PREPARE_START) // MetroLoop: T81
                     if (
                         player.prepareAndPlay(
                             song = playbackSong,
@@ -2388,6 +2401,7 @@ class MusicService :
                             replaceCurrentQueueItem = playbackSong.id != request.song.id,
                         )
                     ) {
+                        SkipLatencyLog.mark(request.requestId, SkipMark.PREPARED) // MetroLoop: T81
                         if (budget.urlRefreshesRemaining < 2) {
                             urlRecoveryBudget =
                                 PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime()).copy(
@@ -3201,6 +3215,7 @@ class MusicService :
         if (sleepTimerController.isStopAfterCurrentSong) {
             sleepTimerController.onEndOfMediaItem()
         } else {
+            SkipLatencyLog.noteCommandIfNone(ItemChangeCause.AUTO_ADVANCE) // MetroLoop: T81
             advanceQueueAfterCurrent(completedPlaybackInstanceId)
         }
     }
@@ -3630,6 +3645,24 @@ class MusicService :
                 return true
             }
             return super.onMediaButtonEvent(session, controllerInfo, intent)
+        }
+
+        // MetroLoop: T81. Says who asked for an item change (the car, the notification, another controller) for the skip-latency log.
+        override fun onPlayerCommandRequest(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            playerCommand: Int,
+        ): Int {
+            if (playerCommand in ITEM_CHANGE_COMMANDS) {
+                SkipLatencyLog.noteCommand(
+                    when {
+                        session.isAutoCompanionController(controller) -> ItemChangeCause.CAR
+                        session.isMediaNotificationController(controller) -> ItemChangeCause.NOTIFICATION
+                        else -> ItemChangeCause.EXTERNAL
+                    },
+                )
+            }
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
         }
 
         override fun onConnectAsync(

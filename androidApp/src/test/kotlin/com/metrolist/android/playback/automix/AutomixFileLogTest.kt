@@ -67,6 +67,25 @@ class AutomixFileLogTest {
         assertTrue(lines[1], lines[1].endsWith(" D/MetroLoopAutomix: analysed id=a"))
     }
 
+    // MetroLoop: T81. The skip-latency lines go to the same file, so a drive can be read afterwards.
+    @Test
+    fun theSkipLatencyTagIsCopiedToo() {
+        val dir = tempDir()
+        val tree = AutomixFileLogTree.createOrNull(dir, debug = true)
+        assertNotNull(tree)
+        Timber.plant(tree!!)
+        try {
+            Timber.tag("SkipLatency").i("item=1 cause=car")
+            Timber.tag("Other").i("not for the file")
+            waitFor { File(dir, "automix.log").takeIf { it.exists() }?.readLines()?.size == 1 }
+        } finally {
+            Timber.uproot(tree)
+        }
+        val lines = File(dir, "automix.log").readLines()
+        assertEquals(1, lines.size)
+        assertTrue(lines[0], lines[0].endsWith(" I/SkipLatency: item=1 cause=car"))
+    }
+
     @Test
     fun aReleaseBuildCreatesNoTreeAndWritesNothing() {
         val dir = tempDir()

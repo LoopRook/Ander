@@ -496,6 +496,23 @@ All tagged `// MetroLoop: Automix B4`; all read-only additions, nothing upstream
 | `AudioPositionDiagnostics`: `ActiveOutput.timestampOutput`, `positionSource`, `outputLatencyMs`, `routeType` | The timestamp output is kept next to the wrapped one so its source can be read; the latency is the hidden `AudioTrack.getLatency()` the diagnostics already call (null when blocked). |
 | `SilenceSkippingSupport.positionSource`, `outputLatencyMs`, `outputRouteType` | Pass-throughs to the player's own `AudioPositionDiagnostics` (each player has its own, built by `createPlayer`). |
 
+### Skip-latency log and the cellular warm-up (T81)
+
+New fork-owned files: `androidApp/.../playback/SkipLatencyLog.kt` and the tests `SkipLatencyRecorderTest`, `NextStreamWarmTest`. Debug builds only; release builds record nothing. Hooks in upstream files (each `// MetroLoop: T81`):
+
+| File | Hook |
+|---|---|
+| `ExoPlaybackPlayer.kt` | `request()` begins a `REQUEST` record (and reads whether a preload was waiting, before `cancelNextInternal()`); `swapToPreloaded` ends with a `PROMOTE` record; `onIsPlayingChanged(true)` reports the first audio; `stop()` closes an open record; the playlist-promotion branch of `cancelNextInternal` notes an auto-advance. |
+| `MusicService.kt` | `playQueueRequest` marks resolve start/end, prepare start and prepared; `handlePlaybackCompletion` notes auto-advance; `AutomotiveSessionCallback.onPlayerCommandRequest` (new override, returns the super result) notes who asked for a skip: the car (`isAutoCompanionController`), the notification (`isMediaNotificationController`) or another controller; `ITEM_CHANGE_COMMANDS`. |
+| `PlayerConnection.kt` | `skipToNextInternal` and `skipToPreviousInternal` note the app's own button (`ui`) or a skip from another device (`remote`). |
+| `AndroidQueueTransitions.kt` | `observe` sets `SkipLatencyLog.preloadProbe`; the mix-end swap notes `automix` or `crossfade`; a new collector over `nextStreamWarmTargets` and `warmNextStream`. |
+| `AndroidPlaybackPolicies.kt`, `NextTrackPreloadTrigger.kt` | `NEXT_STREAM_WARM_DELAY_MS`, `shouldWarmNextStream`, `nextStreamWarmTargets`. |
+| `automix/AutomixFileLog.kt` | `AutomixFileLogTree.COPIED_TAGS` adds `SkipLatency`, so the lines land in `files/automix-log/automix.log`. |
+
+One line per item change, tag `SkipLatency`: `item=<n> cause=<ui|car|notification|external|remote|auto-advance|automix|crossfade|other> path=<promote|request> preloaded=<ready|in-flight|none> net=<cellular|wifi-or-other|offline> reqPosMs= resolveStartMs= resolveEndMs= prepareStartMs= preparedMs= firstAudioMs= firstAudioPosMs= end=<playing|superseded|ended>`. Times are milliseconds after the command (a skip's own button press, or the change itself when nothing asked for it); `-` means the step did not happen. `item` is a per-process counter: no titles, artists or video IDs. `net=wifi-or-other` because the app only knows cellular or not. A `warm-up` line (`next stream warm-up found= ms=`) is written when the cellular look-ahead finishes.
+
+Cellular warm-up: 1.5 s into a track, on cellular only, `warmNextStream` calls the same `fetchPlaybackResource` the preload and a skip use, and drops the result. `DefaultStreamResolver` keeps it (cache and one lookup in flight at a time), so a skip before the full preload (5 s in, then resolve and prepare) finds the address ready. It loads no audio.
+
 ## Untagged changes (found by diff)
 
 Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify them with `git diff upstream/main...HEAD --stat`.
