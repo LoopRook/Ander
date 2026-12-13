@@ -72,6 +72,12 @@ fun webANudgeDelayMs(
     }
 
 /**
+ * When the cover at [index] among the outer covers starts its pulse: 0, 90, 180, 270, then 360 ms, as the mockup's
+ * `index * .09 s`. The middle cover is drawn last, so an outer cover's place in that list is its index among the outers.
+ */
+fun webANudgeStaggerMs(index: Int): Long = index.coerceAtLeast(0) * WEB_A_NUDGE_STEP_MS
+
+/**
  * How much of a [height] tall part at [top] is on screen when the page is scrolled by [scroll] and the screen shows
  * [viewport] design units. Zero when it is entirely above or below.
  */

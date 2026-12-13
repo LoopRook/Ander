@@ -148,9 +148,8 @@ internal fun HomeAWeb(
     var tapped by remember(stop) { mutableStateOf<String?>(null) }
     var active by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { active = false } }
-    // The artists this page has shown or visited: their covers stay drawn but fade so the new ones stand out.
-    val heard = remember { mutableStateListOf<String>() }
-    LaunchedEffect(stop) { if (stop.centre.id.isNotBlank() && stop.centre.id !in heard) heard += stop.centre.id }
+    // The artists visited today, from the saved picks: their covers stay drawn but fade so the new ones stand out.
+    val heard = remember(state.visited) { state.visited.toHashSet() }
     var used by remember { mutableStateOf(WebANudgeSession.used) }
     var nudgeTick by remember { mutableStateOf(0) }
     val nodes = tapped?.let { optimisticWebNodes(shown, it) } ?: shown
@@ -166,7 +165,7 @@ internal fun HomeAWeb(
     // The nudge: 200 ms after the web comes into view, again 4 s later, and never after a cover was used.
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (area.metrics.scale > 0f) windowHeight / (density * area.metrics.scale) else 0f
-    LaunchedEffect(area.animationsOn, viewportUnits) {
+    LaunchedEffect(area.top, area.height, area.animationsOn, viewportUnits) {
         if (!area.animationsOn) return@LaunchedEffect
         snapshotFlow {
             webAVisibleFraction(area.top, area.height, area.scrollUnits(), viewportUnits) >= WEB_A_NUDGE_VIEWPORT_FRACTION
@@ -240,7 +239,6 @@ internal fun HomeAWeb(
                             tapped = artist.id
                             used = true
                             WebANudgeSession.used = true
-                            if (artist.id !in heard) heard += artist.id
                             // If the web has not moved when this ends, the covers go back; if the artist has no similar
                             // artists, open that artist's page instead of leaving a dead-end web.
                             actions.goTo(artist) { result ->
@@ -311,9 +309,11 @@ private fun WebCover(
         label = "webACoverPress",
     )
     val nudge = remember { Animatable(0f) }
+    val createdAt = remember { nudgeTick }
     LaunchedEffect(nudgeTick) {
-        if (nudgeTick == 0 || !nudgeAllowed || !animationsOn || !motion.around) return@LaunchedEffect
-        delay(maxOf(0, index - 1) * WEB_A_NUDGE_STEP_MS)
+        if (nudgeTick == createdAt || !nudgeAllowed || !animationsOn || !motion.around) return@LaunchedEffect
+        // The middle cover is drawn last, so an outer cover's list index is its place among the outers.
+        delay(webANudgeStaggerMs(index))
         nudge.animateTo(1f, tween(WEB_A_NUDGE_RISE_MS.toInt(), easing = NudgeEasing))
         nudge.animateTo(0f, tween(WEB_A_NUDGE_FALL_MS.toInt(), easing = NudgeEasing))
     }

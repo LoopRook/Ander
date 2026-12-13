@@ -64,15 +64,31 @@ class WebALayoutTest {
     }
 
     @Test
+    fun theNudgeStaggersTheOuterCoversNinetyMillisecondsApart() {
+        assertEquals(listOf(0L, 90L, 180L, 270L, 360L), List(5) { webANudgeStaggerMs(it) })
+        assertEquals(0L, webANudgeStaggerMs(-1))
+    }
+
+    @Test
     fun theNudgeStartsOnlyWhenTheWebIsMostlyInView() {
-        // The measured web part: y 1702.8, 756 tall. On a 800 unit screen it is fully there when it starts.
-        assertEquals(1f, webAVisibleFraction(top = 1702.8f, height = 756f, scroll = 1702.8f, viewport = 800f))
+        // The web part: y 1702.8, 546 tall until part 6. On an 800 unit screen it is fully there when it starts.
+        assertEquals(1f, webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 1702.8f, viewport = 800f))
         // Only its first 35 per cent on screen is exactly the nudge's threshold.
         assertEquals(
             0.35f,
-            webAVisibleFraction(top = 1702.8f, height = 756f, scroll = 1702.8f + 756f * 0.65f, viewport = 800f),
+            webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 1702.8f + 546f * 0.65f, viewport = 800f),
             0.001f,
         )
-        assertEquals(0f, webAVisibleFraction(top = 1702.8f, height = 756f, scroll = 2500f, viewport = 800f))
+        assertEquals(0f, webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 2300f, viewport = 800f))
+    }
+
+    @Test
+    fun aWebThatMovedDownIsNotVisibleAtTheOldPlace() {
+        // The failure M1 describes: a stale top of 500 says enough of the web is on screen at scroll 0, the real top does not.
+        assertTrue(
+            webAVisibleFraction(top = 500f, height = 546f, scroll = 0f, viewport = 800f) >=
+                WEB_A_NUDGE_VIEWPORT_FRACTION,
+        )
+        assertEquals(0f, webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 0f, viewport = 800f))
     }
 }
