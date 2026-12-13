@@ -173,15 +173,14 @@ class HomeBMetricsTest {
             TodayHeightPlan(TodayHeightAction.HOLD),
             planTodayHeight(shown = 590f, wanted = 265f, top = 692f, scroll = 2000f, viewport = 800f),
         )
-        // In the viewport either change is animated.
-        assertEquals(TodayHeightAction.ANIMATE, planTodayHeight(590f, 265f, 692f, 600f, 800f).action)
-        assertEquals(TodayHeightAction.ANIMATE, planTodayHeight(265f, 590f, 692f, 600f, 800f).action)
-        // Below the viewport nothing on screen depends on it.
+        // In the viewport and below it a change is simply taken, with no scroll move.
+        assertEquals(TodayHeightPlan(TodayHeightAction.SNAP), planTodayHeight(590f, 265f, 692f, 600f, 800f))
+        assertEquals(TodayHeightPlan(TodayHeightAction.SNAP), planTodayHeight(265f, 590f, 692f, 600f, 800f))
         assertEquals(TodayHeightPlan(TodayHeightAction.SNAP), planTodayHeight(590f, 265f, 692f, 0f, 600f))
         // No change, nothing to do.
         assertEquals(TodayHeightAction.KEEP, planTodayHeight(590f, 590f, 692f, 2000f, 800f).action)
         // Back at the held part, the waiting shrink goes ahead.
-        assertEquals(TodayHeightAction.ANIMATE, planTodayHeight(590f, 265f, 692f, 300f, 800f).action)
+        assertEquals(TodayHeightPlan(TodayHeightAction.SNAP), planTodayHeight(590f, 265f, 692f, 300f, 800f))
     }
 
     @Test

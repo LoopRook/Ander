@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,11 @@ import kotlinx.datetime.serializers.LocalDateIso8601Serializer
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** No more than three requests are in the air at once. */
 private const val MAX_REQUESTS = 3
@@ -177,6 +182,7 @@ class HomePicks(
     private val scope: CoroutineScope,
     private val settings: Settings = Settings.shared,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private val _state = MutableStateFlow(HomePicksState())
     val state: StateFlow<HomePicksState> = _state.asStateFlow()
@@ -210,17 +216,23 @@ class HomePicks(
 
     /** T78: true while the page shows the offline view; the connection coming back then asks for one quiet refresh. */
     private var offlineShown = false
-    private var lastOnlineDoneAt: Long? = null
+    private var lastOnlineDone: TimeMark? = null
     private var reconnectJob: Job? = null
+    private var connectionWatcher: Job? = null
+
+    /** How many reconnect refreshes ended in an exception (for tests). */
+    internal var reconnectFailures = 0
+        private set
     private var reconnectRunning = false
     private var reconnectAgain = false
 
     init {
-        scope.launch(dispatcher) {
-            source.connections.distinctUntilChanged().collect { connected ->
-                if (connected) reconnectKick() else reconnectCancelWaiting()
+        connectionWatcher =
+            scope.launch(dispatcher) {
+                source.connections.distinctUntilChanged().collect { connected ->
+                    if (connected) reconnectKick() else reconnectCancelWaiting()
+                }
             }
-        }
         // A blocked artist must leave the picks at once, also while a refresh is running and the page stays open.
         scope.launch(dispatcher) {
             BlockedContent.version.collect { version ->
@@ -253,23 +265,42 @@ class HomePicks(
     }
 
     private suspend fun reconnectRefresh() {
-        delay(RECONNECT_STABLE_MS)
-        val last = synchronized(memory) { lastOnlineDoneAt }
-        val wait = if (last == null) 0L else RECONNECT_COOLDOWN_MS - (clock.now().toEpochMilliseconds() - last)
-        if (wait > 0L) delay(wait)
-        if (!synchronized(memory) { offlineShown } || !source.online()) return
-        synchronized(memory) {
-            reconnectRunning = true
-            reconnectAgain = false
-        }
-        refresh()
-        val again =
+        var again = false
+        try {
+            delay(RECONNECT_STABLE_MS.milliseconds)
+            val last = synchronized(memory) { lastOnlineDone }
+            val wait = if (last == null) Duration.ZERO else RECONNECT_COOLDOWN_MS.milliseconds - last.elapsedNow()
+            if (wait.isPositive()) delay(wait)
+            if (!synchronized(memory) { offlineShown } || !source.online()) return
             synchronized(memory) {
-                reconnectRunning = false
-                reconnectJob = null
-                reconnectAgain
+                reconnectRunning = true
+                reconnectAgain = false
             }
+            refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A failed refresh leaves the offline view marked, so the next reconnect tries again.
+            synchronized(memory) { reconnectFailures++ }
+        } finally {
+            val self = currentCoroutineContext()[Job]
+            synchronized(memory) {
+                again = reconnectRunning && reconnectAgain
+                reconnectRunning = false
+                if (reconnectJob === self) reconnectJob = null
+            }
+        }
         if (again) reconnectKick()
+    }
+
+    /** Stops watching the connection; used when this service is replaced. */
+    fun close() {
+        synchronized(memory) {
+            connectionWatcher?.cancel()
+            reconnectJob?.cancel()
+            reconnectJob = null
+            reconnectRunning = false
+        }
     }
 
     private fun setOfflineShown(value: Boolean) {
@@ -517,7 +548,7 @@ class HomePicks(
             setQuiet(true)
             stateLock.withLock {
                 setOfflineShown(false)
-                synchronized(memory) { lastOnlineDoneAt = clock.now().toEpochMilliseconds() }
+                synchronized(memory) { lastOnlineDone = timeSource.markNow() }
                 readSaved()?.let { publish(filterSaved(it, facts = null), loading = false) }
             }
 

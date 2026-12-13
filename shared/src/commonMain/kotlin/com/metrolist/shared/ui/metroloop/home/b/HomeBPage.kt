@@ -6,10 +6,8 @@
 
 package com.metrolist.shared.ui.metroloop.home.b
 
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,7 +68,6 @@ import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.picks.YourMix
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -94,7 +91,6 @@ class HomeBActions(
     val goTo: (ArtistItem, done: (WebMoveResult) -> Unit) -> Unit,
 )
 
-private const val TODAY_HEIGHT_MS = 300
 private const val ROW_SIDE = 20f
 private const val ROW_ICON_GAP = 4f
 
@@ -142,8 +138,7 @@ fun HomeBPage(
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val todayTop = placement.sections.firstOrNull { it.section.part == HomeBPart.TODAY }?.top ?: 0f
         val view by rememberUpdatedState(TodayView(wantedToday, todayTop, viewportHeight.value / metrics.scale))
-        val animationsOn = LocalHomeBAnimations.current
-        LaunchedEffect(pxPerUnit, animationsOn) {
+        LaunchedEffect(pxPerUnit) {
             snapshotFlow {
                 val wanted = view.wanted
                 val shown = if (todayShown < 0f) wanted else todayShown
@@ -154,38 +149,23 @@ fun HomeBPage(
                         null
                     }
                 wanted to zone
-            }.distinctUntilChanged().collectLatest { (wanted, _) ->
+            }.distinctUntilChanged().collect { (wanted, _) ->
                 if (wanted == null) {
                     todayShown = -1f
-                    return@collectLatest
+                    return@collect
                 }
                 val shown = if (todayShown < 0f) wanted else todayShown
                 val plan = planTodayHeight(shown, wanted, view.top, scroll.value / pxPerUnit, view.viewport)
-                when (plan.action) {
-                    TodayHeightAction.KEEP -> {
-                        todayShown = wanted
-                    }
-
-                    TodayHeightAction.HOLD -> {
-                        Unit
-                    }
-
-                    TodayHeightAction.SNAP -> {
-                        todayShown = wanted
-                        if (plan.scrollDelta != 0f) {
-                            val target = scroll.value + (plan.scrollDelta * pxPerUnit).roundToInt()
-                            scroll.dispatchRawDelta(plan.scrollDelta * pxPerUnit)
-                            withFrameNanos { }
-                            if (scroll.value != target) scroll.scrollTo(target)
-                        }
-                    }
-
-                    TodayHeightAction.ANIMATE -> {
-                        if (animationsOn) {
-                            animate(shown, wanted, animationSpec = tween(TODAY_HEIGHT_MS)) { value, _ -> todayShown = value }
-                        }
-                        todayShown = wanted
-                    }
+                if (plan.action == TodayHeightAction.HOLD) return@collect
+                todayShown = wanted
+                if (plan.scrollDelta != 0f) {
+                    // Only raw deltas: they never take the scroll's mutex, so a fling cannot cancel or be stopped by this.
+                    val target = scroll.value + (plan.scrollDelta * pxPerUnit).roundToInt()
+                    scroll.dispatchRawDelta(plan.scrollDelta * pxPerUnit)
+                    // Once the page has been laid out at its new height, move any part the old height had clamped.
+                    withFrameNanos { }
+                    val rest = target - scroll.value
+                    if (rest != 0) scroll.dispatchRawDelta(rest.toFloat())
                 }
             }
         }

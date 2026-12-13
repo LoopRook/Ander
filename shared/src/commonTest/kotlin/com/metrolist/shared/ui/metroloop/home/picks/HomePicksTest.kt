@@ -48,7 +48,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -88,7 +87,7 @@ class HomePicksTest {
         runTest(timeout = 2.minutes) {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val timedScope = CoroutineScope(SupervisorJob() + dispatcher)
-            val timed = HomePicks(source, clock, { zone }, timedScope, settings, dispatcher)
+            val timed = HomePicks(source, clock, { zone }, timedScope, settings, dispatcher, testScheduler.timeSource)
             try {
                 this.block(timed, timedScope)
             } finally {
@@ -921,7 +920,7 @@ class HomePicksTest {
             timed.refresh()
             val full = shownKinds(timed)
             assertTrue(full.size > 1)
-            now += 1.minutes // the first refresh is long enough ago
+            advanceTimeBy(60_000) // the first refresh is long enough ago
 
             network(online = false)
             timed.refresh()
@@ -953,7 +952,7 @@ class HomePicksTest {
         timedTest { timed, _ ->
             configureRealistic()
             timed.refresh()
-            now += 1.minutes
+            advanceTimeBy(60_000)
             network(online = false)
             timed.refresh()
             val before = factsCalls()
@@ -983,7 +982,7 @@ class HomePicksTest {
             configureRealistic()
             timed.refresh()
             val full = shownKinds(timed)
-            now += 1.minutes
+            advanceTimeBy(60_000)
             // The refresh sees "offline" at its check; the connection is back right after it published the offline view.
             source.onlineAnswers.addAll(listOf(false, true))
             source.offline = false
@@ -999,6 +998,54 @@ class HomePicksTest {
         }
 
     @Test
+    fun aReconnectRefreshThatThrowsDoesNotBlockTheNextOne() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            val full = shownKinds(timed)
+            advanceTimeBy(60_000)
+            network(online = false)
+            timed.refresh()
+            val before = factsCalls()
+
+            // The reconnect refresh fails with an exception (here: the account cannot be read).
+            source.accountThrows = true
+            network(online = true)
+            advanceTimeBy(3_100)
+            runCurrent()
+            assertEquals(1, timed.reconnectFailures)
+            assertEquals(before, factsCalls())
+            assertTrue(shownKinds(timed).size < full.size, "the offline view stays marked")
+
+            // A later reconnect still refreshes.
+            source.accountThrows = false
+            network(online = false)
+            runCurrent()
+            network(online = true)
+            advanceTimeBy(3_100)
+            runCurrent()
+            assertEquals(before + 1, factsCalls())
+            assertEquals(full, shownKinds(timed))
+        }
+
+    @Test
+    fun aClosedServiceStopsWatchingTheConnection() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            advanceTimeBy(60_000)
+            network(online = false)
+            timed.refresh()
+            val before = factsCalls()
+
+            timed.close()
+            network(online = true)
+            advanceTimeBy(120_000)
+            runCurrent()
+            assertEquals(before, factsCalls())
+        }
+
+    @Test
     fun aRefreshThatFinishedOnlineJustBeforeMakesTheReconnectWait() =
         timedTest { timed, _ ->
             configureRealistic()
@@ -1007,10 +1054,10 @@ class HomePicksTest {
             network(online = false)
             timed.refresh()
             val before = factsCalls()
-            now += 10_000.milliseconds // the online refresh finished 10 s ago; the clock is the test's own
+            advanceTimeBy(10_000) // the online refresh finished 10 s ago, on the test's own time
 
             network(online = true)
-            advanceTimeBy(22_900)
+            advanceTimeBy(19_900)
             runCurrent()
             assertEquals(before, factsCalls(), "not within 30 s of the last online refresh")
             advanceTimeBy(300)
@@ -1843,6 +1890,7 @@ class HomePicksTest {
         var factsValue = ListeningFacts(emptyList(), emptyList(), null)
         var offline = false
         val connection = MutableStateFlow(true)
+        var accountThrows = false
 
         /** Answers `online()` gives first, one per call; when empty it follows [offline]. */
         val onlineAnswers = ArrayDeque<Boolean>()
@@ -1901,7 +1949,10 @@ class HomePicksTest {
 
         override suspend fun newReleases(): List<AlbumItem> = call("releases") { releaseList }
 
-        override fun account(): String = accountId
+        override fun account(): String {
+            if (accountThrows) throw IllegalStateException("cannot read the account")
+            return accountId
+        }
 
         override fun online(): Boolean = onlineAnswers.removeFirstOrNull() ?: !offline
 

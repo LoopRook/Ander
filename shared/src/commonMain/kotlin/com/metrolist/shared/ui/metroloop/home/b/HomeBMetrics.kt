@@ -145,7 +145,7 @@ fun homeBPartHasData(
 enum class TodayZone { ABOVE, VISIBLE, BELOW }
 
 /** What to do about a change in the Today part's wanted height; see [planTodayHeight]. */
-enum class TodayHeightAction { KEEP, HOLD, SNAP, ANIMATE }
+enum class TodayHeightAction { KEEP, HOLD, SNAP }
 
 /** [scrollDelta] (design units) is how far to move the scroll with a [TodayHeightAction.SNAP], so what is in view stays put. */
 data class TodayHeightPlan(
@@ -168,9 +168,8 @@ fun todayZone(
 
 /**
  * How the Today part goes from the [shown] height to the [wanted] one without moving what the reader is looking at.
- * Above the viewport it grows at once and the scroll moves by the same amount (it never shrinks there: it waits until the
- * reader is back at it, or until the page is entered again). In the viewport the change is animated. Below the viewport
- * nothing on screen depends on it, so it changes at once.
+ * Every change is taken at once, in the frame it is asked for. Only above the viewport does it need care: growth moves
+ * the scroll by the same amount, and a shrink is held until the reader is back at the part (or the page is entered again).
  */
 fun planTodayHeight(
     shown: Float,
@@ -180,23 +179,8 @@ fun planTodayHeight(
     viewport: Float,
 ): TodayHeightPlan {
     if (wanted == shown) return TodayHeightPlan(TodayHeightAction.KEEP)
-    return when (todayZone(top, shown, scroll, viewport)) {
-        TodayZone.ABOVE -> {
-            if (wanted > shown) {
-                TodayHeightPlan(TodayHeightAction.SNAP, wanted - shown)
-            } else {
-                TodayHeightPlan(TodayHeightAction.HOLD)
-            }
-        }
-
-        TodayZone.VISIBLE -> {
-            TodayHeightPlan(TodayHeightAction.ANIMATE)
-        }
-
-        TodayZone.BELOW -> {
-            TodayHeightPlan(TodayHeightAction.SNAP)
-        }
-    }
+    if (todayZone(top, shown, scroll, viewport) != TodayZone.ABOVE) return TodayHeightPlan(TodayHeightAction.SNAP)
+    return if (wanted > shown) TodayHeightPlan(TodayHeightAction.SNAP, wanted - shown) else TodayHeightPlan(TodayHeightAction.HOLD)
 }
 
 /** [layout] with the Today part at [height]: every part below it moves by the change and keeps its gaps. */
