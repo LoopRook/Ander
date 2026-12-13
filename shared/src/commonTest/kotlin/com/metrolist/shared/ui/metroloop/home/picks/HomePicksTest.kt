@@ -803,7 +803,7 @@ class HomePicksTest {
 
             assertTrue(kindNames(timed).contains(PickKind.SOMEWHERE_NEAR), "the failed kind retries and fills")
             assertTrue("today:SOMEWHERE_NEAR" in savedPicks().made)
-            assertEquals(2, savedPicks().todayTries["SOMEWHERE_NEAR"])
+            assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"], "a successful retry needs no extra try")
         }
 
     @Test
@@ -843,7 +843,7 @@ class HomePicksTest {
             val near = assertNotNull(nearFavourite(leaders, mixLeader, day))
             nearPage(near.id, listOf(ArtistItem("UCKnown1", "Known 1", null)))
             nearPage(mixLeader.id)
-            nearPage("UCKnown1")
+            nearStranger("UCKnown1")
 
             timed.refresh()
             assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"])
@@ -859,7 +859,8 @@ class HomePicksTest {
             now += 31.minutes
             advanceTimeBy(31.minutes)
             runCurrent()
-            assertEquals(2, savedPicks().todayTries["SOMEWHERE_NEAR"])
+            assertTrue(kindNames(timed).contains(PickKind.SOMEWHERE_NEAR), "the online retry fills the card")
+            assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"], "the successful retry needs no extra try")
         }
 
     @Test
@@ -911,6 +912,159 @@ class HomePicksTest {
             assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"])
             newPicks().refresh()
             assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"], "the saved day keeps the try count")
+        }
+
+    @Test
+    fun refreshesDuringThePageCoolOffSpendNoTry() =
+        runTest {
+            val facts = nearFacts()
+            source.factsValue = facts
+            val day = LocalDate(2026, 12, 10)
+            val leaders = mixLeaders(facts)
+            val mixLeader = assertNotNull(leaderOfTheDay(leaders, day))
+            val near = assertNotNull(nearFavourite(leaders, mixLeader, day))
+            nearPage(near.id, listOf(ArtistItem("UCStranger", "Stranger", null)))
+            nearPage(mixLeader.id, listOf(ArtistItem("UCStranger", "Stranger", null)))
+            nearStranger("UCStranger")
+            source.fail = { it == "artist:UCStranger" }
+
+            picks.refresh()
+            assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"])
+            assertFalse("today:SOMEWHERE_NEAR" in savedPicks().made)
+
+            // Two refreshes while the failed page cools down: no request is made, so no try is spent.
+            source.fail = { false }
+            now += 5.minutes
+            picks.refresh()
+            now += 5.minutes
+            picks.refresh()
+
+            assertEquals(
+                1,
+                savedPicks().todayTries["SOMEWHERE_NEAR"],
+                "a refresh with a cooling page spends no try",
+            )
+            assertEquals(1, source.calls.count { it == "artist:UCStranger" }, "the cooling page was not asked again")
+            assertFalse("today:SOMEWHERE_NEAR" in savedPicks().made, "the card is still waiting, not settled empty")
+        }
+
+    @Test
+    fun theSecondHopSkipsKnownArtists() =
+        runTest {
+            val facts = nearFacts(known = 2)
+            source.factsValue = facts
+            val day = LocalDate(2026, 12, 10)
+            val leaders = mixLeaders(facts)
+            val mixLeader = assertNotNull(leaderOfTheDay(leaders, day))
+            val near = assertNotNull(nearFavourite(leaders, mixLeader, day))
+            nearPage(near.id, listOf(ArtistItem("UCKnown1", "Known 1", null)))
+            nearPage("UCKnown1", listOf(ArtistItem("UCKnown2", "Known 2", null), ArtistItem("UCSecondHop", "Second Hop", null)))
+            nearPage("UCKnown2")
+            nearPage(mixLeader.id)
+            nearStranger("UCSecondHop")
+
+            picks.refresh()
+
+            assertTrue(kindNames().contains(PickKind.SOMEWHERE_NEAR))
+            assertEquals(0, source.calls.count { it == "artist:UCKnown2" }, "a known second-hop artist is not fetched")
+        }
+
+    @Test
+    fun aTodayRetryWaitsForARefresh() =
+        timedTest { timed, _ ->
+            val facts = nearFacts()
+            source.factsValue = facts
+            val day = LocalDate(2026, 12, 10)
+            val leaders = mixLeaders(facts)
+            val mixLeader = assertNotNull(leaderOfTheDay(leaders, day))
+            val near = assertNotNull(nearFavourite(leaders, mixLeader, day))
+            nearPage(near.id, listOf(ArtistItem("UCStranger", "Stranger", null)))
+            nearPage(mixLeader.id, listOf(ArtistItem("UCStranger", "Stranger", null)))
+            nearStranger("UCStranger")
+            source.fail = { it == "artist:UCStranger" }
+
+            timed.refresh()
+            assertEquals(1, source.calls.count { it == "artist:UCStranger" })
+            source.fail = { false }
+            runCurrent()
+
+            now += 10.minutes
+            advanceTimeBy(10.minutes)
+            runCurrent()
+            val gate = gate("facts")
+            val job = launch { timed.refresh() }
+            runCurrent()
+            assertEquals(1, source.calls.count { it == "artist:UCStranger" }, "the refresh itself asks nothing new")
+
+            now += 21.minutes
+            advanceTimeBy(21.minutes)
+            runCurrent()
+            assertEquals(
+                1,
+                source.calls.count { it == "artist:UCStranger" },
+                "the retry waits while a refresh holds the lock",
+            )
+
+            gate.complete(Unit)
+            job.join()
+            runCurrent()
+            assertEquals(2, source.calls.count { it == "artist:UCStranger" }, "the retry runs after the refresh")
+        }
+
+    @Test
+    fun aStaleRetryDoesNotBlockTheNewDaysRetry() =
+        timedTest { timed, _ ->
+            val facts = nearFacts()
+            source.factsValue = facts
+            val day = LocalDate(2026, 12, 10)
+            val leaders = mixLeaders(facts)
+            val mixLeader = assertNotNull(leaderOfTheDay(leaders, day))
+            val near = assertNotNull(nearFavourite(leaders, mixLeader, day))
+            nearPage(near.id, listOf(ArtistItem("UCStranger", "Stranger", null)))
+            nearPage(mixLeader.id, listOf(ArtistItem("UCStranger", "Stranger", null)))
+            nearStranger("UCStranger")
+            source.fail = { it == "artist:UCStranger" }
+
+            timed.refresh()
+            assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"])
+            source.fail = { false }
+            val pageGate = gate("artist:UCStranger")
+
+            now += 31.minutes
+            advanceTimeBy(31.minutes)
+            runCurrent()
+            assertEquals(
+                2,
+                source.calls.count { it == "artist:UCStranger" },
+                "the retry is waiting on its page request",
+            )
+
+            source.accountId = "account-b"
+            pageGate.complete(Unit)
+            runCurrent()
+
+            // Account B's refresh meets the stranger as known, so it settles empty and waits for its own retry.
+            val base = nearFacts()
+            source.factsValue =
+                ListeningFacts(
+                    base.songs,
+                    base.artists + KnownArtist("UCStranger", "Stranger", null, 0, 0, 0),
+                    base.coveredSince,
+                )
+            timed.refresh()
+            assertEquals("account-b", savedPicks().account)
+            assertEquals(1, savedPicks().todayTries["SOMEWHERE_NEAR"])
+
+            // The stranger is unknown again, so account B's own retry can fill the card.
+            source.factsValue = nearFacts()
+            now += 31.minutes
+            advanceTimeBy(31.minutes)
+            runCurrent()
+
+            assertTrue(
+                kindNames(timed).contains(PickKind.SOMEWHERE_NEAR),
+                "the stale retry did not block the new account's retry",
+            )
         }
 
     @Test

@@ -56,7 +56,7 @@ private const val SAMPLE_SECONDS = 15
 /** How many of the favourite's neighbours are worth a page of their own. */
 private const val STRANGER_PAGES = 5
 
-/** The most artist pages "Somewhere near" reads in one day: favourite leaders, their strangers, and one more hop. */
+/** The most artist pages "Somewhere near" reads in one attempt: favourite leaders, their strangers, and one more hop. */
 private const val NEAR_PAGE_LIMIT = 12
 
 /** A Today kind that keeps coming back empty is tried this many times a day, then left out. */
@@ -141,6 +141,8 @@ private class Parted<T>(
     val value: T,
     val settled: Boolean,
     val similar: Map<String, String> = emptyMap(),
+    /** At least one real request was made; only then does an empty answer cost a try. */
+    val asked: Boolean = false,
 )
 
 private class SampleAnswer(
@@ -660,7 +662,6 @@ class HomePicks(
             makeComeBackPart(facts, home, recaps, recapsFailed, hidden, ask, epoch, now)
             return
         }
-        countTodayTry(ask, kind)
         val similar = LinkedHashMap<String, String>()
         val part =
             when (kind) {
@@ -678,6 +679,7 @@ class HomePicks(
                 }
             }
         rememberSimilar(part.similar)
+        if (part.value == null && part.asked) countTodayTry(ask, kind)
         commitToday(kind, ask, epoch, part)
     }
 
@@ -704,6 +706,8 @@ class HomePicks(
         epoch: Int,
         part: Parted<TodayPick?>,
     ) {
+        val before = currentRecord() ?: return
+        if (!askMatches(before, ask)) return
         val saved =
             if (part.settled || part.value != null) {
                 commit { current ->
@@ -718,8 +722,16 @@ class HomePicks(
             } else {
                 null
             }
-        val hasPick = (saved ?: currentRecord())?.today?.any { it.kind == kind } == true
+        val latest = saved ?: currentRecord() ?: return
+        if (!askMatches(latest, ask)) return
+        val hasPick = latest.today.any { it.kind == kind }
         if (hasPick) {
+            cancelTodayRetry(kind)
+            return
+        }
+        // Everything was answered from cached pages and no candidate came out: nothing will change until tomorrow.
+        if (part.value == null && !part.asked && part.settled) {
+            settleTodayEmpty(ask, kind)
             cancelTodayRetry(kind)
             return
         }
@@ -881,11 +893,12 @@ class HomePicks(
     ): Parted<TodayPick?> {
         val artists = deeperArtistsToday(facts, today)
         var failed = false
+        var requested = 0
         ensurePageCache(ask)
         val shelves =
             artists.mapNotNull { known ->
                 val page =
-                    pageOrNull(known.id, ask, now) ?: run {
+                    pageOrNull(known.id, ask, now) { requested++ } ?: run {
                         failed = true
                         null
                     } ?: return@mapNotNull null
@@ -896,11 +909,12 @@ class HomePicks(
         val albums = albumsToFetch(shelves, hidden, today)
         val albumSongs = HashMap<String, List<SongItem>>()
         for (album in albums) {
+            if (!cooling("album:${album.id}", now)) requested++
             val songs = albumSongsOrNull(album.id, now)
             if (songs == null) failed = true else albumSongs[album.id] = songs
         }
         val pick = goDeeper(shelves, albumSongs, facts, hidden, today)
-        return Parted(pick, pick != null || !failed, similar)
+        return Parted(pick, pick != null || !failed, similar, asked = requested > 0)
     }
 
     /**
@@ -923,6 +937,7 @@ class HomePicks(
         if (favourites.isEmpty()) return Parted(null, true)
 
         var pages = 0
+        var requested = 0
         var failed = false
         var exhausted = false
         val tried = HashSet<String>()
@@ -934,7 +949,7 @@ class HomePicks(
                 return null
             }
             pages++
-            val page = pageOrNull(id, ask, now)
+            val page = pageOrNull(id, ask, now) { requested++ }
             if (page == null) failed = true
             return page
         }
@@ -953,11 +968,16 @@ class HomePicks(
                 val stranger = strangerPage.toShelf(artist)
                 strangers += stranger
                 stranger.similar.forEach { next ->
-                    if (next.id.isNotBlank() && next.id !in tried) secondHop += favourite to next
+                    if (next.id.isNotBlank() &&
+                        next.id !in tried &&
+                        !facts.knowsArtist(next.id, next.title)
+                    ) {
+                        secondHop += favourite to next
+                    }
                 }
             }
             val pick = somewhereNear(favourite, strangers, facts, hidden, today)
-            if (pick != null) return Parted(pick, true, similarOut)
+            if (pick != null) return Parted(pick, true, similarOut, asked = requested > 0)
         }
 
         // One more hop: the neighbours of the strangers, still only people the owner has never played, liked or saved.
@@ -968,10 +988,10 @@ class HomePicks(
             val shelf = page.toShelf(artist)
             similarOut.putAll(shelf.similar.associate { it.id to favourite.name })
             val pick = somewhereNear(favourite, listOf(shelf), facts, hidden, today)
-            if (pick != null) return Parted(pick, true, similarOut)
+            if (pick != null) return Parted(pick, true, similarOut, asked = requested > 0)
         }
 
-        return Parted(null, !failed)
+        return Parted(null, !failed, similarOut, asked = requested > 0)
     }
 
     private suspend fun sampleFor(
@@ -1285,13 +1305,17 @@ class HomePicks(
         ask: Ask,
         kind: PickKind,
     ): Int {
+        val before = currentRecord() ?: return todayTries(kind)
+        if (!askMatches(before, ask)) return todayTries(kind)
         var tries = todayTries(kind) + 1
+        var counted = false
         commit { current ->
             if (!askMatches(current, ask)) return@commit null
             tries = (current.todayTries[kind.name] ?: 0) + 1
+            counted = true
             current.copy(todayTries = current.todayTries + (kind.name to tries))
         }
-        synchronized(memory) { todayAttempts[kind.name] = tries }
+        if (counted) synchronized(memory) { todayAttempts[kind.name] = tries } else return todayTries(kind)
         return tries
     }
 
@@ -1307,11 +1331,13 @@ class HomePicks(
     }
 
     /** Waits out the cool-off, then runs the missing kind again; a kind that keeps coming back empty is left out. */
-    private fun scheduleTodayRetry(
+    private suspend fun scheduleTodayRetry(
         ask: Ask,
         kind: PickKind,
     ) {
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
+        val current = currentRecord() ?: return
+        if (!askMatches(current, ask)) return
         if (synchronized(memory) { todayRetries[kind]?.isActive == true }) return
         lateinit var job: Job
         job =
@@ -1333,6 +1359,14 @@ class HomePicks(
         kind: PickKind,
     ) {
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
+        // One Today part at a time with a full refresh, so the same kind is not run twice at once.
+        refreshLock.withLock { doRetryToday(ask, kind) }
+    }
+
+    private suspend fun doRetryToday(
+        ask: Ask,
+        kind: PickKind,
+    ) {
         val current = currentRecord() ?: return
         if (!askMatches(current, ask)) return
         if (current.today.any { it.kind == kind }) return
@@ -1467,22 +1501,28 @@ class HomePicks(
         id: String,
         ask: Ask,
         now: Long,
+        requested: (() -> Unit)? = null,
     ): ArtistPageResult? {
         if (id.isBlank()) return null
         val key = "artist:$id"
         if (cooling(key, now)) return null
-        return answering { page(id, ask) }.onSuccess { clearFailure(key) }.onFailure { recordFailure(key, now) }.getOrNull()
+        return answering { page(id, ask, requested) }
+            .onSuccess { clearFailure(key) }
+            .onFailure { recordFailure(key, now) }
+            .getOrNull()
     }
 
     private suspend fun page(
         id: String,
         ask: Ask,
+        requested: (() -> Unit)? = null,
     ): ArtistPageResult {
         ensurePageCache(ask)
         synchronized(memory) { pageCache[id] }?.let { return filterPage(it) }
         val lock = synchronized(memory) { pageLocks.getOrPut(id) { Mutex() } }
         return lock.withLock {
             synchronized(memory) { pageCache[id] }?.let { return@withLock filterPage(it) }
+            requested?.invoke()
             val page = request { source.artist(id) }
             synchronized(memory) { pageCache[id] = page }
             filterPage(page)
