@@ -229,6 +229,7 @@
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
     </plurals>
+    <string name="metroloop_homea_web_cover">Open %1$s. Similar to %2$s.</string>
     <string name="metroloop_home_top_buttons">Top buttons</string>
     <string name="metroloop_home_top_buttons_with_names">With names</string>
     <string name="metroloop_home_top_buttons_icons_only">Icons only</string>

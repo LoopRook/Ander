@@ -1,8 +1,8 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T62: the web slot of style A's music page. The slot is the page width by 756 design units in the mockup; until part 6
- * adds the song card and the trail, only its first 546 units are drawn (the web area ends there). The web's centre is at
- * (196, 184) from the slot's top-left corner.
+ * T62: the web slot of style A's music page. T71: the slot is the Petals web, 612 design units until the web's sound
+ * part adds the song card and the trail (the mockup's block is 826; its foot starts at 612). The web's collage starts at
+ * (196, 196) from the slot's top-left corner.
  */
 
 package com.metrolist.shared.ui.metroloop.home.a
