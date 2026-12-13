@@ -1,0 +1,763 @@
+/* Ander page: the player, lyrics and Automix parts. Plain script, no libraries. Everything here is silent.
+   The numbers (sizes, timings, falloffs) are the app's own, drawn in CSS and JS. Sizes are in "u": one dp of the
+   410 wide phone, scaled to the card. */
+(() => {
+  'use strict';
+  const $ = (s, e = document) => e.querySelector(s);
+  const $$ = (s, e = document) => [...e.querySelectorAll(s)];
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const cover = k => `covers/${k}.svg`;
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const bez = (x1, y1, x2, y2) => t => { // cubic-bezier easing by bisection
+    let lo = 0, hi = 1, s = t;
+    for (let i = 0; i < 18; i++) { s = (lo + hi) / 2; const x = 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s; if (x < t) lo = s; else hi = s; }
+    return 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s;
+  };
+
+  /* The invented songs of the player. The four mesh colours are taken from each cover. */
+  const SONGS = [
+    { k: 'a1', t: 'Paper Lighthouse', a: 'Pale Cartographer', d: 214, m: ['#5e6a7f', '#894147', '#d9b98c', '#191d25'] },
+    { k: 'g2', t: 'Kiln Season', a: 'Sunday Foundry', d: 187, m: ['#be684a', '#7e3b27', '#e9c3a8', '#4a2114'] },
+    { k: 'g5', t: 'Quiet Engine Room', a: 'Lowfield Choir', d: 251, m: ['#66589d', '#2e2f62', '#ffd98a', '#111128'] },
+    { k: 'g4', t: 'Moss Telephone', a: 'Fernhouse', d: 198, m: ['#4d7f41', '#88ae6f', '#365a2d', '#c9dfa8'] }
+  ];
+
+  const IC = {
+    play: 'M8 5v14l11-7z',
+    pause: 'M6 5h4v14H6zm8 0h4v14h-4z',
+    prev: 'M6 6h2.2v12H6zm3.6 6L18 18V6z',
+    next: 'M15.8 6H18v12h-2.2zM6 18l8.4-6L6 6z',
+    shuffle: 'M10.6 9.2 7.7 6.3 6.3 7.7l2.9 2.9zM14.5 4l2.3 2.3L4 19.1l1.4 1.4L18.2 7.7 20.5 10V4zm.5 9.4-1.4 1.4 2.8 2.8L14.5 20H20v-5.5l-2.3 2.3z',
+    repeat: 'M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z',
+    heart: 'M12 21.3 10.6 20C5.4 15.3 2 12.2 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.7-3.400 6.800-8.600 11.500z',
+    dots: 'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    lyrics: 'M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 12H6v-2h12zm0-3H6V9h12zm0-3H6V6h12z',
+    bed: 'M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z',
+    queue: 'M15 6H3v2h12zm0 4H3v2h12zM3 16h8v-2H3zM17 6v8.2a3 3 0 1 0 2 2.800V8h3V6z'
+  };
+  const ic = (n, c) => `<svg class="${c || 'i'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+
+  /* Runs fn every frame while on. With reduced motion it runs once a second instead, so a clock the reader started still moves
+     but nothing animates. */
+  function runner(fn) {
+    let on = false, raf = 0, last = 0, iv = 0;
+    const frame = t => { if (!on) return; fn(Math.min(100, last ? t - last : 16)); last = t; raf = requestAnimationFrame(frame); };
+    const api = {
+      start() { if (on) return; on = true; last = 0; if (RM.matches) iv = setInterval(() => fn(1000), 1000); else raf = requestAnimationFrame(frame); },
+      stop() { on = false; cancelAnimationFrame(raf); clearInterval(iv); },
+      get on() { return on; }
+    };
+    RM.addEventListener('change', () => { if (on) { api.stop(); api.start(); } });
+    return api;
+  }
+  /* Calls cb(true) while node is on screen and the tab is showing */
+  function presence(node, cb) {
+    let vis = false, doc = !document.hidden;
+    const upd = () => cb(vis && doc);
+    new IntersectionObserver(es => { vis = es[es.length - 1].isIntersecting; upd(); }, { rootMargin: '60px' }).observe(node);
+    document.addEventListener('visibilitychange', () => { doc = !document.hidden; upd(); });
+  }
+  let uid = 0;
+  function seg(label, opts, init, cb) {
+    const id = 'pl-lab-' + (++uid);
+    const wrap = el('div', 'ctl');
+    wrap.append(el('p', 'lab', esc(label)));
+    wrap.firstChild.id = id;
+    const g = el('div', 'seg'); g.setAttribute('role', 'group'); g.setAttribute('aria-labelledby', id);
+    for (const [v, txt] of opts) {
+      const b = el('button'); b.type = 'button'; b.textContent = txt; b.dataset.v = v; b.setAttribute('aria-pressed', String(v === init)); g.append(b);
+    }
+    g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      for (const c of g.children) c.setAttribute('aria-pressed', String(c === b));
+      cb(b.dataset.v);
+    });
+    wrap.append(g);
+    return wrap;
+  }
+
+  /* One SVG filter for the pencil look of the Sketch Wave change */
+  document.body.insertAdjacentHTML('beforeend',
+    '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ip-pencil" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">' +
+    '<feColorMatrix type="saturate" values="0"/>' +
+    '<feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true"/>' +
+    '<feColorMatrix type="matrix" values="-9 0 0 0 .96  -9 0 0 0 .93  -9 0 0 0 .86  0 0 0 0 1"/>' +
+    '</filter></svg>');
+
+  /* ============================================================ the progress bar: a glowing line, or a squiggly one */
+  function makeBar(host, o) {
+    host.classList.add('ipbar'); host.setAttribute('role', 'slider'); host.tabIndex = 0;
+    host.setAttribute('aria-label', o.label || 'Song position'); host.setAttribute('aria-valuemin', '0');
+    host.innerHTML = '<i class="ipb-u"></i><div class="ipb-in"><i class="ipb-track"></i><i class="ipb-mix"></i>' +
+      '<span class="ipb-g"><i class="g1"></i><i class="g2"></i><i class="g3"></i></span>' +
+      '<svg class="ipb-sq" aria-hidden="true"><path class="sq-rest"/><path class="sq-wave"/></svg><b class="ipb-thumb"></b></div>';
+    const probe = $('.ipb-u', host), inner = $('.ipb-in', host), mix = $('.ipb-mix', host), thumb = $('.ipb-thumb', host);
+    const wave = $('.sq-wave', host), rest = $('.sq-rest', host), svg = $('.ipb-sq', host);
+    let kind = 'glow', f = 0, dur = 1, playing = false, amp = RM.matches ? 1 : 0, phase = 0, w = 0, h = 0, u = 1, drag = false;
+    const measure = () => {
+      u = probe.getBoundingClientRect().width || 1;
+      w = inner.clientWidth; h = host.clientHeight;
+      svg.setAttribute('width', w); svg.setAttribute('height', h);
+      render();
+    };
+    new ResizeObserver(measure).observe(host);
+    function render() {
+      const px = f * w;
+      host.style.setProperty('--f', f);
+      host.setAttribute('aria-valuemax', Math.round(dur));
+      host.setAttribute('aria-valuenow', Math.round(f * dur));
+      host.setAttribute('aria-valuetext', fmt(f * dur) + ' of ' + fmt(dur));
+      if (kind === 'squiggly') {
+        const k = 2 * Math.PI / (56 * u), A = 4 * u * amp, mid = h / 2, y = x => mid + A * Math.sin(x * k + phase);
+        let d = 'M0 ' + y(0).toFixed(1);
+        for (let x = 4 * u; x < px; x += 4 * u) d += 'L' + x.toFixed(1) + ' ' + y(x).toFixed(1);
+        d += 'L' + px.toFixed(1) + ' ' + y(px).toFixed(1);
+        wave.setAttribute('d', d);
+        rest.setAttribute('d', `M${px.toFixed(1)} ${mid}L${w} ${mid}`);
+        thumb.style.top = y(px).toFixed(1) + 'px';
+      } else thumb.style.top = '';
+      thumb.style.left = px + 'px';
+    }
+    const fracAt = e => { const r = inner.getBoundingClientRect(); return clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1); };
+    host.addEventListener('pointerdown', e => {
+      drag = true; host.classList.add('drag'); host.setPointerCapture(e.pointerId); o.onSeek(fracAt(e)); e.preventDefault();
+    });
+    host.addEventListener('pointermove', e => { if (drag) o.onSeek(fracAt(e)); });
+    const end = () => { drag = false; host.classList.remove('drag'); };
+    host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
+    host.addEventListener('keydown', e => {
+      const t = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 15, PageDown: -15 }[e.key];
+      if (t != null) { o.onSeek(clamp(f + t / dur, 0, 1)); e.preventDefault(); }
+      else if (e.key === 'Home') { o.onSeek(0); e.preventDefault(); } else if (e.key === 'End') { o.onSeek(1); e.preventDefault(); }
+    });
+    return {
+      set(frac, d) { f = clamp(frac, 0, 1); dur = d || dur; render(); },
+      kind(k) { kind = k; host.dataset.kind = k; render(); },
+      playing(b) { playing = b; },
+      mix(a, b) { if (a == null) { mix.style.display = 'none'; return; } mix.style.display = ''; mix.style.left = a * 100 + '%'; mix.style.width = (b - a) * 100 + '%'; },
+      tick(dt) { // the squiggle: crests move along at 8 rad/s, the amplitude eases in and out over 600 ms
+        if (kind !== 'squiggly') return;
+        if (RM.matches) { amp = 1; return; }
+        amp = clamp(amp + (playing ? 1 : -1) * dt / 600, 0, 1);
+        phase -= 8 * dt / 1000; render();
+      },
+      get animating() { return kind === 'squiggly' && !RM.matches && (playing || amp > 0); },
+      measure
+    };
+  }
+
+  /* ============================================================ the immersive player card */
+  function makeCard(host, o) {
+    host.className = 'ip'; host.dataset.view = o.lyrics ? 'lyrics' : 'art'; host.dataset.mode = 'full';
+    host.innerHTML =
+      '<div class="ip-bg"><i class="m m1"></i><i class="m m2"></i><i class="m m3"></i><i class="scrim"></i></div>' +
+      '<div class="ip-own"></div>' +
+      '<div class="ip-sheet">' +
+        '<div class="ip-art"></div>' +
+        '<div class="ip-lyr"></div>' +
+        '<div class="ip-deck">' +
+          '<div class="ip-title"><img class="ip-th" alt="" width="48" height="48"><div class="tx"><b class="ti"></b><span class="ar"></span></div>' +
+            `<button type="button" class="rb like" aria-pressed="false" aria-label="Like this song">${ic('heart')}</button>` +
+            `<span class="rb" aria-hidden="true">${ic('dots')}</span></div>` +
+          '<div class="ip-bar"><div class="ipbar-host"></div><div class="ip-times"><span class="t0">0:00</span><span class="t1">0:00</span></div></div>' +
+          '<div class="ip-codec"><span>Opus 160 kbps</span></div>' +
+          '<div class="ip-ctl">' +
+            `<button type="button" class="mode sh" aria-pressed="false" aria-label="Shuffle">${ic('shuffle')}</button>` +
+            `<button type="button" class="sk pv" aria-label="${o.lyrics ? 'Back to the start' : 'Previous song'}">${ic('prev')}</button>` +
+            `<button type="button" class="pp" aria-label="Pause">${ic('pause')}</button>` +
+            `<button type="button" class="sk nx" aria-label="${o.lyrics ? 'Next (starts again)' : 'Next song'}">${ic('next')}</button>` +
+            `<button type="button" class="mode rp" aria-pressed="false" aria-label="Repeat">${ic('repeat')}</button></div>` +
+          '<div class="ip-act">' +
+            `<span class="rb${o.lyrics ? ' on' : ''}" aria-hidden="true">${ic('lyrics')}</span><span class="rb" aria-hidden="true">${ic('bed')}</span>` +
+            `<span class="rb" aria-hidden="true">${ic('queue')}</span><span class="rb" aria-hidden="true">${ic('dots')}</span></div>` +
+        '</div>' +
+      '</div>' +
+      '<button type="button" class="ip-mini" aria-label="Open the full player">' +
+        '<img class="mth" alt="" width="52" height="52"><span class="mtx"><b></b><span></span></span>' +
+        `<span class="mpl" aria-hidden="true">${ic('pause')}</span><span class="mnx" aria-hidden="true">${ic('next')}</span><i class="mbar"><i></i></i></button>`;
+    const art = $('.ip-art', host), sheet = $('.ip-sheet', host), mini = $('.ip-mini', host);
+    const ppBtn = $('.pp', host);
+    const bar = makeBar($('.ipbar-host', host), { label: 'Song position', onSeek: f => o.onSeek && o.onSeek(f) });
+    let song = null, pane = null, running = null;
+    const setText = s => {
+      $('.ti', host).textContent = s.t; $('.ar', host).textContent = s.a; $('.ip-th', host).src = cover(s.k);
+      $('.mth', host).src = cover(s.k); $('.mtx b', host).textContent = s.t; $('.mtx span', host).textContent = s.a;
+    };
+    const setMesh = s => { s.m.forEach((c, i) => { if (i < 3) host.style.setProperty('--m' + (i + 1), c); }); host.style.setProperty('--m4', s.m[3]); host.style.setProperty('--acc', s.m[2]); };
+    const mkPane = s => { const p = el('div', 'pane'); const i = el('img'); i.src = cover(s.k); i.alt = ''; i.width = 600; i.height = 600; p.append(i); return p; };
+    const finish = () => { if (running) { running(); running = null; } };
+
+    function change(s, dir, how) {
+      finish();
+      setMesh(s);
+      const prev = pane;
+      const tx = $('.tx', host);
+      pane = mkPane(s);
+      art.append(pane);
+      song = s; setText(s);
+      if (!prev) return;
+      if (RM.matches || o.lyrics) { prev.remove(); return; }
+      const sign = dir < 0 ? -1 : 1;
+      tx.animate([{ opacity: 0, transform: `translateX(${sign * 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)' });
+      if (how === 'classic') {
+        const e = 'cubic-bezier(.4,0,.2,1)';
+        const a1 = pane.animate([{ transform: `translateX(${sign * 100}%) scale(.95)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: e });
+        const a2 = prev.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-sign * 100}%) scale(.95)`, opacity: 0 }], { duration: 260, easing: e, fill: 'forwards' });
+        running = () => { a1.cancel(); a2.cancel(); prev.remove(); };
+        a2.onfinish = () => { prev.remove(); running = null; };
+      } else sketch(prev, pane, sign);
+    }
+    /* Sketch Wave, drawn with CSS masks and one SVG filter: the old cover turns to pencil, a wave front carries the pencil of
+       the new cover across, then the new cover blooms back to colour. (The app does this in a shader.) */
+    function sketch(oldP, newP, sign) {
+      const MS = 1150, band = 16;
+      const wo = el('div', 'sk-o'), wn = el('div', 'sk-n'), wv = el('i', 'sk-wave');
+      const oldPen = oldP.cloneNode(true); oldPen.classList.add('pen');
+      const newPen = newP.cloneNode(true); newPen.classList.add('pen');
+      art.append(wo, wn, wv);
+      wo.append(oldP, oldPen); wn.append(newPen, newP);
+      newP.style.opacity = 0;
+      const ang = sign > 0 ? '90deg' : '270deg';
+      let raf = 0, t0 = 0, stopped = false;
+      const done = () => { stopped = true; cancelAnimationFrame(raf); newP.style.opacity = ''; newP.style.transform = ''; art.append(newP); wo.remove(); wn.remove(); wv.remove(); newPen.remove(); oldP.remove(); running = null; };
+      const frame = now => {
+        if (stopped) return;
+        t0 = t0 || now;
+        const t = clamp((now - t0) / MS, 0, 1);
+        const p0 = clamp(t / .25, 0, 1), tw = ease(clamp((t - .25) / .45, 0, 1)), p3 = clamp((t - .7) / .3, 0, 1);
+        const fr = -band + tw * (100 + band);
+        oldPen.style.opacity = p0;
+        wo.style.transform = wn.style.transform = `scale(${1 + .04 * Math.min(p0, 1 - p3)})`;
+        const mo = `linear-gradient(${ang},transparent ${fr}%,#000 ${fr + band}%)`, mn = `linear-gradient(${ang},#000 ${fr}%,transparent ${fr + band}%)`;
+        wo.style.webkitMaskImage = wo.style.maskImage = mo;
+        wn.style.webkitMaskImage = wn.style.maskImage = mn;
+        newP.style.opacity = p3;
+        wv.style.opacity = tw > 0 && tw < 1 ? .9 : 0;
+        wv.style.left = sign > 0 ? (fr + band / 2) + '%' : (100 - fr - band / 2) + '%';
+        if (t >= 1) done(); else raf = requestAnimationFrame(frame);
+      };
+      running = done;
+      raf = requestAnimationFrame(frame);
+    }
+
+    return {
+      host, bar, change,
+      setSong(s) { song = s; setMesh(s); setText(s); if (!pane) { pane = mkPane(s); art.append(pane); } },
+      setPos(pos, dur) { bar.set(pos / dur, dur); $('.t0', host).textContent = fmt(pos); $('.t1', host).textContent = fmt(dur); $('.mbar i', host).style.width = (pos / dur * 100) + '%'; },
+      setPlaying(b) {
+        ppBtn.innerHTML = ic(b ? 'pause' : 'play'); ppBtn.setAttribute('aria-label', b ? 'Pause' : 'Play'); bar.playing(b);
+        $('.mpl', host).innerHTML = ic(b ? 'pause' : 'play'); host.dataset.playing = b ? '1' : '0';
+      },
+      setMode(m) { host.dataset.mode = m; sheet.inert = m === 'mini'; mini.tabIndex = m === 'mini' ? 0 : -1; mini.setAttribute('aria-hidden', String(m !== 'mini')); },
+      live(b) { host.classList.toggle('live', b); },
+      $: s => $(s, host)
+    };
+  }
+
+  /* ============================================================ part 1: the player */
+  function initPlayer(root) {
+    const st = { i: 0, pos: 42, playing: !RM.matches, active: false, bar: 'glow', tr: 'classic', mode: 'full' };
+    const stage = el('div', 'pp-stage'), cardHost = el('div'), panel = el('div', 'pp-ctl');
+    stage.append(cardHost, panel); root.append(stage);
+    const dur = () => SONGS[st.i].d;
+    const card = makeCard(cardHost, {
+      onSeek: f => { st.pos = f * dur(); paint(); }
+    });
+    card.setSong(SONGS[0]); card.bar.kind('glow'); card.setMode('full');
+    const wash = () => stage.style.setProperty('--pc', SONGS[st.i].m[0]);
+    const paint = () => { card.setPos(st.pos, dur()); };
+    const go = (d, how) => {
+      st.i = (st.i + d + SONGS.length) % SONGS.length; st.pos = 0; wash();
+      card.change(SONGS[st.i], d, how || st.tr); paint();
+    };
+    const play = b => { st.playing = b; card.setPlaying(b); sync(); };
+    const loop = runner(dt => {
+      if (st.playing) { st.pos += dt / 1000; if (st.pos >= dur()) { go(1); return; } paint(); }
+      card.bar.tick(dt);
+      if (!st.playing && !card.bar.animating) sync();
+    });
+    const sync = () => {
+      const need = st.active && (st.playing || card.bar.animating);
+      card.live(st.active && !RM.matches);
+      if (need) loop.start(); else loop.stop();
+    };
+    cardHost.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.classList.contains('pp')) play(!st.playing);
+      else if (b.classList.contains('nx')) go(1);
+      else if (b.classList.contains('pv')) { if (st.pos > 5) { st.pos = 0; paint(); } else go(-1); }
+      else if (b.classList.contains('mode') || b.classList.contains('like')) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+      else if (b.classList.contains('ip-mini')) setMode('full');
+    });
+    const setMode = m => { st.mode = m; card.setMode(m); for (const c of $$('.seg[data-w=mode] button', panel)) c.setAttribute('aria-pressed', String(c.dataset.v === m)); };
+    const c1 = seg('Progress bar', [['glow', 'Glow'], ['squiggly', 'Squiggly']], 'glow', v => { st.bar = v; card.bar.kind(v); card.bar.playing(st.playing); sync(); });
+    const c2 = seg('Song change', [['classic', 'Classic'], ['sketch', 'Sketch Wave']], 'classic', v => { st.tr = v; });
+    const c3 = seg('Player', [['full', 'Full player'], ['mini', 'Mini player']], 'full', v => setMode(v));
+    $('.seg', c3).dataset.w = 'mode';
+    panel.append(c1, c2, c3, el('p', 'help', 'Press next, or drag the bar. Sketch Wave turns the old cover to pencil and brings the new one back in colour.'));
+    wash(); paint(); card.setPlaying(st.playing);
+    presence(root, on => { st.active = on; sync(); });
+    RM.addEventListener('change', sync);
+  }
+
+  /* ============================================================ part 2: lyrics */
+  const LS = { k: 'a6', t: 'Cold Swim', a: 'Saltglass', d: 52, m: ['#2d4a61', '#6890ac', '#d5463b', '#a9d7e8'] };
+  /* Invented lyrics for an invented song. [start, end, text] in seconds; a line with no text is an instrumental break. */
+  const RAW = [
+    [1.5, 4.6, 'The lake is holding still for us'],
+    [5.0, 8.0, 'We leave our shoes along the pier'],
+    [8.4, 11.6, 'The water takes the sky apart'],
+    [12.0, 15.4, 'And puts it back when we get near'],
+    [15.6, 19.2, ''],
+    [19.4, 22.4, 'Count to three and do not look down'],
+    [22.8, 25.8, 'The cold is only just a door'],
+    [26.2, 29.6, 'We come up laughing, out of breath'],
+    [30.0, 33.2, 'The sun is warmer than before'],
+    [34.0, 37.0, 'So let the morning find us here'],
+    [37.4, 40.4, 'With salt on both our sleeves'],
+    [40.8, 44.0, 'Nobody is counting any more'],
+    [44.4, 48.0, 'Just the light between the leaves']
+  ];
+  const LINES = RAW.map(([s, e, text], i) => {
+    const gap = !text, words = gap ? [] : text.split(' ');
+    const wt = words.map(w => w.length + 1.5), tot = wt.reduce((a, b) => a + b, 0) || 1;
+    let at = s;
+    const ws = words.map((w, j) => { const a = at, b = at + (e - s - .12) * wt[j] / tot; at = b; return { w, s: a, e: b }; });
+    return { i, s, e, text, gap, words: ws };
+  });
+  const CONN = new Set(['the', 'of', 'with', 'and', 'a', 'to', 'is', 'it', 'in', 'on', 'at', 'for', 'so', 'we', 'us', 'our', 'than', 'just', 'when', 'only']);
+  const LEN = 52;
+
+  function initLyrics(root) {
+    const st = { pos: 0, playing: !RM.matches, active: false, view: 'fluid', hold: 0 };
+    const stage = el('div', 'pp-stage'), cardHost = el('div'), panel = el('div', 'pp-ctl');
+    stage.append(cardHost, panel); root.append(stage);
+    stage.style.setProperty('--pc', LS.m[0]);
+    const card = makeCard(cardHost, { lyrics: true, onSeek: f => seek(f * LEN) });
+    card.setSong(LS); card.setMode('full'); card.setPlaying(st.playing);
+    const lyr = card.$('.ip-lyr'), own = card.$('.ip-own');
+    lyr.innerHTML = '<div class="lx lx-fluid"></div><div class="lx lx-kin"></div><div class="lx lx-tl"></div>';
+    const views = { fluid: fluid($('.lx-fluid', lyr)), kinetic: kinetic($('.lx-kin', lyr), own), timeline: timeline($('.lx-tl', lyr)) };
+    const cur = () => views[st.view];
+    const activeLine = p => { let a = -1; for (const l of LINES) if (p >= l.s) a = l.i; return a; };
+    function seek(p) { st.pos = clamp(p, 0, LEN); st.hold = 0; cur().update(st.pos, true); card.setPos(st.pos, LEN); sync(); }
+    const loop = runner(dt => {
+      if (st.playing) {
+        if (st.pos >= LEN) { st.hold += dt; if (st.hold > 2200) { st.hold = 0; st.pos = 0; cur().update(0, true); } }
+        else st.pos = Math.min(LEN, st.pos + dt / 1000);
+        card.setPos(st.pos, LEN); cur().update(st.pos, false);
+      }
+    });
+    const sync = () => {
+      const on = st.active && st.playing;
+      card.live(st.active && !RM.matches); cur().run(st.active);
+      if (on) loop.start(); else loop.stop();
+    };
+    const setPlay = b => { st.playing = b; card.setPlaying(b); sync(); };
+    cardHost.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.classList.contains('pp')) setPlay(!st.playing);
+      else if (b.classList.contains('nx') || b.classList.contains('pv')) seek(0);
+      else if (b.classList.contains('mode') || b.classList.contains('like')) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    });
+    const setView = v => {
+      cur().run(false); st.view = v; cardHost.dataset.lyr = v;
+      for (const k in views) views[k].host.hidden = k !== v;
+      cur().show(); cur().update(st.pos, true); sync();
+    };
+    panel.append(
+      seg('Lyrics style', [['fluid', 'Fluid'], ['kinetic', 'Kinetic'], ['timeline', 'Timeline']], 'fluid', setView),
+      el('p', 'help', 'Tap a line, a block or a word to jump to it. The three styles read the same timing, word by word.'));
+    for (const k in views) views[k].host.hidden = k !== 'fluid';
+    cardHost.dataset.lyr = 'fluid';
+    views.fluid.show(); card.setPos(0, LEN); views.fluid.update(0, true);
+    addEventListener('resize', () => { for (const k in views) views[k].resize(); cur().update(st.pos, true); });
+    document.fonts && document.fonts.ready.then(() => { for (const k in views) views[k].resize(); cur().update(st.pos, true); });
+    presence(root, on => { st.active = on; sync(); });
+    RM.addEventListener('change', sync);
+    root.dataset.ready = '1';
+    new ResizeObserver(() => { for (const k in views) views[k].resize(); cur().update(st.pos, true); }).observe(lyr);
+
+    /* ---------------- Fluid: big lines that sharpen as they are sung */
+    function fluid(host) {
+      host.innerHTML = '<div class="fl-list"></div>';
+      const list = $('.fl-list', host);
+      const items = LINES.map(l => {
+        const b = el('button', 'fl-i' + (l.gap ? ' fl-gap' : '')); b.type = 'button';
+        if (l.gap) { b.setAttribute('aria-label', 'Instrumental break, jump to it'); b.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>'; }
+        else { b.setAttribute('aria-label', 'Jump to: ' + l.text); b.innerHTML = '<span class="fl-t">' + l.words.map(w => `<span class="w" style="--p:0">${esc(w.w)}</span>`).join(' ') + '</span>'; }
+        b.addEventListener('click', () => seek(l.s));
+        list.append(b); return b;
+      });
+      const ws = items.map(b => $$('.w', b));
+      const flags = LINES.map(() => -1);
+      let act = -2, u = 1, H = 1;
+      const layout = (a, instant) => {
+        u = lyr.clientWidth / 410; H = lyr.clientHeight;
+        const focus = Math.min(140 * u, H * .3);
+        let y = 0; const tops = [];
+        items.forEach((b, i) => {
+          const gap = LINES[i].gap;
+          const swell = gap ? (i === a ? 1 : 0) : 1;
+          const hh = gap ? 56 * u * swell : b.offsetHeight;
+          tops.push(y); y += hh + (gap ? 0 : 4 * u);
+          b.style.height = gap ? hh + 'px' : '';
+        });
+        const scroll = (tops[Math.max(0, a)] || 0) - focus;
+        items.forEach((b, i) => {
+          const steps = clamp(Math.abs(i - a), 0, 3);
+          b.style.transitionDelay = instant ? '0s' : (steps * .06 * .4) + 's';
+          b.style.transform = `translateY(${(tops[i] - scroll).toFixed(1)}px)`;
+          const d = clamp(Math.abs(i - a), 0, 4);
+          b.className = 'fl-i d' + d + (LINES[i].gap ? ' fl-gap' : '') + (i === a ? ' on' : '');
+        });
+        list.classList.toggle('inst', !!instant);
+      };
+      return {
+        host, show() { act = -2; }, run() { }, resize() { act = -2; },
+        update(p, force) {
+          const a = activeLine(p);
+          const a2 = a < 0 ? 0 : a;
+          if (a2 !== act || force) { layout(a2, force && act === -2); act = a2; if (force) LINES.forEach((l, i) => flags[i] = -1); }
+          LINES.forEach((l, i) => {
+            if (l.gap) {
+              if (i === act) { const f = clamp((p - l.s) / (l.e - l.s), 0, 1); [...items[i].querySelectorAll('i')].forEach((d, j) => d.style.opacity = clamp(3 * f - j, 0, 1) * .75 + .25); }
+              return;
+            }
+            const state = p >= l.e ? 2 : p >= l.s ? 1 : 0;
+            if (state === 1) { l.words.forEach((w, j) => { const q = clamp((p - w.s) / (w.e - w.s), 0, 1); ws[i][j].style.setProperty('--p', q); ws[i][j].classList.toggle('now', q > 0 && q < 1); }); flags[i] = 1; }
+            else if (flags[i] !== state) { ws[i].forEach(w => { w.style.setProperty('--p', state === 2 ? 1 : 0); w.classList.remove('now'); }); flags[i] = state; }
+          });
+        }
+      };
+    }
+
+    /* ---------------- Kinetic: stacked bold words, a boxed word, an outlined word, a cursor and a turning disc */
+    function kinetic(host, ownEl) {
+      host.innerHTML = '<div class="kn-list"></div>';
+      const list = $('.kn-list', host);
+      ownEl.innerHTML = '<div class="kn-halo"></div><div class="kn-disc"><img alt="" width="300" height="300"></div>';
+      $('.kn-disc img', ownEl).src = cover(LS.k);
+      const blocks = LINES.map((l, bi) => {
+        const b = el('button', 'kn-b'); b.type = 'button';
+        if (l.gap) { b.setAttribute('aria-label', 'Instrumental break, jump to it'); b.innerHTML = '<span class="kn-gap"><i></i><i></i><i></i><i></i><i></i></span>'; }
+        else {
+          b.setAttribute('aria-label', 'Jump to: ' + l.text);
+          const W = l.words.map((w, j) => ({ ...w, conn: j > 0 && j < l.words.length - 1 && l.words.length >= 3 && CONN.has(w.w.toLowerCase()), j }));
+          const plain = x => x.w.replace(/[^\p{L}\p{N}]/gu, '');
+          const cands = W.filter(x => !x.conn && !CONN.has(plain(x).toLowerCase()) && plain(x).length >= 2 && plain(x).length <= 11);
+          const boxed = cands.length ? cands[bi % cands.length] : null;
+          const outl = boxed ? W.find(x => x.j > boxed.j && !x.conn && plain(x).length >= 4 && plain(x).length <= 10) : null;
+          const solid = W.filter(x => !x.conn && x !== boxed && x !== outl).sort((a, c) => plain(c).length - plain(a).length)[0];
+          const role = x => x.conn ? 'conn' : x === boxed ? 'boxed' : x === outl ? 'outl' : x === solid ? 'solid' : 'plain';
+          // rows break at about 15 characters, or at four words
+          const rows = []; let row = [], n = 0;
+          for (const x of W) { const len = x.w.length; if (row.length && (n + len > 15 || row.length >= 4)) { rows.push(row); row = []; n = 0; } row.push(x); n += len + 1; }
+          if (row.length) rows.push(row);
+          b.innerHTML = rows.map(r => '<span class="kn-r">' + r.map(x => `<span class="kw ${role(x)}" style="--p:0">${esc(x.conn ? x.w.toLowerCase() : x.w.toUpperCase())}</span>`).join(' ') + '</span>').join('');
+        }
+        b.addEventListener('click', () => seek(l.s));
+        list.append(b); return b;
+      });
+      const kws = blocks.map(b => $$('.kw', b));
+      const flags = LINES.map(() => -1);
+      let act = -2;
+      const place = (a, instant) => {
+        const H = lyr.clientHeight;
+        list.style.transition = instant ? 'none' : '';
+        const b = blocks[a], mid = b.offsetTop + b.offsetHeight / 2;
+        list.style.transform = `translateY(${(H * .42 - mid).toFixed(1)}px)`;
+        blocks.forEach((x, i) => { const d = clamp(Math.abs(i - a), 0, 3); x.className = 'kn-b' + (i < a && d === 1 ? ' pv' : '') + ' k' + d; });
+        if (instant) list.getBoundingClientRect();
+      };
+      return {
+        host, show() { act = -2; }, resize() { act = -2; },
+        run(on) { ownEl.classList.toggle('spin', on && !RM.matches); },
+        update(p, force) {
+          const a = Math.max(0, activeLine(p));
+          if (a !== act || force) { place(a, force && act === -2); act = a; if (force) LINES.forEach((l, i) => flags[i] = -1); }
+          LINES.forEach((l, i) => {
+            if (l.gap) return;
+            const state = p >= l.e ? 2 : p >= l.s ? 1 : 0;
+            if (state === 1) {
+              l.words.forEach((w, j) => { const q = clamp((p - w.s) / (w.e - w.s), 0, 1), k = kws[i][j]; k.style.setProperty('--p', q); k.classList.toggle('on', q > 0); k.classList.toggle('cur', q > 0 && q < 1); });
+              flags[i] = 1;
+            } else if (flags[i] !== state) { kws[i].forEach(k => { k.style.setProperty('--p', state === 2 ? 1 : 0); k.classList.toggle('on', state === 2); k.classList.remove('cur'); }); flags[i] = state; }
+          });
+        }
+      };
+    }
+
+    /* ---------------- Timeline: a path through the song, a ring that travels along it, a camera that follows the ring */
+    function timeline(host) {
+      host.innerHTML = '<div class="tl-world"><svg class="tl-svg" aria-hidden="true"></svg></div>';
+      const world = $('.tl-world', host), svg = $('.tl-svg', host);
+      const NS = 'http://www.w3.org/2000/svg';
+      const COL = ['#ff8a78', '#7cc4ea', '#ffe08a'];
+      let nodes = [], words = [], tracks = [], conns = [], ring = null, glow = null, u = 1, W = 1, H = 1;
+      let cam = null, act = -2, lastMs = 0;
+      const AppleFluid = bez(.32, 0, .16, 1);
+      const build = () => {
+        u = lyr.clientWidth / 410; W = lyr.clientWidth; H = lyr.clientHeight;
+        world.querySelectorAll('.tl-w, .tl-dots').forEach(n => n.remove()); svg.innerHTML = '';
+        svg.innerHTML = '<defs><radialGradient id="tl-g"><stop offset="0" stop-color="#bfe9ff" stop-opacity=".55"/><stop offset="1" stop-color="#bfe9ff" stop-opacity="0"/></radialGradient></defs>';
+        nodes = []; words = []; tracks = []; conns = [];
+        const meas = el('span', 'tl-w tl-meas'); world.append(meas);
+        let x = 0;
+        LINES.forEach((l, i) => {
+          let slots = [], width;
+          if (l.gap) width = 118 * u;
+          else {
+            const ww = l.words.map(w => { meas.textContent = w.w; return meas.getBoundingClientRect().width; });
+            const sp = 9 * u; width = Math.max(ww.reduce((a, b) => a + b, 0) + sp * (ww.length - 1) + 24 * u, 96 * u);
+            let cx = x + 12 * u; slots = ww.map(wd => { const s = { left: cx, w: wd }; cx += wd + sp; return s; });
+          }
+          const nd = { i, entry: x, exit: x + width, y: -i * 72 * u, width, slots, gap: l.gap };
+          nodes.push(nd); x = nd.exit + 88 * u;
+        });
+        meas.remove();
+        nodes.forEach((nd, i) => {
+          const c = COL[i % 3];
+          const mk = (cls, d, w2) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('stroke', c); p.setAttribute('stroke-width', w2); p.setAttribute('pathLength', 1); p.setAttribute('fill', 'none'); svg.append(p); return p; };
+          const ln = `M${nd.entry} ${nd.y}L${nd.exit} ${nd.y}`;
+          mk('tr0', ln, 7.4 * u); tracks[i] = mk('tr1', ln, 7.4 * u);
+          const nx = nodes[i + 1];
+          if (nx) { const dx = (nx.entry - nd.exit) * .5, d = `M${nd.exit} ${nd.y}C${nd.exit + dx} ${nd.y} ${nx.entry - dx} ${nx.y} ${nx.entry} ${nx.y}`; mk('tr0', d, 7.4 * u); conns[i] = mk('tr1', d, 7.4 * u); conns[i].bez = [nd.exit, nd.y, nd.exit + dx, nd.y, nx.entry - dx, nx.y, nx.entry, nx.y]; }
+          if (nd.gap) {
+            const dots = el('span', 'tl-dots'); dots.style.cssText = `left:${nd.entry}px;top:${nd.y}px;width:${nd.width}px`; dots.innerHTML = '<i></i><i></i><i></i>'; world.append(dots); words[i] = $$('i', dots);
+          } else {
+            words[i] = l_words(i).map((w, j) => {
+              const b = el('button', 'tl-w'); b.type = 'button'; b.textContent = w.w;
+              b.style.left = nd.slots[j].left + 'px'; b.style.top = nd.y + 'px';
+              b.setAttribute('aria-label', 'Jump to ' + w.w);
+              b.addEventListener('click', () => seek(w.s)); world.append(b); return b;
+            });
+          }
+        });
+        glow = document.createElementNS(NS, 'circle'); glow.setAttribute('r', 22 * u); glow.setAttribute('fill', 'url(#tl-g)');
+        ring = document.createElementNS(NS, 'circle'); ring.setAttribute('r', 9 * u); ring.setAttribute('class', 'ring'); ring.setAttribute('stroke-width', 3 * u);
+        svg.append(glow, ring);
+        cam = null; act = -2;
+      };
+      const l_words = i => LINES[i].words;
+      const pt = (b, t) => { const s = 1 - t; return [s * s * s * b[0] + 3 * s * s * t * b[2] + 3 * s * t * t * b[4] + t * t * t * b[6], s * s * s * b[1] + 3 * s * s * t * b[3] + 3 * s * t * t * b[5] + t * t * t * b[7]]; };
+      return {
+        host, show() { act = -2; }, resize() { if (!host.hidden) { build(); this.update(lastMs, true); } else nodes = []; }, run() { },
+        update(p, force) {
+          lastMs = p;
+          if (!nodes.length || force && !nodes.length) build();
+          let i = Math.max(0, activeLine(p));
+          const l = LINES[i], nd = nodes[i], nx = nodes[i + 1];
+          let rx, ry = nd.y, cx, cy = nd.y, q = 0;
+          const inLine = p <= l.e + .001 || !nx;
+          if (inLine) {
+            if (l.gap) { rx = lerp(nd.entry, nd.exit, clamp((p - l.s) / (l.e - l.s), 0, 1)); }
+            else {
+              const k = l.words.findIndex(w => p < w.e); const j = k < 0 ? l.words.length - 1 : k, w = l.words[j], sl = nd.slots[j];
+              const wp = p < l.s ? 0 : clamp((p - w.s) / (w.e - w.s), 0, 1);
+              rx = p < l.s ? lerp(nd.entry, sl.left, clamp((p - (l.s - .6)) / .6, 0, 1)) : sl.left + wp * sl.w;
+            }
+            const prog = clamp((p - l.s) / (l.e - l.s), 0, 1);
+            cx = lerp(nd.entry + .04 * W, nd.entry + nd.width / 2, ease(prog));
+            if (i > 0 && p < l.s + .5) { /* arriving: the camera is already on its way */ }
+            q = 0;
+          } else {
+            q = clamp((p - l.e) / Math.max(.3, nx.i != null ? LINES[i + 1].s - l.e : 1), 0, 1);
+            const c = conns[i], b = c.bez, qq = AppleFluid(q);
+            [rx, ry] = pt(b, qq);
+            cx = lerp(nd.entry + nd.width / 2, nx.entry + .04 * W, qq); cy = lerp(nd.y, nx.y, qq);
+          }
+          if (!cam || force && act === -2) cam = { x: cx, y: cy };
+          const k = RM.matches || force ? 1 : .14;
+          cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k;
+          world.style.transform = `translate(${(W / 2 - cam.x).toFixed(1)}px,${(H * .52 - cam.y).toFixed(1)}px)`;
+          ring.setAttribute('cx', rx); ring.setAttribute('cy', ry); glow.setAttribute('cx', rx); glow.setAttribute('cy', ry);
+          // the track fills as the ring passes
+          nodes.forEach((n, j) => {
+            const L = LINES[j];
+            const f1 = p >= L.e ? 1 : p <= L.s ? 0 : (j === i && inLine ? clamp((rx - n.entry) / n.width, 0, 1) : 1);
+            const f = j < i ? 1 : j > i ? 0 : (inLine ? clamp((rx - n.entry) / n.width, 0, 1) : 1);
+            tracks[j].setAttribute('stroke-dasharray', (f1 && j === i ? f : f) + ' 1');
+            if (conns[j]) conns[j].setAttribute('stroke-dasharray', (j < i ? 1 : j > i ? 0 : (inLine ? 0 : AppleFluid(q))) + ' 1');
+          });
+          words.forEach((ws, j) => {
+            const L = LINES[j], dist = clamp(Math.abs(j - i), 0, 2), sc = [1, .88, .8][dist];
+            ws.forEach((b, k2) => {
+              const w2 = L.gap ? { s: L.s + k2 * (L.e - L.s) / 3, e: L.s + (k2 + 1) * (L.e - L.s) / 3 } : L.words[k2];
+              const cls = p >= w2.e ? 'sung' : p >= w2.s ? 'now' : '';
+              b.dataset.s = cls; b.style.setProperty('--sc', sc);
+              b.style.opacity = dist === 2 ? .35 : dist === 1 ? .6 : '';
+            });
+          });
+          act = i;
+        }
+      };
+    }
+  }
+
+  /* ============================================================ part 3: Automix */
+  /* Two invented songs. The numbers come from the app's planner rules: a fade of 4 to 12 seconds, a mix that starts no earlier
+     than max(fade + 4, 18) seconds before the end, tempos matched only inside 0.9 to 1.1, and a meeting in the middle where each
+     song moves about half of the change. */
+  const AA = { k: 'g5', t: 'Quiet Engine Room', a: 'Lowfield Choir', bpm: 124, d: 160 };
+  const AB = { k: 'g1', t: 'Glass Weather', a: 'Kestrel Bloom', bpm: 118, d: 192, cue: 12 };
+  const AX = { span: 40, t0: 128 }; // the strips show the first song from 2:08, 40 seconds wide
+  const PX = 10;                    // strip units per second (the strips are 400 units wide)
+
+  function initAutomix(root) {
+    const st = { mode: 'automix', T: 0, playing: !RM.matches, active: false };
+    const rate = AA.bpm / AB.bpm, outRate = 1 / Math.sqrt(rate), meet = AA.bpm * outRate;   // 1.0508, 0.9755, 120.96 BPM
+    const mg = 60 / meet, bA = 60 / AA.bpm, bB = 60 / AB.bpm;
+    const plan = {
+      off: { a: null, bStart: AA.d - AX.t0, bFrom: 0, br: 1 },
+      crossfade: { a: [AA.d - 6, AA.d], bStart: AA.d - 6 - AX.t0, bFrom: 0, br: 1 },
+      automix: { a: [142, 150], bStart: 142 - AX.t0, bFrom: AB.cue, br: rate * outRate }
+    };
+    const TEXT = {
+      off: 'The first song plays to its end. Then the next one starts. Nothing is mixed.',
+      crossfade: 'The last six seconds of the first song fade out while the next one fades in from its start. Nothing looks at the beat.',
+      automix: `Automix has listened to both songs. It starts the mix at the first song's outro and brings the next song in where its intro ends. The tempos move to meet near ${Math.round(meet)} BPM, and the beats line up.`
+    };
+    const wrap = el('div', 'am-wrap'); root.append(wrap);
+    const modeSeg = seg('Between songs', [['off', 'Off'], ['crossfade', 'Crossfade'], ['automix', 'Automix']], 'automix', v => { st.mode = v; build(); paint(); });
+    const sum = el('p', 'am-sum'); sum.setAttribute('aria-live', 'polite');
+    const panel = el('div', 'am-panel pn');
+    panel.innerHTML =
+      '<div class="am-rows">' +
+        `<div class="am-row a"><img src="${cover(AA.k)}" alt="" width="40" height="40"><span class="nm"><b>${AA.t}</b><small>${AA.a}</small></span><span class="bp"></span></div>` +
+        '<svg class="am-wv a" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"></svg>' +
+        `<div class="am-row b"><img src="${cover(AB.k)}" alt="" width="40" height="40"><span class="nm"><b>${AB.t}</b><small>${AB.a}</small></span><span class="bp"></span></div>` +
+        '<svg class="am-wv b" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"></svg>' +
+        '<p class="vl" aria-hidden="true">Volume <span class="k a"></span>first song <span class="k b"></span>next song</p><svg class="am-vol" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"></svg><i class="am-ov"></i><i class="am-head"></i>' +
+      '</div>' +
+      '<div class="am-axis" aria-hidden="true"></div>' +
+      '<div class="am-zoom"><p class="zl">The beats, four seconds in the middle of the mix</p><div class="am-beats" aria-hidden="true"></div><p class="zn"></p></div>' +
+      '<div class="am-now"><div class="np"><span class="nl"></span><span class="nt"></span></div><div class="ipbar-host"></div><div class="am-tm"><span class="t0"></span><span class="t1"></span></div><p class="mk"><span>Mix</span></p></div>' +
+      '<div class="am-tools"><button type="button" class="plb"></button><div class="seg"><button type="button" class="am-jump">Back to the start</button></div></div>';
+    wrap.append(modeSeg, sum, panel);
+    const $p = s => $(s, panel);
+    const bar = makeBar($p('.ipbar-host'), { label: 'Position in the playing song', onSeek: () => { } });
+    $p('.ipbar-host').setAttribute('aria-readonly', 'true');
+    bar.kind('glow');
+    const playBtn = $p('.plb');
+
+    // an invented loudness curve for each song, in seconds of its own time
+    const energy = (who, t) => {
+      const wob = .12 * Math.sin(t * 2.3) + .08 * Math.sin(t * 5.1 + 1);
+      if (who === 'a') return clamp(t > 138 ? lerp(.8, .12, clamp((t - 138) / 22, 0, 1)) : .78 + wob, .06, 1);
+      return clamp(t < AB.cue ? .26 + .05 * Math.sin(t * 3) : .8 + wob, .06, 1);
+    };
+    const bars = (who, x0, x1, tOf, cls) => {
+      let s = '';
+      for (let x = x0; x < x1; x += 2) {
+        const h = Math.max(3, energy(who, tOf(x)) * 50);
+        s += `<rect x="${x.toFixed(1)}" y="${((64 - h) / 2).toFixed(1)}" width="1.4" height="${h.toFixed(1)}" rx=".7" class="${cls(x)}"/>`;
+      }
+      return s;
+    };
+    const win = () => { const P = plan[st.mode]; return P.a ? [(P.a[0] - AX.t0) * PX, (P.a[1] - AX.t0) * PX] : null; };
+
+    function build() {
+      const P = plan[st.mode], bS = P.bStart * PX, endA = (AA.d - AX.t0) * PX, w = win();
+      const aStop = st.mode === 'automix' ? w[1] : endA;
+      let a = bars('a', 0, endA, x => AX.t0 + x / PX, x => x > aStop ? 'cut' : 'on');
+      let b = bars('b', bS, 400, x => P.bFrom + (x - bS) / PX * P.br, () => 'on');
+      // beat ticks. Automix: both songs on one grid inside the mix. Otherwise each on its own tempo.
+      for (let k = 0; ; k++) {
+        const t = k * bA - AX.t0 % bA, x = t * PX; if (x > aStop) break; if (x < 0) continue;
+        a += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Math.round((AX.t0 + t) / bA) % 4 === 0 ? 3 : 9}" y2="15" class="tk"/>`;
+      }
+      const stepB = (st.mode === 'automix' ? mg : bB) * PX;
+      for (let k = 0; ; k++) {
+        const x = bS + k * stepB; if (x > 400) break;
+        b += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${k % 4 === 0 ? 49 : 55}" y2="61" class="tk"/>`;
+      }
+      $p('.am-wv.a').innerHTML = a; $p('.am-wv.b').innerHTML = b;
+      // the overlap, and the gain of each song across it
+      const ov = $p('.am-ov'), vol = $p('.am-vol');
+      if (st.mode === 'off') { ov.style.display = 'none'; vol.innerHTML = ''; }
+      else {
+        const a0 = bS, a1 = st.mode === 'crossfade' ? endA : w[1];
+        ov.style.display = ''; ov.style.left = a0 / 4 + '%'; ov.style.width = (a1 - a0) / 4 + '%';
+        let da = '', db = '';
+        for (let i = 0; i <= 20; i++) {
+          const q = i / 20, x = lerp(a0, a1, q), c = i ? 'L' : 'M';
+          da += c + x.toFixed(1) + ' ' + (4 + 36 * (1 - Math.cos(q * Math.PI / 2))).toFixed(1);
+          db += c + x.toFixed(1) + ' ' + (4 + 36 * (1 - Math.sin(q * Math.PI / 2))).toFixed(1);
+        }
+        vol.innerHTML = `<path d="${da}" class="va"/><path d="${db}" class="vb"/>`;
+      }
+      // the bar's mix marker sits over the first song's whole length
+      const m = st.mode === 'off' ? null : plan[st.mode].a.map(x => x / AA.d);
+      bar.mix(...(m || [null]));
+      const mk = $p('.mk'); mk.style.display = m ? '' : 'none'; if (m) mk.style.setProperty('--mf', m[0]);
+      // the close-up of the beats
+      const mid = P.a ? (P.a[0] + P.a[1]) / 2 : AA.d, z0 = mid - 2;
+      let z = '';
+      const dot = (t, row, down) => `<i class="zb ${row}${down ? ' dn' : ''}" style="left:${((t - z0) / 4 * 100).toFixed(2)}%"></i>`;
+      if (st.mode === 'automix') {
+        const ph = Math.round(mid / mg) * mg;
+        for (let k = -8; k <= 8; k++) { const t = ph + k * mg; if (t < z0 - .05 || t > z0 + 4.05) continue; const dn = ((k % 4) + 4) % 4 === 0; z += dot(t, 'a', dn) + dot(t, 'b', dn); if (dn) z += `<i class="zg" style="left:${((t - z0) / 4 * 100).toFixed(2)}%"></i>`; }
+      } else {
+        for (let k = Math.ceil(z0 / bA); k * bA < z0 + 4.05; k++) { if (st.mode === 'off' && k * bA > AA.d) break; z += dot(k * bA, 'a', k % 4 === 0); }
+        const b0 = st.mode === 'off' ? AA.d : AA.d - 6 + .13;
+        if (st.mode !== 'off') for (let k = 0; b0 + k * bB < z0 + 4.05; k++) { const t = b0 + k * bB; if (t >= z0 - .05) z += dot(t, 'b', k % 4 === 0); }
+      }
+      $p('.am-beats').innerHTML = z;
+      $p('.zn').textContent = st.mode === 'off' ? 'The songs do not overlap, so there are no beats to line up.' :
+        st.mode === 'crossfade' ? 'The beats of the two songs drift apart. Each plays at its own speed.' :
+          `Both songs now run at about ${Math.round(meet)} BPM, and their beats fall at the same moments.`;
+      sum.textContent = TEXT[st.mode];
+      $p('.am-axis').innerHTML = [0, 10, 20, 30, 40].map(t => `<span style="left:${t / AX.span * 100}%">${fmt(AX.t0 + t)}</span>`).join('');
+    }
+    function paint() {
+      const P = plan[st.mode], T = st.T, aT = AX.t0 + T;
+      $p('.am-head').style.left = (T / AX.span * 100) + '%';
+      const mixStart = P.a ? P.a[0] : AA.d, mixEnd = P.a ? P.a[1] : AA.d;
+      let gA = 1, gB = 0;
+      if (P.a) { const q = clamp((aT - mixStart) / (mixEnd - mixStart), 0, 1); gA = Math.cos(q * Math.PI / 2); gB = Math.sin(q * Math.PI / 2); if (aT >= mixEnd) { gA = 0; gB = 1; } }
+      else if (aT >= AA.d) { gA = 0; gB = 1; }
+      const bT = P.bFrom + Math.max(0, aT - (AX.t0 + P.bStart)) * P.br;
+      const onB = gB > gA, mixing = gA > 0 && gB > 0;
+      $p('.nl').textContent = onB ? AB.t : AA.t;
+      $p('.nt').textContent = mixing ? 'Mixing' : 'Playing';
+      $p('.am-now').dataset.mixing = mixing ? '1' : '0';
+      const pos = onB ? bT : aT, dd = onB ? AB.d : AA.d;
+      bar.set(pos / dd, dd);
+      $p('.t0').textContent = fmt(pos); $p('.t1').textContent = fmt(dd);
+      $p('.ipbar-host').setAttribute('aria-label', 'Position in ' + (onB ? AB.t : AA.t));
+      const m = st.mode === 'off' ? null : P.a.map(x => x / AA.d);
+      bar.mix(...(onB || !m ? [null] : m));
+      $p('.mk').style.visibility = onB ? 'hidden' : '';
+      // tempo readouts: in a matched mix the two songs move to the meeting tempo while they overlap
+      const mt = st.mode === 'automix' && mixing, q = clamp((aT - mixStart) / 3, 0, 1);
+      $p('.am-row.a .bp').textContent = Math.round(mt ? lerp(AA.bpm, meet, q) : AA.bpm) + ' BPM';
+      $p('.am-row.b .bp').textContent = Math.round(st.mode === 'automix' && gB > 0 ? (mt ? meet : AB.bpm * P.br) : AB.bpm) + ' BPM';
+      panel.style.setProperty('--ga', gA.toFixed(3)); panel.style.setProperty('--gb', gB.toFixed(3));
+    }
+    const loop = runner(dt => { st.T += dt / 1000; if (st.T > AX.span + 1.5) st.T = 0; paint(); });
+    const sync = () => { if (st.active && st.playing) loop.start(); else loop.stop(); };
+    const icon = () => { playBtn.innerHTML = ic(st.playing ? 'pause' : 'play'); playBtn.setAttribute('aria-label', st.playing ? 'Pause the demo' : 'Play the demo'); };
+    playBtn.addEventListener('click', () => { st.playing = !st.playing; icon(); sync(); });
+    $p('.am-jump').addEventListener('click', () => { st.T = 0; paint(); });
+    $p('.am-rows').addEventListener('click', e => {
+      const r = $p('.am-rows').getBoundingClientRect(); st.T = clamp((e.clientX - r.left) / r.width, 0, 1) * AX.span; paint();
+    });
+    icon(); build(); paint();
+    presence(root, on => { st.active = on; sync(); });
+    RM.addEventListener('change', sync);
+  }
+
+  function init() {
+    const p = $('#pp-root'), l = $('#lp-root'), a = $('#ap-root');
+    if (p) initPlayer(p);
+    if (l) initLyrics(l);
+    if (a) initAutomix(a);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
