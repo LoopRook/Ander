@@ -11,6 +11,7 @@ import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.timeCandidates
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -76,10 +77,31 @@ fun podcastPartHasData(
     when (part) {
         PodcastPart.TITLE -> true
         PodcastPart.CARRY_ON -> state.carryOn.isNotEmpty()
-        PodcastPart.TIME -> state.carryOn.isNotEmpty() || state.saved.isNotEmpty() || newRowCount(state) > 0
+        PodcastPart.TIME -> timeCandidates(state).isNotEmpty()
         PodcastPart.NEW -> newRowCount(state) > 0
         PodcastPart.SHOWS -> state.shows.isNotEmpty()
         PodcastPart.POPULAR -> state.suggested.isNotEmpty()
+    }
+
+/**
+ * True when no part but the title has anything to draw, so the page shows the friendly placeholder instead. Loading is
+ * not emptiness: the caller keeps the placeholder away until the first refresh has finished.
+ */
+fun podcastHasNothing(state: PodcastHomeState): Boolean =
+    PodcastPart.entries.none { it != PodcastPart.TITLE && podcastPartHasData(it, state) }
+
+/** Where the friendly placeholder sits: a panel under the title, 352 wide as the mockup's. */
+const val PODCAST_EMPTY_TOP = 196f
+const val PODCAST_EMPTY_SIDE = 20f
+const val PODCAST_EMPTY_WIDTH = 352f
+const val PODCAST_EMPTY_HEIGHT = 118f
+
+/** The longer choice the empty time card offers next, or null when it is already the longest. */
+fun nextTimeChoice(choice: TimeChoice): TimeChoice? =
+    when (choice) {
+        TimeChoice.FIFTEEN -> TimeChoice.THIRTY
+        TimeChoice.THIRTY -> TimeChoice.HOUR_PLUS
+        TimeChoice.HOUR_PLUS -> null
     }
 
 /** How far under a part's top its first content (its heading) starts. */

@@ -15,6 +15,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -212,20 +213,56 @@ class PodcastPicksTest {
                 suggestedEpisodes = (1..15).map { suggested("e$it") },
             )
 
-        val noShows = suggestions(PodcastFacts(emptyList(), emptyList(), emptyList()), store)
+        val noShows = podcastSuggestions(PodcastFacts(emptyList(), emptyList(), emptyList()), store)
         assertEquals(6, noShows.shows.size)
         assertEquals((1..10).map { "e$it" }, noShows.episodes.map { it.song.id })
 
-        val twoShows = suggestions(PodcastFacts(emptyList(), emptyList(), listOf(show("s1", null), show("mine", null))), store)
+        val twoShows = podcastSuggestions(PodcastFacts(emptyList(), emptyList(), listOf(show("s1", null), show("mine", null))), store)
         assertEquals(listOf("s2", "s3", "s4", "s5", "s6", "s7"), twoShows.shows.map { it.id })
 
         val threeShows =
-            suggestions(
+            podcastSuggestions(
                 PodcastFacts(emptyList(), emptyList(), listOf(show("a", null), show("b", null), show("c", null))),
                 store,
             )
         assertTrue(threeShows.shows.isEmpty())
         assertTrue(threeShows.episodes.isEmpty())
+    }
+
+    @Test
+    fun blockedHeardOrSavedSuggestionsGiveTheirPlaceToTheNext() {
+        val store =
+            EpisodeStore(
+                suggestedShows = (1..8).map { show("s$it", savedAt = null) },
+                suggestedEpisodes = (1..12).map { suggested("e$it") },
+            )
+        val facts =
+            PodcastFacts(
+                unfinished = emptyList(),
+                saved = listOf(Episode(song("e2"), "Sample show", 600_000, 0, lastPlayed = null)),
+                shows = emptyList(),
+                finished = setOf("e3"),
+            )
+
+        val picked =
+            podcastSuggestions(
+                facts,
+                store,
+                isShowBlocked = { it.id == "s1" },
+                isEpisodeBlocked = { it.song.id == "e1" },
+            )
+
+        // The blocked show and the heard episode leave before the six and ten cuts, so the next ones take their places.
+        assertEquals((2..7).map { "s$it" }, picked.shows.map { it.id })
+        assertEquals((4..12).map { "e$it" }, picked.episodes.map { it.song.id })
+    }
+
+    @Test
+    fun howLongCandidatesAreSharedAndIncludeSuggestions() {
+        val onlySuggestion = PodcastHomeState(suggestedEpisodes = listOf(suggested("s1")))
+        assertEquals(listOf("s1"), timeCandidates(onlySuggestion).map { it.song.id })
+        assertTrue(hasTimeOffer(onlySuggestion))
+        assertFalse(hasTimeOffer(PodcastHomeState(suggestedEpisodes = listOf(Episode(song("u"), "Sample show", null, 0, null)))))
     }
 
     @Test

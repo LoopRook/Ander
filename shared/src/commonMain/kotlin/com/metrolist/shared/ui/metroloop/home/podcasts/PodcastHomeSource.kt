@@ -11,6 +11,7 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -26,6 +27,15 @@ data class PodcastsPage(
     val shows: List<PodcastItem> = emptyList(),
     val episodes: List<EpisodeItem> = emptyList(),
 )
+
+/** The shows and episodes of a parsed Podcasts page, in page order and deduplicated. Song rows are not episodes. */
+internal fun podcastsPageOf(sections: List<HomeSection>): PodcastsPage {
+    val items = sections.flatMap { it.items }
+    return PodcastsPage(
+        shows = items.filterIsInstance<PodcastItem>().distinctBy { it.id },
+        episodes = items.filterIsInstance<EpisodeItem>().distinctBy { it.id },
+    )
+}
 
 /**
  * What the podcast service needs from the phone and YouTube Music. Each method either answers or throws; an empty
@@ -73,12 +83,7 @@ class YouTubePodcastHomeSource(
 
     override suspend fun podcastsPage(): PodcastsPage {
         check(online()) { "Offline" }
-        val sections = youtube.getHomePageData(browseId = PODCASTS_BROWSE_ID).sections
-        val items = sections.flatMap { it.items }
-        return PodcastsPage(
-            shows = items.filterIsInstance<PodcastItem>().distinctBy { it.id },
-            episodes = items.filterIsInstance<EpisodeItem>().distinctBy { it.id },
-        )
+        return podcastsPageOf(youtube.getHomePageData(browseId = PODCASTS_BROWSE_ID).sections)
     }
 
     override fun account(): String = AuthManager().dataSyncId

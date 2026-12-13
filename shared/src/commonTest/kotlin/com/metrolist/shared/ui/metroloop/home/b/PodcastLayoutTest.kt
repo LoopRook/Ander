@@ -18,6 +18,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -100,6 +101,28 @@ class PodcastLayoutTest {
                 .height
         assertEquals(PODCAST_LIST_ROWS_TOP + PODCAST_SHOW_CARD_HEIGHT, popularHeight(2))
         assertEquals(PODCAST_LIST_ROWS_TOP + 2 * PODCAST_SHOW_CARD_HEIGHT + PODCAST_SHOW_GAP, popularHeight(3))
+    }
+
+    @Test
+    fun howLongIsDrawnWithOnlySuggestions() {
+        val state = PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))
+        assertEquals(
+            listOf(PodcastPart.TITLE, PodcastPart.TIME),
+            podcastSections(state, HomeTopButtons.WITH_NAMES).map { it.part },
+        )
+        // The next longer choice is what the empty card offers; the longest offers none.
+        assertEquals(TimeChoice.THIRTY, nextTimeChoice(TimeChoice.FIFTEEN))
+        assertEquals(TimeChoice.HOUR_PLUS, nextTimeChoice(TimeChoice.THIRTY))
+        assertNull(nextTimeChoice(TimeChoice.HOUR_PLUS))
+    }
+
+    @Test
+    fun aPageWithNothingGetsThePlaceholder() {
+        assertTrue(podcastHasNothing(PodcastHomeState()))
+        assertTrue(podcastHasNothing(PodcastHomeState(carryOn = emptyList(), saved = emptyList(), shows = emptyList())))
+        assertFalse(podcastHasNothing(PodcastHomeState(suggested = listOf(show))))
+        // Suggested episodes alone draw How long, so the placeholder is not needed.
+        assertFalse(podcastHasNothing(PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))))
     }
 
     @Test

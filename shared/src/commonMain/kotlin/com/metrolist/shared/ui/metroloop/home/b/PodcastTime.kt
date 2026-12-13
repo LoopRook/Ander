@@ -10,6 +10,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_time_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_heading
+import com.metrolist.shared.generated.resources.metroloop_podcast_try
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -102,7 +104,14 @@ fun PodcastTime(
     val animationsOn = LocalHomeBAnimations.current
     var choice by remember { mutableStateOf(PodcastTimeMemory.last) }
     // The offer depends on what the phone knows, so it is asked again when that changes.
-    val offer = remember(choice, state) { actions.fits(choice) }
+    val offers = remember(state) { TimeChoice.entries.associateWith { actions.fits(it) } }
+    val offer = offers[choice]
+    val next = nextTimeChoice(choice)?.takeIf { offers[it] != null }
+    val choose: (TimeChoice) -> Unit = { panel ->
+        choice = panel
+        PodcastTimeMemory.last = panel
+        actions.choose(panel)
+    }
     Box(Modifier.fillMaxSize()) {
         PodcastHeading(stringResource(Res.string.metroloop_podcast_time_heading), look, metrics, PODCAST_TIME_HEADING_TOP)
         Box(
@@ -119,14 +128,10 @@ fun PodcastTime(
                     look = look,
                     metrics = metrics,
                     animationsOn = animationsOn,
-                    onChoose = {
-                        choice = panel
-                        PodcastTimeMemory.last = panel
-                        actions.choose(panel)
-                    },
+                    onChoose = { choose(panel) },
                 )
             }
-            ResultCard(choice, offer, look, metrics)
+            ResultCard(choice, offer, next, look, metrics, choose)
             if (offer != null) PodcastPlayButton(offer, TIME_PLAY, TIME_ORIGIN_Y, look, metrics, actions)
         }
     }
@@ -223,8 +228,10 @@ private fun TimePanel(
 private fun ResultCard(
     choice: TimeChoice,
     offer: Episode?,
+    next: TimeChoice?,
     look: HomeLook,
     metrics: HomeBMetrics,
+    onChoose: (TimeChoice) -> Unit,
 ) {
     Box(
         Modifier
@@ -248,11 +255,25 @@ private fun ResultCard(
                     color = PodcastInk,
                     fontFamily = homeFontFamily(),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = 24.sp,
                     letterSpacing = (-0.04).em,
-                    lineHeight = (22f * 1.05f).sp,
+                    lineHeight = (24f * 1.05f).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = metrics.dp(PANEL_PAD_X), vertical = metrics.dp(PANEL_PAD_TOP)),
                 )
+                if (next != null) {
+                    TryButton(
+                        next = next,
+                        look = look,
+                        metrics = metrics,
+                        onChoose = onChoose,
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = metrics.dp(PANEL_PAD_X), bottom = metrics.dp(14f)),
+                    )
+                }
             } else {
                 val title = offer.song.title
                 val width = TIME_RESULT.width - 2 * PANEL_PAD_X
@@ -304,6 +325,43 @@ private fun ResultCard(
                 }
             }
         }
+    }
+}
+
+/** The empty panel's one button: it switches to the next longer time that has something to offer. */
+@Composable
+private fun TryButton(
+    next: TimeChoice,
+    look: HomeLook,
+    metrics: HomeBMetrics,
+    onChoose: (TimeChoice) -> Unit,
+    modifier: Modifier,
+) {
+    val label =
+        stringResource(
+            when (next) {
+                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_time_15
+                TimeChoice.THIRTY -> Res.string.metroloop_podcast_time_30
+                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
+            },
+        )
+    Box(
+        modifier
+            .height(metrics.dp(38f))
+            .homeBPanel(look, dark = true)
+            .clickable(role = Role.Button) { onChoose(next) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.metroloop_podcast_try, label),
+            color = DarkInk,
+            fontFamily = homeFontFamily(),
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            letterSpacing = (-0.02).em,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = metrics.dp(12f)),
+        )
     }
 }
 

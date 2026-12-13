@@ -477,7 +477,10 @@ class PodcastHomeTest {
             home.refresh()
 
             assertEquals(1, source.calls.count { it == "suggestions" })
-            assertTrue(home.state.value.suggested.isEmpty())
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
 
             now = now.plus(1.days)
             home.refresh()
@@ -530,16 +533,30 @@ class PodcastHomeTest {
 
             source.factsValue = PodcastFacts(emptyList(), emptyList(), listOf(show("a"), show("b")))
             home.refresh()
-            assertEquals(listOf("popular"), home.state.value.suggested.map { it.id })
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
 
             source.factsValue = PodcastFacts(emptyList(), emptyList(), listOf(show("a"), show("b"), show("c")))
             home.refresh()
-            assertTrue(home.state.value.suggested.isEmpty())
-            assertTrue(home.state.value.suggestedEpisodes.isEmpty())
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
 
             source.factsValue = PodcastFacts(emptyList(), emptyList(), listOf(show("a"), show("b")))
             home.refresh()
-            assertEquals(listOf("popular"), home.state.value.suggested.map { it.id })
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
         }
 
     @Test
@@ -562,17 +579,38 @@ class PodcastHomeTest {
             source.factsValue = factsWith(episode("e1", positionMs = 1_560_000L))
             home.refresh()
             runCurrent()
-            assertEquals(listOf("popular"), home.state.value.suggested.map { it.id })
-            assertEquals(listOf("popular-1"), home.state.value.suggestedEpisodes.map { it.song.id })
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("popular-1"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
 
             // A live update lands and is published without a request: the suggestions stay, and the new progress shows.
             source.writePosition("e1", 2_400_000L)
             runCurrent()
             advanceTimeBy(1_001)
             runCurrent()
-            assertEquals(20L * 60_000L, home.state.value.carryOn.single().leftMs)
-            assertEquals(listOf("popular"), home.state.value.suggested.map { it.id })
-            assertEquals(listOf("popular-1"), home.state.value.suggestedEpisodes.map { it.song.id })
+            assertEquals(
+                20L * 60_000L,
+                home.state.value.carryOn
+                    .single()
+                    .leftMs,
+            )
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("popular-1"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
 
             // A third saved show arrives live: the rule applies at once, without waiting for the next refresh.
             source.writeFacts(
@@ -585,8 +623,14 @@ class PodcastHomeTest {
             runCurrent()
             advanceTimeBy(1_001)
             runCurrent()
-            assertTrue(home.state.value.suggested.isEmpty())
-            assertTrue(home.state.value.suggestedEpisodes.isEmpty())
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -607,8 +651,14 @@ class PodcastHomeTest {
 
             home.refresh()
 
-            assertTrue(home.state.value.suggested.isEmpty())
-            assertTrue(home.state.value.suggestedEpisodes.isEmpty())
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -622,7 +672,13 @@ class PodcastHomeTest {
                         suggestedShows = listOf(show("MPSPblocked"), show("MPSPok")),
                         suggestedEpisodes =
                             listOf(
-                                Episode(song("episode-blocked").copy(podcastId = "MPSPblocked"), "MPSPblocked", 600_000, 0, lastPlayed = null),
+                                Episode(
+                                    song("episode-blocked").copy(podcastId = "MPSPblocked"),
+                                    "MPSPblocked",
+                                    600_000,
+                                    0,
+                                    lastPlayed = null,
+                                ),
                                 Episode(song("episode-ok").copy(podcastId = "MPSPok"), "MPSPok", 600_000, 0, lastPlayed = null),
                             ),
                         suggestionsTried = today(),
@@ -633,8 +689,16 @@ class PodcastHomeTest {
 
             home.refresh()
 
-            assertEquals(listOf("MPSPok"), home.state.value.suggested.map { it.id })
-            assertEquals(listOf("episode-ok"), home.state.value.suggestedEpisodes.map { it.song.id })
+            assertEquals(
+                listOf("MPSPok"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("episode-ok"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
         }
 
     private fun TestScope.newHome(): PodcastHome =

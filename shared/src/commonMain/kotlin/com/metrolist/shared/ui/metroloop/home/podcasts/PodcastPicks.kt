@@ -45,7 +45,8 @@ data class EpisodeStore(
     // MetroLoop: T66 YouTube Music's Podcasts page, kept only while the owner saves fewer than three shows.
     val suggestedShows: List<PodcastItem> = emptyList(),
     val suggestedEpisodes: List<Episode> = emptyList(),
-    val suggestionsDay: LocalDate? = null,
+    // MetroLoop: T66 the last day the Podcasts page was asked, whether it answered, came back empty or failed.
+    val suggestionsTried: LocalDate? = null,
 )
 
 /**
@@ -148,6 +149,16 @@ fun fitsIn(
     return null
 }
 
+/**
+ * Every episode "How long have you got?" may offer, in the order it tries them: unfinished, saved, the newest from New
+ * episodes, then the Podcasts page's suggestions. Both home styles read this one list.
+ */
+fun timeCandidates(state: PodcastHomeState): List<Episode> =
+    state.carryOn + state.saved + state.newEpisodes.flatMap { it.episodes } + state.suggestedEpisodes
+
+/** True when one of [timeCandidates] has a length, so a time panel can offer something rather than only say so. */
+fun hasTimeOffer(state: PodcastHomeState): Boolean = timeCandidates(state).any { (it.lengthMs ?: 0L) > 0L }
+
 /** Episodes under one day, or the null day for those whose date could not be read. */
 data class DayGroup(
     val day: LocalDate?,
@@ -217,6 +228,10 @@ const val SUGGESTED_BELOW_SHOWS = 3
 const val SUGGESTED_SHOWS_MAX = 6
 const val SUGGESTED_EPISODES_MAX = 10
 
+/** The store keeps a few more than the side draws, so blocked and heard items do not shorten the row. */
+const val SUGGESTED_STORE_SHOWS = 20
+const val SUGGESTED_STORE_EPISODES = 30
+
 /** Shows and episodes from YouTube Music's Podcasts page; both are empty once the owner has podcasts of their own. */
 data class PodcastSuggestions(
     val shows: List<PodcastItem> = emptyList(),
@@ -224,36 +239,59 @@ data class PodcastSuggestions(
 )
 
 /**
- * Up to six shows and ten episodes from the Podcasts page while [facts] has fewer than three saved shows, and nothing
- * from three on. A show the owner already saves is never suggested.
+ * What the side may show of the Podcasts page: nothing from three saved shows on, otherwise up to six shows and ten
+ * episodes after the owner's own shows and heard episodes are removed and the two block rules are applied. The cuts
+ * come last, so a blocked or heard item never takes a place another one could use.
  */
-fun suggestions(
+fun podcastSuggestions(
     facts: PodcastFacts,
     store: EpisodeStore,
+    isShowBlocked: (PodcastItem) -> Boolean = { false },
+    isEpisodeBlocked: (Episode) -> Boolean = { false },
 ): PodcastSuggestions {
     if (facts.shows.size >= SUGGESTED_BELOW_SHOWS) return PodcastSuggestions()
-    val own = facts.shows.mapTo(HashSet()) { it.id }
+    val ownShows = facts.shows.mapTo(HashSet()) { it.id }
+    val heard = HashSet<String>()
+    facts.unfinished.forEach { heard += it.song.id }
+    facts.saved.forEach { heard += it.song.id }
+    heard += facts.finished
     return PodcastSuggestions(
-        shows = store.suggestedShows.filterNot { it.id in own }.take(SUGGESTED_SHOWS_MAX),
-        episodes = store.suggestedEpisodes.filter { it.hasShow }.take(SUGGESTED_EPISODES_MAX),
+        shows =
+            store.suggestedShows
+                .filterNot { it.id in ownShows }
+                .filterNot(isShowBlocked)
+                .take(SUGGESTED_SHOWS_MAX),
+        episodes =
+            store.suggestedEpisodes
+                .filter { it.hasShow }
+                .filterNot(isEpisodeBlocked)
+                .filterNot { it.song.id in heard }
+                .take(SUGGESTED_EPISODES_MAX),
     )
 }
 
 /**
- * Keeps the Podcasts page for [today]. An empty page is not proof that YouTube has nothing, so it keeps the page it
- * had and stays unchecked, exactly as a saved show's empty first page does.
+ * Keeps the Podcasts page for [today] and records the attempt. An empty page keeps the page it had, because an empty
+ * answer is not proof that YouTube has nothing; the day is recorded either way, so the next refresh does not ask again.
  */
 fun EpisodeStore.withSuggestions(
     page: PodcastsPage,
     today: LocalDate,
 ): EpisodeStore {
-    if (page.shows.isEmpty() && page.episodes.isEmpty()) return this
+    if (page.shows.isEmpty() && page.episodes.isEmpty()) return markSuggestionsTried(today)
     return copy(
-        suggestedShows = page.shows.distinctBy { it.id },
-        suggestedEpisodes = page.episodes.mapNotNull { it.toSuggestion() }.distinctBy { it.song.id },
-        suggestionsDay = today,
+        suggestedShows = page.shows.distinctBy { it.id }.take(SUGGESTED_STORE_SHOWS),
+        suggestedEpisodes =
+            page.episodes
+                .mapNotNull { it.toSuggestion() }
+                .distinctBy { it.song.id }
+                .take(SUGGESTED_STORE_EPISODES),
+        suggestionsTried = today,
     )
 }
+
+/** Records that the Podcasts page was asked today, whether it answered, came back empty or failed. */
+fun EpisodeStore.markSuggestionsTried(today: LocalDate): EpisodeStore = copy(suggestionsTried = today)
 
 /** An episode of the Podcasts page as the side uses it; one that names no show is not a podcast episode. */
 private fun EpisodeItem.toSuggestion(): Episode? {

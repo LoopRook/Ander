@@ -260,7 +260,7 @@ The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloo
 
 | File | Hook |
 |---|---|
-| `api/YouTubeBrowseOperations.kt` | Read only: `getHomePageData(browseId = "FEmusic_non_music_audio")` reads YouTube Music's Podcasts page (the `FEmusic_podcasts` alias answers with the same page), at most once a day and only while the owner saves fewer than three shows. Two shelves matter: shows (`MPSP` ids) and "Popular episodes". |
+| `api/YouTubeBrowseOperations.kt` | Read only: `getHomePageData(browseId = "FEmusic_non_music_audio")` reads YouTube Music's Podcasts page (the `FEmusic_podcasts` alias answers with the same page), at most once a day (the day of the last attempt is kept in the store, success, empty or failed) and only while the owner saves fewer than three shows. Two shelves matter: shows (`MPSP` ids) and "Popular episodes". |
 | `settings/PlatformSettings.kt`, `settings/Settings.kt`, `auth/YouTubeSession.kt`, `state/GlobalYouTube.kt`, `viewmodels/HomeViewModel.kt` | Unchanged: the suggestions ride the T56 store (`metroloopHomePodcastsJson`), so the existing account and language resets drop them with the first-seen store. |
 | `composeResources/values/metroloop_strings.xml` | `metroloop_podcast_popular_heading` ("Popular on YouTube Music"). |
 
