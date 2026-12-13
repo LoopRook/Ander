@@ -74,6 +74,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_wednesday
 import com.metrolist.shared.generated.resources.metroloop_podcast_yesterday
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeCubeSides
+import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -122,6 +123,8 @@ fun HomeBPodcastPage(
     scroll: ScrollState,
     bottomInset: Dp,
     accountButton: @Composable (Modifier) -> Unit,
+    showsOrder: HomeShowsOrderB = HomeShowsOrderB.NEW_FIRST,
+    onShowsOrder: (HomeShowsOrderB) -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -186,7 +189,7 @@ fun HomeBPodcastPage(
                                 }
 
                                 PodcastPart.SHOWS -> {
-                                    PodcastShows(state.shows, today, look, metrics, rowsThatFit(section), actions)
+                                    PodcastShows(state, look, metrics, section.top, section.height, scrollUnits, showsOrder, onShowsOrder, actions)
                                 }
                             }
                         }
@@ -354,9 +357,11 @@ internal fun Modifier.podcastSceneTilt(
     scroll: () -> Float,
     animationsOn: Boolean,
     metrics: HomeBMetrics,
+    /** T76: the share of the normal tilt (the caught-up panel's scene tilts a quarter as much). */
+    tiltShare: Float = 1f,
 ): Modifier =
     graphicsLayer {
-        rotationX = sceneTiltX(sceneTop, sceneHeight, scroll(), animationsOn)
+        rotationX = sceneTiltX(sceneTop, sceneHeight, scroll(), animationsOn) * tiltShare
         cameraDistance = (PODCAST_PERSPECTIVE / ANDROID_CAMERA_UNIT) * metrics.scale * density
         transformOrigin = TransformOrigin(0.5f, 0.5f)
     }

@@ -65,18 +65,21 @@ class PodcastLayoutTest {
         assertEquals(1218f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1264f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
         assertEquals(1492f, sections[2].top + sections[2].height, 0.5f)
-        // Your shows: heading 1526, grid 1572 to 2014 (two rows of 212 and a gap of 18).
+        // Your shows: heading 1526, then the scenes from 1572. The four shows here are all caught up, so the part is the
+        // one caught-up scene (T76): 6 above its panel, the panel (two rows of chips), 32 below.
         assertEquals(1526f, sections[3].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1572f, sections[3].top + PODCAST_LIST_ROWS_TOP, 0.5f)
-        assertEquals(2014f, sections[3].top + sections[3].height, 0.5f)
+        val caughtScene = SHOWS_CAUGHT_PANEL_TOP + showsCaughtPanelHeight(List(4) { "Invented Show" }) + SHOWS_CAUGHT_SCENE_BOTTOM
+        assertEquals(1572f + caughtScene, sections[3].top + sections[3].height, 0.5f)
     }
 
     @Test
     fun moreRowsMakeTheListsTaller() {
         val sections = podcastSections(full(newRows = 5, shows = 5), HomeTopButtons.WITH_NAMES)
         assertEquals(76f * 5, sections[2].height - PODCAST_LIST_ROWS_TOP)
-        // Five shows are three grid rows.
-        assertEquals(3 * 212f + 2 * 18f, sections[3].height - PODCAST_LIST_ROWS_TOP)
+        // Five caught-up shows are still ONE caught-up scene, a little taller for the extra chips.
+        val five = SHOWS_CAUGHT_PANEL_TOP + showsCaughtPanelHeight(List(5) { "Invented Show" }) + SHOWS_CAUGHT_SCENE_BOTTOM
+        assertEquals(five, sections[3].height - PODCAST_LIST_ROWS_TOP, 0.01f)
     }
 
     @Test

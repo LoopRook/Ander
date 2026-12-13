@@ -11,11 +11,14 @@ import androidx.compose.ui.graphics.Color
 import com.metrolist.shared.ui.metroloop.home.TEXT_CONTRAST
 import com.metrolist.shared.ui.metroloop.home.b.PODCAST_CARRY_MAX
 import com.metrolist.shared.ui.metroloop.home.b.resolveCarry
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.b.wholeMinutes
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.moveUntilReadable
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
+import com.metrolist.shared.ui.metroloop.home.podcasts.chipRowCount
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
 import kotlinx.datetime.LocalDate
 
@@ -104,6 +107,68 @@ const val PODCAST_A_SHOWS_ROW_HEIGHT = 204.2f
 const val PODCAST_A_BADGE_RIGHT = 8f
 const val PODCAST_A_BADGE_TOP = 8f
 const val PODCAST_A_BADGE_RADIUS = 11f
+
+// Your shows, the quiet line list (T76, mockup option A4): rows 80 high with a 54 cover, 3 apart, full width.
+const val PODCAST_A_LIST_ROW = 80f
+const val PODCAST_A_LIST_ROW_GAP = 3f
+const val PODCAST_A_LIST_COVER = 54f
+const val PODCAST_A_LIST_COVER_RADIUS = 20f
+const val PODCAST_A_LIST_PAD_X = 20f
+const val PODCAST_A_LIST_GAP = 14f
+
+// The caught-up chips under the rows: 16 below the last row, a 14 sp label (19.6 high, 8 above the chips), then pills
+// 52 high with 8 between them, inset 12 from each edge.
+const val PODCAST_A_CAUGHT_TOP = 16f
+const val PODCAST_A_CAUGHT_LABEL_HEIGHT = 19.6f
+const val PODCAST_A_CAUGHT_LABEL_GAP = 8f
+const val PODCAST_A_CAUGHT_LABEL_SIDE = 20f
+const val PODCAST_A_CHIP_HEIGHT = 52f
+const val PODCAST_A_CHIP_GAP = 8f
+const val PODCAST_A_CHIP_SIDE = 12f
+const val PODCAST_A_CHIP_COVER = 36f
+const val PODCAST_A_CHIP_PAD_START = 8f
+const val PODCAST_A_CHIP_PAD_END = 20f
+const val PODCAST_A_CHIP_COVER_GAP = 10f
+
+/** What a chip's name is allowed to take per letter when the rows are counted: a little over what 15 sp bold needs. */
+const val PODCAST_A_CHIP_LETTER = 8.1f
+const val PODCAST_A_SHOWS_WIDTH = 392f
+
+/** A caught-up chip's width for [name], as the row count assumes it; the real chip is never wider. */
+fun podcastAChipWidth(name: String): Float =
+    PODCAST_A_CHIP_PAD_START + PODCAST_A_CHIP_COVER + PODCAST_A_CHIP_COVER_GAP + name.length * PODCAST_A_CHIP_LETTER + PODCAST_A_CHIP_PAD_END
+
+/** How tall the caught-up block is for [names]: its label and its chip rows, with the gap above; 0 for none. */
+fun podcastACaughtHeight(names: List<String>): Float {
+    if (names.isEmpty()) return 0f
+    val rows =
+        chipRowCount(
+            names.map { podcastAChipWidth(it) },
+            PODCAST_A_SHOWS_WIDTH - 2 * PODCAST_A_CHIP_SIDE,
+            PODCAST_A_CHIP_GAP,
+        )
+    return PODCAST_A_CAUGHT_TOP + PODCAST_A_CAUGHT_LABEL_HEIGHT + PODCAST_A_CAUGHT_LABEL_GAP +
+        rows * PODCAST_A_CHIP_HEIGHT + (rows - 1) * PODCAST_A_CHIP_GAP
+}
+
+/** The list's rows' height: [rows] rows with the gap between them. */
+fun podcastAListHeight(rows: Int): Float = if (rows <= 0) 0f else rows * PODCAST_A_LIST_ROW + (rows - 1) * PODCAST_A_LIST_ROW_GAP
+
+/**
+ * The whole Your shows slot: the heading and its gap, then either the sideways row (round 15) or the list's rows and the
+ * caught-up chips. With no waiting show the list is only the chips (and the gap above them goes).
+ */
+fun podcastAShowsHeight(
+    statuses: List<ShowStatus>,
+    look: HomeShowsLookA,
+): Float {
+    val head = PODCAST_A_ROW_TOP
+    if (look == HomeShowsLookA.ROW) return head + PODCAST_A_SHOWS_ROW_HEIGHT
+    val waiting = statuses.count { it.waiting }
+    val caught = podcastACaughtHeight(statuses.filterNot { it.waiting }.map { it.show.title })
+    val caughtGap = if (waiting == 0) PODCAST_A_CAUGHT_TOP else 0f
+    return head + podcastAListHeight(waiting) + caught - caughtGap
+}
 
 /** The carry card's title width: the text block, less the 78 the play button needs. */
 fun podcastACarryTitleWidth(): Float = PODCAST_A_CARRY_WIDTH - 2 * PODCAST_A_CARRY_PAD - PODCAST_A_CARRY_TITLE_CLEAR

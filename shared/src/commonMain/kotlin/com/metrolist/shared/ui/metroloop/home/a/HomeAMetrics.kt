@@ -10,9 +10,11 @@ package com.metrolist.shared.ui.metroloop.home.a
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeAPodcasts
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.b.webNodes
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 
 /** The phone width the mockup was drawn for. */
@@ -208,7 +210,6 @@ private const val PODCAST_PART_GAP = 34f
 private const val PODCAST_ALSO_ROW = 195.5f
 private const val PODCAST_HOW_PANEL = 214f
 private const val PODCAST_NEW_HEIGHT = 500f
-private const val PODCAST_SHOWS_ROW = 204.2f
 
 private fun podcastNewCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
 
@@ -234,7 +235,7 @@ private fun podcastLayout(
     also: Boolean,
     howLong: Boolean,
     new: Boolean,
-    shows: Boolean,
+    showsHeight: Float?,
     placement: HomeAPodcasts,
 ): List<HomeAPodcastSection> {
     val out = ArrayList<HomeAPodcastSection>(6)
@@ -258,7 +259,7 @@ private fun podcastLayout(
     if (also) place(HomeAPodcastPart.ALSO, PODCAST_PART_GAP, headed + PODCAST_ALSO_ROW)
     if (howLong) place(HomeAPodcastPart.HOW_LONG, PODCAST_PART_GAP, headed + PODCAST_HOW_PANEL)
     if (new) place(HomeAPodcastPart.NEW, PODCAST_PART_GAP, PODCAST_NEW_HEIGHT)
-    if (shows) place(HomeAPodcastPart.SHOWS, PODCAST_PART_GAP, headed + PODCAST_SHOWS_ROW)
+    if (showsHeight != null) place(HomeAPodcastPart.SHOWS, PODCAST_PART_GAP, showsHeight)
     return out
 }
 
@@ -269,15 +270,22 @@ private fun podcastLayout(
 fun homeAPodcastSections(
     state: PodcastHomeState,
     placement: HomeAPodcasts,
+    showsLook: HomeShowsLookA = HomeShowsLookA.ROW,
 ): List<HomeAPodcastSection> =
     podcastLayout(
         carryOn = homeAPodcastPartHasData(HomeAPodcastPart.CARRY_ON, state),
         also = homeAPodcastPartHasData(HomeAPodcastPart.ALSO, state),
         howLong = homeAPodcastPartHasData(HomeAPodcastPart.HOW_LONG, state),
         new = homeAPodcastPartHasData(HomeAPodcastPart.NEW, state),
-        shows = homeAPodcastPartHasData(HomeAPodcastPart.SHOWS, state),
+        showsHeight = showsHeightFor(state, showsLook),
         placement = placement,
     )
+
+/** The Your shows slot's height, or null when there are no shows. */
+private fun showsHeightFor(
+    state: PodcastHomeState,
+    showsLook: HomeShowsLookA,
+): Float? = if (state.shows.isEmpty()) null else podcastAShowsHeight(showStatuses(state), showsLook)
 
 /**
  * The layout to use now. Nothing may jump while the page is still filling, so the layout last used ([previous]) is kept
@@ -288,8 +296,9 @@ fun stableHomeAPodcastSections(
     state: PodcastHomeState,
     placement: HomeAPodcasts,
     loading: Boolean,
+    showsLook: HomeShowsLookA = HomeShowsLookA.ROW,
 ): List<HomeAPodcastSection> {
-    val next = homeAPodcastSections(state, placement)
+    val next = homeAPodcastSections(state, placement, showsLook)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeAPodcastPart.CARRY_ON }) {
         return podcastLayout(
@@ -297,7 +306,7 @@ fun stableHomeAPodcastSections(
             also = homeAPodcastPartHasData(HomeAPodcastPart.ALSO, state),
             howLong = homeAPodcastPartHasData(HomeAPodcastPart.HOW_LONG, state),
             new = homeAPodcastPartHasData(HomeAPodcastPart.NEW, state),
-            shows = homeAPodcastPartHasData(HomeAPodcastPart.SHOWS, state),
+            showsHeight = showsHeightFor(state, showsLook),
             placement = placement,
         )
     }

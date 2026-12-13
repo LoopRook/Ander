@@ -11,6 +11,7 @@ import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -49,21 +50,16 @@ private const val TIME_HEIGHT = PODCAST_TIME_SCENE_TOP + PODCAST_TIME_SCENE_HEIG
 const val PODCAST_LIST_HEADING_TOP = 34f
 const val PODCAST_LIST_ROWS_TOP = 80f
 const val PODCAST_NEW_ROW_HEIGHT = 76f
-const val PODCAST_SHOW_CARD_HEIGHT = 212f
-const val PODCAST_SHOW_GAP = 18f
-const val PODCAST_SHOW_COLUMNS = 2
 
 /** The top row's end in design units: 92 with names, 120 with icons only (the icons sit 28 lower). */
 const val PODCAST_NAMES_ROW_END = 92f
 const val PODCAST_ICONS_ONLY_ROW_END = 120f
 const val PODCAST_ICONS_ONLY_SHIFT = 46f
 
-private fun gridRows(shows: Int): Int = (shows + PODCAST_SHOW_COLUMNS - 1) / PODCAST_SHOW_COLUMNS
-
 private fun newHeight(rows: Int): Float = PODCAST_LIST_ROWS_TOP + rows * PODCAST_NEW_ROW_HEIGHT
 
-private fun showsHeight(gridRows: Int): Float =
-    PODCAST_LIST_ROWS_TOP + gridRows * PODCAST_SHOW_CARD_HEIGHT + (gridRows - 1) * PODCAST_SHOW_GAP
+/** Your shows' height (T76: the slim list and its one caught-up panel); null when there are no shows. */
+private fun showsHeightOf(state: PodcastHomeState): Float? = podcastShowsHeight(showStatuses(state))
 
 private fun newRowCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
 
@@ -92,7 +88,7 @@ private fun layoutOf(
     carryOn: Boolean,
     time: Boolean,
     newRows: Int,
-    shows: Int,
+    showsHeight: Float?,
     top: HomeTopButtons,
 ): List<PodcastSection> {
     val iconsOnly = top == HomeTopButtons.ICONS_ONLY
@@ -121,7 +117,7 @@ private fun layoutOf(
     }
     if (time) place(PodcastPart.TIME, TIME_HEIGHT)
     if (newRows > 0) place(PodcastPart.NEW, newHeight(newRows))
-    if (shows > 0) place(PodcastPart.SHOWS, showsHeight(gridRows(shows)))
+    if (showsHeight != null) place(PodcastPart.SHOWS, showsHeight)
     return out
 }
 
@@ -137,7 +133,7 @@ fun podcastSections(
         carryOn = podcastPartHasData(PodcastPart.CARRY_ON, state),
         time = podcastPartHasData(PodcastPart.TIME, state),
         newRows = newRowCount(state),
-        shows = state.shows.size,
+        showsHeight = showsHeightOf(state),
         top = top,
     )
 
@@ -158,7 +154,7 @@ fun stablePodcastSections(
             carryOn = true,
             time = podcastPartHasData(PodcastPart.TIME, state),
             newRows = newRowCount(state),
-            shows = state.shows.size,
+            showsHeight = showsHeightOf(state),
             top = top,
         )
     }
@@ -171,15 +167,11 @@ fun drawnPodcastSections(
     state: PodcastHomeState,
 ): List<PodcastSection> = layout.filter { podcastPartHasData(it.part, state) }
 
-/** How many rows a held [section] has room for: episode rows for New, grid rows for Your shows, else 0. */
+/** How many rows a held [section] has room for: episode rows for New, else 0 (Your shows keeps whole scenes instead). */
 fun rowsThatFit(section: PodcastSection): Int =
     when (section.part) {
         PodcastPart.NEW -> {
             ((section.height - PODCAST_LIST_ROWS_TOP) / PODCAST_NEW_ROW_HEIGHT + 0.001f).toInt()
-        }
-
-        PodcastPart.SHOWS -> {
-            ((section.height - PODCAST_LIST_ROWS_TOP + PODCAST_SHOW_GAP) / (PODCAST_SHOW_CARD_HEIGHT + PODCAST_SHOW_GAP) + 0.001f).toInt()
         }
 
         else -> {

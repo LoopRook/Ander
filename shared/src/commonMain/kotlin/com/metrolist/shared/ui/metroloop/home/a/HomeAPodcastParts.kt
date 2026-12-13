@@ -90,6 +90,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.PODCAST_CARRY_MAX
 import com.metrolist.shared.ui.metroloop.home.b.PodcastTimeMemory
@@ -816,6 +817,10 @@ internal fun PodcastAShows(
 ) {
     val shows = context.state.shows
     if (shows.isEmpty()) return
+    if (context.showsLook == HomeShowsLookA.LIST) {
+        PodcastAShowsList(area, context)
+        return
+    }
     val look = context.look
     val metrics = area.metrics
     // Read again on each refresh, so "Today" stays right across midnight.
@@ -920,7 +925,7 @@ private fun ShowCard(
 }
 
 @Composable
-private fun PodcastAHeading(
+internal fun PodcastAHeading(
     text: String,
     look: HomeLook,
     metrics: HomeAMetrics,
