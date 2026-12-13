@@ -4,7 +4,7 @@
  *
  * MetroLoop (Metrolist fork), GPL-3.0. A persistent, rotating file of the Automix log lines, for debug builds only (B3 fix round).
  * The owner tests in the car, away from adb; the file is pulled afterwards:
- * `adb exec-out run-as com.metroloop.music.debug cat files/automix-log/automix.log` (and `automix.log.1` for the older half).
+ * `adb exec-out run-as com.ander.music.debug cat files/automix-log/automix.log` (and `automix.log.1` for the older half).
  */
 
 package com.metrolist.android.playback.automix
