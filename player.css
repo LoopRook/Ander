@@ -4,7 +4,7 @@
 
 /* ---------------------------------------------------------------- the stage: a card and its options */
 .pp-stage{--pc:#5e6a7f;position:relative;isolation:isolate;display:flex;flex-wrap:wrap;gap:28px 36px;justify-content:center;align-items:flex-start;padding:clamp(8px,2.5vw,30px) 0;transition:--pc .6s}
-html[data-style=a] .pp-stage::before{content:"";position:absolute;z-index:-1;inset:-8% -10%;
+html[data-style=a] .pp-stage::before{content:"";position:absolute;z-index:-1;inset:-8% -6%;
   background:radial-gradient(ellipse closest-side at 36% 48%,color-mix(in srgb,var(--pc) 66%,transparent),transparent),radial-gradient(ellipse closest-side at 72% 72%,color-mix(in srgb,var(--pc) 38%,transparent),transparent)}
 .pp-stage>.ip{flex:0 1 410px;width:min(100%,410px);min-width:0}
 .pp-ctl{flex:1 1 230px;max-width:340px;min-width:min(100%,230px);display:flex;flex-direction:column;gap:18px}
