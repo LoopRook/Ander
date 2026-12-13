@@ -225,9 +225,11 @@ html[data-style=b] .am-row img{border-radius:2px}
 .am-wv.a{opacity:calc(.4 + .6*var(--ga,1))}.am-wv.b{opacity:calc(.4 + .6*var(--gb,0))}
 .am-wv rect.on{fill:currentColor;opacity:.82}.am-wv rect.cut{fill:currentColor;opacity:.2}
 .am-wv .tk{stroke:currentColor;stroke-width:1;opacity:.55;vector-effect:non-scaling-stroke}
+.am-ov,.am-head{--gap:linear-gradient(#000 calc(100% - 76px),transparent calc(100% - 76px),transparent calc(100% - 44px),#000 calc(100% - 44px));-webkit-mask-image:var(--gap);mask-image:var(--gap)}
+/* the playhead and the overlap stop short of the line that names the curves, so nothing crosses the words */
 .am-ov{position:absolute;top:56px;bottom:0;background:color-mix(in srgb,currentColor 13%,transparent);border-left:1px dashed color-mix(in srgb,currentColor 55%,transparent);border-right:1px dashed color-mix(in srgb,currentColor 55%,transparent);pointer-events:none}
 .am-vol{display:block;width:100%;height:44px;pointer-events:none}
-.am-rows .vl{margin:8px 0 2px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.am-rows .vl{margin:6px 0 2px;height:24px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
 .vl .k{display:inline-block;width:22px;height:0;border-top:2.5px solid currentColor;margin-left:8px}
 .vl .k.b{border-top:2.5px dashed var(--vb,#ffd98a)}
 .am-vol path{fill:none;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linecap:round}
