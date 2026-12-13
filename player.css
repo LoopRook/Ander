@@ -16,11 +16,6 @@ html[data-style=a] .pp-stage::before{content:"";position:absolute;z-index:-1;ins
 }
 .pp-ctl{flex:1 1 230px;max-width:340px;min-width:min(100%,230px);display:flex;flex-direction:column;gap:18px}
 .pp-ctl .help{margin:0}
-html[data-style=b] .pp-ctl{background:var(--panel);color:#141517;padding:20px;border-radius:var(--r);box-shadow:var(--pnsh)}
-html[data-style=b] .pp-ctl .lab,html[data-style=b] .pp-ctl .help{color:#141517c4}
-html[data-style=b] .pp-ctl .seg button{color:#141517;background:#1415171a;box-shadow:none}
-html[data-style=b] .pp-ctl .seg button:not([aria-pressed=true]):hover{background:#14151730;color:#141517}
-html[data-style=b] .pp-ctl .seg button[aria-pressed=true]{background:#141517;color:#fff}
 @media (min-width:1101px){.pp-ctl{align-self:center}}
 
 /* ---------------------------------------------------------------- the immersive card (the app's player) */
