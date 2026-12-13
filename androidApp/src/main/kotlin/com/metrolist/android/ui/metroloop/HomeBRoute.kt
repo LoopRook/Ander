@@ -58,8 +58,13 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -85,6 +90,15 @@ fun HomeBRoute(
     SideEffect { startupPresentation?.homeCacheReady = true }
 
     LaunchedEffect(picks) { picks.refresh() }
+    // T78: a refresh that ran offline shows only downloaded picks and keeps doing so; refresh again when the network is back.
+    LaunchedEffect(picks) {
+        PlaybackNetworkStateStore.state
+            .map { it.connected }
+            .distinctUntilChanged()
+            .drop(1)
+            .filter { it }
+            .collect { picks.refresh() }
+    }
 
     val scroll = rememberScrollState(HomePicksHolder.scrollValue)
     LaunchedEffect(scroll) {

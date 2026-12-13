@@ -41,13 +41,85 @@ class TodayPanelsTest {
         )
     }
 
+    private val picksByKind = mapOf(PickKind.SOMEWHERE_NEAR to nearPick, PickKind.GO_DEEPER to deeperPick, PickKind.COME_BACK to backPick)
+
+    private fun picksOf(vararg kinds: PickKind): List<TodayPick> = kinds.map { picksByKind.getValue(it) }
+
+    /** Every combination of the three kinds, empty set left out. */
+    private val everyCombination: List<List<PickKind>> =
+        (1..7).map { mask -> PickKind.entries.filterIndexed { i, _ -> mask and (1 shl i) != 0 } }
+
     @Test
-    fun aMissingPickLeavesItsPlaceEmpty() {
-        val full = todayPanels(listOf(nearPick, deeperPick, backPick))
-        val withoutBack = todayPanels(listOf(nearPick, deeperPick))
-        assertEquals(2, withoutBack.size)
-        assertEquals(full.take(2), withoutBack)
+    fun aMissingPickClosesUpInsteadOfLeavingAHole() {
+        val full = todayPanels(picksOf(PickKind.SOMEWHERE_NEAR, PickKind.GO_DEEPER, PickKind.COME_BACK))
+        assertEquals(590f, todaySceneHeight(picksOf(PickKind.SOMEWHERE_NEAR, PickKind.GO_DEEPER, PickKind.COME_BACK)))
+        assertEquals(3, full.size)
         assertTrue(todayPanels(emptyList()).isEmpty())
+
+        // The two the phone had: Come back and Go deeper (no Somewhere near). Go deeper moves up to the first slot's top.
+        val two = todayPanels(picksOf(PickKind.COME_BACK, PickKind.GO_DEEPER))
+        assertEquals(listOf(PickKind.GO_DEEPER, PickKind.COME_BACK), two.map { it.kind })
+        assertEquals(81.1f, two[0].y, 0.01f)
+        // Come back keeps the mockup's distance from Go deeper (406.1 - 108.9).
+        assertEquals(81.1f + 297.2f, two[1].y, 0.01f)
+    }
+
+    @Test
+    fun oneTwoOrThreeCardsAreAllFullyVisibleWithNoHole() {
+        for (kinds in everyCombination) {
+            val spots = todayPanels(picksOf(*kinds.toTypedArray()))
+            val height = todaySceneHeight(picksOf(*kinds.toTypedArray()))
+            assertEquals(kinds.size, spots.size, "kinds=$kinds")
+            for (spot in spots) {
+                assertTrue(spot.x >= 0f && spot.x + spot.w <= HOME_B_DESIGN_WIDTH, "kinds=$kinds $spot is off the sides")
+                assertTrue(spot.y >= 81.1f - 0.01f && spot.y + spot.h <= height, "kinds=$kinds $spot is off the scene (height $height)")
+            }
+            // The topmost shown card sits where the first slot is, so the heading has no hole under it.
+            assertEquals(81.1f, spots.minOf { it.y }, 0.01f, "kinds=$kinds")
+            // Going down the page, each card starts before the one above it ends: no empty band between any two.
+            val byTop = spots.sortedBy { it.y }
+            byTop.zipWithNext().forEach { (above, below) ->
+                assertTrue(below.y <= above.y + above.h, "kinds=$kinds gap between ${above.kind} and ${below.kind}")
+            }
+            // Nothing is covered whole by a card drawn over it, so no card is hidden (a later card has a higher z).
+            for (back in spots) {
+                for (front in spots.filter { it.z > back.z }) {
+                    val covered =
+                        front.x <= back.x && front.y <= back.y &&
+                            front.x + front.w >= back.x + back.w && front.y + front.h >= back.y + back.h
+                    assertFalse(covered, "kinds=$kinds ${front.kind} hides ${back.kind}")
+                    val overlapW = minOf(back.x + back.w, front.x + front.w) - maxOf(back.x, front.x)
+                    val overlapH = minOf(back.y + back.h, front.y + front.h) - maxOf(back.y, front.y)
+                    if (overlapW > 0f && overlapH > 0f) {
+                        assertTrue(overlapH * overlapW <= 0.5f * back.w * back.h, "kinds=$kinds ${front.kind} covers most of ${back.kind}")
+                    }
+                }
+            }
+            // The scene ends just under the lowest card, never short of it and never far below it.
+            val lowest = spots.maxOf { it.y + it.h }
+            assertTrue(height >= lowest && height - lowest <= 24f, "kinds=$kinds height=$height lowest=$lowest")
+            assertTrue(height <= 590f, "kinds=$kinds height=$height")
+        }
+    }
+
+    @Test
+    fun aMissingKindNeverChangesTheSizeOrSideOfTheOthers() {
+        val full = todayPanels(picksOf(PickKind.SOMEWHERE_NEAR, PickKind.GO_DEEPER, PickKind.COME_BACK)).associateBy { it.kind }
+        for (kinds in everyCombination) {
+            todayPanels(picksOf(*kinds.toTypedArray())).forEach { spot ->
+                val original = full.getValue(spot.kind)
+                assertEquals(original.copy(y = spot.y), spot, "kinds=$kinds")
+            }
+        }
+    }
+
+    @Test
+    fun cardsDrawBackToFrontWhateverOrderTheyArriveIn() {
+        for (kinds in everyCombination) {
+            val shuffled = kinds.reversed()
+            val spots = todayPanels(picksOf(*shuffled.toTypedArray()))
+            assertEquals(spots.sortedBy { it.z }, spots, "kinds=$kinds")
+        }
     }
 
     @Test

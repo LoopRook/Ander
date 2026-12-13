@@ -34,7 +34,12 @@ class HomeBMetricsTest {
         HomePicksState(
             mix = YourMix(leaderId = "a", songs = listOf(song), newIds = emptySet()),
             mixSettled = true,
-            today = listOf(TodayPick(PickKind.GO_DEEPER, album, PickReason.LikedNotRecent)),
+            today =
+                listOf(
+                    TodayPick(PickKind.SOMEWHERE_NEAR, album, PickReason.LikedNotRecent),
+                    TodayPick(PickKind.GO_DEEPER, album, PickReason.LikedNotRecent),
+                    TodayPick(PickKind.COME_BACK, song, PickReason.LikedNotRecent),
+                ),
             releases = listOf(NewRelease(album, ReleaseReason.ON_YOUTUBE_MUSIC, artistId = null, artist = null)),
             web = WebStop(centre = artist, around = listOf(otherArtist)),
         )
@@ -129,6 +134,29 @@ class HomeBMetricsTest {
         assertEquals(before, held)
         val after = stableSections(before, full, HomeTopButtons.WITH_NAMES, loading = false)
         assertEquals(homeBSections(full, HomeTopButtons.WITH_NAMES), after)
+    }
+
+    @Test
+    fun theTodayPartIsAsTallAsItsCards() {
+        val one = full.copy(today = full.today.filter { it.kind == PickKind.COME_BACK })
+        val oneToday = homeBSections(one, HomeTopButtons.WITH_NAMES).first { it.part == HomeBPart.TODAY }
+        assertEquals(todaySceneHeight(one.today), oneToday.height)
+        assertTrue(oneToday.height < 590f)
+        // The parts below close up under it: New follows its 10 gap.
+        assertEquals(692f + oneToday.height + 10f, homeBSections(one, HomeTopButtons.WITH_NAMES).first { it.part == HomeBPart.NEW }.top)
+    }
+
+    @Test
+    fun aHeldTodayPartGrowsWhenMoreCardsArriveWhileLoading() {
+        val one = full.copy(today = full.today.filter { it.kind == PickKind.COME_BACK })
+        val two = full.copy(today = full.today.filter { it.kind != PickKind.SOMEWHERE_NEAR })
+        val held = homeBSections(one, HomeTopButtons.WITH_NAMES)
+        // A second card needs more room than the held part has, so the layout is taken at once instead of overlapping New.
+        val grown = stableSections(held, two, HomeTopButtons.WITH_NAMES, loading = true)
+        assertEquals(homeBSections(two, HomeTopButtons.WITH_NAMES), grown)
+        // A card that leaves while loading does not move anything.
+        val heldTwo = homeBSections(two, HomeTopButtons.WITH_NAMES)
+        assertEquals(heldTwo, stableSections(heldTwo, one, HomeTopButtons.WITH_NAMES, loading = true))
     }
 
     @Test

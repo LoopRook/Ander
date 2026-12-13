@@ -138,7 +138,7 @@ fun HomeBPage(
                     ) {
                         when (drawn.section.part) {
                             HomeBPart.MIX -> HomeBMix(state, look, metrics, sceneTop, scrollUnits, actions, mixLook, cubeSides)
-                            HomeBPart.TODAY -> HomeBToday(state, look, metrics, sceneTop, scrollUnits, actions)
+                            HomeBPart.TODAY -> HomeBToday(state, look, metrics, sceneTop, drawn.section.height, scrollUnits, actions)
                             HomeBPart.NEW -> HomeBNew(state, look, metrics, sceneTop, scrollUnits, actions)
                             HomeBPart.WEB -> HomeBWeb(state, look, metrics, sceneTop, scrollUnits, actions)
                         }

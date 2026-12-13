@@ -872,6 +872,40 @@ class HomePicksTest {
         }
 
     @Test
+    fun anOfflineRefreshDropsTheAlbumPickAndTheNextOnlineRefreshBringsItBack() =
+        runTest {
+            // T78: the "one panel and a hole" state. Offline keeps only downloaded picks, so an album pick leaves the page
+            // while the saved day still holds it; the page shows it again only once a refresh runs online.
+            configureRealistic()
+            picks.refresh()
+            val full =
+                picks.state.value.today
+                    .map { it.kind }
+                    .toSet()
+            assertTrue(
+                picks.state.value.today
+                    .any { it.item is AlbumItem },
+            )
+
+            source.offline = true
+            picks.refresh()
+            val offlineKinds =
+                picks.state.value.today
+                    .map { it.kind }
+                    .toSet()
+            assertTrue(offlineKinds.size < full.size, "offline kinds=$offlineKinds full=$full")
+
+            source.offline = false
+            picks.refresh()
+            assertEquals(
+                full,
+                picks.state.value.today
+                    .map { it.kind }
+                    .toSet(),
+            )
+        }
+
+    @Test
     fun emptyHistoryUsesYouTubesPicks() =
         runTest {
             source.factsValue = ListeningFacts(emptyList(), emptyList(), null)

@@ -82,7 +82,6 @@ const val HOME_B_TOP_ROW_HEIGHT = 92f
 const val HOME_B_ICONS_ONLY_ROW_TOP = 60f
 const val HOME_B_TOP_ROW_BAND_HEIGHT = 48f
 private const val MIX_HEIGHT = 692f
-private const val TODAY_HEIGHT = 590f
 private const val NEW_GAP = 10f
 private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
@@ -111,8 +110,9 @@ fun homeBSections(
         y += MIX_HEIGHT
     }
     if (homeBPartHasData(HomeBPart.TODAY, state)) {
-        out += HomeBSection(HomeBPart.TODAY, y, TODAY_HEIGHT)
-        y += TODAY_HEIGHT
+        val todayHeight = todaySceneHeight(state.today)
+        out += HomeBSection(HomeBPart.TODAY, y, todayHeight)
+        y += todayHeight
     }
     val hasNew = homeBPartHasData(HomeBPart.NEW, state)
     if (hasNew) {
@@ -180,8 +180,9 @@ fun homeBPagePlacement(
 
 /**
  * The layout to use now. Nothing may jump while picks are still arriving, so the layout last used ([previous]) is kept
- * while [loading]. A new layout is taken when loading has ended, or when nothing has been laid out yet and there is
- * something to lay out. While the very first refresh runs with nothing to show, the Your Mix slot is reserved.
+ * while [loading]. A new layout is taken when loading has ended, when nothing has been laid out yet and there is
+ * something to lay out, or when the held Today part is too short for panels that arrived since. While the very first
+ * refresh runs with nothing to show, the Your Mix slot is reserved.
  */
 fun stableSections(
     previous: List<HomeBSection>?,
@@ -190,7 +191,7 @@ fun stableSections(
     loading: Boolean,
 ): List<HomeBSection> {
     val next = homeBSections(state, top)
-    if (!previous.isNullOrEmpty()) return if (loading) previous else next
+    if (!previous.isNullOrEmpty()) return if (loading && !todayOutgrew(previous, next)) previous else next
     if (loading && next.none { it.part == HomeBPart.MIX }) {
         return homeBSections(
             state.copy(mix = YourMix(leaderId = "", songs = emptyList(), newIds = emptySet()), mixSettled = true),
@@ -198,6 +199,16 @@ fun stableSections(
         )
     }
     return next
+}
+
+/** True when the held Today part is shorter than the new one needs: its panels would otherwise draw over the next part. */
+private fun todayOutgrew(
+    previous: List<HomeBSection>,
+    next: List<HomeBSection>,
+): Boolean {
+    val held = previous.firstOrNull { it.part == HomeBPart.TODAY } ?: return false
+    val now = next.firstOrNull { it.part == HomeBPart.TODAY } ?: return false
+    return now.height > held.height
 }
 
 /** The sections of [layout] that have data: a held slot with no data stays empty, data without a slot waits. */
