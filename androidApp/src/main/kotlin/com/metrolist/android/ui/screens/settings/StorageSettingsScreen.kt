@@ -8,6 +8,7 @@
 package com.metrolist.android.ui.screens.settings
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -81,7 +82,8 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.generated.resources.download_folder_access_failed
-import com.metrolist.shared.generated.resources.download_folder_unavailable
+import com.metrolist.shared.generated.resources.download_folder_access_lost
+import com.metrolist.shared.generated.resources.download_folder_none_selected
 import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.download_migration_failed
 import com.metrolist.shared.generated.resources.downloaded_songs
@@ -195,6 +197,7 @@ fun StorageSettingsScreen(
     val imageDiskCache = context.imageLoader.diskCache
     var audioCacheLocation by remember { mutableStateOf(Settings.shared.audioCacheLocation) }
     var downloadLocation by remember { mutableStateOf(Settings.shared.downloadLocation) }
+    var customDownloadPath by remember { mutableStateOf(Settings.shared.customDownloadPath) }
     var musicVideoQuality by remember { mutableStateOf(Settings.shared.musicVideoQuality) }
 
     var deviceCapacity by remember { mutableLongStateOf(0L) }
@@ -216,12 +219,13 @@ fun StorageSettingsScreen(
         migrationFailed = false
         migrationInProgress = true
         coroutineScope.launch {
-            runCatching { audioCacheManager.migrateDownloadsToConfiguredLocation() }
-                .onFailure {
-                    if (it is CancellationException) throw it
-                    migrationFailed = true
-                    Timber.w(it, "Failed to migrate downloads")
-                }
+            val allMoved =
+                runCatching { audioCacheManager.migrateDownloadsToConfiguredLocation() }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        Timber.w(it, "Failed to migrate downloads")
+                    }.getOrDefault(false)
+            migrationFailed = !allMoved
             migrationInProgress = false
             downloadSize = audioCacheManager.getDownloadSizeBytes()
         }
@@ -242,6 +246,9 @@ fun StorageSettingsScreen(
                     return@rememberLauncherForActivityResult
                 }
                 Settings.shared.customDownloadPath = uri.toString()
+                // A new choice starts a new episode, so a broken-folder notice may be shown again if it breaks.
+                Settings.shared.androidDownloadFolderFallbackNotified = false
+                customDownloadPath = uri.toString()
                 selectDownloadLocation(AudioCacheManager.LOCATION_CUSTOM)
             }
         }
@@ -395,6 +402,7 @@ fun StorageSettingsScreen(
                     maxSongCacheSize = Settings.shared.maxSongCacheSize
                     maxImageCacheSize = Settings.shared.maxImageCacheSize
                     maxAnimatedCoverCacheSize = Settings.shared.animatedArtworkCacheSize
+                    customDownloadPath = Settings.shared.customDownloadPath
                     coroutineScope.launch { refreshStorageSizes() }
                 }
             }
@@ -713,14 +721,21 @@ fun StorageSettingsScreen(
                                         }
 
                                         AudioCacheManager.LOCATION_CUSTOM -> {
-                                            val customPath = Settings.shared.customDownloadPath
-                                            if (customPath.isNotBlank()) {
-                                                AudioCacheManager.formatDocumentTreeUriLabel(
-                                                    customPath,
-                                                    stringResource(Res.string.song_cache_location_internal),
-                                                )
-                                            } else {
-                                                stringResource(Res.string.download_folder_unavailable)
+                                            when {
+                                                customDownloadPath.isBlank() -> {
+                                                    stringResource(Res.string.download_folder_none_selected)
+                                                }
+
+                                                !hasPersistedFolderAccess(context, customDownloadPath) -> {
+                                                    stringResource(Res.string.download_folder_access_lost)
+                                                }
+
+                                                else -> {
+                                                    AudioCacheManager.formatDocumentTreeUriLabel(
+                                                        customDownloadPath,
+                                                        stringResource(Res.string.song_cache_location_internal),
+                                                    )
+                                                }
                                             }
                                         }
 
@@ -1086,3 +1101,12 @@ private fun File.calculateDirectorySize(): Long {
     }
     return size
 }
+
+private fun hasPersistedFolderAccess(
+    context: Context,
+    uriString: String,
+): Boolean =
+    uriString.isNotBlank() &&
+        context.contentResolver.persistedUriPermissions.any { grant ->
+            grant.uri.toString() == uriString && grant.isReadPermission && grant.isWritePermission
+        }

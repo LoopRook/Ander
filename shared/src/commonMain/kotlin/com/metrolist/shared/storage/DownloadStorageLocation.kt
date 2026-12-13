@@ -52,18 +52,16 @@ fun downloadDestinationForPath(
 ): DownloadDestination =
     when {
         path.startsWith("content://") -> {
-            val treeId = contentTreeId(path)
-            when {
-                treeId != null && treeId == contentTreeId(customTreeUri.orEmpty()) -> DownloadDestination.CUSTOM_FOLDER
-
-                contentAuthority(path) == "media" -> DownloadDestination.SHARED_MEDIA
-
-                // Any other document URI came from a folder picked through the Storage Access Framework.
-                else -> DownloadDestination.CUSTOM_FOLDER
+            // MediaStore audio stays shared media; every other document URI came from the Storage Access Framework.
+            if (contentAuthority(path) == "media") {
+                DownloadDestination.SHARED_MEDIA
+            } else {
+                DownloadDestination.CUSTOM_FOLDER
             }
         }
 
-        !sharedMediaDirectory.isNullOrBlank() && path.substringBeforeLast('/') == sharedMediaDirectory -> {
+        !sharedMediaDirectory.isNullOrBlank() &&
+            path.substringBeforeLast('/') == sharedMediaDirectory.trimEnd('/') -> {
             DownloadDestination.SHARED_MEDIA
         }
 
@@ -74,10 +72,73 @@ fun downloadDestinationForPath(
 
 private fun contentAuthority(uri: String): String = uri.removePrefix("content://").substringBefore('/')
 
-// A tree URI is content://<authority>/tree/<tree document id>; a document URI inside it adds /document/<id>.
-private fun contentTreeId(uri: String): String? {
-    val marker = "/tree/"
-    val start = uri.indexOf(marker)
-    if (start < 0) return null
-    return uri.substring(start + marker.length).substringBefore('/').takeIf(String::isNotEmpty)
+/**
+ * A broken custom folder is reported once, not once per song. The caller persists [notified] so a
+ * restart does not repeat the notice; a successful folder write or a new folder choice resets it.
+ */
+data class DownloadFolderFallbackState(
+    val notified: Boolean = false,
+) {
+    data class Decision(
+        val state: DownloadFolderFallbackState,
+        val notify: Boolean,
+    )
+
+    fun onFallback(): Decision =
+        if (notified) {
+            Decision(this, notify = false)
+        } else {
+            Decision(DownloadFolderFallbackState(notified = true), notify = true)
+        }
+
+    fun onFolderUsable(): DownloadFolderFallbackState = DownloadFolderFallbackState(notified = false)
+}
+
+enum class DownloadAuditAction {
+    KEEP,
+    MOVE_TO_DESTINATION,
+}
+
+data class DownloadAuditDecision(
+    val action: DownloadAuditAction,
+    val actualLocation: String,
+)
+
+/**
+ * Decides what the storage audit may do with one stored download.
+ *
+ * CUSTOM without a folder URI means the folder is unknown: keep every file where it is and only repair
+ * metadata. A row that is already in the configured destination is likewise kept. This is what stops the
+ * startup audit from moving or deleting readable external files the user never asked to move.
+ */
+fun downloadAuditDecision(
+    filePath: String,
+    configuredLocation: String,
+    customTreeUri: String?,
+    sharedMediaDirectory: String?,
+    belongsToCustomTree: Boolean,
+): DownloadAuditDecision {
+    val actualDestination = downloadDestinationForPath(filePath, customTreeUri, sharedMediaDirectory)
+    val actualLocation = downloadCacheLocation(actualDestination)
+    val target = downloadDestination(configuredLocation, customTreeUri)
+    val customFolderUnknown = configuredLocation == DOWNLOAD_LOCATION_CUSTOM && customTreeUri.isNullOrBlank()
+    val action =
+        when {
+            customFolderUnknown -> {
+                DownloadAuditAction.KEEP
+            }
+
+            target == DownloadDestination.CUSTOM_FOLDER -> {
+                if (belongsToCustomTree) DownloadAuditAction.KEEP else DownloadAuditAction.MOVE_TO_DESTINATION
+            }
+
+            actualDestination == target -> {
+                DownloadAuditAction.KEEP
+            }
+
+            else -> {
+                DownloadAuditAction.MOVE_TO_DESTINATION
+            }
+        }
+    return DownloadAuditDecision(action, actualLocation)
 }
