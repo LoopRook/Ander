@@ -5391,6 +5391,8 @@
     <string name="onboarding_notifications_denied">Notifications are disabled. You can enable them later in Android app settings, or choose No to continue.</string>
     <string name="mini_player_video_prerequisite">Enable Play music videos in Playback settings first</string>
     <string name="download_folder_access_failed">Access to this folder could not be saved. Choose a folder with read and write access.</string>
+    <string name="download_folder_none_selected">No folder selected. Downloads are saved to app storage until you choose a folder.</string>
+    <string name="download_folder_access_lost">Folder access was lost. Choose the folder again to keep downloads there.</string>
     <string name="download_migration_failed">Some downloads could not be moved and remain in their previous location. Check storage access and free space, then retry.</string>
     <string name="download_error_storage_full">Not enough storage. Free some space and retry.</string>
     <string name="download_error_storage_access">Cannot access the download folder. Select it again in Storage settings and retry.</string>

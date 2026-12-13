@@ -608,6 +608,7 @@ class SongDownloadManager(
                 .setContentText(context.getString(R.string.download_folder_fallback))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.download_folder_fallback)))
                 .setContentIntent(openAppPendingIntent())
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .build(),
         )
