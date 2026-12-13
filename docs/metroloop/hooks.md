@@ -231,6 +231,16 @@ Your Mix is MetroLoop's own (`shared/.../ui/metroloop/home/a/HomeAMix.kt`). Sear
 |---|---|---|
 | `androidApp/.../ui/MetrolistApp.kt` | One import (`HomeAMixLeaderColor`) and the `cover =` argument of `rememberHomeLook`: while style A is on it is `HomeAMixLeaderColor.color ?: homeCoverColor`, otherwise `homeCoverColor` as before | Style A's page tint follows the cover that leads Your Mix, not the playing song. Style B's look is unchanged. |
 
+### T61: style A's Three for today, New this week, You used to play these
+
+The parts are MetroLoop's own (`shared/.../ui/metroloop/home/a/`). Search the files for `// MetroLoop: T61`.
+
+| File | Change | Why |
+|---|---|---|
+| `shared/.../home/a/HomeAMetrics.kt` (`// MetroLoop: T61`) | `homeAPartHasData`, `homeASections`, `stableHomeASections` and `drawnHomeASections` take a `todayPending` flag (default false) | Keeps the Three for today section in the page while a dismissed card waits for its replacement, even when the state has momentarily lost its last pick. |
+| `shared/.../home/a/HomeAPage.kt` (`// MetroLoop: T61`) | Reads `HomeATodayPending.state` and passes the flag to the layout calls | The page decides section visibility, so the pending card inside the slot cannot keep its own section. |
+| `shared/.../home/a/HomeATodaySlots.kt` | `HomeATodayPending` holds the pending card for the page and the slot | MetroLoop's own file. |
+
 ### T56: podcast picks (upstream hooks)
 
 The picks and service are in `shared/.../ui/metroloop/home/podcasts/`; only the saved text and one parser parameter are touched outside it. Search the files for `// MetroLoop: T56`.

@@ -65,9 +65,11 @@ fun HomeAPage(
         val density = LocalDensity.current
         val pxPerUnit = density.density * metrics.scale
         val layoutHolder = remember { arrayOfNulls<List<HomeASection>>(1) }
-        val layout = stableHomeASections(layoutHolder[0], state, state.loading)
+        // MetroLoop: T61 a dismissed Three for today card keeps its section while the replacement is on its way.
+        val todayPending = HomeATodayPending.state.value != null
+        val layout = stableHomeASections(layoutHolder[0], state, state.loading, todayPending)
         layoutHolder[0] = layout
-        val drawn = drawnHomeASections(layout, state)
+        val drawn = drawnHomeASections(layout, state, todayPending)
         val hasMix = drawn.any { it.part == HomeAPart.MIX }
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

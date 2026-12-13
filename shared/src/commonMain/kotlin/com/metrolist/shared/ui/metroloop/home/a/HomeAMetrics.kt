@@ -72,14 +72,18 @@ data class HomeASection(
     val end: Float get() = top + height
 }
 
-/** True when [state] has something for [part] to draw. */
+/**
+ * True when [state] has something for [part] to draw. // MetroLoop: T61 [todayPending] keeps Three for today in the
+ * layout while a dismissed card waits for its replacement, even when the state has momentarily lost its last pick.
+ */
 fun homeAPartHasData(
     part: HomeAPart,
     state: HomePicksState,
+    todayPending: Boolean = false,
 ): Boolean =
     when (part) {
         HomeAPart.MIX -> state.leaders.isNotEmpty() || (state.mix != null && state.mixSettled)
-        HomeAPart.TODAY -> state.today.isNotEmpty()
+        HomeAPart.TODAY -> state.today.isNotEmpty() || todayPending
         HomeAPart.NEW -> state.releases.isNotEmpty()
         HomeAPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
         HomeAPart.USED -> state.used.isNotEmpty()
@@ -131,10 +135,13 @@ private fun musicLayout(
  * and the parts below close up. The top row is not a section: it sits inside Your Mix's first 92 (or is reserved in front
  * of the first part when there is no Your Mix). Where "Podcasts sits" puts the switch makes no difference here.
  */
-fun homeASections(state: HomePicksState): List<HomeASection> =
+fun homeASections(
+    state: HomePicksState,
+    todayPending: Boolean = false,
+): List<HomeASection> =
     musicLayout(
         mix = homeAPartHasData(HomeAPart.MIX, state),
-        today = homeAPartHasData(HomeAPart.TODAY, state),
+        today = homeAPartHasData(HomeAPart.TODAY, state, todayPending),
         new = homeAPartHasData(HomeAPart.NEW, state),
         web = homeAPartHasData(HomeAPart.WEB, state),
         usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
@@ -151,13 +158,14 @@ fun stableHomeASections(
     previous: List<HomeASection>?,
     state: HomePicksState,
     loading: Boolean,
+    todayPending: Boolean = false,
 ): List<HomeASection> {
-    val next = homeASections(state)
+    val next = homeASections(state, todayPending)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeAPart.MIX }) {
         return musicLayout(
             mix = true,
-            today = homeAPartHasData(HomeAPart.TODAY, state),
+            today = homeAPartHasData(HomeAPart.TODAY, state, todayPending),
             new = homeAPartHasData(HomeAPart.NEW, state),
             web = homeAPartHasData(HomeAPart.WEB, state),
             usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
@@ -170,7 +178,8 @@ fun stableHomeASections(
 fun drawnHomeASections(
     layout: List<HomeASection>,
     state: HomePicksState,
-): List<HomeASection> = layout.filter { homeAPartHasData(it.part, state) }
+    todayPending: Boolean = false,
+): List<HomeASection> = layout.filter { homeAPartHasData(it.part, state, todayPending) }
 
 /** Where the music side's scroll content ends, in design units: the last part and its small margin. */
 fun homeAContentEnd(layout: List<HomeASection>): Float = (layout.lastOrNull()?.end ?: HOME_A_TOP_ROW_HEIGHT) + HOME_A_END_MARGIN

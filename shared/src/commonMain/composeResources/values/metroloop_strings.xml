@@ -205,6 +205,23 @@
     <string name="metroloop_homea_also_unfinished">Also unfinished</string>
     <!-- T62: style A's web, without sound until part 6 (debug builds only). -->
     <string name="metroloop_homea_web_help">Tap a cover to go there.</string>
+    <!-- T61: style A's Three for today, New this week and You used to play these (debug builds only). -->
+    <string name="metroloop_homea_today_counter">%1$d of %2$d</string>
+    <string name="metroloop_homea_open">Open</string>
+    <string name="metroloop_homea_today_date">%1$s %2$d %3$s</string>
+    <string name="metroloop_homea_month_january">January</string>
+    <string name="metroloop_homea_month_february">February</string>
+    <string name="metroloop_homea_month_march">March</string>
+    <string name="metroloop_homea_month_april">April</string>
+    <string name="metroloop_homea_month_may">May</string>
+    <string name="metroloop_homea_month_june">June</string>
+    <string name="metroloop_homea_month_july">July</string>
+    <string name="metroloop_homea_month_august">August</string>
+    <string name="metroloop_homea_month_september">September</string>
+    <string name="metroloop_homea_month_october">October</string>
+    <string name="metroloop_homea_month_november">November</string>
+    <string name="metroloop_homea_month_december">December</string>
+    <string name="metroloop_homea_row_desc">%1$s, %2$s</string>
     <string name="metroloop_home_top_buttons">Top buttons</string>
     <string name="metroloop_home_top_buttons_with_names">With names</string>
     <string name="metroloop_home_top_buttons_icons_only">Icons only</string>
