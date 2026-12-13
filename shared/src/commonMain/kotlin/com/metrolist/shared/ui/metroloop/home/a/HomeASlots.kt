@@ -67,7 +67,7 @@ class HomeAPodcastContext(
     val look: HomeLook,
     val actions: HomeAPodcastActions,
     /** T76: how Your shows is drawn. */
-    val showsLook: HomeShowsLookA = HomeShowsLookA.ROW,
+    val showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
 )
 
 /**

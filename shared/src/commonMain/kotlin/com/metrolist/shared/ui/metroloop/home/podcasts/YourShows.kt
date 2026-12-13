@@ -94,28 +94,35 @@ fun nextShowsOrder(order: HomeShowsOrderB): HomeShowsOrderB =
         HomeShowsOrderB.TIME_LEFT -> HomeShowsOrderB.NEW_FIRST
     }
 
+/** How many rows [count] chips need in a grid of [columns]: always whole rows, whatever the names say. */
+fun chipGridRows(
+    count: Int,
+    columns: Int = SHOWS_CHIP_COLUMNS,
+): Int = if (count <= 0) 0 else (count + columns - 1) / columns
+
+/** Caught-up chips sit in a fixed grid of this many columns; a long or CJK name is cut with an ellipsis, never wrapped. */
+const val SHOWS_CHIP_COLUMNS = 2
+
+/** The smallest a tap target may be, in dp. */
+const val SHOWS_MIN_TAP_DP = 48f
+
 /**
- * How many rows [widths] need when they flow left to right in a line [available] wide with [gap] between neighbours and
- * between rows. A chip wider than the line takes a row of its own. Zero chips need zero rows.
+ * What the Your shows layout needs to turn design units into the real thing: [scale] is dp per design unit (screen
+ * width / 392) and [fontScale] the phone's text size. Text is sp and grows with [fontScale], geometry grows with
+ * [scale], and a tap target is never under 48 dp, so rows and chips are measured here and the page draws them at
+ * exactly these heights.
  */
-fun chipRowCount(
-    widths: List<Float>,
-    available: Float,
-    gap: Float,
-): Int {
-    if (widths.isEmpty()) return 0
-    var rows = 1
-    var used = 0f
-    for (raw in widths) {
-        val width = minOf(raw, available)
-        if (used == 0f) {
-            used = width
-        } else if (used + gap + width <= available) {
-            used += gap + width
-        } else {
-            rows++
-            used = width
-        }
-    }
-    return rows
+data class ShowsMetrics(
+    val scale: Float = 1f,
+    val fontScale: Float = 1f,
+) {
+    /** [dp] as design units. */
+    fun units(dp: Float): Float = dp / scale
+
+    /** [designUnits] but never under 48 dp. */
+    fun tap(designUnits: Float): Float = maxOf(designUnits, units(SHOWS_MIN_TAP_DP))
+
+    /** The height in design units of [sp] of text at its line height, once the phone's text size is applied. */
+    fun text(sp: Float): Float = units(sp * fontScale)
 }
+

@@ -69,17 +69,21 @@ class PodcastLayoutTest {
         // one caught-up scene (T76): 6 above its panel, the panel (two rows of chips), 32 below.
         assertEquals(1526f, sections[3].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1572f, sections[3].top + PODCAST_LIST_ROWS_TOP, 0.5f)
-        val caughtScene = SHOWS_CAUGHT_PANEL_TOP + showsCaughtPanelHeight(List(4) { "Invented Show" }) + SHOWS_CAUGHT_SCENE_BOTTOM
-        assertEquals(1572f + caughtScene, sections[3].top + sections[3].height, 0.5f)
+        // Panel: 12 + 17.5 + 4 + two chip rows of 48 with 8 between + 14 = 151.5; scene: 6 + 151.5 + 32 = 189.5.
+        assertEquals(1572f + 189.5f, sections[3].top + sections[3].height, 0.01f)
     }
 
     @Test
     fun moreRowsMakeTheListsTaller() {
         val sections = podcastSections(full(newRows = 5, shows = 5), HomeTopButtons.WITH_NAMES)
         assertEquals(76f * 5, sections[2].height - PODCAST_LIST_ROWS_TOP)
-        // Five caught-up shows are still ONE caught-up scene, a little taller for the extra chips.
-        val five = SHOWS_CAUGHT_PANEL_TOP + showsCaughtPanelHeight(List(5) { "Invented Show" }) + SHOWS_CAUGHT_SCENE_BOTTOM
-        assertEquals(five, sections[3].height - PODCAST_LIST_ROWS_TOP, 0.01f)
+        // Three waiting shows (new episodes) and five caught up: one rows scene of 3 * 64 + 16 = 208, then ONE caught-up
+        // scene: panel 12 + 17.5 + 4 + three chip rows of 48 with 8 between + 14 = 207.5, plus 6 above and 32 below = 245.5.
+        val waiting = List(3) { episode("n$it").copy(showId = "s$it") }
+        val state = full().copy(newEpisodes = listOf(DayGroup(day, waiting)), shows = List(8) { show.copy(id = "s$it") to null })
+        val shows = podcastSections(state, HomeTopButtons.WITH_NAMES).last()
+        assertEquals(PodcastPart.SHOWS, shows.part)
+        assertEquals(80f + 208f + 245.5f, shows.height, 0.01f)
     }
 
     @Test

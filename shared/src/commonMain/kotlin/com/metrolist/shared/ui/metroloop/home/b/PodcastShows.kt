@@ -13,13 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +43,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -62,7 +61,9 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.SHOWS_CHIP_COLUMNS
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.nextShowsOrder
 import com.metrolist.shared.ui.metroloop.home.podcasts.showFactText
 import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
@@ -74,12 +75,10 @@ private const val ROW_PAD_START = 8f
 private const val ROW_PAD_END = 14f
 private const val ROW_GAP = 12f
 private const val SORT_SIZE = 48f
-private const val SORT_TOP = 27f
 private val CoverShape = RoundedCornerShape(2.dp)
 private val SoftInk = Color(0xCC141517)
 
 /** The order button's label colour and background follow the look's ink. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PodcastShows(
     state: PodcastHomeState,
@@ -95,7 +94,8 @@ fun PodcastShows(
     val statuses = remember(state) { showStatuses(state) }
     if (statuses.isEmpty()) return
     val split = remember(statuses, order) { splitShows(statuses, order) }
-    val scenes = remember(statuses, sectionHeight) { showsScenesThatFit(podcastShowsScenes(statuses), sectionHeight) }
+    val shows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
+    val scenes = remember(statuses, sectionHeight, shows) { showsScenesThatFit(podcastShowsScenes(statuses, shows), sectionHeight) }
     val animationsOn = LocalHomeBAnimations.current
     Box(Modifier.fillMaxSize()) {
         PodcastHeading(stringResource(Res.string.metroloop_podcast_shows_heading), look, metrics, PODCAST_LIST_HEADING_TOP)
@@ -112,7 +112,7 @@ fun PodcastShows(
                         scroll = scroll,
                         animationsOn = animationsOn,
                         metrics = metrics,
-                        tiltShare = if (scene is ShowsScene.Caught) SHOWS_FLAT_TILT_SHARE else 1f,
+                        flat = scene is ShowsScene.Caught,
                     ),
             ) {
                 when (scene) {
@@ -122,9 +122,9 @@ fun PodcastShows(
                             val place =
                                 Place(
                                     SHOWS_PANEL_LEFT,
-                                    SHOWS_FIRST_ROW_TOP + i * SHOWS_ROW_STEP,
+                                    SHOWS_FIRST_ROW_TOP + i * scene.step,
                                     SHOWS_PANEL_WIDTH,
-                                    SHOWS_ROW_HEIGHT,
+                                    scene.rowHeight,
                                     showsRowDepth(i),
                                 )
                             ShowRow(status, place, scene.height / 2f, look, metrics) { actions.openShow(status.show.id) }
@@ -132,7 +132,7 @@ fun PodcastShows(
                     }
 
                     is ShowsScene.Caught -> {
-                        CaughtPanel(split.caughtUp, look, metrics) { actions.openShow(it) }
+                        CaughtPanel(split.caughtUp, scene, look, metrics) { actions.openShow(it) }
                     }
                 }
             }
@@ -154,7 +154,7 @@ private fun SortButton(
     val size = maxOf(48.dp, metrics.dp(SORT_SIZE))
     Box(
         Modifier
-            .offset(x = metrics.dp(392f - 20f - SORT_SIZE), y = metrics.dp(SORT_TOP))
+            .offset(x = metrics.dp(392f - 20f - SORT_SIZE), y = metrics.dp(PODCAST_LIST_ROWS_TOP) - size)
             .size(size)
             .clip(CoverShape)
             .background(look.ink.copy(alpha = 0.08f))
@@ -172,9 +172,10 @@ private fun SortButton(
                 color = look.ink,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
+                lineHeight = 14.sp,
                 maxLines = 1,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 1.dp),
             )
         }
     }
@@ -241,8 +242,8 @@ private fun ShowRow(
                 color = PodcastInk,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                lineHeight = (15f * 1.15f).sp,
+                fontSize = SHOWS_NAME_SP.sp,
+                lineHeight = (SHOWS_NAME_SP * SHOWS_NAME_LINE).sp,
                 letterSpacing = (-0.02).em,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -252,7 +253,8 @@ private fun ShowRow(
                 color = SoftInk,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Medium,
-                fontSize = 12.5.sp,
+                fontSize = SHOWS_FACT_SP.sp,
+                lineHeight = (SHOWS_FACT_SP * SHOWS_FACT_LINE).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
@@ -261,11 +263,11 @@ private fun ShowRow(
     }
 }
 
-/** The one caught-up panel: flat (depth zero), as tall as its chips need, never split. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The one caught-up panel: flat (depth zero), exactly as tall as the layout says, never split. */
 @Composable
 private fun CaughtPanel(
     caught: List<ShowStatus>,
+    scene: ShowsScene.Caught,
     look: HomeLook,
     metrics: HomeBMetrics,
     onOpen: (String) -> Unit,
@@ -274,28 +276,36 @@ private fun CaughtPanel(
         Modifier
             .offset(x = metrics.dp(SHOWS_PANEL_LEFT), y = metrics.dp(SHOWS_CAUGHT_PANEL_TOP))
             .width(metrics.dp(SHOWS_PANEL_WIDTH))
+            .height(metrics.dp(scene.panelHeight))
             .homeBPanel(look)
             .padding(
                 start = metrics.dp(SHOWS_CAUGHT_PAD_X),
                 end = metrics.dp(SHOWS_CAUGHT_PAD_X),
                 top = metrics.dp(SHOWS_CAUGHT_PAD_TOP),
-                bottom = metrics.dp(SHOWS_CAUGHT_PAD_BOTTOM),
             ),
+        verticalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP)),
     ) {
         Text(
             text = stringResource(Res.string.metroloop_shows_caught_up),
             color = SoftInk,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = 12.5.sp,
+            fontSize = SHOWS_TITLE_SP.sp,
+            lineHeight = (SHOWS_TITLE_SP * 1.4f).sp,
             maxLines = 1,
-            modifier = Modifier.padding(start = 2.dp, bottom = metrics.dp(SHOWS_CAUGHT_TITLE_GAP)).semantics { heading() },
+            modifier = Modifier.padding(start = 2.dp).semantics { heading() },
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP)),
-            verticalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP)),
-        ) {
-            caught.forEach { status -> CaughtChip(status, metrics) { onOpen(status.show.id) } }
+        caught.chunked(SHOWS_CHIP_COLUMNS).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP))) {
+                for (slot in 0 until SHOWS_CHIP_COLUMNS) {
+                    val status = pair.getOrNull(slot)
+                    if (status == null) {
+                        Box(Modifier.weight(1f))
+                    } else {
+                        CaughtChip(status, metrics, metrics.dp(scene.chipHeight), Modifier.weight(1f)) { onOpen(status.show.id) }
+                    }
+                }
+            }
         }
     }
 }
@@ -304,11 +314,13 @@ private fun CaughtPanel(
 private fun CaughtChip(
     status: ShowStatus,
     metrics: HomeBMetrics,
+    height: Dp,
+    modifier: Modifier,
     onOpen: () -> Unit,
 ) {
     Row(
-        Modifier
-            .heightIn(min = maxOf(48.dp, metrics.dp(SHOWS_CHIP_HEIGHT)))
+        modifier
+            .height(height)
             .clip(CoverShape)
             .background(PodcastInk.copy(alpha = 0.07f))
             .clickable(role = Role.Button, onClick = onOpen)
@@ -327,10 +339,11 @@ private fun CaughtChip(
             color = PodcastInk,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
+            fontSize = SHOWS_CHIP_SP.sp,
+            lineHeight = (SHOWS_CHIP_SP * 1.4f).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
     }
 }

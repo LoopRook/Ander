@@ -191,12 +191,20 @@ class YourShowsTest {
     }
 
     @Test
-    fun chipsFlowLeftToRightAndWrapWhenALineIsFull() {
-        assertEquals(0, chipRowCount(emptyList(), 300f, 8f))
-        assertEquals(1, chipRowCount(listOf(100f, 100f, 80f), 300f, 8f))
-        // 100 + 8 + 100 + 8 + 100 = 316 does not fit in 300.
-        assertEquals(2, chipRowCount(listOf(100f, 100f, 100f), 300f, 8f))
-        // A chip wider than the line takes a row of its own and does not stretch it.
-        assertEquals(3, chipRowCount(listOf(50f, 900f, 50f), 300f, 8f))
+    fun caughtUpChipsAreAFixedTwoColumnGridSoNamesNeverChangeTheRowCount() {
+        assertEquals(0, chipGridRows(0))
+        assertEquals(1, chipGridRows(1))
+        assertEquals(1, chipGridRows(2))
+        assertEquals(2, chipGridRows(3))
+        assertEquals(20, chipGridRows(40))
+    }
+
+    @Test
+    fun metricsTurnDpIntoDesignUnitsAndKeepTapTargetsAt48Dp() {
+        val narrow = ShowsMetrics(scale = 320f / 392f, fontScale = 1.3f)
+        assertEquals(48f / (320f / 392f), narrow.tap(10f), 0.01f)
+        assertEquals(100f, narrow.tap(100f), 0.01f)
+        assertEquals(14f * 1.3f / (320f / 392f), narrow.text(14f), 0.01f)
+        assertEquals(10f, ShowsMetrics().units(10f), 0.001f)
     }
 }

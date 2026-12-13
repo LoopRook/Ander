@@ -11,6 +11,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeAPodcasts
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
@@ -201,7 +202,7 @@ class PodcastALayoutTest {
     @Test
     fun podcastSectionsLeaveRoomForEachPart() {
         for (placement in HomeAPodcasts.entries) {
-            val sections = homeAPodcastSections(state(), placement).associateBy { it.part }
+            val sections = homeAPodcastSections(state(), placement, HomeShowsLookA.ROW).associateBy { it.part }
             assertTrue(sections.getValue(HomeAPodcastPart.TITLE).height >= 62.7f)
             assertTrue(sections.getValue(HomeAPodcastPart.CARRY_ON).height >= PODCAST_A_CARRY_HEIGHT)
             assertTrue(

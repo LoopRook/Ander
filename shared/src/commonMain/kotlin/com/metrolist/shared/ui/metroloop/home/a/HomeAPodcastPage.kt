@@ -47,6 +47,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import org.jetbrains.compose.resources.stringResource
 
 private const val TITLE_SP = 66f
@@ -69,15 +70,16 @@ fun HomeAPodcastPage(
     bottomInset: Dp,
     animationsOn: Boolean,
     accountButton: @Composable (Modifier) -> Unit,
-    showsLook: HomeShowsLookA = HomeShowsLookA.ROW,
+    showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeAMetrics(maxWidth.value) }
         val density = LocalDensity.current
         val pxPerUnit = density.density * metrics.scale
+        val showsMetrics = ShowsMetrics(metrics.scale, density.fontScale)
         val layoutHolder = remember(placement) { arrayOfNulls<List<HomeAPodcastSection>>(1) }
-        val layout = stableHomeAPodcastSections(layoutHolder[0], state, placement, state.loading, showsLook)
+        val layout = stableHomeAPodcastSections(layoutHolder[0], state, placement, state.loading, showsLook, showsMetrics)
         layoutHolder[0] = layout
         val drawn = drawnHomeAPodcastSections(layout, state)
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

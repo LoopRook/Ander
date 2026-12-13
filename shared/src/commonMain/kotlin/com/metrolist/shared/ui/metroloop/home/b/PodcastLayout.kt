@@ -10,6 +10,7 @@ package com.metrolist.shared.ui.metroloop.home.b
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import kotlinx.datetime.DayOfWeek
@@ -59,7 +60,10 @@ const val PODCAST_ICONS_ONLY_SHIFT = 46f
 private fun newHeight(rows: Int): Float = PODCAST_LIST_ROWS_TOP + rows * PODCAST_NEW_ROW_HEIGHT
 
 /** Your shows' height (T76: the slim list and its one caught-up panel); null when there are no shows. */
-private fun showsHeightOf(state: PodcastHomeState): Float? = podcastShowsHeight(showStatuses(state))
+private fun showsHeightOf(
+    state: PodcastHomeState,
+    m: ShowsMetrics,
+): Float? = podcastShowsHeight(showStatuses(state), m)
 
 private fun newRowCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
 
@@ -128,12 +132,13 @@ private fun layoutOf(
 fun podcastSections(
     state: PodcastHomeState,
     top: HomeTopButtons,
+    showsMetrics: ShowsMetrics = ShowsMetrics(),
 ): List<PodcastSection> =
     layoutOf(
         carryOn = podcastPartHasData(PodcastPart.CARRY_ON, state),
         time = podcastPartHasData(PodcastPart.TIME, state),
         newRows = newRowCount(state),
-        showsHeight = showsHeightOf(state),
+        showsHeight = showsHeightOf(state, showsMetrics),
         top = top,
     )
 
@@ -146,15 +151,16 @@ fun stablePodcastSections(
     state: PodcastHomeState,
     top: HomeTopButtons,
     loading: Boolean,
+    showsMetrics: ShowsMetrics = ShowsMetrics(),
 ): List<PodcastSection> {
-    val next = podcastSections(state, top)
+    val next = podcastSections(state, top, showsMetrics)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == PodcastPart.CARRY_ON }) {
         return layoutOf(
             carryOn = true,
             time = podcastPartHasData(PodcastPart.TIME, state),
             newRows = newRowCount(state),
-            showsHeight = showsHeightOf(state),
+            showsHeight = showsHeightOf(state, showsMetrics),
             top = top,
         )
     }

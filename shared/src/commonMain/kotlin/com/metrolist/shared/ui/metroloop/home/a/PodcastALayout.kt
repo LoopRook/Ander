@@ -18,7 +18,8 @@ import com.metrolist.shared.ui.metroloop.home.moveUntilReadable
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
-import com.metrolist.shared.ui.metroloop.home.podcasts.chipRowCount
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
+import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridRows
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
 import kotlinx.datetime.LocalDate
 
@@ -116,10 +117,9 @@ const val PODCAST_A_LIST_COVER_RADIUS = 20f
 const val PODCAST_A_LIST_PAD_X = 20f
 const val PODCAST_A_LIST_GAP = 14f
 
-// The caught-up chips under the rows: 16 below the last row, a 14 sp label (19.6 high, 8 above the chips), then pills
-// 52 high with 8 between them, inset 12 from each edge.
+// The caught-up chips under the rows: 16 below the last row, a 14 sp label (19.6 high at normal text, 8 above the chips),
+// then a fixed grid of two columns of pills 52 high with 8 between them, inset 12 from each edge.
 const val PODCAST_A_CAUGHT_TOP = 16f
-const val PODCAST_A_CAUGHT_LABEL_HEIGHT = 19.6f
 const val PODCAST_A_CAUGHT_LABEL_GAP = 8f
 const val PODCAST_A_CAUGHT_LABEL_SIDE = 20f
 const val PODCAST_A_CHIP_HEIGHT = 52f
@@ -129,32 +129,44 @@ const val PODCAST_A_CHIP_COVER = 36f
 const val PODCAST_A_CHIP_PAD_START = 8f
 const val PODCAST_A_CHIP_PAD_END = 20f
 const val PODCAST_A_CHIP_COVER_GAP = 10f
+const val PODCAST_A_LIST_NAME_SP = 22f
+const val PODCAST_A_LIST_NAME_LINE = 1.08f
+const val PODCAST_A_LIST_FACT_SP = 15f
+const val PODCAST_A_LIST_FACT_LINE = 1.4f
+const val PODCAST_A_LIST_PAD_Y = 10f
+const val PODCAST_A_LIST_TEXT_GAP = 3f
+const val PODCAST_A_CAUGHT_SP = 14f
+const val PODCAST_A_CHIP_SP = 15f
 
-/** What a chip's name is allowed to take per letter when the rows are counted: a little over what 15 sp bold needs. */
-const val PODCAST_A_CHIP_LETTER = 8.1f
-const val PODCAST_A_SHOWS_WIDTH = 392f
-
-/** A caught-up chip's width for [name], as the row count assumes it; the real chip is never wider. */
-fun podcastAChipWidth(name: String): Float {
-    val fixed = PODCAST_A_CHIP_PAD_START + PODCAST_A_CHIP_COVER + PODCAST_A_CHIP_COVER_GAP + PODCAST_A_CHIP_PAD_END
-    return fixed + name.length * PODCAST_A_CHIP_LETTER
+/** A list row's height: 80, or what its two lines of text and 10 of padding need at this text size, and never under 48 dp. */
+fun podcastAListRowHeight(m: ShowsMetrics): Float {
+    val text = m.text(PODCAST_A_LIST_NAME_SP * PODCAST_A_LIST_NAME_LINE + PODCAST_A_LIST_FACT_SP * PODCAST_A_LIST_FACT_LINE)
+    return m.tap(maxOf(PODCAST_A_LIST_ROW, text + PODCAST_A_LIST_TEXT_GAP + 2 * PODCAST_A_LIST_PAD_Y))
 }
 
-/** How tall the caught-up block is for [names]: its label and its chip rows, with the gap above; 0 for none. */
-fun podcastACaughtHeight(names: List<String>): Float {
-    if (names.isEmpty()) return 0f
-    val rows =
-        chipRowCount(
-            names.map { podcastAChipWidth(it) },
-            PODCAST_A_SHOWS_WIDTH - 2 * PODCAST_A_CHIP_SIDE,
-            PODCAST_A_CHIP_GAP,
-        )
-    return PODCAST_A_CAUGHT_TOP + PODCAST_A_CAUGHT_LABEL_HEIGHT + PODCAST_A_CAUGHT_LABEL_GAP +
-        rows * PODCAST_A_CHIP_HEIGHT + (rows - 1) * PODCAST_A_CHIP_GAP
+/** A caught-up chip's height: 52, or one line of its text plus 12, and never under 48 dp. */
+fun podcastAChipHeight(m: ShowsMetrics): Float = m.tap(maxOf(PODCAST_A_CHIP_HEIGHT, m.text(PODCAST_A_CHIP_SP * 1.4f) + 12f))
+
+/** The "Caught up" label's height at this text size. */
+fun podcastACaughtLabelHeight(m: ShowsMetrics): Float = m.text(PODCAST_A_CAUGHT_SP * 1.4f)
+
+/** How tall the caught-up block is for [count] shows: the gap above, its label and its chip rows; 0 for none. */
+fun podcastACaughtHeight(
+    count: Int,
+    m: ShowsMetrics = ShowsMetrics(),
+): Float {
+    if (count <= 0) return 0f
+    val rows = chipGridRows(count)
+    val chip = podcastAChipHeight(m)
+    return PODCAST_A_CAUGHT_TOP + podcastACaughtLabelHeight(m) + PODCAST_A_CAUGHT_LABEL_GAP +
+        rows * chip + (rows - 1) * PODCAST_A_CHIP_GAP
 }
 
 /** The list's rows' height: [rows] rows with the gap between them. */
-fun podcastAListHeight(rows: Int): Float = if (rows <= 0) 0f else rows * PODCAST_A_LIST_ROW + (rows - 1) * PODCAST_A_LIST_ROW_GAP
+fun podcastAListHeight(
+    rows: Int,
+    m: ShowsMetrics = ShowsMetrics(),
+): Float = if (rows <= 0) 0f else rows * podcastAListRowHeight(m) + (rows - 1) * PODCAST_A_LIST_ROW_GAP
 
 /**
  * The whole Your shows slot: the heading and its gap, then either the sideways row (round 15) or the list's rows and the
@@ -163,13 +175,14 @@ fun podcastAListHeight(rows: Int): Float = if (rows <= 0) 0f else rows * PODCAST
 fun podcastAShowsHeight(
     statuses: List<ShowStatus>,
     look: HomeShowsLookA,
+    m: ShowsMetrics = ShowsMetrics(),
 ): Float {
     val head = PODCAST_A_ROW_TOP
     if (look == HomeShowsLookA.ROW) return head + PODCAST_A_SHOWS_ROW_HEIGHT
     val waiting = statuses.count { it.waiting }
-    val caught = podcastACaughtHeight(statuses.filterNot { it.waiting }.map { it.show.title })
+    val caught = podcastACaughtHeight(statuses.count { !it.waiting }, m)
     val caughtGap = if (waiting == 0) PODCAST_A_CAUGHT_TOP else 0f
-    return head + podcastAListHeight(waiting) + caught - caughtGap
+    return head + podcastAListHeight(waiting, m) + caught - caughtGap
 }
 
 /** The carry card's title width: the text block, less the 78 the play button needs. */

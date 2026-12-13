@@ -1,95 +1,132 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T76: the slim list's scenes and the one flat caught-up panel in style B. Names are invented.
+ * T76: the slim list's scenes and the one flat caught-up panel in style B, measured at real phone widths and text sizes.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
 
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PodcastShowsLayoutTest {
-    private fun names(count: Int) = List(count) { "Show $it" }
+    private val widths = listOf(320f, 360f, 392f)
+    private val fonts = listOf(1.0f, 1.3f)
 
     private fun statuses(
         waiting: Int,
         caught: Int,
-    ) = List(waiting) { ShowStatus(PodcastItem("w$it", "Waiting $it", null), 1, 20, false) } +
-        List(caught) { ShowStatus(PodcastItem("c$it", "Caught $it", null), 0, null, false) }
+        name: String = "Show",
+    ) = List(waiting) { ShowStatus(PodcastItem("w$it", name, null), 1, 20, false) } +
+        List(caught) { ShowStatus(PodcastItem("c$it", name, null), 0, null, false) }
+
+    private fun metrics(
+        width: Float,
+        font: Float,
+    ) = ShowsMetrics(width / 392f, font)
 
     @Test
     fun noShowsHaveNoPart() {
         assertNull(podcastShowsHeight(emptyList()))
-        assertTrue(podcastShowsScenes(0, emptyList()).isEmpty())
+        assertTrue(podcastShowsScenes(0, 0).isEmpty())
     }
 
     @Test
     fun rowsFillScenesOfAtMostEightAndTheLastSceneTakesTheRest() {
-        val scenes = podcastShowsScenes(19, emptyList())
+        val scenes = podcastShowsScenes(19, 0)
         assertEquals(listOf(8, 8, 3), scenes.map { (it as ShowsScene.Rows).count })
         assertEquals(listOf(0, 8, 16), scenes.map { (it as ShowsScene.Rows).first })
         assertEquals(8 * 64f + 16f, scenes[0].height)
         assertEquals(3 * 64f + 16f, scenes[2].height)
-        // The scenes stack from the first row's place with no gap between them.
-        assertEquals(PODCAST_LIST_ROWS_TOP, scenes[0].top)
-        assertEquals(scenes[0].top + scenes[0].height, scenes[1].top)
-        assertEquals(scenes[1].top + scenes[1].height, scenes[2].top)
+        assertEquals(80f, scenes[0].top)
+        assertEquals(80f + 528f, scenes[1].top)
+        assertEquals(80f + 528f + 528f, scenes[2].top)
     }
 
     @Test
     fun exactlyEightRowsAreOneSceneAndNineAreTwo() {
-        assertEquals(1, podcastShowsScenes(8, emptyList()).size)
-        assertEquals(2, podcastShowsScenes(9, emptyList()).size)
-        assertEquals(1, podcastShowsScenes(1, emptyList()).size)
+        assertEquals(1, podcastShowsScenes(8, 0).size)
+        assertEquals(2, podcastShowsScenes(9, 0).size)
+        assertEquals(1, podcastShowsScenes(1, 0).size)
     }
 
     @Test
     fun theCaughtUpPanelIsAlwaysOneScenePlacedLastWhateverTheCount() {
         for (waiting in listOf(0, 1, 7, 8, 9, 19)) {
             for (caught in listOf(1, 2, 6, 19, 40)) {
-                val scenes = podcastShowsScenes(waiting, names(caught))
+                val scenes = podcastShowsScenes(waiting, caught)
                 assertEquals(1, scenes.count { it is ShowsScene.Caught }, "waiting $waiting caught $caught")
                 assertTrue(scenes.last() is ShowsScene.Caught)
             }
         }
-        assertEquals(0, podcastShowsScenes(5, emptyList()).count { it is ShowsScene.Caught })
+        assertEquals(0, podcastShowsScenes(5, 0).count { it is ShowsScene.Caught })
     }
 
     @Test
-    fun nothingWaitingMeansOnlyTheCaughtUpPanel() {
-        val scenes = podcastShowsScenes(0, names(4))
-        assertEquals(1, scenes.size)
-        assertEquals(PODCAST_LIST_ROWS_TOP, scenes[0].top)
-    }
-
-    @Test
-    fun theCaughtUpPanelGrowsWithItsChipsAndFitsItsScene() {
-        val few = podcastShowsScenes(0, names(2)).single() as ShowsScene.Caught
-        val many = podcastShowsScenes(0, names(40)).single() as ShowsScene.Caught
-        assertTrue(many.panelHeight > few.panelHeight)
-        assertEquals(SHOWS_CAUGHT_PANEL_TOP + many.panelHeight + SHOWS_CAUGHT_SCENE_BOTTOM, many.height, 0.01f)
-        // One chip: padding, title and a single 48 row.
-        val one = podcastShowsScenes(0, names(1)).single() as ShowsScene.Caught
+    fun aCaughtUpSceneHasTheExactHeightOfItsTitleAndChipRows() {
+        // Normal width and text: 12 + 17.5 + 4 + rows * 48 + gaps of 8 + 14 in the panel, 6 above it and 32 below.
+        val one = podcastShowsScenes(0, 1).single() as ShowsScene.Caught
         assertEquals(12f + 17.5f + 4f + 48f + 14f, one.panelHeight, 0.01f)
+        val four = podcastShowsScenes(0, 4).single() as ShowsScene.Caught
+        assertEquals(12f + 17.5f + 4f + 2 * 48f + 8f + 14f, four.panelHeight, 0.01f)
+        assertEquals(6f + four.panelHeight + 32f, four.height, 0.01f)
+        assertEquals(80f, four.top)
+        val forty = podcastShowsScenes(0, 40).single() as ShowsScene.Caught
+        assertEquals(12f + 17.5f + 4f + 20 * 48f + 19 * 8f + 14f, forty.panelHeight, 0.01f)
     }
 
     @Test
-    fun theWholePartIsTheHeadingThePlusEveryScene() {
-        val list = statuses(waiting = 10, caught = 5)
-        val scenes = podcastShowsScenes(list)
-        val last = scenes.last()
-        assertEquals(last.top + last.height, podcastShowsHeight(list)!!, 0.01f)
-        assertEquals(2, scenes.count { it is ShowsScene.Rows })
-        assertEquals(1, scenes.count { it is ShowsScene.Caught })
+    fun rowsAndChipsAreNeverUnder48DpAtAnyWidthOrTextSize() {
+        for (w in widths) {
+            for (f in fonts) {
+                val m = metrics(w, f)
+                assertTrue(showsRowHeight(m) * m.scale >= 48f - 0.01f, "row $w $f")
+                assertTrue(showsChipHeight(m) * m.scale >= 48f - 0.01f, "chip $w $f")
+            }
+        }
+        // 56 units is 45.7 dp at 320, so the row grows to 48 dp there.
+        assertEquals(48f / (320f / 392f), showsRowHeight(metrics(320f, 1f)), 0.01f)
+        assertEquals(56f, showsRowHeight(metrics(392f, 1f)), 0.01f)
+    }
+
+    @Test
+    fun theLayoutHeightGrowsWithTheTextSoNothingFallsPastThePageEnd() {
+        for (w in widths) {
+            val normal = podcastShowsHeight(statuses(10, 6), metrics(w, 1.0f))!!
+            val large = podcastShowsHeight(statuses(10, 6), metrics(w, 1.3f))!!
+            assertTrue(large >= normal, "width $w")
+        }
+        // Names never change the height: a long and a CJK name take the same rows as a short one.
+        for (name in listOf("A", "A very long show name that cannot fit a chip at all", "非常に長い番組の名前がここに入ります")) {
+            for (w in widths) {
+                for (f in fonts) {
+                    val m = metrics(w, f)
+                    assertEquals(podcastShowsHeight(statuses(3, 6), m), podcastShowsHeight(statuses(3, 6, name), m))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun sixCaughtUpShowsAreThreeRowsAtEveryWidthAndTextSize() {
+        for (w in widths) {
+            for (f in fonts) {
+                val m = metrics(w, f)
+                val scene = podcastShowsScenes(0, 6, m).single() as ShowsScene.Caught
+                val expected =
+                    12f + showsCaughtTitleHeight(m) + 4f + 3 * showsChipHeight(m) + 2 * 8f + 14f
+                assertEquals(expected, scene.panelHeight, 0.01f, "$w $f")
+            }
+        }
     }
 
     @Test
     fun aHeldSlotNeverDrawsHalfAScene() {
-        val scenes = podcastShowsScenes(19, names(4))
+        val scenes = podcastShowsScenes(19, 4)
         val firstEnd = scenes[0].top + scenes[0].height
         assertEquals(listOf(scenes[0]), showsScenesThatFit(scenes, firstEnd + 10f))
         assertEquals(scenes, showsScenesThatFit(scenes, scenes.last().top + scenes.last().height))

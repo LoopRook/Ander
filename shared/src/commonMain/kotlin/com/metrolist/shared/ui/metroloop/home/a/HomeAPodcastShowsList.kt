@@ -12,12 +12,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,13 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
@@ -49,7 +48,9 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
+import com.metrolist.shared.ui.metroloop.home.podcasts.SHOWS_CHIP_COLUMNS
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.showFactText
 import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import com.metrolist.shared.ui.metroloop.home.podcasts.splitShows
@@ -66,7 +67,6 @@ internal fun podcastAWash(
         else -> mixSrgb(cover, Color(0xFFF3F3F5), 0.26f)
     }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PodcastAShowsList(
     area: HomeASlotArea,
@@ -75,12 +75,13 @@ internal fun PodcastAShowsList(
     val look = context.look
     val metrics = area.metrics
     val split = remember(context.state) { splitShows(showStatuses(context.state), HomeShowsOrderB.NEW_FIRST) }
+    val shows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
     Box(Modifier.fillMaxSize()) {
         PodcastAHeading(stringResource(Res.string.metroloop_podcast_shows_heading), look, metrics)
         Column(Modifier.offset(y = metrics.dp(PODCAST_A_ROW_TOP)).fillMaxWidth()) {
             split.waiting.forEachIndexed { index, status ->
                 if (index > 0) Box(Modifier.size(metrics.dp(PODCAST_A_LIST_ROW_GAP)))
-                ShowListRow(status, look, metrics) { context.actions.openShow(status.show.id) }
+                ShowListRow(status, look, metrics, metrics.dp(podcastAListRowHeight(shows))) { context.actions.openShow(status.show.id) }
             }
             if (split.caughtUp.isNotEmpty()) {
                 val top = if (split.waiting.isEmpty()) 0f else PODCAST_A_CAUGHT_TOP
@@ -89,7 +90,8 @@ internal fun PodcastAShowsList(
                     color = look.ink.copy(alpha = 0.72f),
                     fontFamily = homeFontFamily(),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = PODCAST_A_CAUGHT_SP.sp,
+                    lineHeight = (PODCAST_A_CAUGHT_SP * 1.4f).sp,
                     maxLines = 1,
                     modifier =
                         Modifier
@@ -99,13 +101,23 @@ internal fun PodcastAShowsList(
                                 bottom = metrics.dp(PODCAST_A_CAUGHT_LABEL_GAP),
                             ).semantics { heading() },
                 )
-                FlowRow(
-                    modifier = Modifier.padding(horizontal = metrics.dp(PODCAST_A_CHIP_SIDE)),
-                    horizontalArrangement = Arrangement.spacedBy(metrics.dp(PODCAST_A_CHIP_GAP)),
+                Column(
+                    Modifier.padding(horizontal = metrics.dp(PODCAST_A_CHIP_SIDE)),
                     verticalArrangement = Arrangement.spacedBy(metrics.dp(PODCAST_A_CHIP_GAP)),
                 ) {
-                    split.caughtUp.forEach { status ->
-                        CaughtUpChip(status, look, metrics) { context.actions.openShow(status.show.id) }
+                    split.caughtUp.chunked(SHOWS_CHIP_COLUMNS).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(metrics.dp(PODCAST_A_CHIP_GAP))) {
+                            for (slot in 0 until SHOWS_CHIP_COLUMNS) {
+                                val status = pair.getOrNull(slot)
+                                if (status == null) {
+                                    Box(Modifier.weight(1f))
+                                } else {
+                                    CaughtUpChip(status, look, metrics, metrics.dp(podcastAChipHeight(shows)), Modifier.weight(1f)) {
+                                        context.actions.openShow(status.show.id)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -118,6 +130,7 @@ private fun ShowListRow(
     status: ShowStatus,
     look: HomeLook,
     metrics: HomeAMetrics,
+    height: Dp,
     onOpen: () -> Unit,
 ) {
     val url = status.show.displayThumbnailUrl
@@ -126,10 +139,10 @@ private fun ShowListRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.dp(PODCAST_A_LIST_ROW))
+            .height(height)
             .background(wash)
             .clickable(role = Role.Button, onClick = onOpen)
-            .padding(horizontal = metrics.dp(PODCAST_A_LIST_PAD_X), vertical = metrics.dp(10f)),
+            .padding(horizontal = metrics.dp(PODCAST_A_LIST_PAD_X), vertical = metrics.dp(PODCAST_A_LIST_PAD_Y)),
         horizontalArrangement = Arrangement.spacedBy(metrics.dp(PODCAST_A_LIST_GAP)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -149,8 +162,8 @@ private fun ShowListRow(
                 color = look.ink,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
-                lineHeight = (22f * 1.08f).sp,
+                fontSize = PODCAST_A_LIST_NAME_SP.sp,
+                lineHeight = (PODCAST_A_LIST_NAME_SP * PODCAST_A_LIST_NAME_LINE).sp,
                 letterSpacing = (-0.03).em,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -160,10 +173,11 @@ private fun ShowListRow(
                 color = look.ink.copy(alpha = 0.84f),
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Normal,
-                fontSize = 15.sp,
+                fontSize = PODCAST_A_LIST_FACT_SP.sp,
+                lineHeight = (PODCAST_A_LIST_FACT_SP * PODCAST_A_LIST_FACT_LINE).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = metrics.dp(3f)),
+                modifier = Modifier.padding(top = metrics.dp(PODCAST_A_LIST_TEXT_GAP)),
             )
         }
     }
@@ -174,11 +188,13 @@ private fun CaughtUpChip(
     status: ShowStatus,
     look: HomeLook,
     metrics: HomeAMetrics,
+    height: Dp,
+    modifier: Modifier,
     onOpen: () -> Unit,
 ) {
     Row(
-        Modifier
-            .heightIn(min = maxOf(48.dp, metrics.dp(PODCAST_A_CHIP_HEIGHT)))
+        modifier
+            .height(height)
             .clip(RoundedCornerShape(metrics.dp(PODCAST_A_CHIP_HEIGHT / 2)))
             .background(look.ink.copy(alpha = if (look.isDark) 0.10f else 0.08f))
             .clickable(role = Role.Button, onClick = onOpen)
@@ -201,10 +217,11 @@ private fun CaughtUpChip(
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
+            fontSize = PODCAST_A_CHIP_SP.sp,
+            lineHeight = (PODCAST_A_CHIP_SP * 1.4f).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
     }
 }
