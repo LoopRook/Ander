@@ -152,18 +152,23 @@ button.rb{cursor:pointer}
 .lx button{border:0;background:none;cursor:pointer;text-align:left;color:#fff}
 .lx button:focus-visible{outline-offset:-3px}
 
-/* Fluid */
+/* Fluid: the app's list (text at 24, the lit line's text 140 from the top, 10 of room above and below each line) */
 .fl-list{position:absolute;left:0;right:0;top:0}
-.lx .fl-i{position:absolute;left:0;top:0;width:100%;padding:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*10) calc(var(--u)*24);transform-origin:calc(var(--u)*24) 50%;
-  transition:transform .4s cubic-bezier(.41,0,.12,.99),opacity .4s cubic-bezier(.41,0,.12,.99),filter .4s cubic-bezier(.41,0,.12,.99)}
-.fl-list.inst .fl-i{transition:none}
-.fl-i.d0{opacity:1}.fl-i.d1{opacity:.8;filter:blur(calc(var(--u)*1));transform-origin:calc(var(--u)*24) 50%}
-.fl-i.d2{opacity:.7;filter:blur(calc(var(--u)*1))}.fl-i.d3{opacity:.58;filter:blur(calc(var(--u)*1.7))}.fl-i.d4{opacity:.46;filter:blur(calc(var(--u)*2.4))}
-.fl-t{display:block;font-size:calc(var(--u)*32);line-height:calc(var(--u)*39);font-weight:800;letter-spacing:-.012em;color:#fff}
-.fl-t .w{display:inline-block;color:transparent;-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text;
-  background-image:linear-gradient(90deg,#fff calc(var(--p)*110% - 10%),#ffffff73 calc(var(--p)*110%));transition:transform .3s}
-.fl-t .w.now{transform:translateY(calc(var(--u)*-2))}
-.lx .fl-gap{display:flex;align-items:center;overflow:hidden;padding-top:0;padding-bottom:0}
+.lx .fl-i{position:absolute;left:calc(var(--u)*14);top:0;width:calc(var(--u)*382);padding:0 0 calc(var(--u)*4);display:block;font-family:Inter,system-ui,sans-serif;will-change:transform}
+.fl-l{display:block;padding:calc(var(--u)*10) 0 calc(var(--u)*10) calc(var(--u)*10);transform-origin:0 50%;
+  transition:opacity .4s cubic-bezier(.41,0,.12,.99),transform .4s cubic-bezier(.41,0,.12,.99),filter .4s cubic-bezier(.41,0,.12,.99)}
+.fl-t{display:block;position:relative;font-size:calc(var(--u)*32);line-height:calc(var(--u)*39);font-weight:800;font-feature-settings:"liga" 0;color:#fff;overflow-wrap:break-word}
+.fl-t .w,.fl-t .lt{--wl:99999px;display:inline-block;color:transparent;-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text;
+  background-image:linear-gradient(90deg,#fff calc(var(--wl) - var(--u)*12.8),#ffffff73 calc(var(--wl) + var(--u)*12.8))}
+.fl-t .w.bl{display:inline-block;white-space:nowrap;background-image:none;-webkit-text-fill-color:initial;color:inherit}
+.fl-t .w:not(.bl){transition:transform 1s cubic-bezier(.4,0,.2,1)}
+.fl-t .w.up:not(.bl){transform:translateY(calc(var(--u)*-1.6))}
+.fl-t .lt{transition:transform 1s cubic-bezier(.4,0,.2,1)}
+.fl-t .lt.up{transform:translateY(calc(var(--u)*-1.6))}
+.fl-bkw{display:block;position:relative}
+.fl-bk{display:block;font-size:calc(var(--u)*23);line-height:calc(var(--u)*29);font-weight:800;opacity:0;transform-origin:0 50%;color:#fff}
+.lx .fl-gap{height:0;overflow:hidden;padding:0}
+.fl-gap .fl-l{transition:none;height:100%;padding:0 0 0 calc(var(--u)*10);display:flex;align-items:center;opacity:0}
 .fl-gap .dots{display:flex;gap:calc(var(--u)*5)}
 .fl-gap .dots i{width:calc(var(--u)*13);height:calc(var(--u)*13);border-radius:50%;background:#fff;opacity:.25}
 
