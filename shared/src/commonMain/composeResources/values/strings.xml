@@ -166,6 +166,16 @@
         <item quantity="one">%1$d song in download queue</item>
         <item quantity="other">%1$d songs in download queue</item>
     </plurals>
+    <!-- Translators: Pluralized result of a folder scan. %1$d is the number of songs indexed as downloads. -->
+    <plurals name="folder_import_found_songs">
+        <item quantity="one">%1$d song found</item>
+        <item quantity="other">%1$d songs found</item>
+    </plurals>
+    <!-- Translators: Pluralized result of a folder scan. %1$d is the number of audio files that could not be matched. -->
+    <plurals name="folder_import_unmatched_files">
+        <item quantity="one">%1$d file didn't match</item>
+        <item quantity="other">%1$d files didn't match</item>
+    </plurals>
     <!-- Translators: Status label for a single song whose download is paused. -->
     <string name="download_paused">Paused</string>
     <!-- Translators: Imperative action label for pause all in the downloads. -->
@@ -5389,6 +5399,14 @@
     <string name="download_error_generic">The download failed. Please retry.</string>
     <string name="download_folder_fallback_title">Download folder unavailable</string>
     <string name="download_folder_fallback">Songs are being saved to app storage. Choose the folder again in Storage settings.</string>
+    <string name="folder_import_find">Find songs already in this folder</string>
+    <string name="folder_import_find_desc">Add audio already in this folder to your downloads</string>
+    <string name="folder_import_offer_message">This folder already contains audio files. Add the ones that match your library to your downloads?</string>
+    <string name="folder_import_start">Find songs</string>
+    <string name="folder_import_not_now">Not now</string>
+    <string name="folder_import_scanning">Scanning %1$d of %2$d files</string>
+    <string name="folder_import_saving">Saving %1$d of %2$d songs</string>
+    <string name="folder_import_finished">Folder scan finished</string>
     <string name="amazon_music_marketplace">Choose your Amazon Music marketplace</string>
     <string name="import_cancelled_partial">Import cancelled. Destination: %2$s. Tracks saved: at least %1$d. To continue, import again and choose this destination.</string>
     <string name="recognition_history_save_failed">This song could not be saved to recognition history.</string>

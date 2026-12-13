@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -53,11 +55,13 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.playback.FolderAudioImport
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.animated_artwork_cache
 import com.metrolist.shared.generated.resources.cache_size_warning_message
@@ -88,6 +92,16 @@ import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.folder_import_find
+import com.metrolist.shared.generated.resources.folder_import_find_desc
+import com.metrolist.shared.generated.resources.folder_import_finished
+import com.metrolist.shared.generated.resources.folder_import_found_songs
+import com.metrolist.shared.generated.resources.folder_import_not_now
+import com.metrolist.shared.generated.resources.folder_import_offer_message
+import com.metrolist.shared.generated.resources.folder_import_saving
+import com.metrolist.shared.generated.resources.folder_import_scanning
+import com.metrolist.shared.generated.resources.folder_import_start
+import com.metrolist.shared.generated.resources.folder_import_unmatched_files
 import com.metrolist.shared.generated.resources.image_cache
 import com.metrolist.shared.generated.resources.library_offline_songs
 import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
@@ -130,8 +144,10 @@ import com.metrolist.shared.ui.settings.settingsPageSubtitle
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
@@ -158,6 +174,8 @@ fun StorageSettingsScreen(
     val songDownloadManager: SongDownloadManager = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val animatedArtworkService: AnimatedArtworkService = koinInject()
+    val database: MusicDatabase = koinInject()
+    val folderAudioImport = remember(context, database, audioCacheManager) { FolderAudioImport(context, database, audioCacheManager) }
 
     val songCacheTypeString = stringResource(Res.string.song_cache).lowercase()
     val imageCacheTypeString = stringResource(Res.string.image_cache).lowercase()
@@ -177,6 +195,11 @@ fun StorageSettingsScreen(
     var migrationInProgress by remember { mutableStateOf(false) }
     var storageOperationFailed by remember { mutableStateOf(false) }
     var activeStorageOperations by remember { mutableIntStateOf(0) }
+    var folderImportRunning by remember { mutableStateOf(false) }
+    var folderImportProgress by remember { mutableStateOf<FolderAudioImport.Progress?>(null) }
+    var folderImportResult by remember { mutableStateOf<FolderAudioImport.Result?>(null) }
+    var showFolderImportOffer by remember { mutableStateOf(false) }
+    var folderImportJob by remember { mutableStateOf<Job?>(null) }
 
     fun launchStorageOperation(action: suspend () -> Unit) {
         activeStorageOperations++
@@ -210,7 +233,7 @@ fun StorageSettingsScreen(
     var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
     var cacheLimitRequestId by remember { mutableIntStateOf(0) }
 
-    val selectDownloadLocation: (String) -> Unit = { location ->
+    fun selectDownloadLocation(location: String, offerFolderImportAfterMigration: Boolean = false) {
         Settings.shared.downloadLocation = location
         downloadLocation = location
         migrationFailed = false
@@ -224,6 +247,14 @@ fun StorageSettingsScreen(
                 }
             migrationInProgress = false
             downloadSize = audioCacheManager.getDownloadSizeBytes()
+            if (offerFolderImportAfterMigration && !migrationFailed) {
+                val path = Settings.shared.customDownloadPath
+                if (path.isNotBlank() &&
+                    withContext(Dispatchers.IO) { folderAudioImport.countAudioFiles(path) } > 0
+                ) {
+                    showFolderImportOffer = true
+                }
+            }
         }
     }
     val legacyStoragePermissionLauncher =
@@ -242,7 +273,7 @@ fun StorageSettingsScreen(
                     return@rememberLauncherForActivityResult
                 }
                 Settings.shared.customDownloadPath = uri.toString()
-                selectDownloadLocation(AudioCacheManager.LOCATION_CUSTOM)
+                selectDownloadLocation(AudioCacheManager.LOCATION_CUSTOM, offerFolderImportAfterMigration = true)
             }
         }
 
@@ -342,6 +373,41 @@ fun StorageSettingsScreen(
         } finally {
             isCalculatingSizes = false
         }
+    }
+
+    fun startFolderImport() {
+        val path = Settings.shared.customDownloadPath
+        if (path.isBlank() || folderImportRunning) return
+        folderImportResult = null
+        folderImportProgress = FolderAudioImport.Progress(0, 0, 0, 0, saving = false)
+        folderImportRunning = true
+        folderImportJob =
+            coroutineScope.launch {
+                try {
+                    val result =
+                        folderAudioImport.import(path) { progress ->
+                            folderImportProgress = progress
+                        }
+                    folderImportResult = result
+                    refreshStorageSizes()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w(e, "Folder import failed")
+                    storageOperationFailed = true
+                } finally {
+                    folderImportRunning = false
+                    folderImportProgress = null
+                    folderImportJob = null
+                }
+            }
+    }
+
+    fun cancelFolderImport() {
+        folderImportJob?.cancel()
+        folderImportJob = null
+        folderImportRunning = false
+        folderImportProgress = null
     }
 
     fun requestCacheLimit(
@@ -510,6 +576,95 @@ fun StorageSettingsScreen(
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
+    }
+
+    PopupVisibility(visible = showFolderImportOffer) {
+        AlertDialog(
+            onDismissRequest = { showFolderImportOffer = false },
+            title = { Text(stringResource(Res.string.folder_import_find)) },
+            text = { Text(stringResource(Res.string.folder_import_offer_message)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showFolderImportOffer = false
+                        startFolderImport()
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.folder_import_start)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFolderImportOffer = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.folder_import_not_now))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(24.dp),
+        )
+    }
+
+    PopupVisibility(visible = folderImportRunning) {
+        val progress = folderImportProgress
+        AlertDialog(
+            onDismissRequest = { cancelFolderImport() },
+            title = { Text(stringResource(Res.string.folder_import_find)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        if (progress?.saving == true) {
+                            stringResource(
+                                Res.string.folder_import_saving,
+                                progress.savedSongs,
+                                progress.totalMatches,
+                            )
+                        } else {
+                            stringResource(
+                                Res.string.folder_import_scanning,
+                                progress?.scannedFiles ?: 0,
+                                progress?.totalFiles ?: 0,
+                            )
+                        },
+                    )
+                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { cancelFolderImport() }, shapes = ButtonDefaults.shapes()) {
+                    Text(androidStringResource(android.R.string.cancel))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(24.dp),
+        )
+    }
+
+    val finishedImport = folderImportResult
+    PopupVisibility(visible = finishedImport != null) {
+        if (finishedImport != null) {
+            val found =
+                pluralStringResource(
+                    Res.plurals.folder_import_found_songs,
+                    finishedImport.savedSongs,
+                    finishedImport.savedSongs,
+                )
+            val unmatched =
+                pluralStringResource(
+                    Res.plurals.folder_import_unmatched_files,
+                    finishedImport.unmatchedFiles,
+                    finishedImport.unmatchedFiles,
+                )
+            AlertDialog(
+                onDismissRequest = { folderImportResult = null },
+                title = { Text(stringResource(Res.string.folder_import_finished)) },
+                text = { Text("$found. $unmatched.") },
+                confirmButton = {
+                    TextButton(onClick = { folderImportResult = null }, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(Res.string.ok))
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(24.dp),
+            )
+        }
     }
 
     PopupVisibility(visible = showCacheWarningDialog) {
@@ -779,6 +934,7 @@ fun StorageSettingsScreen(
                         isLast = !isCustomLocation,
                     )
                     if (isCustomLocation) {
+                        val hasCustomFolder = Settings.shared.customDownloadPath.isNotBlank()
                         SettingsSubScreenItemRow(
                             item =
                                 SettingsSubScreenItem(
@@ -787,8 +943,20 @@ fun StorageSettingsScreen(
                                     onClick = { customFolderPickerLauncher.launchSafely(context, null) },
                                 ),
                             isFirst = false,
-                            isLast = true,
+                            isLast = !hasCustomFolder,
                         )
+                        if (hasCustomFolder) {
+                            SettingsSubScreenItemRow(
+                                item =
+                                    SettingsSubScreenItem(
+                                        title = stringResource(Res.string.folder_import_find),
+                                        description = stringResource(Res.string.folder_import_find_desc),
+                                        onClick = { startFolderImport() },
+                                    ),
+                                isFirst = false,
+                                isLast = true,
+                            )
+                        }
                     }
                 }
             }

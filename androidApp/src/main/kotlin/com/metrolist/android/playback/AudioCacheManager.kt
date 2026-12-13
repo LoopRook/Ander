@@ -949,6 +949,57 @@ class AudioCacheManager(
         storageLock.song(song.id) { storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress) }
     }
 
+    /**
+     * Indexes a file that is already in the chosen folder. Never copies, moves or deletes the file; an existing valid
+     * download row wins.
+     */
+    internal suspend fun importFolderDownload(
+        songId: String,
+        title: String,
+        artist: String,
+        album: String?,
+        thumbnailUrl: String?,
+        documentUri: String,
+        mimeType: String?,
+        fileSize: Long,
+        lastModifiedMs: Long,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            storageLock.song(songId) {
+                val existing = database.dao().cachedAudio(songId)
+                if (existing?.kind == KIND_DOWNLOAD && audioAvailable(existing.filePath)) return@song false
+                val storedSize = fileSize.takeIf { it > 0 } ?: audioSize(documentUri)
+                if (storedSize < MIN_AUDIO_BYTES || !audioAvailable(documentUri)) return@song false
+                val now = System.currentTimeMillis()
+                val cachedAt = lastModifiedMs.takeIf { it > 0 } ?: now
+                database.withDatabaseTransaction {
+                    database.dao().upsert(
+                        CachedAudioEntity(
+                            songId = songId,
+                            title = title,
+                            artist = artist,
+                            album = album,
+                            thumbnailUrl = thumbnailUrl,
+                            filePath = documentUri,
+                            mimeType = mimeType,
+                            fileSize = storedSize,
+                            cachedAt = cachedAt,
+                            lastAccessedAt = now,
+                            cacheLocation = downloadCacheLocation(DownloadDestination.CUSTOM_FOLDER),
+                            kind = KIND_DOWNLOAD,
+                        ),
+                    )
+                    database.dao().updateDownloadedInfo(
+                        songId,
+                        true,
+                        Instant.fromEpochMilliseconds(cachedAt).toLocalDateTime(TimeZone.UTC),
+                    )
+                    database.dao().updateCachedInfo(songId, false)
+                }
+                true
+            }
+        }
+
     // Saves a complete song-cache entry as the download without resolving a stream, so it also works offline.
     suspend fun downloadCachedSong(
         song: SongItem,
