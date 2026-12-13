@@ -22,12 +22,12 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeAPodcasts // MetroLoop: T59
-import com.metrolist.shared.settings.HomeShowsLookA // MetroLoop: T76
 import com.metrolist.shared.settings.HomeBarMaterial
 import com.metrolist.shared.settings.HomeBarShape
 import com.metrolist.shared.settings.HomeCubeSides // MetroLoop: T49
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeMixLook // MetroLoop: T49
+import com.metrolist.shared.settings.HomeShowsLookA // MetroLoop: T76
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.settings.HomeTopButtons // MetroLoop: T49
