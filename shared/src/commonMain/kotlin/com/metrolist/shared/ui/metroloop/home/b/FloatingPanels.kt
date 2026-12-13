@@ -15,14 +15,15 @@ import com.metrolist.shared.ui.metroloop.home.picks.WebStop
 /** The scene starts this far into the web part (the mockup's `#sc{top:104px}`). */
 const val FLOATING_SCENE_TOP = 104f
 
-/** The scene's height (the mockup's 540), and the depth's perspective and origin. */
+/** The scene's mockup height (used for its tilt and perspective), and the taller area the panels now need. */
 const val FLOATING_SCENE_HEIGHT = 540f
+const val FLOATING_DRAW_HEIGHT = 600f
 const val FLOATING_PERSPECTIVE = 900f
 const val FLOATING_ORIGIN_X = 196f
 const val FLOATING_ORIGIN_Y = FLOATING_SCENE_HEIGHT * 0.42f
 
-/** The web part ends here: the scene's bottom, plus the 8 units before the mockup's trail (part 6). */
-const val FLOATING_PART_HEIGHT = FLOATING_SCENE_TOP + FLOATING_SCENE_HEIGHT + 8f
+/** The web part ends here: the drawn scene's bottom, plus the 8 units before the mockup's trail (part 6). */
+const val FLOATING_PART_HEIGHT = FLOATING_SCENE_TOP + FLOATING_DRAW_HEIGHT + 8f
 
 /** Text sizes in the mockup's design units: the fact lines and the two line heights. */
 const val FLOATING_HERO_FACT_SP = 13f
@@ -54,23 +55,22 @@ data class FloatingRect(
 }
 
 /**
- * Where the owner is: the big panel at depth 20 (the mockup's HERO). It starts 23 units higher and is 34 units shorter
- * than the mockup's 304 so the top small panel clears it by the owner's minimum gap; its own cover still fits.
+ * Where the owner is: the big panel at the mockup's own place and size (HERO, 236 x 304 at 36).
  */
-val FLOATING_HERO = FloatingPlace(16f, 13f, 236f, 270f, 20f)
+val FLOATING_HERO = FloatingPlace(16f, 36f, 236f, 304f, 20f)
 
 /**
- * The five next stops, in the order the picks list them (the mockup's SL). A few places are a little apart from the
- * mockup's own so every pair, including the big panel, keeps the owner's 8 dp gap at 320: the first is 8 to the right,
- * the second 5 lower, and the last 10 lower. The mockup's 3, 4.6 and 6 unit gaps were too tight.
+ * The five next stops, in the order the picks list them (the mockup's SL). The big panel keeps the mockup's size, so the
+ * lower panels move down to leave the owner's 8 dp gap: the third starts 54 lower and the last 57 lower. The first is 8
+ * to the right and 2 lower, and the second 7 lower, to clear the big panel and the help line. The scene grows with them.
  */
 val FLOATING_AROUND =
     listOf(
-        FloatingPlace(270f, 0f, 114f, 142f, -60f),
-        FloatingPlace(268f, 161f, 108f, 122f, 30f),
-        FloatingPlace(188f, 292f, 176f, 118f, 60f),
+        FloatingPlace(270f, 2f, 114f, 142f, -60f),
+        FloatingPlace(268f, 163f, 108f, 122f, 30f),
+        FloatingPlace(188f, 346f, 176f, 118f, 60f),
         FloatingPlace(16f, 352f, 160f, 136f, 50f),
-        FloatingPlace(188f, 434f, 188f, 96f, 10f),
+        FloatingPlace(188f, 491f, 188f, 96f, 10f),
     )
 
 /** The panel a cover at [index] takes: 0 is the big one, then the five around it. */

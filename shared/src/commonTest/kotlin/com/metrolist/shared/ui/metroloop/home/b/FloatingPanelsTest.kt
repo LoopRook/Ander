@@ -13,6 +13,7 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -70,19 +71,19 @@ class FloatingPanelsTest {
         // The mockup's HERO and SL, projected by the 900 perspective about (196, 226.8). The big panel and three small
         // places are a little apart from the mockup's own so every pair keeps the owner's 8 dp gap at 320.
         assertEquals(11.909f, boxes[0].box.left, 0.01f)
-        assertEquals(8.141f, boxes[0].box.top, 0.01f)
+        assertEquals(31.664f, boxes[0].box.top, 0.01f)
         assertEquals(241.364f, boxes[0].box.width, 0.01f)
-        assertEquals(276.136f, boxes[0].box.height, 0.01f)
+        assertEquals(310.909f, boxes[0].box.height, 0.01f)
         assertEquals(265.375f, boxes[1].box.left, 0.01f)
-        assertEquals(14.175f, boxes[1].box.top, 0.01f)
+        assertEquals(16.050f, boxes[1].box.top, 0.01f)
         assertEquals(270.483f, boxes[2].box.left, 0.01f)
-        assertEquals(158.731f, boxes[2].box.top, 0.01f)
+        assertEquals(160.800f, boxes[2].box.top, 0.01f)
         assertEquals(187.429f, boxes[3].box.left, 0.01f)
-        assertEquals(296.657f, boxes[3].box.top, 0.01f)
+        assertEquals(354.514f, boxes[3].box.top, 0.01f)
         assertEquals(5.412f, boxes[4].box.left, 0.01f)
         assertEquals(359.365f, boxes[4].box.top, 0.01f)
         assertEquals(187.910f, boxes[5].box.left, 0.01f)
-        assertEquals(436.328f, boxes[5].box.top, 0.01f)
+        assertEquals(493.969f, boxes[5].box.top, 0.01f)
     }
 
     @Test
@@ -110,7 +111,7 @@ class FloatingPanelsTest {
                     assertTrue(box.left * scale >= 0f, "${panel.artistId} leaves the left edge at $width")
                     assertTrue(box.right * scale <= width, "${panel.artistId} leaves the right edge at $width")
                     assertTrue(box.top * scale >= 0f, "${panel.artistId} leaves the top at $width")
-                    assertTrue(box.bottom * scale <= FLOATING_SCENE_HEIGHT * scale, "${panel.artistId} leaves the scene")
+                    assertTrue(box.bottom * scale <= FLOATING_DRAW_HEIGHT * scale, "${panel.artistId} leaves the scene")
                     assertTrue(
                         (box.top + FLOATING_SCENE_TOP) * scale <= FLOATING_PART_HEIGHT * scale,
                         "${panel.artistId} leaves the block at $width",
@@ -230,41 +231,162 @@ class FloatingPanelsTest {
         val stop = web()
         val names = names(stop)
         val panels = floatingPanels(stop, factFor = facts())
-        val tiltRadians = 9.0 * PI / 180.0
-        val tilt =
-            cos(tiltRadians).toFloat() *
-                FLOATING_PERSPECTIVE /
-                (FLOATING_PERSPECTIVE + FLOATING_SCENE_HEIGHT / 2f * sin(tiltRadians).toFloat())
         for (width in widths) {
             val scale = width / (FLOATING_ORIGIN_X * 2f)
             val boxes = panels.map { panelBoxes(it, names) }
             for (i in panels.indices) {
                 for (j in i + 1 until panels.size) {
-                    val gap = gap(boxes[i].box, boxes[j].box) * scale
+                    val rest = polygonGap(corners(boxes[i].box, 0f), corners(boxes[j].box, 0f)) * scale
                     assertTrue(
-                        gap >= 8f,
-                        "${panels[i].artistId} and ${panels[j].artistId} are ${gap}dp apart at $width",
+                        rest >= 8f,
+                        "${panels[i].artistId} and ${panels[j].artistId} are ${rest}dp apart at $width",
                     )
-                    // A 9 degree scene tilt turns the depth into z of at most 270 sin 9; the far point shrinks by
-                    // 900 / (900 + that) and the vertical axis by cos 9. This is a lower bound for every pair.
-                    assertTrue(
-                        gap * tilt >= 8f,
-                        "${panels[i].artistId} and ${panels[j].artistId} are ${gap * tilt}dp apart tilted at $width",
-                    )
+                    for (tilt in listOf(-9f, 9f)) {
+                        val tilted =
+                            polygonGap(corners(boxes[i].box, tilt), corners(boxes[j].box, tilt)) * scale
+                        assertTrue(
+                            tilted >= 8f,
+                            "${panels[i].artistId} and ${panels[j].artistId} are ${tilted}dp apart at $tilt degrees and $width",
+                        )
+                    }
                 }
             }
         }
     }
 
-    /** The nearest distance between two boxes that do not overlap, in design units. */
-    private fun gap(
-        a: FloatingRect,
-        b: FloatingRect,
-    ): Float {
-        val dx = maxOf(0f, a.left - b.right, b.left - a.right)
-        val dy = maxOf(0f, a.top - b.bottom, b.top - a.bottom)
-        return maxOf(dx, dy)
+    private data class Pt(
+        val x: Float,
+        val y: Float,
+    )
+
+    /**
+     * A box's four corners after the scene's 9 degree rotation about (196, 270) and the 900 perspective. The depth is
+     * already in the box, so this is the real projection, not a factor on the rest gap.
+     */
+    private fun corners(
+        box: FloatingRect,
+        degrees: Float,
+    ): List<Pt> {
+        val radians = degrees * PI / 180.0
+        val c = cos(radians).toFloat()
+        val s = sin(radians).toFloat()
+
+        fun project(
+            x: Float,
+            y: Float,
+        ): Pt {
+            val dx = x - FLOATING_ORIGIN_X
+            val dy = y - FLOATING_SCENE_HEIGHT / 2f
+            val factor = FLOATING_PERSPECTIVE / (FLOATING_PERSPECTIVE - dy * s)
+            return Pt(FLOATING_ORIGIN_X + dx * factor, FLOATING_SCENE_HEIGHT / 2f + dy * c * factor)
+        }
+
+        return listOf(
+            project(box.left, box.top),
+            project(box.right, box.top),
+            project(box.right, box.bottom),
+            project(box.left, box.bottom),
+        )
     }
+
+    /** The nearest distance between two convex quadrilaterals, in design units. */
+    private fun polygonGap(
+        a: List<Pt>,
+        b: List<Pt>,
+    ): Float {
+        if (a.any { contains(b, it) } || b.any { contains(a, it) }) return 0f
+        var nearest = Float.MAX_VALUE
+        for (i in a.indices) {
+            for (j in b.indices) {
+                nearest = minOf(nearest, segmentDistance(a[i], a[(i + 1) % a.size], b[j], b[(j + 1) % b.size]))
+            }
+        }
+        return nearest
+    }
+
+    private fun contains(
+        polygon: List<Pt>,
+        point: Pt,
+    ): Boolean {
+        var inside = false
+        var j = polygon.lastIndex
+        for (i in polygon.indices) {
+            val pi = polygon[i]
+            val pj = polygon[j]
+            if ((pi.y > point.y) != (pj.y > point.y) &&
+                point.x < (pj.x - pi.x) * (point.y - pi.y) / (pj.y - pi.y) + pi.x
+            ) {
+                inside = !inside
+            }
+            j = i
+        }
+        return inside
+    }
+
+    private fun segmentDistance(
+        p1: Pt,
+        p2: Pt,
+        q1: Pt,
+        q2: Pt,
+    ): Float {
+        if (segmentsIntersect(p1, p2, q1, q2)) return 0f
+        return minOf(
+            pointSegmentDistance(p1, q1, q2),
+            pointSegmentDistance(p2, q1, q2),
+            pointSegmentDistance(q1, p1, p2),
+            pointSegmentDistance(q2, p1, p2),
+        )
+    }
+
+    private fun pointSegmentDistance(
+        point: Pt,
+        start: Pt,
+        end: Pt,
+    ): Float {
+        val abx = end.x - start.x
+        val aby = end.y - start.y
+        val length = abx * abx + aby * aby
+        val t =
+            if (length == 0f) {
+                0f
+            } else {
+                ((point.x - start.x) * abx + (point.y - start.y) * aby) / length
+            }.coerceIn(0f, 1f)
+        val x = start.x + abx * t
+        val y = start.y + aby * t
+        val dx = point.x - x
+        val dy = point.y - y
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    private fun segmentsIntersect(
+        a: Pt,
+        b: Pt,
+        c: Pt,
+        d: Pt,
+    ): Boolean {
+        val o1 = orient(a, b, c)
+        val o2 = orient(a, b, d)
+        val o3 = orient(c, d, a)
+        val o4 = orient(c, d, b)
+        if (((o1 > 0f) != (o2 > 0f)) && ((o3 > 0f) != (o4 > 0f))) return true
+        return (o1 == 0f && onSegment(a, b, c)) ||
+            (o2 == 0f && onSegment(a, b, d)) ||
+            (o3 == 0f && onSegment(c, d, a)) ||
+            (o4 == 0f && onSegment(c, d, b))
+    }
+
+    private fun orient(
+        a: Pt,
+        b: Pt,
+        c: Pt,
+    ): Float = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+    private fun onSegment(
+        a: Pt,
+        b: Pt,
+        p: Pt,
+    ): Boolean = p.x in minOf(a.x, b.x)..maxOf(a.x, b.x) && p.y in minOf(a.y, b.y)..maxOf(a.y, b.y)
 
     @Test
     fun everyPanelIsAtLeast48dpsWideAndTallOnEveryPhoneWidth() {

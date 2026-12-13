@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
 // Design units, from the round 17 mockup: heading, help and the scene.
 private const val SIDE = 24f
 private const val HEADING_TOP = 54f
-private const val HELP_TOP = 84f
+private const val HELP_TOP = 92f
 private const val HEADING_SP = 24f
 private const val HELP_SP = 15f
 
@@ -100,6 +100,9 @@ private const val PRESS_SCALE = 0.98f
 
 /** A panel narrower than this shows the short fact, as the mockup does below 130. */
 private const val SHORT_FACT_WIDTH = 130f
+
+/** Compose's camera distance unit, as style B's other scenes use it. */
+private const val FLOATING_CAMERA_UNIT = 72f
 
 private val MoveEasing = CubicBezierEasing(0.2f, 1f, 0.3f, 1f)
 private val FadeEasing = LinearEasing
@@ -233,8 +236,8 @@ fun HomeBWeb(
             Modifier
                 .offset(y = metrics.dp(FLOATING_SCENE_TOP))
                 .fillMaxWidth()
-                .height(metrics.dp(FLOATING_SCENE_HEIGHT))
-                .podcastSceneTilt(sceneTop + FLOATING_SCENE_TOP, FLOATING_SCENE_HEIGHT, scroll, animationsOn, metrics),
+                .height(metrics.dp(FLOATING_DRAW_HEIGHT))
+                .floatingSceneTilt(sceneTop, scroll, animationsOn, metrics),
         ) {
             // Fading panels go under everything; the rest are back to front, so the front panel is drawn last.
             motions
@@ -438,6 +441,22 @@ private fun PanelCover(
         }
     }
 }
+
+/**
+ * The scene tilt of style B, around the mockup's 540 high centre inside the taller drawing area, so the panels below the
+ * old scene still keep the mockup's perspective.
+ */
+private fun Modifier.floatingSceneTilt(
+    sceneTop: Float,
+    scroll: () -> Float,
+    animationsOn: Boolean,
+    metrics: HomeBMetrics,
+): Modifier =
+    graphicsLayer {
+        rotationX = sceneTiltX(sceneTop + FLOATING_SCENE_TOP, FLOATING_SCENE_HEIGHT, scroll(), animationsOn)
+        cameraDistance = (FLOATING_PERSPECTIVE / FLOATING_CAMERA_UNIT) * metrics.scale * density
+        transformOrigin = TransformOrigin(0.5f, (FLOATING_SCENE_HEIGHT / 2f) / FLOATING_DRAW_HEIGHT)
+    }
 
 /**
  * The panels of the web and what they are doing. The first set is simply there; after that a panel moves to its new
