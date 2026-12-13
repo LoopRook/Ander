@@ -57,6 +57,8 @@ data class PodcastFacts(
     val unfinished: List<Episode>,
     val saved: List<Episode>,
     val shows: List<PodcastItem>,
+    /** The episodes the phone says are finished, so the side never suggests them again. */
+    val finished: Set<String> = emptySet(),
 )
 
 /**
@@ -66,6 +68,7 @@ data class PodcastFacts(
  */
 suspend fun MusicDatabase.podcastFacts(now: Long): PodcastFacts {
     val progress = dao().episodeListeningProgress().first().associateBy { it.id }
+    val finishedIds = progress.values.filter { it.hasStarted && it.isComplete() }.mapTo(HashSet()) { it.id }
     val savedSongs = dao().savedPodcastEpisodesByCreateDateAsc().first()
     val savedIds = savedSongs.mapTo(HashSet()) { it.song.id }
     val startedIds = progress.values.filter { it.hasStarted }.mapTo(LinkedHashSet()) { it.id }
@@ -138,15 +141,18 @@ suspend fun MusicDatabase.podcastFacts(now: Long): PodcastFacts {
     }
     val visibleShows =
         shows
-            .filterNot { blocked.isArtistBlocked(ArtistTiny(it.id, it.title)) }
-            .filterNot { blocked.isArtistBlocked(ArtistTiny(null, it.author.orEmpty())) }
+            .filterNot { blocked.isShowBlocked(it) }
             .distinctBy { it.id }
             .sortedWith(compareByDescending<PodcastItem> { it.libraryAddedAt ?: Long.MIN_VALUE }.thenBy { it.title })
 
-    return PodcastFacts(unfinished, saved, visibleShows)
+    return PodcastFacts(unfinished, saved, visibleShows, finishedIds)
 }
 
-private fun SongBlockSnapshot.isEpisodeBlocked(episode: Episode): Boolean {
+/** A show is dropped like a followed one: by its own id or title, or by its host's name. */
+internal fun SongBlockSnapshot.isShowBlocked(show: PodcastItem): Boolean =
+    isArtistBlocked(ArtistTiny(show.id, show.title)) || isArtistBlocked(ArtistTiny(null, show.author.orEmpty()))
+
+internal fun SongBlockSnapshot.isEpisodeBlocked(episode: Episode): Boolean {
     val song = episode.song
     if (isArtistBlocked(ArtistTiny(song.album?.id, song.album?.name.orEmpty()))) return true
     if (isArtistBlocked(ArtistTiny(song.podcastId, song.album?.name.orEmpty()))) return true

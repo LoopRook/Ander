@@ -9,6 +9,7 @@ package com.metrolist.shared.ui.metroloop.home.podcasts
 
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -88,6 +89,9 @@ class PodcastHome(
     @Volatile
     private var newest: List<Episode> = emptyList()
 
+    @Volatile
+    private var suggested: PodcastSuggestions = PodcastSuggestions()
+
     /** Saved data shows at once, then each saved show's first page is checked once a day. Local changes stay live. */
     suspend fun refresh() {
         if (closed) return
@@ -103,7 +107,7 @@ class PodcastHome(
     }
 
     /** The episode a time panel would offer, or null when nothing fits. */
-    fun fits(choice: TimeChoice): Episode? = fitsIn(choice, facts, newest)
+    fun fits(choice: TimeChoice): Episode? = fitsIn(choice, facts, newest, suggested.episodes)
 
     /**
      * The page tells the service whether its side is on screen. Observation stops when it is not (another tab, the app
@@ -171,16 +175,7 @@ class PodcastHome(
             val store = storeLock.withLock { storeFor(source.account()) }
             // Rebuild from the store so an unsaved-then-saved show and a midnight roll get their news back.
             val groups = newEpisodes(store, today).forShows(loaded.shows)
-            facts = loaded
-            newest = groups.flatMap { it.episodes }
-            _state.value =
-                PodcastHomeState(
-                    carryOn = carryOn(loaded),
-                    newEpisodes = groups,
-                    shows = yourShows(loaded, store),
-                    saved = loaded.saved,
-                    loading = _state.value.loading,
-                )
+            publishState(loaded, store, groups, loading = _state.value.loading)
         }
     }
 
@@ -205,6 +200,11 @@ class PodcastHome(
                         onFailure = { recordFailure(showId, now) },
                     )
                 }
+                if (published.shows.size < SUGGESTED_BELOW_SHOWS && store.suggestionsTried != today) {
+                    // The day is recorded before the request, so an empty answer or a failure still counts as the one.
+                    store = store.markSuggestionsTried(today)
+                    answering { source.podcastsPage() }.onSuccess { page -> store = store.withSuggestions(page, today) }
+                }
                 // The pages took time; a play that landed meanwhile must not be replaced by the older first read.
                 if (pages.isNotEmpty()) {
                     published = answering { source.facts(now) }.getOrDefault(loaded)
@@ -220,20 +220,44 @@ class PodcastHome(
             }
 
             val groups = newEpisodes(store, today).forShows(published.shows)
-            facts = published
-            newest = groups.flatMap { it.episodes }
-            _state.value =
-                PodcastHomeState(
-                    carryOn = carryOn(published),
-                    newEpisodes = groups,
-                    shows = yourShows(published, store),
-                    saved = published.saved,
-                    loading = false,
-                )
+            publishState(published, store, groups, loading = false)
         } finally {
             // A refresh cancelled by leaving the side must not leave the page permanently loading.
             if (_state.value.loading) _state.value = _state.value.copy(loading = false)
         }
+    }
+
+    /**
+     * The state both a refresh and a live update publish. The suggestions rule is applied here once, so a live update
+     * keeps the Podcasts page and drops it at the third saved show exactly as a refresh does.
+     */
+    private fun publishState(
+        loaded: PodcastFacts,
+        store: EpisodeStore,
+        groups: List<DayGroup>,
+        loading: Boolean,
+    ) {
+        val blocked = BlockedContent.snapshot()
+        val suggestion =
+            podcastSuggestions(
+                loaded,
+                store,
+                isShowBlocked = { blocked.isShowBlocked(it) },
+                isEpisodeBlocked = { blocked.isEpisodeBlocked(it) },
+            )
+        facts = loaded
+        newest = groups.flatMap { it.episodes }
+        suggested = suggestion
+        _state.value =
+            PodcastHomeState(
+                carryOn = carryOn(loaded),
+                newEpisodes = groups,
+                shows = yourShows(loaded, store),
+                saved = loaded.saved,
+                loading = loading,
+                suggested = suggestion.shows,
+                suggestedEpisodes = suggestion.episodes,
+            )
     }
 
     private suspend fun fetchPages(showIds: List<String>): Map<String, Result<List<EpisodeItem>>> =
@@ -305,6 +329,7 @@ class PodcastHome(
     private fun clear() {
         facts = PodcastFacts(emptyList(), emptyList(), emptyList())
         newest = emptyList()
+        suggested = PodcastSuggestions()
         _state.value = PodcastHomeState()
     }
 

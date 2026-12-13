@@ -79,6 +79,19 @@ class PodcastFactsLoaderTest {
             assertEquals(SHOW, facts.saved.single().showId)
         }
 
+    @Test
+    fun aFinishedEpisodeIsRememberedAsHeard() =
+        withTemporaryDatabase { database ->
+            database.addEpisode("done", 600, positionMs = 590_000)
+            database.addEpisode("started", 600, positionMs = 120_000)
+            database.play("done", now - 1_000)
+            database.play("started", now - 2_000)
+
+            val facts = database.podcastFacts(now)
+
+            assertEquals(setOf("done"), facts.finished)
+        }
+
     private fun withTemporaryDatabase(block: suspend (MusicDatabase) -> Unit) =
         runBlocking {
             val directory = Files.createTempDirectory("podcast-facts")

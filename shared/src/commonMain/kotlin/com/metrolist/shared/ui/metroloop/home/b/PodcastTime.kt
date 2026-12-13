@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,6 +66,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_time_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_heading
+import com.metrolist.shared.generated.resources.metroloop_podcast_try
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -92,6 +95,7 @@ private const val LABEL_ROOM = 16f
 private const val RESULT_COVER = 92f
 private const val RESULT_TITLE_SP = 27f
 private const val RESULT_TITLE_WIDTH = 200f
+private const val TRY_HEIGHT = 38f
 
 @Composable
 fun PodcastTime(
@@ -105,7 +109,14 @@ fun PodcastTime(
     val animationsOn = LocalHomeBAnimations.current
     var choice by remember { mutableStateOf(PodcastTimeMemory.last) }
     // The offer depends on what the phone knows, so it is asked again when that changes.
-    val offer = remember(choice, state) { actions.fits(choice) }
+    val offers = remember(state) { TimeChoice.entries.associateWith { actions.fits(it) } }
+    val offer = offers[choice]
+    val next = nextTimeChoice(choice)?.takeIf { offers[it] != null }
+    val choose: (TimeChoice) -> Unit = { panel ->
+        choice = panel
+        PodcastTimeMemory.last = panel
+        actions.choose(panel)
+    }
     Box(Modifier.fillMaxSize()) {
         PodcastHeading(stringResource(Res.string.metroloop_podcast_time_heading), look, metrics, PODCAST_TIME_HEADING_TOP)
         Box(
@@ -122,14 +133,10 @@ fun PodcastTime(
                     look = look,
                     metrics = metrics,
                     animationsOn = animationsOn,
-                    onChoose = {
-                        choice = panel
-                        PodcastTimeMemory.last = panel
-                        actions.choose(panel)
-                    },
+                    onChoose = { choose(panel) },
                 )
             }
-            ResultCard(choice, offer, look, metrics)
+            ResultCard(choice, offer, next, look, metrics, choose)
             if (offer != null) PodcastPlayButton(offer, TIME_PLAY, TIME_ORIGIN_Y, look, metrics, actions)
         }
     }
@@ -226,8 +233,10 @@ private fun TimePanel(
 private fun ResultCard(
     choice: TimeChoice,
     offer: Episode?,
+    next: TimeChoice?,
     look: HomeLook,
     metrics: HomeBMetrics,
+    onChoose: (TimeChoice) -> Unit,
 ) {
     Box(
         Modifier
@@ -246,16 +255,42 @@ private fun ResultCard(
                             TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_nothing_60
                         },
                     )
+                val buttonRoom = if (next != null) TRY_HEIGHT + 10f else 0f
+                val messageSp =
+                    rememberFittedSp(
+                        text = message,
+                        maxSp = 24f,
+                        minSp = 14f,
+                        widthPx = metrics.px(TIME_RESULT.width - 2 * PANEL_PAD_X),
+                        heightPx = metrics.px(TIME_RESULT.height - 2 * PANEL_PAD_TOP - buttonRoom),
+                        maxLines = 2,
+                        lineHeightFactor = 1.05f,
+                        letterSpacingEm = -0.04f,
+                    )
                 Text(
                     text = message,
                     color = PodcastInk,
                     fontFamily = homeFontFamily(),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = messageSp.sp,
                     letterSpacing = (-0.04).em,
-                    lineHeight = (22f * 1.05f).sp,
+                    lineHeight = (messageSp * 1.05f).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = metrics.dp(PANEL_PAD_X), vertical = metrics.dp(PANEL_PAD_TOP)),
                 )
+                if (next != null) {
+                    TryButton(
+                        next = next,
+                        look = look,
+                        metrics = metrics,
+                        onChoose = onChoose,
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = metrics.dp(PANEL_PAD_X), bottom = metrics.dp(14f)),
+                    )
+                }
             } else {
                 val title = offer.song.title
                 val width = TIME_RESULT.width - 2 * PANEL_PAD_X
@@ -325,6 +360,67 @@ private fun ResultCard(
                     )
                 }
             }
+        }
+    }
+}
+
+/** The empty panel's one button: it switches to the next longer time that has something to offer. */
+@Composable
+private fun TryButton(
+    next: TimeChoice,
+    look: HomeLook,
+    metrics: HomeBMetrics,
+    onChoose: (TimeChoice) -> Unit,
+    modifier: Modifier,
+) {
+    val label =
+        stringResource(
+            when (next) {
+                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_time_15
+                TimeChoice.THIRTY -> Res.string.metroloop_podcast_time_30
+                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
+            },
+        )
+    val text = stringResource(Res.string.metroloop_podcast_try, label)
+    // The label shrinks to the card's inner width instead of clipping at large text sizes.
+    val labelSp =
+        rememberFittedSp(
+            text = text,
+            maxSp = 13f,
+            minSp = 9f,
+            widthPx = metrics.px(TIME_RESULT.width - 2 * PANEL_PAD_X - 2 * 12f),
+            heightPx = metrics.px(TRY_HEIGHT - 10f),
+            maxLines = 1,
+            lineHeightFactor = 1.2f,
+            letterSpacingEm = -0.02f,
+        )
+    // The drawn panel stays 38 units; the touch target around it is never under 48 dp, as the side's other buttons.
+    Box(
+        modifier
+            .heightIn(min = maxOf(48.dp, metrics.dp(TRY_HEIGHT)))
+            .semantics(mergeDescendants = true) {}
+            .clickable(role = Role.Button) { onChoose(next) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .height(metrics.dp(TRY_HEIGHT))
+                .widthIn(max = metrics.dp(TIME_RESULT.width - 2 * PANEL_PAD_X))
+                .homeBPanel(look, dark = true)
+                .padding(horizontal = metrics.dp(12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                color = DarkInk,
+                fontFamily = homeFontFamily(),
+                fontWeight = FontWeight.Bold,
+                fontSize = labelSp.sp,
+                letterSpacing = (-0.02).em,
+                lineHeight = (labelSp * 1.2f).sp,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }

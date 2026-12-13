@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_home_side_podcasts
+import com.metrolist.shared.generated.resources.metroloop_podcast_find_first_show
 import com.metrolist.shared.generated.resources.metroloop_podcast_friday
 import com.metrolist.shared.generated.resources.metroloop_podcast_monday
 import com.metrolist.shared.generated.resources.metroloop_podcast_saturday
@@ -137,10 +138,17 @@ fun HomeBPodcastPage(
         layoutHolder[0] = layout
         val sections = drawnPodcastSections(layout, state)
         val iconsOnly = top == HomeTopButtons.ICONS_ONLY
+        val emptyPage = !state.loading && podcastHasNothing(state)
         val realStatusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusInset = statusShiftDp(realStatusBar.value, metrics.scale).dp
         val rowEnd = if (iconsOnly) PODCAST_ICONS_ONLY_ROW_END else PODCAST_NAMES_ROW_END
-        val contentEnd = maxOf(layout.maxOfOrNull { it.top + it.height } ?: 0f, rowEnd)
+        // The page is never shorter than the viewport (heightIn(min = viewportHeight)), so this end plus the insets is enough.
+        val contentEnd =
+            maxOf(
+                layout.maxOfOrNull { it.top + it.height } ?: 0f,
+                if (emptyPage) PODCAST_EMPTY_TOP + podcastEmptyHeight() else 0f,
+                rowEnd,
+            )
         val pxPerUnit = density.density * metrics.scale
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val today =
@@ -202,9 +210,14 @@ fun HomeBPodcastPage(
                                         actions = actions,
                                     )
                                 }
+
+                                PodcastPart.POPULAR -> {
+                                    PodcastSuggested(state.suggested, look, metrics, section.top, section.height, scrollUnits, actions)
+                                }
                             }
                         }
                     }
+                    if (emptyPage) PodcastEmptyPlaceholder(look, metrics)
                 }
             }
         }
@@ -461,6 +474,32 @@ internal fun dayWordText(word: DayWord): String =
 
 /** The day of [LocalDate] as a calendar number for the New episodes list. */
 internal fun LocalDate.dayNumber(): Int = day
+
+/** The friendly placeholder of a page with nothing to draw: one panel under the title with one short line. */
+@Composable
+private fun PodcastEmptyPlaceholder(
+    look: HomeLook,
+    metrics: HomeBMetrics,
+) {
+    Box(
+        Modifier
+            .offset(x = metrics.dp(PODCAST_EMPTY_SIDE), y = metrics.dp(PODCAST_EMPTY_TOP))
+            .width(metrics.dp(PODCAST_EMPTY_WIDTH))
+            .heightIn(min = metrics.dp(podcastEmptyHeight()))
+            .homeBPanel(look),
+    ) {
+        Text(
+            text = stringResource(Res.string.metroloop_podcast_find_first_show),
+            color = PodcastInk,
+            fontFamily = homeFontFamily(),
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            letterSpacing = (-0.04).em,
+            lineHeight = (24f * 1.05f).sp,
+            modifier = Modifier.padding(metrics.dp(16f)),
+        )
+    }
+}
 
 /** The title when Carry on is missing: the same "Podcasts", flat, at the place Carry on's lands at zero tilt. */
 @Composable

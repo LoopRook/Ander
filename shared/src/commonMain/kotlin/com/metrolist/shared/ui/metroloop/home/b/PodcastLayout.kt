@@ -13,14 +13,16 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
+import com.metrolist.shared.ui.metroloop.home.podcasts.timeCandidates
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 /**
  * The parts of the podcast side, top to bottom. TITLE is the bare "Podcasts" title and stands in only when Carry on is
- * missing (Carry on draws the title itself, in its own 3D).
+ * missing (Carry on draws the title itself, in its own 3D). POPULAR is YouTube Music's Podcasts page, shown while the
+ * owner saves fewer than three shows.
  */
-enum class PodcastPart { TITLE, CARRY_ON, TIME, NEW, SHOWS }
+enum class PodcastPart { TITLE, CARRY_ON, TIME, NEW, SHOWS, POPULAR }
 
 /** One part's place on the page, in design units. */
 data class PodcastSection(
@@ -65,6 +67,12 @@ private fun showsHeightOf(
     m: ShowsMetrics,
 ): Float? = podcastShowsHeight(showStatuses(state), m)
 
+/** The Podcasts page's part: the same slim rows as Your shows, in one scene; null when there is nothing to suggest. */
+fun podcastSuggestedHeight(
+    count: Int,
+    m: ShowsMetrics = ShowsMetrics(),
+): Float? = if (count <= 0) null else podcastShowsScenes(count, 0, m).lastOrNull()?.let { it.top + it.height }
+
 private fun newRowCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
 
 /** True when [state] has something for [part] to draw. Time is offered when anything could be played to fill it. */
@@ -75,16 +83,46 @@ fun podcastPartHasData(
     when (part) {
         PodcastPart.TITLE -> true
         PodcastPart.CARRY_ON -> state.carryOn.isNotEmpty()
-        PodcastPart.TIME -> state.carryOn.isNotEmpty() || state.saved.isNotEmpty() || newRowCount(state) > 0
+        PodcastPart.TIME -> timeCandidates(state).isNotEmpty()
         PodcastPart.NEW -> newRowCount(state) > 0
         PodcastPart.SHOWS -> state.shows.isNotEmpty()
+        PodcastPart.POPULAR -> state.suggested.isNotEmpty()
+    }
+
+/**
+ * True when no part but the title has anything to draw, so the page shows the friendly placeholder instead. Loading is
+ * not emptiness: the caller keeps the placeholder away until the first refresh has finished.
+ */
+fun podcastHasNothing(state: PodcastHomeState): Boolean =
+    PodcastPart.entries.none { it != PodcastPart.TITLE && podcastPartHasData(it, state) }
+
+/** Where the friendly placeholder sits: a panel under the title, 352 wide as the mockup's. */
+const val PODCAST_EMPTY_TOP = 196f
+const val PODCAST_EMPTY_SIDE = 20f
+const val PODCAST_EMPTY_WIDTH = 352f
+
+/** The empty page panel's least height, in design units; its box grows above it when the text needs more room. */
+const val PODCAST_EMPTY_MIN_HEIGHT = 118f
+
+/**
+ * The room the page keeps under the title for the empty panel. One function for the panel and the page's end, so a
+ * replacement of the placeholder has one place to change.
+ */
+fun podcastEmptyHeight(): Float = PODCAST_EMPTY_MIN_HEIGHT
+
+/** The longer choice the empty time card offers next, or null when it is already the longest. */
+fun nextTimeChoice(choice: TimeChoice): TimeChoice? =
+    when (choice) {
+        TimeChoice.FIFTEEN -> TimeChoice.THIRTY
+        TimeChoice.THIRTY -> TimeChoice.HOUR_PLUS
+        TimeChoice.HOUR_PLUS -> null
     }
 
 /** How far under a part's top its first content (its heading) starts. */
 private fun contentOffset(part: PodcastPart): Float =
     when (part) {
         PodcastPart.TIME -> PODCAST_TIME_HEADING_TOP
-        PodcastPart.NEW, PodcastPart.SHOWS -> PODCAST_LIST_HEADING_TOP
+        PodcastPart.NEW, PodcastPart.SHOWS, PodcastPart.POPULAR -> PODCAST_LIST_HEADING_TOP
         else -> 0f
     }
 
@@ -93,10 +131,11 @@ private fun layoutOf(
     time: Boolean,
     newRows: Int,
     showsHeight: Float?,
+    suggestedHeight: Float?,
     top: HomeTopButtons,
 ): List<PodcastSection> {
     val iconsOnly = top == HomeTopButtons.ICONS_ONLY
-    val out = ArrayList<PodcastSection>(5)
+    val out = ArrayList<PodcastSection>(6)
     // The title is always at the top: Carry on draws it inside its 704, otherwise the bare title is its own part. The
     // next part's first content then sits the same 17.5 under it as the dial does. Icons only moves it all up 46.
     var y = if (iconsOnly) -PODCAST_ICONS_ONLY_SHIFT else 0f
@@ -122,6 +161,7 @@ private fun layoutOf(
     if (time) place(PodcastPart.TIME, TIME_HEIGHT)
     if (newRows > 0) place(PodcastPart.NEW, newHeight(newRows))
     if (showsHeight != null) place(PodcastPart.SHOWS, showsHeight)
+    if (suggestedHeight != null) place(PodcastPart.POPULAR, suggestedHeight)
     return out
 }
 
@@ -139,6 +179,7 @@ fun podcastSections(
         time = podcastPartHasData(PodcastPart.TIME, state),
         newRows = newRowCount(state),
         showsHeight = showsHeightOf(state, showsMetrics),
+        suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
         top = top,
     )
 
@@ -161,6 +202,7 @@ fun stablePodcastSections(
             time = podcastPartHasData(PodcastPart.TIME, state),
             newRows = newRowCount(state),
             showsHeight = showsHeightOf(state, showsMetrics),
+            suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
             top = top,
         )
     }

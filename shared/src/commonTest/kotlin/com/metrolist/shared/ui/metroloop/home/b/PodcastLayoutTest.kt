@@ -18,6 +18,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -84,6 +85,51 @@ class PodcastLayoutTest {
         val shows = podcastSections(state, HomeTopButtons.WITH_NAMES).last()
         assertEquals(PodcastPart.SHOWS, shows.part)
         assertEquals(80f + 208f + 245.5f, shows.height, 0.01f)
+    }
+
+    @Test
+    fun popularFollowsYourShowsOrTakesTheirPlace() {
+        val withShows = full().copy(suggested = listOf(show))
+        assertEquals(
+            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.SHOWS, PodcastPart.POPULAR),
+            podcastSections(withShows, HomeTopButtons.WITH_NAMES).map { it.part },
+        )
+
+        val noShows = full().copy(shows = emptyList(), suggested = listOf(show))
+        assertEquals(
+            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.POPULAR),
+            podcastSections(noShows, HomeTopButtons.WITH_NAMES).map { it.part },
+        )
+
+        // The same slim rows as Your shows: 56 high with an 8 gap, in one scene 16 taller than its rows.
+        fun popularHeight(cards: Int) =
+            podcastSections(noShows.copy(suggested = List(cards) { show.copy(id = "p$it") }), HomeTopButtons.WITH_NAMES)
+                .single { it.part == PodcastPart.POPULAR }
+                .height
+        assertEquals(PODCAST_LIST_ROWS_TOP + 2 * 64f + 16f, popularHeight(2))
+        assertEquals(PODCAST_LIST_ROWS_TOP + 3 * 64f + 16f, popularHeight(3))
+    }
+
+    @Test
+    fun howLongIsDrawnWithOnlySuggestions() {
+        val state = PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))
+        assertEquals(
+            listOf(PodcastPart.TITLE, PodcastPart.TIME),
+            podcastSections(state, HomeTopButtons.WITH_NAMES).map { it.part },
+        )
+        // The next longer choice is what the empty card offers; the longest offers none.
+        assertEquals(TimeChoice.THIRTY, nextTimeChoice(TimeChoice.FIFTEEN))
+        assertEquals(TimeChoice.HOUR_PLUS, nextTimeChoice(TimeChoice.THIRTY))
+        assertNull(nextTimeChoice(TimeChoice.HOUR_PLUS))
+    }
+
+    @Test
+    fun aPageWithNothingGetsThePlaceholder() {
+        assertTrue(podcastHasNothing(PodcastHomeState()))
+        assertTrue(podcastHasNothing(PodcastHomeState(carryOn = emptyList(), saved = emptyList(), shows = emptyList())))
+        assertFalse(podcastHasNothing(PodcastHomeState(suggested = listOf(show))))
+        // Suggested episodes alone draw How long, so the placeholder is not needed.
+        assertFalse(podcastHasNothing(PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))))
     }
 
     @Test

@@ -49,12 +49,14 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_podcast_popular_heading
 import com.metrolist.shared.generated.resources.metroloop_podcast_shows_heading
 import com.metrolist.shared.generated.resources.metroloop_shows_caught_up
 import com.metrolist.shared.generated.resources.metroloop_shows_sort_new
 import com.metrolist.shared.generated.resources.metroloop_shows_sort_new_desc
 import com.metrolist.shared.generated.resources.metroloop_shows_sort_time
 import com.metrolist.shared.generated.resources.metroloop_shows_sort_time_desc
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -127,7 +129,9 @@ fun PodcastShows(
                                     scene.rowHeight,
                                     showsRowDepth(i),
                                 )
-                            ShowRow(status, place, scene.height / 2f, look, metrics) { actions.openShow(status.show.id) }
+                            ShowRow(status.show, showFactText(status), place, scene.height / 2f, look, metrics) {
+                                actions.openShow(status.show.id)
+                            }
                         }
                     }
 
@@ -206,14 +210,14 @@ private fun SortGlyph(
 
 @Composable
 private fun ShowRow(
-    status: ShowStatus,
+    show: PodcastItem,
+    fact: String?,
     place: Place,
     originY: Float,
     look: HomeLook,
     metrics: HomeBMetrics,
     onOpen: () -> Unit,
 ) {
-    val fact = showFactText(status)
     val shadow = homeBShadow(look)
     Row(
         Modifier
@@ -226,7 +230,7 @@ private fun ShowRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
-            url = status.show.displayThumbnailUrl,
+            url = show.displayThumbnailUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier =
@@ -238,7 +242,7 @@ private fun ShowRow(
         )
         Column(Modifier.weight(1f)) {
             Text(
-                text = status.show.title,
+                text = show.title,
                 color = PodcastInk,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
@@ -248,17 +252,69 @@ private fun ShowRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = fact,
-                color = SoftInk,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Medium,
-                fontSize = SHOWS_FACT_SP.sp,
-                lineHeight = (SHOWS_FACT_SP * SHOWS_FACT_LINE).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            if (fact != null) {
+                Text(
+                    text = fact,
+                    color = SoftInk,
+                    fontFamily = homeFontFamily(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = SHOWS_FACT_SP.sp,
+                    lineHeight = (SHOWS_FACT_SP * SHOWS_FACT_LINE).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * "Popular on YouTube Music": the Podcasts page's shows as the same slim rows as Your shows, without a fact line. The
+ * height comes from [podcastSuggestedHeight]; the rows that fit a held slot are drawn whole, as Your shows' scenes are.
+ */
+@Composable
+fun PodcastSuggested(
+    shows: List<PodcastItem>,
+    look: HomeLook,
+    metrics: HomeBMetrics,
+    sectionTop: Float,
+    sectionHeight: Float,
+    scroll: () -> Float,
+    actions: HomeBPodcastActions,
+) {
+    if (shows.isEmpty()) return
+    val rows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
+    val scene = remember(shows.size, rows) { podcastShowsScenes(shows.size, 0, rows).firstOrNull() } as? ShowsScene.Rows ?: return
+    if (showsScenesThatFit(listOf(scene), sectionHeight).isEmpty()) return
+    val animationsOn = LocalHomeBAnimations.current
+    Box(Modifier.fillMaxSize()) {
+        PodcastHeading(stringResource(Res.string.metroloop_podcast_popular_heading), look, metrics, PODCAST_LIST_HEADING_TOP)
+        Box(
+            Modifier
+                .offset(y = metrics.dp(scene.top))
+                .fillMaxWidth()
+                .height(metrics.dp(scene.height))
+                .podcastSceneTilt(
+                    sceneTop = sectionTop + scene.top,
+                    sceneHeight = scene.height,
+                    scroll = scroll,
+                    animationsOn = animationsOn,
+                    metrics = metrics,
+                ),
+        ) {
+            for (i in 0 until scene.count) {
+                val show = shows.getOrNull(i) ?: continue
+                val place =
+                    Place(
+                        SHOWS_PANEL_LEFT,
+                        SHOWS_FIRST_ROW_TOP + i * scene.step,
+                        SHOWS_PANEL_WIDTH,
+                        scene.rowHeight,
+                        showsRowDepth(i),
+                    )
+                ShowRow(show, null, place, scene.height / 2f, look, metrics) { actions.openShow(show.id) }
+            }
         }
     }
 }

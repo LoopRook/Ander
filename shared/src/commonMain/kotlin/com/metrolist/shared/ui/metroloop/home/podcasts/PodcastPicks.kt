@@ -42,6 +42,11 @@ data class EpisodeStore(
     val checked: Map<String, LocalDate> = emptyMap(),
     // MetroLoop: T56 the store belongs to one account; another account throws it away.
     val account: String? = null,
+    // MetroLoop: T66 YouTube Music's Podcasts page, kept only while the owner saves fewer than three shows.
+    val suggestedShows: List<PodcastItem> = emptyList(),
+    val suggestedEpisodes: List<Episode> = emptyList(),
+    // MetroLoop: T66 the last day the Podcasts page was asked, whether it answered, came back empty or failed.
+    val suggestionsTried: LocalDate? = null,
 )
 
 /**
@@ -114,12 +119,13 @@ enum class TimeChoice { FIFTEEN, THIRTY, HOUR_PLUS }
 
 /**
  * The episode to offer: unfinished first (in Carry on's order), then the newest from New episodes, then Saved
- * episodes. An unknown or zero length never fits; 60+ means an hour or more.
+ * episodes, then the Podcasts page's suggestions. An unknown or zero length never fits; 60+ means an hour or more.
  */
 fun fitsIn(
     choice: TimeChoice,
     facts: PodcastFacts,
     newest: List<Episode>,
+    suggested: List<Episode> = emptyList(),
 ): Episode? {
     val used = HashSet<String>()
 
@@ -139,8 +145,19 @@ fun fitsIn(
     for (episode in carryOn(facts)) pick(episode)?.let { return it }
     for (episode in newest) pick(episode)?.let { return it }
     for (episode in facts.saved) pick(episode)?.let { return it }
+    for (episode in suggested) pick(episode)?.let { return it }
     return null
 }
+
+/**
+ * Every episode "How long have you got?" may offer, in the order it tries them: unfinished, saved, the newest from New
+ * episodes, then the Podcasts page's suggestions. Both home styles read this one list.
+ */
+fun timeCandidates(state: PodcastHomeState): List<Episode> =
+    state.carryOn + state.saved + state.newEpisodes.flatMap { it.episodes } + state.suggestedEpisodes
+
+/** True when one of [timeCandidates] has a length, so a time panel can offer something rather than only say so. */
+fun hasTimeOffer(state: PodcastHomeState): Boolean = timeCandidates(state).any { (it.lengthMs ?: 0L) > 0L }
 
 /** Episodes under one day, or the null day for those whose date could not be read. */
 data class DayGroup(
@@ -204,12 +221,93 @@ fun yourShows(
         )
 }
 
+/** The Podcasts page stops being offered once the owner saves this many shows. */
+const val SUGGESTED_BELOW_SHOWS = 3
+
+/** At most this many shows and this many episodes are taken from the Podcasts page. */
+const val SUGGESTED_SHOWS_MAX = 6
+const val SUGGESTED_EPISODES_MAX = 10
+
+/** The store keeps a few more than the side draws, so blocked and heard items do not shorten the row. */
+const val SUGGESTED_STORE_SHOWS = 20
+const val SUGGESTED_STORE_EPISODES = 30
+
+/** Shows and episodes from YouTube Music's Podcasts page; both are empty once the owner has podcasts of their own. */
+data class PodcastSuggestions(
+    val shows: List<PodcastItem> = emptyList(),
+    val episodes: List<Episode> = emptyList(),
+)
+
+/**
+ * What the side may show of the Podcasts page: nothing from three saved shows on, otherwise up to six shows and ten
+ * episodes after the owner's own shows and heard episodes are removed and the two block rules are applied. The cuts
+ * come last, so a blocked or heard item never takes a place another one could use.
+ */
+fun podcastSuggestions(
+    facts: PodcastFacts,
+    store: EpisodeStore,
+    isShowBlocked: (PodcastItem) -> Boolean = { false },
+    isEpisodeBlocked: (Episode) -> Boolean = { false },
+): PodcastSuggestions {
+    if (facts.shows.size >= SUGGESTED_BELOW_SHOWS) return PodcastSuggestions()
+    val ownShows = facts.shows.mapTo(HashSet()) { it.id }
+    val heard = HashSet<String>()
+    facts.unfinished.forEach { heard += it.song.id }
+    facts.saved.forEach { heard += it.song.id }
+    heard += facts.finished
+    return PodcastSuggestions(
+        shows =
+            store.suggestedShows
+                .filterNot { it.id in ownShows }
+                .filterNot(isShowBlocked)
+                .take(SUGGESTED_SHOWS_MAX),
+        episodes =
+            store.suggestedEpisodes
+                .filter { it.hasShow }
+                .filterNot(isEpisodeBlocked)
+                .filterNot { it.song.id in heard }
+                .take(SUGGESTED_EPISODES_MAX),
+    )
+}
+
+/**
+ * Keeps the Podcasts page for [today] and records the attempt. An empty page keeps the page it had, because an empty
+ * answer is not proof that YouTube has nothing; the day is recorded either way, so the next refresh does not ask again.
+ */
+fun EpisodeStore.withSuggestions(
+    page: PodcastsPage,
+    today: LocalDate,
+): EpisodeStore {
+    if (page.shows.isEmpty() && page.episodes.isEmpty()) return markSuggestionsTried(today)
+    return copy(
+        suggestedShows = page.shows.distinctBy { it.id }.take(SUGGESTED_STORE_SHOWS),
+        suggestedEpisodes =
+            page.episodes
+                .mapNotNull { it.toSuggestion() }
+                .distinctBy { it.song.id }
+                .take(SUGGESTED_STORE_EPISODES),
+        suggestionsTried = today,
+    )
+}
+
+/** Records that the Podcasts page was asked today, whether it answered, came back empty or failed. */
+fun EpisodeStore.markSuggestionsTried(today: LocalDate): EpisodeStore = copy(suggestionsTried = today)
+
+/** An episode of the Podcasts page as the side uses it; one that names no show is not a podcast episode. */
+private fun EpisodeItem.toSuggestion(): Episode? {
+    val showId = podcastId?.takeIf { it.isNotBlank() } ?: return null
+    return toEpisode(showId)
+}
+
 data class PodcastHomeState(
     val carryOn: List<Episode> = emptyList(),
     val newEpisodes: List<DayGroup> = emptyList(),
     val shows: List<Pair<PodcastItem, LocalDate?>> = emptyList(),
     val saved: List<Episode> = emptyList(),
     val loading: Boolean = false,
+    // MetroLoop: T66 YouTube Music's Podcasts page, shown while the owner saves fewer than three shows.
+    val suggested: List<PodcastItem> = emptyList(),
+    val suggestedEpisodes: List<Episode> = emptyList(),
 )
 
 private fun EpisodeItem.toEpisode(showId: String): Episode {

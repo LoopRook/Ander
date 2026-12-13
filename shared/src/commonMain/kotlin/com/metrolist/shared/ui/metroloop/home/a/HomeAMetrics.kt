@@ -15,6 +15,7 @@ import com.metrolist.shared.ui.metroloop.home.b.webNodes
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
+import com.metrolist.shared.ui.metroloop.home.podcasts.hasTimeOffer
 import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 
@@ -215,9 +216,6 @@ private const val PODCAST_NEW_HEIGHT = 500f
 
 private fun podcastNewCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
 
-/** The episodes "How long have you got?" can offer. One with no known length never fits, so it does not count. */
-private fun howLongCandidates(state: PodcastHomeState) = state.carryOn + state.saved + state.newEpisodes.flatMap { it.episodes }
-
 /** True when [state] has something for [part] to draw. Also unfinished lists the ones the card is not showing. */
 fun homeAPodcastPartHasData(
     part: HomeAPodcastPart,
@@ -225,10 +223,16 @@ fun homeAPodcastPartHasData(
 ): Boolean =
     when (part) {
         HomeAPodcastPart.TITLE -> true
+
         HomeAPodcastPart.CARRY_ON -> state.carryOn.isNotEmpty()
+
         HomeAPodcastPart.ALSO -> state.carryOn.size > 1
-        HomeAPodcastPart.HOW_LONG -> howLongCandidates(state).any { (it.lengthMs ?: 0L) > 0L }
+
+        // T66: the same candidates and rule style B's panel uses, suggestions included.
+        HomeAPodcastPart.HOW_LONG -> hasTimeOffer(state)
+
         HomeAPodcastPart.NEW -> podcastNewCount(state) > 0
+
         HomeAPodcastPart.SHOWS -> state.shows.isNotEmpty()
     }
 

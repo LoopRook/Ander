@@ -157,11 +157,16 @@
     <string name="metroloop_podcast_time_15">15 minutes</string>
     <string name="metroloop_podcast_time_30">30 minutes</string>
     <string name="metroloop_podcast_time_60">An hour or more</string>
-    <string name="metroloop_podcast_nothing_15">Nothing fits in 15 minutes right now.</string>
-    <string name="metroloop_podcast_nothing_30">Nothing fits in 30 minutes right now.</string>
-    <string name="metroloop_podcast_nothing_60">Nothing runs an hour or longer right now.</string>
+    <string name="metroloop_podcast_nothing_15">Nothing fits 15 minutes.</string>
+    <string name="metroloop_podcast_nothing_30">Nothing fits 30 minutes.</string>
+    <string name="metroloop_podcast_nothing_60">Nothing runs an hour or longer.</string>
+    <!-- T66: the empty time panel's one button and the page with nothing at all, after empty-states-v2. -->
+    <string name="metroloop_podcast_try">Try %1$s</string>
+    <string name="metroloop_podcast_find_first_show">Find your first show</string>
     <string name="metroloop_podcast_new_heading">New episodes</string>
     <string name="metroloop_podcast_shows_heading">Your shows</string>
+    <!-- T66: YouTube Music's Podcasts page, shown while the owner saves fewer than three shows. -->
+    <string name="metroloop_podcast_popular_heading">Popular on YouTube Music</string>
     <string name="metroloop_podcast_today">Today</string>
     <string name="metroloop_podcast_yesterday">Yesterday</string>
     <string name="metroloop_podcast_monday">Monday</string>

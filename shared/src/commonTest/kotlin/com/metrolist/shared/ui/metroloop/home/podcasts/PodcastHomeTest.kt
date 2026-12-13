@@ -40,6 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -401,6 +402,305 @@ class PodcastHomeTest {
             assertTrue(shown.carryOn.isNotEmpty(), "the last good state is kept")
         }
 
+    @Test
+    fun suggestionsAreFetchedOnceADay() =
+        runTest {
+            home = newHome()
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+            source.suggestionPage =
+                PodcastsPage(shows = listOf(show("popular")), episodes = listOf(item("popular-1", "today").copy(podcastId = "popular")))
+
+            home.refresh()
+
+            assertEquals(1, source.calls.count { it == "suggestions" })
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("popular-1"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
+
+            home.refresh()
+            assertEquals(1, source.calls.count { it == "suggestions" })
+
+            now = now.plus(1.days)
+            home.refresh()
+            assertEquals(2, source.calls.count { it == "suggestions" })
+        }
+
+    @Test
+    fun suggestionsDroppedOnAccountChange() =
+        runTest {
+            home = newHome()
+            val store =
+                EpisodeStore(
+                    suggestedShows = listOf(show("popular")),
+                    suggestedEpisodes = listOf(Episode(song("popular-1"), "popular", 600_000, 0, lastPlayed = null)),
+                    suggestionsTried = today(),
+                    account = "account-a",
+                )
+            settings.metroloopHomePodcastsJson = episodeStoreJson.encodeToString(store)
+            // Offline on purpose: nothing replaces the store, so only the account reset can empty the side.
+            source.accountId = "account-b"
+            source.offline = true
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+
+            home.refresh()
+
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
+            val kept = episodeStoreJson.decodeFromString<EpisodeStore>(settings.metroloopHomePodcastsJson)
+            assertEquals("account-b", kept.account)
+            assertTrue(kept.suggestedShows.isEmpty())
+            assertTrue(kept.suggestedEpisodes.isEmpty())
+            assertNull(kept.suggestionsTried)
+        }
+
+    @Test
+    fun anEmptyAnswerCountsAsTheDaysOneAsk() =
+        runTest {
+            home = newHome()
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+            source.suggestionPage = PodcastsPage()
+
+            home.refresh()
+            home.refresh()
+
+            assertEquals(1, source.calls.count { it == "suggestions" })
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+
+            now = now.plus(1.days)
+            home.refresh()
+            assertEquals(2, source.calls.count { it == "suggestions" })
+        }
+
+    @Test
+    fun theDayLimitSurvivesARestart() =
+        runTest {
+            home = newHome()
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+            source.failSuggestions = true
+
+            home.refresh()
+            assertEquals(1, source.calls.count { it == "suggestions" })
+
+            // A new process in the same day: the stored day is the only thing left, and it still holds.
+            val restarted =
+                PodcastHome(
+                    source,
+                    clock,
+                    { zone },
+                    backgroundScope,
+                    settings,
+                    Dispatchers.Unconfined,
+                    StandardTestDispatcher(testScheduler),
+                )
+            restarted.refresh()
+            assertEquals(1, source.calls.count { it == "suggestions" })
+
+            now = now.plus(1.days)
+            restarted.refresh()
+            assertEquals(2, source.calls.count { it == "suggestions" })
+        }
+
+    @Test
+    fun suggestionsFollowTheThirdShowBothWays() =
+        runTest {
+            home = newHome()
+            settings.metroloopHomePodcastsJson =
+                episodeStoreJson.encodeToString(
+                    EpisodeStore(
+                        suggestedShows = listOf(show("popular")),
+                        suggestedEpisodes = listOf(Episode(song("popular-1"), "popular", 600_000, 0, lastPlayed = null)),
+                        suggestionsTried = today(),
+                        account = "account-a",
+                    ),
+                )
+            source.offline = true
+
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), listOf(show("a"), show("b")))
+            home.refresh()
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), listOf(show("a"), show("b"), show("c")))
+            home.refresh()
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
+
+            source.factsValue = PodcastFacts(emptyList(), emptyList(), listOf(show("a"), show("b")))
+            home.refresh()
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+        }
+
+    @Test
+    fun suggestionsSurviveALiveUpdate() =
+        runTest {
+            home = newHome()
+            settings.metroloopHomePodcastsJson =
+                episodeStoreJson.encodeToString(
+                    EpisodeStore(
+                        suggestedShows = listOf(show("popular")),
+                        suggestedEpisodes =
+                            listOf(
+                                Episode(song("popular-1").copy(podcastId = "popular"), "popular", 1_200_000, 0, lastPlayed = null),
+                            ),
+                        suggestionsTried = today(),
+                        account = "account-a",
+                    ),
+                )
+            source.offline = true
+            source.factsValue = factsWith(episode("e1", positionMs = 1_560_000L))
+            home.refresh()
+            runCurrent()
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("popular-1"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
+
+            // A live update lands and is published without a request: the suggestions stay, and the new progress shows.
+            source.writePosition("e1", 2_400_000L)
+            runCurrent()
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertEquals(
+                20L * 60_000L,
+                home.state.value.carryOn
+                    .single()
+                    .leftMs,
+            )
+            assertEquals(
+                listOf("popular"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("popular-1"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
+
+            // A third saved show arrives live: the rule applies at once, without waiting for the next refresh.
+            source.writeFacts(
+                PodcastFacts(
+                    unfinished = listOf(episode("e1")),
+                    saved = emptyList(),
+                    shows = listOf(show("a"), show("b"), show("c")),
+                ),
+            )
+            runCurrent()
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun aLanguageChangeClearsThePodcastsStore() =
+        runTest {
+            home = newHome()
+            val store =
+                EpisodeStore(
+                    suggestedShows = listOf(show("popular")),
+                    suggestedEpisodes = listOf(Episode(song("popular-1"), "popular", 600_000, 0, lastPlayed = null)),
+                    suggestionsTried = today(),
+                    account = "account-a",
+                )
+            settings.metroloopHomePodcastsJson = episodeStoreJson.encodeToString(store)
+            // What the app's language and country resets do (GlobalYouTube.applyContentRegion).
+            settings.metroloopHomePodcastsJson = ""
+            source.offline = true
+
+            home.refresh()
+
+            assertTrue(
+                home.state.value.suggested
+                    .isEmpty(),
+            )
+            assertTrue(
+                home.state.value.suggestedEpisodes
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun blockedSuggestedShowsAndEpisodesAreNotShown() =
+        runTest {
+            home = newHome()
+            settings.blockedArtistIds = "MPSPblocked"
+            settings.metroloopHomePodcastsJson =
+                episodeStoreJson.encodeToString(
+                    EpisodeStore(
+                        suggestedShows = listOf(show("MPSPblocked"), show("MPSPok")),
+                        suggestedEpisodes =
+                            listOf(
+                                Episode(
+                                    song("episode-blocked").copy(podcastId = "MPSPblocked"),
+                                    "MPSPblocked",
+                                    600_000,
+                                    0,
+                                    lastPlayed = null,
+                                ),
+                                Episode(song("episode-ok").copy(podcastId = "MPSPok"), "MPSPok", 600_000, 0, lastPlayed = null),
+                            ),
+                        suggestionsTried = today(),
+                        account = "account-a",
+                    ),
+                )
+            source.offline = true
+
+            home.refresh()
+
+            assertEquals(
+                listOf("MPSPok"),
+                home.state.value.suggested
+                    .map { it.id },
+            )
+            assertEquals(
+                listOf("episode-ok"),
+                home.state.value.suggestedEpisodes
+                    .map { it.song.id },
+            )
+        }
+
     private fun TestScope.newHome(): PodcastHome =
         PodcastHome(
             source,
@@ -455,6 +755,8 @@ class PodcastHomeTest {
 
     private class FakePodcastSource : PodcastHomeSource {
         var factsValue = PodcastFacts(emptyList(), emptyList(), emptyList())
+        var suggestionPage = PodcastsPage()
+        var failSuggestions = false
         var offline = false
         var accountId = "account-a"
         val pages = HashMap<String, List<EpisodeItem>>()
@@ -479,6 +781,12 @@ class PodcastHomeTest {
                 changesError?.let { throw it }
                 emitAll(changes)
             }
+
+        override suspend fun podcastsPage(): PodcastsPage {
+            calls += "suggestions"
+            if (failSuggestions) throw IllegalStateException("failed request")
+            return suggestionPage
+        }
 
         /** A playback-position write: the facts change and the source reports a change, as Room does. */
         fun writePosition(
