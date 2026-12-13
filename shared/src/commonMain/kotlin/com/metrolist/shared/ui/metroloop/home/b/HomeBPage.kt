@@ -147,7 +147,12 @@ fun HomeBPage(
             snapshotFlow {
                 val wanted = view.wanted
                 val shown = if (todayShown < 0f) wanted else todayShown
-                val zone = if (wanted != null && shown != null) todayZone(view.top, shown, scroll.value / pxPerUnit, view.viewport) else null
+                val zone =
+                    if (wanted != null && shown != null) {
+                        todayZone(view.top, shown, scroll.value / pxPerUnit, view.viewport)
+                    } else {
+                        null
+                    }
                 wanted to zone
             }.distinctUntilChanged().collectLatest { (wanted, _) ->
                 if (wanted == null) {

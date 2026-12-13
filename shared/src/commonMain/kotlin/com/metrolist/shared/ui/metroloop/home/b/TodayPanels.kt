@@ -151,3 +151,62 @@ private fun mockupPictureCover(): Float {
     val height = minOf(deeper.y + deeper.h - back.y, deeper.picture)
     return width * height / (deeper.picture * deeper.picture)
 }
+
+/** Albums open their album page (including Go deeper), artists open their artist page, songs play, playlists open. */
+fun todayTap(pick: TodayPick): TodayTap =
+    when (pick.item) {
+        is AlbumItem -> TodayTap.OPEN_ALBUM
+        is ArtistItem -> TodayTap.OPEN_ARTIST
+        is SongItem, is EpisodeItem -> TodayTap.PLAY_SONG
+        is PlaylistItem, is PodcastItem, is BrowseItem -> TodayTap.OPEN_PLAYLIST
+    }
+
+/** Largest title size for [spot] down to [PANEL_TITLE_MIN_SP] where [fits] holds; flags ellipsis if the floor still overflows. */
+fun fitPanelTitle(
+    spot: PanelSpot,
+    fits: (Float) -> Boolean,
+): FittedTitle {
+    val sp = fitTextSize(spot.titleSp, PANEL_TITLE_MIN_SP, PANEL_TITLE_STEP_SP, fits)
+    return FittedTitle(sp = sp, ellipsize = !fits(sp), maxLines = PANEL_TITLE_MAX_LINES)
+}
+
+/**
+ * Fits a title from [maxSp] down to [minSp] inside [availableHeight], capping the rendered line count to how many
+ * [minSp] lines actually fit so a title at the floor never overlaps the reason line or picture below it.
+ */
+fun fitTitleForBudget(
+    maxSp: Float,
+    minSp: Float,
+    stepSp: Float,
+    maxLines: Int,
+    availableHeight: Float,
+    oneLineFloorHeight: Float,
+    measure: (sp: Float, maxLines: Int) -> TitleMeasure,
+): FittedTitle {
+    val budgetLines =
+        if (oneLineFloorHeight > 0f) {
+            (availableHeight / oneLineFloorHeight).toInt().coerceIn(1, maxLines)
+        } else {
+            1
+        }
+
+    fun fitsAt(
+        sp: Float,
+        lines: Int,
+    ): Boolean {
+        val measured = measure(sp, lines)
+        return !measured.overflow && measured.height <= availableHeight
+    }
+
+    val sp = fitTextSize(maxSp, minSp, stepSp) { candidate -> fitsAt(candidate, budgetLines) }
+    val lastMeasure = measure(sp, budgetLines)
+    val fits = !lastMeasure.overflow && lastMeasure.height <= availableHeight
+    val finalLines =
+        if (!fits && budgetLines > 1 && lastMeasure.height > availableHeight) {
+            1
+        } else {
+            budgetLines
+        }
+    val finalFits = if (finalLines == budgetLines) fits else fitsAt(sp, finalLines)
+    return FittedTitle(sp = sp, ellipsize = !finalFits, maxLines = finalLines)
+}

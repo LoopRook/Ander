@@ -181,9 +181,21 @@ fun planTodayHeight(
 ): TodayHeightPlan {
     if (wanted == shown) return TodayHeightPlan(TodayHeightAction.KEEP)
     return when (todayZone(top, shown, scroll, viewport)) {
-        TodayZone.ABOVE -> if (wanted > shown) TodayHeightPlan(TodayHeightAction.SNAP, wanted - shown) else TodayHeightPlan(TodayHeightAction.HOLD)
-        TodayZone.VISIBLE -> TodayHeightPlan(TodayHeightAction.ANIMATE)
-        TodayZone.BELOW -> TodayHeightPlan(TodayHeightAction.SNAP)
+        TodayZone.ABOVE -> {
+            if (wanted > shown) {
+                TodayHeightPlan(TodayHeightAction.SNAP, wanted - shown)
+            } else {
+                TodayHeightPlan(TodayHeightAction.HOLD)
+            }
+        }
+
+        TodayZone.VISIBLE -> {
+            TodayHeightPlan(TodayHeightAction.ANIMATE)
+        }
+
+        TodayZone.BELOW -> {
+            TodayHeightPlan(TodayHeightAction.SNAP)
+        }
     }
 }
 
