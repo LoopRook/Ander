@@ -42,10 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_home_side_podcasts
 import com.metrolist.shared.settings.HomeAPodcasts
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import org.jetbrains.compose.resources.stringResource
 
 private const val TITLE_SP = 66f
@@ -68,21 +70,23 @@ fun HomeAPodcastPage(
     bottomInset: Dp,
     animationsOn: Boolean,
     accountButton: @Composable (Modifier) -> Unit,
+    showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeAMetrics(maxWidth.value) }
         val density = LocalDensity.current
         val pxPerUnit = density.density * metrics.scale
+        val showsMetrics = ShowsMetrics(metrics.scale, density.fontScale)
         val layoutHolder = remember(placement) { arrayOfNulls<List<HomeAPodcastSection>>(1) }
-        val layout = stableHomeAPodcastSections(layoutHolder[0], state, placement, state.loading)
+        val layout = stableHomeAPodcastSections(layoutHolder[0], state, placement, state.loading, showsLook, showsMetrics)
         layoutHolder[0] = layout
         val drawn = drawnHomeAPodcastSections(layout, state)
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
         val top = animateColorAsState(look.backgroundTop, if (animationsOn) tween(HOME_A_TINT_MS) else snap(), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
-        val context = remember(state, look, actions) { HomeAPodcastContext(state, look, actions) }
+        val context = remember(state, look, actions, showsLook) { HomeAPodcastContext(state, look, actions, showsLook) }
         Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {
             Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 Box(

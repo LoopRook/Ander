@@ -13,6 +13,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeAPodcasts
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
 import com.metrolist.shared.ui.metroloop.home.picks.NewRelease
@@ -67,18 +68,19 @@ class HomeAMetricsTest {
         assertEquals(512.8f, s[1].height, 0.01f)
         assertEquals(1236.8f, s[2].top, 0.01f)
         assertEquals(500f, s[2].height)
-        // The web overlaps the end of New this week by 34. Until part 6 it ends where its covers and names do.
+        // The web overlaps the end of New this week by 34. The Petals collage and its chips end at 604; the part stops at
+        // 612, where the mockup's song card starts and the web's sound part will add it.
         assertEquals(1702.8f, s[3].top, 0.01f)
-        assertEquals(546f, s[3].height)
-        assertEquals(2282.8f, s[4].top, 0.01f)
-        // Heading 30.8, 12 gap, three rows of 66: ends at 2523.6.
-        assertEquals(2523.6f, s[4].top + s[4].height, 0.01f)
+        assertEquals(612f, s[3].height)
+        assertEquals(2348.8f, s[4].top, 0.01f)
+        // Heading 30.8, 12 gap, three rows of 66: ends at 2589.6.
+        assertEquals(2589.6f, s[4].top + s[4].height, 0.01f)
     }
 
     @Test
     fun usedRowsGrowUpToFourAndNoneHidesThePart() {
         val four = homeASections(full(used = 4)).last()
-        assertEquals(2282.8f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
+        assertEquals(2348.8f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
         val one = homeASections(full(used = 1)).last()
         assertEquals(30.8f + 12f + 66f, one.height, 0.01f)
         assertTrue(homeASections(full(used = 0)).none { it.part == HomeAPart.USED })
@@ -155,7 +157,7 @@ class HomeAMetricsTest {
 
     @Test
     fun podcastSectionsSitAtTheMeasuredPageYWithTheSwitch() {
-        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP)
+        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
         assertEquals(
             listOf(
                 HomeAPodcastPart.TITLE,
@@ -181,8 +183,18 @@ class HomeAMetricsTest {
     }
 
     @Test
+    fun theDefaultLookIsTheListAndItsSlotIsTheListsHeight() {
+        // The four shows here are all caught up: the heading's gap (42.8), then the label (19.6), 8, and two chip rows
+        // of 52 with 8 between them. With nothing waiting the 16 above the label goes.
+        val defaults = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP)
+        assertEquals(182.4f, defaults.last().height, 0.01f)
+        val row = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
+        assertEquals(247f, row.last().height, 0.01f)
+    }
+
+    @Test
     fun podcastSectionsWithTheBarButtonStartHigherAndLandFourLower() {
-        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.BUTTON_IN_BAR)
+        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.BUTTON_IN_BAR, HomeShowsLookA.ROW)
         assertEquals(94f, s[0].top)
         // The title box carries 14 of padding, so Carry on lands 4 below where the switch mode puts it.
         assertEquals(192.7f, s[1].top, 0.01f)

@@ -10,7 +10,9 @@ package com.metrolist.shared.ui.metroloop.home.b
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import com.metrolist.shared.ui.metroloop.home.podcasts.timeCandidates
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -51,21 +53,25 @@ private const val TIME_HEIGHT = PODCAST_TIME_SCENE_TOP + PODCAST_TIME_SCENE_HEIG
 const val PODCAST_LIST_HEADING_TOP = 34f
 const val PODCAST_LIST_ROWS_TOP = 80f
 const val PODCAST_NEW_ROW_HEIGHT = 76f
-const val PODCAST_SHOW_CARD_HEIGHT = 212f
-const val PODCAST_SHOW_GAP = 18f
-const val PODCAST_SHOW_COLUMNS = 2
 
 /** The top row's end in design units: 92 with names, 120 with icons only (the icons sit 28 lower). */
 const val PODCAST_NAMES_ROW_END = 92f
 const val PODCAST_ICONS_ONLY_ROW_END = 120f
 const val PODCAST_ICONS_ONLY_SHIFT = 46f
 
-private fun gridRows(shows: Int): Int = (shows + PODCAST_SHOW_COLUMNS - 1) / PODCAST_SHOW_COLUMNS
-
 private fun newHeight(rows: Int): Float = PODCAST_LIST_ROWS_TOP + rows * PODCAST_NEW_ROW_HEIGHT
 
-private fun showsHeight(gridRows: Int): Float =
-    PODCAST_LIST_ROWS_TOP + gridRows * PODCAST_SHOW_CARD_HEIGHT + (gridRows - 1) * PODCAST_SHOW_GAP
+/** Your shows' height (T76: the slim list and its one caught-up panel); null when there are no shows. */
+private fun showsHeightOf(
+    state: PodcastHomeState,
+    m: ShowsMetrics,
+): Float? = podcastShowsHeight(showStatuses(state), m)
+
+/** The Podcasts page's part: the same slim rows as Your shows, in one scene; null when there is nothing to suggest. */
+fun podcastSuggestedHeight(
+    count: Int,
+    m: ShowsMetrics = ShowsMetrics(),
+): Float? = if (count <= 0) null else podcastShowsScenes(count, 0, m).lastOrNull()?.let { it.top + it.height }
 
 private fun newRowCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
 
@@ -124,8 +130,8 @@ private fun layoutOf(
     carryOn: Boolean,
     time: Boolean,
     newRows: Int,
-    shows: Int,
-    suggested: Int,
+    showsHeight: Float?,
+    suggestedHeight: Float?,
     top: HomeTopButtons,
 ): List<PodcastSection> {
     val iconsOnly = top == HomeTopButtons.ICONS_ONLY
@@ -154,8 +160,8 @@ private fun layoutOf(
     }
     if (time) place(PodcastPart.TIME, TIME_HEIGHT)
     if (newRows > 0) place(PodcastPart.NEW, newHeight(newRows))
-    if (shows > 0) place(PodcastPart.SHOWS, showsHeight(gridRows(shows)))
-    if (suggested > 0) place(PodcastPart.POPULAR, showsHeight(gridRows(suggested)))
+    if (showsHeight != null) place(PodcastPart.SHOWS, showsHeight)
+    if (suggestedHeight != null) place(PodcastPart.POPULAR, suggestedHeight)
     return out
 }
 
@@ -166,13 +172,14 @@ private fun layoutOf(
 fun podcastSections(
     state: PodcastHomeState,
     top: HomeTopButtons,
+    showsMetrics: ShowsMetrics = ShowsMetrics(),
 ): List<PodcastSection> =
     layoutOf(
         carryOn = podcastPartHasData(PodcastPart.CARRY_ON, state),
         time = podcastPartHasData(PodcastPart.TIME, state),
         newRows = newRowCount(state),
-        shows = state.shows.size,
-        suggested = state.suggested.size,
+        showsHeight = showsHeightOf(state, showsMetrics),
+        suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
         top = top,
     )
 
@@ -185,16 +192,17 @@ fun stablePodcastSections(
     state: PodcastHomeState,
     top: HomeTopButtons,
     loading: Boolean,
+    showsMetrics: ShowsMetrics = ShowsMetrics(),
 ): List<PodcastSection> {
-    val next = podcastSections(state, top)
+    val next = podcastSections(state, top, showsMetrics)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == PodcastPart.CARRY_ON }) {
         return layoutOf(
             carryOn = true,
             time = podcastPartHasData(PodcastPart.TIME, state),
             newRows = newRowCount(state),
-            shows = state.shows.size,
-            suggested = state.suggested.size,
+            showsHeight = showsHeightOf(state, showsMetrics),
+            suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
             top = top,
         )
     }
@@ -207,15 +215,11 @@ fun drawnPodcastSections(
     state: PodcastHomeState,
 ): List<PodcastSection> = layout.filter { podcastPartHasData(it.part, state) }
 
-/** How many rows a held [section] has room for: episode rows for New, grid rows for Your shows, else 0. */
+/** How many rows a held [section] has room for: episode rows for New, else 0 (Your shows keeps whole scenes instead). */
 fun rowsThatFit(section: PodcastSection): Int =
     when (section.part) {
         PodcastPart.NEW -> {
             ((section.height - PODCAST_LIST_ROWS_TOP) / PODCAST_NEW_ROW_HEIGHT + 0.001f).toInt()
-        }
-
-        PodcastPart.SHOWS, PodcastPart.POPULAR -> {
-            ((section.height - PODCAST_LIST_ROWS_TOP + PODCAST_SHOW_GAP) / (PODCAST_SHOW_CARD_HEIGHT + PODCAST_SHOW_GAP) + 0.001f).toInt()
         }
 
         else -> {
@@ -244,6 +248,13 @@ fun dialNumber(leftMs: Long?): String? {
 
 /** Whole minutes of [ms], rounded up; null when unknown or zero, so no "0 min" is ever shown. */
 fun wholeMinutes(ms: Long?): Int? = if (ms == null || ms <= 0L) null else minutesCeil(ms)
+
+/** How much of [episode] has been heard, 0 to 1; an unknown or zero length is 0, so its bar is the empty track. */
+fun timeHeardShare(episode: Episode): Float {
+    val length = episode.lengthMs ?: return 0f
+    if (length <= 0L) return 0f
+    return ((episode.positionMs ?: 0L).toFloat() / length).coerceIn(0f, 1f)
+}
 
 /** A day named for a heading line: today, yesterday, or the weekday within the last week; null when older or ahead. */
 sealed interface DayWord {
@@ -319,6 +330,14 @@ const val CARRY_TIP_TOP = 658f
 
 val TIME_RESULT = Place(44f, 176f, 304f, 176f, 24f)
 val TIME_PLAY = Place(28f, 284f, 78f, 78f, 70f)
+
+/** The result card's progress bar, always drawn inside its fixed 176 box (an unstarted episode shows the empty track). */
+const val TIME_PROGRESS_HEIGHT = 4f
+const val TIME_PROGRESS_BOTTOM = 10f
+
+/** It starts clear of the red play button that overlaps the card's bottom left. */
+const val TIME_PROGRESS_LEFT = 60f
+const val TIME_PROGRESS_WIDTH = 136f
 
 private const val TIME_PANEL_NEAR = 52f
 private const val TIME_PANEL_FAR = -30f

@@ -228,6 +228,7 @@ fun HomeARoute(
                     bottomInset = LocalMiniPlayerBottomInset.current,
                     animationsOn = animationsOn,
                     accountButton = accountButton,
+                    showsLook = settings.metroLoopHomeShowsLookA, // MetroLoop: T76
                 )
             }
         }

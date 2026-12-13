@@ -295,7 +295,7 @@ private fun MixACover(
                 scaleX = k
                 scaleY = k
                 translationX = slot.x * ppu
-                translationY = slot.y * ppu
+                translationY = (slot.y + mixAPinOffset(area.scrollUnits())) * ppu
             },
     ) {
         Box(
@@ -346,7 +346,7 @@ private fun MixATitle(
                     val s = 1f + (TITLE_SHRUNK_SCALE - 1f) * p
                     scaleX = s
                     scaleY = s
-                    translationY = TITLE_DROP * p * ppu
+                    translationY = (TITLE_DROP * p + mixAPinOffset(area.scrollUnits())) * ppu
                 },
         color = look.accent,
         fontFamily = homeFontFamily(),

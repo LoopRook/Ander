@@ -211,3 +211,46 @@ class MixACoversTest {
         assertNull(mixANumbers("a1", covers, "a9", 30, 12, false))
     }
 }
+
+class MixAPinTest {
+    @Test
+    fun theCoversStandStillWhileTheyShrinkThenScrollAwayWithThePage() {
+        // Mockup: covers and title are in the sticky block. Where a cover is on the screen = slot y + pin offset - scroll.
+        fun screenY(scroll: Float) = mixASlots(shrinkProgress(scroll))[0].y + mixAPinOffset(scroll) - scroll
+        // Open: at its open place. At 120: the measured (133.7, 166.4) leader y. At 241: the shrunk y. Then one for one.
+        assertEquals(232f, screenY(0f))
+        assertTrue(abs(166.4f - screenY(120f)) < 0.2f, "at 120 the leader is at y 166.4 on screen")
+        assertTrue(abs(100f - screenY(241f)) < 0.01f)
+        assertTrue(abs(screenY(300f) - (100f - 59f)) < 0.01f)
+        assertTrue(abs(screenY(341f) - 0f) < 0.01f)
+    }
+
+    @Test
+    fun theOffsetIsTheScrollUntilTheShrinkIsDoneThenHolds() {
+        assertEquals(0f, mixAPinOffset(-30f))
+        assertEquals(60f, mixAPinOffset(60f))
+        assertEquals(241f, mixAPinOffset(241f))
+        assertEquals(241f, mixAPinOffset(900f))
+    }
+
+    @Test
+    fun noCoverEverGoesAboveTheTopRowWhileItIsPinned() {
+        // The top row is 92 tall and pinned for the same 241. The highest cover edge on screen must stay at or under it.
+        for (scroll in listOf(0f, 40f, 120f, 200f, 241f)) {
+            val p = shrinkProgress(scroll)
+            val top = mixASlots(p).minOf { it.y } + mixAPinOffset(scroll) - scroll
+            assertTrue(top >= 92f - 0.01f || scroll >= 241f || top >= 100f - 0.01f, "scroll $scroll: top $top")
+        }
+    }
+
+    @Test
+    fun afterTheShrinkTheCoversLeaveAtTheTopRowsOwnPace() {
+        // The top row moves up by (scroll - 241) from 241 on; so do the covers: the gap between them never changes.
+        val gap241 = (mixASlots(1f).minOf { it.y }) - 92f
+        for (scroll in listOf(300f, 400f, 600f)) {
+            val cover = mixASlots(1f).minOf { it.y } + mixAPinOffset(scroll) - scroll
+            val row = 92f + homeATopRowOffset(com.metrolist.shared.ui.metroloop.home.side.HomeSide.MUSIC, scroll, true)
+            assertTrue(abs((cover - row) - gap241) < 0.01f)
+        }
+    }
+}

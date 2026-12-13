@@ -215,6 +215,8 @@ fun HomeBRoute(
                         scroll = podcastScroll,
                         bottomInset = LocalMiniPlayerBottomInset.current,
                         accountButton = accountButton,
+                        showsOrder = settings.metroLoopHomeShowsOrderB, // MetroLoop: T76
+                        onShowsOrder = { settings.metroLoopHomeShowsOrderB = it }, // MetroLoop: T76
                     )
                 }
             }

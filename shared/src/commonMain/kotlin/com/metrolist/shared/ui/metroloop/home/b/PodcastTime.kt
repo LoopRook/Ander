@@ -10,11 +10,13 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -338,6 +341,25 @@ private fun ResultCard(
                     )
                 }
             }
+            if (offer != null) {
+                // Always drawn inside the fixed box: an unstarted episode shows the empty track, never a shorter card.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = metrics.dp(TIME_PROGRESS_LEFT), bottom = metrics.dp(TIME_PROGRESS_BOTTOM))
+                        .width(metrics.dp(TIME_PROGRESS_WIDTH))
+                        .height(metrics.dp(TIME_PROGRESS_HEIGHT))
+                        .clip(CardShape)
+                        .background(PodcastInk.copy(alpha = 0.15f)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(timeHeardShare(offer))
+                            .background(PodcastInk),
+                    )
+                }
+            }
         }
     }
 }
@@ -359,6 +381,19 @@ private fun TryButton(
                 TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
             },
         )
+    val text = stringResource(Res.string.metroloop_podcast_try, label)
+    // The label shrinks to the card's inner width instead of clipping at large text sizes.
+    val labelSp =
+        rememberFittedSp(
+            text = text,
+            maxSp = 13f,
+            minSp = 9f,
+            widthPx = metrics.px(TIME_RESULT.width - 2 * PANEL_PAD_X - 2 * 12f),
+            heightPx = metrics.px(TRY_HEIGHT - 10f),
+            maxLines = 1,
+            lineHeightFactor = 1.2f,
+            letterSpacingEm = -0.02f,
+        )
     // The drawn panel stays 38 units; the touch target around it is never under 48 dp, as the side's other buttons.
     Box(
         modifier
@@ -370,18 +405,21 @@ private fun TryButton(
         Box(
             Modifier
                 .height(metrics.dp(TRY_HEIGHT))
+                .widthIn(max = metrics.dp(TIME_RESULT.width - 2 * PANEL_PAD_X))
                 .homeBPanel(look, dark = true)
                 .padding(horizontal = metrics.dp(12f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = stringResource(Res.string.metroloop_podcast_try, label),
+                text = text,
                 color = DarkInk,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                fontSize = labelSp.sp,
                 letterSpacing = (-0.02).em,
+                lineHeight = (labelSp * 1.2f).sp,
                 maxLines = 1,
+                softWrap = false,
             )
         }
     }

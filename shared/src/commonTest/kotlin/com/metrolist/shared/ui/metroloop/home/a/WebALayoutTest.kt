@@ -1,56 +1,177 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T62: style A's web numbers against the measurements (research/style-a-measurements.md section 7). Names here are
- * invented: the five places, the round scale, the name under an outer cover and the nudge's two waits.
+ * T71: the Petals web's geometry (research/ui-mockups/round17-web, Mural option 1), checked against the mockup's places,
+ * sizes, chips and the nudge's two waits. Names here are invented.
  */
 
 package com.metrolist.shared.ui.metroloop.home.a
 
 import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.ui.metroloop.home.b.WebNode
 import com.metrolist.shared.ui.metroloop.home.picks.WebStop
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WebALayoutTest {
-    private fun artist(id: String) = ArtistItem(id = id, title = id.replaceFirstChar { it.uppercase() }, thumbnail = null)
+    private fun artist(
+        id: String,
+        title: String = id.replaceFirstChar { it.uppercase() },
+    ) = ArtistItem(id = id, title = title, thumbnail = null)
 
-    private val stop = WebStop(artist("lead"), listOf(artist("a"), artist("b"), artist("c"), artist("d"), artist("e")))
+    private val stop =
+        WebStop(
+            artist("lead", "Lowfield Choir"),
+            listOf(
+                artist("a", "Velvet Static"),
+                artist("b", "Moss Quartet"),
+                artist("c", "Second Window"),
+                artist("d", "Ember Club"),
+                artist("e", "Tidewater"),
+            ),
+        )
+
+    /** Every name long enough to reach the chip cap, so the pairs are tested at their widest. */
+    private val longStop =
+        WebStop(
+            artist("lead", "Lowfield Choir"),
+            listOf(
+                artist("a", "Florence and the Machine Tribute"),
+                artist("b", "Mumford and Sons Band"),
+                artist("c", "The Extremely Long Artist Name"),
+                artist("d", "Second Window Ensemble"),
+                artist("e", "Amber Hours Orchestra"),
+            ),
+        )
+
+    private fun overlaps(
+        a: PetalsRect,
+        b: PetalsRect,
+    ): Boolean = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
     @Test
-    fun theCoversTakeTheMockupsFivePlacesAndScales() {
-        assertEquals(
-            listOf(
-                WebNode("lead", 196f, 184f, 1.22f, centre = true),
-                WebNode("a", 196f, 42f, 0.6f, centre = false),
-                WebNode("b", 328f, 140f, 0.6f, centre = false),
-                WebNode("c", 290f, 318f, 0.6f, centre = false),
-                WebNode("d", 102f, 318f, 0.6f, centre = false),
-                WebNode("e", 64f, 140f, 0.6f, centre = false),
-            ),
-            webASlots(stop),
-        )
-        // Fewer than five close up, and a cover with no artist is left out.
-        assertEquals(listOf("lead", "a"), webASlots(WebStop(artist("lead"), listOf(artist("a")))).map { it.artistId })
+    fun theCoversTakeThePetalsPlacesAndSizes() {
+        val covers = petalsCovers(stop)
+        assertEquals(listOf("lead", "a", "b", "c", "d", "e"), covers.map { it.artistId })
+        assertEquals(listOf(196f, 64f, 330f, 340f, 62f, 250f), covers.map { it.x })
+        assertEquals(listOf(205f, 62f, 62f, 262f, 300f, 346f), covers.map { it.y })
+        assertEquals(listOf(236f, 108f, 116f, 96f, 104f, 112f), covers.map { it.size })
+        assertEquals(listOf(true, false, false, false, false, false), covers.map { it.centre })
+        // The middle cover is the biggest one, and a cover keeps the shape of its artist.
+        assertTrue(covers.first().size > covers.drop(1).maxOf { it.size })
+        covers.forEach { assertEquals(petalsShapeFor(it.artistId), it.shape) }
+    }
+
+    @Test
+    fun fewerCoversCloseUpAndAnArtistIsNeverDrawnTwice() {
+        assertEquals(listOf("lead", "a"), petalsCovers(WebStop(artist("lead"), listOf(artist("a")))).map { it.artistId })
         assertEquals(
             listOf("lead", "e"),
-            webASlots(WebStop(artist("lead"), listOf(artist(""), artist("lead"), artist("e")))).map { it.artistId },
+            petalsCovers(WebStop(artist("lead"), listOf(artist(""), artist("lead"), artist("e")))).map { it.artistId },
         )
     }
 
     @Test
-    fun namesSitCentredUnderOuterCoversAndLongOnesStayOnThePage() {
-        for (node in webASlots(stop).filter { !it.centre }) {
-            val rect = webALabelRect(node.x, node.y, node.scale)
-            assertEquals(WEB_A_LABEL_WIDTH, rect.width)
-            assertEquals(node.x, rect.left + rect.width / 2f, 0.001f)
-            // Under the cover, and inside the page: a longer name is ellipsized, never clipped by the screen edge.
-            val coverBottom = node.y + 124f * node.scale / 2f
-            assertTrue(rect.top > coverBottom, "${node.artistId}'s name overlaps its cover")
-            assertTrue(rect.left >= 0f, "${node.artistId}'s name leaves the left edge")
-            assertTrue(rect.left + rect.width <= 392f, "${node.artistId}'s name leaves the right edge")
+    fun everyChipSitsInsideTheStageAndTheBlock() {
+        for (scale in listOf(1f, 1.3f)) {
+            for (chip in petalsChips(stop, scale)) {
+                val rect = chip.rect
+                val top = PETALS_STAGE_TOP + rect.top
+                assertTrue(rect.left >= 0f, "${chip.name} leaves the left edge")
+                assertTrue(rect.right <= PETALS_BLOCK_WIDTH, "${chip.name} leaves the right edge")
+                assertTrue(top >= PETALS_STAGE_TOP, "${chip.name} starts above the stage")
+                assertTrue(
+                    top + rect.height <= PETALS_STAGE_TOP + PETALS_STAGE_HEIGHT,
+                    "${chip.name} runs past the stage",
+                )
+                assertTrue(top + rect.height <= HOME_A_WEB_HEIGHT, "${chip.name} runs past the part")
+            }
+        }
+    }
+
+    @Test
+    fun noTwoChipsOverlapAtNormalOrLargeText() {
+        for (scale in listOf(1f, 1.3f)) {
+            val chips = petalsChips(longStop, scale)
+            assertEquals(5, chips.size)
+            for (i in chips.indices) {
+                for (j in i + 1 until chips.size) {
+                    assertFalse(
+                        overlaps(chips[i].rect, chips[j].rect),
+                        "${chips[i].name} overlaps ${chips[j].name} at $scale",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun chipsShowOrdinaryNamesInFullAtNormalAndLargeText() {
+        // "Lowfield Choir" must read in full at 1.0x and 1.3x (the preview lost its first letters to a neighbour).
+        for (scale in listOf(1f, 1.3f)) {
+            val width = petalsChipWidth("Lowfield Choir", scale)
+            assertTrue(width >= 14 * 8f * scale + 24f, "the chip is narrower than its text at $scale")
+            assertTrue(width <= 150f * scale + 0.01f, "the chip is wider than the mockup's cap at $scale")
+            assertTrue(width <= PETALS_CHIP_CAP, "the chip is wider than the pair cap at $scale")
+        }
+        // A name longer than the cap allows is ellipsized, not pushed off the block.
+        val long = "The Longfield Community Choir of Somewhere Else"
+        for (scale in listOf(1f, 1.3f)) {
+            val width = petalsChipWidth(long, scale)
+            assertEquals(minOf(150f * scale, PETALS_CHIP_CAP), width, 0.01f)
+            val rect = petalsChipRect(long, 340f, 262f, 96f, scale)
+            assertTrue(rect.left >= PETALS_CHIP_MARGIN, "the long chip leaves the left edge")
+            assertTrue(rect.right <= PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN, "the long chip leaves the right edge")
+        }
+    }
+
+    @Test
+    fun theGiantNameClearsTheHelpAndTheHeadingAtEveryWidth() {
+        assertEquals(PETALS_HEADING_TOP, petalsHeadingTop(1f), 0.01f)
+        assertEquals(78f, petalsNameDesignSp("Vela"))
+        assertEquals(58f, petalsNameDesignSp("Lowfield Q"), 0.01f)
+        for (width in listOf(392f, 320f)) {
+            val metrics = homeAMetrics(width)
+            for (text in listOf(1f, 1.3f)) {
+                val nameSp = petalsNameSp("Vela", text, metrics.scale)
+                val nameTop = metrics.dp(PETALS_NAME_TOP).value
+                val nameLine = nameSp * 0.95f * text
+                val helpTop = metrics.dp(PETALS_HELP_TOP).value
+                assertTrue(nameTop + nameLine <= helpTop + 0.01f, "the name reaches the help at $width / $text")
+                val headingTop = metrics.dp(petalsHeadingTop(text)).value
+                val headingLine = PETALS_HEADING_LINE * metrics.scale * text
+                assertTrue(headingTop + headingLine <= nameTop + 0.01f, "the heading reaches the name at $width / $text")
+            }
+        }
+    }
+
+    @Test
+    fun chipTextScalesWithThePhoneWidth() {
+        assertEquals(14f, petalsChipSp(1f), 0.001f)
+        assertEquals(14f * 320f / 392f, petalsChipSp(homeAMetrics(320f).scale), 0.001f)
+    }
+
+    @Test
+    fun everyCoverIsAButtonAtLeast48dpAcross() {
+        val covers = petalsCovers(stop)
+        for (width in listOf(392f, 320f)) {
+            val metrics = homeAMetrics(width)
+            val smallest = covers.minOf { metrics.dp(it.size).value }
+            assertTrue(smallest >= 48f, "a cover is $smallest dp at $width")
+        }
+    }
+
+    @Test
+    fun everyShapeStaysInsideItsBox() {
+        for (shape in PetalsShape.entries) {
+            val points = lobedCoverPoints(shape.lobes, shape.depth)
+            assertEquals(MIX_SHAPE_STEPS, points.size)
+            points.forEach { (x, y) ->
+                assertTrue(x in 0f..1f && y in 0f..1f, "$shape point $x,$y outside the box")
+                assertTrue(hypot(x - 0.5f, y - 0.5f) <= 0.5f + 0.001f, "$shape point $x,$y outside the circle")
+            }
         }
     }
 
@@ -71,24 +192,24 @@ class WebALayoutTest {
 
     @Test
     fun theNudgeStartsOnlyWhenTheWebIsMostlyInView() {
-        // The web part: y 1702.8, 546 tall until part 6. On an 800 unit screen it is fully there when it starts.
-        assertEquals(1f, webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 1702.8f, viewport = 800f))
+        // The web part: y 1702.8, 612 tall. On an 800 unit screen it is fully there when it starts.
+        assertEquals(1f, webAVisibleFraction(top = 1702.8f, height = 612f, scroll = 1702.8f, viewport = 800f))
         // Only its first 35 per cent on screen is exactly the nudge's threshold.
         assertEquals(
             0.35f,
-            webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 1702.8f + 546f * 0.65f, viewport = 800f),
+            webAVisibleFraction(top = 1702.8f, height = 612f, scroll = 1702.8f + 612f * 0.65f, viewport = 800f),
             0.001f,
         )
-        assertEquals(0f, webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 2300f, viewport = 800f))
+        assertEquals(0f, webAVisibleFraction(top = 1702.8f, height = 612f, scroll = 2400f, viewport = 800f))
     }
 
     @Test
     fun aWebThatMovedDownIsNotVisibleAtTheOldPlace() {
         // The failure M1 describes: a stale top of 500 says enough of the web is on screen at scroll 0, the real top does not.
         assertTrue(
-            webAVisibleFraction(top = 500f, height = 546f, scroll = 0f, viewport = 800f) >=
+            webAVisibleFraction(top = 500f, height = 612f, scroll = 0f, viewport = 800f) >=
                 WEB_A_NUDGE_VIEWPORT_FRACTION,
         )
-        assertEquals(0f, webAVisibleFraction(top = 1702.8f, height = 546f, scroll = 0f, viewport = 800f))
+        assertEquals(0f, webAVisibleFraction(top = 1702.8f, height = 612f, scroll = 0f, viewport = 800f))
     }
 }

@@ -1,26 +1,15 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T62: style A's web numbers (research/style-a-measurements.md section 7), pure. The five places and their scales are
- * style B's measured ones, so they are reused rather than copied; style A wraps them with its own name width, the
- * nudge's waits and the rule that starts it when the part comes into view.
+ * T62: style A's web numbers that are not geometry (research/style-a-measurements.md section 7), pure. The places and the
+ * chips are the Petals drawing's own (see PetalsLayout.kt); this file keeps the nudge's waits and the rule that starts it
+ * when the part comes into view.
+ * T71: the Petals geometry moved to PetalsLayout.kt when the web was restyled.
  */
 
 package com.metrolist.shared.ui.metroloop.home.a
 
-import com.metrolist.shared.ui.metroloop.home.b.WebLabelRect
-import com.metrolist.shared.ui.metroloop.home.b.WebNode
-import com.metrolist.shared.ui.metroloop.home.b.webLabelRect
-import com.metrolist.shared.ui.metroloop.home.b.webNodes
-import com.metrolist.shared.ui.metroloop.home.picks.WebStop
-
-/** The part's side padding, heading, help line and web area, in design units from the part's top. */
+/** The part's side padding for the heading and the help line. */
 const val WEB_A_SIDE = 24f
-const val WEB_A_HEADING_TOP = 54f
-const val WEB_A_HELP_TOP = 92f
-const val WEB_A_AREA_TOP = 142f
-
-/** The name under an outer cover is 100 wide in the mockup (the span reaches 50 either side of the cover). */
-const val WEB_A_LABEL_WIDTH = 100f
 
 /** Heard artists (every cover but the middle that has been visited) are drawn this desaturated and this faint. */
 const val WEB_A_HEARD_SATURATION = 0.35f
@@ -40,22 +29,6 @@ const val WEB_A_NUDGE_SCALE = 1.09f
 /** The web nudges once this much of the part is on screen (the mockup's 35 per cent). */
 const val WEB_A_NUDGE_VIEWPORT_FRACTION = 0.35f
 
-/** Style A's covers: the centre at (196, 184) at 1.22 and up to five around it at 0.6, exactly as style B. */
-fun webASlots(stop: WebStop): List<WebNode> = webNodes(stop)
-
-/**
- * The name under a cover whose middle is ([x], [y]) at [scale]: centred on it, [WEB_A_LABEL_WIDTH] wide, starting the
- * mockup's 134 design units under the box's top (so 72 under its middle), times the scale.
- */
-fun webALabelRect(
-    x: Float,
-    y: Float,
-    scale: Float,
-): WebLabelRect {
-    val top = webLabelRect(x, y, scale).top
-    return WebLabelRect(x - WEB_A_LABEL_WIDTH / 2f, top, WEB_A_LABEL_WIDTH)
-}
-
 /**
  * How long to wait before the next pulse, or null when none may run: 200 ms for the first, 4000 ms for the second, and
  * nothing once both have run or the web has been used.
@@ -73,7 +46,7 @@ fun webANudgeDelayMs(
 
 /**
  * When the cover at [index] among the outer covers starts its pulse: 0, 90, 180, 270, then 360 ms, as the mockup's
- * `index * .09 s`. The middle cover is drawn last, so an outer cover's place in that list is its index among the outers.
+ * `index * .09 s`.
  */
 fun webANudgeStaggerMs(index: Int): Long = index.coerceAtLeast(0) * WEB_A_NUDGE_STEP_MS
 
