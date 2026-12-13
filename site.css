@@ -10,7 +10,7 @@
 /* ================================================================ looks
    The page has two styles (html[data-style]) and three themes (html[data-theme]).
    Everything below the opening reads these values, so one set of markup serves both. */
-:root{--c:#5e6a7f;--red:#e4354a;transition:--c .5s;--r:2px;--gutter:68px;--nav-h:52px}
+:root{--c:#5e6a7f;--red:#e4354a;transition:--c .5s;--r:2px;--gutter:68px;--nav-h:53px}
 
 /* ---- Style B: grey walls, square floating panels, real shadows. Red means play. */
 html[data-style=b],:root{
