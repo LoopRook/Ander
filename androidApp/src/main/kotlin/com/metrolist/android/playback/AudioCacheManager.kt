@@ -966,6 +966,9 @@ class AudioCacheManager(
             storageLock.song(songId) {
                 val existing = database.dao().cachedAudio(songId)
                 if (existing?.kind == KIND_DOWNLOAD && audioAvailable(existing.filePath)) return@song false
+                // One document must never feed two songs: the other row would delete this file on removal.
+                val owner = database.dao().cachedAudioByPath(documentUri)
+                if (owner != null && owner.songId != songId) return@song false
                 val storedSize = fileSize.takeIf { it > 0 } ?: audioSize(documentUri)
                 if (storedSize < MIN_AUDIO_BYTES || !audioAvailable(documentUri)) return@song false
                 val now = System.currentTimeMillis()
@@ -993,6 +996,10 @@ class AudioCacheManager(
                         Instant.fromEpochMilliseconds(cachedAt).toLocalDateTime(TimeZone.UTC),
                     )
                     database.dao().updateCachedInfo(songId, false)
+                }
+                // The replaced row was only a cache copy; its file is not the folder file and is now unindexed.
+                if (existing?.kind == KIND_CACHE && existing.filePath != documentUri && !deleteAudio(existing.filePath)) {
+                    Timber.tag(TAG).w("Could not remove the replaced cache file songId=%s", songId)
                 }
                 true
             }

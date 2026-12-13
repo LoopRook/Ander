@@ -51,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.annotation.DelicateCoilApi
 import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
@@ -147,6 +148,8 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.pluralStringResource
@@ -201,7 +204,7 @@ fun StorageSettingsScreen(
     var storageOperationFailed by remember { mutableStateOf(false) }
     var activeStorageOperations by remember { mutableIntStateOf(0) }
     var folderImportRunning by remember { mutableStateOf(false) }
-    var folderImportProgress by remember { mutableStateOf<FolderAudioImport.Progress?>(null) }
+    val folderImportProgress by folderAudioImport.progress.collectAsStateWithLifecycle()
     var folderImportResult by remember { mutableStateOf<FolderAudioImport.Result?>(null) }
     var showFolderImportOffer by remember { mutableStateOf(false) }
     var folderImportJob by remember { mutableStateOf<Job?>(null) }
@@ -248,6 +251,12 @@ fun StorageSettingsScreen(
         migrationFailed = false
         migrationInProgress = true
         coroutineScope.launch {
+            // Count before migration: moving existing private downloads in must not look like pre-existing audio.
+            val folderHadAudio =
+                offerFolderImportAfterMigration &&
+                    Settings.shared.customDownloadPath
+                        .takeIf(String::isNotBlank)
+                        ?.let { path -> withContext(Dispatchers.IO) { folderAudioImport.countAudioFiles(path) } > 0 } == true
             val allMoved =
                 runCatching { audioCacheManager.migrateDownloadsToConfiguredLocation() }
                     .onFailure {
@@ -257,14 +266,7 @@ fun StorageSettingsScreen(
             migrationFailed = !allMoved
             migrationInProgress = false
             downloadSize = audioCacheManager.getDownloadSizeBytes()
-            if (offerFolderImportAfterMigration && !migrationFailed) {
-                val path = Settings.shared.customDownloadPath
-                if (path.isNotBlank() &&
-                    withContext(Dispatchers.IO) { folderAudioImport.countAudioFiles(path) } > 0
-                ) {
-                    showFolderImportOffer = true
-                }
-            }
+            if (folderHadAudio && !migrationFailed) showFolderImportOffer = true
         }
     }
     val legacyStoragePermissionLauncher =
@@ -392,37 +394,39 @@ fun StorageSettingsScreen(
         val path = Settings.shared.customDownloadPath
         if (path.isBlank() || folderImportRunning) return
         folderImportResult = null
-        folderImportProgress = FolderAudioImport.Progress(0, 0, 0, 0, saving = false)
+        folderAudioImport.resetProgress()
         folderImportRunning = true
-        folderImportJob =
+        val job =
             coroutineScope.launch {
                 try {
-                    val result =
-                        folderAudioImport.import(path) { progress ->
-                            folderImportProgress = progress
-                        }
-                    folderImportRunning = false
-                    folderImportProgress = null
-                    folderImportResult = result
+                    val result = folderAudioImport.import(path)
+                    if (folderImportJob === currentCoroutineContext()[Job]) {
+                        folderImportRunning = false
+                        folderImportResult = result
+                    }
                     refreshStorageSizes()
                 } catch (e: CancellationException) {
+                    withContext(NonCancellable) { refreshStorageSizes() }
                     throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Folder import failed")
                     storageOperationFailed = true
                 } finally {
-                    folderImportRunning = false
-                    folderImportProgress = null
-                    folderImportJob = null
+                    // A restarted scan owns the state now; a late finally must not clear it.
+                    if (folderImportJob === currentCoroutineContext()[Job]) {
+                        folderImportRunning = false
+                        folderImportJob = null
+                        folderAudioImport.resetProgress()
+                    }
                 }
             }
+        folderImportJob = job
     }
 
     fun cancelFolderImport() {
         folderImportJob?.cancel()
-        folderImportJob = null
         folderImportRunning = false
-        folderImportProgress = null
+        folderAudioImport.resetProgress()
     }
 
     fun requestCacheLimit(

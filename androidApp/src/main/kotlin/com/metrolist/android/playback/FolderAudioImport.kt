@@ -3,19 +3,26 @@ package com.metrolist.android.playback
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.FolderImportSongRow
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.storage.FolderAudioFile
 import com.metrolist.shared.storage.FolderImportMatches
+import com.metrolist.shared.storage.FolderImportProgressGate
 import com.metrolist.shared.storage.FolderSong
 import com.metrolist.shared.storage.matchFolderAudioFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Indexes audio that is already in the chosen folder as downloads. It never copies, moves or deletes a
@@ -42,6 +49,17 @@ internal class FolderAudioImport(
         val duplicateFiles: Int,
     )
 
+    private val _progress = MutableStateFlow<Progress?>(null)
+    val progress: StateFlow<Progress?> = _progress.asStateFlow()
+    private val importRun = AtomicLong()
+    private val progressGate = FolderImportProgressGate()
+
+    fun resetProgress() {
+        importRun.incrementAndGet()
+        progressGate.reset()
+        _progress.value = null
+    }
+
     suspend fun countAudioFiles(
         treeUri: String,
         limit: Int = 1,
@@ -50,13 +68,31 @@ internal class FolderAudioImport(
             runCatching { collectAudioDocuments(Uri.parse(treeUri), limit).size }.getOrDefault(0)
         }
 
-    suspend fun import(
-        treeUri: String,
-        onProgress: (Progress) -> Unit = {},
-    ): Result =
+    suspend fun import(treeUri: String): Result =
         withContext(Dispatchers.IO) {
+            val run = importRun.incrementAndGet()
+            progressGate.reset()
+
+            fun report(
+                progress: Progress,
+                force: Boolean = false,
+            ) {
+                if (importRun.get() != run) return
+                if (!progressGate.shouldEmit(SystemClock.elapsedRealtime(), force)) return
+                _progress.value = progress
+            }
+
+            report(Progress(0, 0, 0, 0, saving = false), force = true)
             val tree = Uri.parse(treeUri)
             val documents = collectAudioDocuments(tree, limit = null)
+            // A document already bound to a download must never be matched to a second song.
+            val indexedPaths =
+                database
+                    .dao()
+                    .cachedAudioByLastAccessed(KIND_DOWNLOAD)
+                    .mapTo(mutableSetOf()) { it.filePath }
+            val pending = documents.filterNot { it.uri.toString() in indexedPaths }
+            val alreadyIndexed = documents.size - pending.size
             val rows = database.dao().folderImportSongs()
             val rowsById = rows.associateBy(FolderImportSongRow::id)
             val downloadedIds = audioCacheManager.downloadedIds(rows.map { it.id })
@@ -71,20 +107,34 @@ internal class FolderAudioImport(
                         alreadyDownloaded = row.id in downloadedIds,
                     )
                 }
+            report(Progress(0, pending.size, 0, 0, saving = false), force = true)
             val files =
-                documents.mapIndexed { index, document ->
+                pending.mapIndexed { index, document ->
                     currentCoroutineContext().ensureActive()
                     val file = readAudioFile(document)
-                    onProgress(Progress(index + 1, documents.size, 0, 0, saving = false))
+                    report(
+                        Progress(index + 1, pending.size, 0, 0, saving = false),
+                        force = index == pending.lastIndex,
+                    )
                     file
                 }
             val matches = matchFolderAudioFiles(files, songs)
-            val saved = saveMatches(matches, rowsById, documents.size, onProgress)
+            val saved = saveMatches(matches, rowsById, pending.size) { progress -> report(progress) }
+            report(
+                Progress(
+                    scannedFiles = pending.size,
+                    totalFiles = pending.size,
+                    savedSongs = saved,
+                    totalMatches = matches.matches.size,
+                    saving = true,
+                ),
+                force = true,
+            )
             Result(
                 matchedSongs = matches.matches.size,
                 savedSongs = saved,
                 unmatchedFiles = matches.unmatchedFileCount + (matches.matches.size - saved),
-                alreadyDownloadedFiles = matches.alreadyDownloadedFileCount,
+                alreadyDownloadedFiles = matches.alreadyDownloadedFileCount + alreadyIndexed,
                 duplicateFiles = matches.duplicateFileCount,
             )
         }
@@ -93,7 +143,7 @@ internal class FolderAudioImport(
         matches: FolderImportMatches,
         rowsById: Map<String, FolderImportSongRow>,
         totalFiles: Int,
-        onProgress: (Progress) -> Unit,
+        report: (Progress) -> Unit,
     ): Int {
         var saved = 0
         matches.matches.forEachIndexed { index, match ->
@@ -114,7 +164,7 @@ internal class FolderAudioImport(
                     )
                 if (imported) saved++
             }
-            onProgress(
+            report(
                 Progress(
                     scannedFiles = totalFiles,
                     totalFiles = totalFiles,
@@ -145,7 +195,7 @@ internal class FolderAudioImport(
             // The name is still usable; never log document names.
             Timber.tag(TAG).d("Could not read tags from one folder file")
         } finally {
-            runCatching { retriever.release() }
+            val _ = runCatching { retriever.release() }
         }
         return FolderAudioFile(
             documentUri = document.uri.toString(),

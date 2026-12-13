@@ -70,7 +70,16 @@ fun matchFolderAudioFiles(
                         abs(song.durationSeconds * 1_000L - file.durationMs) <= DURATION_TOLERANCE_MS
                 }
             }
-        val song = withinDuration.singleOrNull()
+        val fileAlbum = file.album?.let(::normalizeFolderMatchText)?.takeIf(String::isNotEmpty)
+        val byAlbum =
+            if (withinDuration.size > 1 && fileAlbum != null) {
+                withinDuration.filter { song ->
+                    normalizeFolderMatchText(song.album.orEmpty()) == fileAlbum
+                }
+            } else {
+                withinDuration
+            }
+        val song = byAlbum.singleOrNull()
         when {
             song == null -> {
                 unmatched++
@@ -113,6 +122,31 @@ internal fun normalizeFolderMatchText(value: String): String =
         }
     }
 
+/** Limits progress updates to one per [intervalMs] unless forced, so a large scan cannot flood the UI. */
+class FolderImportProgressGate(
+    private val intervalMs: Long = 100L,
+) {
+    private var lastEmittedAt: Long? = null
+
+    fun shouldEmit(
+        nowMs: Long,
+        force: Boolean = false,
+    ): Boolean {
+        if (force) {
+            lastEmittedAt = nowMs
+            return true
+        }
+        val last = lastEmittedAt
+        if (last != null && nowMs - last < intervalMs) return false
+        lastEmittedAt = nowMs
+        return true
+    }
+
+    fun reset() {
+        lastEmittedAt = null
+    }
+}
+
 private data class FileIdentity(
     val key: String,
 )
@@ -120,22 +154,29 @@ private data class FileIdentity(
 private fun FolderAudioFile.identity(): FileIdentity? {
     val taggedTitle = title?.takeIf(String::isNotBlank)
     val taggedArtist = artist?.takeIf(String::isNotBlank)
-    val titleText: String
-    val artistText: String
     if (taggedTitle != null && taggedArtist != null) {
-        titleText = taggedTitle
-        artistText = taggedArtist
-    } else {
-        val baseName = displayName.substringBeforeLast('.', displayName).trim()
-        val separator = baseName.indexOf(" - ")
-        if (separator <= 0) return null
-        artistText = baseName.substring(0, separator)
-        titleText = baseName.substring(separator + 3)
+        return FileIdentity(songKey(taggedTitle, taggedArtist))
     }
-    val title = normalizeFolderMatchText(titleText)
-    val artist = normalizeFolderMatchText(artistText)
+    // A single tag is only a confirmation of the file name; if it disagrees, the file is not confident.
+    val parsed = parseFileName() ?: return null
+    if (taggedTitle != null && normalizeFolderMatchText(taggedTitle) != parsed.title) return null
+    if (taggedArtist != null && normalizeFolderMatchText(taggedArtist) != parsed.artist) return null
+    return FileIdentity(songKey(parsed.title, parsed.artist))
+}
+
+private data class ParsedName(
+    val title: String,
+    val artist: String,
+)
+
+private fun FolderAudioFile.parseFileName(): ParsedName? {
+    val baseName = displayName.substringBeforeLast('.', displayName).trim()
+    val separator = baseName.indexOf(" - ")
+    if (separator <= 0) return null
+    val artist = normalizeFolderMatchText(baseName.substring(0, separator))
+    val title = normalizeFolderMatchText(baseName.substring(separator + 3))
     if (title.isEmpty() || artist.isEmpty()) return null
-    return FileIdentity(songKey(title, artist))
+    return ParsedName(title, artist)
 }
 
 private fun songKey(

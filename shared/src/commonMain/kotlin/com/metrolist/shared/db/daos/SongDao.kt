@@ -383,6 +383,7 @@ interface SongDao {
         SELECT song.id, song.title, song.customTitle, song.customArtist, song.albumName, song.duration, song.thumbnailUrl,
             (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name AS name FROM song_artist_map sam JOIN artist a ON a.id = sam.artistId WHERE sam.songId = song.id ORDER BY sam.position)) AS artistNames
         FROM song
+        WHERE song.isLocal = 0
         ORDER BY song.rowid
         """,
     )

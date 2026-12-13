@@ -2,6 +2,8 @@ package com.metrolist.shared.storage
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class FolderAudioImportTest {
     private val songA = FolderSong(id = "a", title = "First Song", artist = "Artist One", durationSeconds = 200)
@@ -12,6 +14,7 @@ class FolderAudioImportTest {
         name: String,
         title: String? = null,
         artist: String? = null,
+        album: String? = null,
         durationMs: Long? = null,
         uri: String = "content://tree/document/$name",
     ) = FolderAudioFile(
@@ -19,6 +22,7 @@ class FolderAudioImportTest {
         displayName = name,
         title = title,
         artist = artist,
+        album = album,
         durationMs = durationMs,
     )
 
@@ -51,6 +55,81 @@ class FolderAudioImportTest {
             matchFolderAudioFiles(
                 listOf(file("Artist One - First Song.opus", title = "Unknown Song", artist = "Nobody")),
                 listOf(songA, songB),
+            )
+
+        assertEquals(emptyList(), result.matches.map { it.songId })
+        assertEquals(1, result.unmatchedFileCount)
+    }
+
+    @Test
+    fun `a lone title tag must agree with the file name`() {
+        val agreed =
+            matchFolderAudioFiles(
+                listOf(file("Artist One - First Song.opus", title = "First Song")),
+                listOf(songA),
+            )
+        val contradicted =
+            matchFolderAudioFiles(
+                listOf(file("Artist One - First Song.opus", title = "Different Song")),
+                listOf(songA),
+            )
+
+        assertEquals(listOf("a"), agreed.matches.map { it.songId })
+        assertEquals(emptyList(), contradicted.matches.map { it.songId })
+        assertEquals(1, contradicted.unmatchedFileCount)
+    }
+
+    @Test
+    fun `a lone artist tag must agree with the file name`() {
+        val agreed =
+            matchFolderAudioFiles(
+                listOf(file("Artist One - First Song.opus", artist = "Artist One")),
+                listOf(songA),
+            )
+        val contradicted =
+            matchFolderAudioFiles(
+                listOf(file("Artist One - First Song.opus", artist = "Cover Band")),
+                listOf(songA),
+            )
+
+        assertEquals(listOf("a"), agreed.matches.map { it.songId })
+        assertEquals(emptyList(), contradicted.matches.map { it.songId })
+        assertEquals(1, contradicted.unmatchedFileCount)
+    }
+
+    @Test
+    fun `a lone tag without an artist separator skips the file`() {
+        val result =
+            matchFolderAudioFiles(
+                listOf(file("First Song.opus", title = "First Song")),
+                listOf(songA),
+            )
+
+        assertEquals(emptyList(), result.matches.map { it.songId })
+        assertEquals(1, result.unmatchedFileCount)
+    }
+
+    @Test
+    fun `album breaks a tie between identical titles and artists`() {
+        val standard = songA.copy(id = "standard", album = "Standard Album")
+        val deluxe = songA.copy(id = "deluxe", album = "Deluxe Album")
+        val result =
+            matchFolderAudioFiles(
+                listOf(file("x.opus", title = "First Song", artist = "Artist One", album = "Deluxe Album", durationMs = 200_000)),
+                listOf(standard, deluxe),
+            )
+
+        assertEquals(listOf("deluxe"), result.matches.map { it.songId })
+    }
+
+    @Test
+    fun `an album that matches no candidate leaves the file unmatched`() {
+        val standard = songA.copy(id = "standard", album = "Standard Album")
+        val deluxe = songA.copy(id = "deluxe", album = "Deluxe Album")
+        val result =
+            matchFolderAudioFiles(
+                listOf(file("x.opus", title = "First Song", artist = "Artist One", album = "Other Album", durationMs = 200_000)),
+                listOf(standard, deluxe),
             )
 
         assertEquals(emptyList(), result.matches.map { it.songId })
@@ -105,6 +184,28 @@ class FolderAudioImportTest {
         assertEquals(emptyList(), result.matches.map { it.songId })
         assertEquals(0, result.unmatchedFileCount)
         assertEquals(1, result.alreadyDownloadedFileCount)
+    }
+
+    @Test
+    fun `progress updates are throttled but a forced update always passes`() {
+        val gate = FolderImportProgressGate(100)
+
+        assertTrue(gate.shouldEmit(0, force = false))
+        assertFalse(gate.shouldEmit(50, force = false))
+        assertTrue(gate.shouldEmit(100, force = false))
+        assertFalse(gate.shouldEmit(120, force = false))
+        assertTrue(gate.shouldEmit(130, force = true))
+        assertFalse(gate.shouldEmit(180, force = false))
+    }
+
+    @Test
+    fun `a reset allows the first update of a new scan`() {
+        val gate = FolderImportProgressGate(100)
+
+        assertTrue(gate.shouldEmit(1_000, force = false))
+        gate.reset()
+
+        assertTrue(gate.shouldEmit(1_001, force = false))
     }
 
     @Test
