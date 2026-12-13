@@ -40,6 +40,14 @@ fun smoothstep(p: Float): Float = p * p * (3f - 2f * p)
 /** The shrink, from how far the page is scrolled (design units): smoothstep over [HOME_A_MIX_SHRINK], 0 open and 1 shrunk. */
 fun shrinkProgress(scroll: Float): Float = smoothstep((scroll / HOME_A_MIX_SHRINK).coerceIn(0f, 1f))
 
+/**
+ * How far the covers and the title are held against the page's scroll, in design units. In the mockup they sit inside the
+ * sticky block (`.stick`, pinned at the top): for the first [HOME_A_MIX_SHRINK] of scroll they stay where the shrink puts them,
+ * and after that they scroll away with the page, one for one. The "Led by" text and the play button are outside it and scroll
+ * from the start. The slot scrolls with the page, so the pinned parts are moved down by this much to stand still.
+ */
+fun mixAPinOffset(scroll: Float): Float = scroll.coerceIn(0f, HOME_A_MIX_SHRINK)
+
 private fun lerp(
     a: Float,
     b: Float,

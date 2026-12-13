@@ -74,11 +74,13 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_wednesday
 import com.metrolist.shared.generated.resources.metroloop_podcast_yesterday
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeCubeSides
+import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -122,6 +124,8 @@ fun HomeBPodcastPage(
     scroll: ScrollState,
     bottomInset: Dp,
     accountButton: @Composable (Modifier) -> Unit,
+    showsOrder: HomeShowsOrderB = HomeShowsOrderB.NEW_FIRST,
+    onShowsOrder: (HomeShowsOrderB) -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -129,7 +133,7 @@ fun HomeBPodcastPage(
         val density = LocalDensity.current
         // The layout last used, so parts do not move while the page is still filling.
         val layoutHolder = remember(top) { arrayOfNulls<List<PodcastSection>>(1) }
-        val layout = stablePodcastSections(layoutHolder[0], state, top, state.loading)
+        val layout = stablePodcastSections(layoutHolder[0], state, top, state.loading, ShowsMetrics(metrics.scale, density.fontScale))
         layoutHolder[0] = layout
         val sections = drawnPodcastSections(layout, state)
         val iconsOnly = top == HomeTopButtons.ICONS_ONLY
@@ -186,7 +190,17 @@ fun HomeBPodcastPage(
                                 }
 
                                 PodcastPart.SHOWS -> {
-                                    PodcastShows(state.shows, today, look, metrics, rowsThatFit(section), actions)
+                                    PodcastShows(
+                                        state = state,
+                                        look = look,
+                                        metrics = metrics,
+                                        sectionTop = section.top,
+                                        sectionHeight = section.height,
+                                        scroll = scrollUnits,
+                                        order = showsOrder,
+                                        onOrder = onShowsOrder,
+                                        actions = actions,
+                                    )
                                 }
                             }
                         }
@@ -354,9 +368,16 @@ internal fun Modifier.podcastSceneTilt(
     scroll: () -> Float,
     animationsOn: Boolean,
     metrics: HomeBMetrics,
+    /** T76: the caught-up panel's scene is flat and tilts a quarter as much. */
+    flat: Boolean = false,
 ): Modifier =
     graphicsLayer {
-        rotationX = sceneTiltX(sceneTop, sceneHeight, scroll(), animationsOn)
+        rotationX =
+            if (flat) {
+                flatSceneTilt(sceneTop, sceneHeight, scroll(), animationsOn)
+            } else {
+                sceneTiltX(sceneTop, sceneHeight, scroll(), animationsOn)
+            }
         cameraDistance = (PODCAST_PERSPECTIVE / ANDROID_CAMERA_UNIT) * metrics.scale * density
         transformOrigin = TransformOrigin(0.5f, 0.5f)
     }

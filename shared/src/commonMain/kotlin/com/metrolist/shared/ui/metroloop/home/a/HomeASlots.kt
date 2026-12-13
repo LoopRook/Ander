@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBActions
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPodcastActions
@@ -65,6 +66,8 @@ class HomeAPodcastContext(
     val state: PodcastHomeState,
     val look: HomeLook,
     val actions: HomeAPodcastActions,
+    /** T76: how Your shows is drawn. */
+    val showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
 )
 
 /**

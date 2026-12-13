@@ -29,7 +29,7 @@ enum class MetroLoopLyricsStyle { METROLIST, FLUID, TIMELINE, KINETIC }
 enum class TimelineColorSource { ALBUM_ART, APP_THEME, BRIGHT, ONE_COLOR }
 
 // The home styles (T39): the two hidden looks, or Metrolist's own. Stored as the ordinal under metroloop_home_style:
-// append only, never reorder. The visible names "Bold" and "Depth" are placeholders for HOME_A and HOME_B.
+// append only, never reorder. The visible names "Mural" and "Slate" are placeholders for HOME_A and HOME_B.
 enum class HomeStyle { METROLIST, HOME_A, HOME_B }
 
 // Where a home style takes its page colours from, stored under metroloop_home_theme_a and metroloop_home_theme_b:
@@ -63,3 +63,10 @@ enum class HomeCubeSides { ACRYLIC, PLAIN, COVER_ART }
 // Where style A puts the Music/Podcasts choice (T59), under metroloop_home_podcasts_a: append only, never reorder.
 // SWITCH_AT_TOP draws a switch in the page's top row; BUTTON_IN_BAR uses the bottom bar's side button, as style B does.
 enum class HomeAPodcasts { SWITCH_AT_TOP, BUTTON_IN_BAR }
+
+// How style A draws Your shows (T76), under metroloop_home_shows_look_a: append only, never reorder.
+// LIST is the quiet line list (rows for shows with something waiting, chips for the rest); ROW is round 15's sideways row.
+enum class HomeShowsLookA { LIST, ROW }
+
+// The order of style B's Your shows (T76), under metroloop_home_shows_order_b: append only, never reorder.
+enum class HomeShowsOrderB { NEW_FIRST, TIME_LEFT }

@@ -6,7 +6,7 @@
  *
  * A backgrounded app is frozen by Android within seconds, so run analyses through the foreground service:
  *
- * adb shell am start-foreground-service -n com.metroloop.music.debug/com.metrolist.android.playback.automix.AutomixDebugService \
+ * adb shell am start-foreground-service -n com.ander.music.debug/com.metrolist.android.playback.automix.AutomixDebugService \
  *   --es uri "content://..." --ei dur 240 --ei repeat 3
  *
  * Extras: `doc` (a document id under the configured download folder), `uri` (a content: or file: URI), or `url` (an

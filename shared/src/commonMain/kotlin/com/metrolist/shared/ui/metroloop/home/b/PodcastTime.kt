@@ -10,16 +10,19 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -300,6 +303,25 @@ private fun ResultCard(
                             Modifier
                                 .padding(start = metrics.dp(PLAY_CLEAR))
                                 .widthIn(max = metrics.dp(TIME_RESULT.width - 2 * PANEL_PAD_X - RESULT_COVER - PLAY_CLEAR)),
+                    )
+                }
+            }
+            if (offer != null) {
+                // Always drawn inside the fixed box: an unstarted episode shows the empty track, never a shorter card.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = metrics.dp(TIME_PROGRESS_LEFT), bottom = metrics.dp(TIME_PROGRESS_BOTTOM))
+                        .width(metrics.dp(TIME_PROGRESS_WIDTH))
+                        .height(metrics.dp(TIME_PROGRESS_HEIGHT))
+                        .clip(CardShape)
+                        .background(PodcastInk.copy(alpha = 0.15f)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(timeHeardShare(offer))
+                            .background(PodcastInk),
                     )
                 }
             }

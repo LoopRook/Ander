@@ -449,8 +449,8 @@ class AnalysisSchedulePolicyTest {
 
     @Test
     fun theAppsOwnProviderCountsAsLocalWhenItIsListed() {
-        val own = AutomixSourcePolicy.LOCAL_CONTENT_AUTHORITIES + "com.metroloop.music.fileprovider"
-        val url = "content://com.metroloop.music.fileprovider/shared_images/a.m4a"
+        val own = AutomixSourcePolicy.LOCAL_CONTENT_AUTHORITIES + "com.ander.music.fileprovider"
+        val url = "content://com.ander.music.fileprovider/shared_images/a.m4a"
         assertTrue(AutomixSourcePolicy.needsNetwork(url))
         assertFalse(AutomixSourcePolicy.needsNetwork(url, own))
     }

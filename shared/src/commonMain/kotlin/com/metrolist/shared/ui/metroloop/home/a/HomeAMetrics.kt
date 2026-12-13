@@ -10,9 +10,12 @@ package com.metrolist.shared.ui.metroloop.home.a
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeAPodcasts
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.b.webNodes
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
+import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 
 /** The phone width the mockup was drawn for. */
@@ -52,10 +55,11 @@ private const val USED_GAP = 34f
 private const val USED_ROW_HEIGHT = 66f
 
 /**
- * The web's part. The mockup's part is 756 tall so the song card and the trail (part 6) fit under the covers; T62
- * shortens it to what is drawn until then (web area end 142 + 404 = 546). Part 6 restores 756.
+ * The web's part. The mockup's block is 826 tall: the Petals collage (named and drawn from 54 to 604) and then the song
+ * card and trail (612 to 818), which the web's sound part adds. Until then the part ends where the song card would start,
+ * so the page has no hole and the next part keeps the mockup's 8 units of breathing room under the lowest chip.
  */
-const val HOME_A_WEB_HEIGHT = 546f
+const val HOME_A_WEB_HEIGHT = 612f
 
 /** The room under the last part, besides the bottom bar and mini player (the mockup ends 10.4 below its last row). */
 const val HOME_A_END_MARGIN = 10.4f
@@ -72,14 +76,18 @@ data class HomeASection(
     val end: Float get() = top + height
 }
 
-/** True when [state] has something for [part] to draw. */
+/**
+ * True when [state] has something for [part] to draw. // MetroLoop: T61 [todayPending] keeps Three for today in the
+ * layout while a dismissed card waits for its replacement, even when the state has momentarily lost its last pick.
+ */
 fun homeAPartHasData(
     part: HomeAPart,
     state: HomePicksState,
+    todayPending: Boolean = false,
 ): Boolean =
     when (part) {
-        HomeAPart.MIX -> state.leaders.isNotEmpty() || state.mix != null
-        HomeAPart.TODAY -> state.today.isNotEmpty()
+        HomeAPart.MIX -> state.leaders.isNotEmpty() || (state.mix != null && state.mixSettled)
+        HomeAPart.TODAY -> state.today.isNotEmpty() || todayPending
         HomeAPart.NEW -> state.releases.isNotEmpty()
         HomeAPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
         HomeAPart.USED -> state.used.isNotEmpty()
@@ -131,10 +139,13 @@ private fun musicLayout(
  * and the parts below close up. The top row is not a section: it sits inside Your Mix's first 92 (or is reserved in front
  * of the first part when there is no Your Mix). Where "Podcasts sits" puts the switch makes no difference here.
  */
-fun homeASections(state: HomePicksState): List<HomeASection> =
+fun homeASections(
+    state: HomePicksState,
+    todayPending: Boolean = false,
+): List<HomeASection> =
     musicLayout(
         mix = homeAPartHasData(HomeAPart.MIX, state),
-        today = homeAPartHasData(HomeAPart.TODAY, state),
+        today = homeAPartHasData(HomeAPart.TODAY, state, todayPending),
         new = homeAPartHasData(HomeAPart.NEW, state),
         web = homeAPartHasData(HomeAPart.WEB, state),
         usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
@@ -151,13 +162,14 @@ fun stableHomeASections(
     previous: List<HomeASection>?,
     state: HomePicksState,
     loading: Boolean,
+    todayPending: Boolean = false,
 ): List<HomeASection> {
-    val next = homeASections(state)
+    val next = homeASections(state, todayPending)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeAPart.MIX }) {
         return musicLayout(
             mix = true,
-            today = homeAPartHasData(HomeAPart.TODAY, state),
+            today = homeAPartHasData(HomeAPart.TODAY, state, todayPending),
             new = homeAPartHasData(HomeAPart.NEW, state),
             web = homeAPartHasData(HomeAPart.WEB, state),
             usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
@@ -170,7 +182,8 @@ fun stableHomeASections(
 fun drawnHomeASections(
     layout: List<HomeASection>,
     state: HomePicksState,
-): List<HomeASection> = layout.filter { homeAPartHasData(it.part, state) }
+    todayPending: Boolean = false,
+): List<HomeASection> = layout.filter { homeAPartHasData(it.part, state, todayPending) }
 
 /** Where the music side's scroll content ends, in design units: the last part and its small margin. */
 fun homeAContentEnd(layout: List<HomeASection>): Float = (layout.lastOrNull()?.end ?: HOME_A_TOP_ROW_HEIGHT) + HOME_A_END_MARGIN
@@ -199,7 +212,6 @@ private const val PODCAST_PART_GAP = 34f
 private const val PODCAST_ALSO_ROW = 195.5f
 private const val PODCAST_HOW_PANEL = 214f
 private const val PODCAST_NEW_HEIGHT = 500f
-private const val PODCAST_SHOWS_ROW = 204.2f
 
 private fun podcastNewCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
 
@@ -225,7 +237,7 @@ private fun podcastLayout(
     also: Boolean,
     howLong: Boolean,
     new: Boolean,
-    shows: Boolean,
+    showsHeight: Float?,
     placement: HomeAPodcasts,
 ): List<HomeAPodcastSection> {
     val out = ArrayList<HomeAPodcastSection>(6)
@@ -249,7 +261,7 @@ private fun podcastLayout(
     if (also) place(HomeAPodcastPart.ALSO, PODCAST_PART_GAP, headed + PODCAST_ALSO_ROW)
     if (howLong) place(HomeAPodcastPart.HOW_LONG, PODCAST_PART_GAP, headed + PODCAST_HOW_PANEL)
     if (new) place(HomeAPodcastPart.NEW, PODCAST_PART_GAP, PODCAST_NEW_HEIGHT)
-    if (shows) place(HomeAPodcastPart.SHOWS, PODCAST_PART_GAP, headed + PODCAST_SHOWS_ROW)
+    if (showsHeight != null) place(HomeAPodcastPart.SHOWS, PODCAST_PART_GAP, showsHeight)
     return out
 }
 
@@ -260,15 +272,24 @@ private fun podcastLayout(
 fun homeAPodcastSections(
     state: PodcastHomeState,
     placement: HomeAPodcasts,
+    showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
+    showsMetrics: ShowsMetrics = ShowsMetrics(),
 ): List<HomeAPodcastSection> =
     podcastLayout(
         carryOn = homeAPodcastPartHasData(HomeAPodcastPart.CARRY_ON, state),
         also = homeAPodcastPartHasData(HomeAPodcastPart.ALSO, state),
         howLong = homeAPodcastPartHasData(HomeAPodcastPart.HOW_LONG, state),
         new = homeAPodcastPartHasData(HomeAPodcastPart.NEW, state),
-        shows = homeAPodcastPartHasData(HomeAPodcastPart.SHOWS, state),
+        showsHeight = showsHeightFor(state, showsLook, showsMetrics),
         placement = placement,
     )
+
+/** The Your shows slot's height, or null when there are no shows. */
+private fun showsHeightFor(
+    state: PodcastHomeState,
+    showsLook: HomeShowsLookA,
+    showsMetrics: ShowsMetrics,
+): Float? = if (state.shows.isEmpty()) null else podcastAShowsHeight(showStatuses(state), showsLook, showsMetrics)
 
 /**
  * The layout to use now. Nothing may jump while the page is still filling, so the layout last used ([previous]) is kept
@@ -279,8 +300,10 @@ fun stableHomeAPodcastSections(
     state: PodcastHomeState,
     placement: HomeAPodcasts,
     loading: Boolean,
+    showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
+    showsMetrics: ShowsMetrics = ShowsMetrics(),
 ): List<HomeAPodcastSection> {
-    val next = homeAPodcastSections(state, placement)
+    val next = homeAPodcastSections(state, placement, showsLook, showsMetrics)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeAPodcastPart.CARRY_ON }) {
         return podcastLayout(
@@ -288,7 +311,7 @@ fun stableHomeAPodcastSections(
             also = homeAPodcastPartHasData(HomeAPodcastPart.ALSO, state),
             howLong = homeAPodcastPartHasData(HomeAPodcastPart.HOW_LONG, state),
             new = homeAPodcastPartHasData(HomeAPodcastPart.NEW, state),
-            shows = homeAPodcastPartHasData(HomeAPodcastPart.SHOWS, state),
+            showsHeight = showsHeightFor(state, showsLook, showsMetrics),
             placement = placement,
         )
     }

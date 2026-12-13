@@ -34,6 +34,8 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(HomeMixLook.NAMES, settings.metroLoopHomeMixLookB)
         assertEquals(HomeCubeSides.ACRYLIC, settings.metroLoopHomeCubeSidesB)
         assertEquals(HomeAPodcasts.SWITCH_AT_TOP, settings.metroLoopHomePodcastsA)
+        assertEquals(HomeShowsLookA.LIST, settings.metroLoopHomeShowsLookA)
+        assertEquals(HomeShowsOrderB.NEW_FIRST, settings.metroLoopHomeShowsOrderB)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
             assertNull(map.getLongOrNull(key), key)
@@ -80,6 +82,8 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(listOf("NAMES", "FLOATING", "CUBES"), HomeMixLook.entries.map { it.name })
         assertEquals(listOf("ACRYLIC", "PLAIN", "COVER_ART"), HomeCubeSides.entries.map { it.name })
         assertEquals(listOf("SWITCH_AT_TOP", "BUTTON_IN_BAR"), HomeAPodcasts.entries.map { it.name })
+        assertEquals(listOf("LIST", "ROW"), HomeShowsLookA.entries.map { it.name })
+        assertEquals(listOf("NEW_FIRST", "TIME_LEFT"), HomeShowsOrderB.entries.map { it.name })
     }
 
     @Test
@@ -104,6 +108,10 @@ class MetroLoopHomeStoredValuesTest {
         settings.metroLoopHomeMixLookB = HomeMixLook.CUBES
         settings.metroLoopHomeCubeSidesB = HomeCubeSides.COVER_ART
         settings.metroLoopHomePodcastsA = HomeAPodcasts.BUTTON_IN_BAR
+        settings.metroLoopHomeShowsLookA = HomeShowsLookA.ROW
+        settings.metroLoopHomeShowsOrderB = HomeShowsOrderB.TIME_LEFT
+        assertEquals(HomeShowsLookA.ROW, settings.metroLoopHomeShowsLookA)
+        assertEquals(HomeShowsOrderB.TIME_LEFT, settings.metroLoopHomeShowsOrderB)
         settings.metroloopHomePodcastsJson = "{}"
         assertEquals(before, MetroLoopPresets.detect(settings.metroLoopStyleOptions()))
         assertFalse("metroloopHomePodcastsJson" in METROLOOP_STYLE_KEYS)
@@ -131,6 +139,8 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_mix_look_b", com.metrolist.shared.constants.MetroLoopHomeMixLookBKey)
         assertEquals("metroloop_home_cube_sides_b", com.metrolist.shared.constants.MetroLoopHomeCubeSidesBKey)
         assertEquals("metroloop_home_podcasts_a", com.metrolist.shared.constants.MetroLoopHomePodcastsAKey)
+        assertEquals("metroloop_home_shows_look_a", com.metrolist.shared.constants.MetroLoopHomeShowsLookAKey)
+        assertEquals("metroloop_home_shows_order_b", com.metrolist.shared.constants.MetroLoopHomeShowsOrderBKey)
     }
 
     private companion object {
@@ -153,6 +163,8 @@ class MetroLoopHomeStoredValuesTest {
                 "metroloop_home_mix_look_b",
                 "metroloop_home_cube_sides_b",
                 "metroloop_home_podcasts_a",
+                "metroloop_home_shows_look_a",
+                "metroloop_home_shows_order_b",
             )
     }
 }

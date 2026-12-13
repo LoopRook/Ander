@@ -28,6 +28,7 @@ object PodcastHomeHolder {
     fun get(database: MusicDatabase): PodcastHome {
         val existing = home
         if (existing != null && owner === database) return existing
+        existing?.close()
         return PodcastHome(
             source = YouTubePodcastHomeSource(database),
             clock = Clock.System,

@@ -128,10 +128,10 @@ class MixSlotsTest {
     fun countsNeverBelongToAnotherLeader() {
         fun song(i: Int) = SongItem(id = "s$i", title = "t", thumbnail = null, artists = emptyList(), album = null)
         val mix = YourMix("a", (0 until 30).map(::song), (0 until 10).map { "s$it" }.toSet())
-        assertNull(mixCounts("b", mix))
-        assertNull(mixCounts("b", null))
-        assertEquals(30 to 10, mixCounts("a", mix))
-        assertNotNull(mixCounts("a", mix))
+        assertNull(mixCounts("b", mix, settled = true))
+        assertNull(mixCounts("b", null, settled = true))
+        assertEquals(30 to 10, mixCounts("a", mix, settled = true))
+        assertNotNull(mixCounts("a", mix, settled = true))
     }
 
     @Test

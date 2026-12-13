@@ -171,6 +171,8 @@ import com.metrolist.shared.constants.MetroLoopHomeLetteringColorAKey // MetroLo
 import com.metrolist.shared.constants.MetroLoopHomeMixLookBKey // MetroLoop: T49 style B page keys
 import com.metrolist.shared.constants.MetroLoopHomeOpenedTabsKey // MetroLoop: T42 opened page tabs key
 import com.metrolist.shared.constants.MetroLoopHomePodcastsAKey // MetroLoop: T59
+import com.metrolist.shared.constants.MetroLoopHomeShowsLookAKey // MetroLoop: T76
+import com.metrolist.shared.constants.MetroLoopHomeShowsOrderBKey // MetroLoop: T76
 import com.metrolist.shared.constants.MetroLoopHomeStyleKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeThemeAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeThemeBKey // MetroLoop: T39 home style keys
@@ -1130,6 +1132,8 @@ class Settings(
     var metroLoopHomeMixLookB by preference(MetroLoopHomeMixLookBKey, HomeMixLook.NAMES) // MetroLoop: T49
     var metroLoopHomeCubeSidesB by preference(MetroLoopHomeCubeSidesBKey, HomeCubeSides.ACRYLIC) // MetroLoop: T49
     var metroLoopHomePodcastsA by preference(MetroLoopHomePodcastsAKey, HomeAPodcasts.SWITCH_AT_TOP) // MetroLoop: T59
+    var metroLoopHomeShowsLookA by preference(MetroLoopHomeShowsLookAKey, HomeShowsLookA.LIST) // MetroLoop: T76
+    var metroLoopHomeShowsOrderB by preference(MetroLoopHomeShowsOrderBKey, HomeShowsOrderB.NEW_FIRST) // MetroLoop: T76
 
     // MetroLoop: Automix (track analysis for smart transitions), off by default
     var metroLoopAutomix by preference(MetroLoopAutomixKey, false)

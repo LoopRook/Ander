@@ -2,7 +2,7 @@
 <resources>
     <!-- MetroLoop strings: use via shared Res.string only; androidApp's R.string generator (androidApp/build.gradle.kts) does not read this file. -->
     <!-- The style name lives here; user-facing labels reference it so a future rename is a one-line edit. -->
-    <string name="metroloop_style_name">MetroLoop style</string>
+    <string name="metroloop_style_name">Ander style</string>
     <string name="metroloop_player_style">Player preset</string>
     <string name="metroloop_player_style_desc">Pick a preset to set the layout, background, motion and progress bar options below. Each option can still be changed on its own.</string>
     <string name="metroloop_group_layout">Layout</string>
@@ -55,12 +55,12 @@
     <string name="metroloop_lyrics_kinetic">Kinetic</string>
     <string name="metroloop_lyrics_timeline">Timeline</string>
     <string name="metroloop_lyrics_instrumental_break">Instrumental break</string>
-    <!-- T39: Home styles (debug builds only). Working names Bold and Depth are one entry each. -->
+    <!-- T39: Home styles (debug builds only). Names: Mural and Slate, one entry each. -->
     <string name="metroloop_group_home">Home page</string>
     <string name="metroloop_home_style">Home style</string>
     <string name="metroloop_home_style_desc">Outside the player, these colours replace the app theme. The player keeps the app theme.</string>
-    <string name="metroloop_home_style_a">Bold</string>
-    <string name="metroloop_home_style_b">Depth</string>
+    <string name="metroloop_home_style_a">Mural</string>
+    <string name="metroloop_home_style_b">Slate</string>
     <string name="metroloop_home_theme">Theme</string>
     <string name="metroloop_home_theme_light">Light</string>
     <string name="metroloop_home_theme_dark">Dark</string>
@@ -193,6 +193,8 @@
     <string name="metroloop_picks_empty">Nothing to show yet.</string>
     <string name="metroloop_picks_close">Close</string>
     <string name="metroloop_picks_day">Day: %1$s</string>
+    <string name="metroloop_picks_mix_settled">Mix: settled</string>
+    <string name="metroloop_picks_mix_waiting">Mix: waiting for radio</string>
     <!-- T49: style B's Home page, its top buttons and settings (debug builds only). -->
     <string name="metroloop_home_liked_music">Liked music</string>
     <string name="metroloop_home_podcasts_sits">Podcasts sits</string>
@@ -203,6 +205,31 @@
     <string name="metroloop_homea_also_unfinished">Also unfinished</string>
     <!-- T62: style A's web, without sound until part 6 (debug builds only). -->
     <string name="metroloop_homea_web_help">Tap a cover to go there.</string>
+    <!-- T61: style A's Three for today, New this week and You used to play these (debug builds only). -->
+    <string name="metroloop_homea_today_counter">%1$d of %2$d</string>
+    <string name="metroloop_homea_open">Open</string>
+    <string name="metroloop_homea_today_date">%1$s %2$d %3$s</string>
+    <string name="metroloop_homea_month_january">January</string>
+    <string name="metroloop_homea_month_february">February</string>
+    <string name="metroloop_homea_month_march">March</string>
+    <string name="metroloop_homea_month_april">April</string>
+    <string name="metroloop_homea_month_may">May</string>
+    <string name="metroloop_homea_month_june">June</string>
+    <string name="metroloop_homea_month_july">July</string>
+    <string name="metroloop_homea_month_august">August</string>
+    <string name="metroloop_homea_month_september">September</string>
+    <string name="metroloop_homea_month_october">October</string>
+    <string name="metroloop_homea_month_november">November</string>
+    <string name="metroloop_homea_month_december">December</string>
+    <string name="metroloop_homea_row_desc">%1$s, %2$s</string>
+    <!-- T63: style A's podcast parts (Carry on, Also unfinished, How long, New episodes, Your shows). -->
+    <string name="metroloop_homea_carry_on_show">Carry on, %1$s</string>
+    <string name="metroloop_homea_put_on_top">Put %1$s on top</string>
+    <plurals name="metroloop_homea_show_new">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <string name="metroloop_homea_web_cover">Open %1$s. Similar to %2$s.</string>
     <string name="metroloop_home_top_buttons">Top buttons</string>
     <string name="metroloop_home_top_buttons_with_names">With names</string>
     <string name="metroloop_home_top_buttons_icons_only">Icons only</string>
@@ -251,4 +278,14 @@ to you</item>
         <item quantity="other">%1$d new
 to you</item>
     </plurals>
+    <!-- T76: Your shows in both podcast sides (the quiet line list, the slim list and the caught-up block). -->
+    <string name="metroloop_shows_caught_up">Caught up</string>
+    <string name="metroloop_shows_started">Started</string>
+    <string name="metroloop_shows_sort_new">New</string>
+    <string name="metroloop_shows_sort_time">Time</string>
+    <string name="metroloop_shows_sort_new_desc">Your shows: new episodes first. Tap to order by time left.</string>
+    <string name="metroloop_shows_sort_time_desc">Your shows: least time left first. Tap to put new episodes first.</string>
+    <string name="metroloop_home_shows_look">Your shows look</string>
+    <string name="metroloop_home_shows_look_list">List</string>
+    <string name="metroloop_home_shows_look_row">Sideways row</string>
 </resources>

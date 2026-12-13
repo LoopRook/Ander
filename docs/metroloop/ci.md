@@ -1,5 +1,7 @@
 # MetroLoop CI and releases
 
+T69 renamed the fork's own name (app, app ID, release asset, repo). The RENAME-ON-REBRAND table below was applied to the base English strings on 2026-12-12; the translations in `values-*` are pending. `backup_filename_prefix` was left as `metrolist-backup` on purpose.
+
 The fork inherits Metrolist's workflows and adds two of its own. Inherited workflows keep
 upstream behaviour; fork-only workflows are named `metroloop-*.yml` and run on GitHub-hosted
 `ubuntu-latest` runners, so they do not depend on Blacksmith being installed on the fork.
@@ -81,7 +83,7 @@ It then decodes the keystore, builds `:androidApp:assembleRelease` with the same
 variables `androidApp/build.gradle.kts` reads (`KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
 `KEY_PASSWORD`), verifies the APK with `apksigner`, and publishes a GitHub release containing:
 
-- `MetroLoop.apk` — the asset name is `releaseApkName` in [`metroloop.properties`](../../metroloop.properties).
+- `Ander.apk` — the asset name is `releaseApkName` in [`metroloop.properties`](../../metroloop.properties).
   The in-app updater prefers that same value first (`BuildConfig.RELEASE_APK_NAME` heads
   `PREFERRED_APK_NAMES` in `AppUpdateManager.kt`) and still accepts `Metrolist.apk`; names containing
   `debug`, `unsigned`, `unaligned`, `test` or `benchmark` are rejected by the updater. Upstream's
@@ -115,19 +117,19 @@ Base64 the keystore on Windows with PowerShell, without printing it:
 ```powershell
 $keystore = "$HOME\keys\metroloop-release.p12"
 [Convert]::ToBase64String([IO.File]::ReadAllBytes($keystore)) |
-  gh secret set METROLOOP_KEYSTORE_BASE64 --repo LoopRook/MetroLoop
+  gh secret set METROLOOP_KEYSTORE_BASE64 --repo LoopRook/Ander
 ```
 
 `gh secret set` reads the value from standard input. For the other three, run the command and
 paste the value at the hidden prompt:
 
 ```powershell
-gh secret set KEYSTORE_PASSWORD --repo LoopRook/MetroLoop
-gh secret set KEY_ALIAS --repo LoopRook/MetroLoop
-gh secret set KEY_PASSWORD --repo LoopRook/MetroLoop
+gh secret set KEYSTORE_PASSWORD --repo LoopRook/Ander
+gh secret set KEY_ALIAS --repo LoopRook/Ander
+gh secret set KEY_PASSWORD --repo LoopRook/Ander
 ```
 
-`gh secret list --repo LoopRook/MetroLoop` shows the names only. A PKCS#12 (`.p12`) keystore is
+`gh secret list --repo LoopRook/Ander` shows the names only. A PKCS#12 (`.p12`) keystore is
 what `keytool` produces on modern JDKs; a `.jks` file works too because the workflow only decodes
 the bytes. Back the file up somewhere outside the repository; losing it means installed builds
 can no longer be updated.
@@ -151,7 +153,7 @@ push or publish.
 
 4. Watch **Actions → MetroLoop release**. It fails early if a secret is missing, the tag does
    not match `appVersion`, or the keystore cannot be opened with the given password and alias.
-5. Check the published release: it must contain `MetroLoop.apk`. Release notes are generated from
+5. Check the published release: it must contain `Ander.apk`. Release notes are generated from
    commits since the previous tag; add the Metrolist base version (see below).
 
 Tags that do not match the declared `appVersion` are the usual cause of a red run. Fix the tag or
@@ -194,11 +196,11 @@ MetroLoop has its own semantic version and does not follow Metrolist's numbers.
 
 | Key | Value now | Used by |
 |---|---|---|
-| `appId` | `com.metroloop.music` | `applicationId` in `androidApp/build.gradle.kts` (debug adds `.debug`) |
-| `displayName` | `MetroLoop` | launcher label (debug adds ` Debug`) |
+| `appId` | `com.ander.music` | `applicationId` in `androidApp/build.gradle.kts` (debug adds `.debug`) |
+| `displayName` | `Ander` | launcher label (debug adds ` Debug`) |
 | `iconResource` | `mipmap/ic_launcher` | the manifest's application icon and the default launcher entries (`.MainActivityOriginal`, `.MainActivityDynamicBg`, `.MainActivityDefault`, `.MainActivityDynamic`), through the `appIcon` placeholder; the build fails if no such resource exists. The themed icons in the app's icon picker keep their own icons. |
 | `versionCodeFloor` | `157` | the build and the release workflow refuse a lower `versionCode` (see Versioning) |
-| `releaseApkName` | `MetroLoop.apk` | the release workflow's asset and `BuildConfig.RELEASE_APK_NAME` for the updater |
+| `releaseApkName` | `Ander.apk` | the release workflow's asset and `BuildConfig.RELEASE_APK_NAME` for the updater |
 
 The shared `app_name` string (`values/strings.xml`, a Compose resource also shown on desktop) cannot read
 the file, so `androidApp/build.gradle.kts` fails the build when it differs from `displayName`. Change both
@@ -229,7 +231,7 @@ the owner chose to leave the remaining "Metrolist" strings until a rebrand, so u
    updater's `PREFERRED_APK_NAMES` (`AppUpdateManager.kt`: `Metrolist.apk`, `Metrolist-Android-release.apk`, `nightly-Metrolist-Android-release.apk`),
    and the `Metrolist.apk` rename in `metroloop-release.yml`'s collect step, if the new name should still accept them or drop them.
    The updater's `User-Agent` and the downloaded file name (`Metrolist-<version>.apk`) in the same file say "Metrolist" too.
-   The release URLs name the repository (`LoopRook/MetroLoop`): update them if the repository is renamed (`RELEASES_URL`, `NIGHTLY_RELEASE_URL`, the
+   The release URLs name the repository (`LoopRook/Ander`): update them if the repository is renamed (`RELEASES_URL`, `NIGHTLY_RELEASE_URL`, the
    workflow, the `gh secret set` commands in this document and `docs/`).
 6. **Strings audit below**: rename the RENAME-ON-REBRAND rows in base `values/strings.xml`. Translations in the 60 `values-*` folders follow
    (find them by string name); they are not audited here.
@@ -264,7 +266,7 @@ the owner chose to leave the remaining "Metrolist" strings until a rebrand, so u
 Audited on `main` at T36, base `values/` only. Android has no strings of its own: `androidApp/src/main/res/values/` holds only colours, styles
 and themes, and its `R.string` is generated from the shared resources. The 60 translation folders (`values-*`) follow the base strings, so each
 rename needs the same edit in every one that has the string (or the translation falls back to the base text only where it is missing).
-Strings marked "not translated" (`translatable="false"`) exist only in the base file. Nothing in this table has been changed.
+Strings marked "not translated" (`translatable="false"`) exist only in the base file. The RENAME-ON-REBRAND rows were applied to the base English strings on 2026-12-12 (70 of 71 strings; `backup_filename_prefix` stays `metrolist-backup` because the automatic backup code uses the same hard-coded prefix on Android, desktop and iOS). Translations are pending.
 
 82 strings in the base `values/` files mention Metrolist: 11 KEEP, 71 RENAME-ON-REBRAND.
 

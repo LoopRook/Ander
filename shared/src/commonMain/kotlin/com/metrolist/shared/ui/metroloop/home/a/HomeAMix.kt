@@ -89,7 +89,6 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.b.mixFollowTarget
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
-import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
@@ -123,12 +122,9 @@ private fun shapeOf(kind: MixShapeKind) =
     }
 
 /**
- * True when the mix on hand is complete (T65: a saved mix whose leader's new songs are not in yet is not). The picks state of
- * this branch has no such flag yet, so every mix counts as settled; when T65 is merged this is `mixSettled`, read the way
- * style B reads it (`mixCounts(leaderId, mix, state.mixSettled)`).
+ * Style A's Your Mix. An unsettled saved mix (its leader's radio answer is not in yet) keeps the panel and covers but
+ * shows getting ready and keeps play off (T65).
  */
-private fun HomePicksState.mixIsSettled(): Boolean = true // TODO(T65): = mixSettled
-
 @Composable
 fun HomeAMix(
     area: HomeASlotArea,
@@ -155,7 +151,7 @@ fun HomeAMix(
     // The leader last asked for (or the mix's own before anything was asked).
     var requested by remember(covers) { mutableStateOf(mix?.leaderId) }
     val leader = covers[order.firstOrNull()?.coerceIn(0, count - 1) ?: 0]
-    val counts = mixANumbers(leader.id, coverIds, mix?.leaderId, mix?.songs?.size ?: 0, mix?.newToYou ?: 0, state.mixIsSettled())
+    val counts = mixANumbers(leader.id, coverIds, mix?.leaderId, mix?.songs?.size ?: 0, mix?.newToYou ?: 0, state.mixSettled)
 
     // The page's tint follows the leader's cover: its colour goes to the app, which feeds it to the look (MetroLoop: T60).
     val leaderColour = rememberCoverColour(leader.thumbnail, Color.Unspecified)
@@ -299,7 +295,7 @@ private fun MixACover(
                 scaleX = k
                 scaleY = k
                 translationX = slot.x * ppu
-                translationY = slot.y * ppu
+                translationY = (slot.y + mixAPinOffset(area.scrollUnits())) * ppu
             },
     ) {
         Box(
@@ -350,7 +346,7 @@ private fun MixATitle(
                     val s = 1f + (TITLE_SHRUNK_SCALE - 1f) * p
                     scaleX = s
                     scaleY = s
-                    translationY = TITLE_DROP * p * ppu
+                    translationY = (TITLE_DROP * p + mixAPinOffset(area.scrollUnits())) * ppu
                 },
         color = look.accent,
         fontFamily = homeFontFamily(),

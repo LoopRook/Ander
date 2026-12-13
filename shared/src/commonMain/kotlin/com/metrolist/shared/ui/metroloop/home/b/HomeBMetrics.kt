@@ -133,7 +133,7 @@ fun homeBPartHasData(
     state: HomePicksState,
 ): Boolean =
     when (part) {
-        HomeBPart.MIX -> state.leaders.isNotEmpty() || state.mix != null
+        HomeBPart.MIX -> state.leaders.isNotEmpty() || (state.mix != null && state.mixSettled)
         HomeBPart.TODAY -> state.today.isNotEmpty()
         HomeBPart.NEW -> state.releases.isNotEmpty()
         HomeBPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
@@ -192,7 +192,10 @@ fun stableSections(
     val next = homeBSections(state, top)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeBPart.MIX }) {
-        return homeBSections(state.copy(mix = YourMix(leaderId = "", songs = emptyList(), newIds = emptySet())), top)
+        return homeBSections(
+            state.copy(mix = YourMix(leaderId = "", songs = emptyList(), newIds = emptySet()), mixSettled = true),
+            top,
+        )
     }
     return next
 }
