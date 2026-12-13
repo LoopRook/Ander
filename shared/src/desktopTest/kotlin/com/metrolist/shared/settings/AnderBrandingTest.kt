@@ -6,16 +6,12 @@ import kotlin.test.assertEquals
 
 /** T69: the visible names. The home style choice reads Metrolist, Mural, Slate; the app is called Ander. */
 class AnderBrandingTest {
-    private fun file(path: String): File {
-        return listOf(File(path), File("shared/$path")).first { it.exists() }
-    }
+    private fun file(path: String): File = listOf(File(path), File("shared/$path")).first { it.exists() }
 
     private fun stringOf(
         xml: String,
         name: String,
-    ): String {
-        return Regex("""<string name="$name"[^>]*>([^<]*)</string>""").find(xml)!!.groupValues[1]
-    }
+    ): String = Regex("""<string name="$name"[^>]*>([^<]*)</string>""").find(xml)!!.groupValues[1]
 
     @Test
     fun homeStyleLabelsAreMetrolistMuralSlate() {
