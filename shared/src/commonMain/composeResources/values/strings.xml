@@ -5387,6 +5387,8 @@
     <string name="download_error_network">Connection failed. Check your connection and retry.</string>
     <string name="download_error_incomplete">YouTube did not provide the complete audio file. Try again later or use a different network.</string>
     <string name="download_error_generic">The download failed. Please retry.</string>
+    <string name="download_folder_fallback_title">Download folder unavailable</string>
+    <string name="download_folder_fallback">Songs are being saved to app storage. Choose the folder again in Storage settings.</string>
     <string name="amazon_music_marketplace">Choose your Amazon Music marketplace</string>
     <string name="import_cancelled_partial">Import cancelled. Destination: %2$s. Tracks saved: at least %1$d. To continue, import again and choose this destination.</string>
     <string name="recognition_history_save_failed">This song could not be saved to recognition history.</string>

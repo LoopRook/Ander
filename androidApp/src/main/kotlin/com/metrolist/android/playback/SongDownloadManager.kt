@@ -320,7 +320,10 @@ class SongDownloadManager(
                     }
                     showAggregateNotification(force = true)
                 }
-                if (!task.control.isCancelled) notifyDownloaded(song)
+                if (!task.control.isCancelled) {
+                    notifyDownloaded(song)
+                    if (audioCacheManager.consumeDownloadFolderFallback()) notifyDownloadFolderFallback()
+                }
             } catch (e: Exception) {
                 // A cancelled resolver flight must not cancel the queue worker while its own job is still active.
                 currentCoroutineContext().ensureActive()
@@ -594,6 +597,22 @@ class SongDownloadManager(
         )
     }
 
+    // One notice per broken folder: the flag is cleared until a custom-folder download succeeds again.
+    private fun notifyDownloadFolderFallback() {
+        notify(
+            FOLDER_FALLBACK_NOTIFICATION_ID,
+            NotificationCompat
+                .Builder(context, COMPLETION_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.download_folder_fallback_title))
+                .setContentText(context.getString(R.string.download_folder_fallback))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.download_folder_fallback)))
+                .setContentIntent(openAppPendingIntent())
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+
     private fun notify(
         notificationId: Int,
         notification: Notification,
@@ -649,6 +668,7 @@ class SongDownloadManager(
         const val ACTION_CANCEL_ALL = "com.metrolist.android.action.DOWNLOAD_CANCEL_ALL"
         const val NOTIFICATION_ID = 19_999
         private const val COMPLETION_NOTIFICATION_ID = 20_000
+        private const val FOLDER_FALLBACK_NOTIFICATION_ID = 20_002
         internal const val PAUSED_NOTIFICATION_ID = 20_001
         private const val TAG = "SongDownloadManager"
         private const val NOTIFICATION_THROTTLE_MS = 750L

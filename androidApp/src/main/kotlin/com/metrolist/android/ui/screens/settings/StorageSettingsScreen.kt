@@ -81,6 +81,7 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.generated.resources.download_folder_access_failed
+import com.metrolist.shared.generated.resources.download_folder_unavailable
 import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.download_migration_failed
 import com.metrolist.shared.generated.resources.downloaded_songs
@@ -719,7 +720,7 @@ fun StorageSettingsScreen(
                                                     stringResource(Res.string.song_cache_location_internal),
                                                 )
                                             } else {
-                                                stringResource(Res.string.song_cache_location_custom_desc)
+                                                stringResource(Res.string.download_folder_unavailable)
                                             }
                                         }
 
