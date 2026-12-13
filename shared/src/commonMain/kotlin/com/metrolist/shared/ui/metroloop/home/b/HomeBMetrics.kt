@@ -88,11 +88,11 @@ private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
 
 /**
- * The web part's height. The mockup's part is 756 tall so the song card and the trail (part 6) fit under the covers.
- * Until part 6 exists the section ends 26 under the lowest name: web area end 142 + 404 = 546 (lowest name ends near 520).
- * Part 6 restores 756.
+ * The web part's height. Round 17's Floating panels block is 766 tall, but its trail and song card (part 6) start at
+ * 652; until they exist the section ends where they would start, so the page has no hole. The scene ends at 644 and the
+ * lowest panel just above it.
  */
-const val WEB_SECTION_HEIGHT = 546f
+const val WEB_SECTION_HEIGHT = FLOATING_PART_HEIGHT
 
 /**
  * The parts that have something to show, in order. A part with nothing is left out, and the parts below close up and

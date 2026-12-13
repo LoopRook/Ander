@@ -73,7 +73,7 @@ class HomeBMetricsTest {
                 HomeBSection(HomeBPart.MIX, 0f, 692f),
                 HomeBSection(HomeBPart.TODAY, 692f, 590f),
                 HomeBSection(HomeBPart.NEW, 1292f, 480f),
-                HomeBSection(HomeBPart.WEB, 1738f, 546f),
+                HomeBSection(HomeBPart.WEB, 1738f, 652f),
             ),
             s,
         )
@@ -256,7 +256,7 @@ class HomeBMetricsTest {
         assertEquals(1262f, placed.sections.first { it.section.part == HomeBPart.NEW }.top, 0.001f)
         assertEquals(1708f, placed.sections.first { it.section.part == HomeBPart.WEB }.top, 0.001f)
         assertEquals(76f, placed.topRowTop, 0.001f)
-        assertEquals(2254f, placed.contentEnd, 0.001f)
+        assertEquals(2360f, placed.contentEnd, 0.001f)
         // Mix at top -30, scroll 0: o = (-30 + 346 - 380) / 420 = -64/420 -> tilt = +64/60 = +1.067 deg.
         assertEquals(1.067f, sceneTiltX(mix.top, mix.section.height, 0f, animationsOn = true), 0.01f)
     }
