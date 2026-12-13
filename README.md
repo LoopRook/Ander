@@ -1,6 +1,6 @@
-# Ander preview page
+# Ander product page
 
-A static page with two working phone demos. No build step, no framework, nothing loaded from another site.
+A static product page for Ander, with two working phone demos. No build step, no framework, nothing loaded from another site.
 Every cover, artist, song and show on it is made up.
 
 ## Open it
