@@ -207,9 +207,33 @@
 
 <!-- PLAYER PARTS -->
 
-<section class="part yours" id="make-it-yours" aria-label="Bottom bar materials">
-  <div class="piece mats" id="mats" data-shape="float" aria-label="The four bottom bar materials over the same cover">
-    <img class="backdrop" src="covers/g5.svg" alt="" width="600" height="600" loading="lazy">
+<section class="part yours" id="make-it-yours" aria-labelledby="h-yours">
+  <div class="words">
+    <h2 class="big" id="h-yours">Make it yours</h2>
+    <p>Two home styles: Mural and Slate. Settings reads "Metrolist · Mural · Slate", so Metrolist's own home screen is still there too.</p>
+    <p>Choose a theme: Light, Dark, From cover, System, or Custom to pick your own background and lettering. The bottom bar comes in four materials (Frosted, Acrylic, Mica and Solid), floating or edge to edge. In Slate, Your Mix can show as Names, Floating panels or Cubes.</p>
+  </div>
+  <div class="piece mats-wrap">
+    <div class="mats-ctl">
+      <div class="ctl">
+        <span class="lab" id="l-mshp">Bottom bar shape</span>
+        <div class="seg" role="group" aria-labelledby="l-mshp" data-k="shp">
+          <button type="button" data-v="float" aria-pressed="true">Floating</button>
+          <button type="button" data-v="edge" aria-pressed="false">Edge to edge</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span class="lab" id="l-mtheme">Theme</span>
+        <div class="seg" role="group" aria-labelledby="l-mtheme" data-k="theme">
+          <button type="button" data-v="light" aria-pressed="true">Light</button>
+          <button type="button" data-v="dark" aria-pressed="false">Dark</button>
+          <button type="button" data-v="cover" aria-pressed="false">From cover</button>
+        </div>
+      </div>
+    </div>
+    <div class="mats" id="mats" data-shape="float" aria-label="The four bottom bar materials over the same cover">
+      <img class="backdrop" src="covers/g5.svg" alt="" width="600" height="600" loading="lazy">
+    </div>
   </div>
 </section>
 

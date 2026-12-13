@@ -1,4 +1,4 @@
-/* Ander preview page. Plain script, no libraries. */
+/* Ander product page. Plain script, no libraries. */
 (() => {
   const $ = (s, e = document) => e.querySelector(s);
   const $$ = (s, e = document) => [...e.querySelectorAll(s)];
@@ -110,6 +110,7 @@
     $('#style-help').textContent = HELP[k];
     pressKey('mat', state.mat[k]);
     pressKey('style', k);
+    pressKey('shp', state.shp);
     mats.dataset.shape = state.shp;
     setC(lastC[k]);
     paintTheme();
@@ -252,7 +253,7 @@
   $('#ep').addEventListener('click', e => { if (e.target.closest('.plb')) { const x = FIT[fitNow]; playIn(x.a, x.t, x.show); } });
   fit(30);
 
-  /* ------------------------------------------------------------ Where it stands: the four bar materials */
+  /* ------------------------------------------------------------ Make it yours: the four bar materials */
   const MATS = [['frost', 'Frosted'], ['acr', 'Acrylic'], ['wsh', 'Mica'], ['solid', 'Solid']];
   const ico = n => `<svg class="ic${n === 'ff' ? ' ff' : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   mats.insertAdjacentHTML('beforeend', MATS.map(([c, n]) =>

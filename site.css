@@ -261,8 +261,10 @@ html[data-style=a] .ep .bar{background:#ffffff40;margin:6px 0 4px}
 html[data-style=a] .ep .bar i{background:#fff}
 html[data-style=a] .ep .plb{position:static;width:54px;height:54px;flex:none;background:#fff;color:#111}
 
-/* ---- Where it stands: the four bar materials over one cover, with the tabs as icons */
-.mats{position:relative;overflow:hidden;border-radius:var(--r);padding:34px 28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 50px -10px var(--sh);isolation:isolate;max-width:560px;justify-self:center;width:100%;
+/* ---- Make it yours: the four bar materials over one cover, with clear controls */
+.mats-wrap{display:flex;flex-direction:column;gap:18px;max-width:560px;justify-self:center;width:100%}
+.mats-ctl{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end}
+.mats{position:relative;overflow:hidden;border-radius:var(--r);padding:34px 28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 50px -10px var(--sh);isolation:isolate;width:100%;
   --bfg:#fff;--bfg2:#ffffffd0;--bchip:#0000004d;
   --bfrost:#1a1a1e9e;--bacr:color-mix(in srgb,#5e6a7f 34%,#15151a99);--bmica:#17171b;--bwash:#15151a8f;--bsolid:color-mix(in srgb,#5e6a7f 30%,#17171b)}
 html[data-style=b] .mats{--bfrost:#1a1a1ec9}
