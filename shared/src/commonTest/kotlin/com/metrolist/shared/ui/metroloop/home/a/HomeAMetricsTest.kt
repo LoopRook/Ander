@@ -14,6 +14,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeAPodcasts
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
+import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
 import com.metrolist.shared.ui.metroloop.home.picks.NewRelease
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.PickReason
@@ -28,6 +29,7 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeAMetricsTest {
@@ -40,6 +42,7 @@ class HomeAMetricsTest {
     private fun full(used: Int = 3) =
         HomePicksState(
             mix = YourMix(leaderId = "a", songs = listOf(song("m")), newIds = emptySet()),
+            mixSettled = true,
             today = listOf(TodayPick(PickKind.GO_DEEPER, album, PickReason.LikedNotRecent)),
             releases = listOf(NewRelease(album, ReleaseReason.ON_YOUTUBE_MUSIC, artistId = null, artist = null)),
             web = WebStop(centre = artist, around = listOf(otherArtist)),
@@ -99,6 +102,15 @@ class HomeAMetricsTest {
     fun aWebWithNobodyAroundIsLeftOut() {
         val alone = full().copy(web = WebStop(centre = artist, around = emptyList()))
         assertTrue(homeASections(alone).none { it.part == HomeAPart.WEB })
+    }
+
+    @Test
+    fun anUnsettledMixShowsAsGettingReady() {
+        val leader = KnownArtist("a", "Artist", null, 5, 5, 1)
+        val unsettled = full().copy(leaders = listOf(leader), mixSettled = false)
+        assertTrue(homeAPartHasData(HomeAPart.MIX, unsettled), "the leader's panel stays while the radio answer is missing")
+        assertNull(mixANumbers(leader.id, listOf(leader.id), "a", songs = 1, newToYou = 0, settled = false))
+        assertEquals(1 to 0, mixANumbers(leader.id, listOf(leader.id), "a", songs = 1, newToYou = 0, settled = true))
     }
 
     @Test

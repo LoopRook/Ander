@@ -193,6 +193,8 @@
     <string name="metroloop_picks_empty">Nothing to show yet.</string>
     <string name="metroloop_picks_close">Close</string>
     <string name="metroloop_picks_day">Day: %1$s</string>
+    <string name="metroloop_picks_mix_settled">Mix: settled</string>
+    <string name="metroloop_picks_mix_waiting">Mix: waiting for radio</string>
     <!-- T49: style B's Home page, its top buttons and settings (debug builds only). -->
     <string name="metroloop_home_liked_music">Liked music</string>
     <string name="metroloop_home_podcasts_sits">Podcasts sits</string>

@@ -65,6 +65,9 @@ private const val RETRY_MS = 30L * 60_000L
 /** A leader's radio is asked for this many times at most; then their history-only mix is settled and shown as it is. */
 private const val MAX_MIX_TRIES = 3
 
+/** A second tap on the same unfinished leader inside this window does not ask again. */
+private const val TAP_FORCE_MS = 60_000L
+
 /** The release store is written every this many artist pages, and at the end. */
 private const val STORE_PAGES_PER_WRITE = 5
 
@@ -108,6 +111,8 @@ internal data class SavedPicks(
     val leaderId: String? = null,
     val mixes: Map<String, YourMix> = emptyMap(),
     val mixSettled: Set<String> = emptySet(),
+    /** How many radio answers each leader has had today; kept for the day so a restart cannot ask more than three. */
+    val mixTries: Map<String, Int> = emptyMap(),
     val today: List<TodayPick> = emptyList(),
     val used: List<SongItem> = emptyList(),
     val releases: List<NewRelease> = emptyList(),
@@ -186,6 +191,8 @@ class HomePicks(
     /** How many radio answers each leader has had today, and the pending retry after a failure. */
     private val mixAttempts = HashMap<String, Int>()
     private val mixRetries = HashMap<String, Job>()
+    private var mixTriesKey: CacheKey? = null
+    private val lastForcedAt = HashMap<String, Long>()
     private var cacheKey: CacheKey? = null
     private val epochs = HashMap<String, Int>()
     private val failedAt = HashMap<String, Long>()
@@ -209,6 +216,7 @@ class HomePicks(
     /** Saved picks show at once, then are brought up to date. Only one refresh runs at a time. */
     suspend fun refresh() {
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) {
+            cancelMixRetries()
             _state.value = HomePicksState()
             return
         }
@@ -222,7 +230,10 @@ class HomePicks(
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
         withContext(dispatcher) {
             val record = currentRecord() ?: return@withContext
-            if (record.day.toEpochDays() < localDay().toEpochDays()) return@withContext
+            if (record.day.toEpochDays() < localDay().toEpochDays()) {
+                cancelMixRetries()
+                return@withContext
+            }
             if (record.leaders.none { it.id == artistId }) return@withContext
             val ask = askFor(record)
             val epoch = bumpEpoch(EPOCH_MIX)
@@ -239,10 +250,15 @@ class HomePicks(
             if (!source.online()) {
                 val mix = buildMix(leader, started.leaders, facts, emptyList(), ask.day, offline = true)
                 commitMix(ask, epoch, artistId, mix, settled = false)
+                // The saved day stays unfinished for the radio, but offline the downloaded mix is all there is: play it.
+                stateLock.withLock { readSaved()?.let { _state.value = offlineView(it, facts, ask.day) } }
                 return@withContext
             }
             val now = clock.now().toEpochMilliseconds()
-            fetchMix(ask, leader, started.leaders, facts, now, force = true)
+            val lastForced = synchronized(memory) { lastForcedAt[artistId] }
+            // A tap asks again at once, unless another tap already did so within the last minute.
+            val force = !cooling("radio:$artistId", now) || lastForced == null || now - lastForced >= TAP_FORCE_MS
+            fetchMix(ask, leader, started.leaders, facts, now, force = force)
         }
     }
 
@@ -581,7 +597,7 @@ class HomePicks(
             if (tried >= MAX_MIX_TRIES) {
                 RadioAnswer(emptyList(), good = false, tries = tried)
             } else {
-                radioFor(leader.id, now, force)
+                radioFor(ask, leader.id, now, force)
             }
         val mix = buildMix(leader, leaders, facts, radio.songs, ask.day, offline = false)
         val settled = radio.good || radio.tries >= MAX_MIX_TRIES
@@ -1101,6 +1117,8 @@ class HomePicks(
             mixRetries.values.forEach { it.cancel() }
             mixRetries.clear()
             mixAttempts.clear()
+            mixTriesKey = null
+            lastForcedAt.clear()
             cacheKey = null
         }
 
@@ -1124,14 +1142,44 @@ class HomePicks(
         synchronized(memory) { failedAt.remove(key) }
     }
 
-    private fun mixTries(id: String): Int = synchronized(memory) { mixAttempts[id] ?: 0 }
-
-    private fun bumpMixTry(id: String): Int =
+    /** The tries saved with the day, cached in memory; a restart reads them back instead of granting three more. */
+    private fun mixTries(id: String): Int =
         synchronized(memory) {
-            val next = (mixAttempts[id] ?: 0) + 1
-            mixAttempts[id] = next
-            next
+            reloadMixTriesLocked()
+            mixAttempts[id] ?: 0
         }
+
+    private fun reloadMixTriesLocked() {
+        val key = cacheKey ?: CacheKey(source.account(), contentLanguage(settings), localDay())
+        if (mixTriesKey == key) return
+        mixTriesKey = key
+        mixAttempts.clear()
+        val saved = readSaved()
+        if (saved != null && saved.day == key.day && saved.account == key.account && saved.language == key.language) {
+            mixAttempts.putAll(saved.mixTries)
+        }
+    }
+
+    private suspend fun countMixTry(
+        ask: Ask,
+        id: String,
+    ): Int {
+        var tries = mixTries(id) + 1
+        commit { current ->
+            if (!askMatches(current, ask)) return@commit null
+            tries = (current.mixTries[id] ?: 0) + 1
+            current.copy(mixTries = current.mixTries + (id to tries))
+        }
+        synchronized(memory) { mixAttempts[id] = tries }
+        return tries
+    }
+
+    private fun cancelMixRetries() {
+        synchronized(memory) {
+            mixRetries.values.forEach { it.cancel() }
+            mixRetries.clear()
+        }
+    }
 
     /** Waits out the radio's cool-off, then tries the leader again; an always-failing leader settles on its third try. */
     private fun scheduleMixRetry(
@@ -1139,6 +1187,8 @@ class HomePicks(
         leaderId: String,
     ) {
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
+        // A timer already waiting is not pushed back: it still fires from the first failure.
+        if (synchronized(memory) { mixRetries[leaderId]?.isActive == true }) return
         lateinit var job: Job
         job =
             scope.launch(dispatcher, start = CoroutineStart.LAZY) {
@@ -1163,12 +1213,20 @@ class HomePicks(
         if (!askMatches(current, ask)) return
         if (leaderId in current.mixSettled) return
         val leader = current.leaders.firstOrNull { it.id == leaderId } ?: return
+        if (!source.online()) {
+            scheduleMixRetry(ask, leaderId)
+            return
+        }
         val now = clock.now().toEpochMilliseconds()
         if (mixTries(leaderId) < MAX_MIX_TRIES && cooling("radio:$leaderId", now)) {
             scheduleMixRetry(ask, leaderId)
             return
         }
-        val facts = answering { source.facts(now) }.getOrNull() ?: return
+        val facts = answering { source.facts(now) }.getOrNull()
+        if (facts == null) {
+            scheduleMixRetry(ask, leaderId)
+            return
+        }
         val latest = currentRecord() ?: return
         if (!askMatches(latest, ask) || leaderId in latest.mixSettled) return
         fetchMix(ask, leader, latest.leaders, facts, now, force = false)
@@ -1184,6 +1242,8 @@ class HomePicks(
                 mixRetries.values.forEach { it.cancel() }
                 mixRetries.clear()
                 mixAttempts.clear()
+                mixTriesKey = null
+                lastForcedAt.clear()
                 cacheKey = key
             }
         }
@@ -1229,6 +1289,7 @@ class HomePicks(
     }
 
     private suspend fun radioFor(
+        ask: Ask,
         id: String,
         now: Long,
         force: Boolean = false,
@@ -1243,7 +1304,8 @@ class HomePicks(
         if (shared !== mine) return shared.await()
         try {
             val result = answering { request { source.artistRadio(id) } }
-            val tries = bumpMixTry(id)
+            val tries = countMixTry(ask, id)
+            if (force) synchronized(memory) { lastForcedAt[id] = now }
             val songs = result.getOrNull().orEmpty().let(::playable)
             val good = result.isSuccess && songs.isNotEmpty()
             if (good) clearFailure(key) else recordFailure(key, now)
@@ -1404,7 +1466,6 @@ class HomePicks(
         val leaderId = saved.leaderId?.takeIf { id -> leaders.any { it.id == id } } ?: leaderOfTheDay(leaders, today)?.id
         val leader = leaderId?.let { id -> leaders.firstOrNull { it.id == id } }
         val kept = saved.mixOf(leaderId)?.let { mix -> mix.copy(songs = mix.songs.filter { downloadedSong(it, facts) }) }
-        val keptSettled = leaderId?.let { it in saved.mixSettled } == true
         val mix =
             when {
                 kept != null && kept.songs.isNotEmpty() -> kept
@@ -1423,8 +1484,8 @@ class HomePicks(
             web = null,
             sample = null,
             loading = false,
-            // Offline is its own answer: a downloaded-only mix built here is finished, but a saved unfinished one stays so.
-            mixSettled = if (kept != null && kept.songs.isNotEmpty()) keptSettled else mix != null,
+            // Offline cannot be waited out: a mix with downloaded songs is playable, whatever the saved day says.
+            mixSettled = mix?.songs?.isNotEmpty() == true,
         )
     }
 }
