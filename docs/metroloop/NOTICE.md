@@ -1,6 +1,6 @@
-# MetroLoop notices and provenance
+# Ander notices and provenance
 
-MetroLoop is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist). MetroLoop is licensed under **GPL-3.0**, the same licence as Metrolist. The full text is in [LICENSE](../../LICENSE).
+Ander is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist). Ander is licensed under **GPL-3.0**, the same licence as Metrolist. The full text is in [LICENSE](../../LICENSE).
 
 ## Obsidian Music
 

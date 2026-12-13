@@ -1,8 +1,8 @@
-name: MetroLoop release
+name: Ander release
 
 # MetroLoop: a pushed vX.Y.Z tag builds a signed release APK and publishes it as a
 # GitHub release. The in-app updater reads LoopRook/Ander releases and downloads
-# the asset named by releaseApkName in metroloop.properties (MetroLoop.apk).
+# the asset named by releaseApkName in metroloop.properties (Ander.apk).
 on:
   push:
     tags:
@@ -40,7 +40,7 @@ jobs:
           # The updater compares the tag to its own versionName, and only plain
           # versions are offered as stable updates, so suffixed tags are rejected.
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
-            echo "MetroLoop release tags must be vMAJOR.MINOR.PATCH, not $GITHUB_REF_NAME" >&2
+            echo "Ander release tags must be vMAJOR.MINOR.PATCH, not $GITHUB_REF_NAME" >&2
             exit 1
           }
           declared="$(sed -n 's/^appVersion=//p' gradle.properties)"
