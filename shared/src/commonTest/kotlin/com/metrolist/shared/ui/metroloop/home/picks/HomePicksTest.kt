@@ -1175,6 +1175,25 @@ class HomePicksTest {
             assertEquals("UCdeep1", after.centre.id)
         }
 
+    @Test
+    fun theWebStatePublishesTheArtistsVisitedToday() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            assertEquals(emptyList<String>(), picks.state.value.visited)
+
+            // A move with no similar artists keeps the saved web, so it is not a visit.
+            assertEquals(WebMoveResult.NO_SIMILAR, picks.goTo(ArtistItem("UCnear1", "Near 1", null)))
+            assertEquals(emptyList<String>(), picks.state.value.visited)
+
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCdeep1", "Deep 1", null)))
+            assertEquals(listOf("UCdeep1"), picks.state.value.visited)
+
+            // The saved list is what style A reads when its page comes back after the podcast side covered it.
+            picks.refresh()
+            assertEquals(listOf("UCdeep1"), picks.state.value.visited)
+        }
+
     // ---- The owner's phone, as a fixture: hundreds of songs, several places for the picks to come from. ----
 
     private fun configureRealistic(includeOldPlay: Boolean = true) {

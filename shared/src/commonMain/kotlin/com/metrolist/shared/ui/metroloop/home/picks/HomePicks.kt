@@ -83,6 +83,8 @@ data class HomePicksState(
     val used: List<SongItem> = emptyList(),
     val releases: List<NewRelease> = emptyList(),
     val web: WebStop? = null,
+    /** The artists the owner has moved to in the web today, from the saved picks: style A fades their covers. */
+    val visited: List<String> = emptyList(),
     val sample: Sample? = null,
     val loading: Boolean = false,
 )
@@ -992,6 +994,7 @@ class HomePicks(
                 used = saved.used,
                 releases = saved.releases,
                 web = saved.web,
+                visited = saved.visited,
                 sample = saved.sample,
                 loading = loading,
             )
@@ -1320,6 +1323,7 @@ class HomePicks(
             used = used,
             releases = emptyList(),
             web = null,
+            visited = saved.visited,
             sample = null,
             loading = false,
         )

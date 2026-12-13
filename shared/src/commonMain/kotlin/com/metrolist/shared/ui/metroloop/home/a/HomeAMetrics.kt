@@ -52,10 +52,10 @@ private const val USED_GAP = 34f
 private const val USED_ROW_HEIGHT = 66f
 
 /**
- * The web's whole part in the mockup. It is tall so the song card and the trail (part 6) fit under the covers; until
- * part 6 the lower part of it is empty.
+ * The web's part. The mockup's part is 756 tall so the song card and the trail (part 6) fit under the covers; T62
+ * shortens it to what is drawn until then (web area end 142 + 404 = 546). Part 6 restores 756.
  */
-const val HOME_A_WEB_HEIGHT = 756f
+const val HOME_A_WEB_HEIGHT = 546f
 
 /** The room under the last part, besides the bottom bar and mini player (the mockup ends 10.4 below its last row). */
 const val HOME_A_END_MARGIN = 10.4f
