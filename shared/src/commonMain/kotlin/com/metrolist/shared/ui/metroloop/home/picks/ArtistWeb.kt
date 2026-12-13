@@ -31,6 +31,11 @@ enum class WebMoveResult {
 data class WebStop(
     val centre: ArtistItem,
     val around: List<ArtistItem>,
+    /**
+     * True only when the centre is the artist the owner has played most, so the web can say "You play them most". A
+     * fallback start and a start at a liked artist are not that, and saved stops from before this field read false.
+     */
+    val mostPlayed: Boolean = false,
 )
 
 /** A sample of [song] from [startMs], playing for [lengthMs]. */
@@ -82,7 +87,12 @@ fun webStop(
         around += artist
         if (around.size == AROUND_SIZE) break
     }
-    return WebStop(centre, around)
+    // "You play them most" is only true when the centre really is the most played artist. A later start candidate (the
+    // first page failed or had no similar artists) and a start at a liked artist are not that.
+    val maxPlays = facts.artists.maxOfOrNull { it.plays90 } ?: 0
+    val centrePlays = facts.artists.firstOrNull { it.id == centre.id }?.plays90 ?: 0
+    val mostPlayed = visited.isEmpty() && centrePlays > 0 && centrePlays == maxPlays
+    return WebStop(centre, around, mostPlayed)
 }
 
 /**

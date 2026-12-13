@@ -4,10 +4,12 @@
  * Pure: one big panel for where the owner is, five panels floating around it at different depths, each with its name and
  * fact. All numbers are design units from the 392 wide mockup, in the web scene's own 392 x 540 box, which starts 104
  * units into the web part. A panel's box is projected by its depth the way the mockup's perspective of 900 draws it.
+ * Text sizes are design sp; [floatingScreenText] turns them into the sp a screen of another width draws.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
 
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.picks.WebStop
 
 /** The scene starts this far into the web part (the mockup's `#sc{top:104px}`). */
@@ -21,6 +23,12 @@ const val FLOATING_ORIGIN_Y = FLOATING_SCENE_HEIGHT * 0.42f
 
 /** The web part ends here: the scene's bottom, plus the 8 units before the mockup's trail (part 6). */
 const val FLOATING_PART_HEIGHT = FLOATING_SCENE_TOP + FLOATING_SCENE_HEIGHT + 8f
+
+/** Text sizes in the mockup's design units: the fact lines and the two line heights. */
+const val FLOATING_HERO_FACT_SP = 13f
+const val FLOATING_SMALL_FACT_SP = 12.5f
+const val FLOATING_NAME_LINE = 0.94f
+const val FLOATING_FACT_LINE = 1.3f
 
 /** A panel's place in the scene, as the mockup writes it: left, top, width, height and depth. */
 data class FloatingPlace(
@@ -48,14 +56,18 @@ data class FloatingRect(
 /** Where the owner is: the big panel at depth 20 (the mockup's HERO). */
 val FLOATING_HERO = FloatingPlace(16f, 36f, 236f, 304f, 20f)
 
-/** The five next stops, in the order the picks list them (the mockup's SL). */
+/**
+ * The five next stops, in the order the picks list them (the mockup's SL). Three places are a few units apart from the
+ * mockup's own so the panels keep a visible gap on a narrow phone: the second starts 4 lower, the third 4 to the right,
+ * and the last 8 lower. The mockup's 3 and 6 unit gaps were too tight for the owner's spacing note.
+ */
 val FLOATING_AROUND =
     listOf(
         FloatingPlace(262f, 0f, 114f, 142f, -60f),
-        FloatingPlace(268f, 156f, 108f, 122f, 30f),
-        FloatingPlace(184f, 292f, 176f, 118f, 60f),
+        FloatingPlace(268f, 160f, 108f, 122f, 30f),
+        FloatingPlace(188f, 292f, 176f, 118f, 60f),
         FloatingPlace(16f, 352f, 160f, 136f, 50f),
-        FloatingPlace(188f, 424f, 188f, 96f, 10f),
+        FloatingPlace(188f, 432f, 188f, 96f, 10f),
     )
 
 /** The panel a cover at [index] takes: 0 is the big one, then the five around it. */
@@ -98,18 +110,38 @@ data class FloatingPanel(
     val cover: FloatingRect,
     val name: FloatingRect,
     val fact: FloatingRect?,
+    val factText: String?,
     val nameSp: Float,
-) {
-    /** The text boxes that must stay clear of a cover and of a panel drawn in front. */
-    val texts: List<FloatingRect> get() = listOfNotNull(name, fact)
-}
+    val nameLines: Int,
+    val factLines: Int,
+)
 
-/** Every panel of [stop] in the order it is read: the big one first, then the five around it. */
-data class FloatingLayout(
-    val panels: List<FloatingPanel>,
-) {
-    /** The panels that are drawn above [panel], so their boxes can cover it. */
-    fun above(panel: FloatingPanel): List<FloatingPanel> = panels.filter { it.place.depth > panel.place.depth }
+/** The text sizes, in sp, that draw one panel on a screen of [widthScale] times the 392 design width. */
+data class FloatingScreenText(
+    val nameSp: Float,
+    val nameLineSp: Float,
+    val factSp: Float,
+    val factLineSp: Float,
+)
+
+/**
+ * The sp sizes for one panel on the screen. Style B's scene numbers scale with the phone width, so the text must too:
+ * a 320 wide phone draws the 392 design's 21 sp name at 17.1 sp. The owner's font setting then multiplies this in the
+ * usual way, so the text keeps the same share of its panel at every width.
+ */
+fun floatingScreenText(
+    designNameSp: Float,
+    centre: Boolean,
+    widthScale: Float,
+): FloatingScreenText {
+    val scale = widthScale.coerceAtLeast(0.1f)
+    val fact = if (centre) FLOATING_HERO_FACT_SP else FLOATING_SMALL_FACT_SP
+    return FloatingScreenText(
+        nameSp = designNameSp * scale,
+        nameLineSp = designNameSp * FLOATING_NAME_LINE * scale,
+        factSp = fact * scale,
+        factLineSp = fact * FLOATING_FACT_LINE * scale,
+    )
 }
 
 private const val SMALL_PAD = 12f
@@ -126,11 +158,7 @@ private const val SMALL_NAME_SP = 21f
 private const val HERO_NAME_MAX_SP = 42f
 private const val HERO_NAME_MIN_SP = 28f
 private const val HERO_NAME_WIDTH = 204f
-private const val NAME_LINE = 0.94f
 
-private const val SMALL_FACT_SP = 12.5f
-private const val HERO_FACT_SP = 13f
-private const val FACT_LINE = 1.3f
 private const val SMALL_FACT_GAP = 5f
 private const val HERO_FACT_GAP = 8f
 private const val HERO_FACT_WIDTH = 130f
@@ -181,11 +209,11 @@ fun floatingContent(
 ): FloatingContent {
     val pad = if (centre) HERO_PAD else SMALL_PAD
     val nameSp = if (centre) floatingHeroNameSp(name, fontScale) else SMALL_NAME_SP
-    val factSp = if (centre) HERO_FACT_SP else SMALL_FACT_SP
+    val factSp = if (centre) FLOATING_HERO_FACT_SP else FLOATING_SMALL_FACT_SP
     val maxNameLines = if (centre) HERO_NAME_LINES else SMALL_NAME_LINES
     val maxFactLines = if (centre) HERO_FACT_LINES else SMALL_FACT_LINES
-    val nameLine = nameSp * NAME_LINE * fontScale.coerceAtLeast(0.1f)
-    val factLine = factSp * FACT_LINE * fontScale.coerceAtLeast(0.1f)
+    val nameLine = nameSp * FLOATING_NAME_LINE * fontScale.coerceAtLeast(0.1f)
+    val factLine = factSp * FLOATING_FACT_LINE * fontScale.coerceAtLeast(0.1f)
     val factGap = if (centre) HERO_FACT_GAP else SMALL_FACT_GAP
     val baseCover = if (centre) HERO_COVER else SMALL_COVER
     val minCover = if (centre) HERO_MIN_COVER else SMALL_MIN_COVER
@@ -233,37 +261,38 @@ private fun FloatingRect.shift(
 ): FloatingRect = FloatingRect(left + dx, top + dy, width, height)
 
 /**
- * The six panels of [stop] with the visible [facts] by artist id, in reading order. A panel without a fact simply has no
- * second line. The name and fact boxes are projected with the panel, so they can be checked at rest.
+ * The six panels of [stop] in reading order, with the visible [factFor] text for each. A panel without a fact simply has
+ * no second line. The name and fact boxes are projected with the panel, so they can be checked at rest.
  */
 fun floatingPanels(
     stop: WebStop,
-    facts: Map<String, String> = emptyMap(),
     fontScale: Float = 1f,
-): FloatingLayout {
-    val names = (listOf(stop.centre) + stop.around).associate { it.id to it.title }
-    val nodes = webNodes(stop)
-    val panels =
-        nodes.mapIndexed { index, node ->
-            val centre = index == 0
-            val place = floatingPlace(index)
-            val dark = !centre && (index - 1) % 2 == 1
-            val content = floatingContent(place, names[node.artistId].orEmpty(), facts[node.artistId], fontScale, centre)
-            val offset = FloatingRect(place.left, place.top, place.width, place.height)
+    factFor: (place: FloatingPlace, centre: Boolean, artist: ArtistItem) -> String? = { _, _, _ -> null },
+): List<FloatingPanel> {
+    val artists = (listOf(stop.centre) + stop.around).associateBy { it.id }
+    return webNodes(stop).mapIndexed { index, node ->
+        val centre = index == 0
+        val place = floatingPlace(index)
+        val artist = artists.getValue(node.artistId)
+        val factText = factFor(place, centre, artist)
+        val content = floatingContent(place, artist.title, factText, fontScale, centre)
+        val offset = FloatingRect(place.left, place.top, place.width, place.height)
 
-            fun projected(rect: FloatingRect) = projectFloatingRect(rect.shift(place.left, place.top), place.depth)
+        fun projected(rect: FloatingRect) = projectFloatingRect(rect.shift(place.left, place.top), place.depth)
 
-            FloatingPanel(
-                artistId = node.artistId,
-                centre = centre,
-                dark = dark,
-                place = place,
-                box = projectFloatingRect(offset, place.depth),
-                cover = projected(content.cover),
-                name = projected(content.name),
-                fact = content.fact?.let(::projected),
-                nameSp = content.nameSp,
-            )
-        }
-    return FloatingLayout(panels)
+        FloatingPanel(
+            artistId = node.artistId,
+            centre = centre,
+            dark = !centre && (index - 1) % 2 == 1,
+            place = place,
+            box = projectFloatingRect(offset, place.depth),
+            cover = projected(content.cover),
+            name = projected(content.name),
+            fact = content.fact?.let(::projected),
+            factText = factText,
+            nameSp = content.nameSp,
+            nameLines = content.nameLines,
+            factLines = content.factLines,
+        )
+    }
 }

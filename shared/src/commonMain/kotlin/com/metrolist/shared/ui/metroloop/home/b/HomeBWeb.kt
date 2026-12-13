@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_go_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_hear_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_help
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_like
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
@@ -73,7 +73,6 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
-import com.metrolist.shared.ui.metroloop.home.picks.WebStop
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -83,15 +82,14 @@ import kotlin.math.roundToInt
 private const val SIDE = 24f
 private const val HEADING_TOP = 54f
 private const val HELP_TOP = 92f
+private const val HEADING_SP = 24f
+private const val HELP_SP = 15f
 
 /** Text on the panels: the mockup's fixed panel ink, because style B's panels are light in every theme. */
 private val PanelInk = Color(0xFF141517)
 private val PanelInkSoft = Color(0xA3141517)
 private val PanelDarkInk = Color(0xFFF1F1EF)
 private val PanelDarkInkSoft = Color(0xB0F1F1EF)
-
-private const val HERO_FACT_SP = 13f
-private const val SMALL_FACT_SP = 12.5f
 
 /** A panel that is new to the web grows from the big panel's middle at this size. */
 private const val ENTER_SCALE = 0.2f
@@ -115,17 +113,9 @@ private data class FloatingTarget(
     val dark: Boolean,
 )
 
-/** The panels of [stop] in reading order: the big one, then the five around it. */
-private fun floatingTargets(stop: WebStop): List<FloatingTarget> =
-    webNodes(stop).mapIndexed { index, node ->
-        val centre = index == 0
-        FloatingTarget(
-            artistId = node.artistId,
-            centre = centre,
-            place = floatingPlace(index),
-            dark = !centre && (index - 1) % 2 == 1,
-        )
-    }
+/** The targets of [panels], in reading order. */
+private fun floatingTargets(panels: List<FloatingPanel>): List<FloatingTarget> =
+    panels.map { FloatingTarget(it.artistId, it.centre, it.place, it.dark) }
 
 /** What to draw the moment [tappedId] is tapped: only that panel, as the big one. The rest fade. */
 private fun optimisticFloatingTargets(
@@ -158,6 +148,9 @@ private class FloatingMotion(
     /** Whether this panel is drawn dark; it follows the place the panel is heading for. */
     var dark by mutableStateOf(dark)
 
+    /** True while the panel is leaving: it is drawn below the others and takes no taps. */
+    var fading by mutableStateOf(false)
+
     fun currentPlace(): FloatingPlace = FloatingPlace(left.value, top.value, width.value, height.value, depth.value)
 }
 
@@ -172,39 +165,40 @@ fun HomeBWeb(
 ) {
     // A held slot may have no web (or no artists around the middle) to draw. Guard before any composable state.
     val stop = state.web?.takeIf { webNodes(it).size > 1 } ?: return
-    val shown = remember(stop) { floatingTargets(stop) }
     val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
     // The cover just tapped, until the new web arrives (a new stop starts this over) or the move ends without moving.
     var tapped by remember(stop) { mutableStateOf<String?>(null) }
     var active by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { active = false } }
-    val targets = tapped?.let { optimisticFloatingTargets(shown, it) } ?: shown
-    val animationsOn = LocalHomeBAnimations.current
-    val motions = rememberFloatingMotions(targets, artists, animationsOn)
-    val centreId = targets.firstOrNull { it.centre }?.artistId
-    val centreName = centreId?.let { artists[it]?.title } ?: stop.centre.title
     val density = LocalDensity.current
     val pxPerDesign = density.density * metrics.scale
     val fontScale = density.fontScale
     val heading = stringResource(Res.string.metroloop_homeb_web_heading)
     val help = stringResource(Res.string.metroloop_homeb_web_help)
     val playMost = stringResource(Res.string.metroloop_homeb_web_play_most)
-    val similar = stringResource(Res.string.metroloop_homeb_web_similar, centreName)
-    val like = stringResource(Res.string.metroloop_homeb_web_like, centreName)
+    val similar = stringResource(Res.string.metroloop_homeb_web_similar, stop.centre.title)
+    val like = stringResource(Res.string.metroloop_homeb_web_like, stop.centre.title)
     val side = metrics.dp(SIDE)
 
-    // The fact under each name. The big panel says the mockup's "You play them most" only for the first stop; the five
-    // around it say what they are: similar to where the owner is. A narrow panel gets the short form.
-    val facts =
-        buildMap {
-            targets.forEach { target ->
-                if (target.centre) {
-                    if (tapped == null && state.visited.isEmpty()) put(target.artistId, playMost)
-                } else {
-                    put(target.artistId, if (target.place.width < SHORT_FACT_WIDTH) like else similar)
-                }
+    // The panels and their facts are one pure layout, the same one the tests check. The big panel says the mockup's
+    // "You play them most" only when the picks say it is true; the five around it say what they are.
+    val panels =
+        floatingPanels(stop, fontScale) { place, centre, _ ->
+            when {
+                centre -> if (stop.mostPlayed) playMost else null
+                place.width < SHORT_FACT_WIDTH -> like
+                else -> similar
             }
         }
+    val shown = floatingTargets(panels)
+    val targets = tapped?.let { optimisticFloatingTargets(shown, it) } ?: shown
+    val animationsOn = LocalHomeBAnimations.current
+    val motions = rememberFloatingMotions(targets, artists, animationsOn)
+    val centreId = targets.firstOrNull { it.centre }?.artistId
+    val centreName = centreId?.let { artists[it]?.title } ?: stop.centre.title
+    // The fact of the tapped panel belongs to the old web while it moves to the middle, so it is left out.
+    val facts = panels.associate { it.artistId to it.factText }
+    val shownFacts = tapped?.let { facts - it } ?: facts
 
     Box(Modifier.fillMaxSize()) {
         Text(
@@ -216,7 +210,7 @@ fun HomeBWeb(
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
+            fontSize = (HEADING_SP * metrics.scale).sp,
             letterSpacing = (-0.04).em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -230,7 +224,7 @@ fun HomeBWeb(
             color = look.inkSoft,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Normal,
-            fontSize = 15.sp,
+            fontSize = (HELP_SP * metrics.scale).sp,
             lineHeight = 1.3.em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -242,36 +236,38 @@ fun HomeBWeb(
                 .height(metrics.dp(FLOATING_SCENE_HEIGHT))
                 .podcastSceneTilt(sceneTop + FLOATING_SCENE_TOP, FLOATING_SCENE_HEIGHT, scroll, animationsOn, metrics),
         ) {
-            // Back to front, so the panel at the greatest depth is drawn over the others.
-            motions.sortedBy { it.targetDepth }.forEach { motion ->
-                key(motion.artistId) {
-                    FloatingPanelView(
-                        motion = motion,
-                        centre = motion.artistId == centreId,
-                        fact = facts[motion.artistId],
-                        centreName = centreName,
-                        look = look,
-                        metrics = metrics,
-                        pxPerDesign = pxPerDesign,
-                        fontScale = fontScale,
-                        animationsOn = animationsOn,
-                    ) { artist ->
-                        if (motion.artistId == centreId) {
-                            actions.openArtist(artist.id)
-                        } else if (tapped == null) {
-                            tapped = artist.id
-                            // If the web has not moved when this ends, the panels go back; if the artist has no similar
-                            // artists, open that artist's page instead of leaving a dead-end web.
-                            actions.goTo(artist) { result ->
-                                tapped = null
-                                if (active && result == WebMoveResult.NO_SIMILAR) {
-                                    actions.openArtist(artist.id)
+            // Fading panels go under everything; the rest are back to front, so the front panel is drawn last.
+            motions
+                .sortedWith(compareBy<FloatingMotion> { if (it.fading) 0 else 1 }.thenBy { it.targetDepth })
+                .forEach { motion ->
+                    key(motion.artistId) {
+                        FloatingPanelView(
+                            motion = motion,
+                            centre = motion.artistId == centreId,
+                            fact = shownFacts[motion.artistId],
+                            centreName = centreName,
+                            look = look,
+                            metrics = metrics,
+                            pxPerDesign = pxPerDesign,
+                            fontScale = fontScale,
+                            animationsOn = animationsOn,
+                        ) { artist ->
+                            if (motion.artistId == centreId) {
+                                actions.openArtist(artist.id)
+                            } else if (tapped == null) {
+                                tapped = artist.id
+                                // If the web has not moved when this ends, the panels go back; if the artist has no
+                                // similar artists, open that artist's page instead of leaving a dead-end web.
+                                actions.goTo(artist) { result ->
+                                    tapped = null
+                                    if (active && result == WebMoveResult.NO_SIMILAR) {
+                                        actions.openArtist(artist.id)
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
         }
     }
 }
@@ -293,6 +289,7 @@ private fun FloatingPanelView(
     val artist = motion.artist ?: return
     val place = motion.currentPlace()
     val content = floatingContent(place, artist.title, fact, fontScale, centre)
+    val text = floatingScreenText(content.nameSp, centre, metrics.scale)
     val dark = !centre && motion.dark
     val label =
         if (centre) {
@@ -302,7 +299,7 @@ private fun FloatingPanelView(
                 stringResource(Res.string.metroloop_homeb_web_open_fact, artist.title, fact)
             }
         } else {
-            stringResource(Res.string.metroloop_homeb_web_hear_similar, artist.title, centreName)
+            stringResource(Res.string.metroloop_homeb_web_go_similar, artist.title, centreName)
         }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -311,13 +308,10 @@ private fun FloatingPanelView(
         animationSpec = if (animationsOn) tween(PRESS_MS) else snap(),
         label = "webPanelPress",
     )
-    val nameSize = content.nameSp
-    val factSize = if (centre) HERO_FACT_SP else SMALL_FACT_SP
     var loadFailed by remember(artist.thumbnail) { mutableStateOf(false) }
     val noPicture = artist.thumbnail.isNullOrBlank() || loadFailed
     val coverSize = metrics.dp(content.cover.width)
-
-    Box(
+    val base =
         Modifier
             .offset {
                 IntOffset(
@@ -335,16 +329,25 @@ private fun FloatingPanelView(
                         (FLOATING_ORIGIN_Y - place.top) / place.height.coerceAtLeast(1f),
                     )
                 alpha = motion.alpha.value
-            }.clickable(
-                interactionSource = source,
-                indication = null,
-                role = Role.Button,
-                onClick = { onTap(artist) },
-            ).semantics(mergeDescendants = true) {
-                contentDescription = label
-                role = Role.Button
-            },
-    ) {
+            }
+    // A fading panel is only a picture on its way out: it takes no taps and is not read by TalkBack.
+    val modifier =
+        if (motion.fading) {
+            base
+        } else {
+            base
+                .clickable(
+                    interactionSource = source,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = { onTap(artist) },
+                ).semantics(mergeDescendants = true) {
+                    contentDescription = label
+                    role = Role.Button
+                }
+        }
+
+    Box(modifier) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -373,8 +376,8 @@ private fun FloatingPanelView(
                 color = if (dark) PanelDarkInk else PanelInk,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
-                fontSize = nameSize.sp,
-                lineHeight = (nameSize * 0.94f).sp,
+                fontSize = text.nameSp.sp,
+                lineHeight = text.nameLineSp.sp,
                 letterSpacing = (-0.05).em,
                 maxLines = content.nameLines.coerceAtLeast(1),
                 overflow = TextOverflow.Ellipsis,
@@ -390,9 +393,9 @@ private fun FloatingPanelView(
                     color = if (dark) PanelDarkInkSoft else PanelInkSoft,
                     fontFamily = homeFontFamily(),
                     fontWeight = FontWeight.Medium,
-                    fontSize = factSize.sp,
-                    lineHeight = (factSize * 1.3f).sp,
-                    maxLines = content.factLines,
+                    fontSize = text.factSp.sp,
+                    lineHeight = text.factLineSp.sp,
+                    maxLines = content.factLines.coerceAtLeast(1),
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -457,8 +460,10 @@ private fun rememberFloatingMotions(
         for (motion in motions.toList()) {
             if (motion.artistId in wanted) continue
             launch {
+                motion.fading = true
                 if (animationsOn) motion.alpha.animateTo(0f, tween(FADE_MS, easing = FadeEasing)) else motion.alpha.snapTo(0f)
-                motions.remove(motion)
+                // A panel that came back while it faded stays.
+                if (motion.fading) motions.remove(motion)
             }
         }
         for (target in targets) {
@@ -473,6 +478,7 @@ private fun rememberFloatingMotions(
                 ).also { motions += it }
             motion.targetDepth = target.place.depth
             motion.dark = target.dark
+            motion.fading = false
             launch { motion.moveTo(target.place, animationsOn) }
         }
     }
