@@ -43,7 +43,17 @@ import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.storage.DOWNLOAD_LOCATION_CUSTOM
+import com.metrolist.shared.storage.DOWNLOAD_LOCATION_INTERNAL
+import com.metrolist.shared.storage.DOWNLOAD_LOCATION_SHARED_MEDIA
+import com.metrolist.shared.storage.DownloadAuditAction
+import com.metrolist.shared.storage.DownloadDestination
+import com.metrolist.shared.storage.DownloadFolderFallbackState
 import com.metrolist.shared.storage.audioCacheBudget
+import com.metrolist.shared.storage.downloadAuditDecision
+import com.metrolist.shared.storage.downloadCacheLocation
+import com.metrolist.shared.storage.downloadDestination
+import com.metrolist.shared.storage.resolvedDownloadDestination
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
 import com.metrolist.shared.youtube.playback.withCachedFormat
@@ -78,6 +88,7 @@ import java.io.RandomAccessFile
 import java.net.ProtocolException
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
@@ -287,6 +298,7 @@ class AudioCacheManager(
     private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
     private val storageLock = AudioStorageLock()
     private val cacheGeneration = AtomicLong()
+    private val downloadFolderFallbackPending = AtomicBoolean(false)
     internal val sabrPlaybackCache = SabrPlaybackCache()
 
     suspend fun isDownloaded(songId: String): Boolean =
@@ -798,33 +810,31 @@ class AudioCacheManager(
         }
     }
 
-    suspend fun migrateDownloadsToConfiguredLocation() =
+    suspend fun migrateDownloadsToConfiguredLocation(): Boolean =
         withContext(Dispatchers.IO) {
             storageLock.all {
-                var failure: Exception? = null
+                val configuredLocation = Settings.shared.downloadLocation
+                val customTreeUri = Settings.shared.customDownloadPath
+                val target = downloadDestination(configuredLocation, customTreeUri)
+                val targetCustom = target == DownloadDestination.CUSTOM_FOLDER
+                val targetShared = target == DownloadDestination.SHARED_MEDIA
+                val sharedDirectory = sharedMediaDirectory(KIND_DOWNLOAD).absolutePath
+                var allMoved = true
                 database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).forEach { entry ->
-                    val targetCustom = isCustom(KIND_DOWNLOAD)
-                    val targetShared = isShared(KIND_DOWNLOAD)
-                    val alreadyMigrated =
-                        when {
-                            targetCustom -> {
-                                audioBelongsToTree(entry.filePath, Settings.shared.customDownloadPath)
-                            }
-
-                            targetShared -> {
-                                (isContentUri(entry.filePath) && entry.cacheLocation == audioLocation(KIND_DOWNLOAD)) ||
-                                    (
-                                        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                                            File(entry.filePath).parentFile == sharedMediaDirectory(KIND_DOWNLOAD)
-                                    )
-                            }
-
-                            else -> {
-                                LegacyAudioFile.fromPath(context, entry.filePath) != null ||
-                                    (!isContentUri(entry.filePath) && File(entry.filePath).parentFile == internalDirectory(KIND_DOWNLOAD))
-                            }
-                        }
-                    if (alreadyMigrated) return@forEach
+                    val belongsToCustomTree = targetCustom && audioBelongsToTree(entry.filePath, customTreeUri)
+                    val decision =
+                        downloadAuditDecision(
+                            filePath = entry.filePath,
+                            configuredLocation = configuredLocation,
+                            customTreeUri = customTreeUri,
+                            sharedMediaDirectory = sharedDirectory,
+                            belongsToCustomTree = belongsToCustomTree,
+                        )
+                    // Repair drifted metadata even when the file must stay where it is.
+                    if (decision.actualLocation != entry.cacheLocation) {
+                        database.dao().upsert(entry.copy(cacheLocation = decision.actualLocation))
+                    }
+                    if (decision.action == DownloadAuditAction.KEEP) return@forEach
 
                     val safeId = entry.songId.replace(Regex("[^A-Za-z0-9._-]"), "_")
                     val tempDir = File(context.cacheDir, "download-export").also(File::mkdirs)
@@ -852,7 +862,7 @@ class AudioCacheManager(
                         publishStoredAudio(entry, {
                             when {
                                 targetCustom -> {
-                                    publishCustomAudio(sourceFile, "$baseName$extension", mimeType)
+                                    publishCustomAudio(sourceFile, "$baseName$extension", mimeType, customTreeUri)
                                 }
 
                                 targetShared -> {
@@ -876,22 +886,24 @@ class AudioCacheManager(
                                     filePath = storedPath,
                                     mimeType = mimeType,
                                     fileSize = audioSize(storedPath).takeIf { it >= 0 } ?: entry.fileSize,
-                                    cacheLocation = audioLocation(KIND_DOWNLOAD),
+                                    cacheLocation = downloadCacheLocation(target),
                                 ),
                             )
+                            if (targetCustom) noteFolderUsable()
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
+                        // One unreadable or unavailable file must not abort the audit or the other moves.
+                        allMoved = false
                         Timber.tag(TAG).w(error, "Failed to migrate download songId=%s", entry.songId)
-                        if (failure == null) failure = error
                     } finally {
                         copiedFile.delete()
                         File(tempDir, "$safeId.migrate.opus.tmp").delete()
                         File(tempDir, "$safeId.migrate.m4a.tmp").delete()
                     }
                 }
-                failure?.let { throw it }
+                allMoved
             }
         }
 
@@ -909,6 +921,21 @@ class AudioCacheManager(
         } else {
             downloadDirectory().absolutePath
         }
+
+    /** True once after a custom-folder download had to fall back to private storage, so the user hears it once. */
+    internal fun consumeDownloadFolderFallback(): Boolean = downloadFolderFallbackPending.getAndSet(false)
+
+    private fun noteFolderFallback() {
+        val decision = DownloadFolderFallbackState(Settings.shared.androidDownloadFolderFallbackNotified).onFallback()
+        if (!decision.notify) return
+        Settings.shared.androidDownloadFolderFallbackNotified = decision.state.notified
+        downloadFolderFallbackPending.set(true)
+    }
+
+    private fun noteFolderUsable() {
+        Settings.shared.androidDownloadFolderFallbackNotified = false
+        downloadFolderFallbackPending.set(false)
+    }
 
     suspend fun downloadSong(
         song: SongItem,
@@ -963,9 +990,21 @@ class AudioCacheManager(
         if (kind == KIND_CACHE && existing?.kind == KIND_DOWNLOAD && audioAvailable(existing.filePath)) return
 
         val cacheDir = audioDirectory(kind)
+        val configuredCustomFolder = kind == KIND_DOWNLOAD && Settings.shared.downloadLocation == LOCATION_CUSTOM
+        val customTreeUri = Settings.shared.customDownloadPath
+        val requestedDestination =
+            if (kind == KIND_DOWNLOAD) {
+                downloadDestination(Settings.shared.downloadLocation, customTreeUri)
+            } else {
+                null
+            }
+        val exportsToPublicStorage =
+            requestedDestination == DownloadDestination.CUSTOM_FOLDER ||
+                requestedDestination == DownloadDestination.SHARED_MEDIA ||
+                (kind != KIND_DOWNLOAD && isShared(kind))
         val safeId = song.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val tempDir =
-            if (isShared(kind) || isCustom(kind)) {
+            if (exportsToPublicStorage) {
                 File(context.cacheDir, if (kind == KIND_DOWNLOAD) "download-export" else "cache-export")
             } else {
                 cacheDir
@@ -1040,13 +1079,13 @@ class AudioCacheManager(
                 prepareStoredAudio(
                     tempFile,
                     mimeType,
-                    publicStorage = isShared(kind) || isCustom(kind),
+                    publicStorage = exportsToPublicStorage,
                     metadata =
                         AudioExportMetadata(
                             song.title,
                             song.artists.joinToString(", ") { it.name },
                             song.album?.name,
-                            artwork = if (isShared(kind) || isCustom(kind)) downloadedArtwork.exportArtwork(song.thumbnail) else null,
+                            artwork = if (exportsToPublicStorage) downloadedArtwork.exportArtwork(song.thumbnail) else null,
                         ),
                 )
 
@@ -1056,28 +1095,49 @@ class AudioCacheManager(
             val sourceBytes = sourceFile.length()
             val publish: suspend () -> String = {
                 val extension = extensionForMimeType(storedMimeType)
-                val baseName = if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind))) downloadFileBaseName(song) else safeId
+                val baseName = if (kind == KIND_DOWNLOAD && exportsToPublicStorage) downloadFileBaseName(song) else safeId
+                var storedDestination = requestedDestination
                 val storedPath =
                     publishStoredAudio(existing, {
-                        if (kind == KIND_DOWNLOAD && isShared(kind)) {
-                            publishSharedAudio(
-                                sourceFile,
-                                "$baseName$extension",
-                                storedMimeType,
-                                song.title,
-                                song.artists.joinToString(", ") {
-                                    it.name
-                                },
-                                song.album?.name,
-                            )
-                        } else if (kind == KIND_DOWNLOAD && isCustom(kind)) {
-                            publishCustomAudio(
-                                sourceFile,
-                                "$baseName$extension",
-                                storedMimeType,
-                            )
-                        } else {
-                            moveAudioToDirectory(sourceFile, cacheDir, "$baseName$extension")
+                        when {
+                            kind == KIND_DOWNLOAD && storedDestination == DownloadDestination.SHARED_MEDIA -> {
+                                publishSharedAudio(
+                                    sourceFile,
+                                    "$baseName$extension",
+                                    storedMimeType,
+                                    song.title,
+                                    song.artists.joinToString(", ") {
+                                        it.name
+                                    },
+                                    song.album?.name,
+                                )
+                            }
+
+                            kind == KIND_DOWNLOAD && storedDestination == DownloadDestination.CUSTOM_FOLDER -> {
+                                try {
+                                    publishCustomAudio(
+                                        sourceFile,
+                                        "$baseName$extension",
+                                        storedMimeType,
+                                        customTreeUri,
+                                    )
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    // Keep the song instead of failing it, but store it where it really is.
+                                    Timber.tag(TAG).w(error, "Custom download folder failed; storing songId=%s privately", song.id)
+                                    storedDestination =
+                                        resolvedDownloadDestination(
+                                            DownloadDestination.CUSTOM_FOLDER,
+                                            folderWriteSucceeded = false,
+                                        )
+                                    moveAudioToDirectory(sourceFile, internalDirectory(KIND_DOWNLOAD), "$safeId$extension")
+                                }
+                            }
+
+                            else -> {
+                                moveAudioToDirectory(sourceFile, cacheDir, "$baseName$extension")
+                            }
                         }
                     }) { path ->
                         val now = System.currentTimeMillis()
@@ -1097,7 +1157,12 @@ class AudioCacheManager(
                                     fileSize = storedBytes,
                                     cachedAt = now,
                                     lastAccessedAt = now,
-                                    cacheLocation = audioLocation(kind),
+                                    cacheLocation =
+                                        if (kind == KIND_DOWNLOAD) {
+                                            downloadCacheLocation(checkNotNull(storedDestination))
+                                        } else {
+                                            audioLocation(kind)
+                                        },
                                     kind = kind,
                                 ),
                             )
@@ -1110,6 +1175,12 @@ class AudioCacheManager(
                             }
                         }
                     }
+                if (kind == KIND_DOWNLOAD) {
+                    when {
+                        configuredCustomFolder && storedDestination == DownloadDestination.PRIVATE_STORAGE -> noteFolderFallback()
+                        storedDestination == DownloadDestination.CUSTOM_FOLDER -> noteFolderUsable()
+                    }
+                }
                 storedPath
             }
             val storedPath =
@@ -1548,13 +1619,10 @@ class AudioCacheManager(
         source: File,
         fileName: String,
         mimeType: String?,
+        customTreeUri: String,
     ): String {
-        val customUriString = Settings.shared.customDownloadPath
-        if (customUriString.isBlank()) {
-            val fallbackDir = internalDirectory(KIND_DOWNLOAD)
-            return moveAudioToDirectory(source, fallbackDir, fileName)
-        }
-        val treeUri = customUriString.toUri()
+        require(customTreeUri.isNotBlank()) { "No custom folder is selected" }
+        val treeUri = customTreeUri.toUri()
         val parentDocUri =
             DocumentsContract.buildDocumentUriUsingTree(
                 treeUri,
@@ -1575,7 +1643,8 @@ class AudioCacheManager(
             source.delete()
             return targetUri.toString()
         } catch (e: Exception) {
-            val _ = runCatching { DocumentsContract.deleteDocument(context.contentResolver, targetUri) }
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, targetUri) }
+                .onFailure { Timber.tag(TAG).w(it, "Could not delete a partial custom download") }
             throw e
         }
     }
@@ -1767,9 +1836,9 @@ class AudioCacheManager(
         }
 
     companion object {
-        const val LOCATION_INTERNAL = "INTERNAL"
-        const val LOCATION_SHARED_MEDIA = "SHARED_MEDIA"
-        const val LOCATION_CUSTOM = "CUSTOM"
+        const val LOCATION_INTERNAL = DOWNLOAD_LOCATION_INTERNAL
+        const val LOCATION_SHARED_MEDIA = DOWNLOAD_LOCATION_SHARED_MEDIA
+        const val LOCATION_CUSTOM = DOWNLOAD_LOCATION_CUSTOM
 
         fun formatDocumentTreeUriLabel(
             uriString: String,

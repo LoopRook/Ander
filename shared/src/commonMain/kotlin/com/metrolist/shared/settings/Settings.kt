@@ -27,6 +27,7 @@ import com.metrolist.shared.constants.AndroidAutoSongPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoTargetPlaylistKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
+import com.metrolist.shared.constants.AndroidDownloadFolderFallbackNotifiedKey
 import com.metrolist.shared.constants.AndroidLastStorageAuditKey
 import com.metrolist.shared.constants.AndroidLastTrackedPlaylistSyncKey
 import com.metrolist.shared.constants.AndroidStorageAuditLocationKey
@@ -718,6 +719,7 @@ class Settings(
     var desktopStoppedDownloadIdsJson by preference(DesktopStoppedDownloadIdsJsonKey, "")
     var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
     var androidStorageAuditLocation by preference(AndroidStorageAuditLocationKey, "")
+    var androidDownloadFolderFallbackNotified by preference(AndroidDownloadFolderFallbackNotifiedKey, false)
     var androidLastTrackedPlaylistSync by preference(AndroidLastTrackedPlaylistSyncKey, 0L)
 
     var checkForUpdates by preference(true)
@@ -1582,6 +1584,7 @@ class Settings(
                     "aiSlopBlocklistUpdatedAt",
                     SpeedDialArtworkRefreshTimesKey,
                     "customDownloadPath",
+                    "androidDownloadFolderFallbackNotified",
                     DownloadQueueJsonKey,
                     CarLightsDeviceAddressKey,
                     CarLightsDeviceNameKey,

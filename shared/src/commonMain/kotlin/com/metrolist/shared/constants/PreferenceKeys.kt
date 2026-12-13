@@ -271,6 +271,7 @@ val PersistentPlaybackPositionKey = "persistentPlaybackPosition"
 
 val AndroidLastStorageAuditKey = "androidLastStorageAudit"
 val AndroidStorageAuditLocationKey = "androidStorageAuditLocation"
+val AndroidDownloadFolderFallbackNotifiedKey = "androidDownloadFolderFallbackNotified"
 val AndroidLastTrackedPlaylistSyncKey = "androidLastTrackedPlaylistSync"
 val PlaybackClientStatsJsonKey = "playbackClientStatsJson"
 val PlaybackClientStatsLaunchesKey = "playbackClientStatsLaunches"
