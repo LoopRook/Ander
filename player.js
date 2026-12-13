@@ -179,7 +179,7 @@
       '</div>' +
       '<button type="button" class="ip-mini" aria-label="Open the full player">' +
         '<img class="mth" alt="" width="52" height="52"><span class="mtx"><b></b><span></span></span>' +
-        `<span class="mpl" aria-hidden="true">${ic('pause')}</span><span class="mnx" aria-hidden="true">${ic('next')}</span><i class="mbar"><i></i></i></button>`;
+        `<span class="mpl" aria-hidden="true">${ic('pause')}</span><span class="mnx" aria-hidden="true">${ic('next')}</span><i class="mnb"><i></i></i></button>`;
     const art = $('.ip-art', host), sheet = $('.ip-sheet', host), mini = $('.ip-mini', host);
     const ppBtn = $('.pp', host);
     const bar = makeBar($('.ipbar-host', host), { label: 'Song position', onSeek: f => o.onSeek && o.onSeek(f) });
@@ -248,7 +248,7 @@
     return {
       host, bar, change,
       setSong(s) { song = s; setMesh(s); setText(s); if (!pane) { pane = mkPane(s); art.append(pane); } },
-      setPos(pos, dur) { bar.set(pos / dur, dur); $('.t0', host).textContent = fmt(pos); $('.t1', host).textContent = fmt(dur); $('.mbar i', host).style.width = (pos / dur * 100) + '%'; },
+      setPos(pos, dur) { bar.set(pos / dur, dur); $('.t0', host).textContent = fmt(pos); $('.t1', host).textContent = fmt(dur); $('.mnb i', host).style.width = (pos / dur * 100) + '%'; },
       setPlaying(b) {
         ppBtn.innerHTML = ic(b ? 'pause' : 'play'); ppBtn.setAttribute('aria-label', b ? 'Pause' : 'Play'); bar.playing(b);
         $('.mpl', host).innerHTML = ic(b ? 'pause' : 'play'); host.dataset.playing = b ? '1' : '0';
@@ -454,7 +454,7 @@
           const boxed = cands.length ? cands[bi % cands.length] : null;
           const outl = boxed ? W.find(x => x.j > boxed.j && !x.conn && plain(x).length >= 4 && plain(x).length <= 10) : null;
           const solid = W.filter(x => !x.conn && x !== boxed && x !== outl).sort((a, c) => plain(c).length - plain(a).length)[0];
-          const role = x => x.conn ? 'conn' : x === boxed ? 'boxed' : x === outl ? 'outl' : x === solid ? 'solid' : 'plain';
+          const role = x => x.conn ? 'conn' : x === boxed ? 'boxed' : x === outl ? 'outl' : x === solid ? 'sld' : 'plain';
           // rows break at about 15 characters, or at four words
           const rows = []; let row = [], n = 0;
           for (const x of W) { const len = x.w.length; if (row.length && (n + len > 15 || row.length >= 4)) { rows.push(row); row = []; n = 0; } row.push(x); n += len + 1; }
