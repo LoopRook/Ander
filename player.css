@@ -45,7 +45,14 @@ html[data-style=b] .am-panel :focus-visible{outline-color:#141517}
 /* A style that draws its own backdrop (Kinetic, Timeline) covers the mesh */
 .ip-own{position:absolute;inset:0;opacity:0;transition:opacity .5s;pointer-events:none;overflow:hidden}
 .ip[data-lyr=kinetic] .ip-own{opacity:1;transition:none}
-.ip[data-lyr=timeline] .ip-own{opacity:1;background:linear-gradient(#10202c,#06090d)}
+.ip[data-lyr=timeline] .ip-own{opacity:1;transition:none}
+.own-k,.own-t{position:absolute;inset:0}
+.ip[data-lyr=timeline] .own-k,.ip[data-lyr=kinetic] .own-t{display:none}
+/* Timeline's backdrop: near black, the cover (scale 1.12, 72%, blurred), a wash top to bottom, one halo. It opens on the same spring. */
+.tb-base{position:absolute;inset:0;overflow:hidden;background:#06070a;opacity:clamp(0,var(--open,1),1)}
+.tb-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.12);filter:blur(calc(var(--u)*14.5));opacity:.72}
+.tb-wash{position:absolute;inset:0;background:linear-gradient(color-mix(in srgb,var(--twt) 62%,transparent),color-mix(in srgb,#07090f 42%,transparent) 48%,color-mix(in srgb,var(--twb) 74%,transparent))}
+.tb-halo{position:absolute;inset:0;background:radial-gradient(circle calc(var(--u)*603) at 50% 48%,color-mix(in srgb,var(--tgl) 16%,transparent),color-mix(in srgb,var(--tas) 7%,transparent),transparent)}
 /* Kinetic's backdrop: near black, a wash round the disc, dark edges; then the disc and its halo. They open on the app's spring (--open). */
 .kn-base{position:absolute;inset:0;background:#050507;opacity:clamp(0,calc(var(--open,1)/.48),1)}
 .kn-wash{position:absolute;inset:0;background:radial-gradient(circle calc(var(--u)*435.8) at 50% 44%,color-mix(in srgb,var(--ktint) 50%,transparent),color-mix(in srgb,var(--kacc) 14%,transparent),transparent)}
@@ -199,22 +206,16 @@ button.rb{cursor:pointer}
 .kn-gb{display:flex;align-items:center;justify-content:space-between;width:calc(var(--u)*88);height:calc(var(--u)*34);border-radius:calc(var(--u)*14)}
 .kn-gb i{display:block;width:calc(var(--u)*11.2);height:60%;border-radius:calc(var(--u)*3);background:var(--kacc);opacity:.28}
 
-/* Timeline */
-.lx-tl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
-.tl-world{position:absolute;left:0;top:0;will-change:transform}
-.tl-svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
-.tl-svg path{fill:none}
-.tl-svg .tr0{opacity:.2;stroke-linecap:round}
-.tl-svg .tr1{stroke-linecap:butt;opacity:.95}
-.tl-svg .ring{fill:#090b0f;stroke:#bfe9ff}
-.lx .tl-w{padding:14px 6px;margin:-14px -6px;min-width:30px;position:absolute;white-space:nowrap;font-size:calc(var(--u)*22);line-height:calc(var(--u)*30);letter-spacing:.25px;font-weight:400;transform-origin:0 50%;
-  transform:translate(0,-50%) scale(var(--sc,1));color:#ffffff80;transition:color .3s,transform .3s,opacity .3s}
-.tl-w[data-s=sung]{color:#ffffffe6}
-.tl-w[data-s=now]{color:#fff;transform:translate(0,calc(-50% - var(--u)*1.6)) scale(calc(var(--sc,1)*1.13))}
-.tl-meas{visibility:hidden;left:0;top:0}
-.tl-dots{position:absolute;display:flex;justify-content:space-evenly;transform:translate(0,-50%)}
-.tl-dots i{width:calc(var(--u)*10);height:calc(var(--u)*10);border-radius:50%;background:#fff;opacity:.3;transition:opacity .3s}
-.tl-dots i[data-s=sung],.tl-dots i[data-s=now]{opacity:1}
+/* Timeline: the stage is one canvas under transparent word buttons. The only edge fade is on this layer: sides 11.7, top 18 to 27.6,
+   bottom solid to 441.6 and gone by 464 (of the 480). */
+.ip[data-lyr=timeline] .ip-lyr{-webkit-mask-image:none;mask-image:none}
+.lx-tl{--mv:linear-gradient(transparent 0,transparent calc(var(--u)*18),#000 calc(var(--u)*27.6),#000 calc(var(--u)*441.6),transparent calc(var(--u)*464),transparent 100%);
+  --mh:linear-gradient(90deg,transparent 0,#000 calc(var(--u)*11.7),#000 calc(100% - var(--u)*11.7),transparent 100%);
+  -webkit-mask-image:var(--mv),var(--mh);mask-image:var(--mv),var(--mh);-webkit-mask-composite:source-in;mask-composite:intersect}
+.tl-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tl-hits{position:absolute;inset:0}
+.lx .tl-hit{position:absolute;padding:0;border:0;background:none;border-radius:calc(var(--u)*10);min-width:24px;min-height:24px;cursor:pointer;color:transparent}
+.lx .tl-hit:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 
 /* ---------------------------------------------------------------- Automix */
 .ap-root,.am-wrap{min-width:0}

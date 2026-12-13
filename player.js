@@ -334,6 +334,19 @@
   const CONN = new Set(['the', 'of', 'with', 'and', 'a', 'to', 'is', 'it', 'in', 'on', 'at', 'for', 'so', 'we', 'us', 'our', 'than', 'just', 'when', 'only']);
   const LEN = 53;
 
+  /* colour helpers: HSL <-> RGB, luminance, contrast (the app's palette rules use them) */
+  const hsl = hex => {
+    const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, s = 0;
+    if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+    return [h, s, l];
+  };
+  const rgbOf = (h, s, l) => { const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)].map(v => Math.round(v * 255)); };
+  const hex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+
   function initLyrics(root) {
     const st = { pos: 0, playing: !RM.matches, active: false, view: 'fluid', hold: 0 };
     const stage = el('div', 'pp-stage'), cardHost = el('div'), panel = el('div', 'pp-ctl');
@@ -343,7 +356,7 @@
     card.setSong(LS); card.setMode('full'); card.setPlaying(st.playing);
     const lyr = card.$('.ip-lyr'), own = card.$('.ip-own');
     lyr.innerHTML = '<div class="lx lx-fluid"></div><div class="lx lx-kin"></div><div class="lx lx-tl"></div>';
-    const views = { fluid: fluid($('.lx-fluid', lyr)), kinetic: kinetic($('.lx-kin', lyr), own), timeline: timeline($('.lx-tl', lyr)) };
+    const views = { fluid: fluid($('.lx-fluid', lyr)), kinetic: kinetic($('.lx-kin', lyr), own), timeline: timeline($('.lx-tl', lyr), own) };
     const cur = () => views[st.view];
     const activeLine = p => { let a = -1; for (const l of LINES) if (p >= l.s) a = l.i; return a; };
     function seek(p) { st.pos = clamp(p, 0, LEN); st.hold = 0; cur().update(st.pos, true); card.setPos(st.pos, LEN); sync(); }
@@ -576,17 +589,6 @@
       const bare = w => w.replace(/[^\p{L}\p{N}']/gu, '').toLowerCase();
 
       /* The palette: from the first two mesh colours of the cover, the way the app does it (HSL rules) */
-      const hsl = hex => {
-        const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
-        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
-        let h = 0, s = 0;
-        if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
-        return [h, s, l];
-      };
-      const rgbOf = (h, s, l) => { const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)].map(v => Math.round(v * 255)); };
-      const hex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
-      const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
-      const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
       const palette = () => {
         const [h1, s1, l1] = hsl(LS.m[0]), [h2, s2, l2] = hsl(LS.m[1]);
         const acc = s1 < .08 ? rgbOf(h1, 0, clamp(l1, .74, .88)) : rgbOf(h1, clamp(s1, .62, .96), clamp(l1, .56, .72));
@@ -634,8 +636,8 @@
 
       host.innerHTML = '<div class="kn-stage"></div>';
       const stage = $('.kn-stage', host);
-      ownEl.innerHTML = '<div class="kn-base"><i class="kn-wash"></i><i class="kn-top"></i><i class="kn-bot"></i></div><div class="kn-halo"></div>' +
-        '<div class="kn-disc"><div class="kn-rot"><img alt="" width="222" height="222"><i class="kn-tint"></i></div></div>';
+      ownEl.innerHTML = '<div class="own-k"><div class="kn-base"><i class="kn-wash"></i><i class="kn-top"></i><i class="kn-bot"></i></div><div class="kn-halo"></div>' +
+        '<div class="kn-disc"><div class="kn-rot"><img alt="" width="222" height="222"><i class="kn-tint"></i></div></div></div>';
       $('.kn-rot img', ownEl).src = cover(LS.k);
 
       const blocks = LINES.map((l, bi) => {
@@ -790,111 +792,323 @@
       };
     }
 
-    /* ---------------- Timeline: a path through the song, a ring that travels along it, a camera that follows the ring */
-    function timeline(host) {
-      host.innerHTML = '<div class="tl-world"><svg class="tl-svg" aria-hidden="true"></svg></div>';
-      const world = $('.tl-world', host), svg = $('.tl-svg', host);
-      const NS = 'http://www.w3.org/2000/svg';
-      const COL = ['#ff8a78', '#7cc4ea', '#ffe08a'];
-      let nodes = [], words = [], tracks = [], conns = [], ring = null, glow = null, u = 1, W = 1, H = 1;
-      let cam = null, act = -2, lastMs = 0;
-      const AppleFluid = bez(.32, 0, .16, 1);
+    /* ---------------- Timeline: the app's staircase. Each line is a track; an S-shaped connector climbs to the next. Every word has a dot,
+       a glow is handed from dot to dot, a pale trail covers what has been sung, and the camera glides after the ribbon point. */
+    function timeline(host, ownEl) {
+      const card = ownEl.closest('.ip');
+      host.innerHTML = '<canvas class="tl-cv"></canvas><div class="tl-hits"></div>';
+      const cv = $('.tl-cv', host), cx = cv.getContext('2d'), hits = $('.tl-hits', host);
+      ownEl.append(el('div', 'own-t', '<div class="tb-base"><img class="tb-art" alt="" width="256" height="256"><i class="tb-wash"></i><i class="tb-halo"></i></div>'));
+      $('.tb-art', ownEl).src = cover(LS.k);
+
+      /* The palette from the cover's four mesh colours (the app's rules) */
+      const hd = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+      const hslOf = c => hsl(hex(c));
+      const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+      const css = (c, a) => a == null || a === 1 ? `rgb(${c.map(v => Math.round(v)).join(',')})` : `rgba(${c.map(v => Math.round(v)).join(',')},${(+a).toFixed(3)})`;
+      const WHITE = [255, 255, 255], BASE = [6, 7, 10];
+      const pal = (() => {
+        const slots = LS.m.map(hsl), col = slots.filter(s => s[1] >= .1), h1 = slots[0][0];
+        const score = ([h, s, l]) => .65 * s + .35 * (1 - Math.abs(l - .52)) + .45 * hd(h, h1) / 180 - (h >= 38 && h <= 66 ? .4 : 0);
+        col.sort((a, b) => score(b) - score(a));
+        const best = col[0], second = col.slice(1).find(x => hd(x[0], best[0]) >= 34) || col[1] || slots[1];
+        const boost = (c, lo, hi) => c[1] < .08 ? rgbOf(c[0], 0, clamp(c[2], .76, .9)) : rgbOf(c[0], clamp(c[1], .82, 1), clamp(c[2], lo, hi));
+        const end = boost(best, .64, .78), eH = hslOf(end);
+        let start = boost(second, .6, .76);
+        const sH = hslOf(start);
+        if (!(hd(sH[0], eH[0]) >= 54 || Math.abs(lum(start) - lum(end)) >= .18)) start = eH[1] < .08 ? rgbOf(0, 0, .58) : rgbOf(eH[0] + 84, clamp(eH[1], .82, .98), clamp(eH[2] - .03, .56, .74));
+        const sH2 = hslOf(start);
+        const tc = col.find(x => hd(x[0], eH[0]) >= 42 && hd(x[0], sH2[0]) >= 42);
+        const tert = tc ? boost(tc, .62, .78) : rgbOf(eH[0] + 148, clamp(eH[1], .82, .96), clamp(eH[2], .6, .76));
+        const halo = rgbOf(eH[0], eH[1] * .96, .64);
+        const deep = (raw, fb, lo, hi) => { const s = raw[1] < .06 ? fb : raw; return rgbOf(s[0], Math.min(s[1], .55), clamp(s[2], lo, hi)); };
+        return { start, end, tert, halo, washTop: deep(slots[2], best, .05, .12), washBottom: deep(slots[0], slots[2], .03, .08) };
+      })();
+      for (const [k, v] of [['--twt', pal.washTop], ['--twb', pal.washBottom], ['--tgl', pal.halo], ['--tas', pal.start]]) card.style.setProperty(k, css(v));
+      const phraseCol = i => [pal.start, pal.end, pal.tert][i % 3], wordAcc = i => [pal.start, pal.tert, pal.end][i % 3];
+      const PALE = [194, 198, 210];
+
+      /* Phrases: the lines, the break, and one trailing break to the end of the song */
+      const thirds = (s, e) => [0, 1, 2].map(k => ({ w: '', s: s + (e - s) * k / 3, e: s + (e - s) * (k + 1) / 3 }));
+      const PH = LINES.map(l => l.gap ? { instr: true, s: l.s, e: l.e, words: thirds(l.s, l.e) } : { instr: false, s: l.s, e: l.e, text: l.text, words: l.words.map(w => ({ ...w })) });
+      { const le = PH[PH.length - 1].e; if (LEN - le >= 4) PH.push({ instr: true, s: le, e: LEN, words: thirds(le, LEN) }); }
+      const NP = PH.length;
+
+      const W = 410, HH = 480, AY = 240, R = 8.584, SW = 7.4, STEP = 64, SPAN = 88, RAIL = 15, SPC = 12;
+      const fluidE = bez(.32, 0, .16, 1), decel = bez(.22, 1, .36, 1), fosi = bez(.4, 0, .2, 1);
+      const FONT = w => `${w} 22px Inter, system-ui, sans-serif`;
+      let N = [], u = 1, dpr = 1, dirty = true, P = 0, lastP = -1, lastPAt = 0, raf = 0, cutNext = true, cam = { x: 0, y: 0 }, ring = { x: 0, y: 0 };
+      let rev = PH.map(() => 0), dot = PH.map(p => p.words.map(() => ({ g: 0, p: 0, q: 0 }))), hitEls = [], sp = 0;
+      let samp = null;
+
       const build = () => {
-        u = lyr.clientWidth / 410; W = lyr.clientWidth; H = lyr.clientHeight;
-        world.querySelectorAll('.tl-w, .tl-dots').forEach(n => n.remove()); svg.innerHTML = '';
-        svg.innerHTML = '<defs><radialGradient id="tl-g"><stop offset="0" stop-color="#bfe9ff" stop-opacity=".55"/><stop offset="1" stop-color="#bfe9ff" stop-opacity="0"/></radialGradient></defs>';
-        nodes = []; words = []; tracks = []; conns = [];
-        const meas = el('span', 'tl-w tl-meas'); world.append(meas);
-        let x = 0;
-        LINES.forEach((l, i) => {
-          let slots = [], width;
-          if (l.gap) width = 118 * u;
+        if (host.hidden || !lyr.clientWidth) { dirty = true; return false; }
+        u = lyr.clientWidth / 410; dpr = Math.min(2, window.devicePixelRatio || 1);
+        cv.width = Math.round(lyr.clientWidth * dpr); cv.height = Math.round(lyr.clientHeight * dpr);
+        cx.letterSpacing = '0.25px';
+        const m = (t, wt) => { cx.font = FONT(wt); return cx.measureText(t).width; };
+        let entry = 0;
+        N = PH.map((p, i) => {
+          let width, centres, reg = [], bold = [], scl = [];
+          if (p.instr) { width = Math.max(3.2 * 12 + 72, 118); const mid = entry + 59; centres = [mid - 36, mid, mid + 36]; }
           else {
-            const ww = l.words.map(w => { meas.textContent = w.w; return meas.getBoundingClientRect().width; });
-            const sp = 9 * u; width = Math.max(ww.reduce((a, b) => a + b, 0) + sp * (ww.length - 1) + 24 * u, 96 * u);
-            let cx = x + 12 * u; slots = ww.map(wd => { const s = { left: cx, w: wd }; cx += wd + sp; return s; });
+            reg = p.words.map(w => m(w.w, 400)); bold = p.words.map(w => m(w.w, 800));
+            scl = reg.map(w => w > .8 * W ? Math.max(.55, .8 * W / w) : 1);
+            const ws = reg.map((w, k) => w * scl[k]);
+            width = Math.max(ws.reduce((a, b) => a + b, 0) + SPC * (ws.length - 1) + 24, 96);
+            let c = 12; centres = ws.map(w => { const x = entry + c + w / 2; c += w + SPC; return x; });
           }
-          const nd = { i, entry: x, exit: x + width, y: -i * 72 * u, width, slots, gap: l.gap };
-          nodes.push(nd); x = nd.exit + 88 * u;
+          const n = { i, entry, exit: entry + width, y: -i * STEP, width, centres, reg, bold, scl, instr: p.instr };
+          entry = n.exit + SPAN; return n;
         });
-        meas.remove();
-        nodes.forEach((nd, i) => {
-          const c = COL[i % 3];
-          const mk = (cls, d, w2) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); p.setAttribute('stroke', c); p.setAttribute('stroke-width', w2); p.setAttribute('pathLength', 1); p.setAttribute('fill', 'none'); svg.append(p); return p; };
-          const ln = `M${nd.entry} ${nd.y}L${nd.exit} ${nd.y}`;
-          mk('tr0', ln, 7.4 * u); tracks[i] = mk('tr1', ln, 7.4 * u);
-          const nx = nodes[i + 1];
-          if (nx) { const dx = (nx.entry - nd.exit) * .5, d = `M${nd.exit} ${nd.y}C${nd.exit + dx} ${nd.y} ${nx.entry - dx} ${nx.y} ${nx.entry} ${nx.y}`; mk('tr0', d, 7.4 * u); conns[i] = mk('tr1', d, 7.4 * u); conns[i].bez = [nd.exit, nd.y, nd.exit + dx, nd.y, nx.entry - dx, nx.y, nx.entry, nx.y]; }
-          if (nd.gap) {
-            const dots = el('span', 'tl-dots'); dots.style.cssText = `left:${nd.entry}px;top:${nd.y}px;width:${nd.width}px`; dots.innerHTML = '<i></i><i></i><i></i>'; world.append(dots); words[i] = $$('i', dots);
-          } else {
-            words[i] = l_words(i).map((w, j) => {
-              const b = el('button', 'tl-w'); b.type = 'button'; b.textContent = w.w;
-              b.style.left = nd.slots[j].left + 'px'; b.style.top = nd.y + 'px';
-              b.setAttribute('aria-label', 'Jump to ' + w.w);
-              b.addEventListener('click', () => seek(w.s)); world.append(b); return b;
-            });
-          }
-        });
-        glow = document.createElementNS(NS, 'circle'); glow.setAttribute('r', 22 * u); glow.setAttribute('fill', 'url(#tl-g)');
-        ring = document.createElementNS(NS, 'circle'); ring.setAttribute('r', 9 * u); ring.setAttribute('class', 'ring'); ring.setAttribute('stroke-width', 3 * u);
-        svg.append(glow, ring);
-        cam = null; act = -2;
+        // the word buttons: transparent targets over the canvas
+        hits.innerHTML = ''; hitEls = PH.map((p, i) => p.instr
+          ? [Object.assign(el('button', 'tl-hit'), { type: 'button', ariaLabel: 'Instrumental break, jump to it' })]
+          : p.words.map(w => Object.assign(el('button', 'tl-hit'), { type: 'button', ariaLabel: 'Jump to: ' + w.w })));
+        hitEls.forEach((arr, i) => arr.forEach((b, k) => { b.type = 'button'; b.hidden = true; b.addEventListener('click', () => seek(PH[i].instr ? PH[i].s : PH[i].words[k].s)); hits.append(b); }));
+        dirty = false; cutNext = true; return true;
       };
-      const l_words = i => LINES[i].words;
-      const pt = (b, t) => { const s = 1 - t; return [s * s * s * b[0] + 3 * s * s * t * b[2] + 3 * s * t * t * b[4] + t * t * t * b[6], s * s * s * b[1] + 3 * s * s * t * b[3] + 3 * s * t * t * b[5] + t * t * t * b[7]]; };
-      return {
-        host, show() { act = -2; }, resize() { if (!host.hidden) { build(); this.update(lastMs, true); } else nodes = []; }, run() { },
-        update(p, force) {
-          lastMs = p;
-          if (!nodes.length || force && !nodes.length) build();
-          let i = Math.max(0, activeLine(p));
-          const l = LINES[i], nd = nodes[i], nx = nodes[i + 1];
-          let rx, ry = nd.y, cx, cy = nd.y, q = 0;
-          const inLine = p <= l.e + .001 || !nx;
-          if (inLine) {
-            if (l.gap) { rx = lerp(nd.entry, nd.exit, clamp((p - l.s) / (l.e - l.s), 0, 1)); }
-            else {
-              const k = l.words.findIndex(w => p < w.e); const j = k < 0 ? l.words.length - 1 : k, w = l.words[j], sl = nd.slots[j];
-              const wp = p < l.s ? 0 : clamp((p - w.s) / (w.e - w.s), 0, 1);
-              rx = p < l.s ? lerp(nd.entry, sl.left, clamp((p - (l.s - .6)) / .6, 0, 1)) : sl.left + wp * sl.w;
-            }
-            const prog = clamp((p - l.s) / (l.e - l.s), 0, 1);
-            cx = lerp(nd.entry + .04 * W, nd.entry + nd.width / 2, ease(prog));
-            if (i > 0 && p < l.s + .5) { /* arriving: the camera is already on its way */ }
-            q = 0;
-          } else {
-            q = clamp((p - l.e) / Math.max(.3, nx.i != null ? LINES[i + 1].s - l.e : 1), 0, 1);
-            const c = conns[i], b = c.bez, qq = AppleFluid(q);
-            [rx, ry] = pt(b, qq);
-            cx = lerp(nd.entry + nd.width / 2, nx.entry + .04 * W, qq); cy = lerp(nd.y, nx.y, qq);
-          }
-          if (!cam || force && act === -2) cam = { x: cx, y: cy };
-          const k = RM.matches || force ? 1 : .14;
-          cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k;
-          world.style.transform = `translate(${(W / 2 - cam.x).toFixed(1)}px,${(H * .52 - cam.y).toFixed(1)}px)`;
-          ring.setAttribute('cx', rx); ring.setAttribute('cy', ry); glow.setAttribute('cx', rx); glow.setAttribute('cy', ry);
-          // the track fills as the ring passes
-          nodes.forEach((n, j) => {
-            const L = LINES[j];
-            const f1 = p >= L.e ? 1 : p <= L.s ? 0 : (j === i && inLine ? clamp((rx - n.entry) / n.width, 0, 1) : 1);
-            const f = j < i ? 1 : j > i ? 0 : (inLine ? clamp((rx - n.entry) / n.width, 0, 1) : 1);
-            tracks[j].setAttribute('stroke-dasharray', (f1 && j === i ? f : f) + ' 1');
-            if (conns[j]) conns[j].setAttribute('stroke-dasharray', (j < i ? 1 : j > i ? 0 : (inLine ? 0 : AppleFluid(q))) + ' 1');
-          });
-          words.forEach((ws, j) => {
-            const L = LINES[j], dist = clamp(Math.abs(j - i), 0, 2), sc = [1, .88, .8][dist];
-            ws.forEach((b, k2) => {
-              const w2 = L.gap ? { s: L.s + k2 * (L.e - L.s) / 3, e: L.s + (k2 + 1) * (L.e - L.s) / 3 } : L.words[k2];
-              const cls = p >= w2.e ? 'sung' : p >= w2.s ? 'now' : '';
-              b.dataset.s = cls; b.style.setProperty('--sc', sc);
-              b.style.opacity = dist === 2 ? .35 : dist === 1 ? .6 : '';
-            });
-          });
-          act = i;
+
+      /* time -> where the ribbon point is */
+      const sample = pos => {
+        let a = -1; PH.forEach((p, i) => { if (p.s <= pos) a = i; });
+        if (a < 0) return { leadIn: true, a: 0, k: 0, glide: 0, f: 0 };
+        const p = PH[a], nx = PH[a + 1], last = p.words.length - 1;
+        if (nx && pos >= p.e) {
+          const gap = nx.s - p.e; let f;
+          if (gap < .12) f = 1; else if (gap <= 1.8) f = (pos - p.e) / gap;
+          else { const w = Math.min(1.6, gap - Math.min(.32, gap / 4)); f = (pos - (nx.s - w)) / w; }
+          return { a, k: last, glide: 1, f: clamp(f, 0, 1) };
         }
+        let k = 0; p.words.forEach((w, j) => { if (w.s <= pos) k = j; });
+        const w = p.words[k], nw = p.words[k + 1], ns = nw && nw.s > w.s ? nw.s : (w.e > w.s ? w.e : w.s + .12);
+        const glide = clamp((pos - w.s) / (ns - w.s), 0, 1);
+        let f = 0;
+        if (k === last && nx && nx.s - p.e < .12) f = clamp((glide - .72) / .28, 0, 1);
+        return { a, k, glide, f };
+      };
+      const cubicAt = (p0, p1, p2, p3, t) => { const m = 1 - t; return m * m * m * p0 + 3 * m * m * t * p1 + 3 * m * t * t * p2 + t * t * t * p3; };
+      const sCurve = j => { const A = N[j], B = N[j + 1], half = (B.entry - A.exit) / 2; return [[A.exit, A.y], [A.exit + half, A.y], [B.entry - half, B.y], [B.entry, B.y]]; };
+      const ringOf = s => {
+        const n = N[s.a], p = PH[s.a];
+        if (s.leadIn) return { x: n.centres[0], y: n.y };
+        const kt = s.k + 1 < p.words.length ? s.k + 1 : s.k;
+        let x = n.centres[s.k];
+        if (s.glide > .76 && kt !== s.k) x = lerp(n.centres[s.k], n.centres[kt], fluidE((s.glide - .76) / .24));
+        if (s.f > 0 && N[s.a + 1]) {
+          const q = N[s.a + 1], f = s.f, c = sCurve(s.a);
+          if (f <= .14) return { x: lerp(n.centres[n.centres.length - 1], n.exit, fluidE(f / .14)), y: n.y };
+          if (f < .85) { const t = fluidE((f - .14) / .71); return { x: cubicAt(c[0][0], c[1][0], c[2][0], c[3][0], t), y: cubicAt(c[0][1], c[1][1], c[2][1], c[3][1], t) }; }
+          return { x: lerp(q.entry, q.centres[0], fluidE((f - .85) / .15)), y: q.y };
+        }
+        return { x, y: n.y };
+      };
+      const followX = (n, rx) => { const mid = n.entry + n.width / 2, follow = clamp(n.width / (.62 * W), .45, .88); return mid + (rx + W * .04 - mid) * follow; };
+
+      /* the per-frame step: reveals, dot glows, camera */
+      const rate = (dt, r) => 1 - Math.exp(-r * dt);
+      const appr = (v, t, up, dn, dt) => { const nv = v + (t - v) * rate(dt, t > v ? up : dn); return Math.abs(nv - t) < .002 ? t : nv > .998 && t === 1 ? 1 : nv; };
+      let hold = { busy: false };
+      const step = (dt, snap) => {
+        const s = samp = sample(P), a = s.a, rg = ringOf(s); ring = rg;
+        let busy = false;
+        const first = cutNext || snap;
+        // reveal of each phrase
+        PH.forEach((p, i) => {
+          if (first) { rev[i] = i <= a + 1 ? 1 : 0; return; }
+          const t = i <= a ? 1 : i === a + 1 ? 1 : 0, rt = i <= a ? 1 / .24 : i === a + 1 ? 1 / .8 : 1 / .36;
+          const nv = clamp(rev[i] + (t > rev[i] ? 1 : -1) * dt * rt, 0, 1);
+          const o = rev[i]; rev[i] = (t > o ? Math.min(nv, t) : Math.max(nv, t)); if (rev[i] !== t) busy = true;
+        });
+        // dots
+        const cen = (n, k) => n.centres[k];
+        PH.forEach((p, i) => {
+          const n = N[i], nw = p.words.length;
+          for (let k = 0; k < nw; k++) {
+            let gl = false, sung;
+            if (s.leadIn) sung = false;
+            else if (i < a) sung = true;
+            else if (i > a) sung = false;
+            else sung = s.f > 0 ? true : k <= s.k;
+            if (!s.leadIn && i === a && s.f <= .12) {
+              const kn = s.k + 1 < nw ? s.k + 1 : -1;
+              const ho = kn >= 0 && (s.glide >= (p.instr ? .9 : .94) || Math.abs(rg.x - cen(n, kn)) <= (kn === nw - 1 && !p.instr ? 1.36 : 1.15) * R);
+              gl = ho ? k === kn : k === s.k;
+            } else if (!s.leadIn && i === a + 1 && s.f >= .9) gl = k === 0;
+            if (s.leadIn && i === 0 && k === 0 && !playing()) gl = true;
+            const d = dot[i][k];
+            const tg = gl ? 1 : 0, tp = sung && !gl ? 1 : 0;
+            if (first) { d.g = tg; d.p = tp; d.q = tg; continue; }
+            const g0 = d.g, p0 = d.p, q0 = d.q;
+            d.g = appr(d.g, tg, 18, 4.8, dt); d.p = appr(d.p, tp, 4.8, 18, dt); d.q = appr(d.q, tg, 16, 5.6, dt);
+            if (d.g !== tg || d.p !== tp || d.q !== tg) busy = true;
+          }
+        });
+        // camera
+        const n = N[a]; let tx = followX(n, rg.x), ty = rg.y;
+        if (s.f > 0 && N[a + 1]) tx = lerp(followX(n, rg.x), followX(N[a + 1], rg.x), fluidE(s.f));
+        const far = Math.abs(ty - cam.y) > 3.2 * STEP || Math.abs(tx - cam.x) > 2.4 * W;
+        if (first || far) { cam.x = tx; cam.y = ty; }
+        else { const k = rate(dt, 8.2); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; if (Math.abs(tx - cam.x) > .05 || Math.abs(ty - cam.y) > .05) busy = true; }
+        cutNext = false;
+        return busy;
+      };
+      const playing = () => performance.now() - lastPAt < 250;
+
+      /* drawing */
+      const haloGrad = (x, y, rad, c) => {
+        const g = cx.createRadialGradient(x, y, 0, x, y, rad);
+        const mc = (t, al) => css(mixc(WHITE, c, t), al);
+        g.addColorStop(0, css(WHITE, .98)); g.addColorStop(.16, css(WHITE, .84)); g.addColorStop(.3, mc(.42, .56)); g.addColorStop(.46, mc(.65, .3));
+        g.addColorStop(.64, css(c, .13)); g.addColorStop(.82, css(c, .04)); g.addColorStop(1, css(c, 0)); return g;
+      };
+      const split = (c, t) => { const L = (p, q) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t)]; const a = L(c[0], c[1]), b = L(c[1], c[2]), d = L(c[2], c[3]), e = L(a, b), f = L(b, d), g = L(e, f); return [c[0], a, e, g]; };
+      const draw = () => {
+        const s = samp || sample(P), a = s.a;
+        cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+        const sc = dpr * u; cx.setTransform(sc, 0, 0, sc, 0, 0);
+        cx.translate(W / 2 - cam.x, AY - cam.y);
+        cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.lineWidth = SW;
+        const R2 = i => fluidE(rev[i] <= .001 ? 0 : rev[i] >= .999 ? 1 : rev[i]);
+        const tnow = (performance.now() / 1000) % 10, pul = k => .5 + .5 * Math.sin(4.523894 * tnow - .95 * k), play = playing();
+        let comet = null;
+        // the coloured ribbon
+        PH.forEach((p, i) => {
+          const r = R2(i); if (r <= .004) return;
+          const n = N[i], col = phraseCol(i);
+          cx.strokeStyle = css(col, clamp(r / .28, 0, 1)); cx.beginPath();
+          let reveals = true;
+          if (i === 0) cx.moveTo(n.entry, n.y);
+          else {
+            const A = N[i - 1], c = sCurve(i - 1), cc = fluidE(clamp(r / .42, 0, 1)), sub = split(c, cc);
+            cx.moveTo(A.centres[A.centres.length - 1], A.y); cx.lineTo(A.exit, A.y);
+            cx.bezierCurveTo(sub[1][0], sub[1][1], sub[2][0], sub[2][1], sub[3][0], sub[3][1]);
+            if (r < .36) comet = { x: sub[3][0], y: sub[3][1], r, col };
+          }
+          if (r >= .36 || i === 0) {
+            const tr = fluidE(clamp((r - (i === 0 ? 0 : .36)) / (i === 0 ? 1 : .64), 0, 1));
+            const endX = i === NP - 1 ? n.exit : n.centres[n.centres.length - 1];
+            const hx = n.entry + (endX - n.entry) * tr; cx.lineTo(hx, n.y);
+            if (r < .985 && r >= .36) comet = { x: hx, y: n.y, r, col };
+          }
+          cx.stroke();
+        });
+        // the pale trail over what has been sung
+        if (!s.leadIn) {
+          cx.strokeStyle = css(mixc(PALE, phraseCol(a), .28)); cx.beginPath(); cx.moveTo(N[0].entry, N[0].y);
+          for (let j = 0; j < a; j++) { cx.lineTo(N[j].exit, N[j].y); const c = sCurve(j); cx.bezierCurveTo(c[1][0], c[1][1], c[2][0], c[2][1], c[3][0], c[3][1]); }
+          if (s.f > .14 && N[a + 1]) {
+            cx.lineTo(N[a].exit, N[a].y); const c = sCurve(a), t = fluidE(clamp((s.f - .14) / .71, 0, 1)), sub = split(c, t);
+            cx.bezierCurveTo(sub[1][0], sub[1][1], sub[2][0], sub[2][1], sub[3][0], sub[3][1]);
+            if (s.f > .85) cx.lineTo(ring.x, N[a + 1].y);
+          } else cx.lineTo(ring.x, N[a].y);
+          cx.stroke();
+        }
+        // dots and their halos
+        PH.forEach((p, i) => {
+          const r = R2(i); if (r <= .004) return;
+          const n = N[i], nw = p.words.length, col = phraseCol(i), nxc = phraseCol(i + 1);
+          for (let k = 0; k < nw; k++) {
+            const d = dot[i][k], from = .36 + .42 * k / (nw + 1), ap = r >= .998 ? 1 : fosi(clamp((r - from) / Math.max(1 - from, .16), 0, 1));
+            if (ap <= .002) continue;
+            const isLast = !p.instr && k === nw - 1, pu = p.instr ? (play ? pul(k) : .32) : 0;
+            const rad = R * ap * (p.instr ? .94 + .1 * pu : isLast ? 1.28 : 1) * (1 + .28 * d.g);
+            const pale = mixc([200, 204, 214], col, .26);
+            const fill = mixc(mixc(BASE, pale, d.p), WHITE, d.g);
+            const ringc = mixc(isLast ? mixc(WHITE, nxc, .35) : col, WHITE, .85 * d.g);
+            const x = n.centres[k], y = n.y;
+            const hs = Math.max(d.g, p.instr && i === a && play ? pu * .22 * (1 - d.p) : 0);
+            if (hs > .008) { cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, hs); cx.fillStyle = haloGrad(x, y, rad * 4.5, col); cx.beginPath(); cx.arc(x, y, rad * 4.5, 0, 7); cx.fill(); cx.restore(); }
+            cx.globalAlpha = ap; cx.fillStyle = css(fill); cx.beginPath(); cx.arc(x, y, rad, 0, 7); cx.fill();
+            const ra = clamp(Math.max(1 - d.p, d.g) * ap, 0, 1);
+            if (ra > .01) { cx.globalAlpha = ra; cx.strokeStyle = css(ringc); cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, rad, 0, 7); cx.stroke(); cx.lineWidth = SW; }
+            cx.globalAlpha = 1;
+          }
+        });
+        // the head of a connector that is being drawn
+        if (comet && comet.r > .03 && comet.r <= .96) {
+          const rad = R * 2.3, g = cx.createRadialGradient(comet.x, comet.y, 0, comet.x, comet.y, rad);
+          g.addColorStop(0, css(WHITE, .85)); g.addColorStop(.38, css(comet.col, .42)); g.addColorStop(1, css(comet.col, 0));
+          cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.sin(Math.PI * comet.r); cx.fillStyle = g; cx.beginPath(); cx.arc(comet.x, comet.y, rad, 0, 7); cx.fill(); cx.restore();
+        }
+        // the words
+        cx.letterSpacing = '0.25px'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        PH.forEach((p, i) => {
+          if (p.instr) return;
+          const r = R2(i); if (r <= .004) return;
+          const n = N[i], nw = p.words.length, d0 = Math.abs(i - a);
+          let ps = d0 === 0 ? 1 : d0 === 1 ? .88 : .8, pa = 1;
+          if (s.f > 0 && N[a + 1]) { const F = fluidE(s.f); if (i === a) { ps = lerp(1, .88, F); pa = lerp(1, .56, F); } else if (i === a + 1) { ps = lerp(.88, 1, F); pa = lerp(.56, 1, F); } }
+          // the sung word grows: its neighbours make room
+          const ex = n.reg.map((rw, k) => { const q = dot[i][k].q; if (q < .004) return 0; const wide = Math.max(n.bold[k], rw) * n.scl[k]; return Math.max(0, wide * (1 + .13 * q) / 2 - (rw * n.scl[k] / 2 + 4)); });
+          const bold = !s.leadIn && i === a && s.f === 0 ? s.k : -1;
+          for (let k = 0; k < nw; k++) {
+            const from = .38 + .42 * k / (nw + 1), aw = r >= .998 ? 1 : decel(clamp((r - from) / Math.max(1 - from, .18), 0, 1));
+            if (aw <= .003) continue;
+            const q = dot[i][k].q;
+            let sh = 0; for (let j = 0; j < k; j++) sh += ex[j]; for (let j = k + 1; j < nw; j++) sh -= ex[j];
+            const x = n.centres[k] + sh, top = n.y + RAIL + (1 - aw) * 11 - 1.6 * q;
+            const sc = ps * (1 + .13 * q) * (.92 + .08 * aw) * n.scl[k];
+            const isB = k === bold, txt = p.words[k].w;
+            cx.save(); cx.translate(x, top); cx.scale(sc, sc);
+            if (q > .004) {
+              cx.save(); cx.globalCompositeOperation = 'lighter'; cx.font = FONT(isB ? 800 : 400);
+              cx.shadowColor = css(mixc(WHITE, phraseCol(i), .45), .92 * q * aw * pa); cx.shadowBlur = 8 * u * dpr;
+              cx.fillStyle = css(mixc(WHITE, phraseCol(i), .36), .72 * q * aw * pa); cx.fillText(txt, 0, 15); cx.restore();
+            }
+            cx.font = FONT(isB ? 800 : 400); cx.globalAlpha = aw * pa;
+            cx.fillStyle = isB ? '#fff' : css(mixc(WHITE, wordAcc(i), .36)); cx.fillText(txt, 0, 15);
+            cx.restore();
+          }
+        });
+        // the word buttons follow the words
+        cx.setTransform(1, 0, 0, 1, 0, 0);
+        PH.forEach((p, i) => {
+          const n = N[i], r = rev[i];
+          hitEls[i].forEach((b, k) => {
+            const w = p.instr ? n.width : n.reg[k] * n.scl[k] + SPC;
+            const cxw = p.instr ? n.entry + n.width / 2 : n.centres[k];
+            const sx = cxw - cam.x + W / 2, sy = n.y - cam.y + AY;
+            const vis = r > .3 && sx + w / 2 > 0 && sx - w / 2 < W && sy > -40 && sy < HH + 10;
+            if (b.hidden === vis) b.hidden = !vis;
+            if (vis) { b.style.left = ((sx - w / 2) * u).toFixed(1) + 'px'; b.style.top = ((sy - 18.4) * u).toFixed(1) + 'px'; b.style.width = (w * u).toFixed(1) + 'px'; b.style.height = (63 * u).toFixed(1) + 'px'; }
+          });
+        });
+      };
+
+      const frame = now => {
+        if (dirty && !build()) return false;
+        const dt = clamp((now - (frame.t || now)) / 1000, .001, .05); frame.t = now;
+        if (P !== lastP) { lastP = P; lastPAt = performance.now(); }
+        const busy = step(dt, false); draw();
+        return busy || playing() || (samp && samp.a < NP && N[samp.a] && N[samp.a].instr && playing());
+      };
+      const tick = now => { raf = 0; if (frame(now)) raf = requestAnimationFrame(tick); else frame.t = 0; };
+      const kick = () => {
+        if (RM.matches) { if (dirty && !build()) return; lastP = P; step(1, true); draw(); return; }
+        if (!raf) raf = requestAnimationFrame(tick);
+      };
+
+      /* the open: the backdrop first (the app's spring), the stage drawn at once */
+      const zeta = .88, w0 = Math.sqrt(235), wd = w0 * Math.sqrt(1 - zeta * zeta);
+      const spring = t => 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+      const setOpen = v => ownEl.style.setProperty('--open', v.toFixed(3));
+      const open = () => {
+        cancelAnimationFrame(sp);
+        if (RM.matches) { setOpen(1); return; }
+        const t0 = performance.now();
+        const f = now => { const t = (now - t0) / 1000; setOpen(spring(t)); if (t < 1.6) sp = requestAnimationFrame(f); else setOpen(1); };
+        setOpen(0); sp = requestAnimationFrame(f);
+      };
+      return {
+        host,
+        show() { dirty = true; cutNext = true; open(); },
+        resize() { dirty = true; cutNext = true; },
+        run(on) { if (!on) { cancelAnimationFrame(sp); setOpen(1); } },
+        update(p, force) { P = p; if (force) cutNext = cutNext; kick(); }
       };
     }
+
   }
 
   /* ============================================================ part 3: Automix */
