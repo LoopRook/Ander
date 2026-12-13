@@ -44,16 +44,24 @@ html[data-style=b] .am-panel :focus-visible{outline-color:#141517}
 
 /* A style that draws its own backdrop (Kinetic, Timeline) covers the mesh */
 .ip-own{position:absolute;inset:0;opacity:0;transition:opacity .5s;pointer-events:none;overflow:hidden}
-.ip[data-lyr=kinetic]{--kacc:#ff8c80;--kon:#0a0b0e;--kstroke:#ffd5cf;--kglow:#8a2f28;--ktint:#1a0c0b}
-.ip[data-lyr=kinetic] .ip-own{opacity:1;background:var(--ktint)}
+.ip[data-lyr=kinetic] .ip-own{opacity:1;transition:none}
 .ip[data-lyr=timeline] .ip-own{opacity:1;background:linear-gradient(#10202c,#06090d)}
-.kn-halo{position:absolute;inset:0;background:radial-gradient(circle at 80% 36%,var(--kglow),transparent 58%);opacity:.8}
-.kn-disc{position:absolute;right:calc(var(--u)*-110);top:calc(var(--u)*150);width:calc(var(--u)*300);aspect-ratio:1;border-radius:50%;overflow:hidden;
-  -webkit-mask-image:radial-gradient(circle,#000 0,#000 62%,#00000075 86%,transparent 100%);mask-image:radial-gradient(circle,#000 0,#000 62%,#00000075 86%,transparent 100%);opacity:.5}
-.kn-disc img{width:100%;height:100%;object-fit:cover}
-.ip-own.spin .kn-disc{animation:ipspin 30s linear infinite}
+/* Kinetic's backdrop: near black, a wash round the disc, dark edges; then the disc and its halo. They open on the app's spring (--open). */
+.kn-base{position:absolute;inset:0;background:#050507;opacity:clamp(0,calc(var(--open,1)/.48),1)}
+.kn-wash{position:absolute;inset:0;background:radial-gradient(circle calc(var(--u)*435.8) at 50% 44%,color-mix(in srgb,var(--ktint) 50%,transparent),color-mix(in srgb,var(--kacc) 14%,transparent),transparent)}
+.kn-top{position:absolute;left:0;right:0;top:0;height:calc(var(--u)*176);background:linear-gradient(#000 0,#000 14%,#000000db 45.8%,transparent 100%)}
+.kn-bot{position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*184);background:linear-gradient(transparent 0,#000000db 54.2%,#000 87%,#000 100%)}
+.kn-halo,.kn-disc{position:absolute;left:50%;top:calc(var(--u)*369);border-radius:50%;opacity:clamp(0,calc((var(--open,1) - .52)/.26),1)}
+.kn-halo{width:calc(var(--u)*275.2);aspect-ratio:1;margin:calc(var(--u)*-137.6) 0 0 calc(var(--u)*-137.6);
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--kacc) 28%,transparent),color-mix(in srgb,var(--kglow) 16%,transparent),transparent)}
+.kn-disc{width:calc(var(--u)*222);aspect-ratio:1;margin:calc(var(--u)*-111) 0 0 calc(var(--u)*-111);
+  -webkit-mask-image:radial-gradient(closest-side,#000 0,#000 62%,#00000075 86%,transparent 100%);mask-image:radial-gradient(closest-side,#000 0,#000 62%,#00000075 86%,transparent 100%)}
+.kn-rot{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+.kn-rot img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.04);filter:blur(calc(var(--u)*8))}
+.kn-tint{position:absolute;inset:0;background:radial-gradient(closest-side,color-mix(in srgb,var(--ktint) 40%,transparent),color-mix(in srgb,var(--ktint) 28%,transparent),#00000024)}
+.ip-own.spin .kn-rot{animation:ipspin 30s linear infinite}
 @keyframes ipspin{to{transform:rotate(360deg)}}
-.ip[data-lyr=fluid] .kn-disc,.ip[data-lyr=timeline] .kn-disc,.ip[data-lyr=fluid] .kn-halo,.ip[data-lyr=timeline] .kn-halo{display:none}
+.ip[data-lyr=fluid] .kn-base,.ip[data-lyr=timeline] .kn-base,.ip[data-lyr=fluid] .kn-disc,.ip[data-lyr=timeline] .kn-disc,.ip[data-lyr=fluid] .kn-halo,.ip[data-lyr=timeline] .kn-halo{display:none}
 
 .ip-sheet{position:absolute;inset:0;transform-origin:50% 100%;transition:opacity .3s,transform .45s cubic-bezier(.2,1,.3,1)}
 .ip[data-mode=mini] .ip-sheet{opacity:0;transform:translateY(6%) scale(.9);pointer-events:none}
@@ -142,7 +150,6 @@ button.rb{cursor:pointer}
 /* ---------------------------------------------------------------- lyrics, shared */
 .lx{position:absolute;inset:0;overflow:hidden}
 .lx button{border:0;background:none;cursor:pointer;text-align:left;color:#fff}
-.lx .kn-b{padding:0}
 .lx button:focus-visible{outline-offset:-3px}
 
 /* Fluid */
@@ -160,28 +167,32 @@ button.rb{cursor:pointer}
 .fl-gap .dots{display:flex;gap:calc(var(--u)*5)}
 .fl-gap .dots i{width:calc(var(--u)*13);height:calc(var(--u)*13);border-radius:50%;background:#fff;opacity:.25}
 
-/* Kinetic */
-.kn-list{position:absolute;left:0;right:0;top:0;padding:0 calc(var(--u)*18);transition:transform .52s cubic-bezier(.28,0,.14,1)}
-.lx .kn-b{display:block;width:100%;padding:calc(var(--u)*9) 0;transform-origin:0 50%;opacity:.14;transform:scale(.72);filter:blur(calc(var(--u)*2.5));
-  transition:opacity .52s,transform .52s cubic-bezier(.28,0,.14,1),filter .52s}
-.kn-b.k0{opacity:1;transform:none;filter:none}
-.kn-b.k1{opacity:.46;transform:scale(.85);filter:blur(calc(var(--u)*1.15))}.kn-b.k1.pv{opacity:.36}
-.kn-b.k2{opacity:.26;transform:scale(.78);filter:blur(calc(var(--u)*1.85))}
-.kn-r{display:block;font-size:calc(var(--u)*31);line-height:calc(var(--u)*37);margin:calc(var(--u)*3) 0}
-.kw{position:relative;display:inline-block;font-weight:900;letter-spacing:-.035em;transition:color .26s,background-color .26s,-webkit-text-stroke-color .26s}
-.kw.plain{font-weight:800;color:#ffffff66}.kw.plain.on{color:#fff}
-.kw.sld{font-size:1.1em;color:#ffffff59}.kw.sld.on{color:#fff}
-.kw.conn{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:400;font-size:calc(var(--u)*18);letter-spacing:0;color:#ffffff73}.kw.conn.on{color:#ffffffeb}
-.kw.boxed{padding:0 calc(var(--u)*8);border:calc(var(--u)*2) solid var(--kacc);border-radius:calc(var(--u)*6);color:var(--kacc)}
-.kw.boxed.on{background:var(--kacc);color:var(--kon)}
-.kw.outl{color:transparent;-webkit-text-stroke:calc(var(--u)*1.75) #ffffff66}.kw.outl.on{-webkit-text-stroke-color:var(--kstroke)}
-.kw.cur::after{content:"";position:absolute;left:100%;top:50%;height:calc(var(--u)*28);width:calc(var(--u)*(7 + 45*var(--p)));margin:calc(var(--u)*-14) 0 0 calc(var(--u)*5);border-radius:99px;background:var(--kacc)}
-.kw.conn.cur::after,.kw.boxed.cur::after{display:none}
-.kn-gap{display:flex;align-items:flex-end;gap:calc(var(--u)*6);height:calc(var(--u)*40)}
-.kn-gap i{width:calc(var(--u)*6);height:calc(var(--u)*14);border-radius:99px;background:var(--kacc)}
-.ip.live .kn-gap i{animation:ipbars 1.6s ease-in-out infinite}
-.kn-gap i:nth-child(2){animation-delay:-.3s}.kn-gap i:nth-child(3){animation-delay:-.6s}.kn-gap i:nth-child(4){animation-delay:-.9s}.kn-gap i:nth-child(5){animation-delay:-1.2s}
-@keyframes ipbars{50%{height:calc(var(--u)*34)}}
+/* Kinetic: the stage. Only the top edge fades (as in the app); blocks and rows that would touch the bottom edge fade away whole. */
+.ip[data-lyr=kinetic] .ip-lyr{-webkit-mask-image:linear-gradient(transparent calc(var(--u)*58),#000 calc(var(--u)*176));mask-image:linear-gradient(transparent calc(var(--u)*58),#000 calc(var(--u)*176))}
+.kn-stage{position:absolute;inset:0}
+.lx .kn-b{position:absolute;left:calc(var(--u)*26);top:0;width:calc(var(--u)*358);padding:0;display:block;color:#fff;
+  transition-property:transform;transition-timing-function:cubic-bezier(.28,0,.14,1)}
+.lx .kn-b.gap{overflow:hidden;cursor:pointer}
+.kn-bi{display:flex;flex-direction:column;align-items:center;padding:calc(var(--u)*12) calc(var(--u)*8);transform-origin:50% 50%;will-change:transform,opacity;
+  transition-property:opacity,transform,filter;transition-timing-function:cubic-bezier(.28,0,.14,1)}
+.kn-r{--rs:1;display:flex;align-items:center;justify-content:center;height:calc(var(--u)*35*var(--rs));max-width:100%;transition:opacity .52s}
+.kn-r+.kn-r{margin-top:calc(var(--u)*3)}
+.kn-rw{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*8*var(--rs));white-space:nowrap}
+.kw{--lv:1;--gl:0;--pop:1;--e:0;position:relative;display:inline-block;flex:none;font-weight:900;font-size:calc(var(--u)*31*var(--rs));line-height:calc(var(--u)*35*var(--rs));letter-spacing:calc(var(--u)*-1.1*var(--rs));
+  transform:scale(var(--pop));text-shadow:0 0 calc(var(--u)*10) rgb(255 255 255/var(--gl))}
+.kw .kt{position:relative;color:rgb(255 255 255/var(--lv))}
+.kw.conn{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:400;font-size:calc(var(--u)*18*var(--rs));line-height:calc(var(--u)*20.7*var(--rs));letter-spacing:calc(var(--u)*.2*var(--rs));padding-top:calc(var(--u)*2)}
+.kw.conn .kt{color:rgb(255 255 255/calc(var(--lv)*.92))}
+.kw.boxed{padding:0 calc(var(--u)*10*var(--rs))}
+.kw.boxed::before{content:"";position:absolute;left:0;right:0;top:calc(var(--u)*2*var(--rs));bottom:calc(var(--u)*2*var(--rs));border-radius:calc(var(--u)*6);background:var(--kacc);transform:scaleX(var(--e));transform-origin:0 50%;opacity:min(1,calc(var(--e)*40))}
+.kw.boxed.on .kt{color:var(--kon)}
+.kw.outl .kt{color:transparent;-webkit-text-stroke:calc(var(--u)*1.75) rgb(255 255 255/calc(.72*var(--lv)));paint-order:stroke fill;stroke-linejoin:round}
+.kw.outl.lit .kt{-webkit-text-stroke-color:color-mix(in srgb,var(--kstroke) calc(var(--lv)*100%),transparent)}
+.kn-cb{position:relative;flex:none;width:calc(var(--u)*52);height:calc(var(--u)*28);margin-left:calc(var(--u)*10)}
+.kn-cur{--cg:0;position:absolute;left:0;top:0;height:100%;width:calc(var(--u)*(7 + 45*var(--cg)));border-radius:calc(var(--u)*3);background:var(--kacc)}
+.kn-g{display:flex;align-items:center;justify-content:center;height:calc(var(--u)*52);margin:calc(var(--u)*-12) calc(var(--u)*-8)}
+.kn-gb{display:flex;align-items:center;justify-content:space-between;width:calc(var(--u)*88);height:calc(var(--u)*34);border-radius:calc(var(--u)*14)}
+.kn-gb i{display:block;width:calc(var(--u)*11.2);height:60%;border-radius:calc(var(--u)*3);background:var(--kacc);opacity:.28}
 
 /* Timeline */
 .lx-tl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
@@ -276,7 +287,7 @@ html[data-style=b] .am-panel .seg button:not([aria-pressed=true]):hover{backgrou
 /* ---------------------------------------------------------------- reduced motion: nothing loops, nothing slides */
 @media (prefers-reduced-motion:reduce){
   .ip *,.ip *::before,.ip *::after,.am-panel *,.pp-stage{animation:none!important;transition-duration:0s!important;transition-delay:0s!important}
-  .ip-sheet,.ip-mini,.kn-b,.fl-i,.kn-list{transition:none!important}
+  .ip-sheet,.ip-mini,.kn-b,.kn-bi,.kn-r,.fl-i{transition:none!important}
 }
 
 .like:not([aria-pressed=true]) svg path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}

@@ -437,58 +437,229 @@
       };
     }
 
-    /* ---------------- Kinetic: stacked bold words, a boxed word, an outlined word, a cursor and a turning disc */
+    /* ---------------- Kinetic: the app's stage. Centred blocks of bold words (one boxed, one outlined, small italic joiners), a
+       cursor after the last word, a turning disc behind the sung block, and a near-black backdrop. The numbers are the app's. */
     function kinetic(host, ownEl) {
-      host.innerHTML = '<div class="kn-list"></div>';
-      const list = $('.kn-list', host);
-      ownEl.innerHTML = '<div class="kn-halo"></div><div class="kn-disc"><img alt="" width="300" height="300"></div>';
-      $('.kn-disc img', ownEl).src = cover(LS.k);
+      const card = ownEl.closest('.ip');
+      const AREA = 480, ANCHOR = 369, DISC = 222;      // the lyrics area, where the sung block sits, the disc (all in u)
+      const MAXC = 16, MAXW = 4, ROWW = 342, CURS = 62, LINEH = 35, ROWGAP = 3, PADX = 8, PADY = 12, GAPH = 52;
+      const E = bez(.28, 0, .14, 1);
+      const eo3 = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+      const KC = new Set(['into', 'with', 'the', 'a', 'an', 'to', 'of', 'on', 'in', 'for', 'and', 'or', 'but', 'by', 'at', 'from', 'as', 'my', 'her', 'his', 'our', 'your', 'their', 'it', 'is', 'are', 'was', 'were', 'be', 'im', "i'm"]);
+      const letters = w => [...w.replace(/[^\p{L}\p{N}']/gu, '')].length;
+      const bare = w => w.replace(/[^\p{L}\p{N}']/gu, '').toLowerCase();
+
+      /* The palette: from the first two mesh colours of the cover, the way the app does it (HSL rules) */
+      const hsl = hex => {
+        const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+        let h = 0, s = 0;
+        if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+        return [h, s, l];
+      };
+      const rgbOf = (h, s, l) => { const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)].map(v => Math.round(v * 255)); };
+      const hex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+      const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+      const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const palette = () => {
+        const [h1, s1, l1] = hsl(LS.m[0]), [h2, s2, l2] = hsl(LS.m[1]);
+        const acc = s1 < .08 ? rgbOf(h1, 0, clamp(l1, .74, .88)) : rgbOf(h1, clamp(s1, .62, .96), clamp(l1, .56, .72));
+        const on = [[9, 10, 13], [255, 255, 255], [0, 0, 0]].find(c => contrast(acc, c) >= 4.5) || (contrast(acc, [0, 0, 0]) > contrast(acc, [255, 255, 255]) ? [0, 0, 0] : [255, 255, 255]);
+        const glow = rgbOf(s1 < .06 ? h1 : h2, Math.min((s1 < .06 ? s1 : s2) * .9, .85), clamp(s1 < .06 ? l1 : l2, .24, .42));
+        const stroke = acc.map(v => v + (255 - v) * .45);
+        const tint = rgbOf(h1, Math.min(s1, .6), clamp(l1 * .25, .05, .13));
+        return { acc: hex(acc), on: hex(on), glow: hex(glow), stroke: hex(stroke), tint: hex(tint) };
+      };
+      const P = palette();
+      for (const [k, v] of [['--kacc', P.acc], ['--kon', P.on], ['--kglow', P.glow], ['--kstroke', P.stroke], ['--ktint', P.tint]]) card.style.setProperty(k, v);
+
+      /* The planner: roles and rows of each lyric block, from the block's place among the lyric blocks */
+      let seedAt = 0;
+      const planned = LINES.map(l => {
+        if (l.gap) return null;
+        const seed = seedAt++, W = l.words, n = W.length;
+        const role = W.map(() => 'solid');
+        if (n >= 3) for (let j = 1; j < n - 1; j++) if (role[j - 1] !== 'conn' && KC.has(bare(W[j].w))) role[j] = 'conn';
+        const solids = role.map((r, j) => r === 'solid' ? j : -1).filter(j => j >= 0);
+        const boxable = j => letters(W[j].w) >= 2 && letters(W[j].w) <= 11;
+        let boxed = -1;
+        if (n > 1) {
+          if (solids.length >= 3) { const c = solids.slice(1).filter(boxable); if (c.length) boxed = c[seed % c.length]; }
+          else if (solids.length === 2) { const o = seed % 2 === 0 ? [solids[1], solids[0]] : [solids[0], solids[1]]; boxed = o.find(boxable) ?? -1; }
+          else if (solids.length === 1 && boxable(solids[0])) boxed = solids[0];
+        }
+        if (boxed >= 0) role[boxed] = 'boxed';
+        const rest = solids.filter(j => j !== boxed);
+        if (n > 1 && rest.length >= 3) {
+          const from = boxed >= 0 ? boxed : 0;
+          let o = rest.find(j => j > from && letters(W[j].w) >= 4 && letters(W[j].w) <= 10);
+          if (o == null) o = [...rest].reverse().find(j => j !== 0 && letters(W[j].w) >= 4);
+          if (o != null) role[o] = 'outl';
+        }
+        const rows = []; let row = [], w = 0;
+        W.forEach((x, j) => {
+          const cells = [...x.w].length, tok = role[j] === 'conn' ? Math.max(Math.round(cells * .65), 2) : cells;
+          if (row.length && (w + 1 + tok > MAXC || row.length >= MAXW)) { rows.push(row); row = []; w = 0; }
+          w += (row.length ? 1 : 0) + tok; row.push(j);
+        });
+        if (row.length) rows.push(row);
+        return { role, rows };
+      });
+
+      host.innerHTML = '<div class="kn-stage"></div>';
+      const stage = $('.kn-stage', host);
+      ownEl.innerHTML = '<div class="kn-base"><i class="kn-wash"></i><i class="kn-top"></i><i class="kn-bot"></i></div><div class="kn-halo"></div>' +
+        '<div class="kn-disc"><div class="kn-rot"><img alt="" width="222" height="222"><i class="kn-tint"></i></div></div>';
+      $('.kn-rot img', ownEl).src = cover(LS.k);
+
       const blocks = LINES.map((l, bi) => {
-        const b = el('button', 'kn-b'); b.type = 'button';
-        if (l.gap) { b.setAttribute('aria-label', 'Instrumental break, jump to it'); b.innerHTML = '<span class="kn-gap"><i></i><i></i><i></i><i></i><i></i></span>'; }
-        else {
+        const b = el('button', 'kn-b' + (l.gap ? ' gap' : '')); b.type = 'button';
+        if (l.gap) {
+          b.setAttribute('aria-label', 'Instrumental break, jump to it');
+          b.innerHTML = '<span class="kn-bi"><span class="kn-g"><span class="kn-gb"><i></i><i></i><i></i><i></i><i></i></span></span></span>';
+        } else {
+          const pl = planned[bi];
           b.setAttribute('aria-label', 'Jump to: ' + l.text);
-          const W = l.words.map((w, j) => ({ ...w, conn: j > 0 && j < l.words.length - 1 && l.words.length >= 3 && CONN.has(w.w.toLowerCase()), j }));
-          const plain = x => x.w.replace(/[^\p{L}\p{N}]/gu, '');
-          const cands = W.filter(x => !x.conn && !CONN.has(plain(x).toLowerCase()) && plain(x).length >= 2 && plain(x).length <= 11);
-          const boxed = cands.length ? cands[bi % cands.length] : null;
-          const outl = boxed ? W.find(x => x.j > boxed.j && !x.conn && plain(x).length >= 4 && plain(x).length <= 10) : null;
-          const solid = W.filter(x => !x.conn && x !== boxed && x !== outl).sort((a, c) => plain(c).length - plain(a).length)[0];
-          const role = x => x.conn ? 'conn' : x === boxed ? 'boxed' : x === outl ? 'outl' : x === solid ? 'sld' : 'plain';
-          // rows break at about 15 characters, or at four words
-          const rows = []; let row = [], n = 0;
-          for (const x of W) { const len = x.w.length; if (row.length && (n + len > 15 || row.length >= 4)) { rows.push(row); row = []; n = 0; } row.push(x); n += len + 1; }
-          if (row.length) rows.push(row);
-          b.innerHTML = rows.map(r => '<span class="kn-r">' + r.map(x => `<span class="kw ${role(x)}" style="--p:0">${esc(x.conn ? x.w.toLowerCase() : x.w.toUpperCase())}</span>`).join(' ') + '</span>').join('');
+          const word = j => { const r = pl.role[j], t = l.words[j].w; const txt = esc(r === 'conn' ? t.toLowerCase() : t.toUpperCase()); return `<span class="kw ${r}"><span class="kt">${txt}</span></span>`; };
+          b.innerHTML = '<span class="kn-bi">' + pl.rows.map((r, k) => '<span class="kn-r"><span class="kn-rw">' + r.map(word).join('') + '</span>' +
+            (k === pl.rows.length - 1 ? '<span class="kn-cb"><i class="kn-cur"></i></span>' : '') + '</span>').join('') + '</span>';
         }
         b.addEventListener('click', () => seek(l.s));
-        list.append(b); return b;
+        stage.append(b); return b;
       });
+      const inner = blocks.map(b => $('.kn-bi', b));
+      const rowsOf = blocks.map(b => $$('.kn-r', b));
       const kws = blocks.map(b => $$('.kw', b));
-      const flags = LINES.map(() => -1);
-      let act = -2;
-      const place = (a, instant) => {
-        const H = lyr.clientHeight;
-        list.style.transition = instant ? 'none' : '';
-        const b = blocks[a], mid = b.offsetTop + b.offsetHeight / 2;
-        list.style.transform = `translateY(${(H * .42 - mid).toFixed(1)}px)`;
-        blocks.forEach((x, i) => { const d = clamp(Math.abs(i - a), 0, 3); x.className = 'kn-b' + (i < a && d === 1 ? ' pv' : '') + ' k' + d; });
-        if (instant) list.getBoundingClientRect();
+      const curs = blocks.map(b => $('.kn-cur', b));
+      const bars = $$('.kn-gb i', blocks[LINES.findIndex(l => l.gap)] || document.createElement('div'));
+      const GAPI = LINES.findIndex(l => l.gap);
+      const nStart = i => LINES[i + 1] ? LINES[i + 1].s : LINES[i].e;
+      const leadOf = i => i <= 0 ? .46 : clamp((LINES[i].s - LINES[i - 1].e), .46, .6);   // the move to block i starts this long before it
+      let u = 1, H = [], RS = [], dirty = true, key = '', state = [], flags = LINES.map(() => -1), live = false, lastFocus = -2, lastScroll = -2;
+      const sizes = () => {
+        if (host.hidden || !lyr.clientWidth) { dirty = true; return false; }
+        u = lyr.clientWidth / 410;
+        // rows first at full size, then shrunk to fit: never below 55%
+        rowsOf.forEach(rs => rs.forEach(r => r.style.setProperty('--rs', 1)));
+        RS = rowsOf.map(rs => rs.map((r, k) => {
+          const w = $('.kn-rw', r).getBoundingClientRect().width, last = k === rs.length - 1;
+          const avail = (last ? Math.max(ROWW - CURS, 110) : ROWW) * u;
+          return w > avail ? clamp(avail / w, .55, 1) : 1;
+        }));
+        rowsOf.forEach((rs, i) => rs.forEach((r, k) => r.style.setProperty('--rs', RS[i][k].toFixed(4))));
+        H = blocks.map((b, i) => LINES[i].gap ? 0 : b.offsetHeight);
+        dirty = false; key = ''; return true;
       };
+      const fo_of = p => { let f = -1; LINES.forEach((l, i) => { if (p >= l.s) f = i; }); return f < 0 ? 0 : f; };
+      const sf_of = p => { let f = -1; LINES.forEach((l, i) => { if (p >= l.s - leadOf(i)) f = i; }); return f < 0 ? 0 : f; };
+      const ALPHA = [1, .46, .26, .14], SCALE = [1, .85, .78, .72], BLUR = [0, 1.15, 1.85, 2.5];
+      const apply = (sf, fo, oldSf, snap) => {
+        const dur = leadOf(sf);
+        let y = 0; const tops = [], hs = [];
+        blocks.forEach((b, i) => {
+          const g = LINES[i].gap, h = g ? ((i === sf || i === fo) ? GAPH * u : 0) : H[i];
+          tops.push(y); hs.push(h); y += h; if (g) b.style.height = h + 'px';
+        });
+        const shift = ANCHOR * u - (tops[sf] + hs[sf] / 2);
+        const lim = (AREA - 14) * u;
+        blocks.forEach((b, i) => {
+          const d = Math.abs(i - fo), g = LINES[i].gap;
+          const steps = oldSf < 0 || snap ? 0 : clamp((sf > oldSf ? i - oldSf : oldSf - i) + 1, 0, 4);
+          b.style.transitionDuration = snap ? '0s' : dur + 's';
+          b.style.transitionDelay = snap ? '0s' : (steps * .085 * dur) + 's';
+          const ty = tops[i] + shift;
+          b.style.transform = `translateY(${ty.toFixed(1)}px)`;
+          const el_ = inner[i], dd = Math.min(d, 3), act = i === fo;
+          const s = g ? (act || i === sf ? 1 : .78) : SCALE[dd];
+          const was = el_.dataset.act === '1';
+          el_.dataset.act = act ? '1' : '0';
+          el_.style.transitionDuration = (snap ? 0 : (act && !was ? .26 : .52)) + 's,' + (snap ? 0 : .52) + 's,' + (snap ? 0 : .52) + 's';
+          el_.style.opacity = g ? (act ? 1 : 0) : act ? 1 : (ALPHA[dd] * (dd <= 1 && i < fo ? .36 / .46 : 1)).toFixed(3);
+          el_.style.transform = `scale(${s})`;
+          el_.style.filter = g || act || !BLUR[dd] ? 'none' : `blur(${(BLUR[dd] * u).toFixed(2)}px)`;
+          // a row that would not sit wholly inside the lyrics area fades away; nothing is ever cut by the edge
+          if (!g) {
+            const cy = ty + hs[i] / 2; let rb = PADY * u;
+            rowsOf[i].forEach((r, k) => {
+              rb += LINEH * u * RS[i][k] + (k ? ROWGAP * u : 0);
+              const bottom = cy + (rb - hs[i] / 2) * s;
+              r.style.opacity = clamp(1 - (bottom - lim) / (14 * u), 0, 1).toFixed(2);
+            });
+          }
+        });
+        if (snap) stage.getBoundingClientRect();
+        if (snap) blocks.forEach(b => { b.style.transitionDuration = ''; b.style.transitionDelay = ''; });
+      };
+      const wordsStatic = (i, st) => {
+        kws[i].forEach(k => { k.style.setProperty('--e', st === 2 ? 1 : 0); k.style.setProperty('--lv', 1); k.style.setProperty('--gl', 0); k.style.setProperty('--pop', 1); k.classList.toggle('on', st === 2); k.classList.toggle('lit', st === 2); });
+        curs[i].style.setProperty('--cg', st === 2 ? 1 : 0);
+      };
+      const wordsLive = (i, p) => {
+        const l = LINES[i], W = l.words, last = W[W.length - 1];
+        const cin = eo3((p - (W[0].s - .095)) / .26), cout = 1 - clamp((p - l.e) / .52, 0, 1), c = cin * cout;
+        W.forEach((w, j) => {
+          const k = kws[i][j], n = j < W.length - 1 ? W[j + 1].s : w.e, st = w.s - .095;
+          const prog = clamp((p - st) / Math.max(w.e - st, .16), 0, 1.35), fill = clamp((p - w.s) / clamp(w.e - w.s, .14, .26), 0, 1);
+          const rise = clamp((p - st) / .095, 0, 1), fall = clamp((p - n) / .16, 0, 1);
+          const cur = p <= n ? rise : 1 - fall, lv0 = p <= n ? .5 + .5 * rise : 1 - .25 * fall;
+          const lv = 1 + (lv0 - 1) * c;
+          const boxed = k.classList.contains('boxed');
+          k.style.setProperty('--e', eo3(fill).toFixed(3));
+          k.style.setProperty('--lv', lv.toFixed(3));
+          k.style.setProperty('--gl', boxed ? 0 : (.55 * cur * c).toFixed(3));
+          k.style.setProperty('--pop', p < l.e && prog >= .01 && prog <= .35 ? (.95 + .07 * prog / .35).toFixed(3) : 1);
+          k.classList.toggle('on', prog > .35 && fill > .42);
+          k.classList.toggle('lit', prog > .2 && fill > .15);
+        });
+        const over = clamp((p - l.s) / Math.max(l.e - l.s, .3), 0, 1), tail = clamp((p - last.e) / .42, 0, 1);
+        curs[i].style.setProperty('--cg', eo3(.18 * over + .82 * tail).toFixed(3));
+      };
+      const bar = (p, fo) => {
+        if (GAPI < 0) return;
+        const l = LINES[GAPI], prog = clamp((p - l.s) / (l.e - l.s), 0, 1), phase = (p * 1000 / 1600) * Math.PI * 2;
+        bars.forEach((b, j) => {
+          const fill = clamp(prog * 5 - j, 0, 1), wave = Math.sin(phase - j * .72) * .5 + .5;
+          b.style.height = (clamp(.32 + wave * .42 + fill * .26, .26, 1) * 100).toFixed(1) + '%';
+          b.style.opacity = (fill * .72 + .28).toFixed(2);
+        });
+      };
+
+      /* The window opens like the app's: the backdrop first, the disc and its halo after, on spring(0.88, 235) */
+      let sp = 0;
+      const zeta = .88, w0 = Math.sqrt(235), wd = w0 * Math.sqrt(1 - zeta * zeta);
+      const spring = t => 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+      const setOpen = v => ownEl.style.setProperty('--open', v.toFixed(3));
+      const open = () => {
+        cancelAnimationFrame(sp);
+        if (RM.matches) { setOpen(1); return; }
+        const t0 = performance.now();
+        const f = now => { const t = (now - t0) / 1000; setOpen(spring(t)); if (t < 1.6) sp = requestAnimationFrame(f); else setOpen(1); };
+        setOpen(0); sp = requestAnimationFrame(f);
+      };
+
       return {
-        host, show() { act = -2; }, resize() { act = -2; },
-        run(on) { ownEl.classList.toggle('spin', on && !RM.matches); },
+        host,
+        show() { lastFocus = lastScroll = -2; key = ''; dirty = true; open(); },
+        resize() { dirty = true; key = ''; },
+        run(on) { live = on; ownEl.classList.toggle('spin', on && !RM.matches); if (!on) { cancelAnimationFrame(sp); setOpen(1); } },
         update(p, force) {
-          const a = Math.max(0, activeLine(p));
-          if (a !== act || force) { place(a, force && act === -2); act = a; if (force) LINES.forEach((l, i) => flags[i] = -1); }
+          if (dirty && !sizes()) return;
+          const fo = fo_of(p), sf = sf_of(p), k = sf + '/' + fo;
+          if (k !== key || force) {
+            const first = lastScroll === -2 || key === '';
+            apply(sf, fo, first ? -1 : lastScroll, first || RM.matches);
+            lastScroll = sf; key = k;
+            for (let i = 0; i < LINES.length; i++) flags[i] = -2;
+          }
+          lastFocus = fo;
           LINES.forEach((l, i) => {
             if (l.gap) return;
-            const state = p >= l.e ? 2 : p >= l.s ? 1 : 0;
-            if (state === 1) {
-              l.words.forEach((w, j) => { const q = clamp((p - w.s) / (w.e - w.s), 0, 1), k = kws[i][j]; k.style.setProperty('--p', q); k.classList.toggle('on', q > 0); k.classList.toggle('cur', q > 0 && q < 1); });
-              flags[i] = 1;
-            } else if (flags[i] !== state) { kws[i].forEach(k => { k.style.setProperty('--p', state === 2 ? 1 : 0); k.classList.toggle('on', state === 2); k.classList.remove('cur'); }); flags[i] = state; }
+            const livex = i === fo && p >= l.s - .1 && p < l.e + .62;
+            if (livex) { wordsLive(i, p); flags[i] = 1; return; }
+            const st = p >= l.e ? 2 : 0;
+            if (flags[i] !== st) { wordsStatic(i, st); flags[i] = st; }
           });
+          if (fo === GAPI || sf === GAPI) bar(p, fo);
         }
       };
     }
