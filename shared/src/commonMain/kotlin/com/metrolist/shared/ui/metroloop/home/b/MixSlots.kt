@@ -138,11 +138,12 @@ internal fun wheelAlpha(distance: Float): Float = max(0.4f, 1f - 0.28f * min(WHE
 /** Scale and opacity of a wheel row [distance] rows from the centre. */
 fun wheelRow(distance: Float): Pair<Float, Float> = wheelScale(distance) to wheelAlpha(distance)
 
-/** (songs, new to you) for [selected], or null while the mix on hand belongs to another leader. */
+/** (songs, new to you) for [selected], or null while the mix on hand belongs to another leader or is not settled. */
 fun mixCounts(
     selected: String,
     mix: YourMix?,
-): Pair<Int, Int>? = if (mix != null && mix.leaderId == selected) mix.songs.size to mix.newToYou else null
+    settled: Boolean,
+): Pair<Int, Int>? = if (settled && mix != null && mix.leaderId == selected) mix.songs.size to mix.newToYou else null
 
 /**
  * Which leader the page should show now, from what was asked for ([requestedId], null before anything was asked) and the

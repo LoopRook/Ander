@@ -21,6 +21,7 @@ import com.metrolist.shared.ui.metroloop.home.picks.WebStop
 import com.metrolist.shared.ui.metroloop.home.picks.YourMix
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeBMetricsTest {
@@ -32,6 +33,7 @@ class HomeBMetricsTest {
     private val full =
         HomePicksState(
             mix = YourMix(leaderId = "a", songs = listOf(song), newIds = emptySet()),
+            mixSettled = true,
             today = listOf(TodayPick(PickKind.GO_DEEPER, album, PickReason.LikedNotRecent)),
             releases = listOf(NewRelease(album, ReleaseReason.ON_YOUTUBE_MUSIC, artistId = null, artist = null)),
             web = WebStop(centre = artist, around = listOf(otherArtist)),
@@ -163,6 +165,16 @@ class HomeBMetricsTest {
         assertEquals(listOf(HomeBSection(HomeBPart.MIX, 0f, 692f)), homeBSections(onlyLeaders, HomeTopButtons.WITH_NAMES))
         // The mix going away while a new leader's radio is asked for does not take the part away.
         assertTrue(homeBPartHasData(HomeBPart.MIX, full.copy(mix = null, leaders = listOf(knownArtist))))
+    }
+
+    @Test
+    fun anUnsettledMixShowsAsGettingReady() {
+        val leader = KnownArtist("UCa", "Artist", null, 5, 5, 1)
+        val unsettled = full.copy(leaders = listOf(leader), mixSettled = false)
+        assertTrue(homeBPartHasData(HomeBPart.MIX, unsettled), "the leader's panel stays while its radio answer is missing")
+        assertNull(mixCounts("a", unsettled.mix, unsettled.mixSettled))
+        assertNull(mixCounts("a", full.mix, settled = false), "play stays off until the radio answer")
+        assertEquals(1 to 0, mixCounts("a", full.mix, settled = true))
     }
 
     @Test

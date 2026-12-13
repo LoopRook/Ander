@@ -40,6 +40,8 @@ import com.metrolist.shared.generated.resources.metroloop_picks_empty
 import com.metrolist.shared.generated.resources.metroloop_picks_go_deeper
 import com.metrolist.shared.generated.resources.metroloop_picks_leaders
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
+import com.metrolist.shared.generated.resources.metroloop_picks_mix_settled
+import com.metrolist.shared.generated.resources.metroloop_picks_mix_waiting
 import com.metrolist.shared.generated.resources.metroloop_picks_new
 import com.metrolist.shared.generated.resources.metroloop_picks_not_today
 import com.metrolist.shared.generated.resources.metroloop_picks_refresh
@@ -129,6 +131,15 @@ private fun HomePicksList(
         }
         state.mix?.let { mix ->
             item { Section(stringResource(Res.string.metroloop_picks_mix)) }
+            item {
+                Text(
+                    stringResource(
+                        if (state.mixSettled) Res.string.metroloop_picks_mix_settled else Res.string.metroloop_picks_mix_waiting,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(4.dp),
+                )
+            }
             items(mix.songs) { song ->
                 val mark = if (song.id in mix.newIds) " " + stringResource(Res.string.metroloop_picks_new) else ""
                 Text(text = song.title + artistsOf(song) + mark, modifier = Modifier.padding(4.dp))

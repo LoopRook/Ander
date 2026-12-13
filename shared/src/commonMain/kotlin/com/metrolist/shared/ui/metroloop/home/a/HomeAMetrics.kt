@@ -78,7 +78,7 @@ fun homeAPartHasData(
     state: HomePicksState,
 ): Boolean =
     when (part) {
-        HomeAPart.MIX -> state.leaders.isNotEmpty() || state.mix != null
+        HomeAPart.MIX -> state.leaders.isNotEmpty() || (state.mix != null && state.mixSettled)
         HomeAPart.TODAY -> state.today.isNotEmpty()
         HomeAPart.NEW -> state.releases.isNotEmpty()
         HomeAPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
