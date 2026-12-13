@@ -94,7 +94,15 @@ fun podcastHasNothing(state: PodcastHomeState): Boolean =
 const val PODCAST_EMPTY_TOP = 196f
 const val PODCAST_EMPTY_SIDE = 20f
 const val PODCAST_EMPTY_WIDTH = 352f
-const val PODCAST_EMPTY_HEIGHT = 118f
+
+/** The empty page panel's least height, in design units; its box grows above it when the text needs more room. */
+const val PODCAST_EMPTY_MIN_HEIGHT = 118f
+
+/**
+ * The room the page keeps under the title for the empty panel. One function for the panel and the page's end, so a
+ * replacement of the placeholder has one place to change.
+ */
+fun podcastEmptyHeight(): Float = PODCAST_EMPTY_MIN_HEIGHT
 
 /** The longer choice the empty time card offers next, or null when it is already the longest. */
 fun nextTimeChoice(choice: TimeChoice): TimeChoice? =

@@ -141,7 +141,7 @@ fun HomeBPodcastPage(
         val contentEnd =
             maxOf(
                 layout.maxOfOrNull { it.top + it.height } ?: 0f,
-                if (emptyPage) PODCAST_EMPTY_TOP + PODCAST_EMPTY_HEIGHT else 0f,
+                if (emptyPage) PODCAST_EMPTY_TOP + podcastEmptyHeight() else 0f,
                 rowEnd,
             )
         val pxPerUnit = density.density * metrics.scale
@@ -462,7 +462,8 @@ private fun PodcastEmptyPlaceholder(
     Box(
         Modifier
             .offset(x = metrics.dp(PODCAST_EMPTY_SIDE), y = metrics.dp(PODCAST_EMPTY_TOP))
-            .size(width = metrics.dp(PODCAST_EMPTY_WIDTH), height = metrics.dp(PODCAST_EMPTY_HEIGHT))
+            .width(metrics.dp(PODCAST_EMPTY_WIDTH))
+            .heightIn(min = metrics.dp(podcastEmptyHeight()))
             .homeBPanel(look),
     ) {
         Text(

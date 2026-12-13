@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,6 +92,7 @@ private const val LABEL_ROOM = 16f
 private const val RESULT_COVER = 92f
 private const val RESULT_TITLE_SP = 27f
 private const val RESULT_TITLE_WIDTH = 200f
+private const val TRY_HEIGHT = 38f
 
 @Composable
 fun PodcastTime(
@@ -250,14 +252,26 @@ private fun ResultCard(
                             TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_nothing_60
                         },
                     )
+                val buttonRoom = if (next != null) TRY_HEIGHT + 10f else 0f
+                val messageSp =
+                    rememberFittedSp(
+                        text = message,
+                        maxSp = 24f,
+                        minSp = 14f,
+                        widthPx = metrics.px(TIME_RESULT.width - 2 * PANEL_PAD_X),
+                        heightPx = metrics.px(TIME_RESULT.height - 2 * PANEL_PAD_TOP - buttonRoom),
+                        maxLines = 2,
+                        lineHeightFactor = 1.05f,
+                        letterSpacingEm = -0.04f,
+                    )
                 Text(
                     text = message,
                     color = PodcastInk,
                     fontFamily = homeFontFamily(),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
+                    fontSize = messageSp.sp,
                     letterSpacing = (-0.04).em,
-                    lineHeight = (24f * 1.05f).sp,
+                    lineHeight = (messageSp * 1.05f).sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = metrics.dp(PANEL_PAD_X), vertical = metrics.dp(PANEL_PAD_TOP)),
@@ -345,23 +359,31 @@ private fun TryButton(
                 TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
             },
         )
+    // The drawn panel stays 38 units; the touch target around it is never under 48 dp, as the side's other buttons.
     Box(
         modifier
-            .height(metrics.dp(38f))
-            .homeBPanel(look, dark = true)
+            .heightIn(min = maxOf(48.dp, metrics.dp(TRY_HEIGHT)))
+            .semantics(mergeDescendants = true) {}
             .clickable(role = Role.Button) { onChoose(next) },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(Res.string.metroloop_podcast_try, label),
-            color = DarkInk,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            letterSpacing = (-0.02).em,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = metrics.dp(12f)),
-        )
+        Box(
+            Modifier
+                .height(metrics.dp(TRY_HEIGHT))
+                .homeBPanel(look, dark = true)
+                .padding(horizontal = metrics.dp(12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(Res.string.metroloop_podcast_try, label),
+                color = DarkInk,
+                fontFamily = homeFontFamily(),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                letterSpacing = (-0.02).em,
+                maxLines = 1,
+            )
+        }
     }
 }
 
