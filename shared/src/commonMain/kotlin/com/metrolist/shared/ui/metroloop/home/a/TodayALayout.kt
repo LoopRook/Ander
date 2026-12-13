@@ -1,17 +1,19 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T61: the pure numbers of style A's Three for today and You used to play these (measurements sections 4 and 8).
- * Card sizes are design units of the 392 wide phone; text sizes are sp and scale with the phone's text size.
+ * T61: the pure numbers and deck rules of style A's Three for today and You used to play these (measurements sections
+ * 4 and 8). Card sizes are design units of the 392 wide phone; text sizes are sp and scale with the phone's text size.
  */
 
 package com.metrolist.shared.ui.metroloop.home.a
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
 
 const val TODAY_CARD_WIDTH = 368f
 const val TODAY_A_CARD_HEIGHT = 470f
 const val TODAY_CARD_SIDE = 12f
+const val TODAY_CARD_GAP = 12f
 const val TODAY_CARD_RADIUS = 32f
 const val TODAY_CARD_PAD = 22f
 const val TODAY_TOP_LINE_TOP = 20f
@@ -30,6 +32,9 @@ const val TODAY_BUTTON_RADIUS = 26f
 const val TODAY_BUTTON_SIDE = 24f
 const val TODAY_BUTTON_MAX_WIDTH = 160f
 
+/** How long a dismissed card waits for its replacement before the deck drops it. */
+const val TODAY_NOT_TODAY_TIMEOUT_MS = 10_000L
+
 /** The card rows in a fixed order, so "Not today" can replace one kind without moving the others. */
 fun todayCards(picks: List<TodayPick>): List<TodayPick> = picks.sortedBy { it.kind.ordinal }
 
@@ -39,44 +44,50 @@ fun todayCounter(
     count: Int,
 ): Pair<Int, Int> = (index + 1) to count
 
-/** The page after a swipe, kept inside the deck; a swipe never rejects a pick. */
-fun todayPageAfterSwipe(
-    index: Int,
-    count: Int,
-    delta: Int,
-): Int = clampCardPage(index + delta, count)
+/** One dismissed card waiting for the replacement of its kind; it stays drawn with its buttons off until then. */
+data class TodayPending(
+    val pick: TodayPick,
+    val startedAtMs: Long,
+)
 
-/** "Not today" replaces the pick at the same place, so the page stays where it was. */
-fun todayPageAfterNotToday(
-    index: Int,
-    count: Int,
-): Int = clampCardPage(index, count)
+/**
+ * What the deck shows now. [cards] includes the dismissed card while its replacement is pending, [page] is clamped to
+ * the cards that exist, and [pendingKind] names the card whose buttons are off. The pick is dropped when its
+ * replacement arrives or when [TODAY_NOT_TODAY_TIMEOUT_MS] has passed without one.
+ */
+data class TodayDeck(
+    val cards: List<TodayPick>,
+    val page: Int,
+    val pendingKind: PickKind?,
+)
+
+fun todayDeck(
+    picks: List<TodayPick>,
+    pending: TodayPending?,
+    page: Int,
+    nowMs: Long,
+): TodayDeck {
+    val present = todayCards(picks)
+    if (pending == null) {
+        return TodayDeck(cards = present, page = clampCardPage(page, present.size), pendingKind = null)
+    }
+    val replacement = present.firstOrNull { it.kind == pending.pick.kind && it.item.id != pending.pick.item.id }
+    if (replacement != null) {
+        return TodayDeck(cards = present, page = clampCardPage(page, present.size), pendingKind = null)
+    }
+    if (nowMs - pending.startedAtMs >= TODAY_NOT_TODAY_TIMEOUT_MS) {
+        val left = present.filterNot { it.kind == pending.pick.kind && it.item.id == pending.pick.item.id }
+        return TodayDeck(cards = left, page = clampCardPage(page, left.size), pendingKind = null)
+    }
+    // Until the removal reaches the state, the old pick is still there; either way the same card keeps its place.
+    val cards = (present + pending.pick).distinctBy { it.kind }.sortedBy { it.kind.ordinal }
+    return TodayDeck(cards = cards, page = clampCardPage(page, cards.size), pendingKind = pending.pick.kind)
+}
 
 private fun clampCardPage(
     index: Int,
     count: Int,
 ): Int = if (count <= 0) 0 else index.coerceIn(0, count - 1)
-
-/**
- * Height the card's text block may use: from under the date line to the bottom padding. The date line's own text
- * grows with the phone's text size, so the room left for the title shrinks with it.
- */
-fun todayTextSpace(fontScale: Float): Float =
-    TODAY_A_CARD_HEIGHT -
-        (TODAY_TOP_LINE_TOP + TODAY_TOP_LINE_SP * TODAY_TOP_LINE_LINE_FACTOR * fontScale) -
-        TODAY_CARD_PAD
-
-/** Height of the bottom block: title lines, the reason, the gap and the buttons. */
-fun todayTextBlockHeight(
-    titleLines: Int,
-    reasonLines: Int,
-    fontScale: Float,
-): Float =
-    titleLines * TODAY_TITLE_SP * TODAY_TITLE_LINE_FACTOR * fontScale +
-        TODAY_TEXT_GAP +
-        reasonLines * TODAY_REASON_SP * TODAY_REASON_LINE_FACTOR * fontScale +
-        TODAY_BUTTONS_GAP +
-        TODAY_BUTTON_HEIGHT
 
 // ---- You used to play these ----
 
@@ -91,9 +102,6 @@ const val USED_SUBTITLE_SP = 13f
 
 /** "You used to play these" shows up to four songs; fewer when there are fewer, none hides the part. */
 fun usedRowCount(used: List<SongItem>): Int = used.size.coerceAtMost(HOME_A_USED_MAX)
-
-/** The row's top inside the part, under its heading. */
-fun usedRowTop(row: Int): Float = row * USED_A_ROW_HEIGHT
 
 /** The first artist, or the album when the songs carry no artist, for the line under the title. */
 fun usedSongLine(song: SongItem): String {

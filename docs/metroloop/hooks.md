@@ -223,6 +223,16 @@ Style A's pages are MetroLoop's own (`shared/.../ui/metroloop/home/a/`, `android
 | `shared/.../ui/metroloop/home/side/HomeSide.kt` | New `HomeSideUse` and `homeSideUse(style, placementA, podcastsHidden)`: which styles get the bar button and side back | MetroLoop's own file; MetrolistApp reads it (T59 lines above). |
 | `shared/.../ui/metroloop/home/HomeLook.kt` (`// MetroLoop: T59`) | Style A's From the cover lettering uses `fromCoverInk` (the mockup's OKLab rule, then moved until it reads 4.5:1) instead of the cover moved towards black or white | MetroLoop's own file. Only the hidden style A Custom look changes. |
 
+### T61: style A's Three for today, New this week, You used to play these
+
+The parts are MetroLoop's own (`shared/.../ui/metroloop/home/a/`). Search the files for `// MetroLoop: T61`.
+
+| File | Change | Why |
+|---|---|---|
+| `shared/.../home/a/HomeAMetrics.kt` (`// MetroLoop: T61`) | `homeAPartHasData`, `homeASections`, `stableHomeASections` and `drawnHomeASections` take a `todayPending` flag (default false) | Keeps the Three for today section in the page while a dismissed card waits for its replacement, even when the state has momentarily lost its last pick. |
+| `shared/.../home/a/HomeAPage.kt` (`// MetroLoop: T61`) | Reads `HomeATodayPending.state` and passes the flag to the layout calls | The page decides section visibility, so the pending card inside the slot cannot keep its own section. |
+| `shared/.../home/a/HomeATodaySlots.kt` | `HomeATodayPending` holds the pending card for the page and the slot | MetroLoop's own file. |
+
 ### T56: podcast picks (upstream hooks)
 
 The picks and service are in `shared/.../ui/metroloop/home/podcasts/`; only the saved text and one parser parameter are touched outside it. Search the files for `// MetroLoop: T56`.

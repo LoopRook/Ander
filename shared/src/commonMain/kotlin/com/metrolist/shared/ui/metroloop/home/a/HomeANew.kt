@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
@@ -130,9 +129,12 @@ fun HomeANew(
             }
         }
     var wordStarts by remember(headingText, pxPerUnit) { mutableStateOf<List<Float>>(emptyList()) }
-    val stripScroll: () -> Float = {
-        (listState.firstVisibleItemIndex * pitchPx + listState.firstVisibleItemScrollOffset) / pxPerUnit
-    }
+    val stripScroll: () -> Float =
+        remember(listState, pitchPx, pxPerUnit) {
+            {
+                (listState.firstVisibleItemIndex * pitchPx + listState.firstVisibleItemScrollOffset) / pxPerUnit
+            }
+        }
     val giantColor =
         look.ink.copy(
             alpha =
@@ -229,6 +231,7 @@ private fun NewSlab(
                 .align(Alignment.TopEnd)
                 .size(metrics.dp(PICTURE_SIZE))
                 .clip(RoundedCornerShape(metrics.dp(PICTURE_RADIUS)))
+                .background(look.panel)
                 .semantics {
                     contentDescription = playLabel
                     role = Role.Button
@@ -255,8 +258,13 @@ private fun NewSlab(
                 .graphicsLayer {
                     translationX = newCaptionShift(index, stripScroll()) * pxPerUnit
                 }.width(metrics.dp(CAPTION_WIDTH))
-                .shadow(elevation = 14.dp, shape = shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
-                .background(captionColor, shape)
+                .shadow(
+                    elevation = metrics.dp(14f),
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Transparent,
+                    spotColor = shadowColor,
+                ).background(captionColor, shape)
                 .clip(shape)
                 .semantics(mergeDescendants = true) {
                     contentDescription = captionDesc

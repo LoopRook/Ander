@@ -7,6 +7,15 @@
 package com.metrolist.shared.ui.metroloop.home.a
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+
+/**
+ * T61: the card that is waiting for its replacement after "Not today". The page's section checks read it, so a one-card
+ * deck does not lose the whole section while the picks fetch; the timeout inside the card clears it again.
+ */
+internal object HomeATodayPending {
+    val state = mutableStateOf<TodayPending?>(null)
+}
 
 @Composable
 fun HomeATodaySlot(

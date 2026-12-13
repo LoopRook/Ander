@@ -7,6 +7,7 @@
 
 package com.metrolist.shared.ui.metroloop.home.a
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,11 +33,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.metroloop_homea_play_item
 import com.metrolist.shared.generated.resources.metroloop_homea_row_desc
+import com.metrolist.shared.generated.resources.metroloop_homeb_new_play_album
 import com.metrolist.shared.generated.resources.metroloop_picks_used
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.displayThumbnailUrl
@@ -108,12 +110,12 @@ private fun UsedRow(
         } else {
             stringResource(Res.string.metroloop_homea_row_desc, song.title, subtitle)
         }
-    val playLabel = stringResource(Res.string.metroloop_homea_play_item, song.title)
+    val playLabel = stringResource(Res.string.metroloop_homeb_new_play_album, song.title)
 
     Row(
         Modifier
             .fillMaxWidth()
-            .height(metrics.dp(USED_A_ROW_HEIGHT))
+            .height(maxOf(metrics.dp(USED_A_ROW_HEIGHT), 48.dp))
             .semantics(mergeDescendants = true) {
                 contentDescription = rowDesc
                 role = Role.Button
@@ -128,7 +130,8 @@ private fun UsedRow(
             modifier =
                 Modifier
                     .size(metrics.dp(USED_COVER_SIZE))
-                    .clip(RoundedCornerShape(metrics.dp(USED_COVER_RADIUS))),
+                    .clip(RoundedCornerShape(metrics.dp(USED_COVER_RADIUS)))
+                    .background(look.panel),
         )
         Spacer(Modifier.width(metrics.dp(USED_ROW_GAP)))
         Column(Modifier.weight(1f)) {
