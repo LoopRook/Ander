@@ -14,6 +14,7 @@ Then go to http://localhost:8000/
 ## Files
 
 - `index.html`, `site.css`, `site.js`: the page.
+- `player.css`, `player.js`: the Player, Lyrics and Automix parts (the immersive player card, three lyric styles, the Automix demo). They read the page's style and theme but do not use `site.js`.
 - `web.js`: the Go somewhere new piece on the page itself. The same drawing as in the phones, without sound.
 - `phone-a.html`, `phone-b.html`: the two demos (style A and style B). The page shows them in frames and sets
   theme, bar material and shape through `phone.js`.
