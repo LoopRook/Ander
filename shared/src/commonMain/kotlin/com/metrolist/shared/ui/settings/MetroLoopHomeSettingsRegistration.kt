@@ -27,6 +27,7 @@ import com.metrolist.shared.settings.HomeBarShape
 import com.metrolist.shared.settings.HomeCubeSides // MetroLoop: T49
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeMixLook // MetroLoop: T49
+import com.metrolist.shared.settings.HomeShowsLookA // MetroLoop: T76
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.settings.HomeTopButtons // MetroLoop: T49
@@ -232,6 +233,21 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
                     choices = podcastsChoices,
                     selectedChoiceId = podcastsA.name,
                 ) { settings.metroLoopHomePodcastsA = HomeAPodcasts.valueOf(it) }
+
+                // MetroLoop: T76 how Your shows looks on style A's podcast side
+                val showsLookChoices =
+                    listOf(
+                        SettingsChoice(HomeShowsLookA.LIST.name, stringResource(Res.string.metroloop_home_shows_look_list)),
+                        SettingsChoice(HomeShowsLookA.ROW.name, stringResource(Res.string.metroloop_home_shows_look_row)),
+                    )
+                val showsLookA = settings.metroLoopHomeShowsLookA
+                choice(
+                    id = "metroloopHomeShowsLookA",
+                    title = stringResource(Res.string.metroloop_home_shows_look),
+                    valueLabel = showsLookChoices.first { it.id == showsLookA.name }.label,
+                    choices = showsLookChoices,
+                    selectedChoiceId = showsLookA.name,
+                ) { settings.metroLoopHomeShowsLookA = HomeShowsLookA.valueOf(it) }
 
                 homeBarRows(
                     settings = settings,

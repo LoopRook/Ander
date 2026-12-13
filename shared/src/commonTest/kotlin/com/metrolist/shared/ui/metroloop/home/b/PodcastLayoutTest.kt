@@ -65,18 +65,25 @@ class PodcastLayoutTest {
         assertEquals(1218f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1264f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
         assertEquals(1492f, sections[2].top + sections[2].height, 0.5f)
-        // Your shows: heading 1526, grid 1572 to 2014 (two rows of 212 and a gap of 18).
+        // Your shows: heading 1526, then the scenes from 1572. The four shows here are all caught up, so the part is the
+        // one caught-up scene (T76): 6 above its panel, the panel (two rows of chips), 32 below.
         assertEquals(1526f, sections[3].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1572f, sections[3].top + PODCAST_LIST_ROWS_TOP, 0.5f)
-        assertEquals(2014f, sections[3].top + sections[3].height, 0.5f)
+        // Panel: 12 + 17.5 + 4 + two chip rows of 48 with 8 between + 14 = 151.5; scene: 6 + 151.5 + 32 = 189.5.
+        assertEquals(1572f + 189.5f, sections[3].top + sections[3].height, 0.01f)
     }
 
     @Test
     fun moreRowsMakeTheListsTaller() {
         val sections = podcastSections(full(newRows = 5, shows = 5), HomeTopButtons.WITH_NAMES)
         assertEquals(76f * 5, sections[2].height - PODCAST_LIST_ROWS_TOP)
-        // Five shows are three grid rows.
-        assertEquals(3 * 212f + 2 * 18f, sections[3].height - PODCAST_LIST_ROWS_TOP)
+        // Three waiting shows (new episodes) and five caught up: one rows scene of 3 * 64 + 16 = 208, then ONE caught-up
+        // scene: panel 12 + 17.5 + 4 + three chip rows of 48 with 8 between + 14 = 207.5, plus 6 above and 32 below = 245.5.
+        val waiting = List(3) { episode("n$it").copy(showId = "s$it") }
+        val state = full().copy(newEpisodes = listOf(DayGroup(day, waiting)), shows = List(8) { show.copy(id = "s$it") to null })
+        val shows = podcastSections(state, HomeTopButtons.WITH_NAMES).last()
+        assertEquals(PodcastPart.SHOWS, shows.part)
+        assertEquals(80f + 208f + 245.5f, shows.height, 0.01f)
     }
 
     @Test

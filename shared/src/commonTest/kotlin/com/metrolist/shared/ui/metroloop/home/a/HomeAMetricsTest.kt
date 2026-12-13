@@ -13,6 +13,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeAPodcasts
+import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
 import com.metrolist.shared.ui.metroloop.home.picks.NewRelease
@@ -156,7 +157,7 @@ class HomeAMetricsTest {
 
     @Test
     fun podcastSectionsSitAtTheMeasuredPageYWithTheSwitch() {
-        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP)
+        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
         assertEquals(
             listOf(
                 HomeAPodcastPart.TITLE,
@@ -182,8 +183,18 @@ class HomeAMetricsTest {
     }
 
     @Test
+    fun theDefaultLookIsTheListAndItsSlotIsTheListsHeight() {
+        // The four shows here are all caught up: the heading's gap (42.8), then the label (19.6), 8, and two chip rows
+        // of 52 with 8 between them. With nothing waiting the 16 above the label goes.
+        val defaults = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP)
+        assertEquals(182.4f, defaults.last().height, 0.01f)
+        val row = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
+        assertEquals(247f, row.last().height, 0.01f)
+    }
+
+    @Test
     fun podcastSectionsWithTheBarButtonStartHigherAndLandFourLower() {
-        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.BUTTON_IN_BAR)
+        val s = homeAPodcastSections(podcasts(), HomeAPodcasts.BUTTON_IN_BAR, HomeShowsLookA.ROW)
         assertEquals(94f, s[0].top)
         // The title box carries 14 of padding, so Carry on lands 4 below where the switch mode puts it.
         assertEquals(192.7f, s[1].top, 0.01f)

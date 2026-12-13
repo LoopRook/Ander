@@ -278,4 +278,14 @@ to you</item>
         <item quantity="other">%1$d new
 to you</item>
     </plurals>
+    <!-- T76: Your shows in both podcast sides (the quiet line list, the slim list and the caught-up block). -->
+    <string name="metroloop_shows_caught_up">Caught up</string>
+    <string name="metroloop_shows_started">Started</string>
+    <string name="metroloop_shows_sort_new">New</string>
+    <string name="metroloop_shows_sort_time">Time</string>
+    <string name="metroloop_shows_sort_new_desc">Your shows: new episodes first. Tap to order by time left.</string>
+    <string name="metroloop_shows_sort_time_desc">Your shows: least time left first. Tap to put new episodes first.</string>
+    <string name="metroloop_home_shows_look">Your shows look</string>
+    <string name="metroloop_home_shows_look_list">List</string>
+    <string name="metroloop_home_shows_look_row">Sideways row</string>
 </resources>
