@@ -19,6 +19,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
@@ -55,6 +58,10 @@ interface HomePicksSource {
     fun account(): String
 
     fun online(): Boolean
+
+    /** Whether the phone is online, each time that changes (with the current value first). Empty when it cannot be watched. */
+    val connections: Flow<Boolean>
+        get() = emptyFlow()
 }
 
 /**
@@ -154,6 +161,9 @@ class YouTubeHomePicksSource(
     override fun account(): String = AuthManager().dataSyncId
 
     override fun online(): Boolean = PlaybackNetworkStateStore.current.connected
+
+    override val connections: Flow<Boolean>
+        get() = PlaybackNetworkStateStore.state.map { it.connected }
 
     private data class HomeCacheKey(
         val account: String,

@@ -1,7 +1,9 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T49: the pure numbers behind style B's page. Scene geometry is drawn for a 392 dp phone; every scene number is a
- * "design unit" and [HomeBMetrics] turns it into dp for the real width. Text sizes are in sp and never scaled.
+ * "design unit" and [HomeBMetrics] turns it into dp for the real width. Text in a box sized in design units (Three for
+ * today, New this week) scales with the width too, and still follows the phone's text-size setting. The other parts
+ * draw plain sp, as before.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -138,6 +140,70 @@ fun homeBPartHasData(
         HomeBPart.NEW -> state.releases.isNotEmpty()
         HomeBPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
     }
+
+/** Where the Today part is against the visible part of the page. */
+enum class TodayZone { ABOVE, VISIBLE, BELOW }
+
+/** What to do about a change in the Today part's wanted height; see [planTodayHeight]. */
+enum class TodayHeightAction { KEEP, HOLD, SNAP, ANIMATE }
+
+/** [scrollDelta] (design units) is how far to move the scroll with a [TodayHeightAction.SNAP], so what is in view stays put. */
+data class TodayHeightPlan(
+    val action: TodayHeightAction,
+    val scrollDelta: Float = 0f,
+)
+
+/** Whether the Today part, at [top] with [height], lies above, in, or below the viewport that starts at [scroll]. */
+fun todayZone(
+    top: Float,
+    height: Float,
+    scroll: Float,
+    viewport: Float,
+): TodayZone =
+    when {
+        top + height <= scroll -> TodayZone.ABOVE
+        top >= scroll + viewport -> TodayZone.BELOW
+        else -> TodayZone.VISIBLE
+    }
+
+/**
+ * How the Today part goes from the [shown] height to the [wanted] one without moving what the reader is looking at.
+ * Above the viewport it grows at once and the scroll moves by the same amount (it never shrinks there: it waits until the
+ * reader is back at it, or until the page is entered again). In the viewport the change is animated. Below the viewport
+ * nothing on screen depends on it, so it changes at once.
+ */
+fun planTodayHeight(
+    shown: Float,
+    wanted: Float,
+    top: Float,
+    scroll: Float,
+    viewport: Float,
+): TodayHeightPlan {
+    if (wanted == shown) return TodayHeightPlan(TodayHeightAction.KEEP)
+    return when (todayZone(top, shown, scroll, viewport)) {
+        TodayZone.ABOVE -> if (wanted > shown) TodayHeightPlan(TodayHeightAction.SNAP, wanted - shown) else TodayHeightPlan(TodayHeightAction.HOLD)
+        TodayZone.VISIBLE -> TodayHeightPlan(TodayHeightAction.ANIMATE)
+        TodayZone.BELOW -> TodayHeightPlan(TodayHeightAction.SNAP)
+    }
+}
+
+/** [layout] with the Today part at [height]: every part below it moves by the change and keeps its gaps. */
+fun withTodayHeight(
+    layout: List<HomeBSection>,
+    height: Float,
+): List<HomeBSection> {
+    val index = layout.indexOfFirst { it.part == HomeBPart.TODAY }
+    if (index < 0) return layout
+    val change = height - layout[index].height
+    if (change == 0f) return layout
+    return layout.mapIndexed { i, section ->
+        when {
+            i == index -> section.copy(height = height)
+            i > index -> section.copy(top = section.top + change)
+            else -> section
+        }
+    }
+}
 
 /** One part's drawn position on the page, in design units from the top of the scroll content (also used for tilt). */
 data class HomeBDrawnSection(

@@ -25,6 +25,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -46,6 +48,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -871,6 +874,18 @@ class HomePicksTest {
             )
         }
 
+    private fun network(online: Boolean) {
+        source.offline = !online
+        source.connection.value = online
+    }
+
+    private fun factsCalls(): Int = source.calls.count { it == "facts" }
+
+    private fun shownKinds(from: HomePicks): Set<PickKind> =
+        from.state.value.today
+            .map { it.kind }
+            .toSet()
+
     @Test
     fun anOfflineRefreshDropsTheAlbumPickAndTheNextOnlineRefreshBringsItBack() =
         runTest {
@@ -878,31 +893,130 @@ class HomePicksTest {
             // while the saved day still holds it; the page shows it again only once a refresh runs online.
             configureRealistic()
             picks.refresh()
-            val full =
+            val full = shownKinds(picks)
+            val albumKinds =
                 picks.state.value.today
+                    .filter { it.item is AlbumItem }
                     .map { it.kind }
                     .toSet()
-            assertTrue(
-                picks.state.value.today
-                    .any { it.item is AlbumItem },
-            )
+            assertTrue(albumKinds.isNotEmpty(), "the day has an album pick")
 
             source.offline = true
             picks.refresh()
-            val offlineKinds =
-                picks.state.value.today
-                    .map { it.kind }
-                    .toSet()
-            assertTrue(offlineKinds.size < full.size, "offline kinds=$offlineKinds full=$full")
+            val offline = picks.state.value.today
+            assertTrue(offline.none { it.item is AlbumItem }, "an album pick is not a download, so offline hides it")
+            assertTrue(offline.all { (it.item as? SongItem)?.downloadedAt != null }, "only downloaded songs stay")
+            assertTrue(albumKinds.none { it in offline.map { pick -> pick.kind } })
+            assertTrue(offline.size < full.size)
 
             source.offline = false
             picks.refresh()
-            assertEquals(
-                full,
-                picks.state.value.today
-                    .map { it.kind }
-                    .toSet(),
-            )
+            assertEquals(full, shownKinds(picks))
+        }
+
+    @Test
+    fun theConnectionComingBackRefreshesAnOfflineViewOnceItHeld() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            val full = shownKinds(timed)
+            assertTrue(full.size > 1)
+            now += 1.minutes // the first refresh is long enough ago
+
+            network(online = false)
+            timed.refresh()
+            assertTrue(shownKinds(timed).size < full.size, "offline shows only downloads")
+            val before = factsCalls()
+
+            network(online = true)
+            advanceTimeBy(2_900)
+            runCurrent()
+            assertEquals(before, factsCalls(), "not before the connection has held for 3 s")
+            assertTrue(shownKinds(timed).size < full.size)
+
+            advanceTimeBy(200)
+            runCurrent()
+            assertEquals(before + 1, factsCalls(), "one refresh once it held")
+            assertEquals(full, shownKinds(timed))
+
+            // Nothing is asked again when the connection later flaps while the page is whole.
+            network(online = false)
+            runCurrent()
+            network(online = true)
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(before + 1, factsCalls())
+        }
+
+    @Test
+    fun aBurstOfFlapsMakesOneRefresh() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            now += 1.minutes
+            network(online = false)
+            timed.refresh()
+            val before = factsCalls()
+
+            repeat(4) {
+                network(online = true)
+                advanceTimeBy(1_000)
+                runCurrent()
+                network(online = false)
+                advanceTimeBy(1_000)
+                runCurrent()
+            }
+            assertEquals(before, factsCalls(), "no refresh while it keeps dropping")
+
+            network(online = true)
+            advanceTimeBy(3_100)
+            runCurrent()
+            assertEquals(before + 1, factsCalls(), "one refresh after it finally held")
+            advanceTimeBy(120_000)
+            runCurrent()
+            assertEquals(before + 1, factsCalls(), "and never a second one")
+        }
+
+    @Test
+    fun aRefreshThatEndedOfflineWhileTheConnectionCameBackIsNotLost() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            val full = shownKinds(timed)
+            now += 1.minutes
+            // The refresh sees "offline" at its check; the connection is back right after it published the offline view.
+            source.onlineAnswers.addAll(listOf(false, true))
+            source.offline = false
+            val before = factsCalls()
+            timed.refresh()
+            assertTrue(shownKinds(timed).size < full.size, "this refresh ended on the offline view")
+            assertEquals(before + 1, factsCalls())
+
+            advanceTimeBy(3_100)
+            runCurrent()
+            assertEquals(before + 2, factsCalls(), "the refresh that ended offline is repeated once")
+            assertEquals(full, shownKinds(timed))
+        }
+
+    @Test
+    fun aRefreshThatFinishedOnlineJustBeforeMakesTheReconnectWait() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            val full = shownKinds(timed)
+            network(online = false)
+            timed.refresh()
+            val before = factsCalls()
+            now += 10_000.milliseconds // the online refresh finished 10 s ago; the clock is the test's own
+
+            network(online = true)
+            advanceTimeBy(22_900)
+            runCurrent()
+            assertEquals(before, factsCalls(), "not within 30 s of the last online refresh")
+            advanceTimeBy(300)
+            runCurrent()
+            assertEquals(before + 1, factsCalls())
+            assertEquals(full, shownKinds(timed))
         }
 
     @Test
@@ -1728,6 +1842,10 @@ class HomePicksTest {
     private class FakePicksSource : HomePicksSource {
         var factsValue = ListeningFacts(emptyList(), emptyList(), null)
         var offline = false
+        val connection = MutableStateFlow(true)
+
+        /** Answers `online()` gives first, one per call; when empty it follows [offline]. */
+        val onlineAnswers = ArrayDeque<Boolean>()
         var accountId = "account-a"
         var home: List<HomeSection> = emptyList()
         var recapMap: Map<Int, List<SongItem>> = emptyMap()
@@ -1785,6 +1903,8 @@ class HomePicksTest {
 
         override fun account(): String = accountId
 
-        override fun online(): Boolean = !offline
+        override fun online(): Boolean = onlineAnswers.removeFirstOrNull() ?: !offline
+
+        override val connections: Flow<Boolean> get() = connection
     }
 }

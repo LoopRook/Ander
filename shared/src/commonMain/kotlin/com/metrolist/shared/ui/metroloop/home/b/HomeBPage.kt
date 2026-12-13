@@ -6,8 +6,10 @@
 
 package com.metrolist.shared.ui.metroloop.home.b
 
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,9 +34,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,7 +70,10 @@ import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.picks.YourMix
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** False when the phone's animations are off: parts then do not tilt and move at once. Provided by the app. */
 val LocalHomeBAnimations = staticCompositionLocalOf { true }
@@ -83,8 +94,16 @@ class HomeBActions(
     val goTo: (ArtistItem, done: (WebMoveResult) -> Unit) -> Unit,
 )
 
+private const val TODAY_HEIGHT_MS = 300
 private const val ROW_SIDE = 20f
 private const val ROW_ICON_GAP = 4f
+
+/** What the Today part's height effect reads: the wanted height, where the part starts, and the viewport, in design units. */
+private data class TodayView(
+    val wanted: Float?,
+    val top: Float,
+    val viewport: Float,
+)
 
 /**
  * Style B's page: the top row, then the parts that have something to show. [scroll] is owned by the caller, so the
@@ -113,9 +132,58 @@ fun HomeBPage(
         val iconsOnly = top == HomeTopButtons.ICONS_ONLY
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
         val realStatusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val placement = homeBPagePlacement(layout, state, top, realStatusBar.value, metrics.scale)
         val pxPerUnit = density.density * metrics.scale
+        // The Today part's height follows its cards but never moves what the reader is looking at (see planTodayHeight).
+        val wantedToday = layout.firstOrNull { it.part == HomeBPart.TODAY }?.height
+        var todayShown by remember { mutableFloatStateOf(-1f) }
+        val shownToday = if (wantedToday != null && todayShown >= 0f) todayShown else wantedToday
+        val drawnLayout = if (shownToday != null) withTodayHeight(layout, shownToday) else layout
+        val placement = homeBPagePlacement(drawnLayout, state, top, realStatusBar.value, metrics.scale)
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
+        val todayTop = placement.sections.firstOrNull { it.section.part == HomeBPart.TODAY }?.top ?: 0f
+        val view by rememberUpdatedState(TodayView(wantedToday, todayTop, viewportHeight.value / metrics.scale))
+        val animationsOn = LocalHomeBAnimations.current
+        LaunchedEffect(pxPerUnit, animationsOn) {
+            snapshotFlow {
+                val wanted = view.wanted
+                val shown = if (todayShown < 0f) wanted else todayShown
+                val zone = if (wanted != null && shown != null) todayZone(view.top, shown, scroll.value / pxPerUnit, view.viewport) else null
+                wanted to zone
+            }.distinctUntilChanged().collectLatest { (wanted, _) ->
+                if (wanted == null) {
+                    todayShown = -1f
+                    return@collectLatest
+                }
+                val shown = if (todayShown < 0f) wanted else todayShown
+                val plan = planTodayHeight(shown, wanted, view.top, scroll.value / pxPerUnit, view.viewport)
+                when (plan.action) {
+                    TodayHeightAction.KEEP -> {
+                        todayShown = wanted
+                    }
+
+                    TodayHeightAction.HOLD -> {
+                        Unit
+                    }
+
+                    TodayHeightAction.SNAP -> {
+                        todayShown = wanted
+                        if (plan.scrollDelta != 0f) {
+                            val target = scroll.value + (plan.scrollDelta * pxPerUnit).roundToInt()
+                            scroll.dispatchRawDelta(plan.scrollDelta * pxPerUnit)
+                            withFrameNanos { }
+                            if (scroll.value != target) scroll.scrollTo(target)
+                        }
+                    }
+
+                    TodayHeightAction.ANIMATE -> {
+                        if (animationsOn) {
+                            animate(shown, wanted, animationSpec = tween(TODAY_HEIGHT_MS)) { value, _ -> todayShown = value }
+                        }
+                        todayShown = wanted
+                    }
+                }
+            }
+        }
         Box(
             Modifier
                 .fillMaxSize()

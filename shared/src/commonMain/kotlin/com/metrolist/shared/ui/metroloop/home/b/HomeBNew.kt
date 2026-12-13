@@ -169,9 +169,9 @@ fun HomeBNew(
                 color = look.ink,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
-                fontSize = 72.sp,
+                fontSize = (72f * metrics.scale).sp,
                 letterSpacing = (-0.065).em,
-                lineHeight = (72f * 1.1f).sp,
+                lineHeight = (72f * 1.1f * metrics.scale).sp,
                 maxLines = 1,
                 softWrap = false,
                 onTextLayout = { result ->
@@ -252,19 +252,21 @@ private fun NewReleaseSlab(
         label = "slabLit",
     )
 
+    // The caption's box is sized in design units, so its text scales with the width (and still follows the text-size setting).
+    val textScale = metrics.scale
     val reasonStyle =
-        remember(fontFamily) {
+        remember(fontFamily, textScale) {
             TextStyle(
                 color = CapReasonInk,
                 fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 11.5.sp,
-                lineHeight = (11.5f * 1.3f).sp,
+                fontSize = (11.5f * textScale).sp,
+                lineHeight = (11.5f * 1.3f * textScale).sp,
             )
         }
     val capInnerWidthPx = with(density) { metrics.dp(CAP_WIDTH - CAP_PAD_X * 2f).roundToPx().coerceAtLeast(1) }
     val fittedTitle =
-        remember(release.album.title, reason, capInnerWidthPx, density.density, density.fontScale, fontFamily) {
+        remember(release.album.title, reason, capInnerWidthPx, density.density, density.fontScale, fontFamily, textScale) {
             val reasonHeightPx =
                 textMeasurer
                     .measure(
@@ -278,7 +280,7 @@ private fun NewReleaseSlab(
                 with(density) {
                     metrics.dp(CAP_HEIGHT - CAP_PAD_TOP - CAP_PAD_BOTTOM - CAP_TEXT_GAP).roundToPx() - reasonHeightPx
                 }.coerceAtLeast(0).toFloat()
-            val oneLineFloorPx = with(density) { (CAP_TITLE_MIN_SP * CAP_TITLE_LINE_HEIGHT_FACTOR).sp.toPx() }
+            val oneLineFloorPx = with(density) { (CAP_TITLE_MIN_SP * CAP_TITLE_LINE_HEIGHT_FACTOR * textScale).sp.toPx() }
 
             fitTitleForBudget(
                 maxSp = CAP_TITLE_MAX_SP,
@@ -295,9 +297,9 @@ private fun NewReleaseSlab(
                             TextStyle(
                                 fontFamily = fontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = sp.sp,
+                                fontSize = (sp * textScale).sp,
                                 letterSpacing = (-0.045).em,
-                                lineHeight = (sp * CAP_TITLE_LINE_HEIGHT_FACTOR).sp,
+                                lineHeight = (sp * CAP_TITLE_LINE_HEIGHT_FACTOR * textScale).sp,
                             ),
                         maxLines = maxLines,
                         overflow = TextOverflow.Ellipsis,
@@ -403,9 +405,9 @@ private fun NewReleaseSlab(
                     color = CapTitleInk,
                     fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = fittedTitle.sp.sp,
+                    fontSize = (fittedTitle.sp * textScale).sp,
                     letterSpacing = (-0.045).em,
-                    lineHeight = (fittedTitle.sp * CAP_TITLE_LINE_HEIGHT_FACTOR).sp,
+                    lineHeight = (fittedTitle.sp * CAP_TITLE_LINE_HEIGHT_FACTOR * textScale).sp,
                     maxLines = fittedTitle.maxLines,
                     overflow = if (fittedTitle.ellipsize) TextOverflow.Ellipsis else TextOverflow.Clip,
                 )

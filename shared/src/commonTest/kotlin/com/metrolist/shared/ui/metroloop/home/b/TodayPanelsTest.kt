@@ -102,6 +102,39 @@ class TodayPanelsTest {
         }
     }
 
+    /** The share of [back]'s square picture (at its bottom right) that [front] lies over. */
+    private fun pictureCovered(
+        back: PanelSpot,
+        front: PanelSpot,
+    ): Float {
+        val left = back.x + back.w - back.picture
+        val top = back.y + back.h - back.picture
+        val width = minOf(left + back.picture, front.x + front.w) - maxOf(left, front.x)
+        val height = minOf(top + back.picture, front.y + front.h) - maxOf(top, front.y)
+        return if (width > 0f && height > 0f) width * height / (back.picture * back.picture) else 0f
+    }
+
+    @Test
+    fun noPictureIsCoveredMoreThanTheMockupCoversOne() {
+        val full = todayPanels(picksOf(PickKind.SOMEWHERE_NEAR, PickKind.GO_DEEPER, PickKind.COME_BACK))
+        val mockupWorst =
+            full.maxOf { back -> full.filter { it.z > back.z }.maxOfOrNull { pictureCovered(back, it) } ?: 0f }
+        // Come back over Go deeper's picture: 76.5 x 48.5 of 206 x 206.
+        assertEquals(0.0874f, mockupWorst, 0.0005f)
+        for (kinds in everyCombination) {
+            val spots = todayPanels(picksOf(*kinds.toTypedArray()))
+            for (back in spots) {
+                for (front in spots.filter { it.z > back.z }) {
+                    val covered = pictureCovered(back, front)
+                    assertTrue(covered <= mockupWorst + 0.0005f, "kinds=$kinds ${front.kind} covers $covered of ${back.kind}'s picture")
+                }
+            }
+        }
+        // The pair the mockup never draws: Come back sits just over the foot of Somewhere near's panel.
+        val pair = todayPanels(picksOf(PickKind.SOMEWHERE_NEAR, PickKind.COME_BACK))
+        assertEquals(291.26f, pair[1].y, 0.05f)
+    }
+
     @Test
     fun aMissingKindNeverChangesTheSizeOrSideOfTheOthers() {
         val full = todayPanels(picksOf(PickKind.SOMEWHERE_NEAR, PickKind.GO_DEEPER, PickKind.COME_BACK)).associateBy { it.kind }

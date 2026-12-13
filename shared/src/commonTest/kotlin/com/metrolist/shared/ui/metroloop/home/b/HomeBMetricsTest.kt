@@ -138,12 +138,66 @@ class HomeBMetricsTest {
 
     @Test
     fun theTodayPartIsAsTallAsItsCards() {
-        val one = full.copy(today = full.today.filter { it.kind == PickKind.COME_BACK })
-        val oneToday = homeBSections(one, HomeTopButtons.WITH_NAMES).first { it.part == HomeBPart.TODAY }
-        assertEquals(todaySceneHeight(one.today), oneToday.height)
-        assertTrue(oneToday.height < 590f)
+        fun heightFor(vararg kinds: PickKind): Float {
+            val state = full.copy(today = full.today.filter { it.kind in kinds })
+            return homeBSections(state, HomeTopButtons.WITH_NAMES).first { it.part == HomeBPart.TODAY }.height
+        }
+        // Lowest card's bottom plus 23.7: 81.1 + 345.7 + 23.7, 81.1 + 160.2 + 23.7, 81.1 + 217.5 + 23.7.
+        assertEquals(450.5f, heightFor(PickKind.GO_DEEPER), 0.01f)
+        assertEquals(265.0f, heightFor(PickKind.COME_BACK), 0.01f)
+        assertEquals(322.3f, heightFor(PickKind.SOMEWHERE_NEAR), 0.01f)
+        assertEquals(475.16f, heightFor(PickKind.SOMEWHERE_NEAR, PickKind.COME_BACK), 0.02f)
+        assertEquals(590f, heightFor(PickKind.SOMEWHERE_NEAR, PickKind.GO_DEEPER, PickKind.COME_BACK))
         // The parts below close up under it: New follows its 10 gap.
-        assertEquals(692f + oneToday.height + 10f, homeBSections(one, HomeTopButtons.WITH_NAMES).first { it.part == HomeBPart.NEW }.top)
+        val one = full.copy(today = full.today.filter { it.kind == PickKind.GO_DEEPER })
+        assertEquals(692f + 450.5f + 10f, homeBSections(one, HomeTopButtons.WITH_NAMES).first { it.part == HomeBPart.NEW }.top, 0.01f)
+    }
+
+    @Test
+    fun todayZonesFollowTheViewport() {
+        assertEquals(TodayZone.ABOVE, todayZone(top = 100f, height = 300f, scroll = 400f, viewport = 800f))
+        assertEquals(TodayZone.VISIBLE, todayZone(top = 100f, height = 300f, scroll = 399f, viewport = 800f))
+        assertEquals(TodayZone.VISIBLE, todayZone(top = 1199f, height = 300f, scroll = 400f, viewport = 800f))
+        assertEquals(TodayZone.BELOW, todayZone(top = 1200f, height = 300f, scroll = 400f, viewport = 800f))
+    }
+
+    @Test
+    fun aHeightChangeNeverMovesWhatTheReaderSees() {
+        // Above the viewport: growth is taken at once and the scroll moves by the same amount.
+        assertEquals(
+            TodayHeightPlan(TodayHeightAction.SNAP, scrollDelta = 325f),
+            planTodayHeight(shown = 265f, wanted = 590f, top = 692f, scroll = 2000f, viewport = 800f),
+        )
+        // Above the viewport a shrink waits: the reader would lose their place.
+        assertEquals(
+            TodayHeightPlan(TodayHeightAction.HOLD),
+            planTodayHeight(shown = 590f, wanted = 265f, top = 692f, scroll = 2000f, viewport = 800f),
+        )
+        // In the viewport either change is animated.
+        assertEquals(TodayHeightAction.ANIMATE, planTodayHeight(590f, 265f, 692f, 600f, 800f).action)
+        assertEquals(TodayHeightAction.ANIMATE, planTodayHeight(265f, 590f, 692f, 600f, 800f).action)
+        // Below the viewport nothing on screen depends on it.
+        assertEquals(TodayHeightPlan(TodayHeightAction.SNAP), planTodayHeight(590f, 265f, 692f, 0f, 600f))
+        // No change, nothing to do.
+        assertEquals(TodayHeightAction.KEEP, planTodayHeight(590f, 590f, 692f, 2000f, 800f).action)
+        // Back at the held part, the waiting shrink goes ahead.
+        assertEquals(TodayHeightAction.ANIMATE, planTodayHeight(590f, 265f, 692f, 300f, 800f).action)
+    }
+
+    @Test
+    fun thePartsBelowMoveWithTheTodayHeight() {
+        val layout = homeBSections(full, HomeTopButtons.WITH_NAMES)
+        val shorter = withTodayHeight(layout, 450.5f)
+        val today = shorter.first { it.part == HomeBPart.TODAY }
+        assertEquals(450.5f, today.height)
+        assertEquals(692f, today.top)
+        layout.zip(shorter).filter { (a, _) -> a.part == HomeBPart.NEW || a.part == HomeBPart.WEB }.forEach { (a, b) ->
+            assertEquals(a.top - (590f - 450.5f), b.top, 0.01f)
+            assertEquals(a.height, b.height)
+        }
+        assertEquals(layout.first { it.part == HomeBPart.MIX }, shorter.first { it.part == HomeBPart.MIX })
+        assertEquals(layout, withTodayHeight(layout, 590f))
+        assertEquals(listOf(HomeBSection(HomeBPart.MIX, 0f, 692f)), withTodayHeight(listOf(HomeBSection(HomeBPart.MIX, 0f, 692f)), 100f))
     }
 
     @Test

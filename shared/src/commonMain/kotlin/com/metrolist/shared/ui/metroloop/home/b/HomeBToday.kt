@@ -83,6 +83,7 @@ private const val ANDROID_CAMERA_UNIT = 72f
 // Zero-tilt projection of CSS (left: 4, top: 8, translateZ: -40) with perspective 900 at origin (196, 247.8).
 private const val HEADING_X = 12.2f
 private const val HEADING_Y = 18.2f
+private const val HEADING_SP = 24f
 private const val PANEL_PAD_TOP = 15f
 private const val PANEL_PAD_X = 16f
 private const val PANEL_NEAR_PAD_START = 40f
@@ -135,7 +136,7 @@ fun HomeBToday(
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
+            fontSize = (HEADING_SP * metrics.scale).sp,
             letterSpacing = (-0.04).em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
