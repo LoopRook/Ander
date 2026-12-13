@@ -53,7 +53,7 @@ internal val Episode.hasShow: Boolean
     get() = !showId.isNullOrBlank()
 
 /** The phone's own answer: unfinished episodes in play order, the saved list, and the shows it follows. */
-class PodcastFacts(
+data class PodcastFacts(
     val unfinished: List<Episode>,
     val saved: List<Episode>,
     val shows: List<PodcastItem>,

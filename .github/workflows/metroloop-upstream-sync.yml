@@ -1,4 +1,4 @@
-name: MetroLoop upstream sync
+name: Ander upstream sync
 
 # MetroLoop: merge Metrolist main every week and run the fork gate on the result.
 # A clean merge that passes the gate opens a PR to main. A conflict, or a gate
@@ -118,7 +118,7 @@ jobs:
         shell: bash
         run: android --sdk="$ANDROID_HOME" --no-metrics sdk install platform-tools < <(yes)
 
-      - name: Run the MetroLoop gate
+      - name: Run the Ander gate
         id: gate
         if: steps.merge.outputs.status == 'merged'
         shell: bash
@@ -185,7 +185,7 @@ jobs:
             echo "Repair steps: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/metroloop/hooks.md"
           } > "$body"
           gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "MetroLoop upstream sync conflict ($(date -u +%Y-%m-%d))" \
+            --title "Ander upstream sync conflict ($(date -u +%Y-%m-%d))" \
             --body-file "$body"
 
       - name: Report a failed gate
@@ -214,5 +214,5 @@ jobs:
             echo "Repair steps: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/metroloop/hooks.md"
           } > "$body"
           gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "MetroLoop upstream sync gate failed ($(date -u +%Y-%m-%d))" \
+            --title "Ander upstream sync gate failed ($(date -u +%Y-%m-%d))" \
             --body-file "$body"

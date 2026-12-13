@@ -137,12 +137,14 @@ private fun resolveStyleA(input: HomeLookInput): HomeLook {
     val isDark = ink.luminance() > background.luminance()
     // A bright cover would swallow white text; the pictures show the tint darkened until it does not.
     val darkenedTop = darkenUntilReadable(input.cover ?: TintDarkA, InkALight, TEXT_CONTRAST)
+    // T70 (owner, 2026-12-12, on trial): Dark takes a hint of the cover at the top. Set COVER_SHARE_TOP_A_DARK to 0 to
+    // remove it, or read it from a setting to make it an option.
     val backgroundTop =
         when (theme) {
             HomeThemeChoice.LIGHT -> input.cover?.let { mixSrgb(it, TintLightA, COVER_SHARE_TOP_A) } ?: TintLightA
             HomeThemeChoice.FROM_COVER -> darkenedTop
             HomeThemeChoice.CUSTOM -> background
-            else -> TintDarkA
+            else -> darkTopA(input.cover)
         }
     val accent =
         when (theme) {
@@ -323,6 +325,17 @@ fun pageIconsAreDark(
 }
 
 private const val COVER_SHARE_TOP_A = 0.40f
+
+/** Style A's Dark top: the fixed grey with [COVER_SHARE_TOP_A_DARK] of the cover mixed in, darkened if white text needs it. */
+internal fun darkTopA(cover: Color?): Color =
+    if (cover == null || COVER_SHARE_TOP_A_DARK <= 0f) {
+        TintDarkA
+    } else {
+        darkenUntilReadable(mixSrgb(cover, TintDarkA, COVER_SHARE_TOP_A_DARK), InkALight, TEXT_CONTRAST)
+    }
+
+/** How much of the cover style A's Dark theme shows at the top (round 18, option 1). 0 turns it off. */
+internal const val COVER_SHARE_TOP_A_DARK = 0.15f
 private const val COVER_WALL_B = 0.62f
 private const val COVER_WALL_HI_B = 0.70f
 private const val COVER_FLOOR_B = 0.34f

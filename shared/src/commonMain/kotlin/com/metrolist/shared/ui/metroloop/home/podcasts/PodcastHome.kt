@@ -2,6 +2,7 @@
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T56: fetching the podcast side's facts and new episodes, saving the first-seen store, and publishing the state the
  * page draws. The rules themselves are in PodcastPicks.kt; this file only feeds them and never logs a title.
+ * T67: local progress, saved episodes and shows are watched in the background and republished after a short settle.
  */
 
 package com.metrolist.shared.ui.metroloop.home.podcasts
@@ -11,17 +12,28 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -43,16 +55,17 @@ private const val SHOWS_PER_CHECK = 25
 /** A failed show, or an empty page, is asked again after half an hour, not on every refresh. */
 private const val RETRY_MS = 30L * 60_000L
 
-/** The Podcasts page's own cool-off key; no show id can collide with it. */
-private const val SUGGESTIONS_KEY = "FEmusic_non_music_audio"
+/** Progress, saved episodes and shows change in bursts; publish once after they settle. */
+private const val LIVE_DEBOUNCE_MS = 1_000L
 
 class PodcastHome(
     private val source: PodcastHomeSource,
     private val clock: Clock,
     private val zone: () -> TimeZone,
-    @Suppress("UNUSED_PARAMETER") scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val settings: Settings = Settings.shared,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val observeDispatcher: CoroutineDispatcher = dispatcher,
 ) {
     private val _state = MutableStateFlow(PodcastHomeState())
     val state: StateFlow<PodcastHomeState> = _state.asStateFlow()
@@ -65,6 +78,12 @@ class PodcastHome(
     private val failedAt = HashMap<String, Long>()
 
     @Volatile
+    private var observation: Job? = null
+
+    @Volatile
+    private var closed = false
+
+    @Volatile
     private var facts: PodcastFacts = PodcastFacts(emptyList(), emptyList(), emptyList())
 
     @Volatile
@@ -73,12 +92,15 @@ class PodcastHome(
     @Volatile
     private var suggested: PodcastSuggestions = PodcastSuggestions()
 
-    /** Saved data shows at once, then each saved show's first page is checked once a day. */
+    /** Saved data shows at once, then each saved show's first page is checked once a day. Local changes stay live. */
     suspend fun refresh() {
+        if (closed) return
         if (paused()) {
+            stopObservation()
             clear()
             return
         }
+        startObservation()
         withContext(dispatcher) {
             refreshLock.withLock { doRefresh() }
         }
@@ -87,65 +109,154 @@ class PodcastHome(
     /** The episode a time panel would offer, or null when nothing fits. */
     fun fits(choice: TimeChoice): Episode? = fitsIn(choice, facts, newest, suggested.episodes)
 
-    private suspend fun doRefresh() {
-        val now = clock.now().toEpochMilliseconds()
-        val local = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone())
-        val today = local.date
-        _state.value = _state.value.copy(loading = true)
-        val loaded =
-            answering { source.facts(now) }.getOrElse {
-                _state.value = _state.value.copy(loading = false)
-                return
+    /**
+     * The page tells the service whether its side is on screen. Observation stops when it is not (another tab, the app
+     * in the background) and starts again on return; the last state stays for the trip back.
+     */
+    fun setVisible(visible: Boolean) {
+        if (visible && !paused()) startObservation() else stopObservation()
+    }
+
+    /** The holder is replacing this instance: stop its watcher so it cannot outlive the service. */
+    fun close() {
+        closed = true
+        stopObservation()
+    }
+
+    private fun startObservation() {
+        if (closed || observation?.isActive == true) return
+        observation = scope.launch(observeDispatcher) { observeLocal() }
+    }
+
+    private fun stopObservation() {
+        observation?.cancel()
+        observation = null
+    }
+
+    /** A change marker is settled first, then the phone is read once. A bad read keeps the last state. */
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    private suspend fun observeLocal() {
+        source
+            .localChanges()
+            .debounce(LIVE_DEBOUNCE_MS)
+            .takeWhile { !paused() }
+            .mapLatest { readLocalFacts() }
+            .filterNotNull()
+            .catch { error -> logLiveFailure(error) }
+            .onCompletion { if (paused()) clear() }
+            .collect { loaded ->
+                answering { publishLocal(loaded) }
+                    .onFailure { error -> logLiveFailure(error) }
             }
-        val account = source.account()
-        var store = storeLock.withLock { storeFor(account) }
-        if (source.online()) {
-            val pages = fetchPages(showsToCheck(loaded, store, today, now))
-            for ((showId, answer) in pages) {
-                answer.fold(
-                    onSuccess = { episodes ->
-                        clearFailure(showId)
-                        store = store.withShowPage(showId, episodes, today, local)
-                    },
-                    onFailure = { recordFailure(showId, now) },
-                )
-            }
-            if (loaded.shows.size < SUGGESTED_BELOW_SHOWS && store.suggestionsDay != today && !cooling(SUGGESTIONS_KEY, now)) {
-                answering { source.podcastsPage() }.fold(
-                    onSuccess = { page ->
-                        clearFailure(SUGGESTIONS_KEY)
-                        store = store.withSuggestions(page, today)
-                    },
-                    onFailure = { recordFailure(SUGGESTIONS_KEY, now) },
-                )
-            }
-        }
-        // A failed or empty page is not marked checked, so the next day's check still sees a first check.
-        val settled = store
-        storeLock.withLock { writeStore(settled) }
-        // The owner may have hidden podcasts while the pages were in the air: nothing of this refresh may show.
+    }
+
+    private suspend fun readLocalFacts(): PodcastFacts? =
+        answering { source.facts(clock.now().toEpochMilliseconds()) }
+            .onFailure { error -> logLiveFailure(error) }
+            .getOrNull()
+
+    private fun logLiveFailure(error: Throwable) {
+        YtLogger.w("MetroLoopPodcasts", "live update failed: " + error::class.simpleName)
+    }
+
+    private suspend fun publishLocal(loaded: PodcastFacts) {
         if (paused()) {
             clear()
             return
         }
+        // A refresh that was already in flight publishes first; this newer read then wins, never the other way round.
+        refreshLock.withLock {
+            if (paused()) {
+                clear()
+                return
+            }
+            val now = clock.now().toEpochMilliseconds()
+            val today = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone()).date
+            val store = storeLock.withLock { storeFor(source.account()) }
+            // Rebuild from the store so an unsaved-then-saved show and a midnight roll get their news back.
+            val groups = newEpisodes(store, today).forShows(loaded.shows)
+            publishState(loaded, store, groups, loading = _state.value.loading)
+        }
+    }
 
+    private suspend fun doRefresh() {
+        try {
+            val now = clock.now().toEpochMilliseconds()
+            val local = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone())
+            val today = local.date
+            _state.value = _state.value.copy(loading = true)
+            val loaded = answering { source.facts(now) }.getOrElse { return }
+            val account = source.account()
+            var store = storeLock.withLock { storeFor(account) }
+            var published = loaded
+            if (source.online()) {
+                val pages = fetchPages(showsToCheck(loaded, store, today, now))
+                for ((showId, answer) in pages) {
+                    answer.fold(
+                        onSuccess = { episodes ->
+                            clearFailure(showId)
+                            store = store.withShowPage(showId, episodes, today, local)
+                        },
+                        onFailure = { recordFailure(showId, now) },
+                    )
+                }
+                if (published.shows.size < SUGGESTED_BELOW_SHOWS && store.suggestionsTried != today) {
+                    // The day is recorded before the request, so an empty answer or a failure still counts as the one.
+                    store = store.markSuggestionsTried(today)
+                    answering { source.podcastsPage() }.onSuccess { page -> store = store.withSuggestions(page, today) }
+                }
+                // The pages took time; a play that landed meanwhile must not be replaced by the older first read.
+                if (pages.isNotEmpty()) {
+                    published = answering { source.facts(now) }.getOrDefault(loaded)
+                }
+            }
+            // A failed or empty page is not marked checked, so the next day's check still sees a first check.
+            val settled = store
+            storeLock.withLock { writeStore(settled) }
+            // The owner may have hidden podcasts while the pages were in the air: nothing of this refresh may show.
+            if (paused()) {
+                clear()
+                return
+            }
+
+            val groups = newEpisodes(store, today).forShows(published.shows)
+            publishState(published, store, groups, loading = false)
+        } finally {
+            // A refresh cancelled by leaving the side must not leave the page permanently loading.
+            if (_state.value.loading) _state.value = _state.value.copy(loading = false)
+        }
+    }
+
+    /**
+     * The state both a refresh and a live update publish. The suggestions rule is applied here once, so a live update
+     * keeps the Podcasts page and drops it at the third saved show exactly as a refresh does.
+     */
+    private fun publishState(
+        loaded: PodcastFacts,
+        store: EpisodeStore,
+        groups: List<DayGroup>,
+        loading: Boolean,
+    ) {
         val blocked = BlockedContent.snapshot()
-        val suggestion = suggestions(loaded, store)
-        val suggestedShows = suggestion.shows.filterNot { blocked.isShowBlocked(it) }
-        val suggestedEpisodes = suggestion.episodes.filterNot { blocked.isEpisodeBlocked(it) }
-        val groups = newEpisodes(store, today).forShows(loaded.shows)
+        val suggestion =
+            podcastSuggestions(
+                loaded,
+                store,
+                isShowBlocked = { blocked.isShowBlocked(it) },
+                isEpisodeBlocked = { blocked.isEpisodeBlocked(it) },
+            )
         facts = loaded
         newest = groups.flatMap { it.episodes }
-        suggested = PodcastSuggestions(suggestedShows, suggestedEpisodes)
+        suggested = suggestion
         _state.value =
             PodcastHomeState(
                 carryOn = carryOn(loaded),
                 newEpisodes = groups,
                 shows = yourShows(loaded, store),
                 saved = loaded.saved,
-                loading = false,
-                suggested = suggestedShows,
-                suggestedEpisodes = suggestedEpisodes,
+                loading = loading,
+                suggested = suggestion.shows,
+                suggestedEpisodes = suggestion.episodes,
             )
     }
 

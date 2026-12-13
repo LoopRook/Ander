@@ -14,6 +14,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeAPodcasts
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
+import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
 import com.metrolist.shared.ui.metroloop.home.picks.NewRelease
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.PickReason
@@ -28,6 +29,7 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeAMetricsTest {
@@ -40,6 +42,7 @@ class HomeAMetricsTest {
     private fun full(used: Int = 3) =
         HomePicksState(
             mix = YourMix(leaderId = "a", songs = listOf(song("m")), newIds = emptySet()),
+            mixSettled = true,
             today = listOf(TodayPick(PickKind.GO_DEEPER, album, PickReason.LikedNotRecent)),
             releases = listOf(NewRelease(album, ReleaseReason.ON_YOUTUBE_MUSIC, artistId = null, artist = null)),
             web = WebStop(centre = artist, around = listOf(otherArtist)),
@@ -64,18 +67,18 @@ class HomeAMetricsTest {
         assertEquals(512.8f, s[1].height, 0.01f)
         assertEquals(1236.8f, s[2].top, 0.01f)
         assertEquals(500f, s[2].height)
-        // The web overlaps the end of New this week by 34.
+        // The web overlaps the end of New this week by 34. Until part 6 it ends where its covers and names do.
         assertEquals(1702.8f, s[3].top, 0.01f)
-        assertEquals(756f, s[3].height)
-        assertEquals(2492.8f, s[4].top, 0.01f)
-        // Heading 30.8, 12 gap, three rows of 66: ends at 2733.6.
-        assertEquals(2733.6f, s[4].top + s[4].height, 0.01f)
+        assertEquals(546f, s[3].height)
+        assertEquals(2282.8f, s[4].top, 0.01f)
+        // Heading 30.8, 12 gap, three rows of 66: ends at 2523.6.
+        assertEquals(2523.6f, s[4].top + s[4].height, 0.01f)
     }
 
     @Test
     fun usedRowsGrowUpToFourAndNoneHidesThePart() {
         val four = homeASections(full(used = 4)).last()
-        assertEquals(2492.8f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
+        assertEquals(2282.8f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
         val one = homeASections(full(used = 1)).last()
         assertEquals(30.8f + 12f + 66f, one.height, 0.01f)
         assertTrue(homeASections(full(used = 0)).none { it.part == HomeAPart.USED })
@@ -99,6 +102,15 @@ class HomeAMetricsTest {
     fun aWebWithNobodyAroundIsLeftOut() {
         val alone = full().copy(web = WebStop(centre = artist, around = emptyList()))
         assertTrue(homeASections(alone).none { it.part == HomeAPart.WEB })
+    }
+
+    @Test
+    fun anUnsettledMixShowsAsGettingReady() {
+        val leader = KnownArtist("a", "Artist", null, 5, 5, 1)
+        val unsettled = full().copy(leaders = listOf(leader), mixSettled = false)
+        assertTrue(homeAPartHasData(HomeAPart.MIX, unsettled), "the leader's panel stays while the radio answer is missing")
+        assertNull(mixANumbers(leader.id, listOf(leader.id), "a", songs = 1, newToYou = 0, settled = false))
+        assertEquals(1 to 0, mixANumbers(leader.id, listOf(leader.id), "a", songs = 1, newToYou = 0, settled = true))
     }
 
     @Test

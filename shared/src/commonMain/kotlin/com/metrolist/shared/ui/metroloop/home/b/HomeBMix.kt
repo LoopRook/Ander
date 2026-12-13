@@ -73,7 +73,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_getting_ready
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_lead_this
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_led_by
-import com.metrolist.shared.generated.resources.metroloop_homeb_mix_new_to_you
+import com.metrolist.shared.generated.resources.metroloop_homeb_mix_new_to_you_count
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_play
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_see_songs
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
@@ -88,6 +88,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -134,7 +135,7 @@ fun HomeBMix(
     val leaderIndex = if (mixLook == HomeMixLook.NAMES) selected else order.firstOrNull() ?: 0
     val leader = leaders.getOrNull(leaderIndex)
     val slots = remember(mixLook, count, leaderIndex, order) { mixSlots(mixLook, count, leaderIndex, order) }
-    val counts = mixCounts(leader?.id ?: mix?.leaderId.orEmpty(), mix)
+    val counts = mixCounts(leader?.id ?: mix?.leaderId.orEmpty(), mix, state.mixSettled)
 
     fun lead(index: Int) {
         val id = leaders[index].id
@@ -312,7 +313,7 @@ private fun MixInfoPanel(
             maxLines = 1,
         )
         Text(
-            stringResource(Res.string.metroloop_homeb_mix_new_to_you, counts.second),
+            pluralStringResource(Res.plurals.metroloop_homeb_mix_new_to_you_count, counts.second, counts.second),
             modifier = Modifier.offset(metrics.dp(56f), metrics.dp(3f)),
             color = PanelInk,
             fontFamily = font,

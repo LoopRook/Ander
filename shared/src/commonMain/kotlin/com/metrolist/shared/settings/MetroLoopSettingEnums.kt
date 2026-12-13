@@ -29,7 +29,7 @@ enum class MetroLoopLyricsStyle { METROLIST, FLUID, TIMELINE, KINETIC }
 enum class TimelineColorSource { ALBUM_ART, APP_THEME, BRIGHT, ONE_COLOR }
 
 // The home styles (T39): the two hidden looks, or Metrolist's own. Stored as the ordinal under metroloop_home_style:
-// append only, never reorder. The visible names "Bold" and "Depth" are placeholders for HOME_A and HOME_B.
+// append only, never reorder. The visible names "Mural" and "Slate" are placeholders for HOME_A and HOME_B.
 enum class HomeStyle { METROLIST, HOME_A, HOME_B }
 
 // Where a home style takes its page colours from, stored under metroloop_home_theme_a and metroloop_home_theme_b:
