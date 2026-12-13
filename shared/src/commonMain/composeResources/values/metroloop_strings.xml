@@ -251,6 +251,11 @@
     <string name="metroloop_homeb_web_heading">Go somewhere new</string>
     <string name="metroloop_homeb_web_help">Tap an artist to go there.</string>
     <string name="metroloop_homeb_web_open_artist">Open %1$s</string>
+    <string name="metroloop_homeb_web_play_most">You play them most</string>
+    <string name="metroloop_homeb_web_similar">Similar to %1$s</string>
+    <string name="metroloop_homeb_web_like">Like %1$s</string>
+    <string name="metroloop_homeb_web_open_fact">Open %1$s. %2$s.</string>
+    <string name="metroloop_homeb_web_go_similar">Go to %1$s. Similar to %2$s.</string>
     <string name="metroloop_homeb_mix_led_by">Led by %1$s</string>
     <string name="metroloop_homeb_mix_new_to_you">%1$d new\nto you</string>
     <string name="metroloop_homeb_mix_see_songs">See songs</string>

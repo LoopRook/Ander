@@ -1,9 +1,13 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T52: the web, "Go somewhere new". One artist in the middle, up to five around it, a line from the middle to each, and
- * each artist's name under its cover. There is no sound yet: tapping an outer cover makes it the middle and opens that
- * artist, and tapping the middle opens the artist page. Every artist is one moving object, keyed by its id, so a tap
- * moves the cover rather than replacing it.
+ * T52: the web, "Go somewhere new". One artist in the middle, up to five around it, and each artist's name under its
+ * cover. T72: drawn as round 17's "Floating panels" (research/ui-mockups/round17-web, Slate option 1). Where the owner is
+ * is one big panel; the five next stops float around it at different depths and tilt with the scroll. Each panel is one
+ * button that reads its name and fact.
+ *
+ * The function is still T52's: the data, the move, the optimistic middle and opening an artist. Samples, the sound
+ * button, the trail, Like and Full song are not built (they belong to the web's sound part), so the red sample line is
+ * not drawn either and no sound button is shown.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -14,7 +18,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,22 +35,24 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -55,9 +60,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_go_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_help
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_like
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_fact
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_play_most
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_similar
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -68,53 +78,85 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-// Design units, from measurements section 7.
+// Design units, from the round 17 mockup: heading, help and the scene.
 private const val SIDE = 24f
 private const val HEADING_TOP = 54f
 private const val HELP_TOP = 92f
-private const val WEB_TOP = 142f
+private const val HEADING_SP = 24f
+private const val HELP_SP = 15f
 
-/**
- * The name under a cover is [WEB_LABEL_WIDTH] design units wide and about 14 sp on screen (measurements section 7). It is
- * drawn in its own layer above all covers, placed from [webLabelRect], not inside the cover's 0.6 scale.
- */
-private const val LABEL_SP = 13.8f
+/** Text on the panels: the mockup's fixed panel ink, because style B's panels are light in every theme. */
+private val PanelInk = Color(0xFF141517)
+private val PanelInkSoft = Color(0xA3141517)
+private val PanelDarkInk = Color(0xFFF1F1EF)
+private val PanelDarkInkSoft = Color(0xB0F1F1EF)
 
-private const val LINE_ALPHA = 0.26f
-private const val LINE_WIDTH = 1.5f
-
-/** A cover that is new to the web grows from the middle at this size. */
+/** A panel that is new to the web grows from the big panel's middle at this size. */
 private const val ENTER_SCALE = 0.2f
 private const val MOVE_MS = 500
 private const val FADE_MS = 300
 private const val PRESS_MS = 120
-private const val PRESS_SCALE = 0.95f
+private const val PRESS_SCALE = 0.98f
+
+/** A panel narrower than this shows the short fact, as the mockup does below 130. */
+private const val SHORT_FACT_WIDTH = 130f
+
+/** Compose's camera distance unit, as style B's other scenes use it. */
+private const val FLOATING_CAMERA_UNIT = 72f
 
 private val MoveEasing = CubicBezierEasing(0.2f, 1f, 0.3f, 1f)
 private val FadeEasing = LinearEasing
-private val NodeShape = RoundedCornerShape(4.dp)
-private val NodeShadow = 14.dp
+private val PanelShape = RoundedCornerShape(2.dp)
 
-/** The covers that are drawn now, including ones that are fading out. */
-private class WebNodeMotion(
+/** One panel that should be drawn, before any motion. */
+private data class FloatingTarget(
     val artistId: String,
-    /** Kept here, not looked up in the newest stop, so a cover that is leaving still draws while it fades. */
-    val artist: ArtistItem?,
-    x: Float,
-    y: Float,
-    scale: Float,
-    alpha: Float,
-) {
-    val x = Animatable(x)
-    val y = Animatable(y)
-    val scale = Animatable(scale)
-    val alpha = Animatable(alpha)
+    val centre: Boolean,
+    val place: FloatingPlace,
+    val dark: Boolean,
+)
 
-    /** Whether this cover is drawn with a name under it; false for the middle and for a middle that is fading out. */
-    var around by mutableStateOf(false)
+/** The targets of [panels], in reading order. */
+private fun floatingTargets(panels: List<FloatingPanel>): List<FloatingTarget> =
+    panels.map { FloatingTarget(it.artistId, it.centre, it.place, it.dark) }
+
+/** What to draw the moment [tappedId] is tapped: only that panel, as the big one. The rest fade. */
+private fun optimisticFloatingTargets(
+    targets: List<FloatingTarget>,
+    tappedId: String,
+): List<FloatingTarget> {
+    val tapped = targets.firstOrNull { it.artistId == tappedId } ?: return targets
+    return listOf(tapped.copy(centre = true, place = FLOATING_HERO, dark = false))
 }
 
-@Suppress("UNUSED_PARAMETER")
+/** The panels that are drawn now, including ones that are fading out. */
+private class FloatingMotion(
+    val artistId: String,
+    /** Kept here, not looked up in the newest stop, so a panel that is leaving still draws while it fades. */
+    val artist: ArtistItem?,
+    place: FloatingPlace,
+    alpha: Float,
+    dark: Boolean,
+) {
+    val left = Animatable(place.left)
+    val top = Animatable(place.top)
+    val width = Animatable(place.width)
+    val height = Animatable(place.height)
+    val depth = Animatable(place.depth)
+    val alpha = Animatable(alpha)
+
+    /** The depth this panel is heading for; it sets the draw order, so the front panel is drawn last. */
+    var targetDepth by mutableFloatStateOf(place.depth)
+
+    /** Whether this panel is drawn dark; it follows the place the panel is heading for. */
+    var dark by mutableStateOf(dark)
+
+    /** True while the panel is leaving: it is drawn below the others and takes no taps. */
+    var fading by mutableStateOf(false)
+
+    fun currentPlace(): FloatingPlace = FloatingPlace(left.value, top.value, width.value, height.value, depth.value)
+}
+
 @Composable
 fun HomeBWeb(
     state: HomePicksState,
@@ -126,20 +168,40 @@ fun HomeBWeb(
 ) {
     // A held slot may have no web (or no artists around the middle) to draw. Guard before any composable state.
     val stop = state.web?.takeIf { webNodes(it).size > 1 } ?: return
-    val shown = remember(stop) { webNodes(stop) }
     val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
     // The cover just tapped, until the new web arrives (a new stop starts this over) or the move ends without moving.
     var tapped by remember(stop) { mutableStateOf<String?>(null) }
     var active by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { active = false } }
-    val nodes = tapped?.let { optimisticWebNodes(shown, it) } ?: shown
-    val motions = rememberWebMotions(nodes, artists, LocalHomeBAnimations.current)
-    val centreId = nodes.firstOrNull { it.centre }?.artistId
-    val pxPerDesign = LocalDensity.current.density * metrics.scale
-    val nodeSize = metrics.dp(WEB_NODE_SIZE)
+    val density = LocalDensity.current
+    val pxPerDesign = density.density * metrics.scale
+    val fontScale = density.fontScale
     val heading = stringResource(Res.string.metroloop_homeb_web_heading)
     val help = stringResource(Res.string.metroloop_homeb_web_help)
+    val playMost = stringResource(Res.string.metroloop_homeb_web_play_most)
+    val similar = stringResource(Res.string.metroloop_homeb_web_similar, stop.centre.title)
+    val like = stringResource(Res.string.metroloop_homeb_web_like, stop.centre.title)
     val side = metrics.dp(SIDE)
+
+    // The panels and their facts are one pure layout, the same one the tests check. The big panel says the mockup's
+    // "You play them most" only when the picks say it is true; the five around it say what they are.
+    val panels =
+        floatingPanels(stop) { place, centre, _ ->
+            when {
+                centre -> if (stop.mostPlayed) playMost else null
+                place.width < SHORT_FACT_WIDTH -> like
+                else -> similar
+            }
+        }
+    val shown = floatingTargets(panels)
+    val targets = tapped?.let { optimisticFloatingTargets(shown, it) } ?: shown
+    val animationsOn = LocalHomeBAnimations.current
+    val motions = rememberFloatingMotions(targets, artists, animationsOn)
+    val centreId = targets.firstOrNull { it.centre }?.artistId
+    val centreName = centreId?.let { artists[it]?.title } ?: stop.centre.title
+    // The fact of the tapped panel belongs to the old web while it moves to the middle, so it is left out.
+    val facts = panels.associate { it.artistId to it.factText }
+    val shownFacts = tapped?.let { facts - it } ?: facts
 
     Box(Modifier.fillMaxSize()) {
         Text(
@@ -147,11 +209,11 @@ fun HomeBWeb(
             modifier =
                 Modifier
                     .offset(x = side, y = metrics.dp(HEADING_TOP))
-                    .width(metrics.dp(WEB_AREA_WIDTH - SIDE * 2f)),
+                    .width(metrics.dp(FLOATING_ORIGIN_X * 2f - SIDE * 2f)),
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
+            fontSize = (HEADING_SP * metrics.scale).sp,
             letterSpacing = (-0.04).em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -161,199 +223,255 @@ fun HomeBWeb(
             modifier =
                 Modifier
                     .offset(x = side, y = metrics.dp(HELP_TOP))
-                    .width(metrics.dp(WEB_AREA_WIDTH - SIDE * 2f)),
+                    .width(metrics.dp(FLOATING_ORIGIN_X * 2f - SIDE * 2f)),
             color = look.inkSoft,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Normal,
-            fontSize = 15.sp,
+            fontSize = (HELP_SP * metrics.scale).sp,
             lineHeight = 1.3.em,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Box(
             Modifier
-                .offset(y = metrics.dp(WEB_TOP))
+                .offset(y = metrics.dp(FLOATING_SCENE_TOP))
                 .fillMaxWidth()
-                .height(metrics.dp(WEB_AREA_HEIGHT)),
+                .height(metrics.dp(FLOATING_DRAW_HEIGHT))
+                .floatingSceneTilt(sceneTop, scroll, animationsOn, metrics),
         ) {
-            WebLines(motions, centreId, look, pxPerDesign)
-            // The middle cover is drawn last, over the others.
-            motions.sortedBy { if (it.artistId == centreId) 1 else 0 }.forEach { motion ->
-                key(motion.artistId) {
-                    WebCover(motion, look, nodeSize, pxPerDesign) { artist ->
-                        if (motion.artistId == centreId) {
-                            actions.openArtist(artist.id)
-                        } else if (tapped == null) {
-                            tapped = artist.id
-                            // If the web has not moved when this ends, the covers go back; if the artist has no similar
-                            // artists, open that artist's page instead of leaving a dead-end web.
-                            actions.goTo(artist) { result ->
-                                tapped = null
-                                if (active && result == WebMoveResult.NO_SIMILAR) {
-                                    actions.openArtist(artist.id)
+            // Fading panels go under everything; the rest are back to front, so the front panel is drawn last.
+            motions
+                .sortedWith(compareBy<FloatingMotion> { if (it.fading) 0 else 1 }.thenBy { it.targetDepth })
+                .forEach { motion ->
+                    key(motion.artistId) {
+                        FloatingPanelView(
+                            motion = motion,
+                            centre = motion.artistId == centreId,
+                            fact = shownFacts[motion.artistId],
+                            centreName = centreName,
+                            look = look,
+                            metrics = metrics,
+                            pxPerDesign = pxPerDesign,
+                            fontScale = fontScale,
+                            animationsOn = animationsOn,
+                        ) { artist ->
+                            if (motion.artistId == centreId) {
+                                actions.openArtist(artist.id)
+                            } else if (tapped == null) {
+                                tapped = artist.id
+                                // If the web has not moved when this ends, the panels go back; if the artist has no
+                                // similar artists, open that artist's page instead of leaving a dead-end web.
+                                actions.goTo(artist) { result ->
+                                    tapped = null
+                                    if (active && result == WebMoveResult.NO_SIMILAR) {
+                                        actions.openArtist(artist.id)
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            // The names are above every cover, so the big middle cover never hides one.
-            motions.forEach { motion -> key(motion.artistId) { WebName(motion, look, pxPerDesign) } }
         }
     }
 }
 
-/** The lines from the middle to each cover around it, following the covers while they move. */
+/** One panel: its background, cover, name and fact, one button, moved and scaled by its depth. */
 @Composable
-private fun WebLines(
-    motions: List<WebNodeMotion>,
-    centreId: String?,
+private fun FloatingPanelView(
+    motion: FloatingMotion,
+    centre: Boolean,
+    fact: String?,
+    centreName: String,
     look: HomeLook,
+    metrics: HomeBMetrics,
     pxPerDesign: Float,
-) {
-    val centre = motions.firstOrNull { it.artistId == centreId } ?: return
-    val ink = look.ink
-    Canvas(Modifier.fillMaxSize()) {
-        val stroke = LINE_WIDTH * pxPerDesign
-        for (motion in motions) {
-            if (!motion.around) continue
-            val alpha = LINE_ALPHA * minOf(motion.alpha.value, centre.alpha.value)
-            if (alpha <= 0f) continue
-            drawLine(
-                color = ink.copy(alpha = alpha),
-                start = Offset(centre.x.value * pxPerDesign, centre.y.value * pxPerDesign),
-                end = Offset(motion.x.value * pxPerDesign, motion.y.value * pxPerDesign),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-    }
-}
-
-/** One cover and its 0.95 press. */
-@Composable
-private fun WebCover(
-    motion: WebNodeMotion,
-    look: HomeLook,
-    nodeSize: Dp,
-    pxPerDesign: Float,
+    fontScale: Float,
+    animationsOn: Boolean,
     onTap: (ArtistItem) -> Unit,
 ) {
     val artist = motion.artist ?: return
-    val openLabel = stringResource(Res.string.metroloop_homeb_web_open_artist, artist.title)
+    val place = motion.currentPlace()
+    val content = floatingContent(place, artist.title, fact, fontScale, centre)
+    val text = floatingScreenText(content.nameSp, centre, metrics.scale)
+    val dark = !centre && motion.dark
+    val label =
+        if (centre) {
+            if (fact == null) {
+                stringResource(Res.string.metroloop_homeb_web_open_artist, artist.title)
+            } else {
+                stringResource(Res.string.metroloop_homeb_web_open_fact, artist.title, fact)
+            }
+        } else {
+            stringResource(Res.string.metroloop_homeb_web_go_similar, artist.title, centreName)
+        }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val press by animateFloatAsState(
         targetValue = if (pressed) PRESS_SCALE else 1f,
-        animationSpec = if (LocalHomeBAnimations.current) tween(PRESS_MS) else snap(),
-        label = "webNodePress",
+        animationSpec = if (animationsOn) tween(PRESS_MS) else snap(),
+        label = "webPanelPress",
     )
-    val shadow = homeBShadow(look)
     var loadFailed by remember(artist.thumbnail) { mutableStateOf(false) }
     val noPicture = artist.thumbnail.isNullOrBlank() || loadFailed
-    Box(
+    val coverSize = metrics.dp(content.cover.width)
+    val base =
         Modifier
             .offset {
                 IntOffset(
-                    ((motion.x.value - WEB_NODE_SIZE / 2f) * pxPerDesign).roundToInt(),
-                    ((motion.y.value - WEB_NODE_SIZE / 2f) * pxPerDesign).roundToInt(),
+                    (place.left * pxPerDesign).roundToInt(),
+                    (place.top * pxPerDesign).roundToInt(),
                 )
-            }.size(nodeSize)
+            }.size(metrics.dp(place.width), metrics.dp(place.height))
             .graphicsLayer {
-                scaleX = motion.scale.value
-                scaleY = motion.scale.value
+                val scale = floatingDepthScale(place.depth)
+                scaleX = scale
+                scaleY = scale
+                transformOrigin =
+                    TransformOrigin(
+                        (FLOATING_ORIGIN_X - place.left) / place.width.coerceAtLeast(1f),
+                        (FLOATING_ORIGIN_Y - place.top) / place.height.coerceAtLeast(1f),
+                    )
                 alpha = motion.alpha.value
-            }.clickable(
-                interactionSource = source,
-                indication = null,
-                role = Role.Button,
-                onClick = { onTap(artist) },
-            ),
-    ) {
+            }
+    // A fading panel is only a picture on its way out: it takes no taps and is not read by TalkBack.
+    val modifier =
+        if (motion.fading) {
+            base
+        } else {
+            base
+                .clickable(
+                    interactionSource = source,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = { onTap(artist) },
+                ).semantics(mergeDescendants = true) {
+                    contentDescription = label
+                    role = Role.Button
+                }
+        }
+
+    Box(modifier) {
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     scaleX = press
                     scaleY = press
-                },
+                }.homeBPanel(look, dark = dark)
+                .clip(PanelShape),
         ) {
-            if (noPicture) {
-                HomeBMissingCover(
-                    name = artist.title,
-                    look = look,
-                    shape = NodeShape,
-                    boxSize = nodeSize,
-                    modifier = Modifier.size(nodeSize).semantics { contentDescription = openLabel },
-                )
-            } else {
-                Box(
+            PanelCover(
+                artist = artist,
+                look = look,
+                missing = noPicture,
+                size = coverSize,
+                top = metrics.dp(content.cover.top),
+                left = metrics.dp(content.cover.left),
+                onError = { loadFailed = true },
+            )
+            Text(
+                text = artist.title,
+                modifier =
                     Modifier
-                        .fillMaxSize()
-                        .shadow(NodeShadow, NodeShape, clip = false, ambientColor = shadow, spotColor = shadow),
-                ) {
-                    HomeBCoverImage(
-                        url = artist.thumbnail.orEmpty(),
-                        modifier = Modifier.size(nodeSize),
-                        contentDescription = openLabel,
-                        shape = NodeShape,
-                        onError = { loadFailed = true },
-                    )
-                }
+                        .offset(x = metrics.dp(content.name.left), y = metrics.dp(content.name.top))
+                        .width(metrics.dp(content.name.width))
+                        .clearAndSetSemantics { },
+                color = if (dark) PanelDarkInk else PanelInk,
+                fontFamily = homeFontFamily(),
+                fontWeight = FontWeight.Bold,
+                fontSize = text.nameSp.sp,
+                lineHeight = text.nameLineSp.sp,
+                letterSpacing = (-0.05).em,
+                maxLines = content.nameLines.coerceAtLeast(1),
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (fact != null && content.fact != null) {
+                Text(
+                    text = fact,
+                    modifier =
+                        Modifier
+                            .offset(x = metrics.dp(content.fact.left), y = metrics.dp(content.fact.top))
+                            .width(metrics.dp(content.fact.width))
+                            .clearAndSetSemantics { },
+                    color = if (dark) PanelDarkInkSoft else PanelInkSoft,
+                    fontFamily = homeFontFamily(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = text.factSp.sp,
+                    lineHeight = text.factLineSp.sp,
+                    maxLines = content.factLines.coerceAtLeast(1),
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
-/** The name under an outer cover: centred on the cover, [WEB_LABEL_WIDTH] wide, following it while it moves. */
+/** The cover at the panel's bottom right; a picture is loaded at the size it is drawn. */
 @Composable
-private fun WebName(
-    motion: WebNodeMotion,
+private fun PanelCover(
+    artist: ArtistItem,
     look: HomeLook,
-    pxPerDesign: Float,
+    missing: Boolean,
+    size: Dp,
+    top: Dp,
+    left: Dp,
+    onError: () -> Unit,
 ) {
-    val artist = motion.artist ?: return
-    if (!motion.around) return
-    Text(
-        text = artist.title,
-        modifier =
-            Modifier
-                .offset {
-                    val rect = webLabelRect(motion.x.value, motion.y.value, motion.scale.value)
-                    IntOffset((rect.left * pxPerDesign).roundToInt(), (rect.top * pxPerDesign).roundToInt())
-                }.width(with(LocalDensity.current) { (WEB_LABEL_WIDTH * pxPerDesign).toDp() })
-                .graphicsLayer {
-                    // A cover that is still growing in shows its name only as it nears its size.
-                    val grown = ((motion.scale.value - ENTER_SCALE) / (WEB_AROUND_SCALE - ENTER_SCALE)).coerceIn(0f, 1f)
-                    alpha = motion.alpha.value * grown
-                }
-                // The cover already says "Open <artist>"; the name under it must not be read twice.
-                .clearAndSetSemantics { },
-        color = look.ink,
-        fontFamily = homeFontFamily(),
-        fontWeight = FontWeight.Medium,
-        fontSize = LABEL_SP.sp,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Box(
+        Modifier
+            .offset(x = left, y = top)
+            .size(size),
+    ) {
+        if (missing) {
+            HomeBMissingCover(
+                name = artist.title,
+                look = look,
+                shape = RectangleShape,
+                boxSize = size,
+                modifier = Modifier.size(size).clearAndSetSemantics { },
+            )
+        } else {
+            HomeBCoverImage(
+                url = artist.thumbnail.orEmpty(),
+                modifier = Modifier.fillMaxSize(),
+                contentDescription = null,
+                shape = null,
+                onError = onError,
+            )
+        }
+    }
 }
 
 /**
- * The covers of the web and what they are doing. The first set is simply there; after that a cover moves to its new
- * place and size, a new one grows from the middle, and one that is gone fades where it is and is then dropped.
+ * The scene tilt of style B, around the mockup's 540 high centre inside the taller drawing area, so the panels below the
+ * old scene still keep the mockup's perspective.
+ */
+private fun Modifier.floatingSceneTilt(
+    sceneTop: Float,
+    scroll: () -> Float,
+    animationsOn: Boolean,
+    metrics: HomeBMetrics,
+): Modifier =
+    graphicsLayer {
+        rotationX = sceneTiltX(sceneTop + FLOATING_SCENE_TOP, FLOATING_SCENE_HEIGHT, scroll(), animationsOn)
+        cameraDistance = (FLOATING_PERSPECTIVE / FLOATING_CAMERA_UNIT) * metrics.scale * density
+        transformOrigin = TransformOrigin(0.5f, (FLOATING_SCENE_HEIGHT / 2f) / FLOATING_DRAW_HEIGHT)
+    }
+
+/**
+ * The panels of the web and what they are doing. The first set is simply there; after that a panel moves to its new
+ * place and depth, a new one grows from the big panel, and one that is gone fades where it is and is then dropped.
  */
 @Composable
-private fun rememberWebMotions(
-    targets: List<WebNode>,
+private fun rememberFloatingMotions(
+    targets: List<FloatingTarget>,
     artists: Map<String, ArtistItem>,
     animationsOn: Boolean,
-): List<WebNodeMotion> {
+): List<FloatingMotion> {
     val motions =
         remember {
-            targets.mapTo(mutableStateListOf()) { node ->
-                WebNodeMotion(node.artistId, artists[node.artistId], node.x, node.y, node.scale, 1f)
-                    .also { it.around = !node.centre }
+            targets.mapTo(mutableStateListOf()) { target ->
+                FloatingMotion(target.artistId, artists[target.artistId], target.place, 1f, target.dark)
             }
         }
     LaunchedEffect(targets, animationsOn) {
@@ -361,38 +479,64 @@ private fun rememberWebMotions(
         for (motion in motions.toList()) {
             if (motion.artistId in wanted) continue
             launch {
+                motion.fading = true
                 if (animationsOn) motion.alpha.animateTo(0f, tween(FADE_MS, easing = FadeEasing)) else motion.alpha.snapTo(0f)
-                motions.remove(motion)
+                // A panel that came back while it faded stays.
+                if (motion.fading) motions.remove(motion)
             }
         }
         for (target in targets) {
             val known = motions.firstOrNull { it.artistId == target.artistId }
             val motion =
-                known ?: WebNodeMotion(target.artistId, artists[target.artistId], WEB_CENTRE_X, WEB_CENTRE_Y, ENTER_SCALE, 0f)
-                    .also { motions += it }
-            motion.around = !target.centre
-            launch { motion.moveTo(target, animationsOn) }
+                known ?: FloatingMotion(
+                    target.artistId,
+                    artists[target.artistId],
+                    enterPlace(target.place),
+                    0f,
+                    target.dark,
+                ).also { motions += it }
+            motion.targetDepth = target.place.depth
+            motion.dark = target.dark
+            motion.fading = false
+            launch { motion.moveTo(target.place, animationsOn) }
         }
     }
     return motions
 }
 
+/** Where a panel that is new to the web starts: small, at the big panel's middle. */
+private fun enterPlace(target: FloatingPlace): FloatingPlace {
+    val width = target.width * ENTER_SCALE
+    val height = target.height * ENTER_SCALE
+    return FloatingPlace(
+        left = FLOATING_HERO.left + (FLOATING_HERO.width - width) / 2f,
+        top = FLOATING_HERO.top + (FLOATING_HERO.height - height) / 2f,
+        width = width,
+        height = height,
+        depth = FLOATING_HERO.depth,
+    )
+}
+
 /** Moves and fades [this] to [target]; with animations off it is simply there. */
-private suspend fun WebNodeMotion.moveTo(
-    target: WebNode,
+private suspend fun FloatingMotion.moveTo(
+    target: FloatingPlace,
     animate: Boolean,
 ) {
     if (!animate) {
-        x.snapTo(target.x)
-        y.snapTo(target.y)
-        scale.snapTo(target.scale)
+        left.snapTo(target.left)
+        top.snapTo(target.top)
+        width.snapTo(target.width)
+        height.snapTo(target.height)
+        depth.snapTo(target.depth)
         alpha.snapTo(1f)
         return
     }
     coroutineScope {
         launch { alpha.animateTo(1f, tween(FADE_MS)) }
-        launch { scale.animateTo(target.scale, tween(MOVE_MS, easing = MoveEasing)) }
-        launch { x.animateTo(target.x, tween(MOVE_MS, easing = MoveEasing)) }
-        launch { y.animateTo(target.y, tween(MOVE_MS, easing = MoveEasing)) }
+        launch { left.animateTo(target.left, tween(MOVE_MS, easing = MoveEasing)) }
+        launch { top.animateTo(target.top, tween(MOVE_MS, easing = MoveEasing)) }
+        launch { width.animateTo(target.width, tween(MOVE_MS, easing = MoveEasing)) }
+        launch { height.animateTo(target.height, tween(MOVE_MS, easing = MoveEasing)) }
+        launch { depth.animateTo(target.depth, tween(MOVE_MS, easing = MoveEasing)) }
     }
 }

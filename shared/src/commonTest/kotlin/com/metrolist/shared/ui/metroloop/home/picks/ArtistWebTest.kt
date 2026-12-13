@@ -10,6 +10,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -121,6 +122,34 @@ class ArtistWebTest {
             offered += stop.around.map { it.id }
         }
         assertEquals(20, offered.size)
+    }
+
+    @Test
+    fun mostPlayedIsOnlyTheArtistTheOwnerReallyPlaysMost() {
+        val facts =
+            ListeningFacts(
+                emptyList(),
+                listOf(
+                    KnownArtist("UCA", "A", null, plays90 = 12, songsPlayed90 = 5, likedSongs = 0),
+                    KnownArtist("UCB", "B", null, plays90 = 4, songsPlayed90 = 2, likedSongs = 0),
+                ),
+                null,
+            )
+        val similar = listOf(artist("UCS1", "Similar"))
+        assertTrue(webStop(artist("UCA", "A"), similar, facts, emptyList()).mostPlayed)
+        assertFalse(webStop(artist("UCB", "B"), similar, facts, emptyList()).mostPlayed)
+
+        // A phone with no plays starts at a liked artist; that is not "you play them most".
+        val liked =
+            ListeningFacts(
+                emptyList(),
+                listOf(KnownArtist("UCC", "C", null, plays90 = 0, songsPlayed90 = 0, likedSongs = 5)),
+                null,
+            )
+        assertFalse(webStop(artist("UCC", "C"), similar, liked, emptyList()).mostPlayed)
+
+        // A stop reached by moving is never the first stop.
+        assertFalse(webStop(artist("UCA", "A"), similar, facts, listOf("UCS1")).mostPlayed)
     }
 
     @Test
