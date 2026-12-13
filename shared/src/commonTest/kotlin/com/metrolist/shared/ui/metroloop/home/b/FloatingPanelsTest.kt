@@ -9,6 +9,10 @@ package com.metrolist.shared.ui.metroloop.home.b
 
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.picks.WebStop
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,7 +27,7 @@ class FloatingPanelsTest {
         title: String = id.replaceFirstChar { it.uppercase() },
     ) = ArtistItem(id = id, title = title, thumbnail = null)
 
-    private fun stop(around: Int = 5) =
+    private fun web(around: Int = 5) =
         WebStop(
             centre = artist("lead", "Lead Artist"),
             around = List(around) { index -> artist("a$index", "Artist $index") },
@@ -39,28 +43,46 @@ class FloatingPanelsTest {
             }
         }
 
+    private fun names(stop: WebStop): Map<String, String> = (listOf(stop.centre) + stop.around).associate { it.id to it.title }
+
+    private fun panelBoxes(
+        panel: FloatingPanel,
+        names: Map<String, String>,
+        fontScale: Float = 1f,
+    ): FloatingPanelBoxes =
+        floatingPanelBoxes(
+            panel.place,
+            names.getValue(panel.artistId),
+            panel.factText,
+            fontScale,
+            panel.centre,
+        )
+
     @Test
     fun sixPanelsTakeTheMockupsPlaces() {
-        val panels = floatingPanels(stop(), factFor = facts())
+        val stop = web()
+        val names = names(stop)
+        val panels = floatingPanels(stop, factFor = facts())
         assertEquals(listOf("lead", "a0", "a1", "a2", "a3", "a4"), panels.map { it.artistId })
         assertEquals(listOf(true, false, false, false, false, false), panels.map { it.centre })
         assertEquals(listOf(false, false, true, false, true, false), panels.map { it.dark })
-        // The mockup's HERO and SL, projected by the 900 perspective about (196, 226.8). The second, third and last
-        // places are a few units apart from the mockup's own to keep the panels clear of each other.
-        assertEquals(11.909f, panels[0].box.left, 0.01f)
-        assertEquals(31.664f, panels[0].box.top, 0.01f)
-        assertEquals(241.364f, panels[0].box.width, 0.01f)
-        assertEquals(310.909f, panels[0].box.height, 0.01f)
-        assertEquals(257.875f, panels[1].box.left, 0.01f)
-        assertEquals(14.175f, panels[1].box.top, 0.01f)
-        assertEquals(270.483f, panels[2].box.left, 0.01f)
-        assertEquals(157.697f, panels[2].box.top, 0.01f)
-        assertEquals(187.429f, panels[3].box.left, 0.01f)
-        assertEquals(296.657f, panels[3].box.top, 0.01f)
-        assertEquals(5.412f, panels[4].box.left, 0.01f)
-        assertEquals(359.365f, panels[4].box.top, 0.01f)
-        assertEquals(187.910f, panels[5].box.left, 0.01f)
-        assertEquals(434.306f, panels[5].box.top, 0.01f)
+        val boxes = panels.map { panelBoxes(it, names) }
+        // The mockup's HERO and SL, projected by the 900 perspective about (196, 226.8). The big panel and three small
+        // places are a little apart from the mockup's own so every pair keeps the owner's 8 dp gap at 320.
+        assertEquals(11.909f, boxes[0].box.left, 0.01f)
+        assertEquals(8.141f, boxes[0].box.top, 0.01f)
+        assertEquals(241.364f, boxes[0].box.width, 0.01f)
+        assertEquals(276.136f, boxes[0].box.height, 0.01f)
+        assertEquals(265.375f, boxes[1].box.left, 0.01f)
+        assertEquals(14.175f, boxes[1].box.top, 0.01f)
+        assertEquals(270.483f, boxes[2].box.left, 0.01f)
+        assertEquals(158.731f, boxes[2].box.top, 0.01f)
+        assertEquals(187.429f, boxes[3].box.left, 0.01f)
+        assertEquals(296.657f, boxes[3].box.top, 0.01f)
+        assertEquals(5.412f, boxes[4].box.left, 0.01f)
+        assertEquals(359.365f, boxes[4].box.top, 0.01f)
+        assertEquals(187.910f, boxes[5].box.left, 0.01f)
+        assertEquals(436.328f, boxes[5].box.top, 0.01f)
     }
 
     @Test
@@ -76,12 +98,15 @@ class FloatingPanelsTest {
 
     @Test
     fun everyPanelAndItsTextFitOnEveryPhoneWidth() {
-        val facts = facts()
+        val stop = web()
+        val names = names(stop)
+        val panels = floatingPanels(stop, factFor = facts())
         for (width in widths) {
             val scale = width / (FLOATING_ORIGIN_X * 2f)
             for (fontScale in fontScales) {
-                for (panel in floatingPanels(stop(), fontScale, facts)) {
-                    val box = panel.box
+                for (panel in panels) {
+                    val boxes = panelBoxes(panel, names, fontScale)
+                    val box = boxes.box
                     assertTrue(box.left * scale >= 0f, "${panel.artistId} leaves the left edge at $width")
                     assertTrue(box.right * scale <= width, "${panel.artistId} leaves the right edge at $width")
                     assertTrue(box.top * scale >= 0f, "${panel.artistId} leaves the top at $width")
@@ -90,29 +115,45 @@ class FloatingPanelsTest {
                         (box.top + FLOATING_SCENE_TOP) * scale <= FLOATING_PART_HEIGHT * scale,
                         "${panel.artistId} leaves the block at $width",
                     )
-                    for (text in listOfNotNull(panel.name, panel.fact)) {
+                    for (text in listOfNotNull(boxes.name, boxes.fact)) {
                         assertTrue(text.left * scale >= box.left * scale - 0.01f)
                         assertTrue(text.right * scale <= box.right * scale + 0.01f)
                         assertTrue(text.top * scale >= box.top * scale - 0.01f)
                         assertTrue(text.bottom * scale <= box.bottom * scale + 0.01f)
                     }
-                    assertTrue(panel.cover.left * scale >= box.left * scale - 0.01f)
-                    assertTrue(panel.cover.right * scale <= box.right * scale + 0.01f)
-                    assertTrue(panel.cover.bottom * scale <= box.bottom * scale + 0.01f)
+                    assertTrue(boxes.cover.left * scale >= box.left * scale - 0.01f)
+                    assertTrue(boxes.cover.right * scale <= box.right * scale + 0.01f)
+                    assertTrue(boxes.cover.bottom * scale <= box.bottom * scale + 0.01f)
 
-                    // The text drawn at this width and font must fit the box the layout reserved for it. The panel's
-                    // depth scales the text together with the box.
-                    val text = floatingScreenText(panel.nameSp, panel.centre, scale)
+                    // The lines the name really wraps to (word by word, not the layout's letter count) must fit the
+                    // lines the layout reserved, and those lines must fit the box at this width and font.
                     val depth = floatingDepthScale(panel.place.depth)
-                    val nameHeight = panel.nameLines * text.nameLineSp * fontScale * depth
+                    val text = floatingScreenText(boxes.nameSp, panel.centre, scale)
+                    val expectedName =
+                        expectedLines(names.getValue(panel.artistId), boxes.name.width / depth, boxes.nameSp, fontScale)
+                    val drawnName = minOf(expectedName, 2)
                     assertTrue(
-                        nameHeight <= panel.name.height * scale + 0.01f,
+                        drawnName <= boxes.nameLines,
+                        "${panel.artistId}'s name needs $drawnName lines but only ${boxes.nameLines} are reserved",
+                    )
+                    val nameHeight = drawnName * text.nameLineSp * fontScale * depth
+                    assertTrue(
+                        nameHeight <= boxes.name.height * scale + 0.01f,
                         "${panel.artistId}'s name does not fit at $width and $fontScale",
                     )
-                    panel.fact?.let { fact ->
-                        val factHeight = panel.factLines * text.factLineSp * fontScale * depth
+                    val factText = panel.factText
+                    val factBox = boxes.fact
+                    if (factText != null && factBox != null) {
+                        val expectedFact =
+                            expectedLines(factText, factBox.width / depth, factSize(panel.centre), fontScale)
+                        val drawnFact = minOf(expectedFact, if (panel.centre) 2 else 1)
                         assertTrue(
-                            factHeight <= fact.height * scale + 0.01f,
+                            drawnFact <= boxes.factLines,
+                            "${panel.artistId}'s fact needs $drawnFact lines but only ${boxes.factLines} are reserved",
+                        )
+                        val factHeight = drawnFact * text.factLineSp * fontScale * depth
+                        assertTrue(
+                            factHeight <= factBox.height * scale + 0.01f,
                             "${panel.artistId}'s fact does not fit at $width and $fontScale",
                         )
                     }
@@ -121,20 +162,60 @@ class FloatingPanelsTest {
         }
     }
 
+    private fun factSize(centre: Boolean): Float = if (centre) FLOATING_HERO_FACT_SP else FLOATING_SMALL_FACT_SP
+
+    /** The lines [text] wraps to, word by word, at 0.54 of the size per letter; independent of the layout's count. */
+    private fun expectedLines(
+        text: String,
+        width: Float,
+        sp: Float,
+        fontScale: Float,
+    ): Int {
+        if (text.isEmpty()) return 0
+        val letter = 0.54f * sp * fontScale.coerceAtLeast(0.1f)
+        var lines = 1
+        var used = 0f
+        for (word in text.split(' ')) {
+            val wordWidth = word.length * letter
+            when {
+                used > 0f && used + letter + wordWidth <= width -> {
+                    used += letter + wordWidth
+                }
+
+                wordWidth <= width -> {
+                    if (used > 0f) lines++
+                    used = wordWidth
+                }
+
+                else -> {
+                    if (used > 0f) lines++
+                    val wordLines = ceil(wordWidth / width).toInt().coerceAtLeast(1)
+                    lines += wordLines - 1
+                    used = wordWidth - (wordLines - 1) * width
+                }
+            }
+        }
+        return lines
+    }
+
     @Test
     fun textIsNeverUnderItsCoverOrAPanelInFrontOnEveryPhoneWidth() {
+        val stop = webWithLongNames()
+        val names = names(stop)
+        val panels = floatingPanels(stop, factFor = facts("The Extremely Long Artist Name Here"))
         for (width in widths) {
             for (fontScale in fontScales) {
-                val layout = floatingPanels(stopWithLongNames(), fontScale, facts("The Extremely Long Artist Name Here"))
-                for (panel in layout) {
-                    for (text in listOfNotNull(panel.name, panel.fact)) {
+                val boxes = panels.associateWith { panelBoxes(it, names, fontScale) }
+                for (panel in panels) {
+                    val mine = boxes.getValue(panel)
+                    for (text in listOfNotNull(mine.name, mine.fact)) {
                         assertFalse(
-                            text.overlaps(panel.cover),
+                            text.overlaps(mine.cover),
                             "${panel.artistId}'s text is under its cover at $width and $fontScale",
                         )
-                        for (front in layout.filter { it.place.depth > panel.place.depth }) {
+                        for (front in panels.filter { it.place.depth > panel.place.depth }) {
                             assertFalse(
-                                text.overlaps(front.box),
+                                text.overlaps(boxes.getValue(front).box),
                                 "${panel.artistId}'s text is under ${front.artistId}'s panel at $width and $fontScale",
                             )
                         }
@@ -145,16 +226,30 @@ class FloatingPanelsTest {
     }
 
     @Test
-    fun smallPanelsKeepAVisibleGapOnEveryPhoneWidth() {
+    fun everyPanelKeepsAVisibleGapAtRestAndAtTheTiltExtremes() {
+        val stop = web()
+        val names = names(stop)
+        val panels = floatingPanels(stop, factFor = facts())
+        val tiltRadians = 9.0 * PI / 180.0
+        val tilt =
+            cos(tiltRadians).toFloat() *
+                FLOATING_PERSPECTIVE /
+                (FLOATING_PERSPECTIVE + FLOATING_SCENE_HEIGHT / 2f * sin(tiltRadians).toFloat())
         for (width in widths) {
             val scale = width / (FLOATING_ORIGIN_X * 2f)
-            val around = floatingPanels(stop(), factFor = facts()).drop(1)
-            for (i in around.indices) {
-                for (j in i + 1 until around.size) {
-                    val gap = gap(around[i].box, around[j].box) * scale
+            val boxes = panels.map { panelBoxes(it, names) }
+            for (i in panels.indices) {
+                for (j in i + 1 until panels.size) {
+                    val gap = gap(boxes[i].box, boxes[j].box) * scale
                     assertTrue(
                         gap >= 8f,
-                        "${around[i].artistId} and ${around[j].artistId} are ${gap}dp apart at $width",
+                        "${panels[i].artistId} and ${panels[j].artistId} are ${gap}dp apart at $width",
+                    )
+                    // A 9 degree scene tilt turns the depth into z of at most 270 sin 9; the far point shrinks by
+                    // 900 / (900 + that) and the vertical axis by cos 9. This is a lower bound for every pair.
+                    assertTrue(
+                        gap * tilt >= 8f,
+                        "${panels[i].artistId} and ${panels[j].artistId} are ${gap * tilt}dp apart tilted at $width",
                     )
                 }
             }
@@ -176,9 +271,12 @@ class FloatingPanelsTest {
         for (width in widths) {
             val scale = width / (FLOATING_ORIGIN_X * 2f)
             for (around in 1..5) {
-                for (panel in floatingPanels(stop(around), factFor = facts())) {
-                    assertTrue(panel.box.width * scale >= 48f, "${panel.artistId} is too narrow at $width")
-                    assertTrue(panel.box.height * scale >= 48f, "${panel.artistId} is too short at $width")
+                val stop = web(around)
+                val names = names(stop)
+                for (panel in floatingPanels(stop, factFor = facts())) {
+                    val box = panelBoxes(panel, names).box
+                    assertTrue(box.width * scale >= 48f, "${panel.artistId} is too narrow at $width")
+                    assertTrue(box.height * scale >= 48f, "${panel.artistId} is too short at $width")
                 }
             }
         }
@@ -186,24 +284,28 @@ class FloatingPanelsTest {
 
     @Test
     fun fewerPanelsLeaveNoEmptyPlace() {
-        val two = floatingPanels(stop(2), factFor = facts())
+        val two = floatingPanels(web(2), factFor = facts())
         assertEquals(listOf("lead", "a0", "a1"), two.map { it.artistId })
         assertEquals(FLOATING_HERO, two[0].place)
         assertEquals(FLOATING_AROUND[0], two[1].place)
         assertEquals(FLOATING_AROUND[1], two[2].place)
-        val one = floatingPanels(stop(1), factFor = facts())
+        val one = floatingPanels(web(1), factFor = facts())
         assertEquals(listOf("lead", "a0"), one.map { it.artistId })
         assertEquals(one[1].place, two[1].place)
     }
 
     @Test
     fun aLongRealFactShrinksTheSmallCoverRatherThanCoveringIt() {
-        val panels = floatingPanels(stop(), 1.3f, facts("The Extremely Long Artist Name Here"))
-        val narrow = panels.first { it.artistId == "a0" }
+        val stop = web()
+        val names = names(stop)
+        val panels = floatingPanels(stop, factFor = facts("The Extremely Long Artist Name Here"))
+        val boxes = panels.associateWith { panelBoxes(it, names, 1.3f) }
+        val narrow = boxes.getValue(panels.first { it.artistId == "a0" })
         assertTrue(narrow.cover.width < 64f, "the narrow panel's cover did not shrink")
         for (panel in panels) {
-            for (text in listOfNotNull(panel.name, panel.fact)) {
-                assertFalse(text.overlaps(panel.cover), "${panel.artistId}'s text is under its cover")
+            val mine = boxes.getValue(panel)
+            for (text in listOfNotNull(mine.name, mine.fact)) {
+                assertFalse(text.overlaps(mine.cover), "${panel.artistId}'s text is under its cover")
             }
         }
     }
@@ -218,15 +320,19 @@ class FloatingPanelsTest {
 
     @Test
     fun aPanelWithoutAFactHasOneTextBox() {
-        val panels = floatingPanels(stop(1)) { _, _, _ -> null }
-        assertTrue(panels.all { it.fact == null && it.factText == null })
-        assertEquals(1, listOfNotNull(panels[1].name, panels[1].fact).size)
-        val withFact = floatingPanels(stop(1), factFor = facts())
-        assertEquals(2, listOfNotNull(withFact[1].name, withFact[1].fact).size)
+        val stop = web(1)
+        val names = names(stop)
+        val panels = floatingPanels(stop) { _, _, _ -> null }
+        assertTrue(panels.all { it.factText == null })
+        val boxes = panels.map { panelBoxes(it, names) }
+        assertTrue(boxes.all { it.fact == null })
+        val withFact = floatingPanels(stop, factFor = facts())
+        val withBoxes = withFact.map { panelBoxes(it, names) }
+        assertTrue(withBoxes[1].fact != null)
         assertEquals("Like Lead Artist", withFact[1].factText)
     }
 
-    private fun stopWithLongNames() =
+    private fun webWithLongNames() =
         WebStop(
             centre = artist("lead", "The Extremely Long Artist Name Here"),
             around =

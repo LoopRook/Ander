@@ -53,21 +53,24 @@ data class FloatingRect(
     fun overlaps(other: FloatingRect): Boolean = left < other.right && other.left < right && top < other.bottom && other.top < bottom
 }
 
-/** Where the owner is: the big panel at depth 20 (the mockup's HERO). */
-val FLOATING_HERO = FloatingPlace(16f, 36f, 236f, 304f, 20f)
+/**
+ * Where the owner is: the big panel at depth 20 (the mockup's HERO). It starts 23 units higher and is 34 units shorter
+ * than the mockup's 304 so the top small panel clears it by the owner's minimum gap; its own cover still fits.
+ */
+val FLOATING_HERO = FloatingPlace(16f, 13f, 236f, 270f, 20f)
 
 /**
- * The five next stops, in the order the picks list them (the mockup's SL). Three places are a few units apart from the
- * mockup's own so the panels keep a visible gap on a narrow phone: the second starts 4 lower, the third 4 to the right,
- * and the last 8 lower. The mockup's 3 and 6 unit gaps were too tight for the owner's spacing note.
+ * The five next stops, in the order the picks list them (the mockup's SL). A few places are a little apart from the
+ * mockup's own so every pair, including the big panel, keeps the owner's 8 dp gap at 320: the first is 8 to the right,
+ * the second 5 lower, and the last 10 lower. The mockup's 3, 4.6 and 6 unit gaps were too tight.
  */
 val FLOATING_AROUND =
     listOf(
-        FloatingPlace(262f, 0f, 114f, 142f, -60f),
-        FloatingPlace(268f, 160f, 108f, 122f, 30f),
+        FloatingPlace(270f, 0f, 114f, 142f, -60f),
+        FloatingPlace(268f, 161f, 108f, 122f, 30f),
         FloatingPlace(188f, 292f, 176f, 118f, 60f),
         FloatingPlace(16f, 352f, 160f, 136f, 50f),
-        FloatingPlace(188f, 432f, 188f, 96f, 10f),
+        FloatingPlace(188f, 434f, 188f, 96f, 10f),
     )
 
 /** The panel a cover at [index] takes: 0 is the big one, then the five around it. */
@@ -100,17 +103,21 @@ data class FloatingContent(
     val factLines: Int,
 )
 
-/** One panel of the web, with every box already projected for the drawing and the tests. Scene coordinates. */
+/** One panel of the web as the drawing needs it: who it is, where it goes and the fact under its name. */
 data class FloatingPanel(
     val artistId: String,
     val centre: Boolean,
     val dark: Boolean,
     val place: FloatingPlace,
+    val factText: String?,
+)
+
+/** One panel's drawn boxes, for the tests and for anyone who needs the layout at rest. Scene coordinates. */
+data class FloatingPanelBoxes(
     val box: FloatingRect,
     val cover: FloatingRect,
     val name: FloatingRect,
     val fact: FloatingRect?,
-    val factText: String?,
     val nameSp: Float,
     val nameLines: Int,
     val factLines: Int,
@@ -261,12 +268,38 @@ private fun FloatingRect.shift(
 ): FloatingRect = FloatingRect(left + dx, top + dy, width, height)
 
 /**
+ * The boxes a panel draws for [name] and [fact] at [place]: its frame, its cover and its text, all projected. This is the
+ * same [floatingContent] and projection the drawing uses, so a test here checks what is drawn at rest.
+ */
+fun floatingPanelBoxes(
+    place: FloatingPlace,
+    name: String,
+    fact: String?,
+    fontScale: Float = 1f,
+    centre: Boolean = false,
+): FloatingPanelBoxes {
+    val content = floatingContent(place, name, fact, fontScale, centre)
+    val offset = FloatingRect(place.left, place.top, place.width, place.height)
+
+    fun projected(rect: FloatingRect) = projectFloatingRect(rect.shift(place.left, place.top), place.depth)
+
+    return FloatingPanelBoxes(
+        box = projectFloatingRect(offset, place.depth),
+        cover = projected(content.cover),
+        name = projected(content.name),
+        fact = content.fact?.let(::projected),
+        nameSp = content.nameSp,
+        nameLines = content.nameLines,
+        factLines = content.factLines,
+    )
+}
+
+/**
  * The six panels of [stop] in reading order, with the visible [factFor] text for each. A panel without a fact simply has
- * no second line. The name and fact boxes are projected with the panel, so they can be checked at rest.
+ * no second line.
  */
 fun floatingPanels(
     stop: WebStop,
-    fontScale: Float = 1f,
     factFor: (place: FloatingPlace, centre: Boolean, artist: ArtistItem) -> String? = { _, _, _ -> null },
 ): List<FloatingPanel> {
     val artists = (listOf(stop.centre) + stop.around).associateBy { it.id }
@@ -274,25 +307,12 @@ fun floatingPanels(
         val centre = index == 0
         val place = floatingPlace(index)
         val artist = artists.getValue(node.artistId)
-        val factText = factFor(place, centre, artist)
-        val content = floatingContent(place, artist.title, factText, fontScale, centre)
-        val offset = FloatingRect(place.left, place.top, place.width, place.height)
-
-        fun projected(rect: FloatingRect) = projectFloatingRect(rect.shift(place.left, place.top), place.depth)
-
         FloatingPanel(
             artistId = node.artistId,
             centre = centre,
             dark = !centre && (index - 1) % 2 == 1,
             place = place,
-            box = projectFloatingRect(offset, place.depth),
-            cover = projected(content.cover),
-            name = projected(content.name),
-            fact = content.fact?.let(::projected),
-            factText = factText,
-            nameSp = content.nameSp,
-            nameLines = content.nameLines,
-            factLines = content.factLines,
+            factText = factFor(place, centre, artist),
         )
     }
 }

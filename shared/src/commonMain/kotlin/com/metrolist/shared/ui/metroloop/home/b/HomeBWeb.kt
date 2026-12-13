@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
 // Design units, from the round 17 mockup: heading, help and the scene.
 private const val SIDE = 24f
 private const val HEADING_TOP = 54f
-private const val HELP_TOP = 92f
+private const val HELP_TOP = 84f
 private const val HEADING_SP = 24f
 private const val HELP_SP = 15f
 
@@ -183,7 +183,7 @@ fun HomeBWeb(
     // The panels and their facts are one pure layout, the same one the tests check. The big panel says the mockup's
     // "You play them most" only when the picks say it is true; the five around it say what they are.
     val panels =
-        floatingPanels(stop, fontScale) { place, centre, _ ->
+        floatingPanels(stop) { place, centre, _ ->
             when {
                 centre -> if (stop.mostPlayed) playMost else null
                 place.width < SHORT_FACT_WIDTH -> like
