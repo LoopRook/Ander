@@ -562,14 +562,28 @@ class HomePicksTest {
                 )
             source.radios["UCLeader"] = emptyList()
             picks.refresh()
-            assertEquals(listOf("UCLeader"), picks.state.value.leaders.map { it.id })
+            assertEquals(
+                listOf("UCLeader"),
+                picks.state.value.leaders
+                    .map { it.id },
+            )
             assertFalse("UCLeader" in savedPicks().mixSettled)
-            assertEquals(3, picks.state.value.mix?.songs?.size)
+            assertEquals(
+                3,
+                picks.state.value.mix
+                    ?.songs
+                    ?.size,
+            )
 
             source.offline = true
             picks.refresh()
             assertTrue(picks.state.value.mixSettled, "an offline mix with downloaded songs is playable")
-            assertEquals(3, picks.state.value.mix?.songs?.size)
+            assertEquals(
+                3,
+                picks.state.value.mix
+                    ?.songs
+                    ?.size,
+            )
 
             picks.lead("UCLeader")
             assertTrue(picks.state.value.mixSettled)
