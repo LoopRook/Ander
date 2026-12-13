@@ -642,7 +642,8 @@
     wrap.append(modeSeg, sum, panel);
     const $p = s => $(s, panel);
     const bar = makeBar($p('.ipbar-host'), { label: 'Position in the playing song', onSeek: () => { } });
-    $p('.ipbar-host').setAttribute('aria-readonly', 'true');
+    // this bar only shows where the demo is. The strips above it are the control that moves the demo.
+    const shown = $p('.ipbar-host'); shown.removeAttribute('tabindex'); shown.setAttribute('role', 'progressbar');
     bar.kind('glow');
     const playBtn = $p('.plb');
 
@@ -718,6 +719,7 @@
     function paint() {
       const P = plan[st.mode], T = st.T, aT = AX.t0 + T;
       $p('.am-head').style.left = (T / AX.span * 100) + '%';
+      $p('.am-rows').setAttribute('aria-valuenow', T.toFixed(1)); $p('.am-rows').setAttribute('aria-valuetext', fmt(aT) + ' in ' + AA.t + (P.a ? ', mix from ' + fmt(P.a[0]) : ''));
       const mixStart = P.a ? P.a[0] : AA.d, mixEnd = P.a ? P.a[1] : AA.d;
       let gA = 1, gB = 0;
       if (P.a) { const q = clamp((aT - mixStart) / (mixEnd - mixStart), 0, 1); gA = Math.cos(q * Math.PI / 2); gB = Math.sin(q * Math.PI / 2); if (aT >= mixEnd) { gA = 0; gB = 1; } }
@@ -745,8 +747,20 @@
     const icon = () => { playBtn.innerHTML = ic(st.playing ? 'pause' : 'play'); playBtn.setAttribute('aria-label', st.playing ? 'Pause the demo' : 'Play the demo'); };
     playBtn.addEventListener('click', () => { st.playing = !st.playing; icon(); sync(); });
     $p('.am-jump').addEventListener('click', () => { st.T = 0; paint(); });
-    $p('.am-rows').addEventListener('click', e => {
-      const r = $p('.am-rows').getBoundingClientRect(); st.T = clamp((e.clientX - r.left) / r.width, 0, 1) * AX.span; paint();
+    // the strips are a slider: click or drag to move the demo, or use the arrow keys (1 s), Page Up and Down (5 s), Home and End
+    const rows = $p('.am-rows');
+    rows.setAttribute('role', 'slider'); rows.tabIndex = 0; rows.setAttribute('aria-label', 'Demo position, from 2:08 in the first song');
+    rows.setAttribute('aria-valuemin', '0'); rows.setAttribute('aria-valuemax', String(AX.span));
+    const seek = t => { st.T = clamp(t, 0, AX.span); paint(); };
+    const atX = e => { const r = rows.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * AX.span); };
+    let drag = false;
+    rows.addEventListener('pointerdown', e => { drag = true; rows.setPointerCapture(e.pointerId); atX(e); });
+    rows.addEventListener('pointermove', e => { if (drag) atX(e); });
+    rows.addEventListener('pointerup', () => { drag = false; }); rows.addEventListener('pointercancel', () => { drag = false; });
+    rows.addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key];
+      if (d != null) { seek(st.T + d); e.preventDefault(); }
+      else if (e.key === 'Home') { seek(0); e.preventDefault(); } else if (e.key === 'End') { seek(AX.span); e.preventDefault(); }
     });
     icon(); build(); paint();
     presence(root, on => { st.active = on; sync(); });

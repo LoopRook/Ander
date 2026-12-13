@@ -228,7 +228,8 @@ html[data-style=b] .am-row img{border-radius:2px}
 html[data-style=b] .am-panel{--vb:var(--red)}
 .am-head{position:absolute;top:56px;bottom:0;width:3px;margin-left:-1.5px;border-radius:2px;background:currentColor;pointer-events:none}
 html[data-style=b] .am-head{background:var(--red)}
-.am-rows{cursor:pointer}
+.am-rows{cursor:pointer;touch-action:pan-y;border-radius:8px}
+.am-rows:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .am-axis{position:relative;height:22px;margin-top:4px;font-size:13px;font-variant-numeric:tabular-nums;opacity:.85}
 .am-axis span{position:absolute;top:2px;transform:translateX(-50%)}
 .am-axis span:first-child{transform:none}.am-axis span:last-child{transform:translateX(-100%)}
