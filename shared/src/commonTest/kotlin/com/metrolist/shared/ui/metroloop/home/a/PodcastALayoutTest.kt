@@ -6,6 +6,7 @@
 
 package com.metrolist.shared.ui.metroloop.home.a
 
+import androidx.compose.ui.graphics.Color
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
@@ -14,6 +15,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
+import com.metrolist.shared.ui.theme.contrastRatio
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,9 +65,55 @@ class PodcastALayoutTest {
     fun theCarryTitleKeepsClearOfThePlayButton() {
         val titleEnd = PODCAST_A_CARRY_PAD + podcastACarryTitleWidth()
         assertTrue(titleEnd < podcastACarryPlayX())
-        // 368 - 2 * 22 - 78 = 246 wide, ending at 268, before the button's 296.
+        // 368 - 2 * 22 - 78 = 246 wide, ending at 268, before the button's 284.
         assertEquals(246f, podcastACarryTitleWidth())
-        assertEquals(296f, podcastACarryPlayX())
+        assertEquals(284f, podcastACarryPlayX())
+        // The button sits inside the text block: its right edge is 22 from the card's edge.
+        assertEquals(PODCAST_A_CARRY_WIDTH - PODCAST_A_CARRY_PAD, podcastACarryPlayX() + PODCAST_A_CARRY_PLAY)
+    }
+
+    @Test
+    fun minutesAreTimeLeftOnceStartedAndTheFullLengthBefore() {
+        val started = podcastAMinutes(episode("a", positionMs = 10 * 60_000L, lengthMs = 40 * 60_000L))
+        assertEquals(PodcastAMinutes(30, left = true), started)
+        val unstarted = podcastAMinutes(episode("a", positionMs = null, lengthMs = 40 * 60_000L))
+        assertEquals(PodcastAMinutes(40, left = false), unstarted)
+        assertNull(podcastAMinutes(episode("a", positionMs = null, lengthMs = null)))
+        assertNull(podcastAMinutes(episode("a", positionMs = 5 * 60_000L, lengthMs = null)))
+    }
+
+    @Test
+    fun aLightCoverIsDarkenedUntilWhiteTextReadsOnThePanel() {
+        // A pale yellow cover mixed 78/22 would leave white text at about 2:1; the walk darkens it past 4.5:1.
+        val lightPanel = podcastAPanelColor(Color(0xFFF0E696))
+        assertTrue(contrastRatio(Color.White, lightPanel) >= 4.5)
+        // A dark cover already reads, so the mix is what the measurement says.
+        val darkPanel = podcastAPanelColor(Color(0xFF5E6A7F))
+        assertTrue(contrastRatio(Color.White, darkPanel) >= 4.5)
+    }
+
+    @Test
+    fun newSlabsAreCappedNewestFirst() {
+        val many = PodcastHomeState(newEpisodes = listOf(DayGroup(day, List(30) { episode("n$it") })))
+        val slabs = podcastASlabs(many)
+        assertEquals(PODCAST_A_NEW_MAX, slabs.size)
+        val first = slabs.first()
+        val last = slabs.last()
+        assertEquals("n0", first.episode.song.id)
+        assertEquals("n${PODCAST_A_NEW_MAX - 1}", last.episode.song.id)
+    }
+
+    @Test
+    fun theHowLongPanelIsOneHeightForEveryChoiceAndTheEmptyState() {
+        // The panel height is a layout constant: 15, 30, 60+, "nothing fits", a long title and 1.3x text all get it.
+        assertEquals(
+            PODCAST_A_PANEL_HEIGHT,
+            2 * PODCAST_A_PANEL_PAD + PODCAST_A_FIT_HEIGHT + PODCAST_A_PANEL_GAP + PODCAST_A_RESULT_HEIGHT,
+        )
+        // The result row reserves the progress bar row, empty for an unstarted episode, so nothing below moves.
+        assertTrue(PODCAST_A_RESULT_BAR_GAP + PODCAST_A_RESULT_BAR_HEIGHT <= PODCAST_A_RESULT_HEIGHT)
+        assertEquals(214f, PODCAST_A_PANEL_HEIGHT)
+        assertEquals(78f, PODCAST_A_RESULT_HEIGHT)
     }
 
     @Test

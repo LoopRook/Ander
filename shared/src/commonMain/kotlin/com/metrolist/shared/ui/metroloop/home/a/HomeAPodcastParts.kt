@@ -37,6 +37,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,9 +69,9 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homea_also_unfinished
 import com.metrolist.shared.generated.resources.metroloop_homea_carry_on
 import com.metrolist.shared.generated.resources.metroloop_homea_carry_on_show
-import com.metrolist.shared.generated.resources.metroloop_homea_min_and_show
 import com.metrolist.shared.generated.resources.metroloop_homea_put_on_top
 import com.metrolist.shared.generated.resources.metroloop_homea_show_new
+import com.metrolist.shared.generated.resources.metroloop_podcast_day_and_time
 import com.metrolist.shared.generated.resources.metroloop_podcast_min
 import com.metrolist.shared.generated.resources.metroloop_podcast_min_left
 import com.metrolist.shared.generated.resources.metroloop_podcast_minutes
@@ -79,6 +80,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_nothing_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_nothing_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_nothing_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_play
+import com.metrolist.shared.generated.resources.metroloop_podcast_row_desc
 import com.metrolist.shared.generated.resources.metroloop_podcast_shows_heading
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_30
@@ -112,7 +114,7 @@ import kotlin.time.Clock
 
 // The card and the How long panel are pictures or their cover in every theme, so their text is fixed white.
 private val CardInk = Color.White
-private val CardInkSoft = Color(0xFFFFFFD0)
+private val CardInkSoft = Color(0xD0FFFFFF)
 private val CardTrack = Color(0x3DFFFFFF)
 private val PanelButtonFill = Color(0x21FFFFFF)
 private val PanelOnButton = Color(0xFF111111)
@@ -136,25 +138,42 @@ private val CardShade =
 /**
  * The card's and the Also row's shared order: ids only, so a refreshed episode is drawn with its fresh time left. The
  * two parts are separate slots in style A, so the order they swap lives here (style B keeps it inside its one part).
+ * Nothing here writes while composition runs: each slot remembers the current ids in a [SideEffect], and reads the
+ * order only through [resolve].
  */
 private object PodcastACarryOrderMemory {
     private var ids: List<String> = emptyList()
     private var order by mutableStateOf(emptyList<String>())
 
-    /** The order for [episodes], reset to the first three when those ids change. */
-    fun of(episodes: List<Episode>): List<String> {
-        val top = episodes.take(PODCAST_CARRY_MAX).map { it.song.id }
+    /** The order for [episodes], reset to the first [PODCAST_CARRY_MAX] when the ids changed in the last effect. */
+    fun resolve(episodes: List<Episode>): List<String> {
+        val top = carryTopIds(episodes)
+        return if (top == ids) order else top
+    }
+
+    /** Told after composition which episodes are on offer; an empty list (or a new set) resets the order. */
+    fun remember(episodes: List<Episode>) {
+        val top = carryTopIds(episodes)
         if (top != ids) {
             ids = top
             order = top
         }
-        return order
     }
 
     /** Puts the episode at [index] into the card, as the mockup does with no transition. */
-    fun swap(index: Int) {
+    fun swap(
+        episodes: List<Episode>,
+        index: Int,
+    ) {
+        val top = carryTopIds(episodes)
+        if (top != ids) {
+            ids = top
+            order = top
+        }
         order = swapLead(order, index)
     }
+
+    private fun carryTopIds(episodes: List<Episode>): List<String> = episodes.take(PODCAST_CARRY_MAX).map { it.song.id }
 }
 
 @Composable
@@ -163,9 +182,9 @@ internal fun PodcastACarryOn(
     context: HomeAPodcastContext,
 ) {
     val episodes = context.state.carryOn
+    SideEffect { PodcastACarryOrderMemory.remember(episodes) }
     if (episodes.isEmpty()) return
-    val lead = podcastACarryShown(episodes, PodcastACarryOrderMemory.of(episodes)).firstOrNull() ?: return
-    val look = context.look
+    val lead = podcastACarryShown(episodes, PodcastACarryOrderMemory.resolve(episodes)).firstOrNull() ?: return
     val metrics = area.metrics
     val minutes = wholeMinutes(lead.leftMs)
     val show = lead.showName()
@@ -275,8 +294,9 @@ internal fun PodcastAAlso(
     context: HomeAPodcastContext,
 ) {
     val episodes = context.state.carryOn
+    SideEffect { PodcastACarryOrderMemory.remember(episodes) }
     if (episodes.size <= 1) return
-    val rows = podcastAAlsoRow(episodes, PodcastACarryOrderMemory.of(episodes))
+    val rows = podcastAAlsoRow(episodes, PodcastACarryOrderMemory.resolve(episodes))
     if (rows.isEmpty()) return
     val look = context.look
     val metrics = area.metrics
@@ -294,7 +314,7 @@ internal fun PodcastAAlso(
                     episode = episode,
                     look = look,
                     metrics = metrics,
-                    onClick = { PodcastACarryOrderMemory.swap(index + 1) },
+                    onClick = { PodcastACarryOrderMemory.swap(episodes, index + 1) },
                 )
             }
         }
@@ -429,6 +449,7 @@ internal fun PodcastAHowLong(
                     lineHeight = (22f * 1.05f).sp,
                     letterSpacing = (-0.04).em,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = metrics.dp(4f)),
                 )
             } else {
@@ -509,21 +530,15 @@ private fun HowLongResult(
     metrics: HomeAMetrics,
     action: HomeAPodcastActions,
 ) {
-    val minutes = wholeMinutes(episode.lengthMs)
-    val show = episode.showName()
     // The panel's result row is 78 tall; at larger text one line each keeps it inside.
     val fontScale = LocalDensity.current.fontScale
     val titleLines = if (fontScale > 1.15f) 1 else 2
     val detailLines = if (fontScale > 1.15f) 1 else 2
-    val detail =
-        if (minutes != null && show.isNotBlank()) {
-            stringResource(Res.string.metroloop_homea_min_and_show, minutes, show)
-        } else if (minutes != null) {
-            stringResource(Res.string.metroloop_podcast_min_left, minutes)
-        } else {
-            show
-        }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val detail = podcastADetail(episode)
+    Row(
+        Modifier.height(metrics.dp(PODCAST_A_RESULT_HEIGHT)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         AsyncImage(
             url = episode.song.displayThumbnailUrl,
             contentDescription = null,
@@ -557,6 +572,22 @@ private fun HowLongResult(
                     lineHeight = (13f * 1.3f).sp,
                     maxLines = detailLines,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // Always drawn: an unstarted episode shows the empty track, so the row never changes height.
+            Box(
+                Modifier
+                    .padding(top = metrics.dp(PODCAST_A_RESULT_BAR_GAP))
+                    .fillMaxWidth()
+                    .height(metrics.dp(PODCAST_A_RESULT_BAR_HEIGHT))
+                    .clip(RoundedCornerShape(metrics.dp(PODCAST_A_RESULT_BAR_HEIGHT / 2f)))
+                    .background(CardTrack),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(podcastAHeardShare(episode))
+                        .background(CardInk),
                 )
             }
         }
@@ -615,7 +646,9 @@ internal fun PodcastANew(
                 .toLocalDateTime(TimeZone.currentSystemDefault())
                 .date
         }
-    val words = slabs.map { slab -> slab.day?.let { dayWord(it, day) }?.let { dayWordText(it) } ?: "" }
+    val days = slabs.map { slab -> slab.day?.let { dayWord(it, day) }?.let { dayWordText(it) } }
+    val words = days.map { it ?: "" }
+    val newHeading = stringResource(Res.string.metroloop_podcast_new_heading)
     val family = homeFontFamily()
     val giantStyle =
         remember(density.fontScale, family) {
@@ -641,7 +674,11 @@ internal fun PodcastANew(
             Modifier
                 .offset(x = metrics.dp(PODCAST_A_SIDE))
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .graphicsLayer { translationX = -podcastAWordOffset(starts, step()) },
+                .graphicsLayer { translationX = -podcastAWordOffset(starts, step()) }
+                .clearAndSetSemantics {
+                    heading()
+                    contentDescription = newHeading
+                },
         ) {
             words.forEachIndexed { index, word ->
                 if (index > 0) Spacer(Modifier.width(with(density) { spaceWidth.toDp() }))
@@ -663,6 +700,7 @@ internal fun PodcastANew(
             slabs.forEachIndexed { index, slab ->
                 NewSlab(
                     slab = slab,
+                    dayText = days[index],
                     index = index,
                     metrics = metrics,
                     ppu = ppu,
@@ -678,6 +716,7 @@ internal fun PodcastANew(
 @Composable
 private fun NewSlab(
     slab: PodcastASlab,
+    dayText: String?,
     index: Int,
     metrics: HomeAMetrics,
     ppu: Float,
@@ -687,15 +726,11 @@ private fun NewSlab(
 ) {
     val episode = slab.episode
     val showId = episode.showId ?: episode.song.podcastId
-    val minutes = wholeMinutes(episode.lengthMs)
-    val show = episode.showName()
-    val playDescription = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
-    val detail =
-        when {
-            minutes != null && show.isNotBlank() -> stringResource(Res.string.metroloop_homea_min_and_show, minutes, show)
-            minutes != null -> stringResource(Res.string.metroloop_podcast_min, minutes)
-            else -> show
-        }
+    val detail = podcastADetail(episode)
+    val spokenDetail = podcastADetail(episode, dayText)
+    val playLabel = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
+    val playDescription = stringResource(Res.string.metroloop_podcast_row_desc, playLabel, spokenDetail)
+    val captionDescription = stringResource(Res.string.metroloop_podcast_row_desc, episode.song.title, spokenDetail)
     Box(
         Modifier
             .width(metrics.dp(PODCAST_A_SLAB_WIDTH))
@@ -731,6 +766,7 @@ private fun NewSlab(
                     ambientColor = shadow,
                     spotColor = shadow,
                 ).background(if (look.isDark) CaptionDark else CaptionLight, RoundedCornerShape(metrics.dp(PODCAST_A_CAPTION_RADIUS)))
+                .semantics { contentDescription = captionDescription }
                 .then(
                     if (showId == null) {
                         Modifier
@@ -754,6 +790,7 @@ private fun NewSlab(
                 letterSpacing = (-0.03).em,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics {},
             )
             if (detail.isNotEmpty()) {
                 Text(
@@ -765,6 +802,7 @@ private fun NewSlab(
                     lineHeight = (13.5f * 1.4f).sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }
@@ -903,6 +941,31 @@ private fun PodcastAHeading(
                 .padding(start = metrics.dp(PODCAST_A_SIDE), top = metrics.dp(top), end = metrics.dp(PODCAST_A_SIDE))
                 .semantics { heading() },
     )
+}
+
+/**
+ * The line under an episode: "Show, 10 min left" once started, "Show, 40 min" before; [day] replaces the show name for
+ * TalkBack ("Today, 10 min left"). The rules are [podcastAMinutes]'s, and the strings and order are style B's.
+ */
+@Composable
+private fun podcastADetail(
+    episode: Episode,
+    day: String? = null,
+): String {
+    val minutes = podcastAMinutes(episode)
+    val minutesText =
+        minutes?.let {
+            stringResource(
+                if (it.left) Res.string.metroloop_podcast_min_left else Res.string.metroloop_podcast_min,
+                it.minutes,
+            )
+        }
+    val lead = day ?: episode.showName().takeIf { it.isNotBlank() }
+    return when {
+        lead != null && minutesText != null -> stringResource(Res.string.metroloop_podcast_day_and_time, lead, minutesText)
+        lead != null -> lead
+        else -> minutesText.orEmpty()
+    }
 }
 
 /** The Also row's progress fill: the lettering colour in Custom, else the page's own black or white. */

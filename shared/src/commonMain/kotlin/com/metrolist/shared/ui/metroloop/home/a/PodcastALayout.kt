@@ -8,11 +8,15 @@
 package com.metrolist.shared.ui.metroloop.home.a
 
 import androidx.compose.ui.graphics.Color
+import com.metrolist.shared.ui.metroloop.home.TEXT_CONTRAST
 import com.metrolist.shared.ui.metroloop.home.b.PODCAST_CARRY_MAX
 import com.metrolist.shared.ui.metroloop.home.b.resolveCarry
+import com.metrolist.shared.ui.metroloop.home.b.wholeMinutes
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
+import com.metrolist.shared.ui.metroloop.home.moveUntilReadable
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
 import kotlinx.datetime.LocalDate
 
 // Carry on: the card fills the slot's 376, 12 in from each edge.
@@ -24,9 +28,12 @@ const val PODCAST_A_CARRY_PAD = 22f
 const val PODCAST_A_CARRY_TITLE_CLEAR = 78f
 const val PODCAST_A_CARRY_PLAY = 62f
 
-/** The play button sits 10 from the card's right edge (mockup x 296) and 44 above its bottom. */
-const val PODCAST_A_CARRY_PLAY_RIGHT = 10f
-const val PODCAST_A_CARRY_PLAY_BOTTOM = 44f
+/**
+ * The play button sits inside the text block: 22 from the card's right edge (mockup page x 296, card-relative 284) and
+ * 22 + 44 above its bottom.
+ */
+const val PODCAST_A_CARRY_PLAY_RIGHT = 22f
+const val PODCAST_A_CARRY_PLAY_BOTTOM = 66f
 const val PODCAST_A_PROGRESS_HEIGHT = 7f
 const val PODCAST_A_PROGRESS_RADIUS = 4f
 
@@ -59,7 +66,14 @@ const val PODCAST_A_RESULT_COVER_RADIUS = 16f
 const val PODCAST_A_RESULT_PLAY = 54f
 const val PODCAST_A_RESULT_GAP = 14f
 
-// New episodes by day: 88 sp giant words, then the slabs from 118.
+/** The result row's fixed height, and the progress bar row it always reserves (empty for an unstarted episode). */
+const val PODCAST_A_RESULT_HEIGHT = 78f
+const val PODCAST_A_RESULT_BAR_HEIGHT = 4f
+const val PODCAST_A_RESULT_BAR_GAP = 4f
+
+// New episodes by day: 88 sp giant words, then the slabs from 118. At most twelve slabs, newest first, as style B
+// caps its rows to what its slot can show.
+const val PODCAST_A_NEW_MAX = 12
 const val PODCAST_A_NEW_GIANT_SP = 88f
 const val PODCAST_A_NEW_STRIP_TOP = 118f
 const val PODCAST_A_SLAB_WIDTH = 312f
@@ -105,8 +119,8 @@ fun podcastAHowLongTitleWidth(): Float =
 /** The How long result play button's left edge from the panel's left. */
 fun podcastAHowLongPlayX(): Float = PODCAST_A_PANEL_WIDTH - PODCAST_A_PANEL_PAD - PODCAST_A_RESULT_PLAY
 
-/** The How long panel colour: 78% of the picked episode's cover, 22% near black (measurements section 10). */
-fun podcastAPanelColor(cover: Color): Color = mixSrgb(cover, Color(0xFF111111), 0.78f)
+/** The How long panel colour: 78% of the picked episode's cover, 22% near black, darkened until white text reads on it. */
+fun podcastAPanelColor(cover: Color): Color = moveUntilReadable(mixSrgb(cover, Color(0xFF111111), 0.78f), Color.White, TEXT_CONTRAST).color
 
 /** How much of [episode] has been heard, 0 to 1; an unknown or zero length is 0. */
 fun podcastAHeardShare(episode: Episode): Float {
@@ -115,15 +129,33 @@ fun podcastAHeardShare(episode: Episode): Float {
     return ((episode.positionMs ?: 0L).toFloat() / length).coerceIn(0f, 1f)
 }
 
+/** The minutes shown for an episode, and whether they are the time left (once started) or the full length. */
+data class PodcastAMinutes(
+    val minutes: Int,
+    val left: Boolean,
+)
+
+/**
+ * The minutes line of an episode: the time left once it is started, the full length before, null when neither is known
+ * (as style B's `episodeDetail` does). Style A writes it as "Show, N min left" or "Show, N min".
+ */
+fun podcastAMinutes(episode: Episode): PodcastAMinutes? {
+    val started = (episode.positionMs ?: 0L) > 0L
+    val minutes = wholeMinutes(if (started) episode.leftMs else episode.lengthMs) ?: return null
+    return PodcastAMinutes(minutes, started)
+}
+
 /** One slab of New episodes by day: the episode and the day its group carries. */
 data class PodcastASlab(
     val episode: Episode,
     val day: LocalDate?,
 )
 
-/** Every new episode, in day order, one slab each; a day that could not be read goes last as the picks put it. */
+/** New episodes, newest first, one slab each, at most [PODCAST_A_NEW_MAX]; an unreadable day goes last as the picks put it. */
 fun podcastASlabs(state: PodcastHomeState): List<PodcastASlab> =
-    state.newEpisodes.flatMap { group -> group.episodes.map { PodcastASlab(it, group.day) } }
+    state.newEpisodes
+        .flatMap { group -> group.episodes.map { PodcastASlab(it, group.day) } }
+        .take(PODCAST_A_NEW_MAX)
 
 /** How many of [state]'s new episodes belong to [showId]; null when none do, so no badge is shown. */
 fun podcastAShowNewCount(
