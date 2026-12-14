@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import androidx.media3.common.Player
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.take
@@ -16,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // MetroLoop: T81. On cellular the next track's stream address is looked up a moment into the current track.
+@OptIn(ExperimentalCoroutinesApi::class)
 class NextStreamWarmTest {
     private fun warm(
         position: Long = NEXT_STREAM_WARM_DELAY_MS,

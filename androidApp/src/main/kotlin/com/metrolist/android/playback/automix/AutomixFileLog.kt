@@ -65,7 +65,7 @@ class AutomixFileLogTree(
         message: String,
         t: Throwable?,
     ) {
-        if (tag !in COPIED_TAGS) return
+        if (tag == null || tag !in COPIED_TAGS) return
         val line = format(clock(), priority, tag, message)
         try {
             executor.execute { file.append(line) }

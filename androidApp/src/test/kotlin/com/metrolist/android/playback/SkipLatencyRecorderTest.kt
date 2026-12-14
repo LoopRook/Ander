@@ -101,7 +101,10 @@ class SkipLatencyRecorderTest {
         r.noteCommand(ItemChangeCause.UI)
         r.beginItem(2, ItemChangePath.REQUEST, 0L)
         assertEquals(1, lines.size)
-        assertTrue(lines[0], lines[0].contains("resolveStartMs=0") && lines[0].contains("firstAudioMs=-") && lines[0].endsWith("end=superseded"))
+        val line = lines[0]
+        assertTrue(line, line.contains("resolveStartMs=0"))
+        assertTrue(line, line.contains("firstAudioMs=-"))
+        assertTrue(line, line.endsWith("end=superseded"))
     }
 
     @Test
@@ -129,7 +132,10 @@ class SkipLatencyRecorderTest {
         now += 100
         r.mark(1, SkipMark.RESOLVE_END)
         r.stopped()
-        assertTrue(lines[0], lines[0].contains("resolveStartMs=0") && lines[0].contains("resolveEndMs=300") && lines[0].endsWith("end=ended"))
+        val line = lines[0]
+        assertTrue(line, line.contains("resolveStartMs=0"))
+        assertTrue(line, line.contains("resolveEndMs=300"))
+        assertTrue(line, line.endsWith("end=ended"))
     }
 
     @Test
@@ -156,7 +162,7 @@ class SkipLatencyRecorderTest {
         r.mark(99, SkipMark.RESOLVE_START)
         r.mark(99, SkipMark.PREPARE_START)
         r.firstAudio(5L)
-        val allowed = Regex("""item=\d+ cause=[a-z-]+ path=[a-z]+ preloaded=[a-z-]+ net=[a-z-]+ (\w+=-?\w+ ?)+""")
+        val allowed = Regex("""item=\d+ cause=[a-z-]+ path=[a-z]+ preloaded=[a-z-]+ net=[a-z-]+ (\w+=(-|\w+) ?)+""")
         assertTrue(lines[0], allowed.matches(lines[0]))
         assertFalse(lines[0].contains("99"))
     }

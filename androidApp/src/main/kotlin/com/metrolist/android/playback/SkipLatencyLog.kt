@@ -269,7 +269,11 @@ internal object SkipLatencyLog {
         preloadState: PreloadState? = null,
     ) {
         val r = recorder ?: return
-        if (preloadState == null) r.beginItem(requestId, path, requestedPositionMs) else r.beginItem(requestId, path, requestedPositionMs, preloadState)
+        if (preloadState == null) {
+            r.beginItem(requestId, path, requestedPositionMs)
+        } else {
+            r.beginItem(requestId, path, requestedPositionMs, preloadState)
+        }
     }
 
     fun mark(

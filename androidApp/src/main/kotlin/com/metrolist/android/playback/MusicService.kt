@@ -3647,24 +3647,6 @@ class MusicService :
             return super.onMediaButtonEvent(session, controllerInfo, intent)
         }
 
-        // MetroLoop: T81. Says who asked for an item change (the car, the notification, another controller) for the skip-latency log.
-        override fun onPlayerCommandRequest(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            playerCommand: Int,
-        ): Int {
-            if (playerCommand in ITEM_CHANGE_COMMANDS) {
-                SkipLatencyLog.noteCommand(
-                    when {
-                        session.isAutoCompanionController(controller) -> ItemChangeCause.CAR
-                        session.isMediaNotificationController(controller) -> ItemChangeCause.NOTIFICATION
-                        else -> ItemChangeCause.EXTERNAL
-                    },
-                )
-            }
-            return super.onPlayerCommandRequest(session, controller, playerCommand)
-        }
-
         override fun onConnectAsync(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -3761,6 +3743,16 @@ class MusicService :
         ): Int {
             if (AndroidListenTogetherManager.isGuestPlaybackLocked && isGuestRestrictedPlayerCommand(playerCommand)) {
                 return SessionError.ERROR_PERMISSION_DENIED
+            }
+            // MetroLoop: T81. Says who asked for an item change (the car, the notification, another controller) for the skip-latency log.
+            if (playerCommand in ITEM_CHANGE_COMMANDS) {
+                SkipLatencyLog.noteCommand(
+                    when {
+                        session.isAutoCompanionController(controller) -> ItemChangeCause.CAR
+                        session.isMediaNotificationController(controller) -> ItemChangeCause.NOTIFICATION
+                        else -> ItemChangeCause.EXTERNAL
+                    },
+                )
             }
             if (playerCommand in
                 setOf(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_STOP, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS)
