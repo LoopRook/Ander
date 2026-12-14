@@ -87,7 +87,8 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 .pgs .btns{flex-wrap:wrap}
 .hint{display:block;color:#ffffffb8;font-size:13px;margin-top:5px}
 
-.wrapH{height:676px}.H .hp{z-index:3}.H .why{right:118px;bottom:22px;min-height:104px}.H .why b{display:block;font-size:19px;letter-spacing:-.02em;margin-bottom:1px}
+/* 9 + 676 + 144 = 829: the first screen ends at the phone bottom edge, so the floating bar bottom gap shows .sc (page background), not #day card tops */
+.wrapH{height:676px;margin-bottom:144px}.H .hp{z-index:3}.H .why{right:118px;bottom:22px;min-height:104px}.H .why b{display:block;font-size:19px;letter-spacing:-.02em;margin-bottom:1px}
 .st{display:block;width:132px}.st img{width:132px;height:132px;border-radius:16px;margin-bottom:8px}.st .bar{margin:8px 0 5px;height:4px}.st .t{font-size:14.5px}.nw{position:relative}.nw em{position:absolute;right:8px;top:8px;font-style:normal;font-size:12px;font-weight:700;background:#fff;color:#111;border-radius:11px;padding:2px 9px}
 .hb{display:flex;align-items:baseline;margin:34px 20px 12px}.hb .h{margin:0;flex:1}.hb button{font-weight:700;color:#ffffffc9;padding:8px 0}.mini3{margin-top:16px}
 .fitw{margin:0 12px;border-radius:32px;background:var(--fk,#333);transition:background .35s;padding:20px}.fitn{display:flex;gap:8px}.fitn button{flex:1;height:78px;border-radius:22px;background:#ffffff21;text-align:center;font-size:34px;font-weight:900;letter-spacing:-.06em;line-height:1}.fitn button small{display:block;font-size:12px;font-weight:500;letter-spacing:0;margin-top:3px}.fitn button[aria-pressed=true]{background:#fff;color:#111}

@@ -120,7 +120,8 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 .hint{display:block;color:#ffffffb8;font-size:13px;margin-top:5px}
 
 .scene{overflow:visible;overflow-x:clip}.scene .rig{pointer-events:none}.scene .rig>*{pointer-events:auto}
-.s1{height:692px}.led{position:absolute;left:264px;top:118px;width:116px;font-size:13px;line-height:1.3;color:var(--ink2);font-weight:500}.led b{display:block;color:var(--ink);font-size:16px;line-height:1.15;letter-spacing:-.02em}
+/* 9 + 692 + 128 = 829: the first screen ends at the phone bottom edge, so the floating bar bottom gap shows .mus (floor), not #s2 card tops */
+.s1{height:692px;margin-bottom:128px}.led{position:absolute;left:264px;top:118px;width:116px;font-size:13px;line-height:1.3;color:var(--ink2);font-weight:500}.led b{display:block;color:var(--ink);font-size:16px;line-height:1.15;letter-spacing:-.02em}
 .tip{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:500;color:var(--ink2)}
 .St .page{background:var(--deep);color:var(--ink)}.St .pgs{background:radial-gradient(130% 420px at 50% 190px,var(--wall2),transparent 78%),linear-gradient(var(--wall),var(--deep) 480px) no-repeat}.St .bk{background:#14151712;color:var(--ink)}.St:not(.light) .bk{background:#ffffff1f}.St .pgh span{color:var(--ink2)}.St .pgh img{border-radius:2px;box-shadow:0 26px 44px -6px var(--sh)}.St .pgh b{font-weight:700}.St .btn{background:var(--red);color:#fff;border-radius:2px}.St .pgs .song .s,.St .lay .song .s{color:var(--ink2)}
 .St .slab .cap{display:flex;flex-direction:column;align-items:flex-start}.hb{display:flex;align-items:baseline;margin:34px 20px 12px}.hb .h{margin:0;flex:1}.hb button{font-weight:700;color:var(--ink2);padding:8px 0}
