@@ -163,13 +163,13 @@ class PlaybackViewModel(
                     null
                 }
             homeCoverUrl = url.takeIf { result is SuccessResult }
-            _homeCover.value = _homeCoverColor.value?.let { SongCover(url, it) } // MetroLoop: T83
+            _homeCover.value = SongCover(url, _homeCoverColor.value) // MetroLoop: T83 null colour = finished with nothing
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             homeCoverUrl = null
             _homeCoverColor.value = null
-            _homeCover.value = null // MetroLoop: T83
+            _homeCover.value = SongCover(url, null) // MetroLoop: T83 finished with nothing
         }
     }
 

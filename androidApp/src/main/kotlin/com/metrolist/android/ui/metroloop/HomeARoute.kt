@@ -70,6 +70,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeHolder
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
 import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T83
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.CoroutineScope
@@ -117,6 +118,7 @@ fun HomeARoute(
                 // a colour that still belongs to the previous song's cover counts as missing
                 songColor = songTintColor(tintSong?.thumbnail, HomeACoverTint.songCover),
                 mixColor = HomeAMixLeaderColor.color,
+                songPending = songTintPending(tintSong?.thumbnail, HomeACoverTint.songCover),
             ),
         )
     }

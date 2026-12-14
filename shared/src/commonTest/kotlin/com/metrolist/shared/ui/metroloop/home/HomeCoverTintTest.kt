@@ -27,7 +27,8 @@ class HomeCoverTintTest {
         songId: String? = "s1",
         songColor: Color? = song,
         mixColor: Color? = mix,
-    ) = CoverTintInput(theme, play, songId, songColor, mixColor)
+        pending: Boolean = false,
+    ) = CoverTintInput(theme, play, songId, songColor, mixColor, pending)
 
     @Test
     fun lightDarkAndCustomAlwaysUseTheMixCover() {
@@ -167,8 +168,8 @@ class HomeCoverTintTest {
         assertEquals(song, s.adopted)
         // song 2 starts; the colour held is still song 1's, so it counts as missing and cannot be adopted for song 2
         val stale = songTintColor("thumb2", SongCover("thumb1", song))
-        s = s.step(20_000, input(songId = "s2", songColor = stale))
-        s = s.step(20_500, input(songId = "s2", songColor = stale))
+        s = s.step(20_000, input(songId = "s2", songColor = stale, pending = true))
+        s = s.step(20_500, input(songId = "s2", songColor = stale, pending = true))
         assertEquals(song, s.adopted)
         // song 2's own colour lands at 20.8 s; the five seconds count from then, not from the change of song id
         val own = songTintColor("thumb2", SongCover("thumb2", song2))
@@ -177,6 +178,55 @@ class HomeCoverTintTest {
         assertEquals(song, s.adopted)
         s = s.step(25_800, input(songId = "s2", songColor = own))
         assertEquals(song2, s.adopted)
+    }
+
+    @Test
+    fun slowArtworkNeverDipsToTheMixBetweenTwoSongs() {
+        var s = CoverTintState().step(0, input())
+        // song 2 starts, its colour takes 3 s to arrive: the first song's colour stays, no mix in between
+        for (t in listOf(20_000L, 21_000L, 22_000L, 22_999L)) {
+            s = s.step(t, input(songId = "s2", songColor = null, pending = true))
+            assertEquals(song, s.adopted, "at $t")
+        }
+        s = s.step(23_000, input(songId = "s2", songColor = song2))
+        assertEquals(song, s.adopted)
+        s = s.step(27_999, input(songId = "s2", songColor = song2))
+        assertEquals(song, s.adopted)
+        s = s.step(28_000, input(songId = "s2", songColor = song2))
+        assertEquals(song2, s.adopted)
+    }
+
+    @Test
+    fun aSongWithNoColourFallsBackToTheMixAfterOneSecond() {
+        var s = CoverTintState().step(0, input())
+        s = s.step(20_000, input(songId = "s2", songColor = null, pending = false))
+        assertEquals(song, s.adopted)
+        s = s.step(21_000, input(songId = "s2", songColor = null, pending = false))
+        assertEquals(mix, s.adopted)
+    }
+
+    @Test
+    fun aColourThatNeverArrivesIsWaitedForTenSecondsThenTheMixTakesOver() {
+        var s = CoverTintState().step(0, input())
+        s = s.step(20_000, input(songId = "s2", songColor = null, pending = true))
+        assertEquals(10_000L, s.wakeInMs(20_000))
+        s = s.step(29_999, input(songId = "s2", songColor = null, pending = true))
+        assertEquals(song, s.adopted)
+        s = s.step(30_000, input(songId = "s2", songColor = null, pending = true))
+        assertEquals(song, s.adopted)
+        assertEquals(1_000L, s.wakeInMs(30_000))
+        s = s.step(31_000, input(songId = "s2", songColor = null, pending = true))
+        assertEquals(mix, s.adopted)
+    }
+
+    @Test
+    fun pendingMeansACoverWithNothingReportedYet() {
+        assertTrue(songTintPending("t2", SongCover("t1", song)))
+        assertTrue(songTintPending("t2", null))
+        assertEquals(false, songTintPending("t2", SongCover("t2", null)))
+        assertEquals(false, songTintPending("t2", SongCover("t2", song)))
+        assertEquals(false, songTintPending(null, null))
+        assertNull(songTintColor("t2", SongCover("t2", null)))
     }
 
     @Test

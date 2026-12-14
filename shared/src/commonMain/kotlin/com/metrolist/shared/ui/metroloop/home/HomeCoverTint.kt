@@ -47,6 +47,8 @@ data class CoverTintInput(
     val songId: String?,
     val songColor: Color?,
     val mixColor: Color?,
+    /** True while the current song's colour is still being taken from its cover (not yet known, not known to be absent). */
+    val songPending: Boolean = false,
 )
 
 data class CoverTintChoice(
@@ -66,9 +68,13 @@ fun chooseCoverTint(input: CoverTintInput): CoverTintChoice? {
             null
         }
     val mix = input.mixColor?.let { CoverTintChoice(CoverTintKey(CoverTintSource.MIX, "mix:${it.toArgb()}"), it) }
-    val wantsSong = input.theme == HomeThemeChoice.FROM_COVER && input.playState == CoverPlayState.PLAYING
-    return if (wantsSong) song ?: mix else mix ?: song
+    return if (wantsSong(input)) song ?: mix else mix ?: song
 }
+
+private fun wantsSong(input: CoverTintInput): Boolean = input.theme == HomeThemeChoice.FROM_COVER && input.playState == CoverPlayState.PLAYING
+
+/** The most a song's colour is waited for when it never reports back (taking it from the cover normally takes well under a second). */
+const val COVER_TINT_PENDING_MAX_MS = 10_000L
 
 /**
  * The calm part. [adopted] is the colour on show; a different choice only replaces it once it has stayed the choice for
@@ -79,28 +85,37 @@ data class CoverTintState(
     val adopted: Color? = null,
     val pendingKey: CoverTintKey? = null,
     val pendingSinceMs: Long = 0L,
+    /** Since when the song's colour has been awaited while the adopted colour is held; null when not waiting. */
+    val awaitingSinceMs: Long? = null,
 ) {
     fun step(
         nowMs: Long,
         input: CoverTintInput,
     ): CoverTintState {
-        // Nothing to show: keep what is on show, so a colour that comes back still settles and fades.
-        val want = chooseCoverTint(input) ?: return copy(pendingKey = null)
         val current = adoptedKey
+        // The song's colour is on its way: keep what is on show rather than dip to the mix and back (but not for ever).
+        val awaiting = input.songPending && wantsSong(input) && current != null
+        val awaitingSince = if (awaiting) awaitingSinceMs ?: nowMs else null
+        if (awaitingSince != null && nowMs - awaitingSince < COVER_TINT_PENDING_MAX_MS) {
+            return copy(pendingKey = null, awaitingSinceMs = awaitingSince)
+        }
+        // Nothing to show: keep what is on show, so a colour that comes back still settles and fades.
+        val want = chooseCoverTint(input) ?: return copy(pendingKey = null, awaitingSinceMs = awaitingSince)
         if (current == null || want.key == current) return CoverTintState(want.key, want.color)
         val since = if (pendingKey == want.key) pendingSinceMs else nowMs
         return if (nowMs - since >= settleMs(current, want.key)) {
             CoverTintState(want.key, want.color)
         } else {
-            copy(pendingKey = want.key, pendingSinceMs = since)
+            copy(pendingKey = want.key, pendingSinceMs = since, awaitingSinceMs = awaitingSince)
         }
     }
 
     /** How long until [step] should be called again with the same input, or null when nothing is waiting. */
     fun wakeInMs(nowMs: Long): Long? {
-        val pending = pendingKey ?: return null
-        val adoptedNow = adoptedKey ?: return null
-        return (pendingSinceMs + settleMs(adoptedNow, pending) - nowMs).coerceAtLeast(0L)
+        val adoptedNow = adoptedKey
+        val settle = if (pendingKey != null && adoptedNow != null) pendingSinceMs + settleMs(adoptedNow, pendingKey) - nowMs else null
+        val await = awaitingSinceMs?.let { it + COVER_TINT_PENDING_MAX_MS - nowMs }?.takeIf { it > 0 }
+        return listOfNotNull(settle, await).minOrNull()?.coerceAtLeast(0L)
     }
 }
 
@@ -137,17 +152,23 @@ object HomeACoverTint {
     var arrivals: Int by mutableStateOf(0)
 }
 
-/** A cover colour together with the cover (its thumbnail address) it was taken from. */
+/** What taking a colour from the cover at [key] (its thumbnail address) gave: [color] is null when it finished with nothing. */
 data class SongCover(
     val key: String,
-    val color: Color,
+    val color: Color?,
 )
 
-/** The colour for the current song, or null while the colour held still belongs to another song's cover. */
+/** The colour for the current song, or null while the colour held still belongs to another song's cover (or there is none). */
 fun songTintColor(
     thumbnail: String?,
     cover: SongCover?,
 ): Color? = cover?.takeIf { thumbnail != null && it.key == thumbnail }?.color
+
+/** True while the current song has a cover but nothing has been reported for it yet; a song without a cover is never pending. */
+fun songTintPending(
+    thumbnail: String?,
+    cover: SongCover?,
+): Boolean = thumbnail != null && cover?.key != thumbnail
 
 /**
  * Runs the settle state machine while Mural's route is composed and the app is in front (the caller composes it only
