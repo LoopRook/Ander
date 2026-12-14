@@ -135,12 +135,14 @@ class PodcastAShowsListTest {
     }
 
     @Test
-    fun aDayWithNoReadableDateDrawsItsRowsButNoLabel() {
+    fun aShowWithNoReadableDateIsAChipNotARowUnderADay() {
         val unknown = ShowStatus(PodcastItem("u", "Show", null), 2, 20, false, newestDay = null)
         val layout = podcastAShowsLayout(model(listOf(unknown)))
-        assertTrue(layout.items.none { it is AShowsLabel })
-        assertEquals(1, layout.items.filterIsInstance<AShowsRow>().size)
-        assertEquals(42.8f + 80f, layout.height, 0.01f)
+        assertTrue(layout.items.filterIsInstance<AShowsRow>().isEmpty())
+        assertTrue(layout.items.filterIsInstance<AShowsLabel>().none { it.kind == AShowsLabelKind.DAY })
+        val chips = layout.items.filterIsInstance<AShowsChips>().single().chips
+        assertEquals(1, chips.size)
+        assertTrue(chips.single().newDot)
     }
 
     @Test
@@ -157,6 +159,39 @@ class PodcastAShowsListTest {
         }
         assertEquals(80f, podcastAListRowHeight(metrics(392f, 1f)), 0.01f)
         assertEquals(52f, podcastAChipHeight(metrics(392f, 1f)), 0.01f)
+    }
+
+    @Test
+    fun theHeadingScalesWithTheWidthAndNeverGrowsIntoTheRowsUnderIt() {
+        assertEquals(22f, podcastAHeadingSp(metrics(392f, 1f)), 0.001f)
+        assertEquals(1f, podcastAHeadingFontScale(metrics(392f, 1f)), 0.001f)
+        for (w in widths) {
+            for (f in fonts) {
+                val m = metrics(w, f)
+                assertTrue(podcastAHeadingSp(m) >= 11f - 0.001f, "sp $w $f")
+                assertTrue(podcastAHeadingSp(m) <= 22f + 0.001f, "sp $w $f")
+                val drawn = ShowsMetrics(m.scale, podcastAHeadingFontScale(m))
+                assertTrue(
+                    drawn.lineUnits(PODCAST_A_HEADING_SP, PODCAST_A_HEADING_LINE) <= PODCAST_A_HEADING_MAX_HEIGHT + 0.001f,
+                    "heading line $w $f",
+                )
+                // Never larger than what the phone asked for.
+                assertTrue(podcastAHeadingFontScale(m) <= f + 0.001f, "scale $w $f")
+            }
+        }
+        assertTrue(podcastAHeadingSp(metrics(320f, 1f)) < 22f)
+    }
+
+    @Test
+    fun theRowPlayButtonIsNeverUnder48DpAndTheRowHoldsIt() {
+        for (w in widths) {
+            for (f in fonts) {
+                val m = metrics(w, f)
+                assertTrue(podcastAPlaySize(m) * m.scale >= 48f - 0.01f, "play $w $f")
+                assertTrue(podcastAListRowHeight(m) >= podcastAPlaySize(m) + 2f * PODCAST_A_LIST_PAD_Y - 0.001f, "row holds play $w $f")
+            }
+        }
+        assertEquals(PODCAST_A_PLAY_SIZE, podcastAPlaySize(metrics(392f, 1f)), 0.01f)
     }
 
     @Test

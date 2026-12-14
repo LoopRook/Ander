@@ -14,12 +14,12 @@ import kotlin.math.abs
 const val UNDO_MS = 5_000L
 
 /**
- * What one swipe changed, so Undo can put it back. [previousPositionMs] is where the owner had stopped; [playedPositionMs]
- * is what was written (the episode's full length, which the phone reads as finished).
+ * What one swipe changed, so Undo can be offered. [playedPositionMs] is what was written (the episode's full length, which
+ * the phone reads as finished). The position to give back is NOT kept here: the writer reads it from the store at the
+ * moment of the mark, so it is never a stale copy of what the page last showed.
  */
 data class PlayedOffer(
     val episode: Episode,
-    val previousPositionMs: Long,
     val playedPositionMs: Long,
     val expiresAt: Long,
 )
@@ -54,7 +54,7 @@ data class PlayedSwipeState(
         val until = now + UNDO_MS
         return PlayedSwipeState(
             hidden = hidden + (episode.song.id to until),
-            offer = PlayedOffer(episode, episode.positionMs ?: 0L, played, until),
+            offer = PlayedOffer(episode, played, until),
         )
     }
 
@@ -91,6 +91,11 @@ fun PodcastHomeState.without(hidden: Set<String>): PodcastHomeState {
         carryOn = carryOn.filterNot { it.song.id in hidden },
         newEpisodes =
             newEpisodes.mapNotNull { group ->
+                val episodes = group.episodes.filterNot { it.song.id in hidden }
+                if (episodes.isEmpty()) null else group.copy(episodes = episodes)
+            },
+        newsPool =
+            newsPool?.mapNotNull { group ->
                 val episodes = group.episodes.filterNot { it.song.id in hidden }
                 if (episodes.isEmpty()) null else group.copy(episodes = episodes)
             },

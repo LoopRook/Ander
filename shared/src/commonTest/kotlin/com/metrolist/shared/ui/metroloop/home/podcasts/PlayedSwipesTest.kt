@@ -48,7 +48,7 @@ class PlayedSwipesTest {
     }
 
     @Test
-    fun aSwipeHidesTheEpisodeAndOffersUndoWithTheOldPosition() {
+    fun aSwipeHidesTheEpisodeAndOffersUndo() {
         val state = PlayedSwipeState().markPlayed(episode("a"), start)
         assertTrue(state.isHidden("a", start))
         assertTrue(state.isHidden("a", start + 4_999L))
@@ -56,15 +56,15 @@ class PlayedSwipesTest {
         assertFalse(state.isHidden("b", start))
         val offer = state.undoable(start + 100L)!!
         assertEquals("a", offer.episode.song.id)
-        assertEquals(10 * 60_000L, offer.previousPositionMs)
         assertEquals(40 * 60_000L, offer.playedPositionMs)
         assertEquals(start + 5_000L, offer.expiresAt)
     }
 
     @Test
-    fun anEpisodeWithNoSavedPositionIsPutBackAtZero() {
+    fun anEpisodeWithNoSavedPositionStillOffersUndoAndTheOfferKeepsNoPositionOfItsOwn() {
+        // The position to give back is read by the writer when it marks, so the offer holds only what was written.
         val state = PlayedSwipeState().markPlayed(episode("a", positionMin = null), start)
-        assertEquals(0L, state.undoable(start)!!.previousPositionMs)
+        assertEquals(40 * 60_000L, state.undoable(start)!!.playedPositionMs)
     }
 
     @Test
@@ -150,6 +150,11 @@ class PlayedSwipesTest {
                         DayGroup(LocalDate(2026, 12, 10), listOf(a, c)),
                         DayGroup(LocalDate(2026, 12, 9), listOf(a)),
                     ),
+                newsPool =
+                    listOf(
+                        DayGroup(LocalDate(2026, 12, 10), listOf(a, c)),
+                        DayGroup(LocalDate(2026, 11, 20), listOf(a)),
+                    ),
                 saved = listOf(a, c),
                 suggestedEpisodes = listOf(a, b),
             )
@@ -157,6 +162,8 @@ class PlayedSwipesTest {
         assertEquals(listOf("b"), without.carryOn.map { it.song.id })
         // A day left with nothing is dropped; the rest of the day stays.
         assertEquals(listOf(listOf("c")), without.newEpisodes.map { group -> group.episodes.map { it.song.id } })
+        // The 30 day pool Your shows counts from loses it too.
+        assertEquals(listOf(listOf("c")), without.newsPool!!.map { group -> group.episodes.map { it.song.id } })
         assertEquals(listOf("c"), without.saved.map { it.song.id })
         assertEquals(listOf("b"), without.suggestedEpisodes.map { it.song.id })
         // Nothing hidden: the very same state comes back.

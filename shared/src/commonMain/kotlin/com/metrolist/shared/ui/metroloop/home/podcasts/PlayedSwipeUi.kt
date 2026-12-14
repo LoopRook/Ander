@@ -58,7 +58,8 @@ import com.metrolist.shared.generated.resources.metroloop_played_mark
 import com.metrolist.shared.generated.resources.metroloop_played_marked
 import com.metrolist.shared.generated.resources.metroloop_played_note
 import com.metrolist.shared.generated.resources.metroloop_played_undo
-import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.PlayedProgressWriter
+import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -67,13 +68,13 @@ import kotlin.math.abs
 import kotlin.time.Clock
 
 /**
- * Owns the swipe state of one page. [write] changes the phone's progress row of an episode: it is told the song, the
- * position to store and the episode's length. Marking writes the full length (the phone reads that as finished); Undo
- * writes the old position back. Nothing else is stored.
+ * Owns the swipe state of one page. [progress] is the one queue that writes the phone's progress row and tells the player:
+ * marking writes the full length (the phone reads that as finished); Undo gives back the position the episode had when it
+ * was marked, read at that moment. Nothing else is stored.
  */
 @Stable
 class PlayedSwipeHolder(
-    private val write: (SongItem, Long, Long) -> Unit,
+    private val progress: PlayedProgressWriter?,
 ) {
     var state by mutableStateOf(PlayedSwipeState())
         private set
@@ -83,17 +84,16 @@ class PlayedSwipeHolder(
     /** The episode was swiped, or chosen from a menu: hide it and mark it played. */
     fun markPlayed(episode: Episode) {
         val length = episode.lengthMs ?: return
-        val next = state.expire(now()).markPlayed(episode, now())
-        val played = playedPositionMs(episode) ?: return
-        state = next
-        write(episode.song, played, length)
+        if (!canMarkPlayed(episode)) return
+        state = state.expire(now()).markPlayed(episode, now())
+        progress?.markPlayed(episode.song, length)
     }
 
     /** Undo: the old position goes back, the episode shows again. */
     fun undo() {
         val offer = state.undoable(now())
         state = state.undo(now())
-        if (offer != null) write(offer.episode.song, offer.previousPositionMs, offer.episode.lengthMs ?: offer.playedPositionMs)
+        if (offer != null) progress?.undo(offer.episode.song, offer.episode.lengthMs ?: offer.playedPositionMs)
     }
 
     fun expire() {
@@ -109,9 +109,8 @@ class PlayedSwipeHolder(
 
 /** The holder for a page, and the sleep that ends each hiding and the Undo offer when their 5 seconds are up. */
 @Composable
-fun rememberPlayedSwipes(write: (SongItem, Long, Long) -> Unit): PlayedSwipeHolder {
-    val latest = rememberUpdatedState(write)
-    val holder = remember { PlayedSwipeHolder { song, position, length -> latest.value(song, position, length) } }
+fun rememberPlayedSwipes(progress: PlayedProgressWriter?): PlayedSwipeHolder {
+    val holder = remember(progress) { PlayedSwipeHolder(progress) }
     LaunchedEffect(holder.state) {
         val next = holder.state.nextExpiry() ?: return@LaunchedEffect
         delay((next - Clock.System.now().toEpochMilliseconds()).coerceAtLeast(0L) + 1L)
@@ -212,6 +211,15 @@ class UndoBarLook(
     val buttonContent: Color,
     val radius: Dp,
 )
+
+/**
+ * The Undo bar in the page's own colours: the page's ink as the bar and its background as the lettering, turned the other
+ * way round for the button. Both pairs are the page's own text on its own page, so they stay readable in every theme.
+ */
+fun undoBarLookFor(
+    look: HomeLook,
+    radius: Dp,
+): UndoBarLook = UndoBarLook(look.ink, look.background, look.background, look.ink, radius)
 
 /**
  * The Undo bar: one line, a note under it and the Undo button, for the 5 seconds the offer lasts. The page puts it in

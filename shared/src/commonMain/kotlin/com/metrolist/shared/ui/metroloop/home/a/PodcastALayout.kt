@@ -124,10 +124,30 @@ const val PODCAST_A_DOT = 9f
 const val PODCAST_A_DOT_PULL = -4f
 const val PODCAST_A_CHIP_SP = 15f
 
+/** A section heading: 22 design sp in a 1.4 line, which has [PODCAST_A_HEADING_MAX_HEIGHT] units above the rows below it. */
+const val PODCAST_A_HEADING_SP = 22f
+const val PODCAST_A_HEADING_LINE = 1.4f
+const val PODCAST_A_HEADING_MAX_HEIGHT = 38f
+
+/** The heading's size: 22 sp on the 392 wide design, smaller on a narrower phone (never under 11 sp), like every other text. */
+fun podcastAHeadingSp(m: ShowsMetrics): Float = m.sp(PODCAST_A_HEADING_SP)
+
+/**
+ * The text size factor the heading is drawn with: the phone's own, but never so large that its one line is taller than
+ * [PODCAST_A_HEADING_MAX_HEIGHT] units, which would run into the rows under it.
+ */
+fun podcastAHeadingFontScale(m: ShowsMetrics): Float {
+    val height = m.lineUnits(PODCAST_A_HEADING_SP, PODCAST_A_HEADING_LINE)
+    return if (height <= PODCAST_A_HEADING_MAX_HEIGHT) m.fontScale else m.fontScale * PODCAST_A_HEADING_MAX_HEIGHT / height
+}
+
+/** The round play button of a row: 48 design units, but never under 48 dp (the touch area is the whole circle). */
+fun podcastAPlaySize(m: ShowsMetrics): Float = m.tap(PODCAST_A_PLAY_SIZE)
+
 /** A list row's height: 80, or what its two lines of text and 10 of padding need at this text size, and never under 48 dp. */
 fun podcastAListRowHeight(m: ShowsMetrics): Float {
     val text = m.lineUnits(PODCAST_A_LIST_NAME_SP, PODCAST_A_LIST_NAME_LINE) + m.lineUnits(PODCAST_A_LIST_FACT_SP, PODCAST_A_LIST_FACT_LINE)
-    return m.tap(maxOf(PODCAST_A_LIST_ROW, text + PODCAST_A_LIST_TEXT_GAP + 2 * PODCAST_A_LIST_PAD_Y))
+    return m.tap(maxOf(PODCAST_A_LIST_ROW, text + PODCAST_A_LIST_TEXT_GAP + 2 * PODCAST_A_LIST_PAD_Y, podcastAPlaySize(m) + 2f * PODCAST_A_LIST_PAD_Y))
 }
 
 /** A chip's height: 52, or one line of its text plus 12, and never under 48 dp. */

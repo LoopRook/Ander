@@ -42,10 +42,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_home_side_podcasts
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeAPodcasts
 import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.settings.HomeShowsOrderB
+import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -54,8 +54,8 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedUndoBar
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
-import com.metrolist.shared.ui.metroloop.home.podcasts.UndoBarLook
 import com.metrolist.shared.ui.metroloop.home.podcasts.rememberPlayedSwipes
+import com.metrolist.shared.ui.metroloop.home.podcasts.undoBarLookFor
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -82,15 +82,15 @@ fun HomeAPodcastPage(
     animationsOn: Boolean,
     accountButton: @Composable (Modifier) -> Unit,
     showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
-    // MetroLoop: T80 the order (remembered), the "New episodes count for" days, the two Mural settings and the progress write.
+    // MetroLoop: T80 the order (remembered), the "New episodes count for" days, the two Mural settings and the progress queue.
     showsOrder: HomeShowsOrderB = HomeShowsOrderB.NEW_FIRST,
     onShowsOrder: (HomeShowsOrderB) -> Unit = {},
     newDays: Int = NEWS_DAYS,
     playButtons: Boolean = false,
     chipTint: Boolean = false,
-    setProgress: (SongItem, Long, Long) -> Unit = { _, _, _ -> },
+    progress: PlayedProgressWriter? = null,
 ) {
-    val swipes = rememberPlayedSwipes(setProgress)
+    val swipes = rememberPlayedSwipes(progress)
     // The state without what was just swiped away: every part below reads this one, so the episode leaves them all at once.
     val page = swipes.apply(state)
     val today =
@@ -153,7 +153,7 @@ fun HomeAPodcastPage(
         }
         PlayedUndoBar(
             holder = swipes,
-            look = UndoBarLook(Color(0xFF17171B), Color.White, Color.White, Color(0xFF111111), 26.dp),
+            look = undoBarLookFor(look, 26.dp),
             bottomInset = bottomInset,
             modifier = Modifier.align(Alignment.BottomCenter),
         )

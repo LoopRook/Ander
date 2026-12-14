@@ -62,7 +62,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsSortButton
 import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
-import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridRow
+import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridCells
 import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
 import com.metrolist.shared.ui.metroloop.home.podcasts.nextShowsOrder
 import com.metrolist.shared.ui.metroloop.home.podcasts.showFactText
@@ -261,7 +261,7 @@ private fun ShowListRow(
             }
         }
         if (buttons && episode != null) {
-            RowPlayButton(episode.song.title, look, metrics, play)
+            RowPlayButton(episode.song.title, look, metrics, shows, play)
         }
     }
 }
@@ -272,13 +272,15 @@ private fun RowPlayButton(
     title: String,
     look: HomeLook,
     metrics: HomeAMetrics,
+    shows: ShowsMetrics,
     onPlay: () -> Unit,
 ) {
     val description = stringResource(Res.string.metroloop_podcast_play, title)
+    val size = podcastAPlaySize(shows)
     Box(
         Modifier
             .padding(start = metrics.dp(PODCAST_A_PLAY_LEFT), end = metrics.dp(PODCAST_A_PLAY_RIGHT))
-            .size(metrics.dp(PODCAST_A_PLAY_SIZE))
+            .size(metrics.dp(size))
             .clip(CircleShape)
             .background(if (look.isDark) Color.White else look.ink)
             .semantics { contentDescription = description }
@@ -289,7 +291,7 @@ private fun RowPlayButton(
             MetrolistIcons.Filled.PlayArrow,
             contentDescription = null,
             tint = if (look.isDark) Color(0xFF111111) else Color.White,
-            modifier = Modifier.size(metrics.dp(PODCAST_A_PLAY_SIZE / 2f)),
+            modifier = Modifier.size(metrics.dp(size / 2f)),
         )
     }
 }
@@ -312,9 +314,9 @@ private fun ChipGrid(
                 Modifier.fillMaxWidth().height(metrics.dp(item.chipHeight)),
                 horizontalArrangement = Arrangement.spacedBy(metrics.dp(PODCAST_A_CHIP_GAP)),
             ) {
-                chipGridRow(item.chips, row).forEach { chip ->
-                    LibraryChip(chip, look, shows, metrics, item.chipHeight, context.chipTint, Modifier.weight(1f)) {
-                        context.actions.openShow(chip.status.show.id)
+                chipGridCells(item.chips, row).forEach { cell ->
+                    LibraryChip(cell.chip, look, shows, metrics, item.chipHeight, context.chipTint, Modifier.weight(cell.share)) {
+                        context.actions.openShow(cell.chip.status.show.id)
                     }
                 }
             }

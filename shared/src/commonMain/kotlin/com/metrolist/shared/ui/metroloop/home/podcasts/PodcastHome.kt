@@ -175,7 +175,7 @@ class PodcastHome(
             val store = storeLock.withLock { storeFor(source.account()) }
             // Rebuild from the store so an unsaved-then-saved show and a midnight roll get their news back.
             val groups = newsFor(store, today, loaded)
-            publishState(loaded, store, groups, loading = _state.value.loading)
+            publishState(loaded, store, groups, newsPoolFor(store, today, loaded), loading = _state.value.loading)
         }
     }
 
@@ -220,7 +220,7 @@ class PodcastHome(
             }
 
             val groups = newsFor(store, today, published)
-            publishState(published, store, groups, loading = false)
+            publishState(published, store, groups, newsPoolFor(store, today, published), loading = false)
         } finally {
             // A refresh cancelled by leaving the side must not leave the page permanently loading.
             if (_state.value.loading) _state.value = _state.value.copy(loading = false)
@@ -235,6 +235,7 @@ class PodcastHome(
         loaded: PodcastFacts,
         store: EpisodeStore,
         groups: List<DayGroup>,
+        pool: List<DayGroup>,
         loading: Boolean,
     ) {
         val blocked = BlockedContent.snapshot()
@@ -252,6 +253,7 @@ class PodcastHome(
             PodcastHomeState(
                 carryOn = carryOn(loaded),
                 newEpisodes = groups,
+                newsPool = pool,
                 shows = yourShows(loaded, store),
                 saved = loaded.saved,
                 loading = loading,
@@ -278,6 +280,16 @@ class PodcastHome(
         loaded: PodcastFacts,
     ): List<DayGroup> =
         newEpisodes(store, today, settings.metroLoopHomeNewDays.days)
+            .forShows(loaded.shows)
+            .unplayed(loaded)
+
+    /** T80: the same news over all 30 days kept, so a changed window needs no new publish (Your shows applies it itself). */
+    private fun newsPoolFor(
+        store: EpisodeStore,
+        today: LocalDate,
+        loaded: PodcastFacts,
+    ): List<DayGroup> =
+        newEpisodes(store, today, NEWS_KEEP_DAYS, splitUnreadable = true)
             .forShows(loaded.shows)
             .unplayed(loaded)
 

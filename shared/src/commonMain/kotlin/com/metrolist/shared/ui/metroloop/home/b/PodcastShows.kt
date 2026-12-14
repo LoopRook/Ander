@@ -71,7 +71,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsSortButton
 import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
-import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridRow
+import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridCells
 import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
 import com.metrolist.shared.ui.metroloop.home.podcasts.nextShowsOrder
 import com.metrolist.shared.ui.metroloop.home.podcasts.showFactText
@@ -307,10 +307,11 @@ private fun WaitingRow(
         }
         if (episode != null) {
             val playLabel = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
+            val playSize = showsPlaySize(shows)
             Box(
                 Modifier
                     .padding(start = metrics.dp(SHOWS_PLAY_LEFT), end = metrics.dp(SHOWS_ROW_PAD_END))
-                    .size(metrics.dp(SHOWS_PLAY_SIZE))
+                    .size(metrics.dp(playSize))
                     .clip(CoverShape)
                     .background(look.accent)
                     .semantics { contentDescription = playLabel }
@@ -323,7 +324,7 @@ private fun WaitingRow(
                     tint = look.onAccent,
                     modifier =
                         Modifier.size(
-                            metrics.dp(SHOWS_PLAY_SIZE / 2f),
+                            metrics.dp(playSize / 2f),
                         ),
                 )
             }
@@ -450,8 +451,8 @@ private fun ChipsPanel(
                     Modifier.fillMaxWidth().height(metrics.dp(scene.chipHeight)),
                     horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP)),
                 ) {
-                    chipGridRow(scene.chips, row, SHOWS_CHIP_COLUMNS).forEach { chip ->
-                        LibraryChip(chip, look, metrics, shows, Modifier.weight(1f)) { actions.openShow(chip.status.show.id) }
+                    chipGridCells(scene.chips, row, SHOWS_CHIP_COLUMNS).forEach { cell ->
+                        LibraryChip(cell.chip, look, metrics, shows, Modifier.weight(cell.share)) { actions.openShow(cell.chip.status.show.id) }
                     }
                 }
             }

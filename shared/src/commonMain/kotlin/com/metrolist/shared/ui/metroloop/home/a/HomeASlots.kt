@@ -6,7 +6,7 @@
  *   HomeAMixSlot.kt            T60   Your Mix
  *   HomeATodaySlots.kt         T61   Three for today, New this week, You used to play these
  *   HomeAWebSlot.kt            T62   the web
- *   HomeAPodcastSlots.kt       T63   Carry on, Also unfinished, How long, New episodes, Your shows
+ *   HomeAPodcastSlots.kt       T63   Carry on, Also unfinished, How long, Your shows
  *
  * To fill a slot, replace the placeholder call in that function with the real part; do not edit the page files, so four
  * builders can work at once without touching the same lines. The part is drawn inside a box that is exactly the page

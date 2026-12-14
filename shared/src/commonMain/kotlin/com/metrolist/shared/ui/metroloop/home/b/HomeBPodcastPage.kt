@@ -39,10 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -78,6 +76,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.settings.HomeTopButtons
+import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
@@ -87,8 +86,8 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
-import com.metrolist.shared.ui.metroloop.home.podcasts.UndoBarLook
 import com.metrolist.shared.ui.metroloop.home.podcasts.rememberPlayedSwipes
+import com.metrolist.shared.ui.metroloop.home.podcasts.undoBarLookFor
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -133,11 +132,11 @@ fun HomeBPodcastPage(
     accountButton: @Composable (Modifier) -> Unit,
     showsOrder: HomeShowsOrderB = HomeShowsOrderB.NEW_FIRST,
     onShowsOrder: (HomeShowsOrderB) -> Unit = {},
-    // MetroLoop: T80 "New episodes count for" (days) and the write that marks an episode played (and takes it back).
+    // MetroLoop: T80 "New episodes count for" (days) and the one queue that marks an episode played (and takes it back).
     newDays: Int = NEWS_DAYS,
-    setProgress: (SongItem, Long, Long) -> Unit = { _, _, _ -> },
+    progress: PlayedProgressWriter? = null,
 ) {
-    val swipes = rememberPlayedSwipes(setProgress)
+    val swipes = rememberPlayedSwipes(progress)
     // The state without what was just swiped away: every part below reads this one, so the episode leaves them all at once.
     val page = swipes.apply(state)
     val today =
@@ -230,7 +229,7 @@ fun HomeBPodcastPage(
         }
         PlayedUndoBar(
             holder = swipes,
-            look = UndoBarLook(Color(0xFF17181B), Color.White, Color.White, Color(0xFF17181B), 2.dp),
+            look = undoBarLookFor(look, 2.dp),
             bottomInset = bottomInset,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -485,7 +484,7 @@ internal fun dayWordText(word: DayWord): String =
         }
     }
 
-/** The day of [LocalDate] as a calendar number for the New episodes list. */
+/** The day of [LocalDate] as a calendar number for a day of Your shows. */
 internal fun LocalDate.dayNumber(): Int = day
 
 /** The friendly placeholder of a page with nothing to draw: one panel under the title with one short line. */

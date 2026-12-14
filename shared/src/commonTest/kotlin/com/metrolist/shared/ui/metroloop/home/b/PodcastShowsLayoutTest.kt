@@ -170,6 +170,36 @@ class PodcastShowsLayoutTest {
     }
 
     @Test
+    fun theDayNumberAtItsSmallestSizeFitsItsColumnAtEveryWidthAndTextSizeUpToDouble() {
+        for (w in widths) {
+            for (f in listOf(1.0f, 1.3f, 1.5f, 2.0f)) {
+                val m = metrics(w, f)
+                assertTrue(
+                    showsDayNumberSmallestDp(m) <= showsDayNumberColumnDp(m) + 0.001f,
+                    "two digits need ${showsDayNumberSmallestDp(m)} dp of ${showsDayNumberColumnDp(m)} dp at $w $f",
+                )
+            }
+        }
+        // The old smallest size (26 sp) did not fit at 320 and text size 2.
+        val old = 2f * SHOWS_DIGIT_MAX_EM * metrics(320f, 2f).sp(26f) * 2f
+        assertTrue(old > showsDayNumberColumnDp(metrics(320f, 2f)))
+        // The column never reaches the rows beside it.
+        assertTrue(SHOWS_DAY_NUMBER_LEFT + SHOWS_DAY_NUMBER_WIDTH <= SHOWS_DAY_ROW_LEFT)
+    }
+
+    @Test
+    fun thePlayButtonIsNeverUnder48DpAndTheRowHoldsIt() {
+        for (w in widths) {
+            for (f in fonts) {
+                val m = metrics(w, f)
+                assertTrue(showsPlaySize(m) * m.scale >= 48f - 0.01f, "play $w $f")
+                assertTrue(showsRowHeight(m) >= showsPlaySize(m) + 2 * SHOWS_ROW_PAD_Y - 0.001f, "row holds play $w $f")
+            }
+        }
+        assertEquals(SHOWS_PLAY_SIZE, showsPlaySize(metrics(392f, 1f)), 0.01f)
+    }
+
+    @Test
     fun everyScenesRowsAndTextFitInsideTheHeightTheLayoutGivesThem() {
         val busy = model(leading = 2, days = listOf(3, 2, 1), trailing = 3, chips = 7)
         for (w in widths) {

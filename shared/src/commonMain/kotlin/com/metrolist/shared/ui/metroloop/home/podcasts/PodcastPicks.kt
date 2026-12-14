@@ -166,6 +166,8 @@ fun hasTimeOffer(state: PodcastHomeState): Boolean = timeCandidates(state).any {
 data class DayGroup(
     val day: LocalDate?,
     val episodes: List<Episode>,
+    /** Only for an unreadable day in the 30 day pool: the day those episodes were first seen, so a window can still age them. */
+    val seen: LocalDate? = null,
 )
 
 /** The episode's own day decides when it is readable; an unreadable date falls back to the day it was first seen. */
@@ -187,6 +189,7 @@ fun newEpisodes(
     store: EpisodeStore,
     today: LocalDate,
     windowDays: Int = NEWS_DAYS,
+    splitUnreadable: Boolean = false,
 ): List<DayGroup> {
     val oldest = today.toEpochDays() - (windowDays.coerceIn(1, NEWS_KEEP_DAYS) - 1)
     val recent =
@@ -195,13 +198,14 @@ fun newEpisodes(
             .distinctBy { it.episode.song.id }
     val groups =
         recent
-            .groupBy { it.day }
-            .map { (day, entries) ->
-                DayGroup(day, entries.sortedByDescending { it.firstSeen.toEpochDays() }.map { it.episode })
+            .groupBy { if (it.day == null && splitUnreadable) Pair<LocalDate?, LocalDate?>(null, it.firstSeen) else Pair(it.day, null) }
+            .map { (key, entries) ->
+                DayGroup(key.first, entries.sortedByDescending { it.firstSeen.toEpochDays() }.map { it.episode }, key.second)
             }
     return groups.sortedWith(
         compareBy<DayGroup> { it.day == null }
-            .thenByDescending { it.day?.toEpochDays() ?: Long.MIN_VALUE },
+            .thenByDescending { it.day?.toEpochDays() ?: Long.MIN_VALUE }
+            .thenByDescending { it.seen?.toEpochDays() ?: Long.MIN_VALUE },
     )
 }
 
@@ -326,6 +330,11 @@ private fun EpisodeItem.toSuggestion(): Episode? {
 data class PodcastHomeState(
     val carryOn: List<Episode> = emptyList(),
     val newEpisodes: List<DayGroup> = emptyList(),
+    /**
+     * T80: the same news over the whole 30 days we keep it, so "New episodes count for" can be changed (widened or
+     * narrowed) and Your shows follows at once, without publishing again. Null means only [newEpisodes] is known.
+     */
+    val newsPool: List<DayGroup>? = null,
     val shows: List<Pair<PodcastItem, LocalDate?>> = emptyList(),
     val saved: List<Episode> = emptyList(),
     val loading: Boolean = false,

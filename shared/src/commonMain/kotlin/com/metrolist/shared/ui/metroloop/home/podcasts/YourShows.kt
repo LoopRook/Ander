@@ -54,12 +54,9 @@ fun showStatuses(
     val counts = HashMap<String, Int>()
     val newest = HashMap<String, Episode>()
     val newestDays = HashMap<String, LocalDate?>()
-    for (group in state.newEpisodes) {
-        if (windowDays != null && today != null && group.day != null &&
-            today.toEpochDays() - group.day.toEpochDays() >= windowDays
-        ) {
-            continue
-        }
+    for (group in state.newsPool ?: state.newEpisodes) {
+        val age = group.day ?: group.seen
+        if (windowDays != null && today != null && age != null && today.toEpochDays() - age.toEpochDays() >= windowDays) continue
         for (episode in group.episodes) {
             if (episode.song.id in started) continue
             val id = episode.owner() ?: continue
@@ -90,9 +87,9 @@ fun showStatuses(
     }
 }
 
-/** The shows with new episodes that share one day. [day] is null for episodes whose date could not be read. */
+/** The shows with new episodes that share one day. A show whose newest episode has no readable date is never in a day. */
 data class ShowsDayGroup(
-    val day: LocalDate?,
+    val day: LocalDate,
     val shows: List<ShowStatus>,
 )
 
@@ -119,9 +116,10 @@ data class YourShowsModel(
 /**
  * Splits [statuses] for drawing.
  *
- * - Shows with new episodes are grouped by the day of their newest episode; newest day first, the unreadable day last, at
- *   most [maxGroups] groups. Inside a day the show with most new episodes comes first, then list order.
- * - Shows with new episodes that fell outside the groups are chips with a dot, ahead of every other chip.
+ * - Shows with new episodes are grouped by the day of their newest episode; newest day first, at most [maxGroups] groups.
+ *   Inside a day the show with most new episodes comes first, then list order.
+ * - Shows with new episodes that fell outside the groups, and those whose newest episode has no readable date (they take
+ *   no day slot), are chips with a dot, ahead of every other chip.
  * - A show with no new episodes and a part-played one is a part-played row, least time left first (unknown last): after
  *   the groups in [HomeShowsOrderB.NEW_FIRST], before them in [HomeShowsOrderB.TIME_LEFT].
  * - Every other show is a plain chip, in the order [statuses] had them.
@@ -134,14 +132,15 @@ fun yourShowsModel(
     val withNews = statuses.filter { it.newCount > 0 }
     val days =
         withNews
-            .groupBy { it.newestDay }
+            .mapNotNull { status -> status.newestDay?.let { it to status } }
+            .groupBy({ it.first }, { it.second })
             .toList()
-            .sortedWith(
-                compareBy<Pair<LocalDate?, List<ShowStatus>>> { it.first == null }
-                    .thenByDescending { it.first?.toEpochDays() ?: Long.MIN_VALUE },
-            )
+            .sortedByDescending { it.first.toEpochDays() }
+    val undated = withNews.filter { it.newestDay == null }
     val groups = days.take(maxGroups).map { (day, shows) -> ShowsDayGroup(day, shows.sortedByDescending { it.newCount }) }
-    val outside = days.drop(maxGroups).flatMap { (_, shows) -> shows.sortedByDescending { it.newCount } }
+    val outside =
+        days.drop(maxGroups).flatMap { (_, shows) -> shows.sortedByDescending { it.newCount } } +
+            undated.sortedByDescending { it.newCount }
     val others = statuses.filter { it.newCount == 0 }
     val part =
         others
@@ -188,19 +187,12 @@ fun showsSortLabel(order: HomeShowsOrderB): ShowsSortLabel = ShowsSortLabel(orde
 
 /**
  * The merged grid's rows for [count] chips in [columns] columns: whole rows. The last row has one chip when the count is
- * odd, and that chip takes the full width ([chipTakesFullWidth]).
+ * odd, and that chip takes the full width ([chipGridCells] gives it the whole row).
  */
 fun chipGridRows(
     count: Int,
     columns: Int = SHOWS_CHIP_COLUMNS,
 ): Int = if (count <= 0) 0 else (count + columns - 1) / columns
-
-/** True for the chip at [index] when it is alone on the last row, so it fills the row. */
-fun chipTakesFullWidth(
-    index: Int,
-    count: Int,
-    columns: Int = SHOWS_CHIP_COLUMNS,
-): Boolean = index == count - 1 && count % columns == 1 && columns > 1
 
 /** The chips of row [row] (0 based) of the grid, at most [columns] of them. */
 fun <T> chipGridRow(
@@ -208,6 +200,26 @@ fun <T> chipGridRow(
     row: Int,
     columns: Int = SHOWS_CHIP_COLUMNS,
 ): List<T> = chips.drop(row * columns).take(columns)
+
+/** One chip of a grid row and its [share] of the row's width (1 is the whole row). */
+data class ChipCell<T>(
+    val chip: T,
+    val share: Float,
+)
+
+/**
+ * What both home styles draw for row [row] of the grid: each chip with its share of the width. A full row gives each chip
+ * an equal share; a lone chip on the last row of an odd count gets the whole row. The drawing takes its widths from here
+ * (a share is the chip's weight in the row), so what is tested is what is drawn.
+ */
+fun <T> chipGridCells(
+    chips: List<T>,
+    row: Int,
+    columns: Int = SHOWS_CHIP_COLUMNS,
+): List<ChipCell<T>> {
+    val cells = chipGridRow(chips, row, columns)
+    return cells.map { ChipCell(it, 1f / cells.size) }
+}
 
 /** Chips sit in a fixed grid of this many columns; a long or CJK name is cut with an ellipsis, never wrapped. */
 const val SHOWS_CHIP_COLUMNS = 2

@@ -28,7 +28,20 @@ const val SHOWS_DAY_NUMBER_LEFT = 20f
 const val SHOWS_DAY_NUMBER_WIDTH = 60f
 const val SHOWS_DAY_NUMBER_TOP = 10f
 const val SHOWS_DAY_NUMBER_MAX_SP = 46f
-const val SHOWS_DAY_NUMBER_MIN_SP = 26f
+const val SHOWS_DAY_NUMBER_MIN_SP = 14f
+
+/** The widest a bold digit is, in em, with a safety margin; the smallest day number must still fit its column with it. */
+const val SHOWS_DIGIT_MAX_EM = 0.62f
+
+/**
+ * The width in dp the two digits of the day of the month need at their SMALLEST size at [m]: the size the drawing falls
+ * back to when nothing larger fits, and the phone's text size applied. The column is [SHOWS_DAY_NUMBER_WIDTH] units wide,
+ * so this must never be more than [showsDayNumberColumnDp].
+ */
+fun showsDayNumberSmallestDp(m: ShowsMetrics): Float = 2f * SHOWS_DIGIT_MAX_EM * m.sp(SHOWS_DAY_NUMBER_MIN_SP) * m.fontScale
+
+/** The day number column's width in dp at [m]. */
+fun showsDayNumberColumnDp(m: ShowsMetrics): Float = SHOWS_DAY_NUMBER_WIDTH * m.scale
 
 // A waiting row: 72 high with a 50 play button; a suggested row (Popular on YouTube Music) stays the slim 56.
 const val SHOWS_ROW_HEIGHT = 72f
@@ -87,11 +100,14 @@ const val SHOWS_DOT = 8f
 /** The chip panel's tilt, as a share of the normal tilt. */
 const val SHOWS_FLAT_TILT_SHARE = 0.25f
 
+/** The play button of a row: 50 design units, but never under 48 dp (the touch area is the whole circle). */
+fun showsPlaySize(m: ShowsMetrics): Float = m.tap(SHOWS_PLAY_SIZE)
+
 /** A waiting row's height: 72, or what its two lines need at this text size, and never under 48 dp or the play button. */
 fun showsRowHeight(m: ShowsMetrics): Float {
     val text =
         m.lineUnits(SHOWS_NAME_SP, SHOWS_NAME_LINE) + m.lineUnits(SHOWS_FACT_SP, SHOWS_FACT_LINE) + SHOWS_FACT_GAP
-    return m.tap(maxOf(SHOWS_ROW_HEIGHT, text + 2 * SHOWS_ROW_PAD_Y, SHOWS_PLAY_SIZE + 2 * SHOWS_ROW_PAD_Y))
+    return m.tap(maxOf(SHOWS_ROW_HEIGHT, text + 2 * SHOWS_ROW_PAD_Y, showsPlaySize(m) + 2 * SHOWS_ROW_PAD_Y))
 }
 
 /** One row's step: its height and the gap to the next. */

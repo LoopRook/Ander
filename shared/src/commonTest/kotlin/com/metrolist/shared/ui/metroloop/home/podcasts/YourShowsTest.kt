@@ -120,6 +120,28 @@ class YourShowsTest {
     }
 
     @Test
+    fun changingTheWindowNeedsNoNewPublishBecauseThePoolHoldsThirtyDays() {
+        // Published at 7 days: the state's own list holds only the 2 day old episode, the pool holds both.
+        val recent = DayGroup(day(2), listOf(episode("a2", "a", 30)))
+        val older = DayGroup(day(20), listOf(episode("a20", "a", 30)))
+        val s = PodcastHomeState(newEpisodes = listOf(recent), newsPool = listOf(recent, older), shows = listOf(show("a") to null))
+        assertEquals(1, showStatuses(s, 7, today).single().newCount)
+        assertEquals(2, showStatuses(s, 30, today).single().newCount)
+        assertEquals(1, showStatuses(s, 14, today).single().newCount)
+        // Narrowing works the same way, from the pool.
+        assertEquals(0, showStatuses(s, 2, today).single().newCount)
+    }
+
+    @Test
+    fun anUnreadableDayIsAgedByTheDayItWasFirstSeen() {
+        val seen = DayGroup(null, listOf(episode("u", "a", 30)), seen = day(20))
+        val s = PodcastHomeState(newsPool = listOf(seen), shows = listOf(show("a") to null))
+        assertEquals(0, showStatuses(s, 7, today).single().newCount)
+        assertEquals(1, showStatuses(s, 30, today).single().newCount)
+        assertNull(showStatuses(s, 30, today).single().newestDay)
+    }
+
+    @Test
     fun anEpisodeExactlyAsOldAsTheWindowIsNotNew() {
         val s = state(shows = listOf("a"), news = listOf(7 to listOf(episode("e", "a", 30))))
         assertEquals(0, showStatuses(s, 7, today).single().newCount)
@@ -209,7 +231,7 @@ class YourShowsTest {
     }
 
     @Test
-    fun anUnreadableDayGroupGoesLastAndCountsTowardTheThree() {
+    fun aShowWithNoReadableDateTakesNoDaySlotAndIsADottedChip() {
         val model =
             yourShowsModel(
                 listOf(
@@ -220,11 +242,28 @@ class YourShowsTest {
                 ),
                 HomeShowsOrderB.NEW_FIRST,
             )
+        // The three dated days all fit; the unknown one is not a day at all, only a dotted chip.
         assertEquals(listOf(day(0), day(1), day(2)), model.groups.map { it.day })
         assertEquals(listOf("unknown"), chipIds(model))
         assertTrue(model.chips.single().newDot)
-        val short = yourShowsModel(listOf(status("unknown", news = 3), status("a", news = 1, ago = 0)), HomeShowsOrderB.NEW_FIRST)
-        assertEquals(listOf(day(0), null), short.groups.map { it.day })
+        // Alone, it is still not a day: no rows, one dotted chip.
+        val alone = yourShowsModel(listOf(status("unknown", news = 3)), HomeShowsOrderB.NEW_FIRST)
+        assertTrue(alone.groups.isEmpty())
+        assertEquals(listOf("unknown"), chipIds(alone))
+        // A fourth dated day and an unknown one both become dotted chips: the later dated day first, then the unknown one.
+        val many =
+            yourShowsModel(
+                listOf(
+                    status("unknown", news = 3, ago = null),
+                    status("a", news = 1, ago = 0),
+                    status("b", news = 1, ago = 1),
+                    status("c", news = 1, ago = 2),
+                    status("d", news = 1, ago = 3),
+                ),
+                HomeShowsOrderB.NEW_FIRST,
+            )
+        assertEquals(listOf("d", "unknown"), chipIds(many))
+        assertEquals(listOf(true, true), many.chips.map { it.newDot })
     }
 
     @Test
@@ -303,23 +342,19 @@ class YourShowsTest {
         assertEquals(listOf("a", "b"), chipGridRow(three, 0))
         assertEquals(listOf("c"), chipGridRow(three, 1))
         assertEquals(emptyList(), chipGridRow(three, 2))
-        assertEquals(listOf(false, false, true), three.indices.map { chipTakesFullWidth(it, 3) })
-        assertEquals(listOf(false, false), (0 until 2).map { chipTakesFullWidth(it, 2) })
-        assertEquals(listOf(true), (0 until 1).map { chipTakesFullWidth(it, 1) })
-        assertEquals(listOf(false, false, false, false), (0 until 4).map { chipTakesFullWidth(it, 4) })
-        // A lone last chip is the only one that is ever full width.
+        // The widths the screens draw with (a chip's weight in its row): half each on a full row, the whole row for a lone chip.
+        assertEquals(listOf(0.5f, 0.5f), chipGridCells(three, 0).map { it.share })
+        assertEquals(listOf("c"), chipGridCells(three, 1).map { it.chip })
+        assertEquals(listOf(1f), chipGridCells(three, 1).map { it.share })
+        assertEquals(listOf(1f), chipGridCells(listOf("a"), 0).map { it.share })
+        assertEquals(listOf(0.5f, 0.5f), chipGridCells(listOf("a", "b"), 0).map { it.share })
+        // Every row of every count is filled edge to edge, and a lone chip appears exactly when the count is odd.
         for (count in 0..41) {
-            assertEquals(
-                if (count % 2 ==
-                    1
-                ) {
-                    1
-                } else {
-                    0
-                },
-                (0 until count).count { chipTakesFullWidth(it, count) },
-                "count $count",
-            )
+            val all = List(count) { "c$it" }
+            val rows = (0 until chipGridRows(count)).map { chipGridCells(all, it) }
+            assertEquals(all, rows.flatten().map { it.chip }, "count $count")
+            rows.forEach { assertEquals(1f, it.sumOf { cell -> cell.share.toDouble() }.toFloat(), 0.0001f, "count $count") }
+            assertEquals(count % 2, rows.count { it.size == 1 }, "count $count")
         }
     }
 

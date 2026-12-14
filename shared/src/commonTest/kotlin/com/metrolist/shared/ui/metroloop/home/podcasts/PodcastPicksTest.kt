@@ -109,6 +109,26 @@ class PodcastPicksTest {
     }
 
     @Test
+    fun theThirtyDayPoolHoldsWhatAWiderWindowNeedsAndAgesAnUnreadableDayByItsFirstSight() {
+        val store =
+            EpisodeStore(checked = mapOf("Sample show" to today.minus(40, DateTimeUnit.DAY)))
+                .withShowPage(
+                    "Sample show",
+                    listOf(item("old21", "21 days ago"), item("fresh", "2 days ago"), item("undated", null)),
+                    today,
+                )
+        fun ids(groups: List<DayGroup>) = groups.flatMapTo(HashSet()) { group -> group.episodes.map { it.song.id } }
+        assertEquals(setOf("fresh", "undated"), ids(newEpisodes(store, today)))
+        val pool = newEpisodes(store, today, NEWS_KEEP_DAYS, splitUnreadable = true)
+        assertEquals(setOf("fresh", "old21", "undated"), ids(pool))
+        // Newest day first; the unreadable day last, and it knows the day it was first seen.
+        assertEquals(listOf(today.minus(2, DateTimeUnit.DAY), today.minus(21, DateTimeUnit.DAY), null), pool.map { it.day })
+        assertEquals(listOf(null, null, today), pool.map { it.seen })
+        // The 7 day list is the same news with the window applied.
+        assertEquals(setOf("fresh", "undated"), ids(newEpisodes(store, today, 7, splitUnreadable = true)))
+    }
+
+    @Test
     fun anEmptyFirstPageMarksNothingChecked() {
         val empty = EpisodeStore().withShowPage("Sample show", emptyList(), today)
         assertTrue("Sample show" !in empty.checked)
