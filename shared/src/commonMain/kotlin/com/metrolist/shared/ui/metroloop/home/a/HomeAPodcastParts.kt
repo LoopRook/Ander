@@ -11,8 +11,10 @@ package com.metrolist.shared.ui.metroloop.home.a
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,8 +106,13 @@ import com.metrolist.shared.ui.metroloop.home.b.timePanelMinutes
 import com.metrolist.shared.ui.metroloop.home.b.wholeMinutes
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
+import com.metrolist.shared.ui.metroloop.home.podcasts.MarkPlayedMenu
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
+import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
+import com.metrolist.shared.ui.metroloop.home.podcasts.swipeAwayToPlayed
+import com.metrolist.shared.ui.metroloop.home.podcasts.swipeThresholdDp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -200,7 +207,15 @@ internal fun PodcastACarryOn(
             Modifier
                 .offset(x = metrics.dp(PODCAST_A_CARRY_LEFT))
                 .size(width = metrics.dp(PODCAST_A_CARRY_WIDTH), height = metrics.dp(PODCAST_A_CARRY_HEIGHT))
-                .clip(RoundedCornerShape(metrics.dp(PODCAST_A_CARRY_RADIUS))),
+                .clip(RoundedCornerShape(metrics.dp(PODCAST_A_CARRY_RADIUS)))
+                // T80: a swipe either way marks the episode played; TalkBack gets "Mark as played" as an action.
+                .swipeAwayToPlayed(
+                    enabled = canMarkPlayed(lead),
+                    resetKey = lead.song.id,
+                    thresholdDp = swipeThresholdDp(metrics.scale),
+                    animationsOn = context.animationsOn,
+                    onPlayed = { context.swipes.markPlayed(lead) },
+                ).markPlayedAction(canMarkPlayed(lead)) { context.swipes.markPlayed(lead) },
         ) {
             AsyncImage(
                 url = lead.song.displayThumbnailUrl,
@@ -316,6 +331,7 @@ internal fun PodcastAAlso(
                     look = look,
                     metrics = metrics,
                     onClick = { PodcastACarryOrderMemory.swap(episodes, index + 1) },
+                    onPlayed = { context.swipes.markPlayed(episode) },
                 )
             }
         }
@@ -323,20 +339,27 @@ internal fun PodcastAAlso(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun AlsoCard(
     episode: Episode,
     look: HomeLook,
     metrics: HomeAMetrics,
     onClick: () -> Unit,
+    onPlayed: () -> Unit,
 ) {
     val label = stringResource(Res.string.metroloop_homea_put_on_top, episode.song.title)
     val minutes = wholeMinutes(episode.leftMs)
+    // T80: this row scrolls sideways, so a sideways swipe would fight the scroll. A long press opens "Mark as played".
+    var menu by remember { mutableStateOf(false) }
+    val canMark = canMarkPlayed(episode)
     Column(
         Modifier
             .width(metrics.dp(PODCAST_A_ALSO_ITEM))
             .semantics { contentDescription = label }
-            .clickable(role = Role.Button, onClick = onClick),
+            .markPlayedAction(canMark, onPlayed)
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = if (canMark) ({ menu = true }) else null),
     ) {
+        MarkPlayedMenu(expanded = menu, onDismiss = { menu = false }, onPlayed = onPlayed)
         AsyncImage(
             url = episode.song.displayThumbnailUrl,
             contentDescription = null,
@@ -630,187 +653,6 @@ private fun PlayCircle(
 }
 
 @Composable
-internal fun PodcastANew(
-    area: HomeASlotArea,
-    context: HomeAPodcastContext,
-) {
-    val slabs = remember(context.state) { podcastASlabs(context.state) }
-    if (slabs.isEmpty()) return
-    val look = context.look
-    val metrics = area.metrics
-    val density = LocalDensity.current
-    // Read again on each refresh, so "Today" stays right across midnight.
-    val day =
-        remember(context.state) {
-            Clock.System
-                .now()
-                .toLocalDateTime(TimeZone.currentSystemDefault())
-                .date
-        }
-    val days = slabs.map { slab -> slab.day?.let { dayWord(it, day) }?.let { dayWordText(it) } }
-    val words = days.map { it ?: "" }
-    val newHeading = stringResource(Res.string.metroloop_podcast_new_heading)
-    val family = homeFontFamily()
-    val giantStyle =
-        remember(density.fontScale, family) {
-            TextStyle(
-                fontFamily = family,
-                fontWeight = FontWeight.Normal,
-                fontSize = PODCAST_A_NEW_GIANT_SP.sp,
-                lineHeight = (PODCAST_A_NEW_GIANT_SP * 1.1f).sp,
-                letterSpacing = (-0.07).em,
-            )
-        }
-    val measurer = rememberTextMeasurer()
-    val starts = remember(words, giantStyle, density.density, density.fontScale) { wordStarts(words, giantStyle, measurer) }
-    val spaceWidth =
-        remember(giantStyle, density.density, density.fontScale) {
-            measurer.measure(AnnotatedString(" "), giantStyle).size.width
-        }
-    val ppu = density.density * metrics.scale
-    val strip = rememberScrollState()
-    val step: () -> Float = { podcastASlabStep(strip.value.toFloat(), PODCAST_A_SLAB_STEP * ppu) }
-    Box(Modifier.fillMaxSize()) {
-        Row(
-            Modifier
-                .offset(x = metrics.dp(PODCAST_A_SIDE))
-                .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .graphicsLayer { translationX = -podcastAWordOffset(starts, step()) }
-                .clearAndSetSemantics {
-                    heading()
-                    contentDescription = newHeading
-                },
-        ) {
-            words.forEachIndexed { index, word ->
-                if (index > 0) Spacer(Modifier.width(with(density) { spaceWidth.toDp() }))
-                Text(
-                    text = word,
-                    style = giantStyle.copy(color = look.accent),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-        Row(
-            Modifier
-                .offset(y = metrics.dp(PODCAST_A_NEW_STRIP_TOP))
-                .horizontalScroll(strip)
-                .padding(start = metrics.dp(PODCAST_A_SIDE), end = metrics.dp(PODCAST_A_SLAB_END_PAD)),
-            horizontalArrangement = Arrangement.spacedBy(metrics.dp(PODCAST_A_SLAB_GAP)),
-        ) {
-            slabs.forEachIndexed { index, slab ->
-                NewSlab(
-                    slab = slab,
-                    dayText = days[index],
-                    index = index,
-                    metrics = metrics,
-                    ppu = ppu,
-                    step = step,
-                    look = look,
-                    actions = context.actions,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NewSlab(
-    slab: PodcastASlab,
-    dayText: String?,
-    index: Int,
-    metrics: HomeAMetrics,
-    ppu: Float,
-    step: () -> Float,
-    look: HomeLook,
-    actions: HomeAPodcastActions,
-) {
-    val episode = slab.episode
-    val showId = episode.showId ?: episode.song.podcastId
-    val detail = podcastADetail(episode)
-    val spokenDetail = podcastADetail(episode, dayText)
-    val playLabel = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
-    val playDescription = stringResource(Res.string.metroloop_podcast_row_desc, playLabel, spokenDetail)
-    val captionDescription = stringResource(Res.string.metroloop_podcast_row_desc, episode.song.title, spokenDetail)
-    Box(
-        Modifier
-            .width(metrics.dp(PODCAST_A_SLAB_WIDTH))
-            .height(metrics.dp(PODCAST_A_SLAB_HEIGHT)),
-    ) {
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .size(metrics.dp(PODCAST_A_SLAB_PICTURE))
-                .graphicsLayer { translationX = podcastASlabPictureOffset(index, step()) * ppu }
-                .clip(RoundedCornerShape(metrics.dp(PODCAST_A_SLAB_PICTURE_RADIUS)))
-                .semantics { contentDescription = playDescription }
-                .clickable(role = Role.Button, onClick = { actions.play(episode.song) }),
-        ) {
-            AsyncImage(
-                url = episode.song.displayThumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        val shadow = homeBShadow(look)
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(bottom = metrics.dp(PODCAST_A_CAPTION_BOTTOM))
-                .graphicsLayer { translationX = podcastASlabCaptionOffset(index, step()) * ppu }
-                .width(metrics.dp(PODCAST_A_CAPTION_WIDTH))
-                .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(metrics.dp(PODCAST_A_CAPTION_RADIUS)),
-                    clip = false,
-                    ambientColor = shadow,
-                    spotColor = shadow,
-                ).background(if (look.isDark) CaptionDark else CaptionLight, RoundedCornerShape(metrics.dp(PODCAST_A_CAPTION_RADIUS)))
-                .semantics { contentDescription = captionDescription }
-                .then(
-                    if (showId == null) {
-                        Modifier
-                    } else {
-                        Modifier.clickable(role = Role.Button, onClick = { actions.openShow(showId) })
-                    },
-                ).padding(
-                    start = metrics.dp(PODCAST_A_CAPTION_PAD_X),
-                    top = metrics.dp(PODCAST_A_CAPTION_PAD_TOP),
-                    end = metrics.dp(PODCAST_A_CAPTION_PAD_X),
-                    bottom = metrics.dp(PODCAST_A_CAPTION_PAD_BOTTOM),
-                ),
-        ) {
-            Text(
-                text = episode.song.title,
-                color = CaptionInk,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
-                lineHeight = (22f * 1.1f).sp,
-                letterSpacing = (-0.03).em,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-            if (detail.isNotEmpty()) {
-                Text(
-                    text = detail,
-                    color = CaptionInkSoft,
-                    fontFamily = homeFontFamily(),
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 13.5.sp,
-                    lineHeight = (13.5f * 1.4f).sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun PodcastAShows(
     area: HomeASlotArea,
     context: HomeAPodcastContext,
@@ -930,6 +772,8 @@ internal fun PodcastAHeading(
     look: HomeLook,
     metrics: HomeAMetrics,
     top: Float = 0f,
+    /** T80: design units kept clear at the right edge, for the sort icon. */
+    endReserve: Float = PODCAST_A_SIDE,
 ) {
     Text(
         text = text,
@@ -943,7 +787,7 @@ internal fun PodcastAHeading(
         overflow = TextOverflow.Ellipsis,
         modifier =
             Modifier
-                .padding(start = metrics.dp(PODCAST_A_SIDE), top = metrics.dp(top), end = metrics.dp(PODCAST_A_SIDE))
+                .padding(start = metrics.dp(PODCAST_A_SIDE), top = metrics.dp(top), end = metrics.dp(endReserve))
                 .semantics { heading() },
     )
 }
@@ -983,31 +827,3 @@ private fun progressFill(look: HomeLook): Color =
 
 /** The Also row's progress track: 15% of the page's ink on light, 24% of white on dark. */
 private fun progressTrack(look: HomeLook): Color = if (look.isDark) CardTrack else ProgressLightTrack
-
-/** Each giant word's x in pixels: the word widths and one space between them. */
-private fun wordStarts(
-    words: List<String>,
-    style: TextStyle,
-    measurer: TextMeasurer,
-): List<Float> {
-    val space =
-        measurer
-            .measure(AnnotatedString(" "), style)
-            .size.width
-            .toFloat()
-    var x = 0f
-    return words.map { word ->
-        val start = x
-        x +=
-            if (word.isEmpty()) {
-                0f
-            } else {
-                measurer
-                    .measure(AnnotatedString(word), style)
-                    .size.width
-                    .toFloat()
-            }
-        x += space
-        start
-    }
-}

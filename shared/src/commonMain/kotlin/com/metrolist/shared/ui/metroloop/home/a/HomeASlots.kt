@@ -27,12 +27,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.HomeShowsLookA
+import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBActions
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPodcastActions
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
+import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedSwipeHolder
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 
 /** What the music parts can ask the app to do: the same set style B uses (play, open, Not today, lead, go to). */
 typealias HomeAActions = HomeBActions
@@ -68,6 +71,16 @@ class HomeAPodcastContext(
     val actions: HomeAPodcastActions,
     /** T76: how Your shows is drawn. */
     val showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
+    /** T80: the order, the "New episodes count for" window and the day Your shows is built from. */
+    val inputs: ShowsInputs = ShowsInputs(),
+    val onShowsOrder: (HomeShowsOrderB) -> Unit = {},
+    /** T80: rows get a play button and a tap opens the show. */
+    val playButtons: Boolean = false,
+    /** T80: Library chips take a wash of their cover. */
+    val chipTint: Boolean = false,
+    /** T80: marking a part-played item as played, and its Undo. */
+    val swipes: PlayedSwipeHolder = PlayedSwipeHolder { _, _, _ -> },
+    val animationsOn: Boolean = true,
 )
 
 /**

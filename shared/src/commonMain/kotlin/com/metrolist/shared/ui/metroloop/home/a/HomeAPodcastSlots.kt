@@ -35,14 +35,6 @@ fun HomeAHowLongSlot(
 }
 
 @Composable
-fun HomeANewEpisodesSlot(
-    area: HomeASlotArea,
-    context: HomeAPodcastContext,
-) {
-    PodcastANew(area, context)
-}
-
-@Composable
 fun HomeAShowsSlot(
     area: HomeASlotArea,
     context: HomeAPodcastContext,
