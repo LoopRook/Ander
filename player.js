@@ -364,7 +364,7 @@
     const mkPane = s => { const p = el('div', 'pane'); const i = el('img'); i.src = cover(s.k); i.alt = ''; i.width = 600; i.height = 600; p.append(i); return p; };
     const finish = () => { if (running) { running(); running = null; } };
 
-    function change(s, dir, how) {
+    function change(s, dir) {
       finish();
       setMesh(s);
       const prev = pane;
@@ -376,13 +376,7 @@
       if (RM.matches || o.lyrics) { prev.remove(); return; }
       const sign = dir < 0 ? -1 : 1;
       tx.animate([{ opacity: 0, transform: `translateX(${sign * 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)' });
-      if (how === 'classic') {
-        const e = 'cubic-bezier(.4,0,.2,1)';
-        const a1 = pane.animate([{ transform: `translateX(${sign * 100}%) scale(.95)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: e });
-        const a2 = prev.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-sign * 100}%) scale(.95)`, opacity: 0 }], { duration: 260, easing: e, fill: 'forwards' });
-        running = () => { a1.cancel(); a2.cancel(); prev.remove(); };
-        a2.onfinish = () => { prev.remove(); running = null; };
-      } else sketch(prev, pane, sign);
+      sketch(prev, pane, sign);
     }
     /* Sketch Wave, drawn with CSS masks and one SVG filter: the old cover turns to pencil, a wave front carries the pencil of
        the new cover across, then the new cover blooms back to colour. (The app does this in a shader.) */
@@ -435,7 +429,7 @@
 
   /* ============================================================ part 1: the player */
   function initPlayer(root) {
-    const st = { i: 0, pos: 42, playing: !RM.matches, active: false, bar: 'glow', tr: 'classic', mode: 'full' };
+    const st = { i: 0, pos: 42, playing: !RM.matches, active: false, bar: 'glow', mode: 'full' };
     const stage = el('div', 'pp-stage'), cardHost = el('div'), panel = el('div', 'pp-ctl');
     stage.append(cardHost, panel); root.append(stage);
     const dur = () => SONGS[st.i].d;
@@ -449,9 +443,9 @@
     card.setSong(SONGS[0]); card.bar.kind('glow'); card.setMode('full', true);
     const wash = () => stage.style.setProperty('--pc', SONGS[st.i].m[0]);
     const paint = () => { card.setPos(st.pos, dur()); };
-    const go = (d, how) => {
+    const go = d => {
       st.i = (st.i + d + SONGS.length) % SONGS.length; st.pos = 0; wash();
-      card.change(SONGS[st.i], d, how || st.tr); paint();
+      card.change(SONGS[st.i], d); paint();
     };
     const play = b => { st.playing = b; card.setPlaying(b); sync(); };
     const loop = runner(dt => {
@@ -474,10 +468,9 @@
     });
     const setMode = (m, fromCard) => { st.mode = m; if (!fromCard) card.setMode(m); for (const c of $$('.seg[data-w=mode] button', panel)) c.setAttribute('aria-pressed', String(c.dataset.v === m)); };
     const c1 = seg('Progress bar', [['glow', 'Glow'], ['squiggly', 'Squiggly']], 'glow', v => { st.bar = v; card.bar.kind(v); card.bar.playing(st.playing); sync(); });
-    const c2 = seg('Song change', [['classic', 'Classic'], ['sketch', 'Sketch Wave']], 'classic', v => { st.tr = v; });
     const c3 = seg('Player', [['full', 'Full player'], ['mini', 'Mini player']], 'full', v => setMode(v));
     $('.seg', c3).dataset.w = 'mode';
-    panel.append(c1, c2, c3, el('p', 'help', 'Press next, or drag the bar. Sketch Wave turns the old cover to pencil and brings the new one back in colour. Drag the player down to shrink it to the bar. On the bar, tap or drag up to open, swipe sideways to change song, and swipe down to dismiss it.'));
+    panel.append(c1, c3, el('p', 'help', 'Press next, or drag the bar. Drag the player down to shrink it to the bar. On the bar, tap or drag up to open, swipe sideways to change song, and swipe down to dismiss it.'));
     wash(); paint(); card.setPlaying(st.playing);
     presence(root, on => { st.active = on; sync(); });
     RM.addEventListener('change', sync);
