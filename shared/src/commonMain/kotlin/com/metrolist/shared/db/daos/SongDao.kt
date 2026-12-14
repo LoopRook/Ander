@@ -69,6 +69,17 @@ data class SongSearchRow(
     val artistNames: String?,
 )
 
+data class FolderImportSongRow(
+    val id: String,
+    val title: String,
+    val customTitle: String?,
+    val customArtist: String?,
+    val albumName: String?,
+    val duration: Int,
+    val thumbnailUrl: String?,
+    val artistNames: String?,
+)
+
 fun SongSearchRow.matchesNormalizedMetadata(normalizedQuery: String): Boolean =
     customArtist?.containsNormalized(normalizedQuery) == true ||
         albumName?.containsNormalized(normalizedQuery) == true ||
@@ -366,6 +377,17 @@ interface SongDao {
     @Transaction
     @Query("SELECT * FROM song")
     fun allSongs(): Flow<List<Song>>
+
+    @Query(
+        """
+        SELECT song.id, song.title, song.customTitle, song.customArtist, song.albumName, song.duration, song.thumbnailUrl,
+            (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name AS name FROM song_artist_map sam JOIN artist a ON a.id = sam.artistId WHERE sam.songId = song.id ORDER BY sam.position)) AS artistNames
+        FROM song
+        WHERE song.isLocal = 0
+        ORDER BY song.rowid
+        """,
+    )
+    suspend fun folderImportSongs(): List<FolderImportSongRow>
 
     @Query(
         """

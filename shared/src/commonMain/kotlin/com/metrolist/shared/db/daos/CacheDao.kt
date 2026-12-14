@@ -301,6 +301,9 @@ interface CacheDao {
     @Query("SELECT * FROM cached_audio WHERE songId = :songId")
     suspend fun cachedAudio(songId: String): CachedAudioEntity?
 
+    @Query("SELECT * FROM cached_audio WHERE filePath = :filePath LIMIT 1")
+    suspend fun cachedAudioByPath(filePath: String): CachedAudioEntity?
+
     @Transaction
     @Query("SELECT * FROM cached_audio WHERE kind = :kind ORDER BY cachedAt DESC")
     fun cachedAudioByKind(kind: String): Flow<List<CachedAudioEntity>>
