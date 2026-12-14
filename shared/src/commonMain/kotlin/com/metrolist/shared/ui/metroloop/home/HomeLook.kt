@@ -345,7 +345,7 @@ internal fun darkTopA(
     }
 
 /** How much of the cover style A's Dark theme shows at the top (round 18, option 1). 0 turns it off. */
-internal val COVER_SHARE_TOP_A_DARK =MetroLoopHomeDarkTintDefaultPercent / 100f
+internal val COVER_SHARE_TOP_A_DARK = MetroLoopHomeDarkTintDefaultPercent / 100f
 private const val COVER_WALL_B = 0.62f
 private const val COVER_WALL_HI_B = 0.70f
 private const val COVER_FLOOR_B = 0.34f
