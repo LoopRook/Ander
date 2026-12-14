@@ -69,6 +69,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeHolder
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
+import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T83
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.CoroutineScope
@@ -105,15 +106,20 @@ fun HomeARoute(
     val tintSong = playerConnection?.currentSong?.collectAsState()?.value
     val tintWants = playerConnection?.wantsPlaybackState?.collectAsState()?.value == true
     val tintPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
-    HomeACoverTintDriver(
-        CoverTintInput(
-            theme = settings.metroLoopHomeThemeA,
-            playState = coverPlayState(tintSong != null, tintWants, tintPlaying),
-            songId = tintSong?.id,
-            songColor = HomeACoverTint.songColor,
-            mixColor = HomeAMixLeaderColor.color,
-        ),
-    )
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // Only while the app is in front: a stopped app runs no timer, and coming back starts the driver afresh (adopts at once).
+    if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) {
+        HomeACoverTintDriver(
+            CoverTintInput(
+                theme = settings.metroLoopHomeThemeA,
+                playState = coverPlayState(tintSong != null, tintWants, tintPlaying),
+                songId = tintSong?.id,
+                // a colour that still belongs to the previous song's cover counts as missing
+                songColor = songTintColor(tintSong?.thumbnail, HomeACoverTint.songCover),
+                mixColor = HomeAMixLeaderColor.color,
+            ),
+        )
+    }
 
     val scroll = rememberScrollState(HomePicksHolder.scrollValue)
     LaunchedEffect(scroll) {
@@ -146,7 +152,6 @@ fun HomeARoute(
     }
     LaunchedEffect(podcastHome, side) { if (side == HomeSide.PODCASTS) podcastHome.refresh() }
     // T67: the live watcher runs only while the podcast side is on screen and the app is in front.
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val podcastOnScreen = side == HomeSide.PODCASTS && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     LaunchedEffect(podcastHome, podcastOnScreen) { podcastHome.setVisible(podcastOnScreen) }
     DisposableEffect(podcastHome) { onDispose { podcastHome.setVisible(false) } }

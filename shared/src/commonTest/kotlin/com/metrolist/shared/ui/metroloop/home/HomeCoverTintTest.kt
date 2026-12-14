@@ -153,6 +153,33 @@ class HomeCoverTintTest {
     }
 
     @Test
+    fun aColourThatBelongsToAnotherSongsCoverCountsAsMissing() {
+        val cover = SongCover("thumb1", song)
+        assertEquals(song, songTintColor("thumb1", cover))
+        assertNull(songTintColor("thumb2", cover))
+        assertNull(songTintColor(null, cover))
+        assertNull(songTintColor("thumb1", null))
+    }
+
+    @Test
+    fun aSongChangeNeverAdoptsTheOldColourUnderTheNewIdAndStillWaitsFiveSeconds() {
+        var s = CoverTintState().step(0, input(songColor = songTintColor("thumb1", SongCover("thumb1", song))))
+        assertEquals(song, s.adopted)
+        // song 2 starts; the colour held is still song 1's, so it counts as missing and cannot be adopted for song 2
+        val stale = songTintColor("thumb2", SongCover("thumb1", song))
+        s = s.step(20_000, input(songId = "s2", songColor = stale))
+        s = s.step(20_500, input(songId = "s2", songColor = stale))
+        assertEquals(song, s.adopted)
+        // song 2's own colour lands at 20.8 s; the five seconds count from then, not from the change of song id
+        val own = songTintColor("thumb2", SongCover("thumb2", song2))
+        s = s.step(20_800, input(songId = "s2", songColor = own))
+        s = s.step(25_799, input(songId = "s2", songColor = own))
+        assertEquals(song, s.adopted)
+        s = s.step(25_800, input(songId = "s2", songColor = own))
+        assertEquals(song2, s.adopted)
+    }
+
+    @Test
     fun theStoredDarkTintIsRoundedToTheSliderSteps() {
         assertEquals(0, normalizeDarkTintPercent(-10))
         assertEquals(15, normalizeDarkTintPercent(15))

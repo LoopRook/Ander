@@ -130,13 +130,28 @@ fun coverPlayState(
 object HomeACoverTint {
     var color: Color? by mutableStateOf(null)
 
-    /** The playing song's cover colour, handed over by the app for Mural's route to read. */
-    var songColor: Color? by mutableStateOf(null)
+    /** The last extracted song cover colour with the cover it came from, handed over by the app for Mural's route to read. */
+    var songCover: SongCover? by mutableStateOf(null)
+
+    /** Counts the times the driver (re)started; the page takes the tint change that follows at once, with no fade. */
+    var arrivals: Int by mutableStateOf(0)
 }
 
+/** A cover colour together with the cover (its thumbnail address) it was taken from. */
+data class SongCover(
+    val key: String,
+    val color: Color,
+)
+
+/** The colour for the current song, or null while the colour held still belongs to another song's cover. */
+fun songTintColor(
+    thumbnail: String?,
+    cover: SongCover?,
+): Color? = cover?.takeIf { thumbnail != null && it.key == thumbnail }?.color
+
 /**
- * Runs the settle state machine while Mural's route is composed (nowhere else: Style B, Metrolist and other tabs run no
- * timer) and publishes the settled colour in [HomeACoverTint]. It does not animate: the page fades the tint where it is
+ * Runs the settle state machine while Mural's route is composed and the app is in front (the caller composes it only
+ * then; Style B, Metrolist, other tabs and a backgrounded app run no timer) and publishes the settled colour in [HomeACoverTint]. It does not animate: the page fades the tint where it is
  * drawn. Leaving keeps the last colour (nothing runs while away); coming back adopts the current choice at once, and
  * [rememberTintSpec] keeps that first move from fading.
  */
@@ -152,18 +167,21 @@ fun HomeACoverTintDriver(input: CoverTintInput) {
             state = state.step(origin.elapsedNow().inWholeMilliseconds, input)
         }
     }
+    // A fresh start (Home appearing, or the app coming back to the front) is an arrival: the page takes the first move at once.
+    LaunchedEffect(Unit) { HomeACoverTint.arrivals += 1 }
     LaunchedEffect(state.adopted) { state.adopted?.let { HomeACoverTint.color = it } }
 }
 
-/** How the page moves its top tint: [COVER_TINT_FADE_MS] while it stays on screen, but no fade just after it appears. */
+/** How the page moves its top tint: [COVER_TINT_FADE_MS] while it stays on screen, but no fade just after an arrival. */
 @Composable
 fun rememberTintSpec(animationsOn: Boolean): AnimationSpec<Color> {
-    var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    val arrival = HomeACoverTint.arrivals
+    var settledFor by remember { mutableStateOf(-1) }
+    LaunchedEffect(arrival) {
         delay(COVER_TINT_ARRIVAL_MS)
-        settled = true
+        settledFor = arrival
     }
-    return if (animationsOn && settled) tween(COVER_TINT_FADE_MS) else snap()
+    return if (animationsOn && settledFor == arrival) tween(COVER_TINT_FADE_MS) else snap()
 }
 
 /** After Home appears, a tint change within this long is the current choice catching up, not a change, so it is taken at once. */
