@@ -117,11 +117,11 @@ button.rb{cursor:pointer}
 /* ---------------------------------------------------------------- the bar, the mini player and the opening card (player part)
    The mini player is the top 66 of one bar (the tabs are the 54 under it). The card that opens is cut from the mini's rectangle
    to the whole phone by --p (0 = bar, 1 = open); the other fades come from the script as --fa, --ea, --ma, --ba and --sa. */
-.ip{--hb:#f6f6f8b8;--hbar-base:#f1f1f3;--hsurf:#eeeef2;--hi:#141416;--hs:#404042;--hp:#f3f3f5;--hh:#a52b3a;--hblur:26;--hsat:1.5;
+.ip{--hb:#f6f6f8b8;--hbar-base:#f6f6f8;--hsurf:#eeeef2;--hi:#141416;--hs:#404042;--hp:#f3f3f5;--hh:#a52b3a;--hblur:26;--hsat:1.5;
   --hsh:0 calc(var(--u)*5) calc(var(--u)*10) #2a2c3338,0 calc(var(--u)*1) calc(var(--u)*3) #2a2c3326;
   --th:max(calc(var(--u)*54),44px);--mb:calc(var(--u)*38 + var(--th));--p:1;
   --htop:calc(var(--u)*838 - var(--mb) - var(--u)*66)}
-html[data-style=a]:not([data-theme=light]) .ip{--hb:#1a1a1e9e;--hbar-base:#1b1b1f;--hsurf:#1d1b20;--hi:#fff;--hs:#d7d7d8;--hp:#0d0d0f;--hh:#e4354a;--hsh:0 calc(var(--u)*6) calc(var(--u)*12) #00000070,0 calc(var(--u)*1) calc(var(--u)*3) #00000050}
+html[data-style=a]:not([data-theme=light]) .ip{--hb:#1a1a1e9e;--hbar-base:#1a1a1e;--hsurf:#1d1b20;--hi:#fff;--hs:#d7d7d8;--hp:#0d0d0f;--hh:#e4354a;--hsh:0 calc(var(--u)*6) calc(var(--u)*12) #00000070,0 calc(var(--u)*1) calc(var(--u)*3) #00000050}
 html[data-style=b] .ip{--hb:color-mix(in srgb,color-mix(in srgb,var(--m1) 18%,#f4f4f3) 69%,transparent);--hbar-base:color-mix(in srgb,var(--m1,#5e6a7f) 18%,#f4f4f3);--hi:#141517;--hs:#404042;--hp:#c9cacb;--hblur:44;--hsat:1.7}
 html[data-style=b]:not([data-theme=light]) .ip{--hb:color-mix(in srgb,color-mix(in srgb,var(--m1) 34%,#15151a) 60%,transparent);--hbar-base:color-mix(in srgb,var(--m1,#5e6a7f) 34%,#15151a);--hsurf:#1d1b20;--hi:#f3f3f1;--hs:#c4c4c3;--hp:#3a3b3f;--hh:#e4354a;--hsh:0 calc(var(--u)*6) calc(var(--u)*12) #00000070,0 calc(var(--u)*1) calc(var(--u)*3) #00000050}
 
@@ -153,6 +153,11 @@ html[data-style=b] .hm-grain{display:block}
 .ip-content{position:absolute;inset:0;opacity:var(--ea,1);transform:translateY(calc(var(--htop)*(1 - var(--p))))}
 .hm-grab,.ip-content .ip-title{touch-action:none}
 .hm-grab{position:absolute;left:0;right:0;top:0;height:calc(var(--u)*96)}
+/* the wave sits over the fading mini row as in the app (sheetOverlay is drawn after the sheet content), with the
+   sheet's own clip on an untranslated wrapper so the translation is not applied twice */
+.hm-prism-wrap{position:absolute;inset:0;pointer-events:none;
+  -webkit-clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))));
+  clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))))}
 .hm-prism{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform:translateY(calc(var(--htop)*(1 - var(--p))))}
 
 /* the mini player: a 48 ring round a 40 cover (the cover is play and pause), title and artist, add to playlist, like */

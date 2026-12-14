@@ -169,14 +169,14 @@
     const tab = (k, label, sel) => `<button type="button" class="hm-tab" data-t="${k}" aria-pressed="${sel}" aria-label="${label}">${ic(sel ? k + 'F' : k)}</button>`;
     return '<div class="hm-page" aria-hidden="true"></div><i class="hm-scrim"></i>' +
       `<div class="hm-bar"><i class="hm-grain"></i><div class="hm-tabs" role="group" aria-label="Pages of the app (a demo)">${tab('home', 'Home', true)}${tab('search', 'Search', false)}${tab('lib', 'Library', false)}</div></div>` +
-      '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div></div><canvas class="hm-prism" aria-hidden="true"></canvas></div>' +
+      '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div></div></div>' +
       '<div class="hm-mini"><div class="hm-mrow">' +
         '<button type="button" class="mopen" aria-label="Open the full player"></button>' +
         `<button type="button" class="mpp" aria-label="Pause"><svg class="mrg" viewBox="0 0 48 48" aria-hidden="true"><circle class="rt" cx="24" cy="24" r="24"/><circle class="ra" cx="24" cy="24" r="24" pathLength="100"/></svg><img class="mth" alt="" width="40" height="40"><span class="mpv">${ic('playO')}</span></button>` +
         '<span class="mtx"><b></b><span></span></span>' +
         `<button type="button" class="mact madd" aria-label="Add to playlist">${ic('plAdd')}</button>` +
         `<button type="button" class="mact like mlike" aria-pressed="false" aria-label="Like this song">${ic('heart')}</button>` +
-      '</div></div>';
+      '</div></div><div class="hm-prism-wrap" aria-hidden="true"><canvas class="hm-prism"></canvas></div>';
   }
 
   function makeMini(host, o) {
@@ -219,6 +219,7 @@
       const on = !RM.matches && p > 0 && p < 1;
       if (!on) { if (drawn) { g2.clearRect(0, 0, cvs.width, cvs.height); drawn = false; } return; }
       const W = Math.ceil(host.clientWidth / 2), H = Math.ceil(host.clientHeight / 2);
+      if (!W || !H) { if (drawn) { g2.clearRect(0, 0, cvs.width, cvs.height); drawn = false; } return; } // host collapsed: W/H would make the gradient NaN
       if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
       g2.clearRect(0, 0, W, H); drawn = true;
       const inten = clamp((1 - p) / .2, 0, 1) * Math.pow(clamp(p / .24, 0, 1), 2);
@@ -280,10 +281,11 @@
       spring(p, setP, target, v || 0, SPRING[0], SPRING[1]);
       if (!silent && o.onMode) o.onMode(target ? 'full' : 'mini');
     }
-    function unhide() {
+    /* A mode change from the page's own controls has no gesture behind it: bring the dismissed row straight back.
+       The old unhide() started a dy spring that the following goP() spring cancelled, leaving .hm-mrow translated. */
+    function restore() {
       if (!gone) return;
-      gone = false; host.dataset.gone = '0'; dy = upx() * 66; place(); apply();
-      spring(dy, v => { dy = v; place(); }, 0, 0, 1, Math.sqrt(200));
+      gone = false; host.dataset.gone = '0'; dx = 0; dy = 0; place(); apply();
     }
 
     /* the pointer: sideways follows the finger and skips past 100, up opens with the bar's drag, down pushes the row into the tabs */
@@ -312,7 +314,12 @@
     const end = e => {
       if (!g || e.pointerId !== g.id) return;
       const gg = g; g = null; host.classList.remove('drag');
-      if (!gg.axis) return;
+      if (!gg.axis) {
+        // A tap during a dx/dy spring cancelled it above; settle the row instead of leaving it mid-offset.
+        if (dy) spring(dy, v => { dy = v; place(); }, 0, 0, 1, Math.sqrt(200));
+        else if (dx) spring(dx, v => { dx = v; place(); }, 0, 0, 1, Math.sqrt(200));
+        return;
+      }
       const [vx, vy] = e.type === 'pointercancel' ? [0, 0] : dpv(gg), u = upx();
       if (gg.axis === 'x') {
         if (Math.abs(dx) > 100 * u && o.onSkip) o.onSkip(dx < 0 ? 1 : -1);
@@ -350,7 +357,7 @@
       playing(b) { host.dataset.playing = b ? '1' : '0'; q('.mpp').setAttribute('aria-label', b ? 'Pause' : 'Play'); },
       /* from the page's own control: no gesture, no echo back */
       mode(m, snap) {
-        if (m === 'mini') unhide();
+        restore(); // both directions: a Full player opened after a dismiss must not come back with gone still true
         if (snap || RM.matches) { cancel(); setP(m === 'full' ? 1 : 0); } else goP(m === 'full' ? 1 : 0, 0, true);
       },
       get open() { return p >= .5; },
