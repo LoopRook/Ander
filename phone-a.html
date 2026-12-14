@@ -64,7 +64,7 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 .lay .sub{margin:-6px 20px 14px;color:#ffffffb0}.seg.col{flex-direction:column;width:auto}.seg.col button{text-align:left;padding:13px 16px}
 .lit{position:relative;overflow:hidden}.lit:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(130px at var(--x,50%) var(--y,50%),#ffffff5c,transparent)}.lit:active:after,.lit:hover:after{opacity:1;transition-duration:.08s}
 .btn{height:52px;border-radius:26px;padding:0 24px;font-weight:700;background:#fff;color:#111}.btn.q{background:#ffffff1f;color:#fff}.btns{display:flex;gap:10px;padding:16px 20px 0}
-/* rabbit hole */
+/* try something new */
 .hole{position:relative;height:436px}.hole svg{position:absolute;inset:0}.nd{position:absolute;left:0;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;transition:transform .5s cubic-bezier(.2,1.15,.35,1),opacity .25s;text-align:center}.nd img{width:150px;height:150px;border-radius:50%;box-shadow:0 8px 26px #0008}.nd span{position:absolute;left:-40px;right:-40px;top:158px;font-size:26px;font-weight:700;white-space:nowrap;transition:opacity .2s}.nd.mid span{opacity:0}
 .hname{font-size:44px;font-weight:900;letter-spacing:-.05em;line-height:1.2;padding:0 20px;white-space:nowrap;overflow:hidden}.hstep{padding:2px 20px 0;color:#ffffffb8}
 /* crate */
@@ -81,7 +81,7 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 .lay{display:block;animation:none}.day{margin:8px 12px 0;height:470px}.day>img{height:470px}
 /* depth: text card over picture, two speeds */
 .np{position:relative;margin-top:40px;height:500px;overflow:hidden}.np .giant{top:0;font-size:104px}.np .pscr{padding:118px 60px 0 20px}.slab{flex:none;width:312px;margin-right:26px;scroll-snap-align:start;position:relative;height:350px}.slab .lit{position:absolute;right:0;top:0;width:282px;height:282px;border-radius:10px;overflow:hidden;display:block}.slab .lit img{width:322px;height:282px;max-width:none;margin-left:-20px;will-change:transform}.slab .cap{position:absolute;left:0;bottom:8px;width:214px;padding:16px 18px 18px;border-radius:10px;background:#f2f1ee;color:#16171a;box-shadow:0 14px 34px #000a;will-change:transform}.cap b{display:block;font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.1}.cap span{font-size:13.5px;color:#4a4d55}
-/* small rabbit hole */
+/* small try something new */
 .hole{height:268px;transition:height .45s cubic-bezier(.2,.95,.25,1);overflow:hidden}.hole svg line{transition:all .45s}.hole.wide{height:436px}.hole:not(.wide) .nd span{opacity:0}
 .hrow{display:flex;align-items:center;padding:0 20px;gap:12px}.hrow>div{flex:1;min-width:0}.hrow .hname,.hrow .hstep{padding:0}.hrow .hname{font-size:32px}.hrow .play{width:56px;height:56px;flex:none}.hrow .play svg{width:28px}.link{font-weight:700;padding:10px 20px;color:#ffffffc9}
 /* podcasts */
@@ -200,7 +200,7 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 <symbol id=rep viewBox="0 0 24 24"><path d="M7 6h10V3.500L21 7.200 17 11V8.300H6.300v4H4V9a3 3 0 0 1 3-3zm10 12H7v2.500L3 16.800 7 13v2.700h10.700v-4H20V15a3 3 0 0 1-3 3z"/></symbol>
 </defs></svg>
 <div class=stage><div class="ph H" id=ph></div><div class=side hidden><p id=tht></p><div class=seg id=th><button data-v=soft>Light</button><button data-v=dark>Dark</button><button data-v=cover>From cover</button><button data-v=system>System</button><button data-v=custom>Custom</button></div><div id=cup hidden><div class=sws id=cbg></div><div class=seg id=cim><button data-v=plain>Plain</button><button data-v=cover>From the cover</button><button data-v=own>Your colour</button></div><div class=sws id=cin></div><p id=cun></p></div><div><p id=lt></p><div class=seg id=lgt><button data-v=light>Light</button><button data-v=dark>Dark</button><button data-v=cover>From cover</button><button data-v=system>System</button></div><p id=lkt></p><div class=seg id=lk><button data-v=soft>Light</button><button data-v=white>White</button><button data-v=col>Cover colour</button><button data-v=ink>Coloured lettering</button></div></div><p id=pt></p><div class=seg id=pod0><button data-v=own>Top</button><button data-v=tab>Bar</button></div><div class=seg id=trn><button data-v=fade aria-pressed=true>Fade</button><button data-v=wipe>Wipe</button></div><p id=tbt></p><div class=seg id=tbs><button data-v=now>Shrink right away</button><button data-v=on>Stay</button><button data-v=roll>Shrink on scroll</button><button data-v=off>Hide</button></div><div class=seg><button id=tbo>Open</button></div><div class=seg id=jmp><button data-v=day>Today</button><button data-v=newr>New</button><button data-v=hole>Explore</button><button data-v=pin>Podcasts</button></div><p id=mt></p><div class=seg id=mat><button data-v=frost>Frosted</button><button data-v=acr>Acrylic</button><button data-v=wsh>Mica</button><button data-v=mica>Solid</button></div><div class=seg id=shp><button data-v=float>Floating</button><button data-v=edge>Edge to edge</button></div><div class=seg id=hi><button data-v=ripple aria-pressed=true>Gentle</button><button data-v=off>None</button></div></div></div><script>
-/* The web, "Go somewhere new": Petals (round 17). */
+/* The web, "Try something new": Petals (round 17). */
 const STYLE17='A';
 const BASE_A17=`*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .pg{--ink:var(--wi,#fff);--ink2:var(--wi2,#ffffffbd);--panel:var(--wp,#ffffff1a);--pt:var(--wi,#fff);--ln:var(--wl,#ffffff38);--sh:var(--ws,#000000a0);--w2:var(--ww,#111);--soft:color-mix(in srgb,var(--ink) 11%,transparent);position:relative;margin-top:-34px;color:var(--ink);font:15px/1.4 I,system-ui;overflow:hidden}
@@ -229,7 +229,7 @@ h1{position:absolute;left:24px;top:54px;margin:0;font-size:22px;line-height:1.02
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
 
-/* ===== round 17: alternatives for the web block (Go somewhere new). Only this block differs from round 15. ===== */
+/* ===== round 17: alternatives for the web block (Try something new). Only this block differs from round 15. ===== */
 const W17={};
 const D17={a5:{n:'Dune Telegraph',k:4,s:'Long Dry Summer'},a6:{n:'Saltglass',k:2,s:'Cold Swim'},a1:{n:'Pale Cartographer',k:9,s:'Paper Lighthouse'},a2:{n:'Tallow Kings',k:0,s:'Lantern Street'},a7:{n:'Velvet Abacus',k:1,s:'Counting Rooms'},a4:{n:'Marlowe Static',k:0,s:'Signal Fade'},a3:{n:'Cinder Atlas',k:3,s:'Red Weather'},g1:{n:'Kestrel Bloom',k:0,s:'Glass Weather'},g2:{n:'Sunday Foundry',k:0,s:'Kiln Season'},g3:{n:'Moth Parade',k:1,s:'Porchlight'},g4:{n:'Fernhouse',k:0,s:'Moss Telephone'},g5:{n:'Lowfield Choir',k:2,s:'Quiet Engine Room'},g6:{n:'Brass Meridian',k:0,s:'Clockwork Noon'}};
 const SPK17='<svg viewBox="0 0 24 24" aria-hidden=true><path d="M4 9.500h3.600L12.500 5v14l-4.900-4.500H4z" fill="currentColor"/><path class=on d="M15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class=off d="M16 9.500l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -242,7 +242,7 @@ const clamp17=(a,b,v)=>Math.max(a,Math.min(b,v));
 function webPart17(host,api,look,w){
 const O=W17[STYLE17+w];if(!O)throw new Error('no web option '+STYLE17+w);
 const R=host.attachShadow({mode:'open'}),$=s=>R.querySelector(s),$$=s=>[...R.querySelectorAll(s)];
-R.innerHTML='<style>'+(STYLE17==='A'?BASE_A17:BASE_B17)+O.css+'</style><div class=pg style="height:'+O.h+'px">'+CLIPS17+'<h1>Go somewhere new</h1>'+O.html+'<div class=sr id=live role=status aria-live=polite></div></div>';
+R.innerHTML='<style>'+(STYLE17==='A'?BASE_A17:BASE_B17)+O.css+'</style><div class=pg style="height:'+O.h+'px">'+CLIPS17+'<h1>Try something new</h1>'+O.html+'<div class=sr id=live role=status aria-live=polite></div></div>';
 const pg=$('.pg'),N=Object.fromEntries(Object.entries(D17).map(([k,v])=>[k,v.n]));
 const G={a5:['g3','a3','g5','a4','a1'],g3:['g1','g6','a3','g4','a5'],g1:['g4','g2','g5','a4','g3'],a3:['g5','g3','g2','g6','a5'],g5:['a7','g1','g4','a3','a5'],a4:['g6','g1','g2','a6','a5'],a1:['a6','a2','a7','g2','a5'],a6:['a7','a2','g6','a4','a1'],a2:['g2','a7','a6','g5','a1'],a7:['a6','g5','a2','g4','a1'],g2:['g6','g4','a2','g1','a3'],g4:['g1','g2','a7','g5','g3'],g6:['a4','g3','g2','a6','g4']};
 /*STATE*/let path=['a5'],heard=new Set(['a5']),kept=[],len=15,mode='idle',t0=0,dur=0,raf=0,auto=false,hint='ripple',tz=0,used=false,twice=true;
@@ -391,7 +391,7 @@ $('.hp',ph).onclick=()=>fly($(`[data-a=${ord[0]}] img`,cl),ord[0],'Your Mix','Le
 
 /* the web (shared by both styles). A sample pauses your music and gives it back; a full song takes over the bar. */
 let saved=null;const web=webPart($('#wb'),{away(){const r=$('#wb').getBoundingClientRect(),p=ph.getBoundingClientRect();return r.bottom<p.top+240||r.top>p.bottom-280||full.classList.contains('open')||pg.classList.contains('open')||isPods()},
-on(m,a,n){saved=saved||[cur,ph.classList.contains('paused')];if(m==='full')now(a,'A song by '+n,'Go somewhere new');else{now(...saved[0]);ph.classList.add('paused')}},
+on(m,a,n){saved=saved||[cur,ph.classList.contains('paused')];if(m==='full')now(a,'A song by '+n,'Try something new');else{now(...saved[0]);ph.classList.add('paused')}},
 off(){if(!saved)return;const[c,p]=saved;saved=null;now(...c);ph.classList.toggle('paused',p)}},".pg{--ink:var(--wi,#fff);--ink2:var(--wi2,#ffffffbd);--panel:var(--wp,#ffffff1a);--pt:var(--wi,#fff);--ln:var(--wl,#ffffff38);--sh:var(--ws,#000000a0);--w2:var(--ww,#111)}h1{font-size:22px;font-weight:800;letter-spacing:-.02em}.sub{top:92px}.nd img{border-radius:50%}.song{border-radius:26px;box-shadow:none;overflow:hidden}.song b{font-weight:700}.go{background:none}.go svg{width:42px}.kp svg{width:30px}.back{border-radius:22px;background:#ffffff26}.trail img{border-radius:50%}.sv{border-radius:22px}#ring rect{rx:73px;stroke:var(--wr,#fff)}#pb{background:var(--wr,#fff)}.go svg{fill:var(--wi,#fff)}.kp[aria-pressed=true] svg{stroke:#f2486a;fill:#f2486a}.trail .k img{box-shadow:0 0 0 3px #ff7a90}");
 $('#hi').onclick=e=>{const v=e.target.dataset.v;if(!v)return;for(const b of $('#hi').children)b.setAttribute('aria-pressed',b.dataset.v===v);web.hint(v)};
 /* three a day */

@@ -33,8 +33,8 @@
   const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' } };
   const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover', custom: 'custom' }, b: { light: 'light', dark: 'dark', cover: 'cover', custom: 'custom' } };
   const HELP = {
-    a: 'Very large type, full-size pictures and shaped covers.',
-    b: 'Grey walls, square panels with real shadows, one big fact on each.'
+    a: 'Huge type and big shaped covers, painted across the screen.',
+    b: 'Calm grey panels, one thing on each.'
   };
 
   const post = (k, m) => { const w = frames[k].contentWindow; if (w && frames[k].dataset.ready) w.postMessage(m, '*'); };
@@ -72,7 +72,7 @@
   const demo = { a: $('#ya'), b: $('#yb') };
   const everyFrame = () => [...Object.values(frames), ...Object.values(demo)];
   const stopOthers = src => { AnderWeb.stopAll(); for (const f of everyFrame()) if (f !== src) { const w = f.contentWindow; if (w && f.dataset.ready) w.postMessage({ t: 'stop' }, '*'); } };
-  /* the page's own rabbit hole starts a sound: every phone stops */
+  /* the page's own Try something new starts a sound: every phone stops */
   addEventListener('ander-sound', () => stopOthers(null));
 
   addEventListener('message', e => {
@@ -305,7 +305,7 @@
   $('#plB').addEventListener('click', () => playIn(ordB[0], 'Your Mix', `Led by ${N[ordB[0]]}`));
   mixAll();
 
-  /* ------------------------------------------------------------ Go somewhere new (silent) */
+  /* ------------------------------------------------------------ Try something new */
   /* The same web as in the phones, drawn by web.js: Petals in Mural, Floating panels in Slate. */
   const web = $('#web'), webfit = $('#webfit');
   let webStyle = '';

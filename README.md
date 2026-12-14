@@ -16,7 +16,7 @@ Then go to http://localhost:8000/
 - `index.html`, `site.css`, `site.js`: the page. It has two styles, Mural and Slate (the Style switch at the top and the floating one), and
   no theme switch: the page is light, and dark when the device is set to dark.
 - `player.css`, `player.js`: the Player, Lyrics and Automix parts (the immersive player card with its mini player and bar, three lyric styles, the Automix demo). They read the page's style and theme but do not use `site.js`.
-- `web.js`: the Down the rabbit hole piece on the page itself. The same drawing as in the phones, without sound.
+- `web.js`: the Try something new piece on the page itself. The same drawing as in the phones, with made-up samples played by Web Audio (only when you tap a cover).
 - `phone-a.html`, `phone-b.html`: the two demos (Mural and Slate). The page shows them in frames, and `phone.js` takes the page's messages
   (set a choice, pick a Custom colour, play a song, stop).
   There are two phones on the page. The first one, beside the opening, follows the page's style and theme.

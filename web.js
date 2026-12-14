@@ -1,4 +1,4 @@
-/* The page's own rabbit hole: the same web as in the phones. Petals for Mural, Floating panels for Slate.
+/* The page's own Try something new: the same web as in the phones. Petals for Mural, Floating panels for Slate.
    It makes sound, but only after a tap: each artist has a short made-up phrase (tempo, key, scale and timbre set by the artist),
    played with Web Audio from nothing, so there are no audio files and nothing recorded. One plays at a time; it stops when the
    piece scrolls off screen, the tab is hidden, the style changes or another sound on the page starts. Every artist is made up. */
@@ -62,7 +62,7 @@ h1{position:absolute;left:24px;top:54px;margin:0;font-size:24px;line-height:1.02
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
 
-/* ===== round 17: alternatives for the web block (Go somewhere new). Only this block differs from round 15. ===== */
+/* ===== round 17: alternatives for the web block (Try something new). Only this block differs from round 15. ===== */
 const W17={};
 const D17={a5:{n:'Dune Telegraph',k:4,s:'Long Dry Summer'},a6:{n:'Saltglass',k:2,s:'Cold Swim'},a1:{n:'Pale Cartographer',k:9,s:'Paper Lighthouse'},a2:{n:'Tallow Kings',k:0,s:'Lantern Street'},a7:{n:'Velvet Abacus',k:1,s:'Counting Rooms'},a4:{n:'Marlowe Static',k:0,s:'Signal Fade'},a3:{n:'Cinder Atlas',k:3,s:'Red Weather'},g1:{n:'Kestrel Bloom',k:0,s:'Glass Weather'},g2:{n:'Sunday Foundry',k:0,s:'Kiln Season'},g3:{n:'Moth Parade',k:1,s:'Porchlight'},g4:{n:'Fernhouse',k:0,s:'Moss Telephone'},g5:{n:'Lowfield Choir',k:2,s:'Quiet Engine Room'},g6:{n:'Brass Meridian',k:0,s:'Clockwork Noon'}};
 const SPK17='<svg viewBox="0 0 24 24" aria-hidden=true><path d="M4 9.500h3.600L12.500 5v14l-4.900-4.500H4z" fill="currentColor"/><path class=on d="M15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class=off d="M16 9.500l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -75,7 +75,7 @@ const clamp17=(a,b,v)=>Math.max(a,Math.min(b,v));
 function webPart17(host,api,look,w,STYLE17){
 const O=W17[STYLE17+w];if(!O)throw new Error('no web option '+STYLE17+w);
 const R=host.attachShadow({mode:'open'}),$=s=>R.querySelector(s),$$=s=>[...R.querySelectorAll(s)];
-R.innerHTML='<style>'+(STYLE17==='A'?BASE_A17:BASE_B17)+O.css+'</style><div class=pg style="height:'+O.h+'px">'+CLIPS17+'<h1>Go somewhere new</h1>'+O.html+'<div class=sr id=live role=status aria-live=polite></div></div>';
+R.innerHTML='<style>'+(STYLE17==='A'?BASE_A17:BASE_B17)+O.css+'</style><div class=pg style="height:'+O.h+'px">'+CLIPS17+'<h1>Try something new</h1>'+O.html+'<div class=sr id=live role=status aria-live=polite></div></div>';
 const pg=$('.pg'),N=Object.fromEntries(Object.entries(D17).map(([k,v])=>[k,v.n]));
 const G={a5:['g3','a3','g5','a4','a1'],g3:['g1','g6','a3','g4','a5'],g1:['g4','g2','g5','a4','g3'],a3:['g5','g3','g2','g6','a5'],g5:['a7','g1','g4','a3','a5'],a4:['g6','g1','g2','a6','a5'],a1:['a6','a2','a7','g2','a5'],a6:['a7','a2','g6','a4','a1'],a2:['g2','a7','a6','g5','a1'],a7:['a6','g5','a2','g4','a1'],g2:['g6','g4','a2','g1','a3'],g4:['g1','g2','a7','g5','g3'],g6:['a4','g3','g2','a6','g4']};
 /*STATE*/let path=['a5'],heard=new Set(['a5']),kept=[],len=7,mode='idle',t0=0,dur=0,raf=0,auto=false,hint='ripple',tz=0,used=false,twice=true;
