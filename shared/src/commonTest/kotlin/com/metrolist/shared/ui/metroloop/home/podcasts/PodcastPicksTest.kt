@@ -140,6 +140,67 @@ class PodcastPicksTest {
     }
 
     @Test
+    fun theWindowSettingDecidesHowOldNewsMayBe() {
+        // One episode first seen 0, 2, 6, 13 and 29 days ago, all on their own day, none played.
+        val ages = listOf(0, 2, 6, 13, 29)
+        val store =
+            EpisodeStore(
+                seen =
+                    ages.map { ago ->
+                        val day = today.minus(ago, DateTimeUnit.DAY)
+                        SeenEpisode(episode("e$ago", "Sample show"), day, day, old = false)
+                    },
+            )
+
+        fun ids(window: Int) = newEpisodes(store, today, window).flatMap { group -> group.episodes.map { it.song.id } }.toSet()
+        assertEquals(setOf("e0", "e2"), ids(3))
+        assertEquals(setOf("e0", "e2", "e6"), ids(7))
+        assertEquals(setOf("e0", "e2", "e6", "e13"), ids(14))
+        assertEquals(setOf("e0", "e2", "e6", "e13", "e29"), ids(30))
+        // The default is the seven days the page always had.
+        assertEquals(ids(7), newEpisodes(store, today).flatMap { group -> group.episodes.map { it.song.id } }.toSet())
+    }
+
+    @Test
+    fun theStoreKeepsNewsForThirtyDaysSoTheLongestWindowHasData() {
+        val day = today.minus(20, DateTimeUnit.DAY)
+        val kept = SeenEpisode(episode("kept", "Sample show"), day, day, old = false)
+        val gone = today.minus(31, DateTimeUnit.DAY).let { SeenEpisode(episode("gone", "Sample show"), it, it, old = false) }
+        val store =
+            EpisodeStore(seen = listOf(kept, gone), checked = mapOf("Sample show" to today.minus(1, DateTimeUnit.DAY)))
+                .withShowPage("Sample show", listOf(item("x", "today")), today)
+        // The 20 day old one is still whole (its title is kept), the 31 day old one is cut down to what matching needs.
+        assertEquals(
+            "Episode kept",
+            store.seen
+                .first { it.episode.song.id == "kept" }
+                .episode.song.title,
+        )
+        assertTrue(store.seen.first { it.episode.song.id == "gone" }.old)
+        assertEquals(
+            "",
+            store.seen
+                .first { it.episode.song.id == "gone" }
+                .episode.song.title,
+        )
+        assertEquals(setOf("kept"), newEpisodes(store, today, 30).flatMap { group -> group.episodes.map { it.song.id } }.toSet() - "x")
+    }
+
+    @Test
+    fun onlyUnplayedNewsIsKept() {
+        val started = Episode(song("started"), "Sample show", 600_000, 120_000, lastPlayed = 5)
+        val fresh = episode("fresh", "Sample show")
+        val done = episode("done", "Sample show")
+        val partial = episode("partial", "Sample show")
+        val groups = listOf(DayGroup(today, listOf(started, fresh, done)), DayGroup(today.minus(1, DateTimeUnit.DAY), listOf(partial)))
+        val facts = PodcastFacts(unfinished = listOf(partial), saved = emptyList(), shows = emptyList(), finished = setOf("done"))
+        val kept = groups.unplayed(facts)
+        // The started one (a saved position), the finished one and the one in Carry on are not new; an empty day goes.
+        assertEquals(listOf(listOf("fresh")), kept.map { group -> group.episodes.map { it.song.id } })
+        assertEquals(listOf(today), kept.map { it.day })
+    }
+
+    @Test
     fun showsAreNewestFirst() {
         val a = show("a", savedAt = 100)
         val b = show("b", savedAt = 200)

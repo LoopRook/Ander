@@ -164,7 +164,6 @@ class HomeAMetricsTest {
                 HomeAPodcastPart.CARRY_ON,
                 HomeAPodcastPart.ALSO,
                 HomeAPodcastPart.HOW_LONG,
-                HomeAPodcastPart.NEW,
                 HomeAPodcastPart.SHOWS,
             ),
             s.map { it.part },
@@ -175,11 +174,9 @@ class HomeAMetricsTest {
         assertEquals(376f, s[1].height)
         assertEquals(598.7f, s[2].top, 0.01f)
         assertEquals(871f, s[3].top, 0.01f)
+        // T80: the New episodes strip is gone, so Your shows takes the place it had (34 under How long).
         assertEquals(1161.8f, s[4].top, 0.01f)
-        assertEquals(500f, s[4].height)
-        assertEquals(1695.8f, s[5].top, 0.01f)
-        // The shows row ends at 1942.8; the measured scroll height is 2123.
-        assertEquals(1942.8f, s[5].top + s[5].height, 0.01f)
+        assertEquals(1161.8f + 247f, s[4].top + s[4].height, 0.01f)
     }
 
     @Test
@@ -199,7 +196,7 @@ class HomeAMetricsTest {
         // The title box carries 14 of padding, so Carry on lands 4 below where the switch mode puts it.
         assertEquals(192.7f, s[1].top, 0.01f)
         assertEquals(598.7f + 4f, s[2].top, 0.01f)
-        assertEquals(1695.8f + 4f, s[5].top, 0.01f)
+        assertEquals(1161.8f + 4f, s[4].top, 0.01f)
     }
 
     @Test
@@ -216,7 +213,6 @@ class HomeAMetricsTest {
         val noShows = homeAPodcastSections(podcasts().copy(shows = emptyList()), HomeAPodcasts.SWITCH_AT_TOP)
         assertTrue(noShows.none { it.part == HomeAPodcastPart.SHOWS })
         val noNew = homeAPodcastSections(podcasts().copy(newEpisodes = emptyList()), HomeAPodcasts.SWITCH_AT_TOP)
-        assertTrue(noNew.none { it.part == HomeAPodcastPart.NEW })
         assertEquals(1161.8f, noNew.first { it.part == HomeAPodcastPart.SHOWS }.top, 0.01f)
     }
 

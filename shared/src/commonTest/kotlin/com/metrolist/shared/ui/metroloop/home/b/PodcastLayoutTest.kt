@@ -13,6 +13,8 @@ import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -55,49 +57,44 @@ class PodcastLayoutTest {
     @Test
     fun sectionsSitWhereTheMockupPutsThem() {
         val sections = podcastSections(full(), HomeTopButtons.WITH_NAMES)
-        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.SHOWS), sections.map { it.part })
+        // T80: there is no New episodes part any more; Your shows follows How long straight away.
+        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), sections.map { it.part })
         assertEquals(0f, sections[0].top)
         assertEquals(704f, sections[0].height)
         // The heading of "How long have you got?" is at 734 (30 under its part's top), its scene at 780.
         assertEquals(704f, sections[1].top)
         assertEquals(734f, sections[1].top + PODCAST_TIME_HEADING_TOP)
         assertEquals(780f, sections[1].top + PODCAST_TIME_SCENE_TOP, 0.5f)
-        // New episodes: heading at 1218, three rows from 1264 to 1492.
+        // Your shows: heading 1218 (the time part ends at 1184), then the scenes from 1264. The four shows here have nothing
+        // new, so the part is the one Library panel: 6 above it, the panel (two rows of chips), 32 below.
         assertEquals(1218f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1264f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
-        assertEquals(1492f, sections[2].top + sections[2].height, 0.5f)
-        // Your shows: heading 1526, then the scenes from 1572. The four shows here are all caught up, so the part is the
-        // one caught-up scene (T76): 6 above its panel, the panel (two rows of chips), 32 below.
-        assertEquals(1526f, sections[3].top + PODCAST_LIST_HEADING_TOP, 0.5f)
-        assertEquals(1572f, sections[3].top + PODCAST_LIST_ROWS_TOP, 0.5f)
         // Panel: 12 + 17.5 + 4 + two chip rows of 48 with 8 between + 14 = 151.5; scene: 6 + 151.5 + 32 = 189.5.
-        assertEquals(1572f + 189.5f, sections[3].top + sections[3].height, 0.01f)
+        assertEquals(1264f + 189.5f, sections[2].top + sections[2].height, 0.01f)
     }
 
     @Test
     fun moreRowsMakeTheListsTaller() {
-        val sections = podcastSections(full(newRows = 5, shows = 5), HomeTopButtons.WITH_NAMES)
-        assertEquals(76f * 5, sections[2].height - PODCAST_LIST_ROWS_TOP)
-        // Three waiting shows (new episodes) and five caught up: one rows scene of 3 * 64 + 16 = 208, then ONE caught-up
-        // scene: panel 12 + 17.5 + 4 + three chip rows of 48 with 8 between + 14 = 207.5, plus 6 above and 32 below = 245.5.
+        // Three waiting shows (new episodes, all on one day) and five others: one day scene of 3 * 84 + 16 = 268, then ONE
+        // Library scene: panel 12 + 17.5 + 4 + three chip rows of 48 with 8 between + 14 = 207.5, plus 6 above and 32 below = 245.5.
         val waiting = List(3) { episode("n$it").copy(showId = "s$it") }
         val state = full().copy(newEpisodes = listOf(DayGroup(day, waiting)), shows = List(8) { show.copy(id = "s$it") to null })
         val shows = podcastSections(state, HomeTopButtons.WITH_NAMES).last()
         assertEquals(PodcastPart.SHOWS, shows.part)
-        assertEquals(80f + 208f + 245.5f, shows.height, 0.01f)
+        assertEquals(80f + 268f + 245.5f, shows.height, 0.01f)
     }
 
     @Test
     fun popularFollowsYourShowsOrTakesTheirPlace() {
         val withShows = full().copy(suggested = listOf(show))
         assertEquals(
-            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.SHOWS, PodcastPart.POPULAR),
+            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS, PodcastPart.POPULAR),
             podcastSections(withShows, HomeTopButtons.WITH_NAMES).map { it.part },
         )
 
         val noShows = full().copy(shows = emptyList(), suggested = listOf(show))
         assertEquals(
-            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.POPULAR),
+            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.POPULAR),
             podcastSections(noShows, HomeTopButtons.WITH_NAMES).map { it.part },
         )
 
@@ -135,7 +132,7 @@ class PodcastLayoutTest {
     @Test
     fun emptyPartsAreLeftOutAndTheRestClosesUp() {
         val noShows = podcastSections(full().copy(shows = emptyList()), HomeTopButtons.WITH_NAMES)
-        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.NEW), noShows.map { it.part })
+        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME), noShows.map { it.part })
 
         val noNews = podcastSections(full().copy(newEpisodes = emptyList()), HomeTopButtons.WITH_NAMES)
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), noNews.map { it.part })
@@ -167,7 +164,7 @@ class PodcastLayoutTest {
         assertTrue(withCarry.none { it.part == PodcastPart.TITLE })
 
         val noCarry = podcastSections(full().copy(carryOn = emptyList()), HomeTopButtons.WITH_NAMES)
-        assertEquals(listOf(PodcastPart.TITLE, PodcastPart.TIME, PodcastPart.NEW, PodcastPart.SHOWS), noCarry.map { it.part })
+        assertEquals(listOf(PodcastPart.TITLE, PodcastPart.TIME, PodcastPart.SHOWS), noCarry.map { it.part })
         assertEquals(0f, noCarry[0].top)
         // The heading of "How long have you got?" sits where the dial would: 185.5, 17.5 under the title's bottom (168).
         assertEquals(PODCAST_TITLE_TOP + PODCAST_TITLE_HEIGHT + 17.5f, noCarry[1].top + PODCAST_TIME_HEADING_TOP, 0.2f)
@@ -202,18 +199,39 @@ class PodcastLayoutTest {
     }
 
     @Test
-    fun aHeldLayoutIsKeptWhileLoadingAndRowsAreCappedToIt() {
+    fun aHeldLayoutIsKeptWhileLoadingAndTakenAgainAfterwards() {
         val held = podcastSections(full(), HomeTopButtons.WITH_NAMES)
-        val growing = full(newRows = 6)
+        val growing = full(shows = 9)
         assertEquals(held, stablePodcastSections(held, growing, HomeTopButtons.WITH_NAMES, loading = true))
         val after = stablePodcastSections(held, growing, HomeTopButtons.WITH_NAMES, loading = false)
-        assertEquals(6 * 76f, after[2].height - PODCAST_LIST_ROWS_TOP)
-        // Rows beyond the held section's height are not drawn until the layout is taken again.
-        assertEquals(3, rowsThatFit(held[2]))
+        // Nine chips are five rows: panel 12 + 17.5 + 4 + 5 * 48 + 4 * 8 + 14 = 319.5; the scene adds 6 and 32.
+        assertEquals(80f + 6f + 319.5f + 32f, after[2].height, 0.01f)
         // The first refresh with nothing to show keeps the Carry on slot, so nothing jumps when it arrives.
         val first = stablePodcastSections(null, PodcastHomeState(loading = true), HomeTopButtons.WITH_NAMES, loading = true)
         assertEquals(listOf(PodcastPart.CARRY_ON), first.map { it.part })
         assertTrue(drawnPodcastSections(first, PodcastHomeState(loading = true)).isEmpty())
+    }
+
+    @Test
+    fun theWindowAndTheOrderComeFromTheInputsAndTheHeightFollowsThem() {
+        // Two shows with news on day 12-10; today is 12-12 or, with a later "today", 20 days on.
+        val state =
+            PodcastHomeState(
+                newEpisodes = listOf(DayGroup(day, listOf(episode("x").copy(showId = "s0"), episode("y").copy(showId = "s1")))),
+                shows = List(2) { show.copy(id = "s$it") to null },
+            )
+        val m = ShowsMetrics()
+        val soon = ShowsInputs(today = LocalDate(2026, 12, 12))
+        val late = ShowsInputs(today = LocalDate(2026, 12, 30))
+        // In the window both are one day scene (2 rows: 2 * 84 + 16 = 184); outside it they are two chips (one panel row).
+        assertEquals(80f + 184f, showsHeightOf(state, m, soon))
+        assertEquals(80f + 6f + (12f + 17.5f + 4f + 48f + 14f) + 32f, showsHeightOf(state, m, late)!!, 0.01f)
+        assertEquals(80f + 184f, showsHeightOf(state, m, late.copy(windowDays = 30)))
+        // Sections use the same numbers, so the part is exactly as tall as the layout says.
+        assertEquals(
+            showsHeightOf(state, m, late),
+            podcastSections(state, HomeTopButtons.WITH_NAMES, m, late).single { it.part == PodcastPart.SHOWS }.height,
+        )
     }
 
     @Test
