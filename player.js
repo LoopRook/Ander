@@ -193,7 +193,7 @@
   function makeMini(host, o) {
     const q = s => $(s, host);
     const page = q('.hm-page'), mini = q('.hm-mini'), mrow = q('.hm-mrow'), ra = q('.ra'), full = q('.ip-full'), cvs = q('.hm-prism'), g2 = cvs.getContext('2d');
-    let p = 1, anim = 0, gone = false, tab = 'home', dx = 0, dy = 0, g = null, swallow = false, drawn = false, tint = [217, 185, 140];
+    let p = 1, anim = 0, wasOpen = null, gone = false, tab = 'home', dx = 0, dy = 0, g = null, swallow = false, drawn = false, tint = [217, 185, 140];
     const upx = () => host.clientWidth / 410 || 1;
     const set = (k, v) => host.style.setProperty(k, v);
     const renderPage = () => { page.innerHTML = PAGES[tab](); };
@@ -222,7 +222,11 @@
     const apply = () => {
       set('--p', p.toFixed(4)); set('--fa', Math.min(1, p / .08).toFixed(3)); set('--ea', fast(2 * p - 1).toFixed(3));
       set('--ma', fast(1 - 2 * p).toFixed(3)); set('--ba', (p <= .08 ? 1 : fast(1 - (p - .08) / .92)).toFixed(3)); set('--sa', (p * .5).toFixed(3));
-      const open = p >= .5; mini.inert = open || gone; full.inert = !open; host.dataset.open = open ? '1' : '0';
+      const open = p >= .5, act = document.activeElement, mine = act === document.body || host.contains(act);
+      mini.inert = open || gone; full.inert = !open; host.dataset.open = open ? '1' : '0';
+      /* The control that had the focus goes inert as the card opens or closes: carry the focus over, so the next Tab starts in the right place */
+      if (wasOpen !== null && open !== wasOpen && mine) (open ? q('.pp') : q('.mopen')).focus({ preventScroll: true });
+      wasOpen = open;
       prism();
     };
     const setP = v => { p = clamp(v, 0, 1); apply(); };
@@ -284,7 +288,8 @@
         spring(dx, v => { dx = v; place(); }, 0, vx, 1, Math.sqrt(200));
       } else if (gg.axis === 'down') {
         if (dy > 33 * u || vy / u > 250) {
-          spring(dy, v => { dy = v; place(); }, 66 * u, Math.max(0, vy), 1, Math.sqrt(200), () => { gone = true; host.dataset.gone = '1'; apply(); if (o.onDismiss) o.onDismiss(); });
+          spring(dy, v => { dy = v; place(); }, 66 * u, Math.max(0, vy), 1, Math.sqrt(200), () => { gone = true; host.dataset.gone = '1'; apply(); if (o.onDismiss) o.onDismiss();
+            const a = document.activeElement; if (a === document.body || host.contains(a)) q('.hm-tab').focus({ preventScroll: true }); });
         } else spring(dy, v => { dy = v; place(); }, 0, vy, 1, Math.sqrt(200));
       } else {
         const fling = Math.abs(vy) / u > 420, open = fling ? vy < 0 : p > (gg.p0 > .5 ? .78 : .22);
