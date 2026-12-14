@@ -353,12 +353,7 @@ fun timePanelPlace(
     }
 
 /** The minutes written big on a time panel. */
-fun timePanelMinutes(panel: TimeChoice): Int =
-    when (panel) {
-        TimeChoice.FIFTEEN -> 15
-        TimeChoice.THIRTY -> 30
-        TimeChoice.HOUR_PLUS -> 60
-    }
+fun timePanelMinutes(panel: TimeChoice): Int = panel.targetMinutes
 
 // The Carry on order: the owner's swaps are remembered as ids, and the episodes are read fresh each time.
 const val PODCAST_CARRY_MAX = 3
