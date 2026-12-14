@@ -55,7 +55,6 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_dial_desc
 import com.metrolist.shared.generated.resources.metroloop_podcast_dial_label
 import com.metrolist.shared.generated.resources.metroloop_podcast_play
 import com.metrolist.shared.generated.resources.metroloop_podcast_swap
-import com.metrolist.shared.generated.resources.metroloop_podcast_tip
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -174,21 +173,6 @@ fun PodcastCarryOn(
                     onPlayed = if (swipes != null && canMarkPlayed(episode)) ({ swipes.markPlayed(episode) }) else null,
                 )
             }
-        }
-        if (cubes.isNotEmpty()) {
-            Text(
-                text = stringResource(Res.string.metroloop_podcast_tip),
-                color = look.inkSoft,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier =
-                    Modifier
-                        .offset(y = metrics.dp(CARRY_TIP_TOP))
-                        .fillMaxWidth()
-                        .padding(horizontal = metrics.dp(20f)),
-            )
         }
     }
 }

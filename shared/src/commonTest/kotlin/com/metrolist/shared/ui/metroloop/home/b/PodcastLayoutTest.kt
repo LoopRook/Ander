@@ -63,18 +63,18 @@ class PodcastLayoutTest {
         // T80: there is no New episodes part any more; Your shows follows How long straight away.
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), sections.map { it.part })
         assertEquals(0f, sections[0].top)
-        assertEquals(704f, sections[0].height)
-        // The heading of "How long have you got?" is at 734 (30 under its part's top), its scene at 780.
-        assertEquals(704f, sections[1].top)
-        assertEquals(734f, sections[1].top + PODCAST_TIME_HEADING_TOP)
-        assertEquals(780f, sections[1].top + PODCAST_TIME_SCENE_TOP, 0.5f)
-        // Your shows: heading 1218 (the time part ends at 1184), then the scenes from 1264. The four shows here have nothing
+        assertEquals(624f, sections[0].height)
+        // The heading of "How long have you got?" is at 654 (30 under its part's top), its scene at 700.
+        assertEquals(624f, sections[1].top)
+        assertEquals(654f, sections[1].top + PODCAST_TIME_HEADING_TOP)
+        assertEquals(700f, sections[1].top + PODCAST_TIME_SCENE_TOP, 0.5f)
+        // Your shows: heading 1138 (the time part ends at 1104), then the scenes from 1184. The four shows here have nothing
         // new, so the part is the one Library panel: 6 above it, the panel (two rows of chips), 32 below.
-        assertEquals(1218f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
-        assertEquals(1264f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
+        assertEquals(1138f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
+        assertEquals(1184f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
         // T77: nothing is new, so "Nothing new in 7 days." sits under the heading and pushes the scenes down by its block.
         // Panel: 12 + 17.5 + 4 + two chip rows of 48 with 8 between + 14 = 151.5; scene: 6 + 151.5 + 32 = 189.5.
-        assertEquals(1264f + showsNoteBlock(ShowsMetrics()) + 189.5f, sections[2].top + sections[2].height, 0.01f)
+        assertEquals(1184f + showsNoteBlock(ShowsMetrics()) + 189.5f, sections[2].top + sections[2].height, 0.01f)
     }
 
     @Test
@@ -183,7 +183,7 @@ class PodcastLayoutTest {
 
         val noNews = podcastSections(full().copy(newEpisodes = emptyList()), HomeTopButtons.WITH_NAMES)
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), noNews.map { it.part })
-        assertEquals(1184f, noNews[2].top)
+        assertEquals(1104f, noNews[2].top)
 
         // T77: a show-less, news-less, history-less phone is a new account: the title and "Find your first show".
         assertEquals(

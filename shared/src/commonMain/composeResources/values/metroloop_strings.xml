@@ -149,7 +149,6 @@
     <string name="metroloop_podcast_saved">Saved episodes</string>
     <string name="metroloop_podcast_dial_label">minutes left</string>
     <string name="metroloop_podcast_dial_desc">%1$s minutes left</string>
-    <string name="metroloop_podcast_tip">Tap a cube to switch to another unfinished episode</string>
     <string name="metroloop_podcast_play">Play %1$s</string>
     <string name="metroloop_podcast_swap">Switch to %1$s</string>
     <string name="metroloop_podcast_time_heading">How long have you got?</string>
