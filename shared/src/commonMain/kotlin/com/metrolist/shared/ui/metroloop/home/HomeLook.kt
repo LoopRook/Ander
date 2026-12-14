@@ -8,13 +8,13 @@ package com.metrolist.shared.ui.metroloop.home
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import kotlin.math.roundToInt
 import com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.ui.metroloop.home.a.fromCoverInk
 import com.metrolist.shared.ui.theme.contrastRatio
+import kotlin.math.roundToInt
 
 /** Style A's two inks. */
 private val InkA = Color(0xFF141416)
@@ -345,7 +345,7 @@ internal fun darkTopA(
     }
 
 /** How much of the cover style A's Dark theme shows at the top (round 18, option 1). 0 turns it off. */
-internal const val COVER_SHARE_TOP_A_DARK = MetroLoopHomeDarkTintDefaultPercent / 100f
+internal val COVER_SHARE_TOP_A_DARK =MetroLoopHomeDarkTintDefaultPercent / 100f
 private const val COVER_WALL_B = 0.62f
 private const val COVER_WALL_HI_B = 0.70f
 private const val COVER_FLOOR_B = 0.34f

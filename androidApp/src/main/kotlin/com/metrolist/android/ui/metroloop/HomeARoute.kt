@@ -30,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -53,6 +52,7 @@ import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeACoverTint // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeACoverTintDriver // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.HomeAActions
@@ -83,7 +83,6 @@ import org.koin.compose.koinInject
 fun HomeARoute(
     look: HomeLook,
     scrollToTopEvents: Flow<Long>,
-    songCoverColor: Color?, // MetroLoop: T83 the playing song's cover colour
 ) {
     val database: MusicDatabase = koinInject()
     val picks = remember(database) { HomePicksHolder.get(database) }
@@ -111,7 +110,7 @@ fun HomeARoute(
             theme = settings.metroLoopHomeThemeA,
             playState = coverPlayState(tintSong != null, tintWants, tintPlaying),
             songId = tintSong?.id,
-            songColor = songCoverColor,
+            songColor = HomeACoverTint.songColor,
             mixColor = HomeAMixLeaderColor.color,
         ),
     )

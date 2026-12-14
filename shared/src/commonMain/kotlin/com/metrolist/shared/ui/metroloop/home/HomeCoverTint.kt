@@ -129,6 +129,9 @@ fun coverPlayState(
 /** The settled cover colour for style A's look; written by [HomeACoverTintDriver] only while Mural's route is composed. */
 object HomeACoverTint {
     var color: Color? by mutableStateOf(null)
+
+    /** The playing song's cover colour, handed over by the app for Mural's route to read. */
+    var songColor: Color? by mutableStateOf(null)
 }
 
 /**

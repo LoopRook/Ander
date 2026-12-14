@@ -900,6 +900,7 @@ fun MetrolistApp(
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
         val homeCoverColor by playbackViewModel.homeCoverColor.collectAsState() // MetroLoop: T39
+        LaunchedEffect(homeCoverColor) { HomeACoverTint.songColor = homeCoverColor } // MetroLoop: T83 for Mural's route
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
                 uprightPhone =
@@ -2968,7 +2969,7 @@ fun getEntryProvider(
                 return@entry // MetroLoop: T49
             } // MetroLoop: T49
             if (homeBLook?.style == HomeStyle.HOME_A) { // MetroLoop: T59
-                HomeARoute(homeBLook, homeScrollToTopEvents, homeCoverColor) // MetroLoop: T59
+                HomeARoute(homeBLook, homeScrollToTopEvents) // MetroLoop: T59
                 return@entry // MetroLoop: T59
             } // MetroLoop: T59
             HomeScreen(
