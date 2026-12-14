@@ -8,6 +8,8 @@ package com.metrolist.shared.ui.metroloop.home
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import kotlin.math.roundToInt
+import com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
@@ -326,12 +328,15 @@ fun pageIconsAreDark(
     return !look.isDark
 }
 
+/** The stored Dark tint as the slider shows it: a step of 5, 0 to 40. A hand-edited or restored value cannot disagree with the row. */
+fun normalizeDarkTintPercent(raw: Int): Int = (raw / 5f).roundToInt().times(5).coerceIn(0, 40)
+
 private const val COVER_SHARE_TOP_A = 0.40f
 
 /** Style A's Dark top: the fixed grey with [share] (default [COVER_SHARE_TOP_A_DARK]) of the cover mixed in, darkened if white text needs it. */
 internal fun darkTopA(
     cover: Color?,
-    share: Float = COVER_SHARE_TOP_A_DARK,
+    share: Float,
 ): Color =
     if (cover == null || share <= 0f) {
         TintDarkA
@@ -340,7 +345,7 @@ internal fun darkTopA(
     }
 
 /** How much of the cover style A's Dark theme shows at the top (round 18, option 1). 0 turns it off. */
-internal const val COVER_SHARE_TOP_A_DARK = 0.15f
+internal const val COVER_SHARE_TOP_A_DARK = MetroLoopHomeDarkTintDefaultPercent / 100f
 private const val COVER_WALL_B = 0.62f
 private const val COVER_WALL_HI_B = 0.70f
 private const val COVER_FLOOR_B = 0.34f

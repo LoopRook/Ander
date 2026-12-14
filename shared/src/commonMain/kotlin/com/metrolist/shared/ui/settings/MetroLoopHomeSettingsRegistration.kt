@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent // MetroLoop: T83
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeAPodcasts // MetroLoop: T59
 import com.metrolist.shared.settings.HomeBarMaterial
@@ -43,6 +44,7 @@ import com.metrolist.shared.ui.metroloop.home.TEXT_CONTRAST
 import com.metrolist.shared.ui.metroloop.home.WALLS_B
 import com.metrolist.shared.ui.metroloop.home.colorAdjustment
 import com.metrolist.shared.ui.metroloop.home.colorToRgbLong
+import com.metrolist.shared.ui.metroloop.home.normalizeDarkTintPercent // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksTestDialog // MetroLoop: T47
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.utils.supportsNativeBlur // MetroLoop: T41
@@ -267,17 +269,17 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
                 ) { settings.metroLoopHomeChipTintA = it }
 
                 // MetroLoop: T83 TEMPORARY slider to choose Dark's cover share; the chosen value becomes COVER_SHARE_TOP_A_DARK again
-                val darkTint = settings.metroLoopHomeDarkTintA
+                val darkTint = normalizeDarkTintPercent(settings.metroLoopHomeDarkTintA)
                 inlineSlider(
                     id = "metroloopHomeDarkTintA",
                     title = stringResource(Res.string.metroloop_home_dark_tint),
                     valueLabel = "$darkTint${stringResource(Res.string.percent_symbol)}",
                     value = darkTint.toFloat(),
-                    defaultValue = 15f,
+                    defaultValue = MetroLoopHomeDarkTintDefaultPercent.toFloat(),
                     range = 0f..40f,
                     steps = 7,
                     description = stringResource(Res.string.metroloop_home_dark_tint_desc),
-                ) { settings.metroLoopHomeDarkTintA = ((it / 5f).roundToInt() * 5).coerceIn(0, 40) }
+                ) { settings.metroLoopHomeDarkTintA = normalizeDarkTintPercent(it.roundToInt()) }
 
                 homeBarRows(
                     settings = settings,

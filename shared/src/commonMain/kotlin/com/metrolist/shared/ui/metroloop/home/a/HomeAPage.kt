@@ -8,8 +8,6 @@
 package com.metrolist.shared.ui.metroloop.home.a
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
@@ -37,10 +35,8 @@ import androidx.compose.ui.zIndex
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
+import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
-
-/** The tint at the top follows the cover over 0.45 s (measurements section 1: 0.4 to 0.5 s). */
-internal const val HOME_A_TINT_MS = 450
 
 /**
  * Style A's music page. [scroll] is owned by the caller, so the caller can restore it and scroll it to the top.
@@ -74,7 +70,7 @@ fun HomeAPage(
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
-        val top = animateColorAsState(look.backgroundTop, if (animationsOn) tween(HOME_A_TINT_MS) else snap(), label = "homeATint")
+        val top = animateColorAsState(look.backgroundTop, rememberTintSpec(animationsOn), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val context = remember(state, look, actions) { HomeAMusicContext(state, look, actions) }
         Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {

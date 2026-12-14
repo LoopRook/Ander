@@ -71,10 +71,10 @@ class HomeCoverTintTest {
         var s = CoverTintState().step(0, input())
         s = s.step(10_000, input(songId = "s2", songColor = song2))
         assertEquals(song, s.adopted)
-        assertEquals(COVER_TINT_SONG_SETTLE_MS, s.wakeInMs(10_000))
-        s = s.step(10_000 + COVER_TINT_SONG_SETTLE_MS - 1, input(songId = "s2", songColor = song2))
+        assertEquals(5_000L, s.wakeInMs(10_000))
+        s = s.step(14_999, input(songId = "s2", songColor = song2))
         assertEquals(song, s.adopted)
-        s = s.step(10_000 + COVER_TINT_SONG_SETTLE_MS, input(songId = "s2", songColor = song2))
+        s = s.step(15_000, input(songId = "s2", songColor = song2))
         assertEquals(song2, s.adopted)
     }
 
@@ -104,18 +104,63 @@ class HomeCoverTintTest {
         assertEquals(song, s.adopted)
         s = s.step(10_000, input(play = CoverPlayState.PAUSED))
         assertEquals(song, s.adopted)
-        s = s.step(10_000 + COVER_TINT_MIX_SETTLE_MS, input(play = CoverPlayState.PAUSED))
+        s = s.step(10_999, input(play = CoverPlayState.PAUSED))
+        assertEquals(song, s.adopted)
+        s = s.step(11_000, input(play = CoverPlayState.PAUSED))
         assertEquals(mix, s.adopted)
         s = s.step(20_000, input(play = CoverPlayState.PLAYING))
-        s = s.step(20_000 + COVER_TINT_MIX_SETTLE_MS, input(play = CoverPlayState.PLAYING))
+        s = s.step(21_000, input(play = CoverPlayState.PLAYING))
         assertEquals(song, s.adopted)
     }
 
     @Test
-    fun noColourAtAllClearsAtOnceAndTheFirstColourIsTakenAtOnce() {
-        val empty = input(songColor = null, mixColor = null)
-        assertNull(CoverTintState().step(0, input()).step(1, empty).adopted)
+    fun theNamedTimesAreFiveOneAndTwoSeconds() {
+        assertEquals(5_000L, COVER_TINT_SONG_SETTLE_MS)
+        assertEquals(1_000L, COVER_TINT_MIX_SETTLE_MS)
+        assertEquals(2_000, COVER_TINT_FADE_MS)
+    }
+
+    @Test
+    fun bufferingWhileTheOwnerWantsPlaybackStaysPlaying() {
+        assertEquals(CoverPlayState.PLAYING, coverPlayState(hasSong = true, wantsPlayback = true, isPlaying = false))
+        assertEquals(CoverPlayState.PLAYING, coverPlayState(hasSong = true, wantsPlayback = false, isPlaying = true))
+        assertEquals(CoverPlayState.PAUSED, coverPlayState(hasSong = true, wantsPlayback = false, isPlaying = false))
+        assertEquals(CoverPlayState.NONE, coverPlayState(hasSong = false, wantsPlayback = true, isPlaying = true))
+        // a stall does not move the tint
+        var s = CoverTintState().step(0, input())
+        s = s.step(10_000, input(play = coverPlayState(true, wantsPlayback = true, isPlaying = false)))
+        assertEquals(song, s.adopted)
+        assertNull(s.wakeInMs(10_000))
+    }
+
+    @Test
+    fun theFirstColourIsTakenAtOnce() {
         assertEquals(mix, CoverTintState().step(0, input(play = CoverPlayState.PAUSED)).adopted)
+        assertNull(CoverTintState().step(0, input(songColor = null, mixColor = null)).adopted)
+    }
+
+    @Test
+    fun colourGoingMissingKeepsTheOneOnShowAndTheReturnSettlesAndFades() {
+        var s = CoverTintState().step(0, input())
+        s = s.step(10_000, input(songColor = null, mixColor = null))
+        assertEquals(song, s.adopted)
+        // a different colour comes back: it settles first, so the tint never snaps
+        s = s.step(20_000, input(songId = "s2", songColor = song2))
+        assertEquals(song, s.adopted)
+        assertEquals(5_000L, s.wakeInMs(20_000))
+        s = s.step(25_000, input(songId = "s2", songColor = song2))
+        assertEquals(song2, s.adopted)
+    }
+
+    @Test
+    fun theStoredDarkTintIsRoundedToTheSliderSteps() {
+        assertEquals(0, normalizeDarkTintPercent(-10))
+        assertEquals(15, normalizeDarkTintPercent(15))
+        assertEquals(15, normalizeDarkTintPercent(16))
+        assertEquals(20, normalizeDarkTintPercent(18))
+        assertEquals(40, normalizeDarkTintPercent(41))
+        assertEquals(40, normalizeDarkTintPercent(500))
+        assertEquals(15, com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent)
     }
 
     @Test
@@ -127,6 +172,7 @@ class HomeCoverTintTest {
                 HomeLookInput(style = HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover, darkTintShareA = share),
             ).backgroundTop
         assertEquals(darkTopA(null, 0.15f), darkTopA(null, 0f))
+        assertEquals(15f / 100f, COVER_SHARE_TOP_A_DARK)
         assertEquals(darkTopA(cover, 0f), top(0f))
         assertEquals(darkTopA(cover, 0.15f), top(0.15f))
         assertEquals(darkTopA(cover, 0.40f), top(0.40f))
@@ -146,6 +192,7 @@ class HomeCoverTintTest {
                 )
             assertTrue(contrastRatio(look.ink, look.backgroundTop) >= TEXT_CONTRAST, "ink on top for $cover")
             assertTrue(contrastRatio(look.inkSoft, look.background) >= TEXT_CONTRAST)
+            assertTrue(contrastRatio(look.inkSoft, look.backgroundTop) >= 3.0, "soft ink on top for $cover")
         }
     }
 }

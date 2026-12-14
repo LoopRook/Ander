@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -51,13 +52,17 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeACoverTintDriver // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.HomeAActions
+import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPage
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastActions
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastPage
 import com.metrolist.shared.ui.metroloop.home.a.HomeATopRowActions
 import com.metrolist.shared.ui.metroloop.home.a.homeATopRow
+import com.metrolist.shared.ui.metroloop.home.coverPlayState // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksHolder
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
@@ -78,6 +83,7 @@ import org.koin.compose.koinInject
 fun HomeARoute(
     look: HomeLook,
     scrollToTopEvents: Flow<Long>,
+    songCoverColor: Color?, // MetroLoop: T83 the playing song's cover colour
 ) {
     val database: MusicDatabase = koinInject()
     val picks = remember(database) { HomePicksHolder.get(database) }
@@ -95,6 +101,20 @@ fun HomeARoute(
     SideEffect { startupPresentation?.homeCacheReady = true }
 
     LaunchedEffect(picks) { picks.refresh() }
+
+    // MetroLoop: T83 Mural's cover tint: which cover leads (the playing song, or the Your Mix cover in front) and when to take it.
+    val tintSong = playerConnection?.currentSong?.collectAsState()?.value
+    val tintWants = playerConnection?.wantsPlaybackState?.collectAsState()?.value == true
+    val tintPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
+    HomeACoverTintDriver(
+        CoverTintInput(
+            theme = settings.metroLoopHomeThemeA,
+            playState = coverPlayState(tintSong != null, tintWants, tintPlaying),
+            songId = tintSong?.id,
+            songColor = songCoverColor,
+            mixColor = HomeAMixLeaderColor.color,
+        ),
+    )
 
     val scroll = rememberScrollState(HomePicksHolder.scrollValue)
     LaunchedEffect(scroll) {

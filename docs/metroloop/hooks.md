@@ -231,7 +231,9 @@ The logic is MetroLoop's own (`shared/.../ui/metroloop/home/HomeCoverTint.kt`). 
 
 | File | Change | Why |
 |---|---|---|
-| `androidApp/.../ui/MetrolistApp.kt` | Imports, two collected flows (`isPlaying`, `currentSong`), `styleACover = rememberHomeACoverTint(...)`, and the style A branch of the `cover =` argument is now `styleACover` (was `HomeAMixLeaderColor.color ?: homeCoverColor`) | From cover follows the playing song while playing, the Your Mix cover otherwise; changes settle (5 s song, 1 s mix) and fade over 2 s |
+| `androidApp/.../ui/MetrolistApp.kt` | One import (`HomeACoverTint`), the style A branch of the `cover =` argument is now `HomeACoverTint.color ?: homeCoverColor` (was `HomeAMixLeaderColor.color ?: homeCoverColor`), and `HomeARoute(...)` also gets `homeCoverColor` | From cover follows the playing song while playing, the Your Mix cover otherwise; changes settle (5 s song, 1 s mix). Style B and Metrolist still pass `homeCoverColor` straight through |
+| `androidApp/.../ui/metroloop/HomeARoute.kt` | New parameter `songCoverColor`; runs `HomeACoverTintDriver` (the settle state machine, only while Mural's route is composed) from the player's song, play intent (`wantsPlaybackState`) and `isPlaying` | Timers run only while Mural is shown |
+| `shared/.../ui/metroloop/home/a/HomeAPage.kt`, `HomeAPodcastPage.kt` | The top tint animates with `rememberTintSpec` (2 s, no fade in the first 0.6 s after the page appears); `HOME_A_TINT_MS` removed | The fade is drawn where the tint is, so only the page background redraws per frame, not the app theme |
 | `shared/.../settings/Settings.kt`, `constants/MetroLoopPreferenceKeys.kt` | Key `metroloop_home_dark_tint_a` (`metroLoopHomeDarkTintA`, Int percent, default 15) | TEMPORARY Dark tint slider. When the owner picks a value it becomes `COVER_SHARE_TOP_A_DARK` and the key, slider and strings go |
 | `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt`, `composeResources/values/metroloop_strings.xml` | The "Dark tint" slider (0 to 40 in steps of 5), Mural rows, debug builds only | Same |
 

@@ -1,12 +1,13 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T83: which cover colour tints Mural (style A), and how calmly it changes. The decision is pure (a small state machine
- * stepped with a clock); [rememberHomeACoverTint] drives it and fades the result.
+ * stepped with a clock); [HomeACoverTintDriver] drives it and the page fades the result.
  */
 
 package com.metrolist.shared.ui.metroloop.home
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +27,7 @@ const val COVER_TINT_SONG_SETTLE_MS = 5_000L
 /** A Your Mix cover (or a playing/paused switch that changes the source) must stay this long before it is adopted. */
 const val COVER_TINT_MIX_SETTLE_MS = 1_000L
 
-/** Every adopted change fades over this long. */
+/** Every adopted change fades over this long (the page draws the fade, see rememberTintSpec). */
 const val COVER_TINT_FADE_MS = 2_000
 
 enum class CoverPlayState { PLAYING, PAUSED, NONE }
@@ -83,7 +84,8 @@ data class CoverTintState(
         nowMs: Long,
         input: CoverTintInput,
     ): CoverTintState {
-        val want = chooseCoverTint(input) ?: return CoverTintState()
+        // Nothing to show: keep what is on show, so a colour that comes back still settles and fades.
+        val want = chooseCoverTint(input) ?: return copy(pendingKey = null)
         val current = adoptedKey
         if (current == null || want.key == current) return CoverTintState(want.key, want.color)
         val since = if (pendingKey == want.key) pendingSinceMs else nowMs
@@ -112,9 +114,31 @@ internal fun settleMs(
         COVER_TINT_MIX_SETTLE_MS
     }
 
-/** Style A's cover colour for the look: settled by [CoverTintState] and faded over [COVER_TINT_FADE_MS]. Null means no cover. */
+/** Play intent, not the player's isPlaying: a buffer stall or a hiccup while the owner wants playback must not flip the tint. */
+fun coverPlayState(
+    hasSong: Boolean,
+    wantsPlayback: Boolean,
+    isPlaying: Boolean,
+): CoverPlayState =
+    when {
+        !hasSong -> CoverPlayState.NONE
+        wantsPlayback || isPlaying -> CoverPlayState.PLAYING
+        else -> CoverPlayState.PAUSED
+    }
+
+/** The settled cover colour for style A's look; written by [HomeACoverTintDriver] only while Mural's route is composed. */
+object HomeACoverTint {
+    var color: Color? by mutableStateOf(null)
+}
+
+/**
+ * Runs the settle state machine while Mural's route is composed (nowhere else: Style B, Metrolist and other tabs run no
+ * timer) and publishes the settled colour in [HomeACoverTint]. It does not animate: the page fades the tint where it is
+ * drawn. Leaving keeps the last colour (nothing runs while away); coming back adopts the current choice at once, and
+ * [rememberTintSpec] keeps that first move from fading.
+ */
 @Composable
-fun rememberHomeACoverTint(input: CoverTintInput): Color? {
+fun HomeACoverTintDriver(input: CoverTintInput) {
     val origin = remember { TimeSource.Monotonic.markNow() }
     var state by remember { mutableStateOf(CoverTintState().step(0L, input)) }
     LaunchedEffect(input) {
@@ -125,6 +149,19 @@ fun rememberHomeACoverTint(input: CoverTintInput): Color? {
             state = state.step(origin.elapsedNow().inWholeMilliseconds, input)
         }
     }
-    val target = state.adopted
-    return if (target == null) null else animateColorAsState(target, tween(COVER_TINT_FADE_MS), label = "homeACoverTint").value
+    LaunchedEffect(state.adopted) { state.adopted?.let { HomeACoverTint.color = it } }
 }
+
+/** How the page moves its top tint: [COVER_TINT_FADE_MS] while it stays on screen, but no fade just after it appears. */
+@Composable
+fun rememberTintSpec(animationsOn: Boolean): AnimationSpec<Color> {
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(COVER_TINT_ARRIVAL_MS)
+        settled = true
+    }
+    return if (animationsOn && settled) tween(COVER_TINT_FADE_MS) else snap()
+}
+
+/** After Home appears, a tint change within this long is the current choice catching up, not a change, so it is taken at once. */
+internal const val COVER_TINT_ARRIVAL_MS = 600L
