@@ -161,6 +161,7 @@ class HomeAMetricsTest {
         val m = ShowsMetrics(320f / 392f, 2f)
         val estimate = podcastAEmptyLines(m)
         val measured = AEmptyLines(estimate.message + 2, estimate.tryLabel + 1)
+
         fun howLong(lines: AEmptyLines?) =
             homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW, m, emptyLines = lines)
                 .first { it.part == HomeAPodcastPart.HOW_LONG }
