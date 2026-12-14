@@ -73,6 +73,73 @@
 
 <div id="more">
 
+<section class="part yours" id="make-it-yours" aria-labelledby="h-yours">
+  <div class="words">
+    <h2 class="big" id="h-yours">Make it&nbsp;yours</h2>
+    <p class="lead">Two home screens, in any colours you like.</p>
+    <p>Mural paints your music across the whole screen, in huge type with big shaped covers. Slate lays it out on calm grey panels, one thing on each. Go light or dark, take the colours from the cover, or pick your own background and lettering. The bottom bar comes frosted, acrylic, mica or solid.</p>
+  </div>
+  <div class="piece ypiece">
+    <div class="yslot" id="yslot">
+      <div class="phone" id="phone2">
+        <iframe id="ya" title="Ander home screen, Mural style, with the settings from this part. A working demo." width="410" height="838" hidden></iframe>
+        <iframe id="yb" title="Ander home screen, Slate style, with the settings from this part. A working demo." width="410" height="838" hidden></iframe>
+      </div>
+    </div>
+    <div class="yctl" id="yctl">
+      <div class="ctl">
+        <h3 class="lab" id="y-style">Style</h3>
+        <div class="seg" role="group" aria-labelledby="y-style" data-k="style">
+          <button type="button" data-v="a" aria-pressed="true">Mural</button>
+          <button type="button" data-v="b" aria-pressed="false">Slate</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <h3 class="lab" id="y-theme">Theme</h3>
+        <div class="seg" role="group" aria-labelledby="y-theme" data-y="theme">
+          <button type="button" data-v="light" aria-pressed="true">Light</button>
+          <button type="button" data-v="dark" aria-pressed="false">Dark</button>
+          <button type="button" data-v="cover" aria-pressed="false">From cover</button>
+          <button type="button" data-v="custom" aria-pressed="false">Custom</button>
+        </div>
+        <div class="ycus" id="ycus" hidden>
+          <div class="ctl"><span class="lab" id="y-lbg">Background</span><div class="sws" id="y-bg" role="group" aria-labelledby="y-lbg"></div></div>
+          <div class="ctl"><span class="lab" id="y-lin">Lettering</span><div class="sws" id="y-in" role="group" aria-labelledby="y-lin"></div></div>
+        </div>
+      </div>
+      <div class="ctl">
+        <h3 class="lab" id="y-mat">Bottom&nbsp;bar</h3>
+        <div class="seg" role="group" aria-labelledby="y-mat" data-y="mat">
+          <button type="button" data-v="frost" aria-pressed="true">Frosted</button>
+          <button type="button" data-v="acr" aria-pressed="false">Acrylic</button>
+          <button type="button" data-v="wsh" aria-pressed="false">Mica</button>
+          <button type="button" data-v="mica" aria-pressed="false">Solid</button>
+        </div>
+        <div class="seg" role="group" aria-label="Bottom bar shape" data-y="shp">
+          <button type="button" data-v="float" aria-pressed="true">Floating</button>
+          <button type="button" data-v="edge" aria-pressed="false">Edge to edge</button>
+        </div>
+      </div>
+      <div class="ctl only-b" hidden>
+        <h3 class="lab" id="y-mst">Your Mix looks&nbsp;like</h3>
+        <div class="seg" role="group" aria-labelledby="y-mst" data-y="mst">
+          <button type="button" data-v="names" aria-pressed="true">Names</button>
+          <button type="button" data-v="float" aria-pressed="false">Floating panels</button>
+          <button type="button" data-v="cubes" aria-pressed="false">Cubes</button>
+        </div>
+      </div>
+      <div class="ctl only-b" id="y-cs" hidden>
+        <h3 class="lab" id="y-csd">Cube&nbsp;sides</h3>
+        <div class="seg" role="group" aria-labelledby="y-csd" data-y="csd">
+          <button type="button" data-v="acr" aria-pressed="true">Acrylic</button>
+          <button type="button" data-v="plain" aria-pressed="false">Plain</button>
+          <button type="button" data-v="art" aria-pressed="false">Cover art</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="part mixp" aria-labelledby="h-mix">
   <div class="words">
     <h2 class="big" id="h-mix">No rows. Just&nbsp;your&nbsp;mix.</h2>
@@ -193,66 +260,6 @@
     <p>Automix carries one song into the next.</p>
   </div>
   <div class="piece" id="ap-root"></div>
-</section>
-
-<section class="part yours" id="make-it-yours" aria-labelledby="h-yours">
-  <div class="words">
-    <h2 class="big" id="h-yours">Make it&nbsp;yours</h2>
-    <p class="lead">Two home screens, in any colours you like.</p>
-    <p>Mural paints your music across the whole screen, in huge type with big shaped covers. Slate lays it out on calm grey panels, one thing on each. Go light or dark, take the colours from the cover, or pick your own background and lettering. The bottom bar comes frosted, acrylic, mica or solid.</p>
-  </div>
-  <div class="piece ypiece">
-    <div class="yslot" id="yslot">
-      <div class="phone" id="phone2">
-        <iframe id="ya" title="Ander home screen, Mural style, with the settings from this part. A working demo." width="410" height="838" hidden></iframe>
-        <iframe id="yb" title="Ander home screen, Slate style, with the settings from this part. A working demo." width="410" height="838" hidden></iframe>
-      </div>
-    </div>
-    <div class="yctl" id="yctl">
-      <div class="ctl">
-        <h3 class="lab" id="y-theme">Theme</h3>
-        <div class="seg" role="group" aria-labelledby="y-theme" data-y="theme">
-          <button type="button" data-v="light" aria-pressed="true">Light</button>
-          <button type="button" data-v="dark" aria-pressed="false">Dark</button>
-          <button type="button" data-v="cover" aria-pressed="false">From cover</button>
-          <button type="button" data-v="custom" aria-pressed="false">Custom</button>
-        </div>
-        <div class="ycus" id="ycus" hidden>
-          <div class="ctl"><span class="lab" id="y-lbg">Background</span><div class="sws" id="y-bg" role="group" aria-labelledby="y-lbg"></div></div>
-          <div class="ctl"><span class="lab" id="y-lin">Lettering</span><div class="sws" id="y-in" role="group" aria-labelledby="y-lin"></div></div>
-        </div>
-      </div>
-      <div class="ctl">
-        <h3 class="lab" id="y-mat">Bottom&nbsp;bar</h3>
-        <div class="seg" role="group" aria-labelledby="y-mat" data-y="mat">
-          <button type="button" data-v="frost" aria-pressed="true">Frosted</button>
-          <button type="button" data-v="acr" aria-pressed="false">Acrylic</button>
-          <button type="button" data-v="wsh" aria-pressed="false">Mica</button>
-          <button type="button" data-v="mica" aria-pressed="false">Solid</button>
-        </div>
-        <div class="seg" role="group" aria-label="Bottom bar shape" data-y="shp">
-          <button type="button" data-v="float" aria-pressed="true">Floating</button>
-          <button type="button" data-v="edge" aria-pressed="false">Edge to edge</button>
-        </div>
-      </div>
-      <div class="ctl only-b" hidden>
-        <h3 class="lab" id="y-mst">Your Mix looks&nbsp;like</h3>
-        <div class="seg" role="group" aria-labelledby="y-mst" data-y="mst">
-          <button type="button" data-v="names" aria-pressed="true">Names</button>
-          <button type="button" data-v="float" aria-pressed="false">Floating panels</button>
-          <button type="button" data-v="cubes" aria-pressed="false">Cubes</button>
-        </div>
-      </div>
-      <div class="ctl only-b" id="y-cs" hidden>
-        <h3 class="lab" id="y-csd">Cube&nbsp;sides</h3>
-        <div class="seg" role="group" aria-labelledby="y-csd" data-y="csd">
-          <button type="button" data-v="acr" aria-pressed="true">Acrylic</button>
-          <button type="button" data-v="plain" aria-pressed="false">Plain</button>
-          <button type="button" data-v="art" aria-pressed="false">Cover art</button>
-        </div>
-      </div>
-    </div>
-  </div>
 </section>
 
 <section class="part wide metrolist" id="metrolist" aria-labelledby="h-ml">
