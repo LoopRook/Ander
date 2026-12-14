@@ -114,6 +114,10 @@ private const val CUBE_TAP_SIZE = 100f
 private const val CUBE_FLOOR_Y = 652.5f
 private const val CUBE_FLOOR_RADIUS = 51f
 
+/** Where the cube's touch area ends, and where its floor shadow ends (the shadow is an ellipse 0.16 as tall as wide); Carry on must be at least this tall. */
+internal const val CARRY_CUBES_END = CUBE_CENTRE_Y + CUBE_AREA_HEIGHT / 2f
+internal const val CARRY_SHADOW_END = CUBE_FLOOR_Y + CUBE_FLOOR_RADIUS * 0.16f
+
 @Composable
 fun PodcastCarryOn(
     episodes: List<Episode>,

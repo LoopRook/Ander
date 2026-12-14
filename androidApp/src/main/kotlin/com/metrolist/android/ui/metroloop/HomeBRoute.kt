@@ -106,9 +106,9 @@ fun HomeBRoute(
     // MetroLoop: T84 Slate's From cover: the playing (or paused) song's cover paints the room, with the same calm rules as Mural.
     // Any other theme starts no driver and no timer. The page draws the fade; the app theme takes the settled colour as it is.
     val tintRule = slateTintRule(settings.metroLoopHomeThemeB)
-    val tintSong = playerConnection?.currentSong?.collectAsState()?.value
-    val tintWants = playerConnection?.wantsPlaybackState?.collectAsState()?.value == true
-    val tintPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
+    val tintSong = if (tintRule != null) playerConnection?.currentSong?.collectAsState()?.value else null
+    val tintWants = tintRule != null && playerConnection?.wantsPlaybackState?.collectAsState()?.value == true
+    val tintPlaying = tintRule != null && playerConnection?.isPlaying?.collectAsState()?.value == true
     val tintLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     if (tintRule != null && tintLifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
         HomeCoverTintDriver(

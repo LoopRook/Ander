@@ -921,7 +921,8 @@ fun MetrolistApp(
                         }
 
                         HomeStyle.HOME_B -> {
-                            if (Settings.shared.metroLoopHomeThemeB == HomeThemeChoice.FROM_COVER) {
+                            // only while something is loaded: the colour is cleared by Slate's route, which may not be on screen
+                            if (Settings.shared.metroLoopHomeThemeB == HomeThemeChoice.FROM_COVER && hasMedia) {
                                 HomeCoverTint.slate.color ?: homeCoverColor
                             } else {
                                 homeCoverColor

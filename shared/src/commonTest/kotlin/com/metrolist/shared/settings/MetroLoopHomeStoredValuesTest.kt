@@ -55,6 +55,9 @@ class MetroLoopHomeStoredValuesTest {
         val settings = Settings(map)
         assertEquals(HomeThemeChoice.DARK, settings.metroLoopHomeThemeA)
         assertTrue(settings.metroLoopHomeTintFollowsA)
+        // rewritten once on read, so an export shows what the app uses
+        assertEquals(1, map.getInt("metroloop_home_theme_a", -1))
+        assertEquals(true, map.getBoolean("metroloop_home_tint_follows_a", false))
         // Slate keeps its From cover
         map.putInt("metroloop_home_theme_b", 2)
         assertEquals(HomeThemeChoice.FROM_COVER, Settings(map).metroLoopHomeThemeB)

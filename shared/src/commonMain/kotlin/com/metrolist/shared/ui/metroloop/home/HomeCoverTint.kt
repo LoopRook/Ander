@@ -124,7 +124,13 @@ data class CoverTintState(
             return copy(pendingKey = null, awaitingSinceMs = awaitingSince)
         }
         // Nothing to show: keep what is on show, so a colour that comes back still settles and fades.
-        val want = chooseCoverTint(input) ?: return copy(pendingKey = null, awaitingSinceMs = awaitingSince)
+        val want =
+            chooseCoverTint(input) ?: run {
+                // Slate has no Your Mix cover to hand over to: a song with no colour (none came, or the wait ran out) means the
+                // neutral look, as without this feature, rather than the previous song's colour for ever.
+                if (input.rule == CoverTintRule.SONG_ONLY) return CoverTintState()
+                return copy(pendingKey = null, awaitingSinceMs = awaitingSince)
+            }
         if (current == null || want.key == current) return CoverTintState(want.key, want.color)
         val since = if (pendingKey == want.key) pendingSinceMs else nowMs
         return if (nowMs - since >= settleMs(current, want.key)) {

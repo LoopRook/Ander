@@ -39,7 +39,7 @@ data class PodcastSection(
     val height: Float,
 )
 
-const val PODCAST_CARRY_HEIGHT = 624f
+const val PODCAST_CARRY_HEIGHT = 684f
 
 /**
  * The bare title's place: drawn where Carry on's title lands (zero-tilt top 117.8, 50.1 tall), and the next part's first
@@ -137,7 +137,7 @@ private fun layoutOf(
 ): List<PodcastSection> {
     val iconsOnly = top == HomeTopButtons.ICONS_ONLY
     val out = ArrayList<PodcastSection>(6)
-    // The title is always at the top: Carry on draws it inside its 624, otherwise the bare title is its own part. The
+    // The title is always at the top: Carry on draws it inside its 684, otherwise the bare title is its own part. The
     // next part's first content then sits the same 17.5 under it as the dial does. Icons only moves it all up 46.
     var y = if (iconsOnly) -PODCAST_ICONS_ONLY_SHIFT else 0f
 

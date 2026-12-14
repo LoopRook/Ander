@@ -95,14 +95,16 @@ class HomeCoverTintTest {
             assertEquals(song, s.adopted, "at $t")
         }
         assertEquals(1L, s.wakeInMs(29_999))
-        // never reports back: nothing to take, so the colour on show stays (Slate has no mix to hand over to)
+        // never reports back: no colour for this song, so Slate goes neutral (null), not the previous song's colour for ever
         s = s.step(30_000, input(rule = slate, songId = "s2", songColor = null, pending = true, mixColor = null))
-        assertEquals(song, s.adopted)
-        // it lands late: five seconds count from then
+        assertNull(s.adopted)
+        assertNull(s.wakeInMs(30_000))
+        // a song whose extraction finished with nothing is neutral too
+        var t = CoverTintState().step(0, input(rule = slate, mixColor = null))
+        t = t.step(5_000, input(rule = slate, songId = "s3", songColor = null, pending = false, mixColor = null))
+        assertNull(t.adopted)
+        // it lands late: the first colour after neutral is taken at once
         s = s.step(31_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
-        s = s.step(35_999, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
-        assertEquals(song, s.adopted)
-        s = s.step(36_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
         assertEquals(song2, s.adopted)
     }
 

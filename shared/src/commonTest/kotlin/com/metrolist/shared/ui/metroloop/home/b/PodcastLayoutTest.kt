@@ -63,18 +63,18 @@ class PodcastLayoutTest {
         // T80: there is no New episodes part any more; Your shows follows How long straight away.
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), sections.map { it.part })
         assertEquals(0f, sections[0].top)
-        assertEquals(624f, sections[0].height)
-        // The heading of "How long have you got?" is at 654 (30 under its part's top), its scene at 700.
-        assertEquals(624f, sections[1].top)
-        assertEquals(654f, sections[1].top + PODCAST_TIME_HEADING_TOP)
-        assertEquals(700f, sections[1].top + PODCAST_TIME_SCENE_TOP, 0.5f)
-        // Your shows: heading 1138 (the time part ends at 1104), then the scenes from 1184. The four shows here have nothing
+        assertEquals(684f, sections[0].height)
+        // The heading of "How long have you got?" is at 714 (30 under its part's top), its scene at 760.
+        assertEquals(684f, sections[1].top)
+        assertEquals(714f, sections[1].top + PODCAST_TIME_HEADING_TOP)
+        assertEquals(760f, sections[1].top + PODCAST_TIME_SCENE_TOP, 0.5f)
+        // Your shows: heading 1198 (the time part ends at 1164), then the scenes from 1244. The four shows here have nothing
         // new, so the part is the one Library panel: 6 above it, the panel (two rows of chips), 32 below.
-        assertEquals(1138f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
-        assertEquals(1184f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
+        assertEquals(1198f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
+        assertEquals(1244f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
         // T77: nothing is new, so "Nothing new in 7 days." sits under the heading and pushes the scenes down by its block.
         // Panel: 12 + 17.5 + 4 + two chip rows of 48 with 8 between + 14 = 151.5; scene: 6 + 151.5 + 32 = 189.5.
-        assertEquals(1184f + showsNoteBlock(ShowsMetrics()) + 189.5f, sections[2].top + sections[2].height, 0.01f)
+        assertEquals(1244f + showsNoteBlock(ShowsMetrics()) + 189.5f, sections[2].top + sections[2].height, 0.01f)
     }
 
     @Test
@@ -183,7 +183,7 @@ class PodcastLayoutTest {
 
         val noNews = podcastSections(full().copy(newEpisodes = emptyList()), HomeTopButtons.WITH_NAMES)
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), noNews.map { it.part })
-        assertEquals(1104f, noNews[2].top)
+        assertEquals(1164f, noNews[2].top)
 
         // T77: a show-less, news-less, history-less phone is a new account: the title and "Find your first show".
         assertEquals(
@@ -375,5 +375,18 @@ class PodcastLayoutTest {
         assertEquals(0.25f, timeHeardShare(episode("a")))
         assertEquals(0f, timeHeardShare(episode("a").copy(positionMs = null)))
         assertEquals(0f, timeHeardShare(episode("a").copy(lengthMs = null)))
+    }
+
+    @Test
+    fun theCubesAndTheirShadowFitInsideCarryOnAtEveryPhoneWidth() {
+        // The touch area and the floor shadow are laid out in design units and scaled with the width, so the fit holds at each.
+        for (width in listOf(320f, 360f, 392f)) {
+            val m = homeBMetrics(width)
+            val carry = m.dp(PODCAST_CARRY_HEIGHT).value
+            assertTrue(m.dp(CARRY_CUBES_END).value <= carry + 0.001f, "cube area at $width")
+            assertTrue(m.dp(CARRY_SHADOW_END).value <= carry + 0.001f, "shadow at $width")
+        }
+        // the next heading starts 30 under Carry on's end, so the shadow keeps clear of it
+        assertTrue(PODCAST_CARRY_HEIGHT + PODCAST_TIME_HEADING_TOP > CARRY_SHADOW_END)
     }
 }
