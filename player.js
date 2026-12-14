@@ -1301,9 +1301,9 @@
       automix: { a: [142, 150], bStart: 142 - AX.t0, bFrom: AB.cue, br: rate * outRate }
     };
     const TEXT = {
-      off: 'The first song plays to its end. Then the next one starts. Nothing is mixed.',
-      crossfade: 'The last six seconds of the first song fade out while the next one fades in from its start. Nothing looks at the beat.',
-      automix: `Automix has listened to both songs. It starts the mix at the first song's outro and brings the next song in where its intro ends. The tempos move to meet near ${Math.round(meet)} BPM, and the beats line up.`
+      off: "Silence, then the next song.",
+      crossfade: "A plain fade, wherever the beats land.",
+      automix: `Both songs meet at ${Math.round(meet)} BPM, beat for beat.`
     };
     const wrap = el('div', 'am-wrap'); root.append(wrap);
     const modeSeg = seg('Between songs', [['off', 'Off'], ['crossfade', 'Crossfade'], ['automix', 'Automix']], 'automix', v => { st.mode = v; build(); paint(); });
