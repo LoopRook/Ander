@@ -186,7 +186,7 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 #undo button:focus-visible,#ctx button:focus-visible{outline-color:#fff}
 /* How long have you got: one height for every choice. The bar is always there; a show not started has an empty track. */
 .fito b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.24em}.fito .bar{height:5px;margin:6px 0 4px}.fito .s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.8em}
-.fite{padding:6px 2px 6px}.fite b{display:block;font-size:22px;line-height:1.12;font-weight:800;letter-spacing:-.025em;color:#fff;min-height:0}
+.fite{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:6px 2px 6px}.fite b{display:block;font-size:22px;line-height:1.12;font-weight:800;letter-spacing:-.025em;color:#fff;min-height:0}.tryb{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:24px;background:#fff;color:#141517;font-weight:800;font-size:15px;line-height:1.2;text-align:center}
 </style><link rel=stylesheet href=phone.css><link rel=stylesheet href=player.css><svg width=0 height=0 style="position:absolute"><defs>
 <clipPath id=flower clipPathUnits=objectBoundingBox><path id=fl /></clipPath><clipPath id=cookie clipPathUnits=objectBoundingBox><path id=ck /></clipPath>
 <symbol id=play viewBox="0 0 24 24"><path d="M6.5 4.6c0-1.3 1.4-2.1 2.5-1.5l11 6.9c1.1.7 1.1 2.3 0 3L9 19.900c-1.100.7-2.500-.1-2.500-1.400z" transform="translate(0 .5)"/></symbol>
@@ -479,7 +479,7 @@ function resume(){unslide();const live=liveUF(),h3=$('#uf').previousElementSibli
 $('#uf').onclick=e=>{const b=e.target.closest('[data-u]');if(b){const l=liveUF(),i=+b.dataset.u;[l[0],l[i]]=[l[i],l[0]];uf=l;resume()}};resume();
 const fitNow=()=>+(($('.fitn button[aria-pressed=true]')||{dataset:{m:30}}).dataset.m);
 function fit(m){for(const b of document.querySelectorAll('.fitn button'))b.setAttribute('aria-pressed',+b.dataset.m===m);const p=fitAt(m),x=p?ep(...p):null;
- if(!x){$('#fw').style.setProperty('--fk','#333');$('#fo').innerHTML=`<div class=fite><b>${{15:'Nothing fits 15 minutes.',30:'Nothing fits 30 minutes.',60:'Nothing long enough right now.'}[m]}</b></div>`;return}
+ if(!x){$('#fw').style.setProperty('--fk','#333');const next=[15,30,60].find(n=>n>m&&fitAt(n)),tryTxt={15:'Try 15 minutes',30:'Try 30 minutes',60:'Try an hour or more'};$('#fo').innerHTML=`<div class=fite><b>${{15:'Nothing fits 15 minutes.',30:'Nothing fits 30 minutes.',60:'Nothing long enough right now.'}[m]}</b>${next?`<button class="tryb sq" data-try="${next}">${tryTxt[next]}</button>`:''}</div>`;const tb=$('#fo .tryb');if(tb)tb.onclick=()=>{fit(next);const b=document.querySelector(`.fitn button[data-m="${next}"]`);b&&b.focus({preventScroll:true})};return}
  $('#fw').style.setProperty('--fk',`color-mix(in srgb,${col[x.a]} 78%,#111)`);$('#fo').innerHTML=`${im(x.a)}<div><b>${x.t}</b><div class=bar><i style="width:${x.l?x.p:0}%"></i></div><span class=s>${x.n}, ${x.l?x.l+' min left':x.m+' min'}</span></div><button class="play sq" aria-label="Play ${x.t}">${I('play')}</button>`;$('#fo .play').onclick=()=>fly($('#fo img'),x.a,x.t,x.n)}$('.fitn').onclick=e=>{const b=e.target.closest('button');if(b)fit(+b.dataset.m)};fit(30);
 
 /* Your shows: the sort, the swipe, the Undo bar and Mark as played (mouse and touch) */

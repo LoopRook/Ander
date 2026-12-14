@@ -232,7 +232,7 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 #undo button:focus-visible,#ctx button:focus-visible{outline-color:#fff}
 /* How long have you got: the bar is always drawn, empty when the episode is not started */
 .ftk{position:absolute;left:74px;bottom:24px;width:112px;height:5px;background:color-mix(in srgb,currentColor 18%,transparent)}.ftk i{display:block;height:100%;background:currentColor}
-#fr7.empty .pic,#fr7.empty .ftk{display:none}#fr7.empty #ft7{max-width:none!important;font-size:22px;line-height:1.08;letter-spacing:-.035em}#fr7.empty #fd7{display:none}
+#fr7.empty .pic,#fr7.empty .ftk{display:none}#fr7.empty #ft7{max-width:none!important;font-size:22px;line-height:1.08;letter-spacing:-.035em}#fr7.empty #fd7{margin-top:10px;min-height:0}#fr7 .tryb{display:inline-flex;align-items:center;min-height:48px;padding:0 14px;border-radius:2px;background:var(--alt);color:#f3f3f1;font-weight:700;font-size:13px;line-height:1.2;text-align:center}
 </style><link rel=stylesheet href=phone.css><link rel=stylesheet href=player.css><svg width=0 height=0 style="position:absolute"><defs>
 <clipPath id=flower clipPathUnits=objectBoundingBox><path id=fl /></clipPath><clipPath id=cookie clipPathUnits=objectBoundingBox><path id=ck /></clipPath>
 <symbol id=play viewBox="0 0 24 24"><path d="M6.5 4.6c0-1.3 1.4-2.1 2.5-1.5l11 6.9c1.1.7 1.1 2.3 0 3L9 19.900c-1.100.7-2.500-.1-2.500-1.400z" transform="translate(0 .5)"/></symbol>
@@ -566,9 +566,9 @@ function resume(){unslide();const live=liveUF(),rig=$('.rig',p1);
  $('#pc7').innerHTML=live.slice(1,3).map((u,k)=>cube(u[0],[84,236][k],534,[24,-24][k]).replace('<button class="cube',`<button data-k="${u[0]}:${u[1]}" data-dismiss="${u[0]}:${u[1]}" class="cube`)).join('')}resume();
 $('#pc7').onclick=e=>{const b=e.target.closest('.cube');if(!b)return;const l=liveUF(),i=l.findIndex(u=>u[0]===b.dataset.k.split(':')[0]);if(i<0)return;[l[0],l[i]]=[l[i],l[0]];uf=l;resume()};$('#pp7').onclick=()=>{const x=ep(...liveUF()[0]);fly($('#pi7 img'),x.a,x.t,x.n)};
 let fm=30;function fit(m){fm=m;for(const b of document.querySelectorAll('.mn3')){const on=+b.dataset.m===m;b.setAttribute('aria-pressed',on);b.style.transform=`translateZ(${on?52:-30}px)`}const p=fitAt(m),x=p?ep(...p):null;
- if(!x){$('#fr7').classList.add('empty');$('#ft7').textContent={15:'Nothing fits 15 minutes.',30:'Nothing fits 30 minutes.',60:'Nothing long enough right now.'}[m];$('#fd7').textContent='';$('#fi7').innerHTML='';$('#ftf').style.width='0%';$('#fp7').style.display='none';return}
+ if(!x){const next=[15,30,60].find(n=>n>m&&fitAt(n)),tryTxt={15:'Try 15 minutes',30:'Try 30 minutes',60:'Try an hour or more'};$('#fr7').classList.add('empty');$('#ft7').textContent={15:'Nothing fits 15 minutes.',30:'Nothing fits 30 minutes.',60:'Nothing long enough right now.'}[m];$('#fd7').innerHTML=next?`<button class="tryb sq" data-try="${next}">${tryTxt[next]}</button>`:'';$('#fi7').innerHTML='';$('#ftf').style.width='0%';$('#fp7').style.display='none';return}
  $('#fr7').classList.remove('empty');$('#fp7').style.display='';$('#ft7').textContent=x.t;$('#fd7').textContent=`${x.n}, ${x.l?x.l+' min left':x.m+' min'}`;$('#fi7').innerHTML=im(x.a);$('#ftf').style.width=(x.l?x.p:0)+'%'}fit(30);
-$('#ft').addEventListener('click',e=>{const b=e.target.closest('.mn3');if(b)fit(+b.dataset.m)});$('#fp7').onclick=()=>{const p=fitAt(fm);if(!p)return;const x=ep(...p);fly($('#fi7 img'),x.a,x.t,x.n)};
+$('#ft').addEventListener('click',e=>{const t=e.target.closest('[data-try]');if(t){const n=+t.dataset.try;fit(n);const b=document.querySelector(`.mn3[data-m="${n}"]`);b&&b.focus({preventScroll:true});return}const b=e.target.closest('.mn3');if(b)fit(+b.dataset.m)});$('#fp7').onclick=()=>{const p=fitAt(fm);if(!p)return;const x=ep(...p);fly($('#fi7 img'),x.a,x.t,x.n)};
 
 /* swipe a part-played row or the Carry on card to mark it played; Undo for 5 s; long press gives Mark as played */
 const undo=document.createElement('div');undo.id='undo';undo.setAttribute('role','status');undo.hidden=true;ph.append(undo);
