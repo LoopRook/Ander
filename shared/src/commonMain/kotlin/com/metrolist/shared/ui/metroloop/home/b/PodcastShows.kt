@@ -1,19 +1,20 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T76: "Your shows" in style B (Slate, mockup option B6): a slim list of floating panels, one per show with something
- * waiting (40 cover, name, one quiet line), then ONE caught-up panel with a chip for each of the other shows. A small
- * button beside the heading flips the order between New first and Time left. A panel opens the show's page.
+ * T76/T80: "Your shows" in style B (Slate, round 19 option 3): shows with new episodes are floating panels under the day of
+ * the month (at most three days), then the part-played panels, then ONE flat chip panel under a small "Library" title. Each
+ * waiting panel has a play button; the panel itself opens the show. A part-played panel swipes away to mark it played. An
+ * icon beside the heading (a calendar or a clock) flips the order. Every size comes from PodcastShowsLayout.kt.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +22,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,9 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -39,48 +39,60 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_podcast_play
 import com.metrolist.shared.generated.resources.metroloop_podcast_popular_heading
 import com.metrolist.shared.generated.resources.metroloop_podcast_shows_heading
-import com.metrolist.shared.generated.resources.metroloop_shows_caught_up
-import com.metrolist.shared.generated.resources.metroloop_shows_sort_new
-import com.metrolist.shared.generated.resources.metroloop_shows_sort_new_desc
-import com.metrolist.shared.generated.resources.metroloop_shows_sort_time
-import com.metrolist.shared.generated.resources.metroloop_shows_sort_time_desc
+import com.metrolist.shared.generated.resources.metroloop_shows_chip_new_desc
+import com.metrolist.shared.generated.resources.metroloop_shows_library
+import com.metrolist.shared.generated.resources.metroloop_shows_part_played
+import com.metrolist.shared.generated.resources.metroloop_shows_row_day_desc
+import com.metrolist.shared.generated.resources.metroloop_shows_row_desc
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedSwipeHolder
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.SHOWS_CHIP_COLUMNS
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowChip
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsSortButton
+import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
+import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridRow
+import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
 import com.metrolist.shared.ui.metroloop.home.podcasts.nextShowsOrder
 import com.metrolist.shared.ui.metroloop.home.podcasts.showFactText
-import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
-import com.metrolist.shared.ui.metroloop.home.podcasts.splitShows
+import com.metrolist.shared.ui.metroloop.home.podcasts.showsDayLabel
+import com.metrolist.shared.ui.metroloop.home.podcasts.showsDayLabelText
+import com.metrolist.shared.ui.metroloop.home.podcasts.swipeAwayToPlayed
+import com.metrolist.shared.ui.metroloop.home.podcasts.swipeThresholdDp
+import com.metrolist.shared.ui.metroloop.home.podcasts.yourShowsModelFor
 import org.jetbrains.compose.resources.stringResource
 
-private const val ROW_COVER = 40f
-private const val ROW_PAD_START = 8f
-private const val ROW_PAD_END = 14f
-private const val ROW_GAP = 12f
-private const val SORT_SIZE = 48f
 private val CoverShape = RoundedCornerShape(2.dp)
 private val SoftInk = Color(0xCC141517)
 
-/** The order button's label colour and background follow the look's ink. */
+/** What Your shows needs from its page besides the state: the inputs of the model, the order change and the swipes. */
+class ShowsPageContext(
+    val inputs: ShowsInputs,
+    val onOrder: (HomeShowsOrderB) -> Unit,
+    val swipes: PlayedSwipeHolder,
+    val actions: HomeBPodcastActions,
+)
+
 @Composable
 fun PodcastShows(
     state: PodcastHomeState,
@@ -89,19 +101,30 @@ fun PodcastShows(
     sectionTop: Float,
     sectionHeight: Float,
     scroll: () -> Float,
-    order: HomeShowsOrderB,
-    onOrder: (HomeShowsOrderB) -> Unit,
-    actions: HomeBPodcastActions,
+    page: ShowsPageContext,
 ) {
-    val statuses = remember(state) { showStatuses(state) }
-    if (statuses.isEmpty()) return
-    val split = remember(statuses, order) { splitShows(statuses, order) }
+    val model = remember(state, page.inputs) { yourShowsModelFor(state, page.inputs) }
+    if (model.isEmpty) return
     val shows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
-    val scenes = remember(statuses, sectionHeight, shows) { showsScenesThatFit(podcastShowsScenes(statuses, shows), sectionHeight) }
+    val scenes = remember(model, sectionHeight, shows) { showsScenesThatFit(podcastShowsScenes(model, shows), sectionHeight) }
     val animationsOn = LocalHomeBAnimations.current
+    val sort = showsSortBox(shows)
     Box(Modifier.fillMaxSize()) {
-        PodcastHeading(stringResource(Res.string.metroloop_podcast_shows_heading), look, metrics, PODCAST_LIST_HEADING_TOP)
-        SortButton(order, look, metrics) { onOrder(nextShowsOrder(order)) }
+        PodcastHeading(
+            text = stringResource(Res.string.metroloop_podcast_shows_heading),
+            look = look,
+            metrics = metrics,
+            top = PODCAST_LIST_HEADING_TOP,
+            endReserve = showsHeadingReserve(shows),
+        )
+        ShowsSortButton(
+            order = page.inputs.order,
+            color = look.ink,
+            box = metrics.dp(sort.size),
+            glyph = metrics.dp(SHOWS_SORT_GLYPH),
+            onClick = { page.onOrder(nextShowsOrder(page.inputs.order)) },
+            modifier = Modifier.offset(x = metrics.dp(sort.left), y = metrics.dp(sort.top)),
+        )
         scenes.forEach { scene ->
             Box(
                 Modifier
@@ -114,155 +137,194 @@ fun PodcastShows(
                         scroll = scroll,
                         animationsOn = animationsOn,
                         metrics = metrics,
-                        flat = scene is ShowsScene.Caught,
+                        flat = scene is ShowsScene.Chips,
                     ),
             ) {
                 when (scene) {
-                    is ShowsScene.Rows -> {
-                        for (i in 0 until scene.count) {
-                            val status = split.waiting.getOrNull(scene.first + i) ?: continue
-                            val place =
-                                Place(
-                                    SHOWS_PANEL_LEFT,
-                                    SHOWS_FIRST_ROW_TOP + i * scene.step,
-                                    SHOWS_PANEL_WIDTH,
-                                    scene.rowHeight,
-                                    showsRowDepth(i),
-                                )
-                            ShowRow(status.show, showFactText(status), place, scene.height / 2f, look, metrics) {
-                                actions.openShow(status.show.id)
-                            }
-                        }
-                    }
-
-                    is ShowsScene.Caught -> {
-                        CaughtPanel(split.caughtUp, scene, look, metrics) { actions.openShow(it) }
-                    }
+                    is ShowsScene.Rows -> RowsScene(scene, look, metrics, shows, page)
+                    is ShowsScene.Chips -> ChipsPanel(scene, look, metrics, shows, page.actions)
                 }
             }
         }
     }
 }
 
-/** One small button beside the heading: tap flips the order. Its icon and tiny label show the order now. */
 @Composable
-private fun SortButton(
-    order: HomeShowsOrderB,
+private fun RowsScene(
+    scene: ShowsScene.Rows,
     look: HomeLook,
     metrics: HomeBMetrics,
-    onClick: () -> Unit,
+    shows: ShowsMetrics,
+    page: ShowsPageContext,
 ) {
-    val newFirst = order == HomeShowsOrderB.NEW_FIRST
-    val label = stringResource(if (newFirst) Res.string.metroloop_shows_sort_new else Res.string.metroloop_shows_sort_time)
-    val description = stringResource(if (newFirst) Res.string.metroloop_shows_sort_new_desc else Res.string.metroloop_shows_sort_time_desc)
-    val size = maxOf(48.dp, metrics.dp(SORT_SIZE))
-    Box(
-        Modifier
-            .offset(x = metrics.dp(392f - 20f - SORT_SIZE), y = metrics.dp(PODCAST_LIST_ROWS_TOP) - size)
-            .size(size)
-            .clip(CoverShape)
-            .background(look.ink.copy(alpha = 0.08f))
-            .clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SortGlyph(order, look.ink)
-            Text(
-                text = label,
-                color = look.ink,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.5.sp,
-                lineHeight = 14.sp,
-                maxLines = 1,
-                modifier = Modifier.padding(top = 1.dp),
+    val today = page.inputs.today
+    val dayText = if (scene.kind == ShowsRowsKind.DAY && today != null) showsDayLabelText(showsDayLabel(scene.day, today)) else null
+    if (scene.labelled) {
+        val sp = shows.sp(SHOWS_TITLE_SP)
+        Text(
+            text = stringResource(Res.string.metroloop_shows_part_played),
+            color = SoftInk,
+            fontFamily = homeFontFamily(),
+            fontWeight = FontWeight.Bold,
+            fontSize = sp.sp,
+            lineHeight = (sp * 1.4f).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .offset(x = metrics.dp(SHOWS_PANEL_LEFT + 2f), y = metrics.dp(SHOWS_LABEL_TOP))
+                    .width(metrics.dp(SHOWS_PANEL_WIDTH))
+                    .semantics { heading() },
+        )
+    }
+    val number =
+        scene.day
+            ?.takeIf { scene.kind == ShowsRowsKind.DAY && scene.numbered }
+            ?.dayNumber()
+            ?.toString()
+    if (number != null) {
+        val sp =
+            rememberFittedSp(
+                number,
+                shows.sp(SHOWS_DAY_NUMBER_MAX_SP),
+                shows.sp(SHOWS_DAY_NUMBER_MIN_SP),
+                metrics.px(SHOWS_DAY_NUMBER_WIDTH),
+                metrics.px(scene.rowHeight),
+                1,
+                1f,
+                -0.06f,
             )
-        }
+        Text(
+            text = number,
+            color = look.ink,
+            fontFamily = homeFontFamily(),
+            fontWeight = FontWeight.Bold,
+            fontSize = sp.sp,
+            letterSpacing = (-0.06).em,
+            lineHeight = sp.sp,
+            maxLines = 1,
+            softWrap = false,
+            modifier =
+                Modifier
+                    .offset(x = metrics.dp(SHOWS_DAY_NUMBER_LEFT), y = metrics.dp(scene.firstRowTop + SHOWS_DAY_NUMBER_TOP))
+                    .width(metrics.dp(SHOWS_DAY_NUMBER_WIDTH))
+                    .clearAndSetSemantics {},
+        )
+    }
+    scene.shows.forEachIndexed { i, status ->
+        val place = Place(scene.left, scene.firstRowTop + i * scene.step, scene.width, scene.rowHeight, showsRowDepth(i))
+        WaitingRow(status, scene.kind != ShowsRowsKind.DAY, dayText, place, scene.height / 2f, look, metrics, shows, page)
     }
 }
 
-/**
- * Three bars: New first draws them longest at the top (a list that starts with the most), Time left draws them shortest
- * at the top (least time first). The shape is the same bars read the other way up.
- */
+/** A waiting show: its cover, name and one quiet line, and a play button. The panel opens the show; the button plays. */
 @Composable
-private fun SortGlyph(
-    order: HomeShowsOrderB,
-    color: Color,
-) {
-    Canvas(Modifier.size(width = 18.dp, height = 12.dp)) {
-        val bar = size.height / 5f
-        val lengths = if (order == HomeShowsOrderB.NEW_FIRST) listOf(1f, 0.68f, 0.36f) else listOf(0.36f, 0.68f, 1f)
-        lengths.forEachIndexed { i, share ->
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(0f, i * 2f * bar),
-                size = Size(size.width * share, bar),
-                cornerRadius = CornerRadius(bar / 2f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ShowRow(
-    show: PodcastItem,
-    fact: String?,
+private fun WaitingRow(
+    status: ShowStatus,
+    part: Boolean,
+    dayText: String?,
     place: Place,
     originY: Float,
     look: HomeLook,
     metrics: HomeBMetrics,
-    onOpen: () -> Unit,
+    shows: ShowsMetrics,
+    page: ShowsPageContext,
 ) {
     val shadow = homeBShadow(look)
+    val fact = showFactText(status)
+    val name = status.show.title
+    val description =
+        if (dayText != null) {
+            stringResource(Res.string.metroloop_shows_row_day_desc, name, fact, dayText)
+        } else {
+            stringResource(Res.string.metroloop_shows_row_desc, name, fact)
+        }
+    val episode = status.playEpisode
+    val actions = page.actions
+    val swipeable = part && status.partEpisode?.let { canMarkPlayed(it) } == true
+    val mark: () -> Unit = { status.partEpisode?.let { page.swipes.markPlayed(it) } }
+    val nameSp = shows.sp(SHOWS_NAME_SP)
+    val factSp = shows.sp(SHOWS_FACT_SP)
     Row(
         Modifier
+            .swipeAwayToPlayed(
+                enabled = swipeable,
+                resetKey = status.partEpisode?.song?.id,
+                thresholdDp = swipeThresholdDp(metrics.scale),
+                animationsOn = LocalHomeBAnimations.current,
+                onPlayed = mark,
+            ).markPlayedAction(swipeable, mark)
             .podcastDepth(place, originY, metrics)
             .zIndex(place.z)
-            .homeBPanel(look)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .padding(start = metrics.dp(ROW_PAD_START), end = metrics.dp(ROW_PAD_END)),
-        horizontalArrangement = Arrangement.spacedBy(metrics.dp(ROW_GAP)),
+            .homeBPanel(look),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            url = show.displayThumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier =
-                Modifier
-                    .size(metrics.dp(ROW_COVER))
-                    .shadow(8.dp, CoverShape, clip = false, ambientColor = shadow, spotColor = shadow)
-                    .clip(CoverShape)
-                    .clearAndSetSemantics {},
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = show.title,
-                color = PodcastInk,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Bold,
-                fontSize = SHOWS_NAME_SP.sp,
-                lineHeight = (SHOWS_NAME_SP * SHOWS_NAME_LINE).sp,
-                letterSpacing = (-0.02).em,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clickable(role = Role.Button) { actions.openShow(status.show.id) }
+                .padding(start = metrics.dp(SHOWS_ROW_PAD_START))
+                .semantics(mergeDescendants = true) { contentDescription = description },
+            horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_ROW_GAP_INSIDE)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                url = status.show.displayThumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .size(metrics.dp(SHOWS_ROW_COVER))
+                        .shadow(8.dp, CoverShape, clip = false, ambientColor = shadow, spotColor = shadow)
+                        .clip(CoverShape)
+                        .clearAndSetSemantics {},
             )
-            if (fact != null) {
+            Column(Modifier.weight(1f).clearAndSetSemantics {}) {
+                Text(
+                    text = name,
+                    color = PodcastInk,
+                    fontFamily = homeFontFamily(),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = nameSp.sp,
+                    lineHeight = (nameSp * SHOWS_NAME_LINE).sp,
+                    letterSpacing = (-0.02).em,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = fact,
                     color = SoftInk,
                     fontFamily = homeFontFamily(),
                     fontWeight = FontWeight.Medium,
-                    fontSize = SHOWS_FACT_SP.sp,
-                    lineHeight = (SHOWS_FACT_SP * SHOWS_FACT_LINE).sp,
+                    fontSize = factSp.sp,
+                    lineHeight = (factSp * SHOWS_FACT_LINE).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = metrics.dp(SHOWS_FACT_GAP)),
+                )
+            }
+        }
+        if (episode != null) {
+            val playLabel = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
+            Box(
+                Modifier
+                    .padding(start = metrics.dp(SHOWS_PLAY_LEFT), end = metrics.dp(SHOWS_ROW_PAD_END))
+                    .size(metrics.dp(SHOWS_PLAY_SIZE))
+                    .clip(CoverShape)
+                    .background(look.accent)
+                    .semantics { contentDescription = playLabel }
+                    .clickable(role = Role.Button) { actions.play(episode.song) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    MetrolistIcons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = look.onAccent,
+                    modifier =
+                        Modifier.size(
+                            metrics.dp(SHOWS_PLAY_SIZE / 2f),
+                        ),
                 )
             }
         }
@@ -270,8 +332,8 @@ private fun ShowRow(
 }
 
 /**
- * "Popular on YouTube Music": the Podcasts page's shows as the same slim rows as Your shows, without a fact line. The
- * height comes from [podcastSuggestedHeight]; the rows that fit a held slot are drawn whole, as Your shows' scenes are.
+ * "Popular on YouTube Music": the Podcasts page's shows as slim rows, without a fact line or a play button. The height
+ * comes from [podcastSuggestedHeight]; the rows that fit a held slot are drawn whole, as Your shows' scenes are.
  */
 @Composable
 fun PodcastSuggested(
@@ -285,9 +347,11 @@ fun PodcastSuggested(
 ) {
     if (shows.isEmpty()) return
     val rows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
-    val scene = remember(shows.size, rows) { podcastShowsScenes(shows.size, 0, rows).firstOrNull() } as? ShowsScene.Rows ?: return
+    val scene = remember(shows.size, rows) { podcastSuggestedScenes(shows.size, rows).firstOrNull() } ?: return
     if (showsScenesThatFit(listOf(scene), sectionHeight).isEmpty()) return
     val animationsOn = LocalHomeBAnimations.current
+    val shadow = homeBShadow(look)
+    val nameSp = rows.sp(SHOWS_NAME_SP)
     Box(Modifier.fillMaxSize()) {
         PodcastHeading(stringResource(Res.string.metroloop_podcast_popular_heading), look, metrics, PODCAST_LIST_HEADING_TOP)
         Box(
@@ -303,31 +367,59 @@ fun PodcastSuggested(
                     metrics = metrics,
                 ),
         ) {
-            for (i in 0 until scene.count) {
+            for (i in 0 until minOf(SHOWS_SCENE_MAX_ROWS, shows.size)) {
                 val show = shows.getOrNull(i) ?: continue
                 val place =
-                    Place(
-                        SHOWS_PANEL_LEFT,
-                        SHOWS_FIRST_ROW_TOP + i * scene.step,
-                        SHOWS_PANEL_WIDTH,
-                        scene.rowHeight,
-                        showsRowDepth(i),
+                    Place(SHOWS_PANEL_LEFT, SHOWS_FIRST_ROW_TOP + i * scene.step, SHOWS_PANEL_WIDTH, scene.rowHeight, showsRowDepth(i))
+                Row(
+                    Modifier
+                        .podcastDepth(place, scene.height / 2f, metrics)
+                        .zIndex(place.z)
+                        .homeBPanel(look)
+                        .clickable(role = Role.Button) { actions.openShow(show.id) }
+                        .padding(start = metrics.dp(8f), end = metrics.dp(14f)),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.dp(12f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AsyncImage(
+                        url = show.displayThumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                            Modifier
+                                .size(metrics.dp(40f))
+                                .shadow(8.dp, CoverShape, clip = false, ambientColor = shadow, spotColor = shadow)
+                                .clip(CoverShape)
+                                .clearAndSetSemantics {},
                     )
-                ShowRow(show, null, place, scene.height / 2f, look, metrics) { actions.openShow(show.id) }
+                    Text(
+                        text = show.title,
+                        color = PodcastInk,
+                        fontFamily = homeFontFamily(),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = nameSp.sp,
+                        lineHeight = (nameSp * SHOWS_NAME_LINE).sp,
+                        letterSpacing = (-0.02).em,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
 }
 
-/** The one caught-up panel: flat (depth zero), exactly as tall as the layout says, never split. */
+/** The one chip panel: flat (depth zero), exactly as tall as the layout says, never split. A last chip alone is full width. */
 @Composable
-private fun CaughtPanel(
-    caught: List<ShowStatus>,
-    scene: ShowsScene.Caught,
+private fun ChipsPanel(
+    scene: ShowsScene.Chips,
     look: HomeLook,
     metrics: HomeBMetrics,
-    onOpen: (String) -> Unit,
+    shows: ShowsMetrics,
+    actions: HomeBPodcastActions,
 ) {
+    val titleSp = shows.sp(SHOWS_TITLE_SP)
     Column(
         Modifier
             .offset(x = metrics.dp(SHOWS_PANEL_LEFT), y = metrics.dp(SHOWS_CAUGHT_PANEL_TOP))
@@ -339,26 +431,27 @@ private fun CaughtPanel(
                 end = metrics.dp(SHOWS_CAUGHT_PAD_X),
                 top = metrics.dp(SHOWS_CAUGHT_PAD_TOP),
             ),
-        verticalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP)),
     ) {
         Text(
-            text = stringResource(Res.string.metroloop_shows_caught_up),
+            text = stringResource(Res.string.metroloop_shows_library),
             color = SoftInk,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = SHOWS_TITLE_SP.sp,
-            lineHeight = (SHOWS_TITLE_SP * 1.4f).sp,
+            fontSize = titleSp.sp,
+            lineHeight = (titleSp * 1.4f).sp,
             maxLines = 1,
-            modifier = Modifier.padding(start = 2.dp).semantics { heading() },
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.height(metrics.dp(scene.titleHeight)).padding(start = 2.dp).semantics { heading() },
         )
-        caught.chunked(SHOWS_CHIP_COLUMNS).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP))) {
-                for (slot in 0 until SHOWS_CHIP_COLUMNS) {
-                    val status = pair.getOrNull(slot)
-                    if (status == null) {
-                        Box(Modifier.weight(1f))
-                    } else {
-                        CaughtChip(status, metrics, metrics.dp(scene.chipHeight), Modifier.weight(1f)) { onOpen(status.show.id) }
+        Box(Modifier.height(metrics.dp(SHOWS_CAUGHT_TITLE_GAP)))
+        Column(verticalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP))) {
+            for (row in 0 until scene.rows) {
+                Row(
+                    Modifier.fillMaxWidth().height(metrics.dp(scene.chipHeight)),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP)),
+                ) {
+                    chipGridRow(scene.chips, row, SHOWS_CHIP_COLUMNS).forEach { chip ->
+                        LibraryChip(chip, look, metrics, shows, Modifier.weight(1f)) { actions.openShow(chip.status.show.id) }
                     }
                 }
             }
@@ -367,39 +460,54 @@ private fun CaughtPanel(
 }
 
 @Composable
-private fun CaughtChip(
-    status: ShowStatus,
+private fun LibraryChip(
+    chip: ShowChip,
+    look: HomeLook,
     metrics: HomeBMetrics,
-    height: Dp,
+    shows: ShowsMetrics,
     modifier: Modifier,
     onOpen: () -> Unit,
 ) {
+    val title = chip.status.show.title
+    val description = if (chip.newDot) stringResource(Res.string.metroloop_shows_chip_new_desc, title) else title
+    val sp = shows.sp(SHOWS_CHIP_SP)
     Row(
         modifier
-            .height(height)
+            .fillMaxHeight()
             .clip(CoverShape)
             .background(PodcastInk.copy(alpha = 0.07f))
+            .semantics(mergeDescendants = true) { contentDescription = description }
             .clickable(role = Role.Button, onClick = onOpen)
             .padding(start = metrics.dp(SHOWS_CHIP_PAD_START), end = metrics.dp(SHOWS_CHIP_PAD_END)),
         horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_COVER_GAP)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
-            url = status.show.displayThumbnailUrl,
+            url = chip.status.show.displayThumbnailUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(metrics.dp(SHOWS_CHIP_COVER)).clip(CoverShape).clearAndSetSemantics {},
         )
         Text(
-            text = status.show.title,
+            text = title,
             color = PodcastInk,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = SHOWS_CHIP_SP.sp,
-            lineHeight = (SHOWS_CHIP_SP * 1.4f).sp,
+            fontSize = sp.sp,
+            lineHeight = (sp * 1.4f).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
         )
+        if (chip.newDot) {
+            Box(
+                Modifier
+                    .offset(x = metrics.dp(-2f))
+                    .size(metrics.dp(SHOWS_DOT))
+                    .clip(CircleShape)
+                    .background(look.accent)
+                    .clearAndSetSemantics {},
+            )
+        }
     }
 }

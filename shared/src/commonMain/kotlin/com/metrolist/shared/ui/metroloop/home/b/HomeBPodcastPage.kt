@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T57: style B's podcast side. One background, the top row, and up to four parts placed from [podcastSections]. The
- * parts draw themselves (PodcastCarryOn, PodcastTime, PodcastNew, PodcastShows); this file decides where each one goes.
+ * parts draw themselves (PodcastCarryOn, PodcastTime, PodcastShows); this file decides where each one goes.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,9 +81,14 @@ import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
+import com.metrolist.shared.ui.metroloop.home.podcasts.NEWS_DAYS
+import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedUndoBar
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.UndoBarLook
+import com.metrolist.shared.ui.metroloop.home.podcasts.rememberPlayedSwipes
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -127,18 +133,32 @@ fun HomeBPodcastPage(
     accountButton: @Composable (Modifier) -> Unit,
     showsOrder: HomeShowsOrderB = HomeShowsOrderB.NEW_FIRST,
     onShowsOrder: (HomeShowsOrderB) -> Unit = {},
+    // MetroLoop: T80 "New episodes count for" (days) and the write that marks an episode played (and takes it back).
+    newDays: Int = NEWS_DAYS,
+    setProgress: (SongItem, Long, Long) -> Unit = { _, _, _ -> },
 ) {
+    val swipes = rememberPlayedSwipes(setProgress)
+    // The state without what was just swiped away: every part below reads this one, so the episode leaves them all at once.
+    val page = swipes.apply(state)
+    val today =
+        remember(state) {
+            Clock.System
+                .now()
+                .toLocalDateTime(TimeZone.currentSystemDefault())
+                .date
+        }
+    val inputs = remember(showsOrder, newDays, today) { ShowsInputs(showsOrder, newDays, today) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeBMetrics(maxWidth.value) }
         val density = LocalDensity.current
         // The layout last used, so parts do not move while the page is still filling.
         val layoutHolder = remember(top) { arrayOfNulls<List<PodcastSection>>(1) }
-        val layout = stablePodcastSections(layoutHolder[0], state, top, state.loading, ShowsMetrics(metrics.scale, density.fontScale))
+        val layout = stablePodcastSections(layoutHolder[0], page, top, page.loading, ShowsMetrics(metrics.scale, density.fontScale), inputs)
         layoutHolder[0] = layout
-        val sections = drawnPodcastSections(layout, state)
+        val sections = drawnPodcastSections(layout, page)
         val iconsOnly = top == HomeTopButtons.ICONS_ONLY
-        val emptyPage = !state.loading && podcastHasNothing(state)
+        val emptyPage = !page.loading && podcastHasNothing(page)
         val realStatusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusInset = statusShiftDp(realStatusBar.value, metrics.scale).dp
         val rowEnd = if (iconsOnly) PODCAST_ICONS_ONLY_ROW_END else PODCAST_NAMES_ROW_END
@@ -151,13 +171,6 @@ fun HomeBPodcastPage(
             )
         val pxPerUnit = density.density * metrics.scale
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
-        val today =
-            remember(state) {
-                Clock.System
-                    .now()
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
-                    .date
-            }
         Box(
             Modifier
                 .fillMaxSize()
@@ -186,33 +199,27 @@ fun HomeBPodcastPage(
                                 }
 
                                 PodcastPart.CARRY_ON -> {
-                                    PodcastCarryOn(state.carryOn, look, metrics, section.top, scrollUnits, actions, cubeSides)
+                                    PodcastCarryOn(page.carryOn, look, metrics, section.top, scrollUnits, actions, cubeSides, swipes)
                                 }
 
                                 PodcastPart.TIME -> {
-                                    PodcastTime(state, look, metrics, section.top, scrollUnits, actions)
-                                }
-
-                                PodcastPart.NEW -> {
-                                    PodcastNew(state.newEpisodes, today, look, metrics, rowsThatFit(section), actions)
+                                    PodcastTime(page, look, metrics, section.top, scrollUnits, actions)
                                 }
 
                                 PodcastPart.SHOWS -> {
                                     PodcastShows(
-                                        state = state,
+                                        state = page,
                                         look = look,
                                         metrics = metrics,
                                         sectionTop = section.top,
                                         sectionHeight = section.height,
                                         scroll = scrollUnits,
-                                        order = showsOrder,
-                                        onOrder = onShowsOrder,
-                                        actions = actions,
+                                        page = ShowsPageContext(inputs, onShowsOrder, swipes, actions),
                                     )
                                 }
 
                                 PodcastPart.POPULAR -> {
-                                    PodcastSuggested(state.suggested, look, metrics, section.top, section.height, scrollUnits, actions)
+                                    PodcastSuggested(page.suggested, look, metrics, section.top, section.height, scrollUnits, actions)
                                 }
                             }
                         }
@@ -221,6 +228,12 @@ fun HomeBPodcastPage(
                 }
             }
         }
+        PlayedUndoBar(
+            holder = swipes,
+            look = UndoBarLook(Color(0xFF17181B), Color.White, Color.White, Color(0xFF17181B), 2.dp),
+            bottomInset = bottomInset,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -524,8 +537,20 @@ internal fun PodcastHeading(
     look: HomeLook,
     metrics: HomeBMetrics,
     top: Float,
+    /** T80: design units kept free at the right for the sort icon, so the heading and the icon never cross. */
+    endReserve: Float = 0f,
 ) {
-    val sp = rememberFittedSp(text, 24f, 14f, metrics.px(392f - 2 * HEADING_SIDE), metrics.px(60f), 1, 1.4f, -0.04f)
+    val sp =
+        rememberFittedSp(
+            text,
+            24f,
+            14f,
+            metrics.px((392f - 2 * HEADING_SIDE - endReserve).coerceAtLeast(40f)),
+            metrics.px(60f),
+            1,
+            1.4f,
+            -0.04f,
+        )
     Text(
         text = text,
         color = look.ink,
@@ -537,7 +562,7 @@ internal fun PodcastHeading(
         overflow = TextOverflow.Ellipsis,
         modifier =
             Modifier
-                .padding(start = metrics.dp(HEADING_SIDE), top = metrics.dp(top), end = metrics.dp(HEADING_SIDE))
+                .padding(start = metrics.dp(HEADING_SIDE), top = metrics.dp(top), end = metrics.dp(HEADING_SIDE + endReserve))
                 .semantics { heading() },
     )
 }
