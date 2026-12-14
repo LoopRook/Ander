@@ -284,9 +284,12 @@
     /* A mode change from the page's own controls has no gesture behind it: bring the dismissed row straight back.
        The old unhide() started a dy spring that the following goP() spring cancelled, leaving .hm-mrow translated. */
     function restore() {
-      if (!gone) return;
-      gone = false; host.dataset.gone = '0'; dx = 0; dy = 0; place(); apply();
+      const had = gone || dx || dy;
+      if (gone) { gone = false; host.dataset.gone = '0'; }
+      if (dx || dy) { dx = 0; dy = 0; place(); }
+      if (had) apply();
     }
+    const row = () => { if (dx || dy) { dx = 0; dy = 0; place(); } };
 
     /* the pointer: sideways follows the finger and skips past 100, up opens with the bar's drag, down pushes the row into the tabs */
     const dpv = gg => { const h = gg.hist, a = h[0], b = h[h.length - 1], dt = Math.max(1e-3, (b[2] - a[2]) / 1000); return [(b[0] - a[0]) / dt, (b[1] - a[1]) / dt]; };
@@ -338,7 +341,7 @@
       const t = q(n); t.addEventListener('pointerdown', down(from)); t.addEventListener('pointermove', move); t.addEventListener('pointerup', end); t.addEventListener('pointercancel', end);
     }
     host.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
-    q('.mopen').addEventListener('click', () => goP(1, 0));
+    q('.mopen').addEventListener('click', () => { row(); goP(1, 0); });
     document.addEventListener('keydown', e => { // after a tap on the mini the focus is on the page, so Escape is read from there
       const a = document.activeElement;
       if (e.key === 'Escape' && p >= .5 && (a === document.body || host.contains(a))) { goP(0, 0); e.preventDefault(); }
