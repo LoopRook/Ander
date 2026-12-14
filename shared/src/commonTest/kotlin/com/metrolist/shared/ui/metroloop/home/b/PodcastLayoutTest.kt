@@ -126,6 +126,32 @@ class PodcastLayoutTest {
     }
 
     @Test
+    fun timePartIsHiddenWhenNoCandidateCanFit() {
+        val unknown = episode("u").copy(lengthMs = null, positionMs = null)
+        val finished = episode("f").copy(lengthMs = 40 * 60_000L, positionMs = 40 * 60_000L - 5_000L)
+        val onlyUnknown =
+            PodcastHomeState(
+                carryOn = listOf(unknown),
+                newEpisodes = listOf(DayGroup(day, listOf(unknown))),
+                saved = listOf(unknown),
+                loaded = true,
+            )
+        val onlyFinished =
+            PodcastHomeState(
+                carryOn = listOf(finished),
+                newEpisodes = listOf(DayGroup(day, listOf(finished))),
+                saved = listOf(finished),
+                suggestedEpisodes = listOf(finished),
+                loaded = true,
+            )
+        for (state in listOf(onlyUnknown, onlyFinished)) {
+            assertTrue(podcastSections(state, HomeTopButtons.WITH_NAMES).none { it.part == PodcastPart.TIME })
+            assertTrue(podcastSections(state, HomeTopButtons.ICONS_ONLY).none { it.part == PodcastPart.TIME })
+        }
+        assertTrue(podcastSections(full(), HomeTopButtons.WITH_NAMES).any { it.part == PodcastPart.TIME })
+    }
+
+    @Test
     fun aPageWithNoFollowedShowGetsTheNewAccountPartAndNoPlaceholder() {
         // T77: the old one-line placeholder is gone; "Find your first show" is a real part under the title.
         val sections = podcastSections(PodcastHomeState(loaded = true), HomeTopButtons.WITH_NAMES)

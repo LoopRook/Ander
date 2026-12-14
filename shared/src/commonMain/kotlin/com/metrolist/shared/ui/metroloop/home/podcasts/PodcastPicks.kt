@@ -118,9 +118,16 @@ fun carryOn(facts: PodcastFacts): List<Episode> =
                 .thenBy { it.song.id },
         ).toList()
 
+private const val MS_PER_MINUTE = 60_000L
+
+/** Whole minutes of [ms], rounded up: part of a minute counts as the minute, as the episode labels show it. */
+internal fun minutesCeil(ms: Long): Int =
+    ((ms + MS_PER_MINUTE - 1) / MS_PER_MINUTE).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
 /**
- * "How long have you got?" choices. [fromMinutes] to [toMinutes] inclusive is the window of time left that fits;
- * a null [toMinutes] has no top limit. Inside the window, the episode closest to [targetMinutes] wins.
+ * "How long have you got?" choices. [fromMinutes] to [toMinutes] inclusive is the window of whole minutes left (rounded
+ * up as the labels show it) that fits; a null [toMinutes] has no top limit. Inside the window, the episode closest to
+ * [targetMinutes] wins.
  */
 enum class TimeChoice(
     val fromMinutes: Int,
@@ -132,17 +139,17 @@ enum class TimeChoice(
     HOUR_PLUS(fromMinutes = 40, toMinutes = null, targetMinutes = 60),
     ;
 
-    /** True when [leftMs] falls inside this choice's window. */
+    /** True when [leftMs], rounded up to whole minutes, falls inside this choice's window. */
     fun accepts(leftMs: Long): Boolean {
-        val fromMs = fromMinutes * 60_000L
-        val toMs = toMinutes?.let { it * 60_000L }
-        return leftMs >= fromMs && (toMs == null || leftMs <= toMs)
+        val minutes = minutesCeil(leftMs)
+        return minutes >= fromMinutes && (toMinutes == null || minutes <= toMinutes)
     }
 
-    /** How far [leftMs] is from [targetMinutes]. */
+    /** How many whole minutes [leftMs], rounded up, is from [targetMinutes]. */
     fun distanceFromTarget(leftMs: Long): Long {
-        val targetMs = targetMinutes * 60_000L
-        return if (leftMs >= targetMs) leftMs - targetMs else targetMs - leftMs
+        val minutes = minutesCeil(leftMs).toLong()
+        val target = targetMinutes.toLong()
+        return if (minutes >= target) minutes - target else target - minutes
     }
 }
 

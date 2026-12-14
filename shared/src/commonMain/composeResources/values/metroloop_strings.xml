@@ -159,7 +159,7 @@
     <string name="metroloop_podcast_time_60">An hour or more</string>
     <string name="metroloop_podcast_nothing_15">Nothing fits 15 minutes.</string>
     <string name="metroloop_podcast_nothing_30">Nothing fits 30 minutes.</string>
-    <string name="metroloop_podcast_nothing_60">Nothing runs an hour or longer.</string>
+    <string name="metroloop_podcast_nothing_60">Nothing long enough right now.</string>
     <!-- T66: the empty time panel's one button and the page with nothing at all, after empty-states-v2. -->
     <string name="metroloop_podcast_try_15">Try 15 minutes</string>
     <string name="metroloop_podcast_try_30">Try 30 minutes</string>
