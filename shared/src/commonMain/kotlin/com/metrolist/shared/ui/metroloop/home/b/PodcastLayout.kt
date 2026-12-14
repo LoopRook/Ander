@@ -84,6 +84,12 @@ fun podcastSuggestedHeight(
     m: ShowsMetrics = ShowsMetrics(),
 ): Float? = if (count <= 0) null else podcastSuggestedScenes(count, m).lastOrNull()?.let { it.top + it.height }
 
+/** Popular's height; with no followed show the new account part draws the picks, so Popular takes no room. */
+private fun suggestedHeightOf(
+    state: PodcastHomeState,
+    m: ShowsMetrics,
+): Float? = if (state.shows.isEmpty()) null else podcastSuggestedHeight(state.suggested.size, m)
+
 /** True when [state] has something for [part] to draw. Time is offered when anything could be played to fill it. */
 fun podcastPartHasData(
     part: PodcastPart,
@@ -174,7 +180,7 @@ fun podcastSections(
         newAccountHeight = newAccountHeightOf(state, showsMetrics),
         time = podcastPartHasData(PodcastPart.TIME, state),
         showsHeight = showsHeightOf(state, showsMetrics, inputs),
-        suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
+        suggestedHeight = suggestedHeightOf(state, showsMetrics),
         top = top,
     )
 
@@ -198,7 +204,7 @@ fun stablePodcastSections(
             newAccountHeight = newAccountHeightOf(state, showsMetrics),
             time = podcastPartHasData(PodcastPart.TIME, state),
             showsHeight = showsHeightOf(state, showsMetrics, inputs),
-            suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
+            suggestedHeight = suggestedHeightOf(state, showsMetrics),
             top = top,
         )
     }
