@@ -120,7 +120,8 @@ button.rb{cursor:pointer}
 .ip{--hb:#f6f6f8b8;--hbar-base:#f6f6f8;--hsurf:#eeeef2;--hi:#141416;--hs:#404042;--hp:#f3f3f5;--hh:#a52b3a;--hblur:26;--hsat:1.5;
   --hsh:0 calc(var(--u)*5) calc(var(--u)*10) #2a2c3338,0 calc(var(--u)*1) calc(var(--u)*3) #2a2c3326;
   --th:max(calc(var(--u)*54),44px);--mb:calc(var(--u)*38 + var(--th));--p:1;
-  --htop:calc(var(--u)*838 - var(--mb) - var(--u)*66)}
+  --hin:12;--hrad:30;
+  --htop:calc(var(--u)*var(--ih,838) - var(--mb) - var(--u)*66)}
 html[data-style=a]:not([data-theme=light]) .ip{--hb:#1a1a1e9e;--hbar-base:#1a1a1e;--hsurf:#1d1b20;--hi:#fff;--hs:#d7d7d8;--hp:#0d0d0f;--hh:#e4354a;--hsh:0 calc(var(--u)*6) calc(var(--u)*12) #00000070,0 calc(var(--u)*1) calc(var(--u)*3) #00000050}
 html[data-style=b] .ip{--hb:color-mix(in srgb,color-mix(in srgb,var(--m1) 18%,#f4f4f3) 69%,transparent);--hbar-base:color-mix(in srgb,var(--m1,#5e6a7f) 18%,#f4f4f3);--hi:#141517;--hs:#404042;--hp:#c9cacb;--hblur:44;--hsat:1.7}
 html[data-style=b]:not([data-theme=light]) .ip{--hb:color-mix(in srgb,color-mix(in srgb,var(--m1) 34%,#15151a) 60%,transparent);--hbar-base:color-mix(in srgb,var(--m1,#5e6a7f) 34%,#15151a);--hsurf:#1d1b20;--hi:#f3f3f1;--hs:#c4c4c3;--hp:#3a3b3f;--hh:#e4354a;--hsh:0 calc(var(--u)*6) calc(var(--u)*12) #00000070,0 calc(var(--u)*1) calc(var(--u)*3) #00000050}
@@ -132,13 +133,16 @@ html[data-style=b]:not([data-theme=light]) .ip{--hb:color-mix(in srgb,color-mix(
 .hm-scrim{position:absolute;inset:0;background:#000;opacity:var(--sa,0);pointer-events:none}
 
 /* the bar: one block of glass, the mini player on top and the three tabs under it */
-.hm-bar{position:absolute;left:calc(var(--u)*12);right:calc(var(--u)*12);bottom:calc(var(--u)*38);height:min(calc(var(--u)*66 + var(--th) + var(--htop)*var(--p)),calc(var(--u)*66 + var(--th) + var(--u)*96));border-radius:calc(var(--u)*30);overflow:hidden;
+.hm-bar{position:absolute;left:calc(var(--u)*var(--hin));right:calc(var(--u)*var(--hin));bottom:calc(var(--u)*38);height:min(calc(var(--u)*66 + var(--th) + var(--htop)*var(--p)),calc(var(--u)*66 + var(--th) + var(--u)*96));border-radius:calc(var(--u)*var(--hrad));overflow:hidden;
   background:var(--hb);-webkit-backdrop-filter:blur(calc(var(--u)*var(--hblur))) saturate(var(--hsat));backdrop-filter:blur(calc(var(--u)*var(--hblur))) saturate(var(--hsat));
   box-shadow:var(--hsh);opacity:var(--ba,1)}
 .ip[data-gone="1"] .hm-bar{height:var(--th)}
 .hm-grain{display:none;position:absolute;inset:0;pointer-events:none;opacity:.09;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)'/%3E%3C/svg%3E")}
 html[data-style=b] .hm-grain{display:block}
+.hm-wash{display:none;position:absolute;inset:-40% -10%;pointer-events:none;background-image:var(--himg,none);background-size:cover;background-position:center;filter:blur(calc(var(--u)*38)) saturate(1.7)}
+.hm-wash:after{content:"";position:absolute;inset:0;background:var(--hwash,transparent)}
+.ip.wsh .hm-wash{display:block}
 .hm-tabs{position:absolute;left:0;right:0;bottom:0;height:var(--th);display:flex}
 .ip .hm-tab{flex:1;display:grid;place-items:center;border:0;background:none;padding:0 0 calc(var(--u)*6);min-height:44px;color:var(--hs);cursor:pointer}
 .ip .hm-tab[aria-pressed=true]{color:var(--hi)}
@@ -147,8 +151,8 @@ html[data-style=b] .hm-grain{display:block}
 
 /* the card: cut from the mini's rectangle (12 in from the sides, 66 tall, 38 + tabs above the bottom) to the whole phone */
 .ip-full{position:absolute;inset:0;
-  -webkit-clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))));
-  clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))))}
+  -webkit-clip-path:inset(calc((var(--u)*var(--ih,838) - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) round calc(var(--u)*var(--hrad)*(1 - var(--p))));
+  clip-path:inset(calc((var(--u)*var(--ih,838) - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) round calc(var(--u)*var(--hrad)*(1 - var(--p))))}
 .hm-fill{position:absolute;inset:0;background:var(--hfill,var(--hsurf));opacity:var(--fa,1)}
 .ip-content{position:absolute;inset:0;opacity:var(--ea,1);transform:translateY(calc(var(--htop)*(1 - var(--p))))}
 .hm-grab,.ip-content .ip-title{touch-action:none}
@@ -156,12 +160,12 @@ html[data-style=b] .hm-grain{display:block}
 /* the wave sits over the fading mini row as in the app (sheetOverlay is drawn after the sheet content), with the
    sheet's own clip on an untranslated wrapper so the translation is not applied twice */
 .hm-prism-wrap{position:absolute;inset:0;pointer-events:none;
-  -webkit-clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))));
-  clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))))}
+  -webkit-clip-path:inset(calc((var(--u)*var(--ih,838) - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) round calc(var(--u)*var(--hrad)*(1 - var(--p))));
+  clip-path:inset(calc((var(--u)*var(--ih,838) - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*var(--hin)*(1 - var(--p))) round calc(var(--u)*var(--hrad)*(1 - var(--p))))}
 .hm-prism{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform:translateY(calc(var(--htop)*(1 - var(--p))))}
 
 /* the mini player: a 48 ring round a 40 cover (the cover is play and pause), title and artist, add to playlist, like */
-.hm-mini{position:absolute;left:calc(var(--u)*12);right:calc(var(--u)*12);bottom:calc(var(--mb) + var(--htop)*var(--p));height:calc(var(--u)*66);overflow:hidden;border-radius:calc(var(--u)*30) calc(var(--u)*30) 0 0;
+.hm-mini{position:absolute;left:calc(var(--u)*var(--hin));right:calc(var(--u)*var(--hin));bottom:calc(var(--mb) + var(--htop)*var(--p));height:calc(var(--u)*66);overflow:hidden;border-radius:calc(var(--u)*var(--hrad)) calc(var(--u)*var(--hrad)) 0 0;
   color:var(--hi);opacity:var(--ma,0);touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
 .hm-mini:has(.mopen:active){transform:scale(.98)}
 .hm-mini[inert],.ip[data-gone="1"] .hm-mini{pointer-events:none}
@@ -357,3 +361,41 @@ html[data-style=b] .am-panel .seg button:not([aria-pressed=true]):hover{backgrou
 
 .like:not([aria-pressed=true]) svg path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .am-now .ipbar{color:inherit}
+
+/* ---------------------------------------------------------------- hosted in the hero phones (phone-a.html Mural / phone-b.html Slate)
+   The same card, filling the phone's screen over the phone's own page. The phone's Make it yours controls add material
+   and shape classes to this element (frost / acr / wsh / mica, float / edge) and the theme sets data-style / data-theme on html. */
+html body .ip.host{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none;background:none;z-index:9;overflow:hidden;pointer-events:none}
+.ip.host .hm-bar,.ip.host .hm-mini{pointer-events:auto}
+.ip.host .ip-full{pointer-events:none}
+.ip.host[data-open="1"] .ip-full{pointer-events:auto}
+/* edge to edge: no side inset, the bar sits on the bottom edge, with the tabs' extra 14 lower */
+.ip.edge{--hin:0;--hrad:26;--th:calc(max(calc(var(--u)*54),44px) + 14px);--mb:var(--th);--hsh:none}
+.ip.edge .hm-bar{bottom:0;border-radius:calc(var(--u)*var(--hrad)) calc(var(--u)*var(--hrad)) 0 0}
+/* Frosted / Acrylic / Mica (the cover wash) / Solid, in each style and theme */
+html[data-style=a][data-theme=light] .ip.host.frost{--hb:#f6f6f8b8;--hbar-base:#f6f6f8;--hblur:26;--hsat:1.5}
+html[data-style=a][data-theme=light] .ip.host.acr{--hb:color-mix(in srgb,var(--m1) 20%,#f6f6f8b0);--hbar-base:color-mix(in srgb,var(--m1) 20%,#f6f6f8);--hblur:44;--hsat:1.7}
+html[data-style=a][data-theme=light] .ip.host.mica{--hb:color-mix(in srgb,var(--m1) 15%,#efeff1);--hbar-base:color-mix(in srgb,var(--m1) 15%,#efeff1);--hblur:0;--hsat:1}
+html[data-style=a][data-theme=light] .ip.host.wsh{--hbar-base:#efeff1;--hblur:0;--hsat:1;--hwash:#f1f1f0b8}
+html[data-style=a][data-theme=dark] .ip.host.frost{--hb:#1a1a1e9e;--hbar-base:#1a1a1e;--hblur:26;--hsat:1.5}
+html[data-style=a][data-theme=dark] .ip.host.acr{--hb:color-mix(in srgb,var(--m1) 34%,#15151a99);--hbar-base:color-mix(in srgb,var(--m1) 34%,#15151a);--hblur:44;--hsat:1.7}
+html[data-style=a][data-theme=dark] .ip.host.mica{--hb:color-mix(in srgb,var(--m1) 30%,#17171b);--hbar-base:color-mix(in srgb,var(--m1) 30%,#17171b);--hblur:0;--hsat:1}
+html[data-style=a][data-theme=dark] .ip.host.wsh{--hbar-base:#17171b;--hblur:0;--hsat:1;--hwash:#15151a8f}
+html[data-style=b][data-theme=light] .ip.host.frost{--hb:#f4f4f3b8;--hbar-base:#f4f4f3;--hblur:26;--hsat:1.5}
+html[data-style=b][data-theme=dark] .ip.host.frost{--hb:#1a1a1ec9;--hbar-base:#1a1a1e;--hblur:26;--hsat:1.5}
+html[data-style=b][data-theme=light] .ip.host.mica{--hb:color-mix(in srgb,var(--m1) 14%,#ececeb);--hbar-base:color-mix(in srgb,var(--m1) 14%,#ececeb);--hblur:0;--hsat:1}
+html[data-style=b][data-theme=dark] .ip.host.mica{--hb:color-mix(in srgb,var(--m1) 30%,#17171b);--hbar-base:color-mix(in srgb,var(--m1) 30%,#17171b);--hblur:0;--hsat:1}
+html[data-style=b][data-theme=light] .ip.host.wsh{--hbar-base:#ececeb;--hblur:0;--hsat:1;--hwash:#f1f1f0b8}
+html[data-style=b][data-theme=dark] .ip.host.wsh{--hbar-base:#17171b;--hblur:0;--hsat:1;--hwash:#15151a8f}
+html[data-style=b] .ip.host.acr{--hblur:44;--hsat:1.7}
+.ip.host.wsh .hm-bar{background:var(--hbar-base)}
+.ip.host.wsh .hm-wash{display:block}
+html[data-style=a] .ip.host.acr .hm-grain{display:block}
+html[data-style=b] .ip.host:not(.acr) .hm-grain{display:none}
+/* the phones' Custom theme: Frosted follows the chosen background in Mural, Acrylic follows the wall in Slate */
+.ph.cu.lt .ip.host.frost{--hb:color-mix(in srgb,var(--bg) 60%,#ffffffb0);--hbar-base:color-mix(in srgb,var(--bg) 60%,#fff)}
+.ph.cu.dk .ip.host.frost{--hb:color-mix(in srgb,var(--bg) 55%,#1a1a1eb0);--hbar-base:color-mix(in srgb,var(--bg) 55%,#1a1a1e)}
+html[data-style=b] .ph.cu.light .ip.host.acr{--hb:color-mix(in srgb,var(--w) 45%,#f4f4f3a8);--hbar-base:color-mix(in srgb,var(--w) 45%,#f4f4f3)}
+html[data-style=b] .ph.cu:not(.light) .ip.host.acr{--hb:color-mix(in srgb,var(--w) 62%,#15151aa0);--hbar-base:color-mix(in srgb,var(--w) 62%,#15151a)}
+/* Mural's bar only shows the Podcasts tab when Podcasts live in the bar (the ?o=tab option); by default they are a top switch */
+html[data-style=a] .ph:not(.tab) .ip.host .hm-tab[data-t="pod"]{display:none}

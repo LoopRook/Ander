@@ -1,5 +1,5 @@
 /* Shared by phone-a.html and phone-b.html. Runs after the phone's own script and uses its names
-   (ph, web, now, cur, openPage, bk, from, song, I, SRC). Talks to the page around it by postMessage. */
+   (ph, web, now, cur, ctl, openPage, bk, from, song, I, SRC). Talks to the page around it by postMessage. */
 (() => {
   const inFrame = parent !== window;
   if (/[?&]bare\b/.test(location.search)) document.documentElement.classList.add('bare');
@@ -16,27 +16,13 @@
     ['g6', 'Clockwork Noon', 'Brass Meridian']
   ];
 
-  /* Next and previous move through the queue */
+  /* Next and previous move through the queue; the shared player's Next / Previous buttons call this through the phone's ctl */
   const step = d => {
     if (web.on()) web.stop();
     const i = Math.max(0, Q.findIndex(x => x[0] === cur[0]));
     now(...Q[(i + d + Q.length) % Q.length]);
   };
-  document.querySelectorAll('#bar [aria-label=Next], #full [aria-label=Next]').forEach(b =>
-    b.addEventListener('click', e => { e.stopPropagation(); step(1); }));
-  document.querySelectorAll('#full [aria-label=Previous]').forEach(b =>
-    b.addEventListener('click', e => { e.stopPropagation(); step(-1); }));
-
-  /* Shuffle, like and repeat under the player switch on and off */
-  const row = document.querySelector('#full .ct[style*="space-around"]');
-  if (row) {
-    const use = n => `<svg aria-hidden=true style="width:25px;height:25px;fill:#fff"><use href="#${n}"/></svg>`;
-    row.innerHTML = `<button class="tg sq" aria-pressed=false aria-label=Shuffle>${use('shuf')}</button>` +
-      `<button class="tg lk sq" aria-pressed=false aria-label="Like this song">${use('heart')}</button>` +
-      `<button class="tg sq" aria-pressed=false aria-label=Repeat>${use('rep')}</button>`;
-    row.style.opacity = 1;
-    row.onclick = e => { const b = e.target.closest('.tg'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); };
-  }
+  window.phoneStep = step;
 
   /* Liked music opens a list of songs */
   ph.addEventListener('click', e => {

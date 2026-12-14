@@ -26,6 +26,19 @@
     { k: 'g5', t: 'Quiet Engine Room', a: 'Lowfield Choir', d: 251, m: ['#66589d', '#2e2f62', '#ffd98a', '#111128'] },
     { k: 'g4', t: 'Moss Telephone', a: 'Fernhouse', d: 198, m: ['#4d7f41', '#88ae6f', '#365a2d', '#c9dfa8'] }
   ];
+  /* The four drifting Live colours for every drawn cover the phones can play (the four demo songs come from SONGS above). */
+  const MESH = {
+    a1: ['#5e6a7f', '#894147', '#d9b98c', '#191d25'], a2: ['#965e59', '#5c3431', '#e6b7a4', '#211416'],
+    a3: ['#82242c', '#3f1118', '#e9a27d', '#1a0c10'], a4: ['#7f4646', '#49282b', '#e8bfae', '#1d1316'],
+    a5: ['#776d5c', '#474137', '#e8d7b5', '#1c1a16'], a6: ['#567a98', '#2d4763', '#c4e0f0', '#101a26'],
+    a7: ['#7f5658', '#4a2d33', '#ecc5bd', '#201417'], g1: ['#26788c', '#124b5e', '#b7e6e8', '#0d1d24'],
+    g2: ['#be684a', '#7e3b27', '#e9c3a8', '#4a2114'], g3: ['#832c78', '#441540', '#f0b6e4', '#210d20'],
+    g4: ['#4d7f41', '#88ae6f', '#365a2d', '#c9dfa8'], g5: ['#66589d', '#2e2f62', '#ffd98a', '#111128'],
+    g6: ['#9a6f26', '#553b12', '#f4d894', '#211a0c'], g7: ['#4a5d7a', '#2a3852', '#c4d4e8', '#101722'],
+    g8: ['#8a5a3f', '#523222', '#e8c3a4', '#1e1410'], g9: ['#6f4a2e', '#402a1a', '#dfc09c', '#1a120c'],
+    g10: ['#a85a72', '#643247', '#f0c0cf', '#22121a'], g11: ['#2f7f6a', '#175246', '#b6e6d8', '#0c1f1a'],
+    g12: ['#8a8f99', '#525862', '#dfe3ea', '#181b20'], g13: ['#a08a2a', '#5e5017', '#f0e0a0', '#211c0c']
+  };
 
   const IC = {
     play: 'M8 5v14l11-7z',
@@ -47,9 +60,23 @@
     lib: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm11.5 8c1.38 0 2.5-1.12 2.5-2.5V7h2.5V5h-4v4.51c-.42-.32-.93-.51-1.5-.51-1.38 0-2.5 1.12-2.5 2.5s1.12 2.5 2.5 2.5z',
     libF: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5c0 1.38-1.12 2.5-2.5 2.5S10 13.88 10 12.5s1.12-2.5 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z',
     plAdd: 'M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z',
-    playO: 'M10 8.64 15.27 12 10 15.36V8.64M8 5v14l11-7L8 5z'
+    playO: 'M10 8.64 15.27 12 10 15.36V8.64M8 5v14l11-7L8 5z',
+    /* the podcast and music-note tabs of the phones (the note is used on the swapped bar tab) */
+    note: 'M9.3 5.1v10.7a3.4 3.4 0 1 0 2.3 3.2V9.3l7-1.6v5.8a3.4 3.4 0 1 0 2.3 3.2V3.9c0-.7-.6-1.2-1.3-1.1l-9 2c-.7.1-1.3.6-1.3 1.3z',
+    noteF: 'M9.3 5.1v10.7a3.4 3.4 0 1 0 2.3 3.2V9.3l7-1.6v5.8a3.4 3.4 0 1 0 2.3 3.2V3.9c0-.7-.6-1.2-1.3-1.1l-9 2c-.7.1-1.3.6-1.3 1.3z'
   };
   const ic = (n, c) => `<svg class="${c || 'i'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+  /* two-tone tab glyphs (the podcast ring and its dot) drawn as their own SVG */
+  const TIC = {
+    pod: '<path d="M12 8.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8zM9.7 15.8h4.6c.6 0 1 .5.9 1.1l-.7 4c-.1.6-.6 1-1.2 1h-2.6c-.6 0-1.1-.4-1.2-1l-.7-4c-.1-.6.3-1.1.9-1.1z"/><path d="M6.3 17.2a7.6 7.6 0 1 1 11.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+    podF: '<path d="M12 8.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8zM9.7 15.8h4.6c.6 0 1 .5.9 1.1l-.7 4c-.1.6-.6 1-1.2 1h-2.6c-.6 0-1.1-.4-1.2-1l-.7-4c-.1-.6.3-1.1.9-1.1z"/><path d="M6.3 17.2a7.6 7.6 0 1 1 11.4 0" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>'
+  };
+  const tabIcon = n => TIC[n] ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${TIC[n]}</svg>` : ic(n);
+  const DEFAULT_TABS = [
+    { k: 'home', label: 'Home', i: 'home', iF: 'homeF' },
+    { k: 'search', label: 'Search', i: 'search', iF: 'searchF' },
+    { k: 'lib', label: 'Library', i: 'lib', iF: 'libF' }
+  ];
 
   /* Runs fn every frame while on. With reduced motion it runs once a second instead, so a clock the reader started still moves
      but nothing animates. */
@@ -165,10 +192,11 @@
      card into the full player on one value p (0 = bar, 1 = open). Everything below is a function of p. */
   const fast = ph => { if (ph <= 0) return 0; if (ph >= 1) return 1; const u = 6.64 * ph; return 1 - (1 + u) * Math.exp(-u); }; // the Material fast-effects spring
   const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  function miniShell(layers) {
-    const tab = (k, label, sel) => `<button type="button" class="hm-tab" data-t="${k}" aria-pressed="${sel}" aria-label="${label}">${ic(sel ? k + 'F' : k)}</button>`;
-    return '<div class="hm-page" aria-hidden="true"></div><i class="hm-scrim"></i>' +
-      `<div class="hm-bar"><i class="hm-grain"></i><div class="hm-tabs" role="group" aria-label="Pages of the app (a demo)">${tab('home', 'Home', true)}${tab('search', 'Search', false)}${tab('lib', 'Library', false)}</div></div>` +
+  function miniShell(layers, o) {
+    const hosted = !!(o && o.hosted), tabs = (o && o.tabs) || DEFAULT_TABS;
+    const tab = (t, i) => `<button type="button" class="hm-tab" data-t="${t.k}" data-i="${t.i || t.k}" data-if="${t.iF || t.i || t.k}" aria-pressed="${i === 0}" aria-label="${t.label}">${tabIcon(i === 0 ? (t.iF || t.i || t.k) : (t.i || t.k))}</button>`;
+    return (hosted ? '' : '<div class="hm-page" aria-hidden="true"></div>') + '<i class="hm-scrim"></i>' +
+      `<div class="hm-bar"><i class="hm-grain"></i><i class="hm-wash" aria-hidden="true"></i><div class="hm-tabs" role="group" aria-label="Pages of the app (a demo)">${tabs.map(tab).join('')}</div></div>` +
       '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div></div></div>' +
       '<div class="hm-mini"><div class="hm-mrow">' +
         '<button type="button" class="mopen" aria-label="Open the full player"></button>' +
@@ -182,37 +210,45 @@
   function makeMini(host, o) {
     const q = s => $(s, host);
     const page = q('.hm-page'), mini = q('.hm-mini'), mrow = q('.hm-mrow'), ra = q('.ra'), full = q('.ip-full'), cvs = q('.hm-prism'), g2 = cvs.getContext('2d');
-    let p = 1, anim = 0, wasOpen = null, gone = false, dx = 0, dy = 0, g = null, swallow = false, drawn = false, tint = [217, 185, 140];
+    let p = o.hosted ? 0 : 1, anim = 0, wasOpen = null, gone = false, dx = 0, dy = 0, g = null, swallow = false, drawn = false, tint = [217, 185, 140];
     const upx = () => host.clientWidth / 410 || 1;
     const set = (k, v) => host.style.setProperty(k, v);
     /* The page behind the bar is the page's own home: phone-a.html (Mural) or phone-b.html (Slate), drawn without its bar, so it is the
        same Your Mix first screen as in the phones above, in the current style and theme. Nothing on it can be tapped. */
-    const HOME = { a: { src: 'phone-a.html?bare', key: 'th', v: { light: 'soft', dark: 'dark' } }, b: { src: 'phone-b.html?bare', key: 'lgt', v: { light: 'light', dark: 'dark' } } };
-    const homes = {}, root = document.documentElement;
-    let near = false;
-    const styleNow = () => root.dataset.style === 'b' ? 'b' : 'a';
-    const themeHome = k => {
-      const h = homes[k];
-      if (h && h.ready) h.f.contentWindow.postMessage({ t: 'set', k: HOME[k].key, v: HOME[k].v[root.dataset.theme === 'dark' ? 'dark' : 'light'] }, '*');
-    };
-    const sizeHome = () => { const s = host.clientWidth / 392 || 1; for (const k in homes) homes[k].f.style.transform = `scale(${s})`; };
-    const showHome = () => {
-      const k = styleNow();
-      if (near && !homes[k]) {
-        const f = document.createElement('iframe');
-        f.className = 'hm-home'; f.src = HOME[k].src; f.title = 'The Ander home screen behind the player (a picture, not interactive)';
-        f.width = 392; f.height = 820; f.tabIndex = -1; f.inert = true; f.setAttribute('aria-hidden', 'true');
-        homes[k] = { f, ready: false }; page.append(f); sizeHome();
-      }
-      for (const o in homes) homes[o].f.hidden = o !== k;
-    };
-    addEventListener('message', e => {
-      if (!e.data || e.data.t !== 'ready') return;
-      for (const k in homes) if (e.source === homes[k].f.contentWindow) { homes[k].ready = true; homes[k].f.classList.add('on'); themeHome(k); }
-    });
-    new MutationObserver(() => { showHome(); for (const k in homes) themeHome(k); }).observe(root, { attributes: true, attributeFilter: ['data-style', 'data-theme'] });
-    new ResizeObserver(sizeHome).observe(host);
-    new IntersectionObserver(x => { if (x[0].isIntersecting && !near) { near = true; showHome(); } }, { rootMargin: '800px 0px' }).observe(host);
+    /* In the standalone player card the home screen behind the bar is phone-a/b without its bar, in an iframe. Inside the phones
+       (hosted) the page behind the bar is already the phone's own screen, so none of that is made. */
+    if (!o.hosted) {
+      const HOME = { a: { src: 'phone-a.html?bare', key: 'th', v: { light: 'soft', dark: 'dark' } }, b: { src: 'phone-b.html?bare', key: 'lgt', v: { light: 'light', dark: 'dark' } } };
+      const homes = {}, root = document.documentElement;
+      let near = false;
+      const styleNow = () => root.dataset.style === 'b' ? 'b' : 'a';
+      const themeHome = k => {
+        const h = homes[k];
+        if (h && h.ready) h.f.contentWindow.postMessage({ t: 'set', k: HOME[k].key, v: HOME[k].v[root.dataset.theme === 'dark' ? 'dark' : 'light'] }, '*');
+      };
+      const sizeHome = () => { const s = host.clientWidth / 392 || 1; for (const k in homes) homes[k].f.style.transform = `scale(${s})`; };
+      const showHome = () => {
+        const k = styleNow();
+        if (near && !homes[k]) {
+          const f = document.createElement('iframe');
+          f.className = 'hm-home'; f.src = HOME[k].src; f.title = 'The Ander home screen behind the player (a picture, not interactive)';
+          f.width = 392; f.height = 820; f.tabIndex = -1; f.inert = true; f.setAttribute('aria-hidden', 'true');
+          homes[k] = { f, ready: false }; page.append(f); sizeHome();
+        }
+        for (const o in homes) homes[o].f.hidden = o !== k;
+      };
+      addEventListener('message', e => {
+        if (!e.data || e.data.t !== 'ready') return;
+        for (const k in homes) if (e.source === homes[k].f.contentWindow) { homes[k].ready = true; homes[k].f.classList.add('on'); themeHome(k); }
+      });
+      new MutationObserver(() => { showHome(); for (const k in homes) themeHome(k); }).observe(root, { attributes: true, attributeFilter: ['data-style', 'data-theme'] });
+      new ResizeObserver(sizeHome).observe(host);
+      new IntersectionObserver(x => { if (x[0].isIntersecting && !near) { near = true; showHome(); } }, { rootMargin: '800px 0px' }).observe(host);
+    } else {
+      /* the hosted card fills the phone screen: its height in the card's units (u) drives the sheet's clip and the prism origin */
+      const fitIH = () => { const u = upx(); set('--ih', (host.clientHeight / u || 838).toFixed(2)); };
+      new ResizeObserver(fitIH).observe(host); fitIH();
+    }
 
     /* the Prism wave over the opening card (the app draws it with a shader on Android 13 and up; this is the same rings drawn as one radial gradient) */
     function prism() {
@@ -224,7 +260,8 @@
       g2.clearRect(0, 0, W, H); drawn = true;
       const inten = clamp((1 - p) / .2, 0, 1) * Math.pow(clamp(p / .24, 0, 1), 2);
       if (inten <= 0) return;
-      const ox = W / 2, oy = H * 33 / 838, reach = Math.hypot(.5 * W / H, 1 - 33 / 838) + .18, front = .04 + (reach - .04) * p, span = front + .15;
+      const ih = (host.clientHeight / upx()) || 838; // the card's height in u (838 in the standalone card, taller inside the phones)
+      const ox = W / 2, oy = H * 33 / ih, reach = Math.hypot(.5 * W / H, 1 - 33 / ih) + .18, front = .04 + (reach - .04) * p, span = front + .15;
       const lt = tint.map((v, i) => v + (255 * [.95, .97, 1][i] - v) * .65);
       const gr = g2.createRadialGradient(ox, oy, 0, ox, oy, span * H);
       for (let i = 0; i <= 30; i++) {
@@ -344,20 +381,33 @@
     q('.mopen').addEventListener('click', () => { row(); goP(1, 0); });
     document.addEventListener('keydown', e => { // after a tap on the mini the focus is on the page, so Escape is read from there
       const a = document.activeElement;
-      if (e.key === 'Escape' && p >= .5 && (a === document.body || host.contains(a))) { goP(0, 0); e.preventDefault(); }
+      if (e.key === 'Escape' && p >= .5 && (a === document.body || host.contains(a))) {
+        goP(0, 0); e.preventDefault(); e.stopPropagation(); // the phone page's own Escape must not also close the page behind
+      }
     });
-    /* Search and Library only move the highlight: the page behind stays Home (the app's other pages are not drawn here) */
+    /* Search and Library only move the highlight: the page behind stays Home (the app's other pages are not drawn here).
+       Hosted inside a phone the tabs call back into the phone, which owns the pages, the podcast swap and the highlight. */
     for (const b of $$('.hm-tab', host)) b.addEventListener('click', () => {
-      for (const c of $$('.hm-tab', host)) { const s = c === b; c.setAttribute('aria-pressed', String(s)); $('path', c).setAttribute('d', IC[s ? c.dataset.t + 'F' : c.dataset.t]); }
+      if (o.onTab) { o.onTab(b.dataset.t); return; }
+      for (const c of $$('.hm-tab', host)) { const s = c === b; c.setAttribute('aria-pressed', String(s)); c.innerHTML = tabIcon(s ? c.dataset.if : c.dataset.i); }
     });
     apply();
     return {
       song(s) {
         q('.mth').src = cover(s.k); q('.mtx b').textContent = s.t; q('.mtx span').textContent = s.a;
+        set('--himg', `url("${cover(s.k)}")`);
         tint = [1, 3, 5].map(i => parseInt(s.m[2].slice(i, i + 2), 16));
       },
       pos(f) { ra.style.strokeDasharray = (f * 100).toFixed(2) + ' 100'; ra.style.visibility = f > .002 ? '' : 'hidden'; },
       playing(b) { host.dataset.playing = b ? '1' : '0'; q('.mpp').setAttribute('aria-label', b ? 'Pause' : 'Play'); },
+      tab(k) {
+        for (const c of $$('.hm-tab', host)) { const s = c.dataset.t === k; c.setAttribute('aria-pressed', String(s)); c.innerHTML = tabIcon(s ? c.dataset.if : c.dataset.i); }
+      },
+      tabDef(k, def) {
+        const c = $(`.hm-tab[data-t="${k}"]`, host); if (!c) return;
+        c.dataset.i = def.i; c.dataset.if = def.iF || def.i; c.setAttribute('aria-label', def.label);
+        c.innerHTML = tabIcon(c.getAttribute('aria-pressed') === 'true' ? c.dataset.if : c.dataset.i);
+      },
       /* from the page's own control: no gesture, no echo back */
       mode(m, snap) {
         restore(); // both directions: a Full player opened after a dismiss must not come back with gone still true
@@ -370,7 +420,7 @@
 
   /* ============================================================ the immersive player card */
   function makeCard(host, o) {
-    host.className = 'ip'; host.dataset.view = o.lyrics ? 'lyrics' : 'art'; host.dataset.mode = 'full';
+    host.className = 'ip' + (o.hosted ? ' host' : ''); host.dataset.view = o.lyrics ? 'lyrics' : 'art'; host.dataset.mode = 'full';
     const layers =
       '<div class="ip-bg"><i class="m m1"></i><i class="m m2"></i><i class="m m3"></i><i class="scrim"></i></div>' +
       '<div class="ip-own"></div>' +
@@ -394,7 +444,7 @@
             `<span class="rb" aria-hidden="true">${ic('queue')}</span><span class="rb" aria-hidden="true">${ic('dots')}</span></div>` +
         '</div>' +
       '</div>';
-    host.innerHTML = o.mini ? miniShell(layers) : layers;
+    host.innerHTML = o.mini ? miniShell(layers, o) : layers;
     const art = $('.ip-art', host), sheet = $('.ip-sheet', host);
     const ppBtn = $('.pp', host);
     const bar = makeBar($('.ipbar-host', host), { label: 'Song position', onSeek: f => o.onSeek && o.onSeek(f) });
@@ -419,7 +469,7 @@
       art.append(pane);
       song = s; setText(s);
       if (!prev) return;
-      if (RM.matches || o.lyrics) { prev.remove(); return; }
+      if (RM.matches || o.lyrics || (mini && !mini.open)) { prev.remove(); return; } // no hidden wave behind the bar
       const sign = dir < 0 ? -1 : 1;
       tx.animate([{ opacity: 0, transform: `translateX(${sign * 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)' });
       sketch(prev, pane, sign);
@@ -467,11 +517,90 @@
       },
       toggleLike() { if (!song) return; if (liked.has(song.k)) liked.delete(song.k); else liked.add(song.k); paintLike(); },
       setMode(m, snap) { if (mini) mini.mode(m, snap); },
+      tab(k) { if (mini) mini.tab(k); },
+      tabDef(k, def) { if (mini) mini.tabDef(k, def); },
       get open() { return !mini || mini.open; },
       live(b) { host.classList.toggle('live', b); },
       $: s => $(s, host)
     };
   }
+
+  /* ============================================================ the player hosted inside the phones
+     The same card (mini bar, app-port morph, immersive player) mounted in #bar of phone-a/b.html, over the phone's own home
+     screen instead of the demo's iframe. The phone owns the queue, the pages and the theme; this drives the shared card. */
+  function initHost(root, o) {
+    const st = { pos: 0, dur: 1, playing: false, active: false, cur: null };
+    let curMode = 'mini';
+    const loop = runner(dt => {
+      if (st.playing) {
+        st.pos += dt / 1000;
+        if (st.pos >= st.dur) { st.pos = st.dur; paint(); play(false); return; }
+        paint();
+      }
+      card.bar.tick(dt);
+      if (!st.playing && !card.bar.animating) sync();
+    });
+    const card = makeCard(root, {
+      mini: true, hosted: true, tabs: o.tabs,
+      onTab: k => { if (o.onTab) o.onTab(k); },
+      onSeek: f => { st.pos = clamp(f, 0, 1) * st.dur; paint(); },
+      onSkip: d => { if (o.onSkip) o.onSkip(d); },
+      onDismiss: () => { play(false); if (o.onDismiss) o.onDismiss(); },
+      onMode: m => { curMode = m; if (o.onMode) o.onMode(m); }
+    });
+    const paint = () => card.setPos(st.pos, st.dur);
+    const sync = () => {
+      const need = st.active && (st.playing || card.bar.animating);
+      card.live(st.active && !RM.matches);
+      if (need) loop.start(); else loop.stop();
+    };
+    function play(b) { st.playing = b; card.setPlaying(b); if (o.onPlaying) o.onPlaying(b); sync(); }
+    card.setMode('mini', true);
+    root.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || !root.contains(b)) return;
+      if (b.classList.contains('pp') || b.classList.contains('mpp')) { if (o.onToggle) o.onToggle(); else play(!st.playing); }
+      else if (b.classList.contains('nx')) { if (o.onSkip) o.onSkip(1); }
+      else if (b.classList.contains('pv')) { if (st.pos > 5) { st.pos = 0; paint(); } else if (o.onSkip) o.onSkip(-1); }
+      else if (b.classList.contains('like')) { card.toggleLike(); if (o.onLike) o.onLike(b); }
+      else if (b.classList.contains('madd')) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+      else if (b.classList.contains('mode')) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    });
+    presence(root, on => { st.active = on; sync(); });
+    RM.addEventListener('change', sync);
+    const make = t => {
+      const k = t.k;
+      const m = t.m || MESH[k] || meshFrom(t.base || '#5e6a7f');
+      const d = t.d || (MESH[k] ? 180 + ([...k].reduce((a, c) => a + c.charCodeAt(0), 0) % 70) : 210);
+      return { k, t: t.t, a: t.a, m, d };
+    };
+    return {
+      show(track, opts) {
+        const s = make(track); opts = opts || {};
+        const same = st.cur && st.cur.k === s.k && st.cur.t === s.t && st.cur.a === s.a;
+        if (same && !opts.restart) st.dur = s.d;
+        else {
+          st.pos = 0; st.dur = s.d;
+          if (st.cur) card.change(s, opts.dir || 1); else card.setSong(s);
+          st.cur = s;
+        }
+        paint();
+        play(!opts.paused);
+      },
+      play(b) { play(!!b); },
+      setMode(m, snap) { curMode = m; card.setMode(m, snap); },
+      get mode() { return curMode; },
+      get open() { return card.open; },
+      get playing() { return st.playing; },
+      get track() { return st.cur; },
+      tab(k) { card.tab(k); },
+      tabDef(k, def) { card.tabDef(k, def); },
+      toggleLike() { card.toggleLike(); }
+    };
+  }
+  /* the mesh for a cover the shared table does not list: four close colours mixed from the cover's main colour */
+  function hexRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+  function mixHex(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+  function meshFrom(base) { return [base, mixHex(base, '#16161c', .45), mixHex(base, '#f3e7cf', .55), mixHex(base, '#0c0d12', .82)]; }
 
   /* ============================================================ part 1: the player */
   function initPlayer(root) {
@@ -1495,6 +1624,8 @@
     RM.addEventListener('change', sync);
   }
 
+  /* The one public entry for the phone pages: a hosted card in `root` with the phone's tabs and callbacks. */
+  window.AnderPlayer = { host: (root, o) => initHost(root, o || {}) };
   function init() {
     const p = $('#pp-root'), l = $('#lp-root'), a = $('#ap-root');
     if (p) initPlayer(p);

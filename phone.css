@@ -13,11 +13,6 @@ html,body{background:transparent;overflow:hidden}
 /* Account icon in place of a letter */
 .av svg{width:22px;height:22px;fill:currentColor}
 
-/* The row under the player: shuffle, like and repeat now switch on and off */
-.tg{display:grid;place-items:center;width:48px;height:48px;opacity:.55;transition:opacity .2s}
-.tg[aria-pressed=true]{opacity:1}
-.tg.lk[aria-pressed=true] svg{fill:#ff5470}
-
 @media (prefers-reduced-motion:reduce){.nav .swap svg{animation:none}}
 
 /* ?bare: only the screen, no bar, no bezel, no taps. The player demo on the page draws its own bar over this. */
