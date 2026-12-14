@@ -52,8 +52,7 @@ enum class CoverTintRule { SONG_WHILE_PLAYING, ALWAYS_MIX, SONG_ONLY }
 fun muralTintRule(
     theme: HomeThemeChoice,
     followsPlaying: Boolean,
-): CoverTintRule =
-    if (theme != HomeThemeChoice.CUSTOM && followsPlaying) CoverTintRule.SONG_WHILE_PLAYING else CoverTintRule.ALWAYS_MIX
+): CoverTintRule = if (theme != HomeThemeChoice.CUSTOM && followsPlaying) CoverTintRule.SONG_WHILE_PLAYING else CoverTintRule.ALWAYS_MIX
 
 /** Slate's rule: only its From cover theme follows the song; any other theme needs no colour, so null (no driver, no timers). */
 fun slateTintRule(theme: HomeThemeChoice): CoverTintRule? = if (theme == HomeThemeChoice.FROM_COVER) CoverTintRule.SONG_ONLY else null

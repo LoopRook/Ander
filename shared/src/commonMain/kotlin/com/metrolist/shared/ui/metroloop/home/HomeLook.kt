@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.luminance
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
+import com.metrolist.shared.settings.muralTheme
 import com.metrolist.shared.ui.metroloop.home.a.fromCoverInk
 import com.metrolist.shared.ui.theme.contrastRatio
 

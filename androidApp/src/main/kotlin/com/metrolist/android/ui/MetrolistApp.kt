@@ -916,14 +916,21 @@ fun MetrolistApp(
                 // MetroLoop: T83/T84 each style's route publishes its settled cover colour (HomeCoverTintDriver), no animation here
                 cover =
                     when (Settings.shared.metroLoopHomeStyle) {
-                        HomeStyle.HOME_A -> HomeCoverTint.mural.color ?: homeCoverColor
-                        HomeStyle.HOME_B ->
+                        HomeStyle.HOME_A -> {
+                            HomeCoverTint.mural.color ?: homeCoverColor
+                        }
+
+                        HomeStyle.HOME_B -> {
                             if (Settings.shared.metroLoopHomeThemeB == HomeThemeChoice.FROM_COVER) {
                                 HomeCoverTint.slate.color ?: homeCoverColor
                             } else {
                                 homeCoverColor
                             }
-                        else -> homeCoverColor
+                        }
+
+                        else -> {
+                            homeCoverColor
+                        }
                     },
             )
         val homeBarActive = homeLook != null // MetroLoop: T40

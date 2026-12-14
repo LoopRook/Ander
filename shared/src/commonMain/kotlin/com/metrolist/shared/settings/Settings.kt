@@ -167,7 +167,6 @@ import com.metrolist.shared.constants.MetroLoopHomeBarNamesKey // MetroLoop: T48
 import com.metrolist.shared.constants.MetroLoopHomeBarShapeKey // MetroLoop: T40 home bar keys
 import com.metrolist.shared.constants.MetroLoopHomeChipTintAKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomeCubeSidesBKey // MetroLoop: T49 style B page keys
-import com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey // MetroLoop: T84
 import com.metrolist.shared.constants.MetroLoopHomeLetteringAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeLetteringColorAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeMixLookBKey // MetroLoop: T49 style B page keys
@@ -181,6 +180,7 @@ import com.metrolist.shared.constants.MetroLoopHomeShowsOrderBKey // MetroLoop: 
 import com.metrolist.shared.constants.MetroLoopHomeStyleKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeThemeAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeThemeBKey // MetroLoop: T39 home style keys
+import com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey // MetroLoop: T84
 import com.metrolist.shared.constants.MetroLoopHomeTopButtonsBKey // MetroLoop: T49 style B page keys
 import com.metrolist.shared.constants.MetroLoopHomeWallBKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopImmersiveArtworkKey // MetroLoop: style key
