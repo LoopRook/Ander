@@ -32,10 +32,6 @@
   const sysDark = matchMedia('(prefers-color-scheme: dark)');
   const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' } };
   const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover', custom: 'custom' }, b: { light: 'light', dark: 'dark', cover: 'cover', custom: 'custom' } };
-  const HELP = {
-    a: 'Huge type and big shaped covers, painted across the screen.',
-    b: 'Calm grey panels, one thing on each.'
-  };
 
   const post = (k, m) => { const w = frames[k].contentWindow; if (w && frames[k].dataset.ready) w.postMessage(m, '*'); };
   const set = (k, key, v) => post(k, { t: 'set', k: key, v });
@@ -118,7 +114,6 @@
     f.hidden = false;
     $$('.only-a').forEach(e => e.hidden = k !== 'a');
     $$('.only-b').forEach(e => e.hidden = k !== 'b');
-    $('#style-help').textContent = HELP[k];
     pressKey('style', k);
     setC(lastC[k]);
     paintTheme();
