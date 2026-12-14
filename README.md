@@ -23,7 +23,7 @@ Then go to http://localhost:8000/
   There is one phone at the top, beside the opening. Under Style, the controls of Make it yours (Theme with Custom colours, Bottom bar material and shape, and in Slate the Your Mix look and cube sides) change only that phone; the page keeps the device's light or dark.
   The web is Petals in Mural and Floating panels in Slate. Your shows on the podcast side is a washed
   list with chips in Mural, and a slim list of floating panels with a sort button in Slate.
-- `covers/`: the 18 drawn covers. `python tools/make_covers.py` redraws them.
+- `covers/`: the 20 drawn covers. `python tools/make_covers.py` redraws them.
 - `share.jpg`: the 1200 by 630 picture for link previews. `python tools/make_share.py` redraws it from `tools/share.html`.
 - `fonts/`: Inter, with its licence (`OFL.txt`).
 
