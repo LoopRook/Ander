@@ -97,6 +97,11 @@ html[data-style=b] .am-panel :focus-visible{outline-color:#141517}
 .rb svg{width:calc(var(--u)*24);height:calc(var(--u)*24);min-width:20px;min-height:20px;fill:currentColor}
 button.rb{cursor:pointer}
 .rb.on,.rb[aria-pressed=true]{background:var(--acc);color:#101012}
+/* minimize: a 44 px dark-glass circle in the top-left safe area, readable over any cover; shares the sheet's p/focus */
+.ip-min{position:absolute;z-index:4;left:calc(var(--u)*18 + env(safe-area-inset-left,0px));top:calc(var(--u)*34 + env(safe-area-inset-top,0px));display:grid;place-items:center;width:max(44px,calc(var(--u)*44));height:max(44px,calc(var(--u)*44));padding:0;border:0;border-radius:50%;background:#00000059;color:#fff;cursor:pointer;box-shadow:0 2px 10px #00000038,inset 0 0 0 1px #ffffff24;-webkit-backdrop-filter:blur(calc(var(--u)*12)) saturate(1.2);backdrop-filter:blur(calc(var(--u)*12)) saturate(1.2);transition:transform .2s cubic-bezier(.2,1.5,.4,1),background .2s}
+.ip-min:hover{background:#00000073}
+.ip-min:active{transform:scale(.92)}
+.ip-min svg{display:block;width:calc(var(--u)*24);height:calc(var(--u)*24);min-width:20px;min-height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .ip-bar{margin-top:calc(var(--u)*12)}
 .ip-times{display:flex;justify-content:space-between;padding:0 calc(var(--u)*6);font-size:max(12px,calc(var(--u)*14));font-variant-numeric:tabular-nums;color:#ffffffc7;margin-top:calc(var(--u)*-6)}
 .ip-codec{display:flex;justify-content:center;height:calc(var(--u)*28);margin-top:calc(var(--u)*4);align-items:center}

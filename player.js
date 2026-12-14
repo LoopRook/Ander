@@ -197,7 +197,9 @@
     const tab = (t, i) => `<button type="button" class="hm-tab" data-t="${t.k}" data-i="${t.i || t.k}" data-if="${t.iF || t.i || t.k}" aria-pressed="${i === 0}" aria-label="${t.label}">${tabIcon(i === 0 ? (t.iF || t.i || t.k) : (t.i || t.k))}</button>`;
     return (hosted ? '' : '<div class="hm-page" aria-hidden="true"></div>') + '<i class="hm-scrim"></i>' +
       `<div class="hm-bar"><i class="hm-grain"></i><i class="hm-wash" aria-hidden="true"></i><div class="hm-tabs" role="group" aria-label="Pages of the app (a demo)">${tabs.map(tab).join('')}</div></div>` +
-      '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div></div></div>' +
+      '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div>' +
+        '<button type="button" class="ip-min" aria-label="Minimize player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.2l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      '</div></div>' +
       '<div class="hm-mini"><div class="hm-mrow">' +
         '<button type="button" class="mopen" aria-label="Open the full player"></button>' +
         `<button type="button" class="mpp" aria-label="Pause"><svg class="mrg" viewBox="0 0 48 48" aria-hidden="true"><circle class="rt" cx="24" cy="24" r="24"/><circle class="ra" cx="24" cy="24" r="24" pathLength="100"/></svg><img class="mth" alt="" width="40" height="40"><span class="mpv">${ic('playO')}</span></button>` +
@@ -379,6 +381,7 @@
     }
     host.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
     q('.mopen').addEventListener('click', () => { row(); goP(1, 0); });
+    q('.ip-min').addEventListener('click', () => { row(); goP(0, 0); }); // same spring as a drag down; apply() returns focus to .mopen
     document.addEventListener('keydown', e => { // after a tap on the mini the focus is on the page, so Escape is read from there
       const a = document.activeElement;
       if (e.key === 'Escape' && p >= .5 && (a === document.body || host.contains(a))) {
