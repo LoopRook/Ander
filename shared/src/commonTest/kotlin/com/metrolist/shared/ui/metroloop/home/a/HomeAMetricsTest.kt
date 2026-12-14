@@ -26,6 +26,7 @@ import com.metrolist.shared.ui.metroloop.home.picks.YourMix
 import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -154,6 +155,19 @@ class HomeAMetricsTest {
             shows = List(4) { show.copy(id = "s$it") to null },
             saved = listOf(episode("s")),
         )
+
+    @Test
+    fun theHowLongSectionUsesTheMeasuredLinesNotTheEstimate() {
+        val m = ShowsMetrics(320f / 392f, 2f)
+        val estimate = podcastAEmptyLines(m)
+        val measured = AEmptyLines(estimate.message + 2, estimate.tryLabel + 1)
+        fun howLong(lines: AEmptyLines?) =
+            homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW, m, emptyLines = lines)
+                .first { it.part == HomeAPodcastPart.HOW_LONG }
+                .height
+        assertEquals(howLong(null), howLong(estimate), 0.01f)
+        assertTrue(howLong(measured) > howLong(estimate), "measured lines must make the section taller than the estimate")
+    }
 
     @Test
     fun podcastSectionsSitAtTheMeasuredPageYWithTheSwitch() {

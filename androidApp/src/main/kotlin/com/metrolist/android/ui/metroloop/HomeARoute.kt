@@ -7,6 +7,8 @@
 
 package com.metrolist.android.ui.metroloop
 
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings.Global
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,7 +26,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -185,15 +186,18 @@ fun HomeARoute(
             PlayedProgressWriter(CoroutineScope(SupervisorJob() + Dispatchers.IO), DatabasePlayedStore(database))
         }
     DisposableEffect(progress) { onDispose { progress.close() } }
-    // MetroLoop: T77 Follow on the new account page: one save per show at a time, a message when it fails, tied to this screen.
-    val followScope = rememberCoroutineScope()
+    // MetroLoop: T77 Follow on the new account page: one save per show at a time, run in the podcast side's own scope so leaving the page cannot cut it, a message when it fails.
+    val appContext = context.applicationContext
     val followFailed = stringResource(Res.string.unable_to_update_podcast)
     val follower =
-        remember(database, followScope, followFailed) {
+        remember(database, appContext, followFailed) {
             PodcastFollower(
-                scope = followScope,
+                launch = PodcastHomeHolder::launch,
                 save = { show -> withContext(Dispatchers.IO) { PodcastLibrary.setPodcastSaved(database, show, true) } },
-                onFailure = { Toast.makeText(context, followFailed, Toast.LENGTH_SHORT).show() },
+                // The save runs off the main thread and may finish with no screen, so the message goes through the main looper.
+                onFailure = {
+                    Handler(Looper.getMainLooper()).post { Toast.makeText(appContext, followFailed, Toast.LENGTH_SHORT).show() }
+                },
             )
         }
     val podcastActions =

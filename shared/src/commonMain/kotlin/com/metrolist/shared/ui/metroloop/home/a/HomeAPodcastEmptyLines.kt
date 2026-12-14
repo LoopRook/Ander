@@ -53,14 +53,6 @@ internal fun rememberAEmptyLines(
         )
     val labels = TimeChoice.entries.map { stringResource(tryLabelRes(it)) }
     return remember(messages, labels, shows, density.density, density.fontScale, family, metrics.scale) {
-        fun lines(
-            text: String,
-            style: TextStyle,
-            widthUnits: Float,
-        ): Int {
-            val widthPx = with(density) { metrics.dp(widthUnits).roundToPx() }
-            return measurer.measure(text = text, style = style, constraints = Constraints(maxWidth = widthPx.coerceAtLeast(1))).lineCount
-        }
         val messageSp = shows.sp(PODCAST_A_EMPTY_SP)
         val messageStyle =
             TextStyle(
@@ -79,9 +71,15 @@ internal fun rememberAEmptyLines(
                 lineHeight = (trySp * PODCAST_A_TRY_LINE).sp,
             )
         val inner = PODCAST_A_PANEL_WIDTH - 2 * PODCAST_A_PANEL_PAD
-        AEmptyLines(
-            message = messages.maxOf { lines(it, messageStyle, inner) },
-            tryLabel = labels.maxOf { lines(it, tryStyle, inner - 2 * PODCAST_A_TRY_PAD) },
-        )
+        measuredAEmptyLines(messages, labels) { text, which ->
+            val message = which == AEmptyText.MESSAGE
+            val widthPx = with(density) { metrics.dp(if (message) inner else inner - 2 * PODCAST_A_TRY_PAD).roundToPx() }
+            measurer
+                .measure(
+                    text = text,
+                    style = if (message) messageStyle else tryStyle,
+                    constraints = Constraints(maxWidth = widthPx.coerceAtLeast(1)),
+                ).lineCount
+        }
     }
 }

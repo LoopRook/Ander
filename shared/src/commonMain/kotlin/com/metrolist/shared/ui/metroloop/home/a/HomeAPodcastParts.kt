@@ -479,7 +479,10 @@ internal fun PodcastAHowLong(
                             lineHeight = (emptySp * PODCAST_A_EMPTY_LINE).sp,
                             letterSpacing = (-0.04).em,
                         ),
-                    // The panel was measured from these very lines (rememberAEmptyLines), so nothing is cut or shrunk.
+                    // The panel was measured from these very lines (rememberAEmptyLines), so nothing is cut or shrunk. If a
+                    // real render is ever taller than that count, the last line ends in an ellipsis instead of a hard clip.
+                    maxLines = context.emptyLines.message,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = metrics.dp(PODCAST_A_EMPTY_TOP)),
                 )
                 if (tryNext != null) {

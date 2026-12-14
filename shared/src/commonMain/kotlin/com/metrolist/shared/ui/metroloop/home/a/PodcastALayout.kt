@@ -91,8 +91,26 @@ data class AEmptyLines(
     val tryLabel: Int = 1,
 )
 
-/** The estimate used where nothing was measured (pure tests, the first frame). */
+/** The estimate used where nothing was measured (pure tests only; the page always measures). */
 fun podcastAEmptyLines(m: ShowsMetrics): AEmptyLines = AEmptyLines(if (m.fontScale > 1.15f) 2 else 1)
+
+/** Which of the two empty-state texts a line count is asked for: they have different type and different widths. */
+enum class AEmptyText { MESSAGE, TRY }
+
+/**
+ * The page's line counts from real measurements: [linesOf] says how many lines a text takes (the page passes the text
+ * measurer at the drawn width and type size). Every time's text counts, and the tallest wins, so the panel is one height
+ * for every choice. A count under 1 is read as 1.
+ */
+fun measuredAEmptyLines(
+    messages: List<String>,
+    labels: List<String>,
+    linesOf: (text: String, which: AEmptyText) -> Int,
+): AEmptyLines =
+    AEmptyLines(
+        message = messages.maxOfOrNull { linesOf(it, AEmptyText.MESSAGE) }?.coerceAtLeast(1) ?: 1,
+        tryLabel = labels.maxOfOrNull { linesOf(it, AEmptyText.TRY) }?.coerceAtLeast(1) ?: 1,
+    )
 
 /** The Try button's height for [lines] lines of its label: 44, or the lines plus 16, and never under 48 dp. */
 fun podcastATryHeight(

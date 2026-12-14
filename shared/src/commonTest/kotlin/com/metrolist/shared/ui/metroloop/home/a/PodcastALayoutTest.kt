@@ -197,6 +197,26 @@ class PodcastALayoutTest {
     }
 
     @Test
+    fun theLineCountComesFromTheMeasurerNotTheEstimate() {
+        val m = ShowsMetrics(320f / 392f, 2f)
+        val messages = listOf("one", "two", "three")
+        val labels = listOf("a", "b", "c")
+        val estimate = podcastAEmptyLines(m)
+        // A measurer that finds one more line than the estimate says, for the message and for the label.
+        val measured =
+            measuredAEmptyLines(messages, labels) { text, which ->
+                when (which) {
+                    AEmptyText.MESSAGE -> if (text == "three") estimate.message + 1 else 1
+                    AEmptyText.TRY -> if (text == "b") estimate.tryLabel + 1 else 1
+                }
+            }
+        assertEquals(AEmptyLines(estimate.message + 1, estimate.tryLabel + 1), measured)
+        assertTrue(podcastAPanelHeight(m, measured) > podcastAPanelHeight(m, estimate), "the taller measured text must grow the panel")
+        // The tallest of the three times sets the one panel height, and a nonsense count is read as one line.
+        assertEquals(AEmptyLines(1, 1), measuredAEmptyLines(messages, labels) { _, _ -> 0 })
+    }
+
+    @Test
     fun theNormalPanelStaysTheMockupsHeightAtNormalSize() {
         assertEquals(214f, podcastAPanelHeight(ShowsMetrics(), AEmptyLines(1, 1)), 0.01f)
     }
