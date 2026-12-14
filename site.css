@@ -271,7 +271,9 @@ html[data-style=a] .ep .bar i{background:#fff}
 html[data-style=a] .ep .plb{position:static;width:54px;height:54px;flex:none;background:#fff;color:#111}
 
 /* ---- Make it yours: a phone of its own and the controls that change only it */
-.ypiece{display:grid;grid-template-columns:minmax(0,410px) minmax(0,1fr);gap:28px 36px;align-items:start}
+.ypiece{display:grid;grid-template-columns:minmax(0,410px) minmax(240px,1fr);gap:28px 36px;align-items:start}
+/* below 1360 px the part's two columns leave the controls too little room beside the phone, so the words sit above and the piece takes the full width */
+@media (max-width:1360px){.part.yours{grid-template-columns:minmax(0,1fr);gap:28px}}
 .yslot{min-width:0}
 .yslot .phone{margin:0 auto}
 .yctl{display:flex;flex-direction:column;gap:22px;min-width:0}
