@@ -360,9 +360,9 @@ import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.menu.settingsPage
+import com.metrolist.shared.ui.metroloop.home.HomeACoverTint // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
-import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T60
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HOME_BAR_WAVE_FADE_IN_END // MetroLoop: T41
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
@@ -900,6 +900,8 @@ fun MetrolistApp(
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
         val homeCoverColor by playbackViewModel.homeCoverColor.collectAsState() // MetroLoop: T39
+        val homeCover by playbackViewModel.homeCover.collectAsState() // MetroLoop: T83
+        LaunchedEffect(homeCover) { HomeACoverTint.songCover = homeCover } // MetroLoop: T83 for Mural's route
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
                 uprightPhone =
@@ -910,9 +912,10 @@ fun MetrolistApp(
                         !isLandscape &&
                         LocalConfiguration.current.smallestScreenWidthDp < 600,
                 // MetroLoop: T60 style A's page tint follows the colour of the cover that leads Your Mix, ahead of the playing song's
+                // MetroLoop: T83 Mural's route publishes the settled cover colour (HomeACoverTintDriver); other styles pass it straight
                 cover =
                     if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_A) {
-                        HomeAMixLeaderColor.color ?: homeCoverColor
+                        HomeACoverTint.color ?: homeCoverColor
                     } else {
                         homeCoverColor
                     },

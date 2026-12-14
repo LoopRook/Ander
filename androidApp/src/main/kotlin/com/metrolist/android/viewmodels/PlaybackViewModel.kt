@@ -20,6 +20,7 @@ import com.metrolist.shared.BuildConfig // MetroLoop: T39
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeStyle // MetroLoop: T39
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.metroloop.home.SongCover // MetroLoop: T83
 import com.metrolist.shared.utils.artworkColors
 import com.metrolist.shared.utils.collectLatestWhileVisible
 import kotlinx.coroutines.CancellationException
@@ -71,6 +72,8 @@ class PlaybackViewModel(
     private var seedArtworkUrl: String? = null
     private val _homeCoverColor = MutableStateFlow<Color?>(null) // MetroLoop: T39
     val homeCoverColor: StateFlow<Color?> = _homeCoverColor.asStateFlow() // MetroLoop: T39
+    private val _homeCover = MutableStateFlow<SongCover?>(null) // MetroLoop: T83 the same colour with the cover it came from
+    val homeCover: StateFlow<SongCover?> = _homeCover.asStateFlow() // MetroLoop: T83
     private var homeCoverUrl: String? = null // MetroLoop: T39
 
     val hasMedia: StateFlow<Boolean> =
@@ -108,6 +111,7 @@ class PlaybackViewModel(
                         } else {
                             homeCoverUrl = null
                             _homeCoverColor.value = null
+                            _homeCover.value = null // MetroLoop: T83
                         }
                     }
             }
@@ -159,11 +163,13 @@ class PlaybackViewModel(
                     null
                 }
             homeCoverUrl = url.takeIf { result is SuccessResult }
+            _homeCover.value = SongCover(url, _homeCoverColor.value) // MetroLoop: T83 null colour = finished with nothing
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             homeCoverUrl = null
             _homeCoverColor.value = null
+            _homeCover.value = SongCover(url, null) // MetroLoop: T83 finished with nothing
         }
     }
 

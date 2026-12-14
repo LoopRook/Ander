@@ -161,6 +161,7 @@ fun rememberHomeLook(
             accentB = parseThemeSeedColor(settings.metroLoopHomeAccentB),
             systemDark = systemDark,
             cover = cover,
+            darkTintShareA = normalizeDarkTintPercent(settings.metroLoopHomeDarkTintA) / 100f, // MetroLoop: T83 temporary slider
         )
     return remember(input) { resolveHomeLook(input) }
 }

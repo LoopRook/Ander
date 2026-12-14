@@ -51,19 +51,26 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeACoverTint // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeACoverTintDriver // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.HomeAActions
+import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPage
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastActions
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastPage
 import com.metrolist.shared.ui.metroloop.home.a.HomeATopRowActions
 import com.metrolist.shared.ui.metroloop.home.a.homeATopRow
+import com.metrolist.shared.ui.metroloop.home.coverPlayState // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksHolder
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeHolder
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
+import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T83
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +103,26 @@ fun HomeARoute(
 
     LaunchedEffect(picks) { picks.refresh() }
 
+    // MetroLoop: T83 Mural's cover tint: which cover leads (the playing song, or the Your Mix cover in front) and when to take it.
+    val tintSong = playerConnection?.currentSong?.collectAsState()?.value
+    val tintWants = playerConnection?.wantsPlaybackState?.collectAsState()?.value == true
+    val tintPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // Only while the app is in front: a stopped app runs no timer, and coming back starts the driver afresh (adopts at once).
+    if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) {
+        HomeACoverTintDriver(
+            CoverTintInput(
+                theme = settings.metroLoopHomeThemeA,
+                playState = coverPlayState(tintSong != null, tintWants, tintPlaying),
+                songId = tintSong?.id,
+                // a colour that still belongs to the previous song's cover counts as missing
+                songColor = songTintColor(tintSong?.thumbnail, HomeACoverTint.songCover),
+                mixColor = HomeAMixLeaderColor.color,
+                songPending = songTintPending(tintSong?.thumbnail, HomeACoverTint.songCover),
+            ),
+        )
+    }
+
     val scroll = rememberScrollState(HomePicksHolder.scrollValue)
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.value }.collect { HomePicksHolder.scrollValue = it }
@@ -127,7 +154,6 @@ fun HomeARoute(
     }
     LaunchedEffect(podcastHome, side) { if (side == HomeSide.PODCASTS) podcastHome.refresh() }
     // T67: the live watcher runs only while the podcast side is on screen and the app is in front.
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val podcastOnScreen = side == HomeSide.PODCASTS && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     LaunchedEffect(podcastHome, podcastOnScreen) { podcastHome.setVisible(podcastOnScreen) }
     DisposableEffect(podcastHome) { onDispose { podcastHome.setVisible(false) } }

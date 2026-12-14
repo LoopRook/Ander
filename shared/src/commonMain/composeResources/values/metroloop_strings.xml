@@ -328,6 +328,8 @@ to you</item>
     <string name="metroloop_home_play_buttons">Play buttons on Your shows</string>
     <string name="metroloop_home_play_buttons_desc">Off: tapping a row plays its newest episode. On: rows get a play button and tapping a row opens the show.</string>
     <string name="metroloop_home_chip_tint">Tint show chips by cover</string>
+    <string name="metroloop_home_dark_tint">Dark tint</string>
+    <string name="metroloop_home_dark_tint_desc">Temporary, for choosing a value. How much of the Your Mix cover colours the top of the Dark page.</string>
     <string name="metroloop_home_chip_tint_desc">The chips under Library take a wash of the show cover colour.</string>
     <string name="metroloop_home_shows_look">Your shows look</string>
     <string name="metroloop_home_shows_look_list">List</string>

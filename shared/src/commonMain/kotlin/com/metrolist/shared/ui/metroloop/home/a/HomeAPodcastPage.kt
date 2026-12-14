@@ -8,8 +8,6 @@
 package com.metrolist.shared.ui.metroloop.home.a
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +54,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.rememberPlayedSwipes
 import com.metrolist.shared.ui.metroloop.home.podcasts.undoBarLookFor
+import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -115,7 +114,7 @@ fun HomeAPodcastPage(
         val drawn = drawnHomeAPodcastSections(layout, page)
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
-        val top = animateColorAsState(look.backgroundTop, if (animationsOn) tween(HOME_A_TINT_MS) else snap(), label = "homeATint")
+        val top = animateColorAsState(look.backgroundTop, rememberTintSpec(animationsOn), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val context =
             remember(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn, emptyLines) {
