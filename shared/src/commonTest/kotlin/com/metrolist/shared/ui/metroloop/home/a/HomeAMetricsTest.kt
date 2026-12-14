@@ -176,7 +176,8 @@ class HomeAMetricsTest {
         assertEquals(871f, s[3].top, 0.01f)
         // T80: the New episodes strip is gone, so Your shows takes the place it had (34 under How long).
         assertEquals(1161.8f, s[4].top, 0.01f)
-        assertEquals(1161.8f + 247f, s[4].top + s[4].height, 0.01f)
+        // T77: the four shows have nothing new, so the sideways row has the 21 + 8 "Nothing new" line above it.
+        assertEquals(1161.8f + 247f + 29f, s[4].top + s[4].height, 0.01f)
     }
 
     @Test
@@ -187,7 +188,7 @@ class HomeAMetricsTest {
         // T77: nothing is new, so the 15 sp "Nothing new in 7 days." line (21) and its 8 sit under the heading too.
         assertEquals(182.4f + 21f + 8f, defaults.last().height, 0.01f)
         val row = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
-        assertEquals(247f, row.last().height, 0.01f)
+        assertEquals(247f + 29f, row.last().height, 0.01f)
     }
 
     @Test

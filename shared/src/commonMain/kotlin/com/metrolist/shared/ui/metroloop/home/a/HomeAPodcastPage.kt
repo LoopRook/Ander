@@ -120,7 +120,17 @@ fun HomeAPodcastPage(
         val context =
             remember(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn, emptyLines) {
                 HomeAPodcastContext(
-                    page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn, emptyLines,
+                    state = page,
+                    look = look,
+                    actions = actions,
+                    showsLook = showsLook,
+                    inputs = inputs,
+                    onShowsOrder = onShowsOrder,
+                    playButtons = playButtons,
+                    chipTint = chipTint,
+                    swipes = swipes,
+                    animationsOn = animationsOn,
+                    emptyLines = emptyLines,
                 )
             }
         Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {

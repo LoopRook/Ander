@@ -17,8 +17,7 @@ const val NEW_ACCOUNT_PICKS_MAX = SUGGESTED_SHOWS_MAX
  * that the block rules hide: they are not a new account, and the picks could point at what they blocked. Started or saved
  * episodes do not count as a followed show.
  */
-fun showNewAccount(state: PodcastHomeState): Boolean =
-    state.loaded && !state.loading && state.shows.isEmpty() && state.blockedShows == 0
+fun showNewAccount(state: PodcastHomeState): Boolean = state.loaded && !state.loading && state.shows.isEmpty() && state.blockedShows == 0
 
 /** The picks of the new account page; empty when YouTube Music offered none, and then the part is not drawn. */
 fun newAccountPicks(state: PodcastHomeState): List<PodcastItem> = state.suggested.take(NEW_ACCOUNT_PICKS_MAX)
