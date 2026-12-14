@@ -196,7 +196,11 @@ fun HomeARoute(
                 fits = { podcastHome.fits(it) },
                 // MetroLoop: T77 the new account page's search box and Follow buttons use the app's own search and library.
                 openSearch = { navigator.navigateToRoot(Screen.Search) },
-                follow = { show -> CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { PodcastLibrary.setPodcastSaved(database, show, true) } },
+                follow = { show ->
+                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        PodcastLibrary.setPodcastSaved(database, show, true)
+                    }
+                },
             )
         }
     // T58: the podcast side fades in over music in 300 ms; instant with animations off. Music stays composed underneath.
