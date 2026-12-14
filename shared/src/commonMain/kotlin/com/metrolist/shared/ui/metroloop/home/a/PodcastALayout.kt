@@ -63,6 +63,7 @@ const val PODCAST_A_PANEL_RADIUS = 32f
 const val PODCAST_A_PANEL_PAD = 20f
 const val PODCAST_A_PANEL_GAP = 18f
 const val PODCAST_A_FIT_HEIGHT = 78f
+const val PODCAST_A_TRY_HEIGHT = 44f
 const val PODCAST_A_FIT_RADIUS = 22f
 const val PODCAST_A_FIT_GAP = 8f
 const val PODCAST_A_FIT_NUMBER_SP = 34f
@@ -71,6 +72,30 @@ const val PODCAST_A_RESULT_COVER = 78f
 const val PODCAST_A_RESULT_COVER_RADIUS = 16f
 const val PODCAST_A_RESULT_PLAY = 54f
 const val PODCAST_A_RESULT_GAP = 14f
+
+// T77: the empty panel ("Nothing fits 15 minutes." and the Try button) under the three time buttons.
+const val PODCAST_A_EMPTY_SP = 22f
+const val PODCAST_A_EMPTY_LINE = 1.05f
+const val PODCAST_A_EMPTY_GAP = 6f
+const val PODCAST_A_EMPTY_TOP = 0f
+const val PODCAST_A_TRY_SP = 14f
+
+/** How many lines the empty message may take: one that shrinks to fit, two at larger text. */
+fun podcastAEmptyLines(m: ShowsMetrics): Int = if (m.fontScale > 1.15f) 2 else 1
+
+/** What the empty message and the Try button need under the time buttons, in design units. */
+fun podcastAEmptyNeed(m: ShowsMetrics): Float =
+    PODCAST_A_EMPTY_TOP + podcastAEmptyLines(m) * m.lineUnits(PODCAST_A_EMPTY_SP, PODCAST_A_EMPTY_LINE) +
+        PODCAST_A_EMPTY_GAP + m.tap(PODCAST_A_TRY_HEIGHT)
+
+/**
+ * How Long's panel height: 214, or taller when the empty message and its 48 dp Try button need more room than the 78 high
+ * result row (a narrow phone or large text). One height for every choice, so the page never jumps when a time is tapped.
+ */
+fun podcastAPanelHeight(m: ShowsMetrics): Float {
+    val below = maxOf(PODCAST_A_RESULT_HEIGHT, podcastAEmptyNeed(m))
+    return maxOf(PODCAST_A_PANEL_HEIGHT, 2 * PODCAST_A_PANEL_PAD + PODCAST_A_FIT_HEIGHT + PODCAST_A_PANEL_GAP + below)
+}
 
 /** The result row's fixed height, and the progress bar row it always reserves (empty for an unstarted episode). */
 const val PODCAST_A_RESULT_HEIGHT = 78f
@@ -162,6 +187,14 @@ fun podcastAChipHeight(m: ShowsMetrics): Float = m.tap(maxOf(PODCAST_A_CHIP_HEIG
 /** A small label's height (a day, "Part-played", "Library") at this text size: the "Caught up" label's. */
 fun podcastALabelHeight(m: ShowsMetrics): Float = m.lineUnits(PODCAST_A_CAUGHT_SP, 1.4f)
 
+/** T77: the quiet "Nothing new in N days." line under the heading, 15 sp like a row's fact line, with 8 below it. */
+const val PODCAST_A_NOTE_SP = 15f
+const val PODCAST_A_NOTE_LINE = 1.4f
+const val PODCAST_A_NOTE_GAP = 8f
+
+/** The note line's height at this text size. */
+fun podcastANoteHeight(m: ShowsMetrics): Float = m.lineUnits(PODCAST_A_NOTE_SP, PODCAST_A_NOTE_LINE)
+
 /** What a small label is about. */
 enum class AShowsLabelKind { DAY, PART, LIBRARY }
 
@@ -177,6 +210,12 @@ data class AShowsLabel(
     override val height: Float,
     val kind: AShowsLabelKind,
     val day: LocalDate?,
+) : AShowsItem
+
+/** T77: the "Nothing new in N days." line. */
+data class AShowsNote(
+    override val top: Float,
+    override val height: Float,
 ) : AShowsItem
 
 /** A show row; [part] is true for a part-played row, which can be swiped away. */
@@ -205,15 +244,22 @@ data class AShowsLayout(
 /**
  * The Your shows slot of [model]: the heading and its gap, then part-played rows (Time left), each day's label and rows,
  * part-played rows with their label (New first), and the Library label with the chip grid. Labels have 16 above (none
- * directly under the heading) and 8 below; rows are 3 apart; chips 8 apart. Every height is measured at [m].
+ * directly under the heading) and 8 below; rows are 3 apart; chips 8 apart. Every height is measured at [m]. With [note]
+ * (T77) the "Nothing new" line sits first under the heading and the rest starts under it.
  */
 fun podcastAShowsLayout(
     model: YourShowsModel,
     m: ShowsMetrics = ShowsMetrics(),
+    note: Boolean = false,
 ): AShowsLayout {
     val items = ArrayList<AShowsItem>()
     var y = PODCAST_A_ROW_TOP
     var first = true
+    if (note) {
+        val noteHeight = podcastANoteHeight(m)
+        items += AShowsNote(y, noteHeight)
+        y += noteHeight + PODCAST_A_NOTE_GAP
+    }
     val rowHeight = podcastAListRowHeight(m)
     val labelHeight = podcastALabelHeight(m)
 
@@ -265,7 +311,9 @@ fun podcastAShowsHeight(
     model: YourShowsModel,
     look: HomeShowsLookA,
     m: ShowsMetrics = ShowsMetrics(),
-): Float = if (look == HomeShowsLookA.ROW) PODCAST_A_ROW_TOP + PODCAST_A_SHOWS_ROW_HEIGHT else podcastAShowsLayout(model, m).height
+    note: Boolean = false,
+): Float =
+    if (look == HomeShowsLookA.ROW) PODCAST_A_ROW_TOP + PODCAST_A_SHOWS_ROW_HEIGHT else podcastAShowsLayout(model, m, note).height
 
 /** The sort icon's tap box: 48 dp square (in design units), centred on the heading line, ending at the page's side padding. */
 data class AShowsSortBox(

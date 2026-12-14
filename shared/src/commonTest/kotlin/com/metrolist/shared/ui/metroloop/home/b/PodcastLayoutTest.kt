@@ -12,10 +12,12 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
+import com.metrolist.shared.ui.metroloop.home.podcasts.NewAccountStyle
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.newAccountLayout
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -92,15 +94,16 @@ class PodcastLayoutTest {
             podcastSections(withShows, HomeTopButtons.WITH_NAMES).map { it.part },
         )
 
+        // T77: with no followed show the new account part draws the picks itself, so Popular is not drawn twice.
         val noShows = full().copy(shows = emptyList(), suggested = listOf(show))
         assertEquals(
-            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.POPULAR),
+            listOf(PodcastPart.CARRY_ON, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME),
             podcastSections(noShows, HomeTopButtons.WITH_NAMES).map { it.part },
         )
 
         // The same slim rows as Your shows: 56 high with an 8 gap, in one scene 16 taller than its rows.
         fun popularHeight(cards: Int) =
-            podcastSections(noShows.copy(suggested = List(cards) { show.copy(id = "p$it") }), HomeTopButtons.WITH_NAMES)
+            podcastSections(withShows.copy(suggested = List(cards) { show.copy(id = "p$it") }), HomeTopButtons.WITH_NAMES)
                 .single { it.part == PodcastPart.POPULAR }
                 .height
         assertEquals(PODCAST_LIST_ROWS_TOP + 2 * 64f + 16f, popularHeight(2))
@@ -111,7 +114,7 @@ class PodcastLayoutTest {
     fun howLongIsDrawnWithOnlySuggestions() {
         val state = PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))
         assertEquals(
-            listOf(PodcastPart.TITLE, PodcastPart.TIME),
+            listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME),
             podcastSections(state, HomeTopButtons.WITH_NAMES).map { it.part },
         )
         // The next longer choice is what the empty card offers; the longest offers none.
@@ -121,12 +124,26 @@ class PodcastLayoutTest {
     }
 
     @Test
-    fun aPageWithNothingGetsThePlaceholder() {
-        assertTrue(podcastHasNothing(PodcastHomeState()))
-        assertTrue(podcastHasNothing(PodcastHomeState(carryOn = emptyList(), saved = emptyList(), shows = emptyList())))
-        assertFalse(podcastHasNothing(PodcastHomeState(suggested = listOf(show))))
-        // Suggested episodes alone draw How long, so the placeholder is not needed.
-        assertFalse(podcastHasNothing(PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))))
+    fun aPageWithNoFollowedShowGetsTheNewAccountPartAndNoPlaceholder() {
+        // T77: the old one-line placeholder is gone; "Find your first show" is a real part under the title.
+        val sections = podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES)
+        assertEquals(listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT), sections.map { it.part })
+        assertTrue(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState()))
+        // While the first refresh runs it waits, so it does not flash before the saved shows are read.
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(loading = true)))
+        // One followed show and it is gone.
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(shows = listOf(show to null))))
+    }
+
+    @Test
+    fun theNewAccountPartStartsUnderTheTitleAndEndsWhereItsLayoutSays() {
+        val state = PodcastHomeState(suggested = List(4) { show.copy(id = "p$it") })
+        val part = podcastSections(state, HomeTopButtons.WITH_NAMES).single { it.part == PodcastPart.NEW_ACCOUNT }
+        assertEquals(PODCAST_TITLE_CONTENT_TOP, part.top, 0.01f)
+        assertEquals(newAccountLayout(ShowsMetrics(), NewAccountStyle.SLATE, 4).height, part.height, 0.01f)
+        // No picks from YouTube Music: the part is just the headline panel, so it is shorter.
+        val bare = podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES).single { it.part == PodcastPart.NEW_ACCOUNT }
+        assertTrue(bare.height < part.height)
     }
 
     @Test

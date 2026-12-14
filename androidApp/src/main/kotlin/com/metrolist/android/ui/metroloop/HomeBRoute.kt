@@ -47,6 +47,7 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
+import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBActions
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPage
@@ -64,6 +65,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -180,6 +182,9 @@ fun HomeBRoute(
                 openSaved = { navigator.navigate(Screen.AutoPlaylist("SE")) },
                 choose = {},
                 fits = { podcastHome.fits(it) },
+                // MetroLoop: T77 the new account page's search box and Follow buttons use the app's own search and library.
+                openSearch = { navigator.navigateToRoot(Screen.Search) },
+                follow = { show -> CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { PodcastLibrary.setPodcastSaved(database, show, true) } },
             )
         }
     // T58: the podcast side fades in over music in 300 ms; instant with animations off. Music stays composed underneath.

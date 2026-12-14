@@ -82,6 +82,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_time_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_heading
+import com.metrolist.shared.generated.resources.metroloop_podcast_try
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeShowsLookA
@@ -100,6 +101,7 @@ import com.metrolist.shared.ui.metroloop.home.b.wholeMinutes
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.MarkPlayedMenu
+import com.metrolist.shared.ui.metroloop.home.podcasts.SHOWS_MIN_TEXT_SP
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
@@ -107,6 +109,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
 import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeAwayToPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeThresholdDp
+import com.metrolist.shared.ui.metroloop.home.podcasts.tryNextChoice
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -414,6 +417,9 @@ internal fun PodcastAHowLong(
     var choice by remember { mutableStateOf(PodcastTimeMemory.last) }
     // The offer depends on what the phone knows, so it is asked again when that changes (as style B does).
     val offer = remember(choice, context.state) { context.actions.fits(choice) }
+    // T77: an empty panel offers the next longer time that has something to play.
+    val tryNext = remember(choice, context.state) { tryNextChoice(choice) { context.actions.fits(it) } }
+    val shows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
     val cover = offer?.song?.displayThumbnailUrl
     val panelColour =
         podcastAPanelColor(
@@ -429,7 +435,7 @@ internal fun PodcastAHowLong(
         Column(
             Modifier
                 .offset(x = metrics.dp(PODCAST_A_PANEL_LEFT), y = metrics.dp(PODCAST_A_ROW_TOP))
-                .size(width = metrics.dp(PODCAST_A_PANEL_WIDTH), height = metrics.dp(PODCAST_A_PANEL_HEIGHT))
+                .size(width = metrics.dp(PODCAST_A_PANEL_WIDTH), height = metrics.dp(podcastAPanelHeight(shows)))
                 .clip(RoundedCornerShape(metrics.dp(PODCAST_A_PANEL_RADIUS)))
                 .background(panel)
                 .padding(metrics.dp(PODCAST_A_PANEL_PAD)),
@@ -451,25 +457,46 @@ internal fun PodcastAHowLong(
             }
             Spacer(Modifier.height(metrics.dp(PODCAST_A_PANEL_GAP)))
             if (offer == null) {
-                Text(
-                    text =
-                        stringResource(
-                            when (choice) {
-                                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_nothing_15
-                                TimeChoice.THIRTY -> Res.string.metroloop_podcast_nothing_30
-                                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_nothing_60
-                            },
+                val message =
+                    stringResource(
+                        when (choice) {
+                            TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_nothing_15
+                            TimeChoice.THIRTY -> Res.string.metroloop_podcast_nothing_30
+                            TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_nothing_60
+                        },
+                    )
+                val emptySp = shows.sp(PODCAST_A_EMPTY_SP)
+                val lines = podcastAEmptyLines(shows)
+                BasicText(
+                    text = message,
+                    style =
+                        TextStyle(
+                            color = CardInk,
+                            fontFamily = homeFontFamily(),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = emptySp.sp,
+                            lineHeight = (emptySp * PODCAST_A_EMPTY_LINE).sp,
+                            letterSpacing = (-0.04).em,
                         ),
-                    color = CardInk,
-                    fontFamily = homeFontFamily(),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 22.sp,
-                    lineHeight = (22f * 1.05f).sp,
-                    letterSpacing = (-0.04).em,
-                    maxLines = 2,
+                    maxLines = lines,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = metrics.dp(4f)),
+                    // One line shrinks to fit the panel's width (never under 12.5 sp); two lines are the large-text case.
+                    autoSize =
+                        if (lines == 1) {
+                            TextAutoSize.StepBased(minFontSize = SHOWS_MIN_TEXT_SP.sp, maxFontSize = emptySp.sp, stepSize = 0.5.sp)
+                        } else {
+                            null
+                        },
+                    modifier = Modifier.padding(top = metrics.dp(PODCAST_A_EMPTY_TOP)),
                 )
+                if (tryNext != null) {
+                    Spacer(Modifier.height(metrics.dp(PODCAST_A_EMPTY_GAP)))
+                    TryButton(tryNext, shows, metrics) {
+                        choice = tryNext
+                        PodcastTimeMemory.last = tryNext
+                        context.actions.choose(tryNext)
+                    }
+                }
             } else {
                 HowLongResult(
                     episode = offer,
@@ -478,6 +505,47 @@ internal fun PodcastAHowLong(
                 )
             }
         }
+    }
+}
+
+/** The empty panel's one button, "Try 30 minutes": a white pill at least 48 dp tall, its label never under 12.5 sp. */
+@Composable
+private fun TryButton(
+    next: TimeChoice,
+    shows: ShowsMetrics,
+    metrics: HomeAMetrics,
+    onClick: () -> Unit,
+) {
+    val label =
+        stringResource(
+            when (next) {
+                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_time_15
+                TimeChoice.THIRTY -> Res.string.metroloop_podcast_time_30
+                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
+            },
+        )
+    val text = stringResource(Res.string.metroloop_podcast_try, label)
+    val sp = shows.sp(PODCAST_A_TRY_SP)
+    Box(
+        Modifier
+            .height(metrics.dp(shows.tap(PODCAST_A_TRY_HEIGHT)))
+            .clip(RoundedCornerShape(percent = 50))
+            .background(Color.White)
+            .semantics { contentDescription = text }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = metrics.dp(22f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = PanelOnButton,
+            fontFamily = homeFontFamily(),
+            fontWeight = FontWeight.Bold,
+            fontSize = sp.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 

@@ -49,6 +49,7 @@ import com.metrolist.shared.generated.resources.metroloop_shows_action_open
 import com.metrolist.shared.generated.resources.metroloop_shows_action_play
 import com.metrolist.shared.generated.resources.metroloop_shows_chip_new_desc
 import com.metrolist.shared.generated.resources.metroloop_shows_library
+import com.metrolist.shared.generated.resources.metroloop_shows_nothing_new
 import com.metrolist.shared.generated.resources.metroloop_shows_part_played
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -65,6 +66,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridCells
 import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
 import com.metrolist.shared.ui.metroloop.home.podcasts.nextShowsOrder
+import com.metrolist.shared.ui.metroloop.home.podcasts.nothingNewDays
 import com.metrolist.shared.ui.metroloop.home.podcasts.showFactText
 import com.metrolist.shared.ui.metroloop.home.podcasts.showsDayLabel
 import com.metrolist.shared.ui.metroloop.home.podcasts.showsDayLabelText
@@ -95,7 +97,8 @@ internal fun PodcastAShowsList(
     val shows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
     // The same model and layout the page measured the slot with, so what is drawn is exactly as tall as it was given.
     val model = remember(context.state, context.inputs) { yourShowsModelFor(context.state, context.inputs) }
-    val layout = remember(model, shows) { podcastAShowsLayout(model, shows) }
+    val noteDays = remember(context.state, context.inputs) { nothingNewDays(context.state, context.inputs) }
+    val layout = remember(model, shows, noteDays) { podcastAShowsLayout(model, shows, note = noteDays != null) }
     val today = context.inputs.today
     val sort = podcastASortBox(shows)
     Box(Modifier.fillMaxSize()) {
@@ -116,6 +119,10 @@ internal fun PodcastAShowsList(
         layout.items.forEach { item ->
             Box(Modifier.offset(y = metrics.dp(item.top)).fillMaxWidth().height(metrics.dp(item.height))) {
                 when (item) {
+                    is AShowsNote -> {
+                        if (noteDays != null) ShowsNote(noteDays, look, shows, metrics)
+                    }
+
                     is AShowsLabel -> {
                         ShowsLabel(item, today, look, shows, metrics)
                     }
@@ -131,6 +138,28 @@ internal fun PodcastAShowsList(
             }
         }
     }
+}
+
+/** T77: "Nothing new in 7 days." in the quiet line's look: 15 sp, ink at 72%. */
+@Composable
+private fun ShowsNote(
+    days: Int,
+    look: HomeLook,
+    shows: ShowsMetrics,
+    metrics: HomeAMetrics,
+) {
+    val sp = shows.sp(PODCAST_A_NOTE_SP)
+    Text(
+        text = stringResource(Res.string.metroloop_shows_nothing_new, days),
+        color = look.ink.copy(alpha = 0.72f),
+        fontFamily = homeFontFamily(),
+        fontWeight = FontWeight.Normal,
+        fontSize = sp.sp,
+        lineHeight = (sp * PODCAST_A_NOTE_LINE).sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = metrics.dp(PODCAST_A_CAUGHT_LABEL_SIDE)),
+    )
 }
 
 /** A small label in the "Caught up" style: 14 bold, ink at 72%, no rule line. */

@@ -143,6 +143,7 @@ fun HomeAPodcastPage(
                                 HomeAPodcastPart.TITLE -> HomeAPodcastTitle(look, metrics, placement)
                                 HomeAPodcastPart.CARRY_ON -> HomeACarryOnSlot(area, context)
                                 HomeAPodcastPart.ALSO -> HomeAAlsoSlot(area, context)
+                                HomeAPodcastPart.NEW_ACCOUNT -> HomeANewAccountSlot(area, context)
                                 HomeAPodcastPart.HOW_LONG -> HomeAHowLongSlot(area, context)
                                 HomeAPodcastPart.SHOWS -> HomeAShowsSlot(area, context)
                             }

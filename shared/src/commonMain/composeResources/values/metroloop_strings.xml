@@ -297,6 +297,12 @@ to you</item>
     <string name="metroloop_shows_sort_desc">Sort: %1$s. Tap for %2$s.</string>
     <string name="metroloop_shows_part_played">Part-played</string>
     <string name="metroloop_shows_library">Library</string>
+    <!-- T77: the empty states (empty-states-v2, fitted to round 19). -->
+    <string name="metroloop_newacc_search">Search for a show</string>
+    <string name="metroloop_newacc_picks">Picks from YouTube Music</string>
+    <string name="metroloop_newacc_follow">Follow</string>
+    <string name="metroloop_newacc_follow_desc">Follow %1$s</string>
+    <string name="metroloop_shows_nothing_new">Nothing new in %1$d days.</string>
     <string name="metroloop_shows_fact_title">%1$s · %2$s</string>
     <string name="metroloop_shows_row_desc">%1$s, %2$s</string>
     <string name="metroloop_shows_row_day_desc">%1$s, %2$s, %3$s</string>

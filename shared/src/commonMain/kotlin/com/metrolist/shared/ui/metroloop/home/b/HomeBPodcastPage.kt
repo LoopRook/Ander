@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_home_side_podcasts
-import com.metrolist.shared.generated.resources.metroloop_podcast_find_first_show
 import com.metrolist.shared.generated.resources.metroloop_podcast_friday
 import com.metrolist.shared.generated.resources.metroloop_podcast_monday
 import com.metrolist.shared.generated.resources.metroloop_podcast_saturday
@@ -72,6 +71,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_today
 import com.metrolist.shared.generated.resources.metroloop_podcast_tuesday
 import com.metrolist.shared.generated.resources.metroloop_podcast_wednesday
 import com.metrolist.shared.generated.resources.metroloop_podcast_yesterday
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeShowsOrderB
@@ -107,6 +107,10 @@ class HomeBPodcastActions(
     val choose: (TimeChoice) -> Unit,
     /** The episode a time panel offers, or null when nothing fits. */
     val fits: (TimeChoice) -> Episode?,
+    /** T77: opens the app's own search (the new account page's search box). */
+    val openSearch: () -> Unit = {},
+    /** T77: follows (saves) a show picked from YouTube Music's Podcasts page. */
+    val follow: (PodcastItem) -> Unit = {},
 )
 
 private const val ROW_SIDE = 20f
@@ -157,7 +161,6 @@ fun HomeBPodcastPage(
         layoutHolder[0] = layout
         val sections = drawnPodcastSections(layout, page)
         val iconsOnly = top == HomeTopButtons.ICONS_ONLY
-        val emptyPage = !page.loading && podcastHasNothing(page)
         val realStatusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusInset = statusShiftDp(realStatusBar.value, metrics.scale).dp
         val rowEnd = if (iconsOnly) PODCAST_ICONS_ONLY_ROW_END else PODCAST_NAMES_ROW_END
@@ -165,7 +168,6 @@ fun HomeBPodcastPage(
         val contentEnd =
             maxOf(
                 layout.maxOfOrNull { it.top + it.height } ?: 0f,
-                if (emptyPage) PODCAST_EMPTY_TOP + podcastEmptyHeight() else 0f,
                 rowEnd,
             )
         val pxPerUnit = density.density * metrics.scale
@@ -201,6 +203,10 @@ fun HomeBPodcastPage(
                                     PodcastCarryOn(page.carryOn, look, metrics, section.top, scrollUnits, actions, cubeSides, swipes)
                                 }
 
+                                PodcastPart.NEW_ACCOUNT -> {
+                                    PodcastNewAccount(page, look, metrics, actions)
+                                }
+
                                 PodcastPart.TIME -> {
                                     PodcastTime(page, look, metrics, section.top, scrollUnits, actions)
                                 }
@@ -223,7 +229,6 @@ fun HomeBPodcastPage(
                             }
                         }
                     }
-                    if (emptyPage) PodcastEmptyPlaceholder(look, metrics)
                 }
             }
         }
@@ -486,32 +491,6 @@ internal fun dayWordText(word: DayWord): String =
 
 /** The day of [LocalDate] as a calendar number for a day of Your shows. */
 internal fun LocalDate.dayNumber(): Int = day
-
-/** The friendly placeholder of a page with nothing to draw: one panel under the title with one short line. */
-@Composable
-private fun PodcastEmptyPlaceholder(
-    look: HomeLook,
-    metrics: HomeBMetrics,
-) {
-    Box(
-        Modifier
-            .offset(x = metrics.dp(PODCAST_EMPTY_SIDE), y = metrics.dp(PODCAST_EMPTY_TOP))
-            .width(metrics.dp(PODCAST_EMPTY_WIDTH))
-            .heightIn(min = metrics.dp(podcastEmptyHeight()))
-            .homeBPanel(look),
-    ) {
-        Text(
-            text = stringResource(Res.string.metroloop_podcast_find_first_show),
-            color = PodcastInk,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
-            letterSpacing = (-0.04).em,
-            lineHeight = (24f * 1.05f).sp,
-            modifier = Modifier.padding(metrics.dp(16f)),
-        )
-    }
-}
 
 /** The title when Carry on is missing: the same "Podcasts", flat, at the place Carry on's lands at zero tilt. */
 @Composable

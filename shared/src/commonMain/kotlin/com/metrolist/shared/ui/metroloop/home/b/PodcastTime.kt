@@ -75,6 +75,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
+import com.metrolist.shared.ui.metroloop.home.podcasts.tryNextChoice
 import org.jetbrains.compose.resources.stringResource
 
 /** The last choice, kept while the app is open (30 at a cold start, as the mockup). */
@@ -111,7 +112,7 @@ fun PodcastTime(
     // The offer depends on what the phone knows, so it is asked again when that changes.
     val offers = remember(state) { TimeChoice.entries.associateWith { actions.fits(it) } }
     val offer = offers[choice]
-    val next = nextTimeChoice(choice)?.takeIf { offers[it] != null }
+    val next = tryNextChoice(choice) { offers[it] }
     val choose: (TimeChoice) -> Unit = { panel ->
         choice = panel
         PodcastTimeMemory.last = panel
