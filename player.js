@@ -442,7 +442,7 @@
       mini: true,
       onSeek: f => { st.pos = f * dur(); paint(); },
       onSkip: d => go(d),
-      onDismiss: () => play(false),
+      onDismiss: () => { play(false); setMode('mini', true); },
       onMode: m => setMode(m, true)
     });
     card.setSong(SONGS[0]); card.bar.kind('glow'); card.setMode('full', true);
@@ -839,7 +839,7 @@
       const GAPI = LINES.findIndex(l => l.gap);
       const nStart = i => LINES[i + 1] ? LINES[i + 1].s : LINES[i].e;
       const leadOf = i => i <= 0 ? .46 : clamp((LINES[i].s - LINES[i - 1].e), .46, .6);   // the move to block i starts this long before it
-      let u = 1, H = [], RS = [], dirty = true, key = '', state = [], flags = LINES.map(() => -1), live = false, lastFocus = -2, lastScroll = -2;
+      let u = 1, H = [], RS = [], dirty = true, key = '', state = [], flags = LINES.map(() => -1), lastFocus = -2, lastScroll = -2;
       const sizes = () => {
         if (host.hidden || !lyr.clientWidth) { dirty = true; return false; }
         u = lyr.clientWidth / 410;
@@ -945,7 +945,7 @@
         host,
         show() { lastFocus = lastScroll = -2; key = ''; dirty = true; open(); },
         resize() { dirty = true; key = ''; },
-        run(on) { live = on; ownEl.classList.toggle('spin', on && !RM.matches); if (!on) { cancelAnimationFrame(sp); setOpen(1); } },
+        run(on) { ownEl.classList.toggle('spin', on && !RM.matches); if (!on) { cancelAnimationFrame(sp); setOpen(1); } },
         update(p, force) {
           if (dirty && !sizes()) return;
           const fo = fo_of(p), sf = sf_of(p), k = sf + '/' + fo;
@@ -972,7 +972,7 @@
        a glow is handed from dot to dot, a pale trail covers what has been sung, and the camera glides after the ribbon point. */
     function timeline(host, ownEl) {
       const card = ownEl.closest('.ip');
-      host.innerHTML = '<canvas class="tl-cv"></canvas><div class="tl-hits"></div>';
+      host.innerHTML = '<canvas class="tl-cv" aria-hidden="true"></canvas><div class="tl-hits" role="group" aria-label="The words of the song, on a path, in time"></div>';
       const cv = $('.tl-cv', host), cx = cv.getContext('2d'), hits = $('.tl-hits', host);
       ownEl.append(el('div', 'own-t', '<div class="tb-base"><img class="tb-art" alt="" width="256" height="256"><i class="tb-wash"></i><i class="tb-halo"></i></div>'));
       $('.tb-art', ownEl).src = cover(LS.k);

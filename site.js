@@ -30,7 +30,7 @@
   const lastC = { a: '#5e6a7f', b: '#5e6a7f' };
   /* The page is light, and dark when the device is set to dark. There is no page theme button: the themes live in Make it yours. */
   const sysDark = matchMedia('(prefers-color-scheme: dark)');
-  const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' }, shp: 'float', mst: 'names', csd: 'acr' };
+  const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' } };
   const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover', custom: 'custom' }, b: { light: 'light', dark: 'dark', cover: 'cover', custom: 'custom' } };
   const HELP = {
     a: 'Very large type, full-size pictures and shaped covers.',
@@ -42,8 +42,6 @@
   const sendAll = k => {
     set(k, k === 'a' ? 'th' : 'lgt', THEME[k][state.theme]);
     set(k, 'mat', state.mat[k]);
-    set(k, 'shp', state.shp);
-    if (k === 'b') { set(k, 'mst', state.mst); set(k, 'csd', state.csd); }
   };
 
   /* Fit the phone to the screen: whole on a desktop, with room around it on a phone so the page still scrolls */
