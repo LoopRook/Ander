@@ -182,7 +182,32 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 .yw{--wash:color-mix(in srgb,var(--k) 34%,#111);display:flex;align-items:center;gap:14px;width:100%;min-height:80px;padding:10px 20px;background:var(--wash);margin:0 0 3px;text-align:left}.ph.lt .yw{--wash:color-mix(in srgb,var(--k) 26%,#f3f3f5)}.ph.cu .yw{--wash:color-mix(in srgb,var(--k) 28%,var(--bg))}
 .yw img{width:54px;height:54px;border-radius:20px;flex:none}.yw .tt{flex:1;min-width:0}.yw .tt b{display:block;font-size:22px;line-height:1.08;font-weight:800;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yw .eq{display:block;font-size:15px;margin-top:3px;color:color-mix(in srgb,currentColor 84%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.yc{margin:16px 12px 0}.yc p{margin:0 8px 8px;font-size:14px;font-weight:700;color:color-mix(in srgb,currentColor 72%,transparent)}.yc div{display:flex;gap:8px;flex-wrap:wrap}.yc .pill{height:52px}
+/* Your shows: day groups, part-played rows, one merged chip grid (round 19) */
+.yhd{display:flex;align-items:center;gap:6px;margin:34px 8px 12px 0}.yhd .h{margin:0 0 0 20px;flex:1}
+.ysb{flex:none;width:48px;height:48px;min-height:48px;padding:0;margin:0 20px;display:grid;place-items:center;background:none;color:inherit;border-radius:24px}.ysb svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ysb svg .fl{fill:currentColor;stroke:none}
+.yp{display:flex;align-items:stretch;padding:0;min-height:80px}
+.yp .ym{display:flex;flex:1;min-width:0;align-items:center;gap:14px;padding:10px 0 10px 20px;text-align:left}
+.yp .ym img{width:54px;height:54px;border-radius:20px;flex:none}
+.yp .ym .tt{flex:1;min-width:0}.yp .ym .tt b{display:block;font-size:22px;line-height:1.08;font-weight:800;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yp,[data-dismiss]{touch-action:pan-y}
+.dsl{margin:16px 20px 8px;font-size:14px;line-height:1.4;font-weight:700;color:color-mix(in srgb,currentColor 72%,transparent)}.yhd+.dsl{margin-top:0}
+.yc19{margin:16px 12px 0}.yc19>p{margin:0 8px 8px;font-size:14px;line-height:1.4;font-weight:700;color:color-mix(in srgb,currentColor 72%,transparent)}
+.yg19{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.yg19 .pill{width:auto;min-width:0;height:52px;font-size:15px;border-radius:26px;padding:0 20px 0 8px;gap:10px}
+.yg19 .pill span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yg19 .pill img{flex:none;width:36px;height:36px;border-radius:18px}
+.yg19 .pill:last-child:nth-child(odd){grid-column:1/-1}
+.ndot{flex:none;display:block;width:9px;height:9px;border-radius:50%;background:#f25fa8;margin-left:-4px}
+/* Undo after a swipe, and the Mark as played menu */
+#undo,#ctx{position:absolute;left:14px;right:14px;z-index:60;border-radius:26px;background:#17171b;color:#fff;box-shadow:0 10px 30px #0006;font-weight:700;font-size:14px}
+#undo[hidden],#ctx[hidden]{display:none}
+#undo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 18px}
+#undo small{display:block;font-weight:400;font-size:12px;opacity:.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undo button{min-height:48px;padding:0 18px;border-radius:24px;background:#fff;color:#111;font-weight:800;flex:none}
+#ctx{padding:12px 12px 12px 18px}
+#ctx p{margin:0 0 10px;font-size:13px;font-weight:400;color:#ffffffc4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ctx button{display:block;width:100%;min-height:48px;padding:0 16px;border-radius:24px;background:#ffffff1f;font-weight:700;text-align:left}
+#ctx .cx{margin-top:6px;background:none;color:#ffffffc4}
 /* How long have you got: one height for every choice. The bar is always there; a show not started has an empty track. */
 .fito b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.24em}.fito .bar{height:5px;margin:6px 0 4px}.fito .s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.8em}
 </style><link rel=stylesheet href=phone.css><svg width=0 height=0 style="position:absolute"><defs>
@@ -329,7 +354,7 @@ const chipShift17=(len,cx)=>{const w=Math.min(150,len*7.8+26);return Math.max(8+
 
 
 const webPart=(host,api)=>webPart17(host,api,'','1');
-const AN={'a1':'PaleCartographer','a2':'TallowKings','a3':'CinderAtlas','a4':'MarloweStatic','a5':'DuneTelegraph','a6':'Saltglass','a7':'VelvetAbacus','g1':'KestrelBloom','g2':'SundayFoundry','g3':'MothParade','g4':'Fernhouse','g5':'LowfieldChoir','g6':'BrassMeridian'},SL10=['Lamplight Errand','Copper Wire','Slow Ferry','Hollow Bell','Night Bus Hymn','Paper Moons','Weathervane','Late Orchard','Distant Static','Long Way Home'];const col={a1:'#5e6a7f',a2:'#965e59',a3:'#82242c',a4:'#7f4646',a5:'#776d5c',a6:'#567a98',a7:'#7f5658',g1:'#26788c',g2:'#b6593b',g3:'#832c78',g4:'#4d7f41',g5:'#45468f',g6:'#9a6f26'};
+const AN={'a1':'PaleCartographer','a2':'TallowKings','a3':'CinderAtlas','a4':'MarloweStatic','a5':'DuneTelegraph','a6':'Saltglass','a7':'VelvetAbacus','g1':'KestrelBloom','g2':'SundayFoundry','g3':'MothParade','g4':'Fernhouse','g5':'LowfieldChoir','g6':'BrassMeridian'},SL10=['Lamplight Errand','Copper Wire','Slow Ferry','Hollow Bell','Night Bus Hymn','Paper Moons','Weathervane','Late Orchard','Distant Static','Long Way Home'];const col={a1:'#5e6a7f',a2:'#965e59',a3:'#82242c',a4:'#7f4646',a5:'#776d5c',a6:'#567a98',a7:'#7f5658',g1:'#26788c',g2:'#b6593b',g3:'#832c78',g4:'#4d7f41',g5:'#45468f',g6:'#9a6f26',g7:'#4a5d7a',g8:'#8a5a3f'};
 const $=(s,e=document)=>e.querySelector(s),I=(n,w)=>`<svg aria-hidden=true ${w?`style="width:${w}px"`:''}><use href="#${n}"/></svg>`,SRC=a=>`covers/${a}.svg`,im=a=>`<img alt="" data-k="${a}" src="${SRC(a)}">`;
 function blob(n,d){let p='';for(let i=0;i<=120;i++){const a=i/120*2*Math.PI,r=.5-d+d*Math.cos(n*a);p+=(i?'L':'M')+(.5+r*Math.cos(a)).toFixed(4)+' '+(.5+r*Math.sin(a)).toFixed(4)}return p+'Z'}
 $('#fl').setAttribute('d',blob(6,.045));$('#ck').setAttribute('d',blob(11,.018));
@@ -342,13 +367,29 @@ const forgot=`<h3 class=h>You used to play these</h3>${song('a1','Paper Lighthou
 
 
 const SH={g5:{n:'The Late Shift',e:[['The long way round','Tuesday',55,21,62],['Two left turns','Last week',84,0,0],['The map was wrong','2 weeks ago',51,0,0]]},g3:{n:'Moth Hours',e:[['Episode 48: Porch lights','Today',44,0,0],['Episode 47: Wings like dust','Last week',39,0,0],['Episode 46: The tiger moth','2 weeks ago',42,0,0]]},g6:{n:'How Clocks Work',e:[['How Clocks Work','Yesterday',31,0,0],['Clocks with one hand','Last week',41,9,78],['The spring','2 weeks ago',28,0,0]]},g1:{n:'Above the Estuary',e:[['Under the harbour','Monday',58,34,41],['Low water','Last week',36,0,0],['The pilot boat','2 weeks ago',33,0,0]]}};
-Object.assign(SH,{g2:{n:'Paper Boats',e:[['Folding the horizon','Last week',64,0,0],['A boat for one','2 weeks ago',38,0,0],['The paper sea','3 weeks ago',47,0,0]]},g4:{n:'Green Hour',e:[['Moss and stone','Last week',37,0,0],['Garden at dusk','2 weeks ago',29,0,0],['Seeds','3 weeks ago',33,0,0]]}});
-const YO=['g3','g6','g1','g5','g2','g4'],NEWC={g3:1,g6:1,g1:1};let SORT='new';
-const fx=a=>{if(NEWC[a])return{n:NEWC[a],u:'new'};const l=SH[a].e.find(x=>x[3]);return l?{n:l[3],u:'min left'}:{n:'',u:'Caught up'}};
-const mins=a=>NEWC[a]?SH[a].e[0][2]:SH[a].e.find(x=>x[3])[3];
-const ordW=()=>{const w=YO.filter(a=>fx(a).n);return SORT==='time'?w.slice().sort((a,b)=>mins(a)-mins(b)):[...w.filter(a=>NEWC[a]).sort((a,b)=>NEWC[b]-NEWC[a]),...w.filter(a=>!NEWC[a]).sort((a,b)=>mins(a)-mins(b))]};
-const factT=a=>{const f=fx(a);return f.n?`${f.n} ${f.u}`:f.u};
-const ysA=()=>{const w=ordW(),c=YO.filter(a=>!fx(a).n);return `${w.map(a=>`<button class="yw ykq sq" data-show=${a} style="--k:${col[a]}">${im(a)}<span class=tt><b>${SH[a].n}</b><span class=eq>${factT(a)}</span></span></button>`).join('')}${c.length?`<div class=yc><p>Caught up</p><div>${c.map(a=>`<button class="pill sq" data-show=${a}>${im(a)}${SH[a].n}</button>`).join('')}</div></div>`:''}`};
+Object.assign(SH,{g2:{n:'Paper Boats',e:[['Folding the horizon','Last week',64,0,0],['A boat for one','2 weeks ago',38,0,0],['The paper sea','3 weeks ago',47,0,0]]},g4:{n:'Green Hour',e:[['Moss and stone','Last week',37,0,0],['Garden at dusk','2 weeks ago',29,0,0],['Seeds','3 weeks ago',33,0,0]]},g7:{n:'Wire Garden',e:[['Loose threads','Monday',38,0,0],['The trellis','Last week',41,0,0],['Cut back','2 weeks ago',35,0,0]]},g8:{n:'Copper Kettle',e:[['Slow boil','Friday',46,0,0],['Two sugars','Last week',39,0,0],['The spout','3 weeks ago',32,0,0]]}});
+const YO=['g3','g6','g7','g8','g1','g5','g2','g4'],NEWC={g3:1,g6:1,g7:1,g8:1};let SORT='new';
+/* New = unplayed and younger than 7 days (the setting is not on the page). Ages for the day words this demo uses. */
+const AGE={Today:0,Yesterday:1,Monday:3,Friday:6},ageOf=a=>AGE[SH[a].e[0][1]]??99,WIN=7;
+const DIS=new Set(),gone=(a,i)=>DIS.has(a+':'+i);
+const partIdx=a=>{const e=SH[a].e;for(let i=0;i<e.length;i++)if(e[i][3]&&!gone(a,i))return i;return -1};
+const layout=()=>{const live=YO.filter(a=>NEWC[a]&&ageOf(a)<WIN).sort((x,y)=>ageOf(x)-ageOf(y)),nonNew=YO.filter(a=>!NEWC[a]||ageOf(a)>=WIN),days=[];
+ for(const a of live){let d=days.find(x=>x.g===ageOf(a));if(!d)days.push(d={g:ageOf(a),l:[]});d.l.push(a)}
+ const part=nonNew.filter(a=>partIdx(a)>=0).sort((x,y)=>SH[x].e[partIdx(x)][3]-SH[y].e[partIdx(y)][3]);
+ return{groups:days.slice(0,3),chipsNew:days.slice(3).flatMap(d=>d.l),part,caught:nonNew.filter(a=>partIdx(a)<0)}};
+const SORT_NEW='<svg viewBox="0 0 24 24" aria-hidden=true><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1.2" class="fl"/></svg>',SORT_TIME='<svg viewBox="0 0 24 24" aria-hidden=true><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>';
+const rowA=(a,part)=>{const i=part?partIdx(a):0,e=SH[a].e[i],line=part?`${e[3]} min left · ${e[0]}`:`${NEWC[a]} new · ${e[0]}`;
+ return `<div class="yw ykq yp" data-a=${a} data-t="${e[0]}" data-s="${SH[a].n}"${part?` data-dismiss="${a}:${i}"`:''} style="--k:${col[a]}"><button class="ym sq" data-playrow aria-label="Play ${e[0]}">${im(a)}<span class=tt><b>${SH[a].n}</b><span class=eq>${line}</span></span></button></div>`};
+function renderys(){
+ const L=layout(),cur=SORT==='new'?'New first':'Time left',nxt=SORT==='new'?'Time left':'New first';
+ let h=`<div class=yhd><h3 class=h>Your shows</h3><button class="ysb sq" data-sort title="Sort: ${cur}. Tap for ${nxt}." aria-label="Sort Your shows. Now: ${cur}. Tap for ${nxt}.">${SORT==='new'?SORT_NEW:SORT_TIME}</button></div>`;
+ const partRows=()=>L.part.map(a=>rowA(a,1)).join('');
+ if(SORT==='time'&&L.part.length)h+=`<div class=dsl>Part-played</div>`+partRows();
+ for(const g of L.groups)h+=`<div class=dsl>${SH[g.l[0]].e[0][1]}</div>`+g.l.map(a=>rowA(a,0)).join('');
+ if(SORT!=='time'&&L.part.length)h+=`<div class=dsl>Part-played</div>`+partRows();
+ const chips=L.chipsNew.concat(L.caught);
+ if(chips.length)h+=`<div class=yc19><p>Library</p><div class=yg19>${chips.map(a=>{const nw=L.chipsNew.includes(a);return `<button class="pill sq" data-show=${a}${nw?` aria-label="${SH[a].n}, new episodes" title="${SH[a].n}, new episodes"`:''}>${im(a)}<span>${SH[a].n}</span>${nw?'<em class=ndot aria-hidden=true></em>':''}</button>`}).join('')}</div></div>`;
+ $('#ys').innerHTML=h}
 const UF=[['g5',0],['g1',0],['g6',1]],ep=(a,i)=>{const[t,d,m,l,p]=SH[a].e[i];return{a,t,d,m,l,p,n:SH[a].n}},FIT={15:['g6',1],30:['g5',0],60:['g5',1]};
 const CL='<svg viewBox="0 0 24 24" aria-hidden=true><path d="M15 5l-7 7 7 7"/></svg>',bk=t=>`<div class=bkr><button class="bk sq" data-back aria-label="Back to ${t}">${CL}<span>${t}</span></button>${stk.length||(pgOn()&&!stkPop)?`<button class="bkh sq" data-home aria-label=Home>${I('home')}</button>`:''}</div>`;let stk=[],stkPop=false,lastT='';const pgOn=()=>document.querySelector('#pg')?.classList.contains('open');
 const erow=(a,i)=>{const e=ep(a,i);return `<button class="song sq" data-a=${a} data-t="${e.t}" data-s="${e.n}">${im(a)}<div><div class=t>${e.t}</div><div class=s>${e.d}, ${e.l?e.l+' min left':e.m+' min'}</div></div></button>`};
@@ -363,8 +404,7 @@ ph.innerHTML=`<div class="top fix"><div class="sw" role=group aria-label="Music 
 ${forgot}</div>
 <div class=pod><div class=hd><button class="pill sq" data-saved><i>${I('podc')}</i>Saved episodes</button></div><div class=ttl2>Podcasts</div><div class=resume id=rs></div><h3 class=h>Also unfinished</h3><div class=row id=uf></div>
 <h3 class=h>How long have you got?</h3><div class=fitw id=fw><div class=fitn role=group aria-label="Minutes you have">${[15,30,60].map(m=>`<button data-m=${m}>${m===60?'60+':m}<small>minutes</small></button>`).join('')}</div><div class=fito id=fo></div></div>
-<div class=np><div class=giant><span>today</span> <span>yesterday</span> <span>monday</span></div><div class=pscr>${[['g3',0],['g6',0],['g1',0]].map(([a,i])=>{const x=ep(a,i);return `<div class=slab><button class="lit fly" data-a=${a} data-t="${x.t}" data-s="${x.n}" aria-label="Play ${x.t}">${im(a)}</button><button class=cap data-show=${a}><b>${x.t}</b><span>${x.m} min, ${x.n}</span></button></div>`}).join('')}</div></div>
-<div id=ys><h3 class=h>Your shows</h3>${ysA()}</div></div></div>
+<div id=ys></div></div></div>
 <div class="bar0 float frost" id=bar><div class=mini role=button tabindex=0 aria-label="Open player"><button class="hm sq" aria-label=Home>${I("home")}</button>${im('a1')}<div><div class=t>Paper Lighthouse</div><div class=s>Pale Cartographer</div></div><button class="sq pp0" aria-label="Play or pause">${tog('play','pause',27)}</button><button class=sq aria-label=Next>${I('ff',33)}</button></div><div class=nav><button class=on>${I('home')}<span>Home</span></button><button>${I('srch')}<span>Search</span></button><button class="ptab swap">${I('podc')}<span>Podcasts</span></button><button>${I('lib')}<span>Library</span></button></div></div>
 <div class=page id=pg><div class=pgs></div></div><div class=full id=full><span class=grab></span><button class="dn sq" data-back aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 9l7 7 7-7"/></svg></button><div class=pl><img class="cv pcv" alt="" src="covers/a1.svg"><div class=tt>Paper Lighthouse</div><div class=s style="font-size:16px">Pale Cartographer</div><div class=bar><i></i></div><div class=tm><span>1:55</span><span>-3:07</span></div><div class="ct big2"><button class=sq aria-label=Previous>${sv('ff',58,40,'transform:scaleX(-1)')}</button><button class="sq pp0" aria-label="Play or pause">${tog('play','pause',62)}</button><button class=sq aria-label=Next>${sv('ff',58,40)}</button></div><div class=ct style="justify-content:space-around;margin-top:34px;opacity:.75">${sv('shuf',25)}${sv('heart',25)}${sv('rep',25)}</div></div></div>`;
 let ord=['a1','a5','a6','a2','a4'];const nm={a1:'Pale Cartographer',a5:'Dune Telegraph',a6:'Saltglass',a2:'Tallow Kings',a4:'Marlowe Static'};
@@ -431,15 +471,75 @@ document.querySelectorAll('.sw').forEach(x=>x.onclick=e=>{const v=e.target.datas
 function podMode(v){for(const b of $('#pod0').children)b.setAttribute('aria-pressed',b.dataset.v===v);ph.classList.toggle('own',v==='own');ph.classList.toggle('tab',v!=='own');ph.classList.toggle('inpage',v==='sec');$('#pt').textContent=PT[v];if(v!=='own')setPod(false)}
 $('#pod0').onclick=e=>{const v=e.target.dataset.v;if(v)podMode(v)};
 const go=(v,b)=>{closePage();open(false);if(v==='pin'&&!ph.classList.contains('inpage'))return setPod(true);setPod(false);sc.scrollTo({top:$('#'+v).offsetTop-(v==='hole'?-34:30),behavior:b})};$('#jmp').onclick=e=>{const v=e.target.dataset.v;if(v)go(v,'smooth')};
-let uf=[...UF];function resume(){const x=ep(...uf[0]);$('#rs').innerHTML=`${im(x.a)}<div class=sh></div><div class=tx><span class=s>Carry on, ${x.n}</span><b>${x.t}</b><div class=bar><i style="width:${x.p}%"></i></div><span class=s>${x.l} min left</span><button class="play sq" aria-label="Carry on with ${x.t}">${I('play')}</button></div>`;$('#rs .play').onclick=()=>fly($('#rs img'),x.a,x.t,x.n);$('#uf').innerHTML=uf.slice(1).map((u,i)=>{const y=ep(...u);return `<button class="st sq" data-u=${i+1} aria-label="Put ${y.t} on top">${im(y.a)}<div class=t>${y.t}</div><div class=bar><i style="width:${y.p}%"></i></div><div class=s>${y.l} min left</div></button>`}).join('')}
-$('#uf').onclick=e=>{const b=e.target.closest('[data-u]');if(b){const i=+b.dataset.u;[uf[0],uf[i]]=[uf[i],uf[0]];resume()}};resume();
-function fit(m){for(const b of document.querySelectorAll('.fitn button'))b.setAttribute('aria-pressed',+b.dataset.m===m);const x=ep(...FIT[m]);$('#fw').style.setProperty('--fk',`color-mix(in srgb,${col[x.a]} 78%,#111)`);$('#fo').innerHTML=`${im(x.a)}<div><b>${x.t}</b><div class=bar><i style="width:${x.l?x.p:0}%"></i></div><span class=s>${x.n}, ${x.l?x.l+' min left':x.m+' min'}</span></div><button class="play sq" aria-label="Play ${x.t}">${I('play')}</button>`;$('#fo .play').onclick=()=>fly($('#fo img'),x.a,x.t,x.n)}$('.fitn').onclick=e=>{const b=e.target.closest('button');if(b)fit(+b.dataset.m)};fit(30);
+let uf=[...UF];const liveUF=()=>uf.filter(u=>SH[u[0]].e[u[1]][3]>0);
+function resume(){const live=liveUF(),h3=$('#uf').previousElementSibling;
+ $('#rs').style.display=live.length?'':'none';$('#uf').style.display=h3.style.display=live.length>1?'':'none';
+ if(!live.length){$('#rs').innerHTML='';$('#uf').innerHTML='';return}
+ const x=ep(...live[0]);
+ $('#rs').dataset.dismiss=live[0][0]+':'+live[0][1];
+ $('#rs').innerHTML=`${im(x.a)}<div class=sh></div><div class=tx><span class=s>Carry on, ${x.n}</span><b>${x.t}</b><div class=bar><i style="width:${x.p}%"></i></div><span class=s>${x.l} min left</span><button class="play sq" aria-label="Carry on with ${x.t}">${I('play')}</button></div>`;$('#rs .play').onclick=()=>fly($('#rs img'),x.a,x.t,x.n);$('#uf').innerHTML=live.slice(1).map((u,i)=>{const y=ep(...u);return `<button class="st sq" data-u=${i+1} data-dismiss="${u[0]}:${u[1]}" aria-label="Put ${y.t} on top">${im(y.a)}<div class=t>${y.t}</div><div class=bar><i style="width:${y.p}%"></i></div><div class=s>${y.l} min left</div></button>`}).join('')}
+$('#uf').onclick=e=>{const b=e.target.closest('[data-u]');if(b){const l=liveUF(),i=+b.dataset.u;[l[0],l[i]]=[l[i],l[0]];uf=l;resume()}};resume();
+const FITALT=[['g3',0],['g6',0],['g1',1],['g8',0]],fitAt=m=>{const f=FIT[m];return gone(f[0],f[1])?FITALT.find(u=>!gone(u[0],u[1]))||f:f},fitNow=()=>+(($('.fitn button[aria-pressed=true]')||{dataset:{m:30}}).dataset.m);
+function fit(m){for(const b of document.querySelectorAll('.fitn button'))b.setAttribute('aria-pressed',+b.dataset.m===m);const x=ep(...fitAt(m));$('#fw').style.setProperty('--fk',`color-mix(in srgb,${col[x.a]} 78%,#111)`);$('#fo').innerHTML=`${im(x.a)}<div><b>${x.t}</b><div class=bar><i style="width:${x.l?x.p:0}%"></i></div><span class=s>${x.n}, ${x.l?x.l+' min left':x.m+' min'}</span></div><button class="play sq" aria-label="Play ${x.t}">${I('play')}</button>`;$('#fo .play').onclick=()=>fly($('#fo img'),x.a,x.t,x.n)}$('.fitn').onclick=e=>{const b=e.target.closest('button');if(b)fit(+b.dataset.m)};fit(30);
+
+/* Your shows: the sort, the swipe, the Undo bar and Mark as played (mouse and touch) */
+$('#ys').addEventListener('click',e=>{
+ if(e.target.closest('[data-sort]')){SORT=SORT==='new'?'time':'new';renderys();const b=$('#ys [data-sort]');b&&b.focus({preventScroll:true});return}
+ const pr=e.target.closest('[data-playrow]');if(pr){const r=pr.closest('[data-a]');fly($('img',r),r.dataset.a,r.dataset.t,r.dataset.s)}});
+const undo=document.createElement('div');undo.id='undo';undo.setAttribute('role','status');undo.hidden=true;ph.append(undo);
+const ctx=document.createElement('div');ctx.id='ctx';ctx.setAttribute('role','dialog');ctx.setAttribute('aria-label','Episode actions');ctx.hidden=true;ph.append(ctx);
+let snap=null,undoT=0,pressT=0,dragged=false,at=null,ctxFrom=null,lpFired=false,eatClick=false;
+addEventListener('click',e=>{if(eatClick){eatClick=false;e.stopPropagation();e.preventDefault()}},true);
+const aboveBar=el=>{const b=bar.getBoundingClientRect(),p=ph.getBoundingClientRect();el.style.bottom=Math.round(p.bottom-b.top+10)+'px'};
+const repaint=()=>{renderys();resume();fit(fitNow())};
+function dismiss(key){const[a,iS]=key.split(':'),i=+iS;
+ snap={key,uf:[...uf],left:SH[a].e[i][3],pos:SH[a].e[i][4]};
+ SH[a].e[i][3]=0;SH[a].e[i][4]=0;repaint();
+ undo.innerHTML=`<span>Marked as played<small>${SH[a].e[i][0]}</small></span><button class=sq id=undoB>Undo</button>`;
+ undo.hidden=false;aboveBar(undo);$('#undoB').onclick=doUndo;
+ clearTimeout(undoT);undoT=setTimeout(()=>{undo.hidden=true;snap=null},5000)}
+function doUndo(){if(!snap)return;const[a,iS]=snap.key.split(':'),i=+iS;
+ SH[a].e[i][3]=snap.left;SH[a].e[i][4]=snap.pos;uf=[...snap.uf];snap=null;
+ clearTimeout(undoT);undo.hidden=true;repaint();
+ const el=document.querySelector(`[data-dismiss="${a}:${i}"]`);el&&el.focus&&el.focus({preventScroll:true})}
+function openCtx(key,from){const[a,iS]=key.split(':'),i=+iS;
+ ctxFrom=from||null;
+ ctx.innerHTML=`<p>${SH[a].n}: ${SH[a].e[i][0]}</p><button class=sq id=ctxM>Mark as played</button><button class="sq cx" id=ctxC>Cancel</button>`;
+ ctx.hidden=false;aboveBar(ctx);$('#ctxM').onclick=()=>{closeCtx();dismiss(key)};$('#ctxC').onclick=()=>closeCtx();
+ $('#ctxM').focus({preventScroll:true})}
+function closeCtx(){if(ctx.hidden)return;ctx.hidden=true;const f=ctxFrom;ctxFrom=null;if(f&&f.isConnected)f.focus({preventScroll:true})}
+const pickDismiss=t=>{const el=t.closest&&t.closest('[data-dismiss]');return el&&el.dataset.dismiss?{el,key:el.dataset.dismiss}:null};
+function swipeOn(root,pick){
+ root.style.touchAction='pan-y';root.addEventListener('dragstart',e=>e.preventDefault());
+ let st=null;
+ root.addEventListener('pointerdown',e=>{if(e.button)return;const t=pick(e.target);if(!t)return;st={x:e.clientX,y:e.clientY,t,id:e.pointerId,dx:0,on:false}});
+ root.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
+  if(!st.on&&Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)){st.on=true;clearTimeout(pressT);pressT=0;try{root.setPointerCapture(e.pointerId)}catch(_){}st.t.el.style.transition='none'}
+  if(st.on){st.dx=dx;st.t.el.style.translate=`${dx}px 0`;st.t.el.style.opacity=String(1-Math.min(.65,Math.abs(dx)/280))}});
+ const end=e=>{if(!st||e.pointerId!==st.id)return;const s=st;st=null;if(!s.on)return;dragged=true;setTimeout(()=>dragged=false,60);
+  const el=s.t.el;el.style.transition='translate .2s ease,opacity .2s ease';
+  if(Math.abs(s.dx)>90){el.style.translate=`${s.dx>0?460:-460}px 0`;el.style.opacity='0';setTimeout(()=>dismiss(s.t.key),190)}
+  else{el.style.translate='0 0';el.style.opacity='1'}};
+ root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);
+ root.addEventListener('click',e=>{if(dragged){e.stopPropagation();e.preventDefault()}},true)}
+swipeOn($('#ys'),pickDismiss);
+swipeOn($('#rs'),t=>{const el=t.closest('#rs');return el&&el.dataset.dismiss?{el,key:el.dataset.dismiss}:null});
+/* a long press, or the right-click / menu key, gives Mark as played */
+ph.addEventListener('pointerdown',e=>{if(ctx.hidden===false||e.button)return;const t=pickDismiss(e.target);if(!t)return;
+ at={x:e.clientX,y:e.clientY};clearTimeout(pressT);pressT=setTimeout(()=>{pressT=0;lpFired=true;openCtx(t.key,t.el)},520)});
+ph.addEventListener('pointermove',e=>{if(at&&(Math.abs(e.clientX-at.x)>10||Math.abs(e.clientY-at.y)>10)){clearTimeout(pressT);pressT=0;at=null}});
+addEventListener('pointerup',()=>{clearTimeout(pressT);pressT=0;at=null;if(lpFired){lpFired=false;eatClick=true;setTimeout(()=>eatClick=false,400)}});
+addEventListener('pointercancel',()=>{clearTimeout(pressT);pressT=0;at=null});
+ph.addEventListener('contextmenu',e=>{const t=pickDismiss(e.target);if(t){e.preventDefault();openCtx(t.key,t.el)}});
+ph.addEventListener('pointerdown',e=>{if(!ctx.hidden&&!e.target.closest('#ctx'))closeCtx()},{capture:true});
+renderys();
+fit(fitNow());
 
 
 const pg=$('#pg'),isPods=()=>ph.classList.contains('pods');
 const roll=()=>{let y=0;return ev=>{const t=ev.target.scrollTop,d=t-y;if(Math.abs(d)<6)return;ph.classList.toggle('sk',d>0&&t>30);y=t}};const fresh=()=>{const n=document.createElement('div');n.className='pgs';n.addEventListener('scroll',roll(),{passive:true});n.addEventListener('wheel',ev=>{if(ev.deltaY<0&&n.scrollTop<=0)ph.classList.remove('sk')},{passive:true});return n};const openPage=(k,html)=>{if(pg.classList.contains('open')){const o=pg.firstChild;stk.push([o,o.scrollTop,lastT])}else stk=[];pg.replaceChildren(fresh());ph.classList.toggle('sk',ph.classList.contains('hn'));lastT=$('.x',Object.assign(document.createElement('div'),{innerHTML:html.replace('class=pgh','class="pgh x"')}))?.querySelector('b')?.textContent||'Home';pg.firstChild.innerHTML=html;pg.firstChild.style.setProperty('--k',k);pg.firstChild.scrollTop=0;pg.classList.add('open');$('[data-back]',pg).focus({preventScroll:true})},closePage=()=>{pg.classList.remove('open');ph.classList.remove('sk');stk=[]},pageBack=()=>{if(!stk.length)return closePage();const[o,y,t]=stk.pop();pg.replaceChildren(o);o.scrollTop=y;lastT=t;ph.classList.toggle('sk',ph.classList.contains('hn'));o.animate([{opacity:0},{opacity:1}],{duration:200})};
 function back(){if(full.classList.contains('open'))return open(false);if(pg.classList.contains('open'))return pageBack();if(isPods())setPod(false)}
-addEventListener('keydown',e=>{if(e.key==='Escape')back()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!ctx.hidden)return closeCtx();back()}});
 ph.addEventListener('click',e=>{if(e.target.closest('[data-back]'))return back();if(e.target.closest('[data-home]'))return closePage();const ar=e.target.closest('[data-art]');if(ar)return artPage(ar.dataset.art);const s=e.target.closest('[data-show]');if(s)return showPage(s.dataset.show);const r=e.target.closest('[data-rel]');if(r)return relPage(...r.dataset.rel.split('|'));const g=e.target.closest('.song');if(g){const i=$('img',g);fly(i,i.dataset.k,$('.t',g).textContent,g.dataset.s||$('.s',g).textContent)}});
 const from=()=>pgOn()?lastT:isPods()?'Podcasts':'Home';function artPage(a){const r=['a2','g2','g4'].filter(x=>x!==a),T={a2:"Night Market Hymns",g2:'Kiln Season',g4:'Moss Telephone'};openPage(col[r[0]],`${bk(from())}<div class=pgh>${im(r[0])}<div><b>${AN[r[0]]}</b><span>Artist</span></div></div><div class=btns><button class="btn sq" data-pl>Play</button></div><h3 class=h>Albums</h3>${r.map(x=>`<button class="song sq" data-rel="${x}|${T[x]}|${AN[r[0]]}">${im(x)}<div><div class=t>${T[x]}</div><div class=s>Album</div></div></button>`).join('')}<h3 class=h>Songs</h3>${['Lamplight Errand','Copper Wire','Slow Ferry','Hollow Bell','Night Bus Hymn','Paper Moons','Weathervane','Late Orchard','Distant Static','Long Way Home'].map(x=>song(r[0],x,AN[r[0]])).join('')}`);$('[data-pl]',pg).onclick=()=>fly($('.pgh img',pg),r[0],AN[r[0]],'Artist mix')}
 function showPage(a){const w=SH[a];openPage(col[a],`${bk(from())}<div class=pgh>${im(a)}<div><b>${w.n}</b><span>${w.e.length} recent episodes</span></div></div><div class=btns><button class="btn sq" data-pl>${w.e[0][3]?'Carry on':'Play newest'}</button></div><h3 class=h>Episodes</h3>${w.e.map((_,i)=>erow(a,i)).join('')}`);$('[data-pl]',pg).onclick=()=>fly($('.pgh img',pg),a,w.e[0][0],w.n)}
