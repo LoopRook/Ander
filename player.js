@@ -38,7 +38,16 @@
     dots: 'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
     lyrics: 'M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 12H6v-2h12zm0-3H6V9h12zm0-3H6V6h12z',
     bed: 'M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z',
-    queue: 'M15 6H3v2h12zm0 4H3v2h12zM3 16h8v-2H3zM17 6v8.2a3 3 0 1 0 2 2.800V8h3V6z'
+    queue: 'M15 6H3v2h12zm0 4H3v2h12zM3 16h8v-2H3zM17 6v8.2a3 3 0 1 0 2 2.800V8h3V6z',
+    /* the bar's tabs (outlined when idle, filled when chosen), the playlist button and the outlined play on a paused cover */
+    home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
+    homeF: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+    search: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+    searchF: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zM9.5 14C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z M9.5 6.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z',
+    lib: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm11.5 8c1.38 0 2.5-1.12 2.5-2.5V7h2.5V5h-4v4.51c-.42-.32-.93-.51-1.5-.51-1.38 0-2.5 1.12-2.5 2.5s1.12 2.5 2.5 2.5z',
+    libF: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5c0 1.38-1.12 2.5-2.5 2.5S10 13.88 10 12.5s1.12-2.5 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z',
+    plAdd: 'M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z',
+    playO: 'M10 8.64 15.27 12 10 15.36V8.64M8 5v14l11-7L8 5z'
   };
   const ic = (n, c) => `<svg class="${c || 'i'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 
@@ -151,10 +160,172 @@
     };
   }
 
+  /* ============================================================ the bar, the mini player and the way it opens (player part)
+     The app's mini player is the top 66 dp of the home bar (with the tabs under it). Tapping it, or dragging it up, grows the
+     card into the full player on one value p (0 = bar, 1 = open). Everything below is a function of p. */
+  const fast = ph => { if (ph <= 0) return 0; if (ph >= 1) return 1; const u = 6.64 * ph; return 1 - (1 + u) * Math.exp(-u); }; // the Material fast-effects spring
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const PAGES = {
+    home: () => '<h4>Home</h4><p class="hm-k">Listen again</p><div class="hm-g">' +
+      SONGS.map(t => `<div class="hm-c"><img src="${cover(t.k)}" alt="" width="48" height="48" loading="lazy"><span class="tt"><b>${t.t}</b><span>${t.a}</span></span></div>`).join('') +
+      '</div><p class="hm-k">Quick picks</p>' +
+      SONGS.slice().reverse().map(t => `<div class="hm-r"><img src="${cover(t.k)}" alt="" width="44" height="44" loading="lazy"><span class="tt"><b>${t.t}</b><span>${t.a}</span></span></div>`).join(''),
+    search: () => '<h4>Search</h4><div class="hm-f">Songs, albums, artists</div><p class="hm-k">Browse all</p><div class="hm-ch">' +
+      ['Morning', 'Focus', 'Late night', 'Rain', 'Walking', 'Quiet', 'Road trip', 'Kitchen'].map(t => `<span>${t}</span>`).join('') + '</div>',
+    lib: () => '<h4>Library</h4>' +
+      [['Liked songs', '128 songs'], ['Downloaded', '46 songs'], ['Playlists', '9 playlists'], ['Albums', '31 albums'], ['Artists', '24 artists']]
+        .map(([a, b]) => `<div class="hm-r"><i></i><span class="tt"><b>${a}</b><span>${b}</span></span></div>`).join('')
+  };
+  function miniShell(layers) {
+    const tab = (k, label, sel) => `<button type="button" class="hm-tab" data-t="${k}" aria-pressed="${sel}" aria-label="${label}">${ic(sel ? k + 'F' : k)}</button>`;
+    return '<div class="hm-page" aria-hidden="true"></div><i class="hm-scrim"></i>' +
+      `<div class="hm-bar"><i class="hm-grain"></i><div class="hm-tabs" role="group" aria-label="Pages of the app (a demo)">${tab('home', 'Home', true)}${tab('search', 'Search', false)}${tab('lib', 'Library', false)}</div></div>` +
+      '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div></div><canvas class="hm-prism" aria-hidden="true"></canvas></div>' +
+      '<div class="hm-mini"><div class="hm-mrow">' +
+        '<button type="button" class="mopen" aria-label="Open the full player"></button>' +
+        `<button type="button" class="mpp" aria-label="Pause"><svg class="mrg" viewBox="0 0 48 48" aria-hidden="true"><circle class="rt" cx="24" cy="24" r="24"/><circle class="ra" cx="24" cy="24" r="24" pathLength="100"/></svg><img class="mth" alt="" width="40" height="40"><span class="mpv">${ic('playO')}</span></button>` +
+        '<span class="mtx"><b></b><span></span></span>' +
+        `<button type="button" class="mact madd" aria-label="Add to playlist">${ic('plAdd')}</button>` +
+        `<button type="button" class="mact like mlike" aria-pressed="false" aria-label="Like this song">${ic('heart')}</button>` +
+      '</div></div>';
+  }
+
+  function makeMini(host, o) {
+    const q = s => $(s, host);
+    const page = q('.hm-page'), mini = q('.hm-mini'), mrow = q('.hm-mrow'), ra = q('.ra'), full = q('.ip-full'), cvs = q('.hm-prism'), g2 = cvs.getContext('2d');
+    let p = 1, anim = 0, gone = false, tab = 'home', dx = 0, dy = 0, g = null, swallow = false, drawn = false, tint = [217, 185, 140];
+    const upx = () => host.clientWidth / 410 || 1;
+    const set = (k, v) => host.style.setProperty(k, v);
+    const renderPage = () => { page.innerHTML = PAGES[tab](); };
+    renderPage();
+
+    /* the Prism wave over the opening card (the app draws it with a shader on Android 13 and up; this is the same rings drawn as one radial gradient) */
+    function prism() {
+      const on = !RM.matches && p > 0 && p < 1;
+      if (!on) { if (drawn) { g2.clearRect(0, 0, cvs.width, cvs.height); drawn = false; } return; }
+      const W = Math.ceil(host.clientWidth / 2), H = Math.ceil(host.clientHeight / 2);
+      if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
+      g2.clearRect(0, 0, W, H); drawn = true;
+      const inten = clamp((1 - p) / .2, 0, 1) * Math.pow(clamp(p / .24, 0, 1), 2);
+      if (inten <= 0) return;
+      const ox = W / 2, oy = H * 713 / 838, reach = Math.hypot(.5 * W / H, 713 / 838) + .18, front = .04 + (reach - .04) * p, span = front + .15;
+      const lt = tint.map((v, i) => v + (255 * [.95, .97, 1][i] - v) * .65);
+      const gr = g2.createRadialGradient(ox, oy, 0, ox, oy, span * H);
+      for (let i = 0; i <= 30; i++) {
+        const t = i / 30, off = t * span - front;
+        const wake = 1 - sstep(-.24, .08, off), rim = sstep(-.14, 0, off) * (1 - sstep(0, .14, off)), echo = sstep(-.34, -.16, off) * (1 - sstep(-.16, -.02, off));
+        const body = (.26 * wake + .16 * echo) * inten, edge = .48 * rim * inten, a = clamp(body + edge, 0, .72), s = body + edge || 1;
+        gr.addColorStop(t, `rgba(${Math.round((tint[0] * body + lt[0] * edge) / s)},${Math.round((tint[1] * body + lt[1] * edge) / s)},${Math.round((tint[2] * body + lt[2] * edge) / s)},${a.toFixed(3)})`);
+      }
+      g2.fillStyle = gr; g2.fillRect(0, 0, W, H);
+    }
+    const apply = () => {
+      set('--p', p.toFixed(4)); set('--fa', Math.min(1, p / .08).toFixed(3)); set('--ea', fast(2 * p - 1).toFixed(3));
+      set('--ma', fast(1 - 2 * p).toFixed(3)); set('--ba', (p <= .08 ? 1 : fast(1 - (p - .08) / .92)).toFixed(3)); set('--sa', (p * .5).toFixed(3));
+      const open = p >= .5; mini.inert = open || gone; full.inert = !open; host.dataset.open = open ? '1' : '0';
+      prism();
+    };
+    const setP = v => { p = clamp(v, 0, 1); apply(); };
+    const place = () => { mrow.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; };
+    const cancel = () => { if (anim) { cancelAnimationFrame(anim); anim = 0; } };
+    /* a spring in closed form: x(t) = target + e^(-z w t) (A cos wd t + B sin wd t); damping 1 is the critical case */
+    function spring(x0, put, target, v0, z, w0, done) {
+      cancel();
+      if (RM.matches || Math.abs(x0 - target) < 1e-4 && Math.abs(v0) < 1e-3) { put(target); if (done) done(); return; }
+      const wd = w0 * Math.sqrt(Math.max(0, 1 - z * z)), A = x0 - target, B = z < 1 ? (v0 + z * w0 * A) / wd : v0 + w0 * A, t0 = performance.now();
+      const step = now => {
+        const t = (now - t0) / 1000, e = Math.exp(-z * w0 * t);
+        const x = target + (z < 1 ? e * (A * Math.cos(wd * t) + B * Math.sin(wd * t)) : e * (A + B * t));
+        if (t < 1.2 && (Math.abs(x - target) > .0008 || t < .08)) { put(x); anim = requestAnimationFrame(step); } else { put(target); anim = 0; if (done) done(); }
+      };
+      anim = requestAnimationFrame(step);
+    }
+    const SPRING = [.86, Math.sqrt(295)];
+    function goP(target, v, silent) {
+      spring(p, setP, target, v || 0, SPRING[0], SPRING[1]);
+      if (!silent && o.onMode) o.onMode(target ? 'full' : 'mini');
+    }
+    function unhide() {
+      if (!gone) return;
+      gone = false; host.dataset.gone = '0'; dy = upx() * 66; place(); apply();
+      spring(dy, v => { dy = v; place(); }, 0, 0, 1, Math.sqrt(200));
+    }
+
+    /* the pointer: sideways follows the finger and skips past 100, up opens with the bar's drag, down pushes the row into the tabs */
+    const dpv = gg => { const h = gg.hist, a = h[0], b = h[h.length - 1], dt = Math.max(1e-3, (b[2] - a[2]) / 1000); return [(b[0] - a[0]) / dt, (b[1] - a[1]) / dt]; };
+    const down = from => e => {
+      if (e.button > 0 || (from === 'mini' && gone)) return;
+      swallow = false; cancel();
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, from, axis: null, p0: p, hist: [[e.clientX, e.clientY, e.timeStamp]] };
+    };
+    const move = e => {
+      if (!g || e.pointerId !== g.id) return;
+      const ddx = e.clientX - g.x, ddy = e.clientY - g.y;
+      g.hist.push([e.clientX, e.clientY, e.timeStamp]); if (g.hist.length > 6) g.hist.shift();
+      if (!g.axis) {
+        if (Math.hypot(ddx, ddy) < 8) return;
+        if (g.from === 'mini') g.axis = Math.abs(ddx) > Math.abs(ddy) ? 'x' : ddy < 0 ? 'up' : 'down';
+        else if (ddy > 0 && Math.abs(ddy) >= Math.abs(ddx)) g.axis = 'col'; else { g = null; return; }
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+        swallow = true; host.classList.add('drag');
+      }
+      const u = upx();
+      if (g.axis === 'x') { dx = ddx; place(); }
+      else if (g.axis === 'down') { dy = Math.max(0, ddy); place(); }
+      else setP(g.p0 - ddy / (680 * u));
+    };
+    const end = e => {
+      if (!g || e.pointerId !== g.id) return;
+      const gg = g; g = null; host.classList.remove('drag');
+      if (!gg.axis) return;
+      const [vx, vy] = e.type === 'pointercancel' ? [0, 0] : dpv(gg), u = upx();
+      if (gg.axis === 'x') {
+        if (Math.abs(dx) > 100 * u && o.onSkip) o.onSkip(dx < 0 ? 1 : -1);
+        spring(dx, v => { dx = v; place(); }, 0, vx, 1, Math.sqrt(200));
+      } else if (gg.axis === 'down') {
+        if (dy > 33 * u || vy / u > 250) {
+          spring(dy, v => { dy = v; place(); }, 66 * u, Math.max(0, vy), 1, Math.sqrt(200), () => { gone = true; host.dataset.gone = '1'; apply(); if (o.onDismiss) o.onDismiss(); });
+        } else spring(dy, v => { dy = v; place(); }, 0, vy, 1, Math.sqrt(200));
+      } else {
+        const fling = Math.abs(vy) / u > 420, open = fling ? vy < 0 : p > (gg.p0 > .5 ? .78 : .22);
+        goP(open ? 1 : 0, -vy / (680 * u));
+      }
+    };
+    for (const [n, from] of [['.hm-mini', 'mini'], ['.hm-grab', 'col'], ['.ip-title', 'col']]) {
+      const t = q(n); t.addEventListener('pointerdown', down(from)); t.addEventListener('pointermove', move); t.addEventListener('pointerup', end); t.addEventListener('pointercancel', end);
+    }
+    host.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
+    q('.mopen').addEventListener('click', () => goP(1, 0));
+    document.addEventListener('keydown', e => { // after a tap on the mini the focus is on the page, so Escape is read from there
+      const a = document.activeElement;
+      if (e.key === 'Escape' && p >= .5 && (a === document.body || host.contains(a))) { goP(0, 0); e.preventDefault(); }
+    });
+    for (const b of $$('.hm-tab', host)) b.addEventListener('click', () => {
+      tab = b.dataset.t; renderPage();
+      for (const c of $$('.hm-tab', host)) { const s = c === b; c.setAttribute('aria-pressed', String(s)); $('path', c).setAttribute('d', IC[s ? c.dataset.t + 'F' : c.dataset.t]); }
+    });
+    apply();
+    return {
+      song(s) {
+        q('.mth').src = cover(s.k); q('.mtx b').textContent = s.t; q('.mtx span').textContent = s.a;
+        tint = [1, 3, 5].map(i => parseInt(s.m[2].slice(i, i + 2), 16));
+      },
+      pos(f) { ra.style.strokeDasharray = (f * 100).toFixed(2) + ' 100'; ra.style.visibility = f > .002 ? '' : 'hidden'; },
+      playing(b) { host.dataset.playing = b ? '1' : '0'; q('.mpp').setAttribute('aria-label', b ? 'Pause' : 'Play'); },
+      /* from the page's own control: no gesture, no echo back */
+      mode(m, snap) {
+        if (m === 'mini') unhide();
+        if (snap || RM.matches) { cancel(); setP(m === 'full' ? 1 : 0); } else goP(m === 'full' ? 1 : 0, 0, true);
+      },
+      get open() { return p >= .5; },
+      get away() { return gone; }
+    };
+  }
+
   /* ============================================================ the immersive player card */
   function makeCard(host, o) {
     host.className = 'ip'; host.dataset.view = o.lyrics ? 'lyrics' : 'art'; host.dataset.mode = 'full';
-    host.innerHTML =
+    const layers =
       '<div class="ip-bg"><i class="m m1"></i><i class="m m2"></i><i class="m m3"></i><i class="scrim"></i></div>' +
       '<div class="ip-own"></div>' +
       '<div class="ip-sheet">' +
@@ -176,17 +347,18 @@
             `<span class="rb${o.lyrics ? ' on' : ''}" aria-hidden="true">${ic('lyrics')}</span><span class="rb" aria-hidden="true">${ic('bed')}</span>` +
             `<span class="rb" aria-hidden="true">${ic('queue')}</span><span class="rb" aria-hidden="true">${ic('dots')}</span></div>` +
         '</div>' +
-      '</div>' +
-      '<button type="button" class="ip-mini" aria-label="Open the full player">' +
-        '<img class="mth" alt="" width="52" height="52"><span class="mtx"><b></b><span></span></span>' +
-        `<span class="mpl" aria-hidden="true">${ic('pause')}</span><span class="mnx" aria-hidden="true">${ic('next')}</span><i class="mnb"><i></i></i></button>`;
-    const art = $('.ip-art', host), sheet = $('.ip-sheet', host), mini = $('.ip-mini', host);
+      '</div>';
+    host.innerHTML = o.mini ? miniShell(layers) : layers;
+    const art = $('.ip-art', host), sheet = $('.ip-sheet', host);
     const ppBtn = $('.pp', host);
     const bar = makeBar($('.ipbar-host', host), { label: 'Song position', onSeek: f => o.onSeek && o.onSeek(f) });
     let song = null, pane = null, running = null;
+    const mini = o.mini ? makeMini(host, o) : null, liked = new Set();
+    const paintLike = () => { const v = !!song && liked.has(song.k); for (const b of $$('.like', host)) b.setAttribute('aria-pressed', String(v)); };
     const setText = s => {
       $('.ti', host).textContent = s.t; $('.ar', host).textContent = s.a; $('.ip-th', host).src = cover(s.k);
-      $('.mth', host).src = cover(s.k); $('.mtx b', host).textContent = s.t; $('.mtx span', host).textContent = s.a;
+      if (mini) mini.song(s);
+      paintLike();
     };
     const setMesh = s => { s.m.forEach((c, i) => { if (i < 3) host.style.setProperty('--m' + (i + 1), c); }); host.style.setProperty('--m4', s.m[3]); host.style.setProperty('--acc', s.m[2]); };
     const mkPane = s => { const p = el('div', 'pane'); const i = el('img'); i.src = cover(s.k); i.alt = ''; i.width = 600; i.height = 600; p.append(i); return p; };
@@ -248,12 +420,14 @@
     return {
       host, bar, change,
       setSong(s) { song = s; setMesh(s); setText(s); if (!pane) { pane = mkPane(s); art.append(pane); } },
-      setPos(pos, dur) { bar.set(pos / dur, dur); $('.t0', host).textContent = fmt(pos); $('.t1', host).textContent = fmt(dur); $('.mnb i', host).style.width = (pos / dur * 100) + '%'; },
+      setPos(pos, dur) { bar.set(pos / dur, dur); $('.t0', host).textContent = fmt(pos); $('.t1', host).textContent = fmt(dur); if (mini) mini.pos(pos / dur); },
       setPlaying(b) {
         ppBtn.innerHTML = ic(b ? 'pause' : 'play'); ppBtn.setAttribute('aria-label', b ? 'Pause' : 'Play'); bar.playing(b);
-        $('.mpl', host).innerHTML = ic(b ? 'pause' : 'play'); host.dataset.playing = b ? '1' : '0';
+        host.dataset.playing = b ? '1' : '0'; if (mini) mini.playing(b);
       },
-      setMode(m) { host.dataset.mode = m; sheet.inert = m === 'mini'; mini.tabIndex = m === 'mini' ? 0 : -1; mini.setAttribute('aria-hidden', String(m !== 'mini')); },
+      toggleLike() { if (!song) return; if (liked.has(song.k)) liked.delete(song.k); else liked.add(song.k); paintLike(); },
+      setMode(m, snap) { if (mini) mini.mode(m, snap); },
+      get open() { return !mini || mini.open; },
       live(b) { host.classList.toggle('live', b); },
       $: s => $(s, host)
     };
@@ -266,9 +440,13 @@
     stage.append(cardHost, panel); root.append(stage);
     const dur = () => SONGS[st.i].d;
     const card = makeCard(cardHost, {
-      onSeek: f => { st.pos = f * dur(); paint(); }
+      mini: true,
+      onSeek: f => { st.pos = f * dur(); paint(); },
+      onSkip: d => go(d),
+      onDismiss: () => play(false),
+      onMode: m => setMode(m, true)
     });
-    card.setSong(SONGS[0]); card.bar.kind('glow'); card.setMode('full');
+    card.setSong(SONGS[0]); card.bar.kind('glow'); card.setMode('full', true);
     const wash = () => stage.style.setProperty('--pc', SONGS[st.i].m[0]);
     const paint = () => { card.setPos(st.pos, dur()); };
     const go = (d, how) => {
@@ -288,18 +466,18 @@
     };
     cardHost.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.classList.contains('pp')) play(!st.playing);
+      if (b.classList.contains('pp') || b.classList.contains('mpp')) play(!st.playing);
       else if (b.classList.contains('nx')) go(1);
       else if (b.classList.contains('pv')) { if (st.pos > 5) { st.pos = 0; paint(); } else go(-1); }
-      else if (b.classList.contains('mode') || b.classList.contains('like')) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
-      else if (b.classList.contains('ip-mini')) setMode('full');
+      else if (b.classList.contains('like')) card.toggleLike();
+      else if (b.classList.contains('mode')) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
     });
-    const setMode = m => { st.mode = m; card.setMode(m); for (const c of $$('.seg[data-w=mode] button', panel)) c.setAttribute('aria-pressed', String(c.dataset.v === m)); };
+    const setMode = (m, fromCard) => { st.mode = m; if (!fromCard) card.setMode(m); for (const c of $$('.seg[data-w=mode] button', panel)) c.setAttribute('aria-pressed', String(c.dataset.v === m)); };
     const c1 = seg('Progress bar', [['glow', 'Glow'], ['squiggly', 'Squiggly']], 'glow', v => { st.bar = v; card.bar.kind(v); card.bar.playing(st.playing); sync(); });
     const c2 = seg('Song change', [['classic', 'Classic'], ['sketch', 'Sketch Wave']], 'classic', v => { st.tr = v; });
     const c3 = seg('Player', [['full', 'Full player'], ['mini', 'Mini player']], 'full', v => setMode(v));
     $('.seg', c3).dataset.w = 'mode';
-    panel.append(c1, c2, c3, el('p', 'help', 'Press next, or drag the bar. Sketch Wave turns the old cover to pencil and brings the new one back in colour.'));
+    panel.append(c1, c2, c3, el('p', 'help', 'Press next, or drag the bar. Sketch Wave turns the old cover to pencil and brings the new one back in colour. Drag the player down to shrink it to the bar. On the bar, tap or drag up to open, swipe sideways to change song, and swipe down to dismiss it.'));
     wash(); paint(); card.setPlaying(st.playing);
     presence(root, on => { st.active = on; sync(); });
     RM.addEventListener('change', sync);

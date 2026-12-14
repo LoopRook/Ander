@@ -40,7 +40,6 @@ html[data-style=b] .am-panel :focus-visible{outline-color:#141517}
 @keyframes ipm1{to{transform:translate(38%,28%) scale(.9)}}
 @keyframes ipm2{to{transform:translate(-36%,-14%) scale(1.1)}}
 @keyframes ipm3{to{transform:translate(30%,-26%) scale(1.05)}}
-.ip[data-mode=mini] .ip-bg{filter:brightness(.9)}
 
 /* A style that draws its own backdrop (Kinetic, Timeline) covers the mesh */
 .ip-own{position:absolute;inset:0;opacity:0;transition:opacity .5s;pointer-events:none;overflow:hidden}
@@ -70,8 +69,7 @@ html[data-style=b] .am-panel :focus-visible{outline-color:#141517}
 @keyframes ipspin{to{transform:rotate(360deg)}}
 .ip[data-lyr=fluid] .kn-base,.ip[data-lyr=timeline] .kn-base,.ip[data-lyr=fluid] .kn-disc,.ip[data-lyr=timeline] .kn-disc,.ip[data-lyr=fluid] .kn-halo,.ip[data-lyr=timeline] .kn-halo{display:none}
 
-.ip-sheet{position:absolute;inset:0;transform-origin:50% 100%;transition:opacity .3s,transform .45s cubic-bezier(.2,1,.3,1)}
-.ip[data-mode=mini] .ip-sheet{opacity:0;transform:translateY(6%) scale(.9);pointer-events:none}
+.ip-sheet{position:absolute;inset:0}
 
 /* The full-bleed cover: from the very top edge, fading into the background from two thirds down */
 .ip-art{position:absolute;left:0;top:0;width:100%;height:calc(var(--u)*526);overflow:hidden;transition:opacity .35s;
@@ -116,20 +114,89 @@ button.rb{cursor:pointer}
 .ip-ctl .pp svg{width:calc(var(--u)*40);height:calc(var(--u)*40);min-width:28px;min-height:28px}
 .ip-act{display:flex;justify-content:center;gap:calc(var(--u)*16);margin-top:calc(var(--u)*12)}
 
-/* The mini player: the whole player, shrunk to one bar */
-.ip-mini{position:absolute;left:calc(var(--u)*12);right:calc(var(--u)*12);bottom:calc(var(--u)*22);display:flex;align-items:center;gap:calc(var(--u)*12);
-  min-height:max(56px,calc(var(--u)*72));padding:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*12) calc(var(--u)*10);border:0;border-radius:calc(var(--u)*24);cursor:pointer;
-  background:#12121694;-webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);color:#fff;text-align:left;
-  opacity:0;pointer-events:none;transform:translateY(40%) scale(.9);transition:opacity .3s,transform .45s cubic-bezier(.2,1,.3,1)}
-.ip[data-mode=mini] .ip-mini{opacity:1;pointer-events:auto;transform:none}
-.ip-mini .mth{width:calc(var(--u)*52);height:calc(var(--u)*52);min-width:40px;min-height:40px;border-radius:calc(var(--u)*14);object-fit:cover;flex:none}
-.ip-mini .mtx{flex:1;min-width:0;display:flex;flex-direction:column}
-.ip-mini .mtx b{font-size:max(13px,calc(var(--u)*16));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ip-mini .mtx span{font-size:max(12px,calc(var(--u)*14));color:#ffffffbd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ip-mini .mpl,.ip-mini .mnx{display:grid;place-items:center;width:calc(var(--u)*36);height:calc(var(--u)*36);min-width:26px;min-height:26px}
-.ip-mini svg{width:100%;height:100%;fill:currentColor}
-.ip-mini .mnb{position:absolute;left:calc(var(--u)*16);right:calc(var(--u)*16);bottom:calc(var(--u)*5);height:calc(var(--u)*3);border-radius:9px;background:#ffffff33;overflow:hidden}
-.ip-mini .mnb i{display:block;height:100%;background:#fff;border-radius:9px}
+/* ---------------------------------------------------------------- the bar, the mini player and the opening card (player part)
+   The mini player is the top 66 of one bar (the tabs are the 54 under it). The card that opens is cut from the mini's rectangle
+   to the whole phone by --p (0 = bar, 1 = open); the other fades come from the script as --fa, --ea, --ma, --ba and --sa. */
+.ip{--hb:#f6f6f8b8;--hi:#141416;--hs:#404042;--hp:#f3f3f5;--hh:#a52b3a;--hf:#eeeef2;--hblur:26;--hsat:1.5;
+  --hsh:0 calc(var(--u)*5) calc(var(--u)*10) #2a2c3338,0 calc(var(--u)*1) calc(var(--u)*3) #2a2c3326;
+  --th:max(calc(var(--u)*54),44px);--mb:calc(var(--u)*38 + var(--th));--p:1}
+html[data-style=a]:not([data-theme=light]) .ip{--hb:#1a1a1e9e;--hi:#fff;--hs:#d7d7d8;--hp:#0d0d0f;--hh:#e4354a;--hf:#1d1b20;--hsh:0 calc(var(--u)*6) calc(var(--u)*12) #00000070,0 calc(var(--u)*1) calc(var(--u)*3) #00000050}
+html[data-style=b] .ip{--hb:color-mix(in srgb,color-mix(in srgb,var(--m1) 18%,#f4f4f3) 69%,transparent);--hi:#141517;--hs:#404042;--hp:#c9cacb;--hblur:44;--hsat:1.7}
+html[data-style=b]:not([data-theme=light]) .ip{--hb:color-mix(in srgb,color-mix(in srgb,var(--m1) 34%,#15151a) 60%,transparent);--hi:#f3f3f1;--hs:#c4c4c3;--hp:#3a3b3f;--hh:#e4354a;--hf:#1d1b20;--hsh:0 calc(var(--u)*6) calc(var(--u)*12) #00000070,0 calc(var(--u)*1) calc(var(--u)*3) #00000050}
+
+/* the mock home page behind the bar (the bar is glass, so the page shows through it) */
+.hm-page{position:absolute;inset:0;overflow:hidden;background:var(--hp);color:var(--hi);padding:calc(var(--u)*52) calc(var(--u)*16) 0}
+.hm-page h4{margin:0 0 calc(var(--u)*12);font-size:max(20px,calc(var(--u)*28));font-weight:600;letter-spacing:-.01em;line-height:1.15}
+.hm-k{margin:calc(var(--u)*16) 0 calc(var(--u)*8);font-size:max(12px,calc(var(--u)*14));font-weight:600;color:var(--hs)}
+.hm-g{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*8)}
+.hm-c,.hm-r{display:flex;align-items:center;gap:calc(var(--u)*10);min-width:0}
+.hm-c{background:color-mix(in srgb,var(--hi) 8%,transparent);border-radius:calc(var(--u)*8);overflow:hidden;padding-right:calc(var(--u)*6)}
+.hm-r{margin:0 0 calc(var(--u)*12)}
+.hm-c img,.hm-r img,.hm-r i{flex:none;width:calc(var(--u)*48);height:calc(var(--u)*48);object-fit:cover;display:block}
+.hm-r img,.hm-r i{border-radius:calc(var(--u)*8)}
+.hm-r i{background:color-mix(in srgb,var(--hi) 14%,transparent)}
+.hm-page .tt{min-width:0;flex:1}
+.hm-page .tt b,.hm-page .tt span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-page .tt b{font-size:max(12px,calc(var(--u)*13));font-weight:600;line-height:1.3}
+.hm-page .tt span{font-size:max(12px,calc(var(--u)*12));color:var(--hs);line-height:1.3}
+.hm-f{padding:calc(var(--u)*12) calc(var(--u)*16);border-radius:99px;background:color-mix(in srgb,var(--hi) 10%,transparent);color:var(--hs);font-size:max(13px,calc(var(--u)*15))}
+.hm-ch{display:flex;flex-wrap:wrap;gap:calc(var(--u)*8)}
+.hm-ch span{padding:calc(var(--u)*8) calc(var(--u)*14);border-radius:99px;background:color-mix(in srgb,var(--hi) 9%,transparent);font-size:max(12px,calc(var(--u)*13))}
+.hm-scrim{position:absolute;inset:0;background:#000;opacity:var(--sa,0);pointer-events:none}
+
+/* the bar: one block of glass, the mini player on top and the three tabs under it */
+.hm-bar{position:absolute;left:calc(var(--u)*12);right:calc(var(--u)*12);bottom:calc(var(--u)*38);height:calc(var(--u)*66 + var(--th));border-radius:calc(var(--u)*30);overflow:hidden;
+  background:var(--hb);-webkit-backdrop-filter:blur(calc(var(--u)*var(--hblur))) saturate(var(--hsat));backdrop-filter:blur(calc(var(--u)*var(--hblur))) saturate(var(--hsat));
+  box-shadow:var(--hsh);opacity:var(--ba,1);transition:height .3s cubic-bezier(.2,.9,.25,1)}
+.ip[data-gone="1"] .hm-bar{height:var(--th)}
+.hm-grain{display:none;position:absolute;inset:0;pointer-events:none;opacity:.09;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)'/%3E%3C/svg%3E")}
+html[data-style=b] .hm-grain{display:block}
+.hm-tabs{position:absolute;left:0;right:0;bottom:0;height:var(--th);display:flex}
+.ip .hm-tab{flex:1;display:grid;place-items:center;border:0;background:none;padding:0 0 calc(var(--u)*6);min-height:44px;color:var(--hs);cursor:pointer}
+.ip .hm-tab[aria-pressed=true]{color:var(--hi)}
+.hm-tab svg{width:calc(var(--u)*25);height:calc(var(--u)*25);min-width:22px;min-height:22px;fill:currentColor}
+.hm-mini :focus-visible,.hm-tabs :focus-visible{outline-color:var(--hi)}
+
+/* the card: cut from the mini's rectangle (12 in from the sides, 66 tall, 38 + tabs above the bottom) to the whole phone */
+.ip-full{position:absolute;inset:0;
+  -webkit-clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))));
+  clip-path:inset(calc((var(--u)*838 - var(--mb) - var(--u)*66)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) calc(var(--mb)*(1 - var(--p))) calc(var(--u)*12*(1 - var(--p))) round calc(var(--u)*30*(1 - var(--p))))}
+.hm-fill{position:absolute;inset:0;background:var(--hf);opacity:var(--fa,1)}
+.ip-content{position:absolute;inset:0;opacity:var(--ea,1)}
+.hm-grab,.ip-content .ip-title{touch-action:none}
+.hm-grab{position:absolute;left:0;right:0;top:0;height:calc(var(--u)*96)}
+.hm-prism{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* the mini player: a 48 ring round a 40 cover (the cover is play and pause), title and artist, add to playlist, like */
+.hm-mini{position:absolute;left:calc(var(--u)*12);right:calc(var(--u)*12);bottom:var(--mb);height:calc(var(--u)*66);overflow:hidden;border-radius:calc(var(--u)*30) calc(var(--u)*30) 0 0;
+  color:var(--hi);opacity:var(--ma,0);touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
+.hm-mini:has(.mopen:active){transform:scale(.98)}
+.hm-mini[inert],.ip[data-gone="1"] .hm-mini{pointer-events:none}
+.ip[data-gone="1"] .hm-mini{visibility:hidden}
+.hm-mrow{position:absolute;inset:0;display:flex;align-items:center;padding:0 calc(var(--u)*10)}
+.mopen{position:absolute;inset:0;border:0;background:none;padding:0;cursor:pointer;border-radius:inherit}
+.mpp,.mact,.mtx{position:relative}
+.mpp{flex:none;width:max(44px,calc(var(--u)*48));height:max(44px,calc(var(--u)*48));margin-right:calc(var(--u)*14);border:0;padding:0;background:none;border-radius:50%;cursor:pointer}
+.mrg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:rotate(-90deg);pointer-events:none}
+.mrg circle{fill:none;stroke:var(--hi);stroke-width:3}
+.mrg .rt{stroke-opacity:.2}
+.mrg .ra{stroke-linecap:round;stroke-dasharray:0 100}
+.ip[data-playing="0"] .mrg{opacity:.5}
+.mth,.mpv{position:absolute;left:8.333%;top:8.333%;width:83.333%;height:83.333%;border-radius:50%}
+.mth{object-fit:cover;display:block}
+.mpv{display:none;place-items:center;background:#00000066;color:#fff}
+.ip[data-playing="0"] .mpv{display:grid}
+.mpv svg{width:calc(var(--u)*20);height:calc(var(--u)*20);min-width:16px;min-height:16px;fill:currentColor}
+.mpv path{fill-rule:evenodd}
+.mtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*2);margin-right:calc(var(--u)*12);pointer-events:none}
+.mtx b{font-size:max(12px,calc(var(--u)*13));line-height:1.25;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtx span{font-size:max(12px,calc(var(--u)*11));line-height:1.3;color:var(--hs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip .mact{flex:none;display:grid;place-items:center;width:max(44px,calc(var(--u)*48));height:max(44px,calc(var(--u)*48));margin-left:calc(var(--u)*4);padding:0;border-radius:50%;
+  border:max(1px,calc(var(--u)*1)) solid color-mix(in srgb,var(--hi) 30%,transparent);background:none;color:var(--hs);cursor:pointer}
+.madd{margin-left:0}
+.mact svg{width:calc(var(--u)*20);height:calc(var(--u)*20);min-width:18px;min-height:18px;fill:currentColor}
+.ip .mlike[aria-pressed=true]{color:var(--hh)}
 
 /* ---------------------------------------------------------------- the progress bar (glow or squiggly) */
 .ipbar{--f:0;position:relative;height:max(44px,calc(var(--u)*48));cursor:pointer;touch-action:none;color:#fff;border-radius:6px;-webkit-user-select:none;user-select:none}
@@ -293,7 +360,7 @@ html[data-style=b] .am-panel .seg button:not([aria-pressed=true]):hover{backgrou
 /* ---------------------------------------------------------------- reduced motion: nothing loops, nothing slides */
 @media (prefers-reduced-motion:reduce){
   .ip *,.ip *::before,.ip *::after,.am-panel *,.pp-stage{animation:none!important;transition-duration:0s!important;transition-delay:0s!important}
-  .ip-sheet,.ip-mini,.kn-b,.kn-bi,.kn-r,.fl-i{transition:none!important}
+  .hm-bar,.hm-mini,.kn-b,.kn-bi,.kn-r,.fl-i{transition:none!important}
 }
 
 .like:not([aria-pressed=true]) svg path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
