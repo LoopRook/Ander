@@ -98,8 +98,8 @@ fun newAccountLayout(
     val labelHeight = m.lineUnits(LABEL_SP, LABEL_LINE)
     val labelTop: Float? = if (picks > 0) partsEnd + if (slate) 22f else 26f else null
     val picksTop: Float? = labelTop?.let { it + labelHeight + if (slate) 8f else 10f }
-    val end =
-        if (picksTop != null) picksTop + rows * cardHeight + (rows - 1) * CARD_GAP + (if (slate) CARD_GAP else 0f) else partsEnd
+    val slateTail = if (slate) CARD_GAP else 0f
+    val end = if (picksTop != null) picksTop + rows * cardHeight + (rows - 1) * CARD_GAP + slateTail else partsEnd
     return NewAccountLayout(
         style = style,
         side = SIDE,

@@ -184,7 +184,8 @@ class HomeAMetricsTest {
         // The four shows here are all caught up: the heading's gap (42.8), then the label (19.6), 8, and two chip rows
         // of 52 with 8 between them. With nothing waiting the 16 above the label goes.
         val defaults = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP)
-        assertEquals(182.4f, defaults.last().height, 0.01f)
+        // T77: nothing is new, so the 15 sp "Nothing new in 7 days." line (21) and its 8 sit under the heading too.
+        assertEquals(182.4f + 21f + 8f, defaults.last().height, 0.01f)
         val row = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
         assertEquals(247f, row.last().height, 0.01f)
     }
@@ -200,9 +201,9 @@ class HomeAMetricsTest {
     }
 
     @Test
-    fun emptyPodcastPartsAreLeftOutButTheTitleStays() {
+    fun emptyPodcastPartsAreLeftOutButTheTitleAndNewAccountStay() {
         assertEquals(
-            listOf(HomeAPodcastPart.TITLE),
+            listOf(HomeAPodcastPart.TITLE, HomeAPodcastPart.NEW_ACCOUNT),
             homeAPodcastSections(PodcastHomeState(), HomeAPodcasts.SWITCH_AT_TOP).map { it.part },
         )
         val oneCard = podcasts().copy(carryOn = listOf(episode("a")))

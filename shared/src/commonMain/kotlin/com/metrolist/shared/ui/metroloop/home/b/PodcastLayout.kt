@@ -9,8 +9,8 @@ package com.metrolist.shared.ui.metroloop.home.b
 
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
-import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.NewAccountStyle
+import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
@@ -91,10 +91,15 @@ fun podcastPartHasData(
 ): Boolean =
     when (part) {
         PodcastPart.TITLE -> true
+
         PodcastPart.CARRY_ON -> state.carryOn.isNotEmpty()
+
         PodcastPart.NEW_ACCOUNT -> showNewAccount(state)
+
         PodcastPart.TIME -> timeCandidates(state).isNotEmpty()
+
         PodcastPart.SHOWS -> state.shows.isNotEmpty()
+
         // With no followed show the new account page draws the picks itself, so Popular is for one or two shows only.
         PodcastPart.POPULAR -> state.suggested.isNotEmpty() && state.shows.isNotEmpty()
     }

@@ -111,7 +111,8 @@ fun PodcastNewAccount(
                 verticalArrangement = Arrangement.spacedBy(metrics.dp(layout.cardGap)),
             ) {
                 for (row in 0 until layout.rows) {
-                    Row(Modifier.height(metrics.dp(layout.cardHeight)), horizontalArrangement = Arrangement.spacedBy(metrics.dp(layout.cardGap))) {
+                    val gap = metrics.dp(layout.cardGap)
+                    Row(Modifier.height(metrics.dp(layout.cardHeight)), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         for (show in chipGridRow(picks, row, layout.columns)) {
                             PickPanel(show, layout, look, metrics, actions)
                         }

@@ -73,7 +73,8 @@ class PodcastEmptyStatesTest {
 
     // ---- 2. How long have you got?, nothing fits ----
 
-    private fun offersOnly(vararg open: TimeChoice): (TimeChoice) -> Episode? = { choice -> if (choice in open) episode("o", "s") else null }
+    private fun offersOnly(vararg open: TimeChoice): (TimeChoice) -> Episode? =
+        { choice -> if (choice in open) episode("o", "s") else null }
 
     @Test
     fun tryButtonOffersTheNextLongerTimeThatHasSomething() {

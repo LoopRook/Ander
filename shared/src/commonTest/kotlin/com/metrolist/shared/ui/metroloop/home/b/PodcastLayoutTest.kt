@@ -71,8 +71,9 @@ class PodcastLayoutTest {
         // new, so the part is the one Library panel: 6 above it, the panel (two rows of chips), 32 below.
         assertEquals(1218f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1264f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
+        // T77: nothing is new, so "Nothing new in 7 days." sits under the heading and pushes the scenes down by its block.
         // Panel: 12 + 17.5 + 4 + two chip rows of 48 with 8 between + 14 = 151.5; scene: 6 + 151.5 + 32 = 189.5.
-        assertEquals(1264f + 189.5f, sections[2].top + sections[2].height, 0.01f)
+        assertEquals(1264f + showsNoteBlock(ShowsMetrics()) + 189.5f, sections[2].top + sections[2].height, 0.01f)
     }
 
     @Test
@@ -149,14 +150,17 @@ class PodcastLayoutTest {
     @Test
     fun emptyPartsAreLeftOutAndTheRestClosesUp() {
         val noShows = podcastSections(full().copy(shows = emptyList()), HomeTopButtons.WITH_NAMES)
-        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME), noShows.map { it.part })
+        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME), noShows.map { it.part })
 
         val noNews = podcastSections(full().copy(newEpisodes = emptyList()), HomeTopButtons.WITH_NAMES)
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), noNews.map { it.part })
         assertEquals(1184f, noNews[2].top)
 
-        // A show-less, news-less, history-less phone has nothing to draw but the title (and the top row).
-        assertEquals(listOf(PodcastPart.TITLE), podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES).map { it.part })
+        // T77: a show-less, news-less, history-less phone is a new account: the title and "Find your first show".
+        assertEquals(
+            listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT),
+            podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES).map { it.part },
+        )
     }
 
     @Test
@@ -222,7 +226,7 @@ class PodcastLayoutTest {
         assertEquals(held, stablePodcastSections(held, growing, HomeTopButtons.WITH_NAMES, loading = true))
         val after = stablePodcastSections(held, growing, HomeTopButtons.WITH_NAMES, loading = false)
         // Nine chips are five rows: panel 12 + 17.5 + 4 + 5 * 48 + 4 * 8 + 14 = 319.5; the scene adds 6 and 32.
-        assertEquals(80f + 6f + 319.5f + 32f, after[2].height, 0.01f)
+        assertEquals(80f + showsNoteBlock(ShowsMetrics()) + 6f + 319.5f + 32f, after[2].height, 0.01f)
         // The first refresh with nothing to show keeps the Carry on slot, so nothing jumps when it arrives.
         val first = stablePodcastSections(null, PodcastHomeState(loading = true), HomeTopButtons.WITH_NAMES, loading = true)
         assertEquals(listOf(PodcastPart.CARRY_ON), first.map { it.part })
@@ -242,7 +246,8 @@ class PodcastLayoutTest {
         val late = ShowsInputs(today = LocalDate(2026, 12, 30))
         // In the window both are one day scene (2 rows: 2 * 84 + 16 = 184); outside it they are two chips (one panel row).
         assertEquals(80f + 184f, showsHeightOf(state, m, soon))
-        assertEquals(80f + 6f + (12f + 17.5f + 4f + 48f + 14f) + 32f, showsHeightOf(state, m, late)!!, 0.01f)
+        // Outside the window nothing is new, so the T77 note is there and pushes the panel down by its block.
+        assertEquals(80f + showsNoteBlock(m) + 6f + (12f + 17.5f + 4f + 48f + 14f) + 32f, showsHeightOf(state, m, late)!!, 0.01f)
         assertEquals(80f + 184f, showsHeightOf(state, m, late.copy(windowDays = 30)))
         // Sections use the same numbers, so the part is exactly as tall as the layout says.
         assertEquals(

@@ -151,7 +151,7 @@ class PodcastALayoutTest {
 
     @Test
     fun podcastSectionsLeaveRoomForEachPartAndThereIsNoNewStripSection() {
-        assertEquals(5, HomeAPodcastPart.entries.size)
+        assertEquals(6, HomeAPodcastPart.entries.size)
         for (placement in HomeAPodcasts.entries) {
             val sections = homeAPodcastSections(state(), placement, HomeShowsLookA.ROW).associateBy { it.part }
             assertTrue(sections.getValue(HomeAPodcastPart.TITLE).height >= 62.7f)

@@ -197,8 +197,10 @@ fun homeAContentEnd(layout: List<HomeASection>): Float = (layout.lastOrNull()?.e
 
 // ---- podcast side ----
 
-/** The podcast side's parts, top to bottom. TITLE is always there. */
-/** T77: NEW_ACCOUNT is "Find your first show" (no followed show); it stands in for SHOWS and sits above How long. */
+/**
+ * The podcast side's parts, top to bottom. TITLE is always there. T77: NEW_ACCOUNT is "Find your first show" (no followed
+ * show); it stands in for SHOWS and sits above How long.
+ */
 enum class HomeAPodcastPart { TITLE, CARRY_ON, ALSO, NEW_ACCOUNT, HOW_LONG, SHOWS }
 
 /** One podcast part's place on the page, in design units. */
@@ -298,8 +300,7 @@ fun homeAPodcastSections(
 private fun newAccountHeightFor(
     state: PodcastHomeState,
     showsMetrics: ShowsMetrics,
-): Float? =
-    if (showNewAccount(state)) newAccountLayout(showsMetrics, NewAccountStyle.MURAL, newAccountPicks(state).size).height else null
+): Float? = if (showNewAccount(state)) newAccountLayout(showsMetrics, NewAccountStyle.MURAL, newAccountPicks(state).size).height else null
 
 /** The Your shows slot's height, or null when there are no shows. */
 private fun showsHeightFor(

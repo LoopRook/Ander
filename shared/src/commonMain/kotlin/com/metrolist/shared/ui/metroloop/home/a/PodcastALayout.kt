@@ -312,8 +312,7 @@ fun podcastAShowsHeight(
     look: HomeShowsLookA,
     m: ShowsMetrics = ShowsMetrics(),
     note: Boolean = false,
-): Float =
-    if (look == HomeShowsLookA.ROW) PODCAST_A_ROW_TOP + PODCAST_A_SHOWS_ROW_HEIGHT else podcastAShowsLayout(model, m, note).height
+): Float = if (look == HomeShowsLookA.ROW) PODCAST_A_ROW_TOP + PODCAST_A_SHOWS_ROW_HEIGHT else podcastAShowsLayout(model, m, note).height
 
 /** The sort icon's tap box: 48 dp square (in design units), centred on the heading line, ending at the page's side padding. */
 data class AShowsSortBox(
