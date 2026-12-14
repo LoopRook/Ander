@@ -230,7 +230,8 @@ class PodcastHomeTest {
             runCurrent()
             val first = home.state.value
             assertEquals(34L * 60_000L, first.carryOn.single().leftMs)
-            assertNull(home.fits(TimeChoice.THIRTY))
+            assertEquals("e1", home.fits(TimeChoice.THIRTY)?.song?.id)
+            assertNull(home.fits(TimeChoice.FIFTEEN))
 
             source.writePosition("e1", 2_400_000L)
             runCurrent()
@@ -240,7 +241,7 @@ class PodcastHomeTest {
             val updated = home.state.value
             assertEquals(20L * 60_000L, updated.carryOn.single().leftMs)
             assertEquals("e1", home.fits(TimeChoice.THIRTY)?.song?.id)
-            assertNull(home.fits(TimeChoice.FIFTEEN))
+            assertEquals("e1", home.fits(TimeChoice.FIFTEEN)?.song?.id)
             assertEquals(0, source.calls.count { it.startsWith("page:") })
             assertEquals(2, source.calls.count { it == "facts" })
         }

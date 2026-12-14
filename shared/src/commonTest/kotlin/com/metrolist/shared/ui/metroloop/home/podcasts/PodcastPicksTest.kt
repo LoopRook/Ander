@@ -55,11 +55,147 @@ class PodcastPicksTest {
 
     @Test
     fun fifteenThirtyAndHourPlus() {
-        for (minutes in listOf(14, 15, 16, 29, 30, 31, 59, 60, 61)) {
-            assertEquals(minutes <= 15, fits(TimeChoice.FIFTEEN, minutes), "15 for " + minutes)
-            assertEquals(minutes <= 30, fits(TimeChoice.THIRTY, minutes), "30 for " + minutes)
-            assertEquals(minutes >= 60, fits(TimeChoice.HOUR_PLUS, minutes), "60+ for " + minutes)
+        // Windows: FIFTEEN up to 20 minutes, THIRTY 15 to 44 minutes, HOUR_PLUS 40 minutes and up with no top limit.
+        val expected =
+            mapOf(
+                14 to setOf(TimeChoice.FIFTEEN),
+                15 to setOf(TimeChoice.FIFTEEN, TimeChoice.THIRTY),
+                20 to setOf(TimeChoice.FIFTEEN, TimeChoice.THIRTY),
+                21 to setOf(TimeChoice.THIRTY),
+                39 to setOf(TimeChoice.THIRTY),
+                40 to setOf(TimeChoice.THIRTY, TimeChoice.HOUR_PLUS),
+                44 to setOf(TimeChoice.THIRTY, TimeChoice.HOUR_PLUS),
+                45 to setOf(TimeChoice.HOUR_PLUS),
+                55 to setOf(TimeChoice.HOUR_PLUS),
+            )
+        for ((minutes, open) in expected) {
+            for (choice in TimeChoice.entries) {
+                assertEquals(choice in open, fits(choice, minutes), choice.name + " for " + minutes)
+            }
         }
+    }
+
+    @Test
+    fun windowsUseTheSameWholeMinuteRoundingAsTheLabels() {
+        val fourteenHalf = 14 * 60_000L + 30_000L
+        val twentyHalf = 20 * 60_000L + 30_000L
+        val thirtyNineHalf = 39 * 60_000L + 30_000L
+        val fortyFourHalf = 44 * 60_000L + 30_000L
+        val expected =
+            mapOf(
+                fourteenHalf to setOf(TimeChoice.FIFTEEN, TimeChoice.THIRTY),
+                twentyHalf to setOf(TimeChoice.THIRTY),
+                thirtyNineHalf to setOf(TimeChoice.THIRTY, TimeChoice.HOUR_PLUS),
+                fortyFourHalf to setOf(TimeChoice.HOUR_PLUS),
+            )
+        for ((left, open) in expected) {
+            for (choice in TimeChoice.entries) {
+                assertEquals(choice in open, fitsAt(choice, left), choice.name + " for " + left + " ms")
+            }
+        }
+    }
+
+    @Test
+    fun closestStartedEpisodeWinsInsideCarryOn() {
+        val laterFar = withLeft("far", 5, lastPlayed = 200)
+        val earlierClose = withLeft("close", 15, lastPlayed = 100)
+        val facts = PodcastFacts(listOf(laterFar, earlierClose), emptyList(), emptyList())
+        assertEquals(listOf("far", "close"), carryOn(facts).map { it.song.id })
+        assertEquals("close", fitsIn(TimeChoice.FIFTEEN, facts, emptyList())?.song?.id)
+    }
+
+    @Test
+    fun closestUnstartedEpisodeWinsAcrossSources() {
+        val fresh = withLeft("new", 10)
+        val closerSaved = withLeft("saved", 15)
+        val none = PodcastFacts(emptyList(), emptyList(), emptyList())
+        assertEquals(
+            "saved",
+            fitsIn(TimeChoice.FIFTEEN, PodcastFacts(emptyList(), listOf(closerSaved), emptyList()), listOf(fresh))?.song?.id,
+        )
+        val closerSuggestion = withLeft("suggested", 15)
+        assertEquals(
+            "suggested",
+            fitsIn(TimeChoice.FIFTEEN, none, listOf(fresh), listOf(closerSuggestion))?.song?.id,
+        )
+        val farSaved = withLeft("far", 5)
+        assertEquals(
+            "suggested",
+            fitsIn(
+                TimeChoice.FIFTEEN,
+                PodcastFacts(emptyList(), listOf(farSaved), emptyList()),
+                emptyList(),
+                listOf(closerSuggestion),
+            )?.song?.id,
+        )
+    }
+
+    @Test
+    fun startedFitBeforeCloserNewOnesInsideTheWindow() {
+        val started = withLeft("started", 8, lastPlayed = 100)
+        val fresh = withLeft("new", 28)
+        val facts = PodcastFacts(listOf(started), emptyList(), emptyList())
+        // 8 minutes is below THIRTY's 15 minute floor, so the 28 minute new episode is offered instead.
+        assertEquals("new", fitsIn(TimeChoice.THIRTY, facts, listOf(fresh))?.song?.id)
+        assertEquals("started", fitsIn(TimeChoice.FIFTEEN, facts, listOf(fresh))?.song?.id)
+    }
+
+    @Test
+    fun hourPlusTakesFortyAndUpAndPicksTheClosestToSixty() {
+        assertTrue(fits(TimeChoice.HOUR_PLUS, 55))
+        assertFalse(fits(TimeChoice.HOUR_PLUS, 31))
+        val fortyTwo = PodcastFacts(emptyList(), listOf(withLeft("42", 42)), emptyList())
+        assertEquals("42", fitsIn(TimeChoice.THIRTY, fortyTwo, emptyList())?.song?.id)
+        assertEquals("42", fitsIn(TimeChoice.HOUR_PLUS, fortyTwo, emptyList())?.song?.id)
+        // |70 - 60| = 10 is closer than |42 - 60| = 18.
+        val both = PodcastFacts(emptyList(), listOf(withLeft("42", 42), withLeft("70", 70)), emptyList())
+        assertEquals("70", fitsIn(TimeChoice.HOUR_PLUS, both, emptyList())?.song?.id)
+        assertEquals("42", fitsIn(TimeChoice.THIRTY, both, emptyList())?.song?.id)
+    }
+
+    @Test
+    fun startedBeatsACloserUnstartedEpisode() {
+        val started = withLeft("started", 20, lastPlayed = 50)
+        val fresh = withLeft("new", 30)
+        val facts = PodcastFacts(listOf(started), emptyList(), emptyList())
+        assertEquals("started", fitsIn(TimeChoice.THIRTY, facts, listOf(fresh))?.song?.id)
+    }
+
+    @Test
+    fun tiesKeepSourceOrder() {
+        val a = withLeft("a", 10)
+        val b = withLeft("b", 20)
+        val none = PodcastFacts(emptyList(), emptyList(), emptyList())
+        // Both are 5 minutes from FIFTEEN's 15 minute target: the first in source order wins.
+        assertEquals("a", fitsIn(TimeChoice.FIFTEEN, none, listOf(a, b))?.song?.id)
+        assertEquals("b", fitsIn(TimeChoice.FIFTEEN, none, listOf(b, a))?.song?.id)
+        // Saved before suggestions.
+        assertEquals(
+            "a",
+            fitsIn(TimeChoice.FIFTEEN, PodcastFacts(emptyList(), listOf(a), emptyList()), emptyList(), listOf(b))?.song?.id,
+        )
+        // Carry on order: the latest played episode comes first.
+        val later = withLeft("later", 10, lastPlayed = 200)
+        val earlier = withLeft("earlier", 20, lastPlayed = 100)
+        val carried = PodcastFacts(listOf(earlier, later), emptyList(), emptyList())
+        assertEquals("later", fitsIn(TimeChoice.FIFTEEN, carried, emptyList())?.song?.id)
+    }
+
+    @Test
+    fun nextLongerTryChoiceUsesTheSameWindows() {
+        fun next(
+            choice: TimeChoice,
+            minutes: Int,
+        ): TimeChoice? {
+            val facts = PodcastFacts(listOf(withLeft("e", minutes, lastPlayed = 10)), emptyList(), emptyList())
+            return tryNextChoice(choice) { fitsIn(it, facts, emptyList()) }
+        }
+        assertEquals(TimeChoice.THIRTY, next(TimeChoice.FIFTEEN, 42))
+        assertEquals(TimeChoice.HOUR_PLUS, next(TimeChoice.FIFTEEN, 45))
+        assertEquals(TimeChoice.THIRTY, next(TimeChoice.FIFTEEN, 31))
+        assertEquals(TimeChoice.HOUR_PLUS, next(TimeChoice.THIRTY, 55))
+        assertNull(next(TimeChoice.THIRTY, 31))
+        assertNull(next(TimeChoice.HOUR_PLUS, 42))
     }
 
     @Test
@@ -75,11 +211,11 @@ class PodcastPicksTest {
         val facts =
             PodcastFacts(
                 unfinished = listOf(withLeft("u", 45)),
-                saved = listOf(withLeft("s", 40)),
+                saved = listOf(withLeft("s", 45)),
                 shows = emptyList(),
             )
-        assertNull(fitsIn(TimeChoice.FIFTEEN, facts, listOf(withLeft("n", 40))))
-        assertNull(fitsIn(TimeChoice.THIRTY, facts, listOf(withLeft("n", 40))))
+        assertNull(fitsIn(TimeChoice.FIFTEEN, facts, listOf(withLeft("n", 45))))
+        assertNull(fitsIn(TimeChoice.THIRTY, facts, listOf(withLeft("n", 45))))
     }
 
     @Test
@@ -263,7 +399,7 @@ class PodcastPicksTest {
     @Test
     fun anEpisodeWithoutAShowIsNeverCarriedOnOrPicked() {
         val video = Episode(song("v"), null, lengthMs = 600_000, positionMs = 100_000, lastPlayed = 900)
-        val episode = Episode(song("e"), "Sample show", lengthMs = 600_000, positionMs = 100_000, lastPlayed = 100)
+        val episode = Episode(song("e"), "Sample show", lengthMs = 1_800_000, positionMs = 100_000, lastPlayed = 100)
         val facts = PodcastFacts(listOf(video, episode), listOf(video), emptyList())
 
         assertEquals(listOf("e"), carryOn(facts).map { it.song.id })
@@ -348,11 +484,24 @@ class PodcastPicksTest {
     }
 
     @Test
+    fun hasTimeOfferNeedsAnEpisodeThatCanActuallyFit() {
+        val finished = Episode(song("f"), "Sample show", lengthMs = 600_000, positionMs = 595_000, lastPlayed = 10)
+        val noShow = Episode(song("v"), null, lengthMs = 600_000, positionMs = 0, lastPlayed = null)
+        assertFalse(hasTimeOffer(PodcastHomeState(carryOn = listOf(finished))))
+        assertFalse(hasTimeOffer(PodcastHomeState(saved = listOf(finished))))
+        assertFalse(hasTimeOffer(PodcastHomeState(suggestedEpisodes = listOf(noShow))))
+        val zero = Episode(song("z"), "Sample show", lengthMs = 0, positionMs = 0, lastPlayed = null)
+        assertFalse(hasTimeOffer(PodcastHomeState(newEpisodes = listOf(DayGroup(today, listOf(zero))))))
+        assertTrue(hasTimeOffer(PodcastHomeState(saved = listOf(withLeft("ok", 15)))))
+    }
+
+    @Test
     fun fitsInUsesSuggestedEpisodesLast() {
         val own = withLeft("own", 10)
-        val suggestion = withLeft("s", 12)
+        val suggestion = withLeft("s", 20)
         val none = PodcastFacts(emptyList(), emptyList(), emptyList())
 
+        // Both are 5 minutes from FIFTEEN's target, so saved wins the tie over suggestions.
         assertEquals(
             "own",
             fitsIn(TimeChoice.FIFTEEN, PodcastFacts(emptyList(), listOf(own), emptyList()), emptyList(), listOf(suggestion))?.song?.id,
@@ -360,7 +509,7 @@ class PodcastPicksTest {
         assertEquals("s", fitsIn(TimeChoice.FIFTEEN, none, emptyList(), listOf(suggestion))?.song?.id)
         assertNull(fitsIn(TimeChoice.HOUR_PLUS, none, emptyList(), listOf(suggestion)))
 
-        val withoutShow = Episode(song("v"), null, 600_000, 0, lastPlayed = null)
+        val withoutShow = Episode(song("v"), null, 1_800_000, 0, lastPlayed = null)
         val withoutLength = Episode(song("u"), "Sample show", null, 0, lastPlayed = null)
         assertNull(fitsIn(TimeChoice.THIRTY, none, emptyList(), listOf(withoutShow)))
         assertNull(fitsIn(TimeChoice.THIRTY, none, emptyList(), listOf(withoutLength)))
@@ -369,12 +518,26 @@ class PodcastPicksTest {
     private fun fits(
         choice: TimeChoice,
         minutesLeft: Int,
-    ): Boolean = fitsIn(choice, PodcastFacts(listOf(withLeft("x", minutesLeft)), emptyList(), emptyList()), emptyList()) != null
+    ): Boolean = fitsAt(choice, minutesLeft * 60_000L)
+
+    private fun fitsAt(
+        choice: TimeChoice,
+        leftMs: Long,
+    ): Boolean {
+        val facts = PodcastFacts(emptyList(), listOf(withLeftMs("x", leftMs)), emptyList())
+        return fitsIn(choice, facts, emptyList()) != null
+    }
 
     private fun withLeft(
         id: String,
         minutes: Int,
-    ): Episode = Episode(song(id), "Sample show", minutes * 60_000L + 1_000L, 1_000L, lastPlayed = null)
+        lastPlayed: Long? = null,
+    ): Episode = Episode(song(id), "Sample show", minutes * 60_000L + 1_000L, 1_000L, lastPlayed = lastPlayed)
+
+    private fun withLeftMs(
+        id: String,
+        leftMs: Long,
+    ): Episode = Episode(song(id), "Sample show", leftMs, 0, lastPlayed = null)
 
     private fun suggested(id: String): Episode = Episode(song(id), "Sample show", 600_000, 0, lastPlayed = null)
 

@@ -118,11 +118,45 @@ fun carryOn(facts: PodcastFacts): List<Episode> =
                 .thenBy { it.song.id },
         ).toList()
 
-enum class TimeChoice { FIFTEEN, THIRTY, HOUR_PLUS }
+private const val MS_PER_MINUTE = 60_000L
+
+/** Whole minutes of [ms], rounded up: part of a minute counts as the minute, as the episode labels show it. */
+internal fun minutesCeil(ms: Long): Int = ((ms + MS_PER_MINUTE - 1) / MS_PER_MINUTE).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 /**
- * The episode to offer: unfinished first (in Carry on's order), then the newest from New episodes, then Saved
- * episodes, then the Podcasts page's suggestions. An unknown or zero length never fits; 60+ means an hour or more.
+ * "How long have you got?" choices. [fromMinutes] to [toMinutes] inclusive is the window of whole minutes left (rounded
+ * up as the labels show it) that fits; a null [toMinutes] has no top limit. Inside the window, the episode closest to
+ * [targetMinutes] wins.
+ */
+enum class TimeChoice(
+    val fromMinutes: Int,
+    val toMinutes: Int?,
+    val targetMinutes: Int,
+) {
+    FIFTEEN(fromMinutes = 0, toMinutes = 20, targetMinutes = 15),
+    THIRTY(fromMinutes = 15, toMinutes = 44, targetMinutes = 30),
+    HOUR_PLUS(fromMinutes = 40, toMinutes = null, targetMinutes = 60),
+    ;
+
+    /** True when [leftMs], rounded up to whole minutes, falls inside this choice's window. */
+    fun accepts(leftMs: Long): Boolean {
+        val minutes = minutesCeil(leftMs)
+        return minutes >= fromMinutes && (toMinutes == null || minutes <= toMinutes)
+    }
+
+    /** How many whole minutes [leftMs], rounded up, is from [targetMinutes]. */
+    fun distanceFromTarget(leftMs: Long): Long {
+        val minutes = minutesCeil(leftMs).toLong()
+        val target = targetMinutes.toLong()
+        return if (minutes >= target) minutes - target else target - minutes
+    }
+}
+
+/**
+ * The episode to offer inside [choice]'s window. Started episodes (Carry on, in its order) come before the rest: the
+ * newest from New episodes, then Saved episodes, then the Podcasts page's suggestions. Within each group the episode
+ * whose time left is closest to the choice's target wins; a tie keeps the source order. An episode without a show,
+ * finished, of unknown or zero length, or a duplicate never wins.
  */
 fun fitsIn(
     choice: TimeChoice,
@@ -131,25 +165,36 @@ fun fitsIn(
     suggested: List<Episode> = emptyList(),
 ): Episode? {
     val used = HashSet<String>()
+    val started = ArrayList<Pair<Episode, Long>>()
+    val rest = ArrayList<Pair<Episode, Long>>()
 
-    fun pick(episode: Episode): Episode? {
-        if (!episode.hasShow) return null
-        if (episode.isFinished()) return null
-        if (!used.add(episode.song.id)) return null
-        val left = episode.leftMs ?: return null
-        val fits =
-            when (choice) {
-                TimeChoice.FIFTEEN -> left <= 15L * 60_000L
-                TimeChoice.THIRTY -> left <= 30L * 60_000L
-                TimeChoice.HOUR_PLUS -> left >= 60L * 60_000L
-            }
-        return episode.takeIf { fits }
+    fun collect(
+        episodes: List<Episode>,
+        into: MutableList<Pair<Episode, Long>>,
+    ) {
+        for (episode in episodes) {
+            if (!episode.hasShow) continue
+            if (episode.isFinished()) continue
+            if (!used.add(episode.song.id)) continue
+            val left = episode.leftMs ?: continue
+            if (!choice.accepts(left)) continue
+            into += episode to left
+        }
     }
-    for (episode in carryOn(facts)) pick(episode)?.let { return it }
-    for (episode in newest) pick(episode)?.let { return it }
-    for (episode in facts.saved) pick(episode)?.let { return it }
-    for (episode in suggested) pick(episode)?.let { return it }
-    return null
+    collect(carryOn(facts), started)
+    collect(newest, rest)
+    collect(facts.saved, rest)
+    collect(suggested, rest)
+    var best: Episode? = null
+    var bestDistance = Long.MAX_VALUE
+    for ((episode, left) in started.ifEmpty { rest }) {
+        val distance = choice.distanceFromTarget(left)
+        if (distance < bestDistance) {
+            best = episode
+            bestDistance = distance
+        }
+    }
+    return best
 }
 
 /**
@@ -159,8 +204,16 @@ fun fitsIn(
 fun timeCandidates(state: PodcastHomeState): List<Episode> =
     state.carryOn + state.saved + state.newEpisodes.flatMap { it.episodes } + state.suggestedEpisodes
 
-/** True when one of [timeCandidates] has a length, so a time panel can offer something rather than only say so. */
-fun hasTimeOffer(state: PodcastHomeState): Boolean = timeCandidates(state).any { (it.lengthMs ?: 0L) > 0L }
+/**
+ * True when one of [timeCandidates] fits a [TimeChoice] window, so a time panel can offer something rather than only
+ * say so.
+ */
+fun hasTimeOffer(state: PodcastHomeState): Boolean =
+    timeCandidates(state).any { episode ->
+        if (!episode.hasShow || episode.isFinished()) return@any false
+        val left = episode.leftMs ?: return@any false
+        TimeChoice.entries.any { it.accepts(left) }
+    }
 
 /** Episodes under one day, or the null day for those whose date could not be read. */
 data class DayGroup(

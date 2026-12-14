@@ -271,6 +271,9 @@ class HomeAMetricsTest {
         val unknown = episode("u").copy(lengthMs = null, positionMs = null)
         val onlyUnknown = PodcastHomeState(carryOn = listOf(unknown), saved = listOf(unknown))
         assertTrue(homeAPodcastSections(onlyUnknown, HomeAPodcasts.SWITCH_AT_TOP).none { it.part == HomeAPodcastPart.HOW_LONG })
+        val finished = episode("f").copy(lengthMs = 40 * 60_000L, positionMs = 40 * 60_000L - 5_000L)
+        val onlyFinished = PodcastHomeState(carryOn = listOf(finished), saved = listOf(finished))
+        assertTrue(homeAPodcastSections(onlyFinished, HomeAPodcasts.SWITCH_AT_TOP).none { it.part == HomeAPodcastPart.HOW_LONG })
         assertTrue(homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP).any { it.part == HomeAPodcastPart.HOW_LONG })
     }
 

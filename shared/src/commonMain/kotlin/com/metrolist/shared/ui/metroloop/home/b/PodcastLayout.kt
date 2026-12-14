@@ -14,11 +14,12 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.hasTimeOffer
+import com.metrolist.shared.ui.metroloop.home.podcasts.minutesCeil
 import com.metrolist.shared.ui.metroloop.home.podcasts.newAccountLayout
 import com.metrolist.shared.ui.metroloop.home.podcasts.newAccountPicks
 import com.metrolist.shared.ui.metroloop.home.podcasts.nothingNewDays
 import com.metrolist.shared.ui.metroloop.home.podcasts.showNewAccount
-import com.metrolist.shared.ui.metroloop.home.podcasts.timeCandidates
 import com.metrolist.shared.ui.metroloop.home.podcasts.yourShowsModelFor
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -102,7 +103,7 @@ fun podcastPartHasData(
 
         PodcastPart.NEW_ACCOUNT -> showNewAccount(state)
 
-        PodcastPart.TIME -> timeCandidates(state).isNotEmpty()
+        PodcastPart.TIME -> hasTimeOffer(state)
 
         PodcastPart.SHOWS -> state.shows.isNotEmpty()
 
@@ -219,9 +220,6 @@ fun drawnPodcastSections(
 
 // The dial: one tick a minute, all sixty lit above an hour.
 private const val DIAL_TICKS = 60
-private const val MS_PER_MINUTE = 60_000L
-
-private fun minutesCeil(ms: Long): Int = ((ms + MS_PER_MINUTE - 1) / MS_PER_MINUTE).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 /** How many of the dial's sixty ticks are lit for [leftMs]; part of a minute counts as the minute. 0 when unknown. */
 fun ticksLit(leftMs: Long?): Int {
@@ -353,12 +351,7 @@ fun timePanelPlace(
     }
 
 /** The minutes written big on a time panel. */
-fun timePanelMinutes(panel: TimeChoice): Int =
-    when (panel) {
-        TimeChoice.FIFTEEN -> 15
-        TimeChoice.THIRTY -> 30
-        TimeChoice.HOUR_PLUS -> 60
-    }
+fun timePanelMinutes(panel: TimeChoice): Int = panel.targetMinutes
 
 // The Carry on order: the owner's swaps are remembered as ids, and the episodes are read fresh each time.
 const val PODCAST_CARRY_MAX = 3
