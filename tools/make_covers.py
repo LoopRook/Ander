@@ -27,6 +27,8 @@ MAIN = {
     "g4": ("#4d7f41", "Fernhouse", "Moss Telephone"),
     "g5": ("#45468f", "Lowfield Choir", "Quiet Engine Room"),
     "g6": ("#9a6f26", "Brass Meridian", "Clockwork Noon"),
+    "g7": ("#4a5d7a", "Wire Garden", "Loose Threads"),
+    "g8": ("#8a5a3f", "Copper Kettle", "Slow Boil"),
 }
 
 
@@ -414,8 +416,73 @@ def g6(c):
     return wrap("", "".join(b), .12)
 
 
+# ---------------------------------------------------------------- g7 trellis wires
+def g7(c):
+    d = (f'<radialGradient id="lt"><stop offset="0" stop-color="{mix(c, "#f4e9cf", .6)}" stop-opacity=".6"/>'
+         f'<stop offset="1" stop-color="{mix(c, "#f4e9cf", .6)}" stop-opacity="0"/></radialGradient>')
+    b = [f'<rect width="600" height="600" fill="{mix(c, "#0f1620", .62)}"/>',
+         f'<circle cx="430" cy="190" r="270" fill="url(#lt)"/>']
+    wire = mix(c, "#e8e1d0", .5)
+    for k in range(-7, 14):
+        x = k * 58
+        b.append(f'<line x1="{x}" y1="0" x2="{x + 620}" y2="620" stroke="{wire}" stroke-width="3" opacity=".42"/>')
+        b.append(f'<line x1="{x}" y1="620" x2="{x + 620}" y2="0" stroke="{wire}" stroke-width="3" opacity=".42"/>')
+    stem = mix(c, "#0d2a1b", .4)
+    b.append(f'<path d="M52 574 C150 486 214 392 298 306 S436 182 552 118" stroke="{stem}" stroke-width="8" fill="none" stroke-linecap="round"/>')
+    rnd = random.Random(11)
+    for i in range(15):
+        t = i / 14
+        x = 52 + 500 * t
+        y = 574 - 456 * (t ** 1.12)
+        r = 30 - t * 12
+        side = -1 if i % 2 else 1
+        ang = rnd.uniform(-64, 64) * side
+        b.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r:.0f}" ry="{r * .46:.0f}" '
+                 f'fill="{mix(c, "#20553a", .3)}" transform="rotate({ang:.0f} {x:.0f} {y:.0f})"/>')
+    rnd2 = random.Random(12)
+    for _ in range(9):
+        x, y = rnd2.uniform(60, 540), rnd2.uniform(80, 520)
+        b.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{rnd2.uniform(2, 4.5):.1f}" fill="#f6efd8" opacity=".5"/>')
+    return wrap(d, "".join(b), .09)
+
+
+# ---------------------------------------------------------------- g8 kettle on a ring
+def g8(c):
+    d = (f'<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{mix(c, "#f0dcc0", .5)}"/>'
+         f'<stop offset="1" stop-color="{mix(c, "#e2b98c", .35)}"/></linearGradient>'
+         f'<radialGradient id="gl"><stop offset="0" stop-color="#ff9a4a" stop-opacity=".55"/>'
+         f'<stop offset="1" stop-color="#ff9a4a" stop-opacity="0"/></radialGradient>')
+    b = [f'<rect width="600" height="600" fill="url(#wl)"/>',
+         f'<rect y="404" width="600" height="196" fill="{mix(c, "#2a160c", .5)}"/>',
+         f'<ellipse cx="300" cy="404" rx="250" ry="34" fill="{mix(c, "#170c06", .6)}"/>',
+         f'<ellipse cx="300" cy="392" rx="196" ry="26" fill="url(#gl)"/>',
+         f'<ellipse cx="300" cy="392" rx="150" ry="15" fill="#1a0d07"/>']
+    copper = mix(c, "#f0a06a", .28)
+    dark = mix(c, "#33160a", .62)
+    # body
+    b.append(f'<path d="M300 152 C352 152 396 190 404 250 C410 302 396 352 372 374 '
+             f'C352 392 320 398 300 398 C280 398 248 392 228 374 C204 352 190 302 196 250 '
+             f'C204 190 248 152 300 152 Z" fill="{copper}"/>')
+    b.append(f'<path d="M300 152 C352 152 396 190 404 250 C410 302 396 352 372 374 '
+             f'C352 392 320 398 300 398 Z" fill="{mix(c, "#ffd9b0", .35)}" opacity=".28"/>')
+    # lid and knob
+    b.append(f'<ellipse cx="300" cy="158" rx="62" ry="16" fill="{dark}"/>')
+    b.append(f'<ellipse cx="300" cy="152" rx="30" ry="9" fill="{copper}"/>')
+    # spout
+    b.append(f'<path d="M196 258 C160 246 130 232 108 208 C104 202 108 196 116 198 '
+             f'C146 206 176 224 198 236 Z" fill="{copper}"/>')
+    # handle
+    b.append(f'<path d="M374 226 C438 216 470 268 452 316 C440 350 408 366 384 356" '
+             f'stroke="{dark}" stroke-width="18" fill="none" stroke-linecap="round"/>')
+    # steam
+    for i, (x, y0) in enumerate([(262, 120), (300, 104), (338, 122)]):
+        b.append(f'<path d="M{x} {y0} C{x - 26} {y0 - 34} {x + 26} {y0 - 58} {x - 6} {y0 - 96}" '
+                 f'stroke="#fff8ec" stroke-opacity=".55" stroke-width="7" fill="none" stroke-linecap="round"/>')
+    return wrap(d, "".join(b), .1)
+
+
 DRAW = {"a1": a1, "a2": a2, "a3": a3, "a4": a4, "a5": a5, "a6": a6, "a7": a7,
-        "g1": g1, "g2": g2, "g3": g3, "g4": g4, "g5": g5, "g6": g6}
+        "g1": g1, "g2": g2, "g3": g3, "g4": g4, "g5": g5, "g6": g6, "g7": g7, "g8": g8}
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
