@@ -452,7 +452,13 @@ private fun ChipsPanel(
                     horizontalArrangement = Arrangement.spacedBy(metrics.dp(SHOWS_CHIP_GAP)),
                 ) {
                     chipGridCells(scene.chips, row, SHOWS_CHIP_COLUMNS).forEach { cell ->
-                        LibraryChip(cell.chip, look, metrics, shows, Modifier.weight(cell.share)) { actions.openShow(cell.chip.status.show.id) }
+                        LibraryChip(
+                            cell.chip,
+                            look,
+                            metrics,
+                            shows,
+                            Modifier.weight(cell.share),
+                        ) { actions.openShow(cell.chip.status.show.id) }
                     }
                 }
             }

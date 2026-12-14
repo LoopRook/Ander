@@ -147,7 +147,13 @@ fun podcastAPlaySize(m: ShowsMetrics): Float = m.tap(PODCAST_A_PLAY_SIZE)
 /** A list row's height: 80, or what its two lines of text and 10 of padding need at this text size, and never under 48 dp. */
 fun podcastAListRowHeight(m: ShowsMetrics): Float {
     val text = m.lineUnits(PODCAST_A_LIST_NAME_SP, PODCAST_A_LIST_NAME_LINE) + m.lineUnits(PODCAST_A_LIST_FACT_SP, PODCAST_A_LIST_FACT_LINE)
-    return m.tap(maxOf(PODCAST_A_LIST_ROW, text + PODCAST_A_LIST_TEXT_GAP + 2 * PODCAST_A_LIST_PAD_Y, podcastAPlaySize(m) + 2f * PODCAST_A_LIST_PAD_Y))
+    return m.tap(
+        maxOf(
+            PODCAST_A_LIST_ROW,
+            text + PODCAST_A_LIST_TEXT_GAP + 2 * PODCAST_A_LIST_PAD_Y,
+            podcastAPlaySize(m) + 2f * PODCAST_A_LIST_PAD_Y,
+        ),
+    )
 }
 
 /** A chip's height: 52, or one line of its text plus 12, and never under 48 dp. */

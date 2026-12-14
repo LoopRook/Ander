@@ -117,6 +117,7 @@ class PodcastPicksTest {
                     listOf(item("old21", "21 days ago"), item("fresh", "2 days ago"), item("undated", null)),
                     today,
                 )
+
         fun ids(groups: List<DayGroup>) = groups.flatMapTo(HashSet()) { group -> group.episodes.map { it.song.id } }
         assertEquals(setOf("fresh", "undated"), ids(newEpisodes(store, today)))
         val pool = newEpisodes(store, today, NEWS_KEEP_DAYS, splitUnreadable = true)

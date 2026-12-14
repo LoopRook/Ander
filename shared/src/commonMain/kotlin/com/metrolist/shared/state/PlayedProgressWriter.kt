@@ -108,7 +108,12 @@ class PlayedProgressWriter(
 class DatabasePlayedStore(
     private val database: MusicDatabase,
 ) : PlayedProgressWriter.Store {
-    override suspend fun position(songId: String): Long? = database.dao().getSongById(songId)?.song?.playbackPosition
+    override suspend fun position(songId: String): Long? =
+        database
+            .dao()
+            .getSongById(songId)
+            ?.song
+            ?.playbackPosition
 
     override suspend fun write(
         song: SongItem,

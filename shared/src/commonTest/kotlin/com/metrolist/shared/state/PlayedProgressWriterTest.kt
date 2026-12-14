@@ -22,7 +22,8 @@ class PlayedProgressWriterTest {
     private val length = 40 * 60_000L
     private val tenMinutes = 10 * 60_000L
 
-    private fun song(id: String) = SongItem(id = id, title = "Episode $id", thumbnail = null, artists = emptyList(), album = null, podcastId = "show")
+    private fun song(id: String) =
+        SongItem(id = id, title = "Episode $id", thumbnail = null, artists = emptyList(), album = null, podcastId = "show")
 
     /** The phone's saved positions, as the writer and the player's own checkpoint writer both reach them. */
     private class FakePhone(

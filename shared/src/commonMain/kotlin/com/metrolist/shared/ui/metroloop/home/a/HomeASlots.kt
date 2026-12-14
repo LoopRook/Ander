@@ -79,7 +79,7 @@ class HomeAPodcastContext(
     /** T80: Library chips take a wash of their cover. */
     val chipTint: Boolean = false,
     /** T80: marking a part-played item as played, and its Undo. */
-    val swipes: PlayedSwipeHolder = PlayedSwipeHolder { _, _, _ -> },
+    val swipes: PlayedSwipeHolder = PlayedSwipeHolder(null),
     val animationsOn: Boolean = true,
 )
 

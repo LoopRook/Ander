@@ -140,7 +140,11 @@ class PodcastAShowsListTest {
         val layout = podcastAShowsLayout(model(listOf(unknown)))
         assertTrue(layout.items.filterIsInstance<AShowsRow>().isEmpty())
         assertTrue(layout.items.filterIsInstance<AShowsLabel>().none { it.kind == AShowsLabelKind.DAY })
-        val chips = layout.items.filterIsInstance<AShowsChips>().single().chips
+        val chips =
+            layout.items
+                .filterIsInstance<AShowsChips>()
+                .single()
+                .chips
         assertEquals(1, chips.size)
         assertTrue(chips.single().newDot)
     }
