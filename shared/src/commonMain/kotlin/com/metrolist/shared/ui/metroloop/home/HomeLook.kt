@@ -8,13 +8,11 @@ package com.metrolist.shared.ui.metroloop.home
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.ui.metroloop.home.a.fromCoverInk
 import com.metrolist.shared.ui.theme.contrastRatio
-import kotlin.math.roundToInt
 
 /** Style A's two inks. */
 private val InkA = Color(0xFF141416)
@@ -88,8 +86,6 @@ data class HomeLookInput(
     val accentB: Color = Color(0xFFE4354A),
     val systemDark: Boolean = false,
     val cover: Color? = null,
-    /** T83: how much of the cover Mural's Dark top takes (the temporary Dark tint slider); 0 to 0.4. */
-    val darkTintShareA: Float = COVER_SHARE_TOP_A_DARK,
 )
 
 /**
@@ -125,7 +121,8 @@ private fun effectiveTheme(
     }
 
 private fun resolveStyleA(input: HomeLookInput): HomeLook {
-    val theme = effectiveTheme(input.themeA, input.systemDark, input.cover)
+    // T84: Mural has no From cover theme; an old stored one counts as Dark (the colour source is the app's job, see HomeCoverTint).
+    val theme = effectiveTheme(muralTheme(input.themeA), input.systemDark, input.cover)
     val background =
         when (theme) {
             HomeThemeChoice.LIGHT -> PageLightA
@@ -139,16 +136,12 @@ private fun resolveStyleA(input: HomeLookInput): HomeLook {
             else -> InkALight
         }
     val isDark = ink.luminance() > background.luminance()
-    // A bright cover would swallow white text; the pictures show the tint darkened until it does not.
-    val darkenedTop = darkenUntilReadable(input.cover ?: TintDarkA, InkALight, TEXT_CONTRAST)
-    // T70 (owner, 2026-12-12, on trial): Dark takes a hint of the cover at the top. Set COVER_SHARE_TOP_A_DARK to 0 to
-    // remove it, or read it from a setting to make it an option.
+    // T84 (owner, 2026-12-14): Light takes 40% of the cover at the top, Dark a fixed 25%.
     val backgroundTop =
         when (theme) {
             HomeThemeChoice.LIGHT -> input.cover?.let { mixSrgb(it, TintLightA, COVER_SHARE_TOP_A) } ?: TintLightA
-            HomeThemeChoice.FROM_COVER -> darkenedTop
             HomeThemeChoice.CUSTOM -> background
-            else -> darkTopA(input.cover, input.darkTintShareA)
+            else -> darkTopA(input.cover, COVER_SHARE_TOP_A_DARK)
         }
     val accent =
         when (theme) {
@@ -328,12 +321,9 @@ fun pageIconsAreDark(
     return !look.isDark
 }
 
-/** The stored Dark tint as the slider shows it: a step of 5, 0 to 40. A hand-edited or restored value cannot disagree with the row. */
-fun normalizeDarkTintPercent(raw: Int): Int = (raw / 5f).roundToInt().times(5).coerceIn(0, 40)
-
 private const val COVER_SHARE_TOP_A = 0.40f
 
-/** Style A's Dark top: the fixed grey with [share] (default [COVER_SHARE_TOP_A_DARK]) of the cover mixed in, darkened if white text needs it. */
+/** Style A's Dark top: the fixed grey with [share] (always [COVER_SHARE_TOP_A_DARK]) of the cover mixed in, darkened if white text needs it. */
 internal fun darkTopA(
     cover: Color?,
     share: Float,
@@ -344,8 +334,8 @@ internal fun darkTopA(
         darkenUntilReadable(mixSrgb(cover, TintDarkA, share), InkALight, TEXT_CONTRAST)
     }
 
-/** How much of the cover style A's Dark theme shows at the top (round 18, option 1). 0 turns it off. */
-internal val COVER_SHARE_TOP_A_DARK = MetroLoopHomeDarkTintDefaultPercent / 100f
+/** How much of the cover style A's Dark theme shows at the top (owner, 2026-12-14: 25%). */
+internal const val COVER_SHARE_TOP_A_DARK = 0.25f
 private const val COVER_WALL_B = 0.62f
 private const val COVER_WALL_HI_B = 0.70f
 private const val COVER_FLOOR_B = 0.34f

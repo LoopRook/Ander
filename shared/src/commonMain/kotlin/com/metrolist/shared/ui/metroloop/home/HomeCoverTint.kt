@@ -1,7 +1,8 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T83: which cover colour tints Mural (style A), and how calmly it changes. The decision is pure (a small state machine
- * stepped with a clock); [HomeACoverTintDriver] drives it and the page fades the result.
+ * T83/T84: which cover colour tints Mural (style A) or paints Slate (style B), and how calmly it changes. The decision is
+ * pure (a small state machine stepped with a clock); [HomeCoverTintDriver] drives it and the page fades the result. Both
+ * styles share all of it; only the source rule ([CoverTintRule]) differs.
  */
 
 package com.metrolist.shared.ui.metroloop.home
@@ -40,9 +41,26 @@ data class CoverTintKey(
     val id: String,
 )
 
+/**
+ * Where a style takes its colour from. SONG_WHILE_PLAYING: the song while it plays, the Your Mix cover in front otherwise
+ * (Mural with "Colour follows what's playing"). ALWAYS_MIX: the Your Mix cover (Mural with it off, and Custom). SONG_ONLY: the
+ * song, playing or paused, and nothing when none is loaded (Slate's From cover).
+ */
+enum class CoverTintRule { SONG_WHILE_PLAYING, ALWAYS_MIX, SONG_ONLY }
+
+/** Mural's rule: Custom stays untinted by the switch (it keeps the Your Mix cover for its From cover lettering). */
+fun muralTintRule(
+    theme: HomeThemeChoice,
+    followsPlaying: Boolean,
+): CoverTintRule =
+    if (theme != HomeThemeChoice.CUSTOM && followsPlaying) CoverTintRule.SONG_WHILE_PLAYING else CoverTintRule.ALWAYS_MIX
+
+/** Slate's rule: only its From cover theme follows the song; any other theme needs no colour, so null (no driver, no timers). */
+fun slateTintRule(theme: HomeThemeChoice): CoverTintRule? = if (theme == HomeThemeChoice.FROM_COVER) CoverTintRule.SONG_ONLY else null
+
 /** Everything the choice reads. */
 data class CoverTintInput(
-    val theme: HomeThemeChoice,
+    val rule: CoverTintRule,
     val playState: CoverPlayState,
     val songId: String?,
     val songColor: Color?,
@@ -57,8 +75,8 @@ data class CoverTintChoice(
 )
 
 /**
- * The source for each case. Only the From cover theme follows the song, and only while it plays; otherwise the Your Mix
- * cover in front. A source without a colour hands over to the other one; with neither there is no tint.
+ * The source for each case (see [CoverTintRule]). A source without a colour hands over to the other one; with neither
+ * there is no tint.
  */
 fun chooseCoverTint(input: CoverTintInput): CoverTintChoice? {
     val song =
@@ -72,7 +90,11 @@ fun chooseCoverTint(input: CoverTintInput): CoverTintChoice? {
 }
 
 private fun wantsSong(input: CoverTintInput): Boolean =
-    input.theme == HomeThemeChoice.FROM_COVER && input.playState == CoverPlayState.PLAYING
+    when (input.rule) {
+        CoverTintRule.SONG_WHILE_PLAYING -> input.playState == CoverPlayState.PLAYING
+        CoverTintRule.SONG_ONLY -> input.playState != CoverPlayState.NONE
+        CoverTintRule.ALWAYS_MIX -> false
+    }
 
 /** The most a song's colour is waited for when it never reports back (taking it from the cover normally takes well under a second). */
 const val COVER_TINT_PENDING_MAX_MS = 10_000L
@@ -93,6 +115,8 @@ data class CoverTintState(
         nowMs: Long,
         input: CoverTintInput,
     ): CoverTintState {
+        // Slate with nothing loaded has no colour at all: start afresh, so the next song is taken at once.
+        if (input.rule == CoverTintRule.SONG_ONLY && input.playState == CoverPlayState.NONE) return CoverTintState()
         val current = adoptedKey
         // The song's colour is on its way: keep what is on show rather than dip to the mix and back (but not for ever).
         val awaiting = input.songPending && wantsSong(input) && current != null
@@ -142,15 +166,21 @@ fun coverPlayState(
         else -> CoverPlayState.PAUSED
     }
 
-/** The settled cover colour for style A's look; written by [HomeACoverTintDriver] only while Mural's route is composed. */
-object HomeACoverTint {
+/** What one style's driver publishes: the settled colour, and how many times the driver (re)started. */
+class CoverTintHolder {
     var color: Color? by mutableStateOf(null)
-
-    /** The last extracted song cover colour with the cover it came from, handed over by the app for Mural's route to read. */
-    var songCover: SongCover? by mutableStateOf(null)
 
     /** Counts the times the driver (re)started; the page takes the tint change that follows at once, with no fade. */
     var arrivals: Int by mutableStateOf(0)
+}
+
+/** The settled cover colours, written by [HomeCoverTintDriver] only while that style's route is composed. */
+object HomeCoverTint {
+    val mural = CoverTintHolder()
+    val slate = CoverTintHolder()
+
+    /** The last extracted song cover colour with the cover it came from, handed over by the app for the routes to read. */
+    var songCover: SongCover? by mutableStateOf(null)
 }
 
 /** What taking a colour from the cover at [key] (its thumbnail address) gave: [color] is null when it finished with nothing. */
@@ -172,13 +202,16 @@ fun songTintPending(
 ): Boolean = thumbnail != null && cover?.key != thumbnail
 
 /**
- * Runs the settle state machine while Mural's route is composed and the app is in front (the caller composes it only
- * then; Style B, Metrolist, other tabs and a backgrounded app run no timer) and publishes the settled colour in [HomeACoverTint]. It does not animate: the page fades the tint where it is
+ * Runs the settle state machine while a style's route is composed and the app is in front (the caller composes it only
+ * then; Metrolist, other tabs, a backgrounded app and Slate's other themes run no timer) and publishes the settled colour in [holder]. It does not animate: the page fades the tint where it is
  * drawn. Leaving keeps the last colour (nothing runs while away); coming back adopts the current choice at once, and
  * [rememberTintSpec] keeps that first move from fading.
  */
 @Composable
-fun HomeACoverTintDriver(input: CoverTintInput) {
+fun HomeCoverTintDriver(
+    holder: CoverTintHolder,
+    input: CoverTintInput,
+) {
     val origin = remember { TimeSource.Monotonic.markNow() }
     var state by remember { mutableStateOf(CoverTintState().step(0L, input)) }
     LaunchedEffect(input) {
@@ -190,14 +223,22 @@ fun HomeACoverTintDriver(input: CoverTintInput) {
         }
     }
     // A fresh start (Home appearing, or the app coming back to the front) is an arrival: the page takes the first move at once.
-    LaunchedEffect(Unit) { HomeACoverTint.arrivals += 1 }
-    LaunchedEffect(state.adopted) { state.adopted?.let { HomeACoverTint.color = it } }
+    LaunchedEffect(Unit) { holder.arrivals += 1 }
+    // Mural keeps its last colour when none is on offer; Slate with nothing loaded clears it (today's fallback).
+    val clears = input.rule == CoverTintRule.SONG_ONLY
+    LaunchedEffect(state.adopted, clears) {
+        val adopted = state.adopted
+        if (adopted != null || clears) holder.color = adopted
+    }
 }
 
 /** How the page moves its top tint: [COVER_TINT_FADE_MS] while it stays on screen, but no fade just after an arrival. */
 @Composable
-fun rememberTintSpec(animationsOn: Boolean): AnimationSpec<Color> {
-    val arrival = HomeACoverTint.arrivals
+fun rememberTintSpec(
+    holder: CoverTintHolder,
+    animationsOn: Boolean,
+): AnimationSpec<Color> {
+    val arrival = holder.arrivals
     var settledFor by remember { mutableStateOf(-1) }
     LaunchedEffect(arrival) {
         delay(COVER_TINT_ARRIVAL_MS)

@@ -42,11 +42,27 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(7, settings.metroLoopHomeNewDays.days)
         assertFalse(settings.metroLoopHomePlayButtonsA)
         assertFalse(settings.metroLoopHomeChipTintA)
-        assertEquals(15, settings.metroLoopHomeDarkTintA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
             assertNull(map.getLongOrNull(key), key)
         }
+    }
+
+    @Test
+    fun aStoredMuralFromCoverReadsAsDarkWithTheSwitchOn() {
+        val map = MapSettings().apply { putInt("metroloop_home_theme_a", 2) }
+        val settings = Settings(map)
+        assertEquals(HomeThemeChoice.DARK, settings.metroLoopHomeThemeA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
+        // Slate keeps its From cover
+        map.putInt("metroloop_home_theme_b", 2)
+        assertEquals(HomeThemeChoice.FROM_COVER, Settings(map).metroLoopHomeThemeB)
+        // choosing another theme afterwards sticks
+        settings.metroLoopHomeThemeA = HomeThemeChoice.LIGHT
+        assertEquals(HomeThemeChoice.LIGHT, settings.metroLoopHomeThemeA)
+        settings.metroLoopHomeTintFollowsA = false
+        assertFalse(Settings(map).metroLoopHomeTintFollowsA)
     }
 
     @Test
@@ -168,13 +184,14 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_new_days", com.metrolist.shared.constants.MetroLoopHomeNewDaysKey)
         assertEquals("metroloop_home_play_buttons_a", com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey)
         assertEquals("metroloop_home_chip_tint_a", com.metrolist.shared.constants.MetroLoopHomeChipTintAKey)
-        assertEquals("metroloop_home_dark_tint_a", com.metrolist.shared.constants.MetroLoopHomeDarkTintAKey)
+        assertEquals("metroloop_home_tint_follows_a", com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey)
     }
 
     private companion object {
         val HOME_KEYS =
             listOf(
                 "metroloop_home_style",
+                "metroloop_home_tint_follows_a",
                 "metroloop_home_theme_a",
                 "metroloop_home_theme_b",
                 "metroloop_home_background_a",

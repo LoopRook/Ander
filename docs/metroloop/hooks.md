@@ -225,18 +225,21 @@ Style A's pages are MetroLoop's own (`shared/.../ui/metroloop/home/a/`, `android
 | `shared/.../ui/metroloop/home/side/HomeSide.kt` | New `HomeSideUse` and `homeSideUse(style, placementA, podcastsHidden)`: which styles get the bar button and side back | MetroLoop's own file; MetrolistApp reads it (T59 lines above). |
 | `shared/.../ui/metroloop/home/HomeLook.kt` (`// MetroLoop: T59`) | Style A's From the cover lettering uses `fromCoverInk` (the mockup's OKLab rule, then moved until it reads 4.5:1) instead of the cover moved towards black or white | MetroLoop's own file. Only the hidden style A Custom look changes. |
 
-### T83: Mural's cover tint (upstream hooks)
+### T83 and T84: the cover tint (upstream hooks)
 
-The logic is MetroLoop's own (`shared/.../ui/metroloop/home/HomeCoverTint.kt`). Search the files for `// MetroLoop: T83`.
+The logic is MetroLoop's own (`shared/.../ui/metroloop/home/HomeCoverTint.kt`), one state machine and driver for both styles with a source rule each (`CoverTintRule`). Search the files for `// MetroLoop: T83` and `// MetroLoop: T84`.
 
 | File | Change | Why |
 |---|---|---|
-| `androidApp/.../ui/MetrolistApp.kt` | One import (`HomeACoverTint`), the style A branch of the `cover =` argument is now `HomeACoverTint.color ?: homeCoverColor` (was `HomeAMixLeaderColor.color ?: homeCoverColor`), and `HomeARoute(...)` also gets `homeCoverColor` | From cover follows the playing song while playing, the Your Mix cover otherwise; changes settle (5 s song, 1 s mix). Style B and Metrolist still pass `homeCoverColor` straight through |
-| `androidApp/.../ui/metroloop/HomeARoute.kt` | Runs `HomeACoverTintDriver` (the settle state machine, only while Mural's route is composed and the lifecycle is RESUMED) from the player's song, play intent (`wantsPlaybackState`) and `isPlaying`; the song colour comes from `songTintColor(thumbnail, HomeACoverTint.songCover)` | Timers run only while Mural is shown and the app is in front; a colour that belongs to another song's cover counts as missing |
-| `androidApp/.../viewmodels/PlaybackViewModel.kt` | New `homeCover` flow (`SongCover(url, colour)`), set beside `homeCoverColor` in `extractHomeCoverColor` and cleared with it | The root hands it to `HomeACoverTint.songCover` |
-| `shared/.../ui/metroloop/home/a/HomeAPage.kt`, `HomeAPodcastPage.kt` | The top tint animates with `rememberTintSpec` (2 s, no fade in the first 0.6 s after the page appears); `HOME_A_TINT_MS` removed | The fade is drawn where the tint is, so only the page background redraws per frame, not the app theme |
-| `shared/.../settings/Settings.kt`, `constants/MetroLoopPreferenceKeys.kt` | Key `metroloop_home_dark_tint_a` (`metroLoopHomeDarkTintA`, Int percent, default 15) | TEMPORARY Dark tint slider. When the owner picks a value it becomes `COVER_SHARE_TOP_A_DARK` and the key, slider and strings go |
-| `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt`, `composeResources/values/metroloop_strings.xml` | The "Dark tint" slider (0 to 40 in steps of 5), Mural rows, debug builds only | Same |
+| `androidApp/.../ui/MetrolistApp.kt` | Imports (`HomeCoverTint`, `HomeThemeChoice`); the `cover =` argument is `HomeCoverTint.mural.color ?: homeCoverColor` in Mural, `HomeCoverTint.slate.color ?: homeCoverColor` in Slate's From cover theme, `homeCoverColor` otherwise; `HomeCoverTint.songCover` is set from `homeCover` | Each route publishes its settled colour with no animation; the app theme never animates |
+| `androidApp/.../ui/metroloop/HomeARoute.kt` | Runs `HomeCoverTintDriver(HomeCoverTint.mural, ...)` while the route is composed and the app is RESUMED; rule from `muralTintRule(theme, settings.metroLoopHomeTintFollowsA)` | Timers only while Mural is shown and in front |
+| `androidApp/.../ui/metroloop/HomeBRoute.kt` | Runs `HomeCoverTintDriver(HomeCoverTint.slate, ...)` only when `slateTintRule(themeB)` is not null (From cover) and the app is RESUMED | Slate's other themes start no timer |
+| `androidApp/.../viewmodels/PlaybackViewModel.kt` | `homeCover` flow (`SongCover(url, colour)`), set beside `homeCoverColor` | Colour travels with its cover |
+| `shared/.../ui/metroloop/home/a/HomeAPage.kt`, `HomeAPodcastPage.kt` | The top tint animates with `rememberTintSpec(HomeCoverTint.mural, ...)` | Fade drawn in the page only |
+| `shared/.../ui/metroloop/home/b/HomeBPage.kt`, `HomeBPodcastPage.kt`, `HomeBBackground.kt`, new `HomeBRoomFade.kt` | The four background colours come from `rememberHomeBRoom` (the shared 2 s fade, read while drawing) | Slate's fade is drawn in the page only |
+| `shared/.../settings/Settings.kt`, `MetroLoopSettingEnums.kt`, `constants/MetroLoopPreferenceKeys.kt` | New key `metroloop_home_tint_follows_a` (`metroLoopHomeTintFollowsA`, default on); `metroLoopHomeThemeA` reads a stored From cover as Dark (`muralTheme`); the T83 Dark tint key is gone | T84 owner decision: Mural has no From cover theme; the switch replaces it |
+| `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt`, `composeResources/values/metroloop_strings.xml` | Mural's theme list has no From cover; the "Colour follows what's playing" switch (not shown for Custom); the Dark tint slider and strings removed | Same |
+| `shared/.../ui/metroloop/home/HomeLook.kt` | `COVER_SHARE_TOP_A_DARK = 0.25`; `darkTintShareA` removed; Mural's From cover look removed | Fixed Dark tint of 25% |
 
 ### T60: style A's Your Mix (upstream hook)
 

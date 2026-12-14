@@ -35,6 +35,7 @@ import androidx.compose.ui.zIndex
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 
@@ -70,7 +71,7 @@ fun HomeAPage(
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
-        val top = animateColorAsState(look.backgroundTop, rememberTintSpec(animationsOn), label = "homeATint")
+        val top = animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, animationsOn), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val context = remember(state, look, actions) { HomeAMusicContext(state, look, actions) }
         Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {

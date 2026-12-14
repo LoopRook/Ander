@@ -167,8 +167,7 @@ import com.metrolist.shared.constants.MetroLoopHomeBarNamesKey // MetroLoop: T48
 import com.metrolist.shared.constants.MetroLoopHomeBarShapeKey // MetroLoop: T40 home bar keys
 import com.metrolist.shared.constants.MetroLoopHomeChipTintAKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomeCubeSidesBKey // MetroLoop: T49 style B page keys
-import com.metrolist.shared.constants.MetroLoopHomeDarkTintAKey // MetroLoop: T83
-import com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent // MetroLoop: T83
+import com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey // MetroLoop: T84
 import com.metrolist.shared.constants.MetroLoopHomeLetteringAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeLetteringColorAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeMixLookBKey // MetroLoop: T49 style B page keys
@@ -1122,7 +1121,14 @@ class Settings(
     // MetroLoop: home styles (T39), standalone and outside the presets. Colours are Longs in the same format as
     // selectedThemeColor (24-bit RGB); the defaults are the plan's ready colours.
     var metroLoopHomeStyle by preference(MetroLoopHomeStyleKey, HomeStyle.METROLIST) // MetroLoop: T39
-    var metroLoopHomeThemeA by preference(MetroLoopHomeThemeAKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
+    private var metroLoopHomeThemeAStored by preference(MetroLoopHomeThemeAKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
+
+    // MetroLoop: T84 Mural has no From cover theme any more: an older stored one reads as Dark (the switch below defaults to on).
+    var metroLoopHomeThemeA: HomeThemeChoice
+        get() = muralTheme(metroLoopHomeThemeAStored)
+        set(value) {
+            metroLoopHomeThemeAStored = value
+        }
     var metroLoopHomeThemeB by preference(MetroLoopHomeThemeBKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
     var metroLoopHomeBackgroundA by preference(MetroLoopHomeBackgroundAKey, 0xF6EFE2L) // MetroLoop: T39
     var metroLoopHomeLetteringA by preference(MetroLoopHomeLetteringAKey, HomeLettering.PLAIN) // MetroLoop: T39
@@ -1145,9 +1151,9 @@ class Settings(
     var metroLoopHomePlayButtonsA by preference(MetroLoopHomePlayButtonsAKey, false) // MetroLoop: T80
     var metroLoopHomeChipTintA by preference(MetroLoopHomeChipTintAKey, false) // MetroLoop: T80
 
-    // MetroLoop: T83 TEMPORARY: Mural's Dark tint in percent (0 to 40, default 15). Once the owner picks a value it becomes
-    // COVER_SHARE_TOP_A_DARK again and this key goes.
-    var metroLoopHomeDarkTintA by preference(MetroLoopHomeDarkTintAKey, MetroLoopHomeDarkTintDefaultPercent)
+    // MetroLoop: T84 "Colour follows what's playing": on = the playing song's cover tints Mural while it plays (the Your Mix
+    // cover in front otherwise); off = always the Your Mix cover. Not read for Custom.
+    var metroLoopHomeTintFollowsA by preference(MetroLoopHomeTintFollowsAKey, true)
 
     // MetroLoop: Automix (track analysis for smart transitions), off by default
     var metroLoopAutomix by preference(MetroLoopAutomixKey, false)

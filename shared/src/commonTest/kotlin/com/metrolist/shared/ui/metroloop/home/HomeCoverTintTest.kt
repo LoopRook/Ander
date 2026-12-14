@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T83: the cover colour choice and its settle times, and the Dark tint share reaching the look.
+ * T83/T84: the cover colour choice per rule and style, its settle times, and the fixed Dark tint reaching the look.
  */
 
 package com.metrolist.shared.ui.metroloop.home
@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.metroloop.home
 import androidx.compose.ui.graphics.Color
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
+import com.metrolist.shared.ui.metroloop.home.b.toRoom
 import com.metrolist.shared.ui.theme.contrastRatio
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,23 +23,111 @@ class HomeCoverTintTest {
     private val mix2 = Color(0xFFCCCC33)
 
     private fun input(
-        theme: HomeThemeChoice = HomeThemeChoice.FROM_COVER,
+        rule: CoverTintRule = CoverTintRule.SONG_WHILE_PLAYING,
         play: CoverPlayState = CoverPlayState.PLAYING,
         songId: String? = "s1",
         songColor: Color? = song,
         mixColor: Color? = mix,
         pending: Boolean = false,
-    ) = CoverTintInput(theme, play, songId, songColor, mixColor, pending)
+    ) = CoverTintInput(rule, play, songId, songColor, mixColor, pending)
 
     @Test
-    fun lightDarkAndCustomAlwaysUseTheMixCover() {
-        for (theme in listOf(HomeThemeChoice.LIGHT, HomeThemeChoice.DARK, HomeThemeChoice.CUSTOM, HomeThemeChoice.SYSTEM)) {
-            assertEquals(mix, chooseCoverTint(input(theme = theme))?.color)
+    fun switchOnFollowsTheSongForLightDarkAndSystemSwitchOffAlwaysUsesTheMix() {
+        for (theme in listOf(HomeThemeChoice.LIGHT, HomeThemeChoice.DARK, HomeThemeChoice.SYSTEM)) {
+            val on = muralTintRule(theme, followsPlaying = true)
+            val off = muralTintRule(theme, followsPlaying = false)
+            assertEquals(CoverTintRule.SONG_WHILE_PLAYING, on, "$theme")
+            assertEquals(CoverTintRule.ALWAYS_MIX, off, "$theme")
+            assertEquals(song, chooseCoverTint(input(rule = on, play = CoverPlayState.PLAYING))?.color, "$theme playing")
+            assertEquals(mix, chooseCoverTint(input(rule = on, play = CoverPlayState.PAUSED))?.color, "$theme paused")
+            assertEquals(mix, chooseCoverTint(input(rule = on, play = CoverPlayState.NONE, songId = null, songColor = null))?.color)
+            assertEquals(mix, chooseCoverTint(input(rule = off, play = CoverPlayState.PLAYING))?.color, "$theme off, playing")
+            assertEquals(mix, chooseCoverTint(input(rule = off, play = CoverPlayState.PAUSED))?.color, "$theme off, paused")
         }
     }
 
     @Test
-    fun fromCoverFollowsTheSongWhilePlayingAndTheMixOtherwise() {
+    fun customIgnoresTheSwitch() {
+        assertEquals(CoverTintRule.ALWAYS_MIX, muralTintRule(HomeThemeChoice.CUSTOM, followsPlaying = true))
+        assertEquals(CoverTintRule.ALWAYS_MIX, muralTintRule(HomeThemeChoice.CUSTOM, followsPlaying = false))
+    }
+
+    @Test
+    fun slateOnlyFollowsTheSongInItsFromCoverTheme() {
+        assertEquals(CoverTintRule.SONG_ONLY, slateTintRule(HomeThemeChoice.FROM_COVER))
+        for (theme in listOf(HomeThemeChoice.LIGHT, HomeThemeChoice.DARK, HomeThemeChoice.SYSTEM, HomeThemeChoice.CUSTOM)) {
+            assertNull(slateTintRule(theme), "$theme starts no driver, so no timers")
+        }
+    }
+
+    @Test
+    fun slateKeepsThePausedSongsColourAndNeverUsesTheMix() {
+        val slate = CoverTintRule.SONG_ONLY
+        assertEquals(song, chooseCoverTint(input(rule = slate, play = CoverPlayState.PLAYING, mixColor = null))?.color)
+        assertEquals(song, chooseCoverTint(input(rule = slate, play = CoverPlayState.PAUSED, mixColor = null))?.color)
+        assertNull(chooseCoverTint(input(rule = slate, play = CoverPlayState.NONE, songId = null, songColor = null, mixColor = null)))
+        var s = CoverTintState().step(0, input(rule = slate, mixColor = null))
+        s = s.step(10_000, input(rule = slate, play = CoverPlayState.PAUSED, mixColor = null))
+        assertEquals(song, s.adopted)
+        assertNull(s.wakeInMs(10_000))
+    }
+
+    @Test
+    fun slateSettlesFiveSecondsBetweenSongsAndTakesTheFirstAtOnce() {
+        val slate = CoverTintRule.SONG_ONLY
+        var s = CoverTintState().step(0, input(rule = slate, mixColor = null))
+        assertEquals(song, s.adopted)
+        s = s.step(10_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
+        assertEquals(song, s.adopted)
+        assertEquals(5_000L, s.wakeInMs(10_000))
+        s = s.step(14_999, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
+        assertEquals(song, s.adopted)
+        s = s.step(15_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
+        assertEquals(song2, s.adopted)
+    }
+
+    @Test
+    fun slateHoldsTheColourWhileTheNextOnesIsPendingThenGivesUpAfterTenSeconds() {
+        val slate = CoverTintRule.SONG_ONLY
+        var s = CoverTintState().step(0, input(rule = slate, mixColor = null))
+        for (t in listOf(20_000L, 25_000L, 29_999L)) {
+            s = s.step(t, input(rule = slate, songId = "s2", songColor = null, pending = true, mixColor = null))
+            assertEquals(song, s.adopted, "at $t")
+        }
+        assertEquals(1L, s.wakeInMs(29_999))
+        // never reports back: nothing to take, so the colour on show stays (Slate has no mix to hand over to)
+        s = s.step(30_000, input(rule = slate, songId = "s2", songColor = null, pending = true, mixColor = null))
+        assertEquals(song, s.adopted)
+        // it lands late: five seconds count from then
+        s = s.step(31_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
+        s = s.step(35_999, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
+        assertEquals(song, s.adopted)
+        s = s.step(36_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null))
+        assertEquals(song2, s.adopted)
+    }
+
+    @Test
+    fun slateWithNothingLoadedStartsAfreshSoTheNextSongIsTakenAtOnce() {
+        val slate = CoverTintRule.SONG_ONLY
+        var s = CoverTintState().step(0, input(rule = slate, mixColor = null))
+        s = s.step(10_000, input(rule = slate, play = CoverPlayState.NONE, songId = null, songColor = null, mixColor = null))
+        assertNull(s.adopted)
+        assertNull(s.wakeInMs(10_000))
+        s = s.step(20_000, input(rule = slate, songId = "s9", songColor = song2, mixColor = null))
+        assertEquals(song2, s.adopted)
+    }
+
+    @Test
+    fun slateStaysCalmWhenPlayIntentHoldsThroughABufferStall() {
+        val slate = CoverTintRule.SONG_ONLY
+        var s = CoverTintState().step(0, input(rule = slate, mixColor = null))
+        s = s.step(5_000, input(rule = slate, play = coverPlayState(true, wantsPlayback = true, isPlaying = false), mixColor = null))
+        assertEquals(song, s.adopted)
+        assertNull(s.wakeInMs(5_000))
+    }
+
+    @Test
+    fun theFollowRuleUsesTheSongWhilePlayingAndTheMixOtherwise() {
         assertEquals(song, chooseCoverTint(input(play = CoverPlayState.PLAYING))?.color)
         assertEquals(mix, chooseCoverTint(input(play = CoverPlayState.PAUSED))?.color)
         assertEquals(mix, chooseCoverTint(input(play = CoverPlayState.NONE, songId = null, songColor = null))?.color)
@@ -48,7 +137,7 @@ class HomeCoverTintTest {
     fun missingColoursFallBackToTheOtherSourceThenToNothing() {
         assertEquals(mix, chooseCoverTint(input(songColor = null))?.color)
         assertEquals(song, chooseCoverTint(input(play = CoverPlayState.PAUSED, mixColor = null))?.color)
-        assertEquals(song, chooseCoverTint(input(theme = HomeThemeChoice.DARK, mixColor = null))?.color)
+        assertEquals(song, chooseCoverTint(input(rule = CoverTintRule.ALWAYS_MIX, mixColor = null))?.color)
         assertNull(chooseCoverTint(input(songColor = null, mixColor = null)))
     }
 
@@ -81,20 +170,20 @@ class HomeCoverTintTest {
 
     @Test
     fun aMixCoverIsAdoptedAfterOneSecond() {
-        var s = CoverTintState().step(0, input(theme = HomeThemeChoice.DARK))
-        s = s.step(5_000, input(theme = HomeThemeChoice.DARK, mixColor = mix2))
+        var s = CoverTintState().step(0, input(rule = CoverTintRule.ALWAYS_MIX))
+        s = s.step(5_000, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2))
         assertEquals(mix, s.adopted)
-        s = s.step(5_999, input(theme = HomeThemeChoice.DARK, mixColor = mix2))
+        s = s.step(5_999, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2))
         assertEquals(mix, s.adopted)
-        s = s.step(6_000, input(theme = HomeThemeChoice.DARK, mixColor = mix2))
+        s = s.step(6_000, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2))
         assertEquals(mix2, s.adopted)
     }
 
     @Test
     fun aMixCoverThatLeavesBeforeASecondIsNotAdopted() {
-        var s = CoverTintState().step(0, input(theme = HomeThemeChoice.DARK))
-        s = s.step(5_000, input(theme = HomeThemeChoice.DARK, mixColor = mix2))
-        s = s.step(5_500, input(theme = HomeThemeChoice.DARK, mixColor = mix))
+        var s = CoverTintState().step(0, input(rule = CoverTintRule.ALWAYS_MIX))
+        s = s.step(5_000, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2))
+        s = s.step(5_500, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix))
         assertEquals(mix, s.adopted)
         assertNull(s.wakeInMs(5_500))
     }
@@ -230,46 +319,43 @@ class HomeCoverTintTest {
     }
 
     @Test
-    fun theStoredDarkTintIsRoundedToTheSliderSteps() {
-        assertEquals(0, normalizeDarkTintPercent(-10))
-        assertEquals(15, normalizeDarkTintPercent(15))
-        assertEquals(15, normalizeDarkTintPercent(16))
-        assertEquals(20, normalizeDarkTintPercent(18))
-        assertEquals(40, normalizeDarkTintPercent(41))
-        assertEquals(40, normalizeDarkTintPercent(500))
-        assertEquals(15, com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent)
-    }
-
-    @Test
-    fun theDarkTintShareReachesTheLook() {
+    fun darkTakesAFixedQuarterOfTheCover() {
         val cover = Color(0xFFCC3333)
-
-        fun top(share: Float) =
-            resolveHomeLook(
-                HomeLookInput(style = HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover, darkTintShareA = share),
-            ).backgroundTop
-        assertEquals(darkTopA(null, 0.15f), darkTopA(null, 0f))
-        assertEquals(15f / 100f, COVER_SHARE_TOP_A_DARK)
-        assertEquals(darkTopA(cover, 0f), top(0f))
-        assertEquals(darkTopA(cover, 0.15f), top(0.15f))
-        assertEquals(darkTopA(cover, 0.40f), top(0.40f))
-        assertNotEquals(top(0f), top(0.15f))
-        assertNotEquals(top(0.15f), top(0.40f))
-        val defaultLook = resolveHomeLook(HomeLookInput(HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover))
-        assertEquals(top(0.15f), defaultLook.backgroundTop)
+        assertEquals(0.25f, COVER_SHARE_TOP_A_DARK)
+        val dark = resolveHomeLook(HomeLookInput(HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover))
+        assertEquals(darkTopA(cover, 0.25f), dark.backgroundTop)
+        assertNotEquals(darkTopA(cover, 0.15f), dark.backgroundTop)
+        // a stored Mural From cover reads as Dark, look and all
+        val old = resolveHomeLook(HomeLookInput(HomeStyle.HOME_A, themeA = HomeThemeChoice.FROM_COVER, cover = cover))
+        assertEquals(dark, old)
     }
 
     @Test
-    fun darkTextStaysReadableAtTheTopOfTheSlider() {
+    fun darkTextStaysReadableAtAQuarter() {
         val covers = listOf(Color.White, Color(0xFFFFE066), Color(0xFFCC3333), Color(0xFF33CCCC), Color.Black)
         for (cover in covers) {
-            val look =
-                resolveHomeLook(
-                    HomeLookInput(style = HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover, darkTintShareA = 0.40f),
-                )
+            val look = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover))
             assertTrue(contrastRatio(look.ink, look.backgroundTop) >= TEXT_CONTRAST, "ink on top for $cover")
             assertTrue(contrastRatio(look.inkSoft, look.background) >= TEXT_CONTRAST)
             assertTrue(contrastRatio(look.inkSoft, look.backgroundTop) >= 3.0, "soft ink on top for $cover")
         }
+    }
+
+    @Test
+    fun lightKeepsItsFortyPercentShare() {
+        val cover = Color(0xFFCC3333)
+        val light = resolveHomeLook(HomeLookInput(HomeStyle.HOME_A, themeA = HomeThemeChoice.LIGHT, cover = cover))
+        assertEquals(mixSrgb(cover, Color(0xFFF6F6F8), 0.40f), light.backgroundTop)
+    }
+
+    @Test
+    fun slateRoomFadesOnlyThroughTheStatesTheTestsHaveCovered() {
+        // the room read by the page is exactly the look's four colours
+        val look = resolveHomeLook(HomeLookInput(HomeStyle.HOME_B, themeB = HomeThemeChoice.FROM_COVER, cover = song))
+        val room = look.toRoom()
+        assertEquals(look.background, room.background)
+        assertEquals(look.wallLight, room.wallLight)
+        assertEquals(look.floor, room.floor)
+        assertEquals(look.deep, room.deep)
     }
 }
