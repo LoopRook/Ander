@@ -27,8 +27,13 @@ MAIN = {
     "g4": ("#4d7f41", "Fernhouse", "Moss Telephone"),
     "g5": ("#45468f", "Lowfield Choir", "Quiet Engine Room"),
     "g6": ("#9a6f26", "Brass Meridian", "Clockwork Noon"),
-    "g7": ("#4a5d7a", "Wire Garden", "Loose Threads"),
+    "g7": ("#4a5d7a", "Wire Garden", "Training Wires"),
     "g8": ("#8a5a3f", "Copper Kettle", "Slow Boil"),
+    "g9": ("#6f4a2e", "Cellar Door", "Under the House"),
+    "g10": ("#a85a72", "Kite Repair", "Torn Panel"),
+    "g11": ("#2f7f6a", "Cold Frame", "Frost on the Glass"),
+    "g12": ("#8a8f99", "Mill Pond", "Still Water"),
+    "g13": ("#a08a2a", "Bird Count", "Sixteen Species"),
 }
 
 
@@ -427,18 +432,20 @@ def g7(c):
         x = k * 58
         b.append(f'<line x1="{x}" y1="0" x2="{x + 620}" y2="620" stroke="{wire}" stroke-width="3" opacity=".42"/>')
         b.append(f'<line x1="{x}" y1="620" x2="{x + 620}" y2="0" stroke="{wire}" stroke-width="3" opacity=".42"/>')
-    stem = mix(c, "#0d2a1b", .4)
-    b.append(f'<path d="M52 574 C150 486 214 392 298 306 S436 182 552 118" stroke="{stem}" stroke-width="8" fill="none" stroke-linecap="round"/>')
+    stem = mix(c, "#123a24", .3)
+    b.append(f'<path d="M52 574 C150 486 214 392 298 306 S436 182 552 118" stroke="{stem}" stroke-width="9" fill="none" stroke-linecap="round"/>')
     rnd = random.Random(11)
-    for i in range(15):
-        t = i / 14
+    for i in range(13):
+        t = i / 12
         x = 52 + 500 * t
         y = 574 - 456 * (t ** 1.12)
-        r = 30 - t * 12
+        r = 40 - t * 14
         side = -1 if i % 2 else 1
-        ang = rnd.uniform(-64, 64) * side
-        b.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r:.0f}" ry="{r * .46:.0f}" '
-                 f'fill="{mix(c, "#20553a", .3)}" transform="rotate({ang:.0f} {x:.0f} {y:.0f})"/>')
+        ang = rnd.uniform(-60, 60) * side
+        b.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r:.0f}" ry="{r * .5:.0f}" '
+                 f'fill="{mix(c, "#2f7a4a", .22)}" transform="rotate({ang:.0f} {x:.0f} {y:.0f})"/>')
+        b.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r * .78:.0f}" ry="{r * .3:.0f}" '
+                 f'fill="{mix(c, "#9fd7b0", .45)}" opacity=".45" transform="rotate({ang:.0f} {x:.0f} {y:.0f})"/>')
     rnd2 = random.Random(12)
     for _ in range(9):
         x, y = rnd2.uniform(60, 540), rnd2.uniform(80, 520)
@@ -481,8 +488,96 @@ def g8(c):
     return wrap(d, "".join(b), .1)
 
 
+# ---------------------------------------------------------------- g9 cellar door
+def g9(c):
+    d = (f'<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1">'
+         f'<stop offset="0" stop-color="{mix(c, "#ffd9a0", .62)}"/>'
+         f'<stop offset="1" stop-color="{mix(c, "#ffd9a0", .28)}"/></linearGradient>')
+    wall = mix(c, "#16100d", .6)
+    b = [f'<rect width="600" height="600" fill="{wall}"/>']
+    rnd = random.Random(21)
+    for row in range(9):
+        y = row * 70
+        for x in range(-45 + (0 if row % 2 else 45), 600, 90):
+            b.append(f'<rect x="{x}" y="{y}" width="86" height="66" fill="{mix(c, "#2b2019", rnd.uniform(.05, .2))}"/>')
+    b.append(f'<path d="M228 600V330c0-52 33-86 72-86s72 34 72 86v270z" fill="{mix(c, "#0b0705", .72)}"/>')
+    b.append(f'<path d="M242 600V332c0-44 26-73 58-73s58 29 58 73v268z" fill="url(#gl)"/>')
+    b.append(f'<rect x="180" y="516" width="240" height="13" fill="{mix(c, "#3d2d21", .28)}"/>')
+    b.append(f'<rect x="158" y="546" width="284" height="13" fill="{mix(c, "#35271e", .28)}"/>')
+    b.append(f'<rect x="136" y="576" width="328" height="24" fill="{mix(c, "#2b2019", .28)}"/>')
+    return wrap(d, "".join(b), .11)
+
+
+# ---------------------------------------------------------------- g10 kite over a field
+def g10(c):
+    sky = mix(c, "#f4ead8", .6)
+    b = [f'<rect width="600" height="600" fill="{sky}"/>',
+         f'<circle cx="472" cy="152" r="52" fill="{mix(c, "#fff3d8", .8)}"/>',
+         f'<path d="M0 470 C160 440 320 486 600 452 V600H0Z" fill="{mix(c, "#6a5a42", .28)}"/>']
+    b.append(f'<polygon points="300,104 436,292 300,436 164,292" fill="{c}"/>')
+    b.append(f'<g stroke="{mix(c, "#fff6e8", .72)}" stroke-width="4" fill="none"><path d="M300 104v332M164 292h272"/></g>')
+    b.append(f'<polygon points="300,140 396,292 300,396 204,292" fill="none" stroke="{mix(c, "#fff6e8", .35)}" stroke-width="3"/>')
+    b.append(f'<path d="M300 436 C280 500 330 522 300 592" stroke="{mix(c, "#3a2a2a", .5)}" stroke-width="3" fill="none"/>')
+    for x, y in ((290, 486), (308, 524), (292, 562)):
+        b.append(f'<path d="M{x} {y} l-19 11 19 11 19-11z" fill="{mix(c, "#fff6e8", .55)}"/>')
+    return wrap("", "".join(b), .1)
+
+
+# ---------------------------------------------------------------- g11 seedlings under glass
+def g11(c):
+    soil = mix(c, "#122e22", .52)
+    leaf = mix(c, "#8fdfb0", .42)
+    b = [f'<rect width="600" height="600" fill="{soil}"/>']
+    for row, y in ((0, 330), (1, 430)):
+        for i in range(7):
+            x = 84 + i * 62 + (30 if row else 0)
+            b.append(f'<path d="M{x} {y + 74} V{y}" stroke="{mix(c, "#3f8f6a", .38)}" stroke-width="5"/>')
+            b.append(f'<ellipse cx="{x - 13}" cy="{y + 8}" rx="16" ry="8" fill="{leaf}" transform="rotate(-28 {x - 13} {y + 8})"/>')
+            b.append(f'<ellipse cx="{x + 13}" cy="{y}" rx="16" ry="8" fill="{leaf}" transform="rotate(28 {x + 13} {y})"/>')
+    b.append(f'<g stroke="{mix(c, "#eaf6e4", .5)}" stroke-width="9" fill="none">'
+             f'<rect x="56" y="86" width="488" height="424"/><path d="M219 86v424M381 86v424M56 227h488M56 369h488"/></g>')
+    b.append(f'<rect x="56" y="86" width="488" height="424" fill="{mix(c, "#eaf6e4", .5)}" opacity=".1"/>')
+    return wrap("", "".join(b), .09)
+
+
+# ---------------------------------------------------------------- g12 mill pond
+def g12(c):
+    b = [f'<rect width="600" height="600" fill="{mix(c, "#e8eef0", .62)}"/>',
+         f'<circle cx="300" cy="186" r="68" fill="{mix(c, "#fdf6e0", .82)}"/>',
+         f'<path d="M0 300 C120 250 190 292 300 276 S480 236 600 284 V300H0Z" fill="{mix(c, "#6f7d6a", .4)}"/>',
+         f'<rect y="300" width="600" height="300" fill="{mix(c, "#3d5f66", .34)}"/>']
+    for i in range(9):
+        w = 124 - i * 11
+        b.append(f'<rect x="{300 - w / 2:.0f}" y="{314 + i * 25}" width="{w}" height="7" rx="3.5" fill="#fdf6e0" opacity="{.55 - i * .05:.2f}"/>')
+    for x, top in ((72, 352), (98, 386), (498, 344), (534, 380)):
+        b.append(f'<path d="M{x} 600 V{top}" stroke="{mix(c, "#2b3a2a", .45)}" stroke-width="5"/>')
+        b.append(f'<ellipse cx="{x}" cy="{top - 16}" rx="7" ry="19" fill="{mix(c, "#2b3a2a", .38)}"/>')
+    return wrap("", "".join(b), .09)
+
+
+# ---------------------------------------------------------------- g13 birds on a wire
+def g13(c):
+    d = (f'<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{mix(c, "#f2e2b4", .55)}"/>'
+         f'<stop offset="1" stop-color="{mix(c, "#8a7a2a", .4)}"/></linearGradient>')
+    ink = mix(c, "#2b2410", .6)
+    b = [f'<rect width="600" height="600" fill="url(#sk)"/>',
+         f'<circle cx="128" cy="150" r="54" fill="#fff8e0" opacity=".85"/>']
+    for y in (330, 432):
+        b.append(f'<path d="M0 {y} C150 {y + 16} 450 {y + 16} 600 {y}" stroke="{ink}" stroke-width="2.5" fill="none"/>')
+    rnd = random.Random(27)
+    for y in (330, 432):
+        for i in range(6):
+            x = 70 + i * 95 + rnd.uniform(-8, 8)
+            s = rnd.uniform(.85, 1.15)
+            b.append(f'<g transform="translate({x:.0f} {y}) scale({s:.2f})" fill="{ink}">'
+                     f'<ellipse cx="0" cy="-13" rx="9" ry="12"/><circle cx="7" cy="-29" r="7"/>'
+                     f'<path d="M15 -29 l11 3 -11 3z"/><path d="M-2 -2 l-6 9 M4 -2 l6 9" stroke="{ink}" stroke-width="2.5"/></g>')
+    return wrap(d, "".join(b), .1)
+
+
 DRAW = {"a1": a1, "a2": a2, "a3": a3, "a4": a4, "a5": a5, "a6": a6, "a7": a7,
-        "g1": g1, "g2": g2, "g3": g3, "g4": g4, "g5": g5, "g6": g6, "g7": g7, "g8": g8}
+        "g1": g1, "g2": g2, "g3": g3, "g4": g4, "g5": g5, "g6": g6, "g7": g7, "g8": g8,
+        "g9": g9, "g10": g10, "g11": g11, "g12": g12, "g13": g13}
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
