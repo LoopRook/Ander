@@ -132,7 +132,8 @@ class HomeCoverTintTest {
         assertEquals(darkTopA(cover, 0.40f), top(0.40f))
         assertNotEquals(top(0f), top(0.15f))
         assertNotEquals(top(0.15f), top(0.40f))
-        assertEquals(top(0.15f), resolveHomeLook(HomeLookInput(HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover)).backgroundTop)
+        val defaultLook = resolveHomeLook(HomeLookInput(HomeStyle.HOME_A, themeA = HomeThemeChoice.DARK, cover = cover))
+        assertEquals(top(0.15f), defaultLook.backgroundTop)
     }
 
     @Test
