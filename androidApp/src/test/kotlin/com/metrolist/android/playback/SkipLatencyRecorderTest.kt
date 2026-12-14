@@ -154,16 +154,62 @@ class SkipLatencyRecorderTest {
         assertEquals("offline", networkLabel(connected = false, cellular = true))
     }
 
+    // Every line, for every cause, path, preload state and ending, must hold only these keys in this order, and each value must be
+    // "-", a number or one of the known labels. A video ID, a title or any other word fails here.
     @Test
-    fun aLineIsOnlyLabelsAndNumbers() {
-        val r = recorder()
-        r.noteCommand(ItemChangeCause.EXTERNAL)
-        r.beginItem(99, ItemChangePath.REQUEST, 1234L, PreloadState.IN_FLIGHT)
-        r.mark(99, SkipMark.RESOLVE_START)
-        r.mark(99, SkipMark.PREPARE_START)
-        r.firstAudio(5L)
-        val allowed = Regex("""item=\d+ cause=[a-z-]+ path=[a-z]+ preloaded=[a-z-]+ net=[a-z-]+ (\w+=(-|\w+) ?)+""")
-        assertTrue(lines[0], allowed.matches(lines[0]))
-        assertFalse(lines[0].contains("99"))
+    fun everyValueInEveryLineIsADashANumberOrAKnownLabel() {
+        val keys = KEYS.split(" ")
+        val labelled =
+            mapOf(
+                "cause" to ItemChangeCause.entries.map { it.label }.toSet(),
+                "path" to ItemChangePath.entries.map { it.label }.toSet(),
+                "preloaded" to PreloadState.entries.map { it.label }.toSet(),
+                "net" to setOf(networkLabel(true, true), networkLabel(true, false), networkLabel(false, false)),
+                "end" to setOf("playing", "superseded", "ended"),
+            )
+        val dashOrNumber = Regex("""-|\d+""")
+        var item = 0L
+        for (cause in ItemChangeCause.entries) {
+            for (path in ItemChangePath.entries) {
+                for (preloadState in PreloadState.entries) {
+                    for (finish in listOf("playing", "superseded", "ended")) {
+                        lines.clear()
+                        val r = recorder()
+                        item++
+                        r.noteCommand(cause)
+                        r.beginItem(item, path, 1_234L, preloadState)
+                        if (path == ItemChangePath.REQUEST) {
+                            r.mark(item, SkipMark.RESOLVE_START)
+                            r.mark(item, SkipMark.PREPARE_START)
+                        }
+                        when (finish) {
+                            "playing" -> r.firstAudio(5L)
+                            "superseded" -> r.beginItem(item + 1_000, ItemChangePath.REQUEST, 0L)
+                            else -> r.stopped()
+                        }
+                        val line = lines[0]
+                        val pairs = line.split(" ").map { it.substringBefore("=") to it.substringAfter("=") }
+                        assertEquals(line, keys, pairs.map { it.first })
+                        for ((key, value) in pairs) {
+                            val known = labelled[key]
+                            val ok = if (known != null) value in known else dashOrNumber.matches(value)
+                            assertTrue("$key=$value in: $line", ok)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The same check would fail on what it exists to catch.
+    @Test
+    fun theValueCheckRejectsAnIdAndATitle() {
+        val dashOrNumber = Regex("""-|\d+""")
+        assertFalse(dashOrNumber.matches("dQw4w9WgXcQ"))
+        assertFalse(dashOrNumber.matches("Yesterday"))
+        assertFalse("dQw4w9WgXcQ" in ItemChangeCause.entries.map { it.label })
     }
 }
+
+private const val KEYS =
+    "item cause path preloaded net reqPosMs resolveStartMs resolveEndMs prepareStartMs preparedMs firstAudioMs firstAudioPosMs end"

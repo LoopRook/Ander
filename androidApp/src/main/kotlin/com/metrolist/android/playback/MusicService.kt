@@ -3585,6 +3585,7 @@ class MusicService :
             mediaSession?.release()
             MediaArtworkProvider.currentArtwork = null
             player.release()
+            SkipLatencyLog.setPreloadProbe(null) // MetroLoop: T81. The probe points into this service.
             super.onDestroy()
         }
     }
@@ -3744,8 +3745,15 @@ class MusicService :
             if (AndroidListenTogetherManager.isGuestPlaybackLocked && isGuestRestrictedPlayerCommand(playerCommand)) {
                 return SessionError.ERROR_PERMISSION_DENIED
             }
-            // MetroLoop: T81. Says who asked for an item change (the car, the notification, another controller) for the skip-latency log.
-            if (playerCommand in ITEM_CHANGE_COMMANDS) {
+            if (playerCommand in
+                setOf(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_STOP, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            ) {
+                playbackBenchmark.cancel()
+            }
+            val result = super.onPlayerCommandRequest(session, controller, playerCommand)
+            // MetroLoop: T81. Says who asked for an item change (the car, the notification, another controller) for the skip-latency
+            // log, once the command is accepted (a refused one must not label a later change).
+            if (result == SessionResult.RESULT_SUCCESS && playerCommand in ITEM_CHANGE_COMMANDS) {
                 SkipLatencyLog.noteCommand(
                     when {
                         session.isAutoCompanionController(controller) -> ItemChangeCause.CAR
@@ -3754,12 +3762,7 @@ class MusicService :
                     },
                 )
             }
-            if (playerCommand in
-                setOf(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_STOP, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS)
-            ) {
-                playbackBenchmark.cancel()
-            }
-            return super.onPlayerCommandRequest(session, controller, playerCommand)
+            return result
         }
 
         override fun onSetRating(

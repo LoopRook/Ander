@@ -112,4 +112,78 @@ class NextStreamWarmTest {
                 ).take(1).toList()
             assertNull(noInstance.single())
         }
+
+    // The library is mostly downloaded: a track that plays from the device must not cost a lookup on mobile data.
+    @Test
+    fun aTrackOnTheDeviceIsNotLookedUp() =
+        runTest {
+            val looked = mutableListOf<String>()
+            val selected = mutableListOf<String>()
+            val outcome =
+                warmNextStreamFor(
+                    sourceSong = song("a"),
+                    isOnDevice = { it.id == "a" },
+                    select = {
+                        selected += "select"
+                        song("a")
+                    },
+                    lookup = {
+                        looked += it.id
+                        true
+                    },
+                )
+            assertEquals(NextStreamWarmOutcome.SKIPPED_ON_DEVICE, outcome)
+            assertEquals(emptyList<String>(), looked)
+            // Not even the audio-twin lookup (a network call too) is made for it.
+            assertEquals(emptyList<String>(), selected)
+        }
+
+    @Test
+    fun aTrackNotOnTheDeviceIsLookedUpAsTheSongThePreloadWillPlay() =
+        runTest {
+            val looked = mutableListOf<String>()
+            val outcome =
+                warmNextStreamFor(
+                    sourceSong = song("video"),
+                    isOnDevice = { false },
+                    select = { song("audio") },
+                    lookup = {
+                        looked += it.id
+                        true
+                    },
+                )
+            assertEquals(NextStreamWarmOutcome.LOOKED_UP_FOUND, outcome)
+            assertEquals(listOf("audio"), looked)
+        }
+
+    @Test
+    fun anAudioTwinOnTheDeviceIsNotLookedUpEither() =
+        runTest {
+            val looked = mutableListOf<String>()
+            val outcome =
+                warmNextStreamFor(
+                    sourceSong = song("video"),
+                    isOnDevice = { it.id == "audio" },
+                    select = { song("audio") },
+                    lookup = {
+                        looked += it.id
+                        true
+                    },
+                )
+            assertEquals(NextStreamWarmOutcome.SKIPPED_COUNTERPART_ON_DEVICE, outcome)
+            assertEquals(emptyList<String>(), looked)
+        }
+
+    @Test
+    fun aLookupThatFindsNothingIsReported() =
+        runTest {
+            val outcome =
+                warmNextStreamFor(
+                    sourceSong = song("a"),
+                    isOnDevice = { false },
+                    select = { song("a") },
+                    lookup = { false },
+                )
+            assertEquals(NextStreamWarmOutcome.LOOKED_UP_NOT_FOUND, outcome)
+        }
 }

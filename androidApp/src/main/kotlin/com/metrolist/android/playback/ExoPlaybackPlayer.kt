@@ -3409,10 +3409,14 @@ class ExoPlaybackPlayer(
         backward: Boolean = false,
     ) {
         song ?: return
-        // MetroLoop: T81. What the next-track preload was doing when this request dropped it (a prepared player means the
-        // request was chosen although a preload was waiting).
+        // MetroLoop: T81. What the next-track preload was doing when this request dropped it. "Ready" is what skipToNext uses to
+        // promote: a queued playlist item, or a second player that has finished opening (one still opening is in flight).
         val preloadWas =
-            if (nextPlayer != null || nextPlaylistIndex != C.INDEX_UNSET) PreloadState.READY else SkipLatencyLog.preloadProbe()
+            if (nextPlaylistIndex != C.INDEX_UNSET || nextPlayer?.playbackState == Player.STATE_READY) {
+                PreloadState.READY
+            } else {
+                SkipLatencyLog.probePreload()
+            }
         cancelNextInternal()
         val startPositionMs = positionMs.coerceAtLeast(0L)
         requestCounter++

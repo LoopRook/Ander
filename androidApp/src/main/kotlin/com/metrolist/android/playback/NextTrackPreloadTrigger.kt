@@ -77,11 +77,38 @@ internal fun nextStreamWarmTargets(
     ) { position, currentIndex, songs, mode, net ->
         val nextVideoId = nextQueuedIndex(songs.size, currentIndex, mode, hasMore())?.let { songs[it].id }
         val instanceId = currentPlaybackInstanceId()
-        if (instanceId != 0L &&
+        if (nextVideoId != null && instanceId != 0L &&
             shouldWarmNextStream(position, nextVideoId, mode, stopAfterCurrentSong(), net.connected, net.cellular)
         ) {
-            NextStreamWarmTarget(instanceId, checkNotNull(nextVideoId))
+            NextStreamWarmTarget(instanceId, nextVideoId)
         } else {
             null
         }
     }.distinctUntilChanged()
+
+/** What the warm-up did for one track. */
+internal enum class NextStreamWarmOutcome {
+    /** The next track plays from a download or the audio cache: no network lookup. */
+    SKIPPED_ON_DEVICE,
+
+    /** The track the preload would play instead (the audio twin of a video) is on the device. */
+    SKIPPED_COUNTERPART_ON_DEVICE,
+    LOOKED_UP_FOUND,
+    LOOKED_UP_NOT_FOUND,
+}
+
+/**
+ * MetroLoop: T81. The warm-up for one track, with its lookups passed in so the order is testable: nothing is looked up for a track
+ * that plays from the device; otherwise the track the preload would play ([select], the same choice) is looked up with [lookup].
+ */
+internal suspend fun warmNextStreamFor(
+    sourceSong: SongItem,
+    isOnDevice: suspend (SongItem) -> Boolean,
+    select: suspend () -> SongItem,
+    lookup: suspend (SongItem) -> Boolean,
+): NextStreamWarmOutcome {
+    if (isOnDevice(sourceSong)) return NextStreamWarmOutcome.SKIPPED_ON_DEVICE
+    val song = select()
+    if (song.id != sourceSong.id && isOnDevice(song)) return NextStreamWarmOutcome.SKIPPED_COUNTERPART_ON_DEVICE
+    return if (lookup(song)) NextStreamWarmOutcome.LOOKED_UP_FOUND else NextStreamWarmOutcome.LOOKED_UP_NOT_FOUND
+}

@@ -238,9 +238,19 @@ internal object SkipLatencyLog {
     const val TAG = "SkipLatency"
     private val enabled = BuildConfig.DEBUG
 
-    /** Set by the queue transitions: whether the next track is ready, still loading or not started. */
     @Volatile
-    var preloadProbe: () -> PreloadState = { PreloadState.NONE }
+    private var preloadProbe: () -> PreloadState = { PreloadState.NONE }
+
+    /**
+     * Set by the queue transitions: whether the next track is ready, still loading or not started. Ignored in release builds
+     * (the probe holds the service alive), and `null` puts the default back when the service closes.
+     */
+    fun setPreloadProbe(probe: (() -> PreloadState)?) {
+        if (enabled) preloadProbe = probe ?: { PreloadState.NONE }
+    }
+
+    /** The state of the next track's preload now; [PreloadState.NONE] when no probe is set. */
+    fun probePreload(): PreloadState = preloadProbe()
 
     private val recorder: SkipLatencyRecorder? =
         if (enabled) {
