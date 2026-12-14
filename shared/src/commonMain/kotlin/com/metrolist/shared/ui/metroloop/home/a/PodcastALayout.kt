@@ -279,7 +279,8 @@ fun podcastASortBox(m: ShowsMetrics): AShowsSortBox {
     val size = m.tap(PODCAST_A_SORT_BOX)
     val glyphRight = HOME_A_DESIGN_WIDTH - PODCAST_A_SIDE
     val left = glyphRight + (size - PODCAST_A_SORT_GLYPH) / 2f - size
-    val heading = m.lineUnits(22f, 1.4f)
+    // The heading line as it is DRAWN: its text size factor is capped at large text sizes, so centre on that line.
+    val heading = ShowsMetrics(m.scale, podcastAHeadingFontScale(m)).lineUnits(PODCAST_A_HEADING_SP, PODCAST_A_HEADING_LINE)
     return AShowsSortBox(left, (heading - size) / 2f, size)
 }
 

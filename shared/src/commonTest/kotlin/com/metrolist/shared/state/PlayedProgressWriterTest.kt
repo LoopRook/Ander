@@ -256,6 +256,74 @@ class PlayedProgressWriterTest {
         }
 
     @Test
+    fun playingAMarkedEpisodeAgainAfterItWasMarkedWhilePausedWritesTheLivePositionAgain() =
+        runTest {
+            var now = 1_000L
+            val marks = PodcastPlayedMarks()
+            val phone = FakePhone(mapOf("a" to tenMinutes))
+            val player = Player(phone, work(), marks, TestTimeSource()) { now }
+            val writer = PlayedProgressWriter(work(), phone, marks, { now })
+            val a = song("a")
+            player.checkpoints.update(a, tenMinutes + 5_000L, length, playing = true)
+            now = 2_000L
+            player.checkpoints.update(a, tenMinutes + 6_000L, length, playing = false)
+            advanceUntilIdle()
+            // Swiped away while it is loaded and paused: it stays marked while it stays paused.
+            now = 3_000L
+            writer.markPlayed(a, length)
+            player.checkpoints.update(a, tenMinutes + 6_000L, length, playing = false)
+            advanceUntilIdle()
+            assertEquals(length, phone.saved["a"])
+            now = 3_500L
+            player.checkpoints.update(a, tenMinutes + 6_000L, length, playing = false)
+            advanceUntilIdle()
+            assertEquals(length, phone.saved["a"])
+            // The owner plays it again: that listening counts, so the live position is written, not the full length.
+            now = 4_000L
+            player.checkpoints.update(a, tenMinutes + 7_000L, length, playing = true)
+            advanceUntilIdle()
+            assertNull(marks.markOf("a"))
+            assertEquals(tenMinutes + 7_000L, phone.saved["a"])
+            player.time += 31.seconds
+            player.checkpoints.update(a, tenMinutes + 40_000L, length, playing = true)
+            advanceUntilIdle()
+            assertEquals(tenMinutes + 40_000L, phone.saved["a"])
+        }
+
+    @Test
+    fun aMarkMadeWhilePlayingSurvivesABufferingBlipButNotALongPauseAndReplay() =
+        runTest {
+            var now = 1_000L
+            val marks = PodcastPlayedMarks()
+            val phone = FakePhone(mapOf("a" to tenMinutes))
+            val player = Player(phone, work(), marks, TestTimeSource()) { now }
+            val a = song("a")
+            player.checkpoints.update(a, tenMinutes + 5_000L, length, playing = true)
+            advanceUntilIdle()
+            now = 2_000L
+            marks.mark("a", length, now)
+            player.checkpoints.update(a, tenMinutes + 6_000L, length, playing = true)
+            advanceUntilIdle()
+            assertEquals(length, phone.saved["a"])
+            // Playing flickers off for half a second (buffering): still marked.
+            now = 3_000L
+            player.checkpoints.update(a, tenMinutes + 7_000L, length, playing = false)
+            now = 3_500L
+            player.checkpoints.update(a, tenMinutes + 7_000L, length, playing = true)
+            advanceUntilIdle()
+            assertEquals(PodcastPlayedMarks.Mark(length, 2_000L), marks.markOf("a"))
+            assertEquals(length, phone.saved["a"])
+            // Paused for ten seconds, then played again: a replay, so the mark goes.
+            now = 4_000L
+            player.checkpoints.update(a, tenMinutes + 8_000L, length, playing = false)
+            now = 14_000L
+            player.checkpoints.update(a, tenMinutes + 8_000L, length, playing = true)
+            advanceUntilIdle()
+            assertNull(marks.markOf("a"))
+            assertEquals(tenMinutes + 8_000L, phone.saved["a"])
+        }
+
+    @Test
     fun movingToAnotherEpisodeForgetsTheMarkSoALaterPlayStartsClean() =
         runTest {
             var now = 1_000L

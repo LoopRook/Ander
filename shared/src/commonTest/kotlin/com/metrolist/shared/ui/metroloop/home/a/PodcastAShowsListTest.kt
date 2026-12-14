@@ -266,6 +266,9 @@ class PodcastAShowsListTest {
                 assertEquals(392f - box.left, podcastASortReserve(m), 0.001f)
                 assertTrue(box.left > 200f)
                 assertTrue(box.size >= PODCAST_A_SORT_BOX - 0.001f)
+                // The icon is centred on the heading line as drawn (its text size is capped), not on an uncapped one.
+                val drawn = ShowsMetrics(m.scale, podcastAHeadingFontScale(m)).lineUnits(PODCAST_A_HEADING_SP, PODCAST_A_HEADING_LINE)
+                assertEquals(drawn / 2f, box.top + box.size / 2f, 0.001f, "$w $f")
             }
         }
         assertEquals(48f, podcastASortBox(metrics(392f, 1f)).size, 0.001f)

@@ -11,6 +11,9 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
+/** MetroLoop: T80 how long a pause must last before playing again counts as a replay of a marked episode. */
+const val MARK_REPLAY_PAUSE_MS = 2_000L
+
 /** Called on the player thread; ordered writes may outlive the playback service. */
 class PodcastPlaybackProgress(
     private val writerScope: CoroutineScope,
@@ -41,6 +44,9 @@ class PodcastPlaybackProgress(
     private var savedMetadata: Pair<SongItem, Long>? = null
     private var loadedAt = 0L
 
+    // MetroLoop: T80 when the player last stopped playing the loaded episode (or loaded it), to tell a replay from a blip.
+    private var pausedSince = 0L
+
     /**
      * [checkpoint] as the owner left it: an episode marked played while it was loaded is written at its full length, never
      * at the live position. A mark made before the episode was loaded is an old one and is dropped.
@@ -53,6 +59,26 @@ class PodcastPlaybackProgress(
             return checkpoint
         }
         return checkpoint.copy(position = maxOf(checkpoint.position, mark.lengthMs))
+    }
+
+    /**
+     * The owner plays the marked episode again: it was marked during this pause, or the pause has lasted a while.
+     * Then what they listen to now counts, so the mark is dropped and live positions are written again. A buffering blip
+     * (playing off for a second or two) is not a replay, and a mark made while it plays survives it.
+     */
+    private fun dropMarkOnReplay(
+        song: SongItem?,
+        playing: Boolean,
+    ) {
+        if (song == null) return
+        if (!playing) {
+            if (wasPlaying) pausedSince = clock()
+            return
+        }
+        if (wasPlaying) return
+        val mark = marks.markOf(song.id) ?: return
+        if (mark.at < loadedAt) return
+        if (mark.at >= pausedSince || clock() - pausedSince >= MARK_REPLAY_PAUSE_MS) marks.clear(song.id)
     }
 
     fun update(
@@ -68,7 +94,9 @@ class PodcastPlaybackProgress(
             current = null
             lastAttempt = null
             loadedAt = clock()
+            pausedSince = loadedAt
         }
+        dropMarkOnReplay(song, playing)
         val previous = current
         current = marked(song?.takeIf { it.isPodcast }?.let { Checkpoint(it, positionMs.coerceAtLeast(0L), durationMs) })
         val checkpoint = current
