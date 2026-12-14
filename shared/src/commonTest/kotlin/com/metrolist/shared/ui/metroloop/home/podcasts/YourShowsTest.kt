@@ -419,10 +419,11 @@ class YourShowsTest {
         assertEquals(48f / (320f / 392f), narrow.tap(10f), 0.01f)
         assertEquals(100f, narrow.tap(100f), 0.01f)
         assertEquals(10f, ShowsMetrics().units(10f), 0.001f)
-        // Text follows the layout, down to 11 sp and never below; a small design size is never raised.
-        assertEquals(14f * 320f / 392f, narrow.sp(14f), 0.001f)
-        assertEquals(11f, narrow.sp(12.5f), 0.001f)
-        assertEquals(11f, ShowsMetrics(0.5f, 1f).sp(14f), 0.001f)
+        // Text follows the layout, down to 12.5 sp (T77, the mockups' smallest) and never below; a small design size is never raised.
+        assertEquals(20f * 320f / 392f, narrow.sp(20f), 0.001f)
+        assertEquals(12.5f, narrow.sp(14f), 0.001f)
+        assertEquals(12.5f, narrow.sp(12.5f), 0.001f)
+        assertEquals(12.5f, ShowsMetrics(0.5f, 1f).sp(14f), 0.001f)
         assertEquals(9f, ShowsMetrics(0.5f, 1f).sp(9f), 0.001f)
         assertEquals(14f, ShowsMetrics().sp(14f), 0.001f)
         // A line is the scaled text size times the line height times the phone's text size, as design units.
