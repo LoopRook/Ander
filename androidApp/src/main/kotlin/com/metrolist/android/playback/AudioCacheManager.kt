@@ -998,7 +998,11 @@ class AudioCacheManager(
                     database.dao().updateCachedInfo(songId, false)
                 }
                 // The replaced row was only a cache copy; its file is not the folder file and is now unindexed.
-                if (existing?.kind == KIND_CACHE && existing.filePath != documentUri && !deleteAudio(existing.filePath)) {
+                if (existing?.kind == KIND_CACHE &&
+                    !isContentUri(existing.filePath) &&
+                    existing.filePath != documentUri &&
+                    !deleteAudio(existing.filePath)
+                ) {
                     Timber.tag(TAG).w("Could not remove the replaced cache file songId=%s", songId)
                 }
                 true

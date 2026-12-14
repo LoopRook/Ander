@@ -1,5 +1,9 @@
 package com.metrolist.android.playback
 
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.shared.db.MusicDatabase
@@ -14,6 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -134,6 +139,60 @@ class FolderImportDownloadTest {
         }
 
     @Test
+    fun aContentCacheRowIsNeverDeleted() =
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val database =
+                Room
+                    .inMemoryDatabaseBuilder(context, MusicDatabase::class.java)
+                    .setDriver(AndroidSQLiteDriver())
+                    .build()
+            val folderFile =
+                File(context.filesDir, "folder-import/content-cache.opus").apply {
+                    parentFile?.mkdirs()
+                    writeBytes(ByteArray(2048))
+                }
+            val provider = Robolectric.buildContentProvider(DeleteRecordingProvider::class.java).create("test.audio").get()
+            try {
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        songId = "song",
+                        title = "Title",
+                        artist = "Artist",
+                        filePath = "content://test.audio/cached-song",
+                        fileSize = 2048,
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "INTERNAL",
+                        kind = KIND_CACHE,
+                    ),
+                )
+                val manager = AudioCacheManager(context, database)
+
+                val imported =
+                    manager.importFolderDownload(
+                        songId = "song",
+                        title = "Title",
+                        artist = "Artist",
+                        album = null,
+                        thumbnailUrl = null,
+                        documentUri = folderFile.path,
+                        mimeType = "audio/ogg",
+                        fileSize = 2048,
+                        lastModifiedMs = 10,
+                    )
+
+                assertTrue(imported)
+                assertEquals(0, provider.deletes)
+                assertTrue(folderFile.exists())
+                assertEquals(folderFile.path, checkNotNull(database.dao().cachedAudio("song")).filePath)
+            } finally {
+                database.close()
+                folderFile.parentFile?.deleteRecursively()
+            }
+        }
+
+    @Test
     fun folderImportSongsExcludesLocalFiles() =
         runBlocking {
             val context = RuntimeEnvironment.getApplication()
@@ -153,4 +212,42 @@ class FolderImportDownloadTest {
                 database.close()
             }
         }
+}
+
+internal class DeleteRecordingProvider : ContentProvider() {
+    var deletes = 0
+        private set
+
+    override fun onCreate(): Boolean = true
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?,
+    ): Cursor? = null
+
+    override fun getType(uri: Uri): String? = null
+
+    override fun insert(
+        uri: Uri,
+        values: ContentValues?,
+    ): Uri? = null
+
+    override fun delete(
+        uri: Uri,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ): Int {
+        deletes++
+        return 1
+    }
+
+    override fun update(
+        uri: Uri,
+        values: ContentValues?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ): Int = 0
 }

@@ -155,7 +155,10 @@ private fun FolderAudioFile.identity(): FileIdentity? {
     val taggedTitle = title?.takeIf(String::isNotBlank)
     val taggedArtist = artist?.takeIf(String::isNotBlank)
     if (taggedTitle != null && taggedArtist != null) {
-        return FileIdentity(songKey(taggedTitle, taggedArtist))
+        val title = normalizeFolderMatchText(taggedTitle)
+        val artist = normalizeFolderMatchText(taggedArtist)
+        if (title.isEmpty() || artist.isEmpty()) return null
+        return FileIdentity(songKey(title, artist))
     }
     // A single tag is only a confirmation of the file name; if it disagrees, the file is not confident.
     val parsed = parseFileName() ?: return null

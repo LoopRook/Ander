@@ -187,6 +187,26 @@ class FolderAudioImportTest {
     }
 
     @Test
+    fun `symbol-only tags never collide`() {
+        val songs =
+            listOf(
+                FolderSong(id = "question", title = "???", artist = "Artist One"),
+                FolderSong(id = "bang", title = "!!!", artist = "Artist One"),
+            )
+        val result =
+            matchFolderAudioFiles(
+                listOf(
+                    file("one.opus", title = "???", artist = "Artist One", uri = "content://tree/document/1"),
+                    file("two.opus", title = "!!!", artist = "Artist One", uri = "content://tree/document/2"),
+                ),
+                songs,
+            )
+
+        assertEquals(emptyList(), result.matches.map { it.songId })
+        assertEquals(2, result.unmatchedFileCount)
+    }
+
+    @Test
     fun `progress updates are throttled but a forced update always passes`() {
         val gate = FolderImportProgressGate(100)
 

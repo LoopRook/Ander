@@ -52,11 +52,9 @@ internal class FolderAudioImport(
     private val _progress = MutableStateFlow<Progress?>(null)
     val progress: StateFlow<Progress?> = _progress.asStateFlow()
     private val importRun = AtomicLong()
-    private val progressGate = FolderImportProgressGate()
 
     fun resetProgress() {
         importRun.incrementAndGet()
-        progressGate.reset()
         _progress.value = null
     }
 
@@ -71,7 +69,7 @@ internal class FolderAudioImport(
     suspend fun import(treeUri: String): Result =
         withContext(Dispatchers.IO) {
             val run = importRun.incrementAndGet()
-            progressGate.reset()
+            val progressGate = FolderImportProgressGate()
 
             fun report(
                 progress: Progress,
