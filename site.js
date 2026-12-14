@@ -169,13 +169,15 @@
   const ypress = (key, v) => $$(`.seg[data-y=${key}]`).forEach(g => press(g, v));
   const swatches = (list, cur) => list.map(([c, n]) =>
     `<button type="button" class="sw" data-c="${c}" style="--sw:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === cur}"></button>`).join('');
+  let swStyle = '';
   function drawDemoControls() {
     const k = state.style, w = SW[k];
     ypress('theme', ys.theme); ypress('mat', ys.mat[k]); ypress('shp', ys.shp); ypress('mst', ys.mst); ypress('csd', ys.csd);
     $('#ycus').hidden = ys.theme !== 'custom';
     $('#y-lbg').textContent = w.lb; $('#y-lin').textContent = w.li;
-    $('#y-bg').innerHTML = swatches(w.bg, ys.cus[k].bg);
-    $('#y-in').innerHTML = swatches(w.ink, ys.cus[k].ink);
+    /* the swatches are built once per style; a press only moves aria-pressed, so keyboard focus stays on the swatch */
+    if (swStyle !== k) { swStyle = k; $('#y-bg').innerHTML = swatches(w.bg, ys.cus[k].bg); $('#y-in').innerHTML = swatches(w.ink, ys.cus[k].ink); }
+    else for (const [id, cur] of [['#y-bg', ys.cus[k].bg], ['#y-in', ys.cus[k].ink]]) for (const b of $$(id + ' .sw')) b.setAttribute('aria-pressed', String(b.dataset.c === cur));
     $('#y-cs').hidden = !(k === 'b' && ys.mst === 'cubes');
   }
   let demoWanted = false;
