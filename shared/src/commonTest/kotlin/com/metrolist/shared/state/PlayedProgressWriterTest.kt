@@ -8,7 +8,11 @@
 package com.metrolist.shared.state
 
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -21,6 +25,9 @@ import kotlin.time.TestTimeSource
 class PlayedProgressWriterTest {
     private val length = 40 * 60_000L
     private val tenMinutes = 10 * 60_000L
+
+    // Not backgroundScope: advanceUntilIdle() leaves background work alone, and these coroutines are the thing under test.
+    private fun TestScope.work() = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
 
     private fun song(id: String) =
         SongItem(id = id, title = "Episode $id", thumbnail = null, artists = emptyList(), album = null, podcastId = "show")
@@ -52,7 +59,7 @@ class PlayedProgressWriterTest {
         runTest {
             val phone = FakePhone(mapOf("a" to tenMinutes))
             val marks = PodcastPlayedMarks()
-            val writer = PlayedProgressWriter(backgroundScope, phone, marks, { 1L })
+            val writer = PlayedProgressWriter(work(), phone, marks, { 1L })
             writer.markPlayed(song("a"), length)
             advanceUntilIdle()
             assertEquals(length, phone.saved["a"])
@@ -66,7 +73,7 @@ class PlayedProgressWriterTest {
         runTest {
             // The page showed 10 minutes, but the player has since moved the stored position to 22 minutes.
             val phone = FakePhone(mapOf("a" to 22 * 60_000L))
-            val writer = PlayedProgressWriter(backgroundScope, phone, PodcastPlayedMarks(), { 1L })
+            val writer = PlayedProgressWriter(work(), phone, PodcastPlayedMarks(), { 1L })
             writer.markPlayed(song("a"), length)
             writer.undo(song("a"), length)
             advanceUntilIdle()
@@ -77,7 +84,7 @@ class PlayedProgressWriterTest {
     fun anEpisodeWithNoStoredPositionGoesBackToNoPositionNotToZero() =
         runTest {
             val phone = FakePhone(mapOf("a" to null))
-            val writer = PlayedProgressWriter(backgroundScope, phone, PodcastPlayedMarks(), { 1L })
+            val writer = PlayedProgressWriter(work(), phone, PodcastPlayedMarks(), { 1L })
             writer.markPlayed(song("a"), length)
             writer.undo(song("a"), length)
             advanceUntilIdle()
@@ -90,7 +97,7 @@ class PlayedProgressWriterTest {
     fun anUndoNeverLandsBeforeItsMarkEvenWhenTheMarkIsSlow() =
         runTest {
             val phone = FakePhone(mapOf("a" to tenMinutes), slowWriteMs = 500L)
-            val writer = PlayedProgressWriter(backgroundScope, phone, PodcastPlayedMarks(), { 1L })
+            val writer = PlayedProgressWriter(work(), phone, PodcastPlayedMarks(), { 1L })
             writer.markPlayed(song("a"), length)
             writer.undo(song("a"), length)
             advanceUntilIdle()
@@ -102,7 +109,7 @@ class PlayedProgressWriterTest {
     fun aSecondMarkBeforeUndoKeepsTheFirstPosition() =
         runTest {
             val phone = FakePhone(mapOf("a" to tenMinutes))
-            val writer = PlayedProgressWriter(backgroundScope, phone, PodcastPlayedMarks(), { 1L })
+            val writer = PlayedProgressWriter(work(), phone, PodcastPlayedMarks(), { 1L })
             writer.markPlayed(song("a"), length)
             writer.markPlayed(song("a"), length)
             writer.undo(song("a"), length)
@@ -114,7 +121,7 @@ class PlayedProgressWriterTest {
     fun anUndoWithoutAMarkWritesNothing() =
         runTest {
             val phone = FakePhone(mapOf("a" to tenMinutes))
-            val writer = PlayedProgressWriter(backgroundScope, phone, PodcastPlayedMarks(), { 1L })
+            val writer = PlayedProgressWriter(work(), phone, PodcastPlayedMarks(), { 1L })
             writer.undo(song("a"), length)
             advanceUntilIdle()
             assertTrue(phone.writes.isEmpty())
@@ -124,7 +131,7 @@ class PlayedProgressWriterTest {
     fun markingTellsThePlayerAndUndoTakesItBack() =
         runTest {
             val marks = PodcastPlayedMarks()
-            val writer = PlayedProgressWriter(backgroundScope, FakePhone(), marks, { 7L })
+            val writer = PlayedProgressWriter(work(), FakePhone(), marks, { 7L })
             writer.markPlayed(song("a"), length)
             // Told at once, before the queue has done anything: the player must not write over it in between.
             assertEquals(PodcastPlayedMarks.Mark(length, 7L), marks.markOf("a"))
@@ -137,7 +144,7 @@ class PlayedProgressWriterTest {
 
     private class Player(
         val phone: FakePhone,
-        scope: kotlinx.coroutines.CoroutineScope,
+        scope: CoroutineScope,
         marks: PodcastPlayedMarks,
         val time: TestTimeSource,
         clock: () -> Long,
@@ -159,7 +166,7 @@ class PlayedProgressWriterTest {
             var now = 1_000L
             val marks = PodcastPlayedMarks()
             val phone = FakePhone(mapOf("a" to tenMinutes))
-            val player = Player(phone, backgroundScope, marks, TestTimeSource()) { now }
+            val player = Player(phone, work(), marks, TestTimeSource()) { now }
             val a = song("a")
             // Playing the episode, the player checkpoints the live position.
             player.checkpoints.update(a, tenMinutes + 5_000L, length, playing = true)
@@ -170,7 +177,7 @@ class PlayedProgressWriterTest {
 
             // The owner swipes it away while it is still loaded and playing.
             now = 2_000L
-            val writer = PlayedProgressWriter(backgroundScope, phone, marks, { now })
+            val writer = PlayedProgressWriter(work(), phone, marks, { now })
             val before = phone.writes.size
             writer.markPlayed(a, length)
             advanceUntilIdle()
@@ -196,7 +203,7 @@ class PlayedProgressWriterTest {
         runTest {
             val marks = PodcastPlayedMarks()
             val phone = FakePhone(mapOf("a" to tenMinutes))
-            val player = Player(phone, backgroundScope, marks, TestTimeSource()) { 1_000L }
+            val player = Player(phone, work(), marks, TestTimeSource()) { 1_000L }
             val a = song("a")
             player.checkpoints.update(a, tenMinutes + 5_000L, length, playing = true)
             advanceUntilIdle()
@@ -214,7 +221,7 @@ class PlayedProgressWriterTest {
             val marks = PodcastPlayedMarks()
             marks.mark("a", length, 1_000L)
             val phone = FakePhone()
-            val player = Player(phone, backgroundScope, marks, TestTimeSource()) { 5_000L }
+            val player = Player(phone, work(), marks, TestTimeSource()) { 5_000L }
             val a = song("a")
             // The owner later plays it again: it is loaded after the mark.
             player.checkpoints.update(a, 3_000L, length, playing = true)
@@ -230,9 +237,9 @@ class PlayedProgressWriterTest {
         runTest {
             val marks = PodcastPlayedMarks()
             val phone = FakePhone(mapOf("a" to tenMinutes))
-            val player = Player(phone, backgroundScope, marks, TestTimeSource()) { 1_000L }
+            val player = Player(phone, work(), marks, TestTimeSource()) { 1_000L }
             val a = song("a")
-            val writer = PlayedProgressWriter(backgroundScope, phone, marks, { 2_000L })
+            val writer = PlayedProgressWriter(work(), phone, marks, { 2_000L })
             player.checkpoints.update(a, tenMinutes + 5_000L, length, playing = true)
             advanceUntilIdle()
             writer.markPlayed(a, length)
@@ -254,7 +261,7 @@ class PlayedProgressWriterTest {
             var now = 1_000L
             val marks = PodcastPlayedMarks()
             val phone = FakePhone()
-            val player = Player(phone, backgroundScope, marks, TestTimeSource()) { now }
+            val player = Player(phone, work(), marks, TestTimeSource()) { now }
             player.checkpoints.update(song("a"), 5_000L, length, playing = true)
             marks.mark("a", length, 1_500L)
             player.time += 1.seconds
