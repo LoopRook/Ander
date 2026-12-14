@@ -160,6 +160,15 @@ internal class AndroidQueueTransitions(
     fun observe(sleepTimer: SleepTimerController) {
         player.consumePreloadedNext = { consumePreloadedNext(player.currentPlaybackInstanceId) }
         player.skipDuringCrossfade = ::finishCrossfadeForSkip
+        // MetroLoop: T81. The skip-latency log says whether the next track was ready, still loading, or not started.
+        SkipLatencyLog.setPreloadProbe {
+            val token = nextTrackPreloadToken
+            when {
+                token != null && player.isPreloadedPlaybackActive(token) -> PreloadState.READY
+                nextTrackPreloadJob?.isActive == true || token != null -> PreloadState.IN_FLIGHT
+                else -> PreloadState.NONE
+            }
+        }
 
         scope.launch {
             nextTrackPreloadTriggers(
@@ -189,6 +198,21 @@ internal class AndroidQueueTransitions(
                     cancelNextTrackPreload()
                 }
             }
+        }
+
+        // MetroLoop: T81. On cellular the next track's stream address is looked up a moment into the current track, so a skip
+        // before the full preload is ready does not wait for the lookup.
+        scope.launch {
+            nextStreamWarmTargets(
+                playbackPosition = player.currentPosition,
+                currentMediaItemIndex = player.currentMediaItemIndex,
+                songQueue = player.songQueue,
+                repeatMode = queue.repeatMode,
+                network = PlaybackNetworkStateStore.state.map { WarmNetwork(it.connected, it.isCellular) }.distinctUntilChanged(),
+                currentPlaybackInstanceId = { player.currentPlaybackInstanceId },
+                hasMore = { queue.playlistPage?.hasMore == true },
+                stopAfterCurrentSong = { sleepTimer.isStopAfterCurrentSong },
+            ).collectLatest { target -> if (target != null) warmNextStream(target) }
         }
 
         scope.launch {
@@ -611,6 +635,60 @@ internal class AndroidQueueTransitions(
                 Timber.tag(AUTOMIX_TAG).w("%s", line)
             }
         }
+    }
+
+    /**
+     * MetroLoop: T81. Looks up the next track's stream address and keeps nothing: the resolver remembers it for the skip. Does
+     * nothing for a track that plays from a download or the audio cache.
+     */
+    private suspend fun warmNextStream(target: NextStreamWarmTarget) {
+        if (AndroidDeviceConnect.manager.remote.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        if (player.currentPlaybackInstanceId != target.currentPlaybackInstanceId) return
+        val nextSong =
+            player.songQueue.value
+                .getOrNull(player.currentMediaItemIndex.value + 1)
+                ?.takeIf { it.id == target.nextVideoId } ?: return
+        if (nextSong.isLocal || nextSong.id.startsWith("local_")) return
+        val sourceSong = SongMetadataState.apply(nextSong)
+        val wantVideo =
+            shouldRequestQueueVideo(
+                isVideoSong = nextSong.isVideoSong,
+                isVideoModeActive = Settings.shared.videoViewerVisible,
+                isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
+                isPodcast = nextSong.isPodcast,
+                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
+            )
+        val startedAtMs = SystemClock.elapsedRealtime()
+        // The same choices as the preload below (which song, from the device or not), so the lookup is for the song that will play.
+        val outcome =
+            warmNextStreamFor(
+                sourceSong = sourceSong,
+                isOnDevice = { song ->
+                    // A video wanted for a video song or podcast ignores the saved audio, as fetchPlaybackResource does.
+                    val savedAudioIgnored = wantVideo && (song.isVideoSong || song.isPodcast)
+                    !savedAudioIgnored && audioCacheManager.getCachedPlaybackResource(song, touch = false) != null
+                },
+                select = {
+                    resolveAndroidAudioTrackSelection(
+                        sourceSong = sourceSong,
+                        positionMs = 0L,
+                        wantVideo = wantVideo,
+                        allowCounterpartLookup =
+                            canSwapToAudioCounterpart(
+                                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
+                                networkConnected = PlaybackNetworkStateStore.current.connected,
+                                remotePlaybackActive = AndroidDeviceConnect.manager.remote.isActive,
+                                guestPlaybackLocked = AndroidListenTogetherManager.isGuestPlaybackLocked,
+                            ),
+                        isCounterpartAllowed = { !BlockedContent.isBlocked(it) },
+                        resolveMusicTrack = musicVideoResolver::resolveMusicTrack,
+                    ).song
+                },
+                lookup = { song -> fetchPlaybackResource(song, wantVideo) != null },
+            )
+        Timber
+            .tag(SkipLatencyLog.TAG)
+            .d("next stream warm-up outcome=%s ms=%d", outcome, SystemClock.elapsedRealtime() - startedAtMs)
     }
 
     fun scheduleNextTrackPreload(trigger: NextTrackPreloadTrigger) {
@@ -1044,6 +1122,7 @@ internal class AndroidQueueTransitions(
                 rateEaseJob?.cancel()
                 rateEaseJob = null
                 easingRate = 1f
+                SkipLatencyLog.noteCommandIfNone(if (mix != null) ItemChangeCause.AUTOMIX else ItemChangeCause.CROSSFADE) // MetroLoop: T81
                 if (
                     expectedInstanceId == player.currentPlaybackInstanceId && isPreloadedPlaybackModeCurrent() &&
                     player.swapToPreloadedQueueNext(token, resource, preloadedQueueSongForPromotion())

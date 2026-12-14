@@ -92,11 +92,64 @@ private val ALL_SPOTS =
         ),
     )
 
-/** Present picks at their fixed mockup places in back-to-front order; missing kinds are left out and places do not move. */
+/** The height of the whole "Three for today" scene when all three panels are there, from the mockup. */
+const val TODAY_SCENE_FULL_HEIGHT = 590f
+
+/** Where the first shown panel's top sits: the top of the mockup's first slot, just under the heading. */
+private const val FIRST_PANEL_TOP = 81.1f
+
+/** Space left under the lowest panel: the mockup's 590 minus the lowest panel's bottom (406.1 + 160.2). */
+private const val SCENE_BOTTOM_MARGIN = 23.7f
+
+/**
+ * Present picks in back-to-front order, closed up. The mockup draws only three panels, so it has no answer for fewer; the
+ * rule chosen here: with all three, the places are the mockup's exactly. With fewer, the top shown panel sits at the first
+ * slot's top (just under the heading) and each next one keeps the mockup's distance from the one above it, so no hole is
+ * left where a kind is missing. Sizes and sides never change, only the top.
+ */
 fun todayPanels(picks: List<TodayPick>): List<PanelSpot> {
     if (picks.isEmpty()) return emptyList()
     val present = picks.mapTo(HashSet(picks.size)) { it.kind }
-    return ALL_SPOTS.filter { it.kind in present }
+    val shown = ALL_SPOTS.filter { it.kind in present }
+    if (shown.size == ALL_SPOTS.size) return shown
+    val placed = ArrayList<PanelSpot>(shown.size)
+    for (spot in shown) {
+        val before = placed.lastOrNull()
+        val y = if (before == null) FIRST_PANEL_TOP else before.y + panelStep(before.kind, spot.kind)
+        placed += spot.copy(y = y)
+    }
+    return placed
+}
+
+/** The scene's height for [picks]: the mockup's 590 with all three panels, else just under the lowest panel. */
+fun todaySceneHeight(picks: List<TodayPick>): Float {
+    val spots = todayPanels(picks)
+    if (spots.size == ALL_SPOTS.size) return TODAY_SCENE_FULL_HEIGHT
+    return (spots.maxOfOrNull { it.y + it.h } ?: 0f) + SCENE_BOTTOM_MARGIN
+}
+
+private fun panelStep(
+    above: PickKind,
+    below: PickKind,
+): Float {
+    val a = ALL_SPOTS.first { it.kind == above }
+    val b = ALL_SPOTS.first { it.kind == below }
+    return if (above == PickKind.SOMEWHERE_NEAR && below == PickKind.COME_BACK) {
+        // The mockup never puts these two next to each other. Come back is wider than Somewhere near's picture and lies
+        // across all of it, so it may cover the same share of that picture as it covers of Go deeper's in the mockup.
+        a.h - mockupPictureCover() * a.picture
+    } else {
+        b.y - a.y
+    }
+}
+
+/** The share of Go deeper's picture that Come back covers in the mockup (its picture is square, at the panel's bottom right). */
+private fun mockupPictureCover(): Float {
+    val deeper = ALL_SPOTS[1]
+    val back = ALL_SPOTS[2]
+    val width = minOf(deeper.x + deeper.w - back.x, deeper.picture)
+    val height = minOf(deeper.y + deeper.h - back.y, deeper.picture)
+    return width * height / (deeper.picture * deeper.picture)
 }
 
 /** Albums open their album page (including Go deeper), artists open their artist page, songs play, playlists open. */

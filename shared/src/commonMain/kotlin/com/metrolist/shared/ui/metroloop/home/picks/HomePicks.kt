@@ -28,11 +28,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -45,7 +47,11 @@ import kotlinx.datetime.serializers.LocalDateIso8601Serializer
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** No more than three requests are in the air at once. */
 private const val MAX_REQUESTS = 3
@@ -70,6 +76,12 @@ private const val RETRY_MS = 30L * 60_000L
 
 /** A leader's radio is asked for this many times at most; then their history-only mix is settled and shown as it is. */
 private const val MAX_MIX_TRIES = 3
+
+/** A page that was shown offline is refreshed once the connection has been back this long without a break. */
+private const val RECONNECT_STABLE_MS = 3_000L
+
+/** ...and not sooner than this after a refresh that finished online. */
+private const val RECONNECT_COOLDOWN_MS = 30_000L
 
 /** A second tap on the same unfinished leader inside this window does not ask again. */
 private const val TAP_FORCE_MS = 60_000L
@@ -180,6 +192,7 @@ class HomePicks(
     private val scope: CoroutineScope,
     private val settings: Settings = Settings.shared,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private val _state = MutableStateFlow(HomePicksState())
     val state: StateFlow<HomePicksState> = _state.asStateFlow()
@@ -216,7 +229,25 @@ class HomePicks(
     private var refreshing = false
     private var quiet = false
 
+    /** T78: true while the page shows the offline view; the connection coming back then asks for one quiet refresh. */
+    private var offlineShown = false
+    private var lastOnlineDone: TimeMark? = null
+    private var reconnectJob: Job? = null
+    private var connectionWatcher: Job? = null
+
+    /** How many reconnect refreshes ended in an exception (for tests). */
+    internal var reconnectFailures = 0
+        private set
+    private var reconnectRunning = false
+    private var reconnectAgain = false
+
     init {
+        connectionWatcher =
+            scope.launch(dispatcher) {
+                source.connections.distinctUntilChanged().collect { connected ->
+                    if (connected) reconnectKick() else reconnectCancelWaiting()
+                }
+            }
         // A blocked artist must leave the picks at once, also while a refresh is running and the page stays open.
         scope.launch(dispatcher) {
             BlockedContent.version.collect { version ->
@@ -228,6 +259,67 @@ class HomePicks(
                 }
             }
         }
+    }
+
+    /** The connection coming back: one refresh after a steady connection, however often it flaps. */
+    private fun reconnectKick() {
+        synchronized(memory) {
+            if (!offlineShown) return
+            if (reconnectJob?.isActive == true && reconnectRunning) {
+                reconnectAgain = true
+                return
+            }
+            reconnectJob?.cancel()
+            reconnectJob = scope.launch(dispatcher) { reconnectRefresh() }
+        }
+    }
+
+    /** The connection dropped again: a refresh still waiting for a steady connection gives up; a running one finishes. */
+    private fun reconnectCancelWaiting() {
+        synchronized(memory) { if (!reconnectRunning) reconnectJob?.cancel() }
+    }
+
+    private suspend fun reconnectRefresh() {
+        var again = false
+        try {
+            delay(RECONNECT_STABLE_MS.milliseconds)
+            val last = synchronized(memory) { lastOnlineDone }
+            val wait = if (last == null) Duration.ZERO else RECONNECT_COOLDOWN_MS.milliseconds - last.elapsedNow()
+            if (wait.isPositive()) delay(wait)
+            if (!synchronized(memory) { offlineShown } || !source.online()) return
+            synchronized(memory) {
+                reconnectRunning = true
+                reconnectAgain = false
+            }
+            refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A failed refresh leaves the offline view marked, so the next reconnect tries again.
+            synchronized(memory) { reconnectFailures++ }
+        } finally {
+            val self = currentCoroutineContext()[Job]
+            synchronized(memory) {
+                again = reconnectRunning && reconnectAgain
+                reconnectRunning = false
+                if (reconnectJob === self) reconnectJob = null
+            }
+        }
+        if (again) reconnectKick()
+    }
+
+    /** Stops watching the connection; used when this service is replaced. */
+    fun close() {
+        synchronized(memory) {
+            connectionWatcher?.cancel()
+            reconnectJob?.cancel()
+            reconnectJob = null
+            reconnectRunning = false
+        }
+    }
+
+    private fun setOfflineShown(value: Boolean) {
+        synchronized(memory) { offlineShown = value }
     }
 
     /** Saved picks show at once, then are brought up to date. Only one refresh runs at a time. */
@@ -270,7 +362,13 @@ class HomePicks(
                 val mix = buildMix(leader, started.leaders, facts, emptyList(), ask.day, offline = true)
                 commitMix(ask, epoch, artistId, mix, settled = false)
                 // The saved day stays unfinished for the radio, but offline the downloaded mix is all there is: play it.
-                stateLock.withLock { readSaved()?.let { _state.value = offlineView(it, facts, ask.day) } }
+                stateLock.withLock {
+                    readSaved()?.let {
+                        setOfflineShown(true)
+                        _state.value = offlineView(it, facts, ask.day)
+                    }
+                }
+                if (source.online()) reconnectKick()
                 return@withContext
             }
             val now = clock.now().toEpochMilliseconds()
@@ -373,7 +471,10 @@ class HomePicks(
 
             val facts =
                 answering { source.facts(now) }.getOrElse {
-                    stateLock.withLock { publish(previous ?: start, loading = false) }
+                    stateLock.withLock {
+                        setOfflineShown(false)
+                        publish(previous ?: start, loading = false)
+                    }
                     return
                 }
             commitLeaders(facts, ask)
@@ -384,9 +485,12 @@ class HomePicks(
                 stateLock.withLock {
                     val current = readSaved()
                     if (current != null && askRecordMatches(current, ask)) {
+                        setOfflineShown(true)
                         _state.value = offlineView(current, facts, current.day)
                     }
                 }
+                // The connection may have come back while this refresh ran: ask again once it has held.
+                if (source.online()) reconnectKick()
                 return
             }
 
@@ -459,7 +563,11 @@ class HomePicks(
 
             publishKnownReleases(facts, ask)
             setQuiet(true)
-            stateLock.withLock { readSaved()?.let { publish(filterSaved(it, facts = null), loading = false) } }
+            stateLock.withLock {
+                setOfflineShown(false)
+                synchronized(memory) { lastOnlineDone = timeSource.markNow() }
+                readSaved()?.let { publish(filterSaved(it, facts = null), loading = false) }
+            }
 
             // The page is complete and no longer loading: preparation and the check go on quietly, together.
             coroutineScope {

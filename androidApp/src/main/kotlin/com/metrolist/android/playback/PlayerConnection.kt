@@ -1293,6 +1293,7 @@ class PlayerConnection(
         if (deferUntilConnected { skipToNextInternal(local, expectedSongId) }) return
         val player = musicService?.player ?: return
         if (expectedSongId != null && player.currentSong.value?.id != expectedSongId) return
+        SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
         val resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback
         if (musicService?.extendPlaylistBeforeSkip(resumePlayback) == true) return
         val mode = _repeatMode.value
@@ -1314,6 +1315,7 @@ class PlayerConnection(
     private fun skipToPreviousInternal(local: Boolean = false) {
         if (deferUntilConnected { skipToPreviousInternal(local) }) return
         val player = musicService?.player ?: return
+        SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
         player.skipToPrevious(
             repeatAll = _repeatMode.value == Player.REPEAT_MODE_ALL,
             resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback,
