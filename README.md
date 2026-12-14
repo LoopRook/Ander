@@ -13,15 +13,14 @@ Then go to http://localhost:8000/
 
 ## Files
 
-- `index.html`, `site.css`, `site.js`: the page. It has two styles, Mural and Slate (Style switches in the opening, in Make it yours and the floating one, which stay in step), and
+- `index.html`, `site.css`, `site.js`: the page. It has two styles, Mural and Slate (the Style switch in the opening and the floating one, which stay in step), and
   no theme switch: the page is light, and dark when the device is set to dark.
 - `player.css`, `player.js`: the Player, Lyrics and Automix parts (the immersive player card with its mini player and bar, three lyric styles, the Automix demo). They read the page's style and theme but do not use `site.js`.
 - `web.js`: the Try something new piece on the page itself. The same drawing as in the phones, with made-up samples played by Web Audio (only when you tap a cover).
 - `phone-a.html`, `phone-b.html`: the two demos (Mural and Slate). The page shows them in frames, and `phone.js` takes the page's messages
   (set a choice, pick a Custom colour, play a song, stop).
   `phone-a.html?bare` and `phone-b.html?bare` draw only the screen (no bar, no bezel, no taps): the player demo uses them as the home page behind its mini bar.
-  There are two phones on the page. The first one, beside the opening, follows the page's style and theme.
-  The one in Make it yours has its own controls (Theme with Custom colours, Bottom bar material and shape, and in Slate the Your Mix look and cube sides) that change only that phone.
+  There is one phone at the top, beside the opening. Under Style, the controls of Make it yours (Theme with Custom colours, Bottom bar material and shape, and in Slate the Your Mix look and cube sides) change only that phone; the page keeps the device's light or dark.
   The web is Petals in Mural and Floating panels in Slate. Your shows on the podcast side is a washed
   list with chips in Mural, and a slim list of floating panels with a sort button in Slate.
 - `covers/`: the 13 drawn covers. `python tools/make_covers.py` redraws them.
