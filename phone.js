@@ -65,6 +65,10 @@
     if (m.t === 'set') {
       const b = document.querySelector(`#${m.k} [data-v="${m.v}"]`);
       if (b) b.click();
+    } else if (m.t === 'pick') {
+      /* Custom theme: press the swatch of that colour in the phone's own list */
+      const b = document.querySelector(`#${m.k} [data-c="${m.c}"]`);
+      if (b) b.click();
     } else if (m.t === 'stop') {
       if (web.on()) web.stop();
     } else if (m.t === 'play') {

@@ -8,7 +8,7 @@
 @property --c{syntax:"<color>";inherits:true;initial-value:#5e6a7f}
 
 /* ================================================================ looks
-   The page has two styles (html[data-style]) and three themes (html[data-theme]).
+   The page has two styles (html[data-style]) and two themes (html[data-theme]: light, or dark when the device is dark).
    Everything below the opening reads these values, so one set of markup serves both. */
 :root{--c:#5e6a7f;--red:#e4354a;transition:--c .5s;--r:2px;--gutter:68px;--nav-h:53px}
 
@@ -35,17 +35,6 @@ html[data-style=b][data-theme=dark]{
   --on:var(--panel);--onink:#141517;
   color-scheme:dark;
 }
-html[data-style=b][data-theme=cover]{
-  --ink:#f3f3f1;--ink2:#f3f3f1e6;
-  --wall:color-mix(in srgb,var(--c) 55%,#202124);--wall2:color-mix(in srgb,var(--c) 62%,#4a4c52);
-  --floor:color-mix(in srgb,var(--c) 34%,#1c1d20);--deep:color-mix(in srgb,var(--c) 22%,#17181a);
-  --panel:#e6e6e4;--sh:#000000a6;
-  --tint:color-mix(in oklab,var(--c) 30%,var(--wall2));
-  --pill:#00000038;--pillh:#00000060;--pillsh:0 3px 8px -2px #0007,inset 0 1px 0 #ffffff24;
-  --on:var(--panel);--onink:#141517;
-  color-scheme:dark;
-}
-
 /* ---- Style A: very large type, full-size pictures, round shapes, soft colour. */
 html[data-style=a]{
   --r:22px;
@@ -68,16 +57,6 @@ html[data-style=a][data-theme=dark]{
   --bgimg:linear-gradient(#2a2b30,#0d0d0f 640px) no-repeat #0d0d0f;
   color-scheme:dark;
 }
-html[data-style=a][data-theme=cover]{
-  --ink:#fff;--ink2:#ffffffd6;
-  --panel:#f2f1ee;--sh:#000000a8;--deep:#0d0d0f;
-  --play:#fff;--playink:#111;
-  --pill:#ffffff24;--pillh:#ffffff38;
-  --on:#fff;--onink:#111;
-  --bgimg:linear-gradient(color-mix(in srgb,var(--c) 78%,#0d0d0f),#0d0d0f 700px) no-repeat #0d0d0f;
-  color-scheme:dark;
-}
-
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--deep);-webkit-text-size-adjust:100%;scroll-behavior:smooth}
@@ -253,7 +232,7 @@ html[data-style=a] .cap span{position:static;display:block;margin-top:6px;font-s
 .webfit{position:relative;width:100%}
 .web{position:absolute;left:0;top:0;width:392px;transform-origin:0 0}
 html[data-style=a] .webwrap{--wi:var(--ink);--wi2:var(--ink2);--wp:var(--panel);--wl:color-mix(in srgb,var(--ink) 22%,transparent);--ws:var(--sh);--wr:var(--ink);--ww:var(--panel)}
-html[data-style=a][data-theme=dark] .webwrap,html[data-style=a][data-theme=cover] .webwrap{--wp:#ffffff1f;--ww:#111}
+html[data-style=a][data-theme=dark] .webwrap{--wp:#ffffff1f;--ww:#111}
 
 /* ---- How long have you got? */
 .fit{display:flex;flex-direction:column;gap:22px;max-width:560px;justify-self:center;width:100%}
@@ -289,43 +268,20 @@ html[data-style=a] .ep .bar{background:#ffffff40;margin:6px 0 4px}
 html[data-style=a] .ep .bar i{background:#fff}
 html[data-style=a] .ep .plb{position:static;width:54px;height:54px;flex:none;background:#fff;color:#111}
 
-/* ---- Make it yours: the four bar materials over one cover, with clear controls */
-.mats-wrap{display:flex;flex-direction:column;gap:18px;max-width:560px;justify-self:center;width:100%}
-.mats-ctl{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end}
-.mats{position:relative;overflow:hidden;border-radius:var(--r);padding:34px 28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 50px -10px var(--sh);isolation:isolate;width:100%;
-  --bfg:#fff;--bfg2:#ffffffd0;--bchip:#0000004d;
-  --bfrost:#1a1a1e9e;--bacr:color-mix(in srgb,#5e6a7f 34%,#15151a99);--bmica:#17171b;--bwash:#15151a8f;--bsolid:color-mix(in srgb,#5e6a7f 30%,#17171b)}
-html[data-style=b] .mats{--bfrost:#1a1a1ec9}
-html[data-theme=light] .mats{
-  --bfg:#141416;--bfg2:#141416c4;--bchip:#14141622;
-  --bfrost:#f6f6f8b8;--bacr:color-mix(in srgb,#5e6a7f 20%,#f6f6f8b0);--bmica:#efeff1;--bwash:#f4f4f6b4;--bsolid:color-mix(in srgb,#5e6a7f 15%,#efeff1)}
-html[data-style=b][data-theme=light] .mats{--bfrost:#f4f4f3b8}
-html[data-style=a] .mats{border-radius:32px}
-.mats .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transform:scale(1.15)}
-.mbar{position:relative;border-radius:30px;color:var(--bfg);overflow:hidden;box-shadow:0 10px 30px #0007;isolation:isolate}
-.mats[data-shape=edge]{padding:34px 0 0;gap:12px}
-.mats[data-shape=edge] .mbar{border-radius:26px 26px 0 0;box-shadow:0 -6px 22px #0005}
-.mini{display:flex;align-items:center;gap:11px;padding:9px 16px 6px 9px}
-.mini>img{width:44px;height:44px;border-radius:22px;flex:none}
-.mt{display:flex;flex-direction:column;min-width:0;line-height:1.25;flex:1}
-.mt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mt small{font-size:13px;color:var(--bfg2)}
-.mini svg,.tabs svg{fill:currentColor;display:block}
-.mini .ic{width:27px;height:27px;flex:none}
-.mini .ic.ff{width:33px}
-.tabs{display:flex;padding:2px 0 10px}
-.tabs span{flex:1;display:grid;place-items:center;height:30px;color:var(--bfg2)}
-.tabs span.on{color:var(--bfg)}
-.tabs svg{width:25px;height:25px}
-.mname{position:absolute;right:12px;top:12px;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:12px;background:var(--bchip);z-index:2}
-.mbar.frost{background:var(--bfrost);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5)}
-.mbar.acr{background:var(--bacr);backdrop-filter:blur(44px) saturate(1.7);-webkit-backdrop-filter:blur(44px) saturate(1.7)}
-.mbar.acr::before{content:"";position:absolute;inset:0;opacity:.09;pointer-events:none;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
-.mbar.wsh{background:var(--bmica)}
-.mbar .wash{position:absolute;inset:0;z-index:-1;overflow:hidden}
-.mbar .wash img{position:absolute;left:-20%;top:-60%;width:140%;height:220%;filter:blur(38px) saturate(1.7)}
-.mbar .wash::after{content:"";position:absolute;inset:0;background:var(--bwash)}
-.mbar.solid{background:var(--bsolid)}
+/* ---- Make it yours: a phone of its own and the controls that change only it */
+.ypiece{display:grid;grid-template-columns:minmax(0,410px) minmax(0,1fr);gap:28px 36px;align-items:start}
+.yslot{min-width:0}
+.yslot .phone{margin:0 auto}
+.yctl{display:flex;flex-direction:column;gap:22px;min-width:0}
+.ycus{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.sws{display:flex;flex-wrap:wrap}
+.sw{width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.sw::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px #00000038,0 1px 3px #0003}
+html[data-style=b] .sw::before{border-radius:3px}
+.sw[aria-pressed=true]::before{outline:3px solid var(--ink);outline-offset:3px}
+.sw:focus-visible{outline:none}
+.sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:3px}
+@media (max-width:760px){.ypiece{grid-template-columns:minmax(0,1fr)}}
 
 /* ---- Full-width stacked part: Everything Metrolist does */
 .part.wide,.part.wide:nth-of-type(even){grid-template-columns:1fr;gap:28px}
@@ -412,7 +368,6 @@ html[data-style=a] .dock .seg button{border-radius:50%}
   .ep>img{width:88px;height:88px}
   html[data-style=a] .ep{padding:0}
   html[data-style=a] .ep>img{width:64px;height:64px}
-  .mats{padding:24px 12px}
   /* no room for a gutter on a phone: the switch lies flat and floats over the page, like any floating button */
   .dock,html[data-style=a] .dock{width:auto;flex-direction:row;align-items:center;gap:8px;padding:4px 4px 4px 14px;left:calc(16px + env(safe-area-inset-left))}
   .dock .seg{flex-direction:row}
@@ -432,8 +387,6 @@ html[data-style=a] .dock .seg button{border-radius:50%}
 .names button{opacity:.82}
 .names button[aria-current=true]{opacity:1;font-weight:700}
 .mixB .plb,.mixB .count{z-index:6}
-.mbar{padding-top:26px}
-.mname{left:14px;right:auto;top:6px}
 html[data-style=a] .pick h3{font-size:clamp(24px,2.3vw,34px);overflow-wrap:normal;hyphens:manual}
 html[data-style=b] .ep{padding-bottom:58px}
 html[data-style=a] .pick .kind{background:#0000009a;padding:4px 11px;border-radius:999px;color:#fff;text-shadow:none}

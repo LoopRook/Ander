@@ -28,9 +28,10 @@
   const phone = $('#phone');
   const frames = { a: $('#fa'), b: $('#fb') };
   const lastC = { a: '#5e6a7f', b: '#5e6a7f' };
-  const sysDark = matchMedia('(prefers-color-scheme: dark)').matches;
-  const state = { style: 'a', theme: sysDark ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' }, shp: 'float', mst: 'names', csd: 'acr' };
-  const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover' }, b: { light: 'light', dark: 'dark', cover: 'cover' } };
+  /* The page is light, and dark when the device is set to dark. There is no page theme button: the themes live in Make it yours. */
+  const sysDark = matchMedia('(prefers-color-scheme: dark)');
+  const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' }, shp: 'float', mst: 'names', csd: 'acr' };
+  const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover', custom: 'custom' }, b: { light: 'light', dark: 'dark', cover: 'cover', custom: 'custom' } };
   const HELP = {
     a: 'Very large type, full-size pictures and shaped covers.',
     b: 'Grey walls, square panels with real shadows, one big fact on each.'
@@ -65,17 +66,28 @@
   const paintTheme = () => {
     document.documentElement.dataset.theme = state.theme;
     const meta = $('meta[name=theme-color]');
-    meta.content = state.theme === 'light' ? '#c9cacb' : state.theme === 'dark' ? '#3a3b3f' : lastC[state.style];
+    meta.content = state.theme === 'light' ? '#c9cacb' : '#3a3b3f';
   };
   const setC = c => document.documentElement.style.setProperty('--c', c);
 
+  /* The phones of Make it yours (two more iframes, with their own settings) */
+  const demo = { a: $('#ya'), b: $('#yb') };
+  const everyFrame = () => [...Object.values(frames), ...Object.values(demo)];
+  const stopOthers = src => { for (const f of everyFrame()) if (f !== src) { const w = f.contentWindow; if (w && f.dataset.ready) w.postMessage({ t: 'stop' }, '*'); } };
+
   addEventListener('message', e => {
     const k = Object.keys(frames).find(x => frames[x].contentWindow === e.source);
-    if (!k) return;
+    const d = k ? null : Object.keys(demo).find(x => demo[x].contentWindow === e.source);
+    if (!k && !d) return;
     const m = e.data || {};
+    if (d) {
+      if (m.t === 'ready') { demo[d].dataset.ready = 1; sendDemo(d); }
+      else if (m.t === 'sound') stopOthers(demo[d]);
+      return;
+    }
     if (m.t === 'ready') { frames[k].dataset.ready = 1; sendAll(k); }
     else if (m.t === 'c') { lastC[k] = m.c; if (k === state.style) { setC(m.c); paintTheme(); } }
-    else if (m.t === 'sound') { for (const o of Object.keys(frames)) if (o !== k) post(o, { t: 'stop' }); }
+    else if (m.t === 'sound') stopOthers(frames[k]);
   });
 
   /* A sound never plays on in a phone you can't see */
@@ -83,7 +95,6 @@
 
   const press = (group, v) => { for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.v === v); };
   const pressKey = (key, v) => $$(`.seg[data-k=${key}]`).forEach(g => press(g, v));
-  const mats = $('#mats');
 
   /* Changing the style changes the page's height. Keep the part the reader is looking at where it is. */
   const keepPlace = fn => {
@@ -110,27 +121,108 @@
     $$('.only-a').forEach(e => e.hidden = k !== 'a');
     $$('.only-b').forEach(e => e.hidden = k !== 'b');
     $('#style-help').textContent = HELP[k];
-    pressKey('mat', state.mat[k]);
     pressKey('style', k);
-    pressKey('shp', state.shp);
-    mats.dataset.shape = state.shp;
     setC(lastC[k]);
     paintTheme();
+    showDemo();
   };
 
 
   document.addEventListener('click', e => {
     const b = e.target.closest('.seg[data-k] button');
     if (!b) return;
-    const g = b.parentElement, key = g.dataset.k, v = b.dataset.v;
-    pressKey(key, v);
-    if (key === 'style') { if (v !== state.style) { state.style = v; keepPlace(() => { show(); mixAll(); drawWeb(); }); } return; }
-    if (key === 'theme') { state.theme = v; paintTheme(); for (const k in frames) set(k, k === 'a' ? 'th' : 'lgt', THEME[k][v]); return; }
-    if (key === 'mat') { state.mat[state.style] = v; set(state.style, 'mat', v); return; }
-    if (key === 'shp') { state.shp = v; mats.dataset.shape = v; for (const k in frames) set(k, 'shp', v); return; }
-    state[key] = v; set('b', key, v);
+    const g = b.parentElement, v = b.dataset.v;
+    pressKey('style', v);
+    if (v !== state.style) { state.style = v; keepPlace(() => { show(); mixAll(); drawWeb(); }); }
   });
-  pressKey('theme', state.theme);
+  /* The device's own light or dark moves the page and the first phone with it */
+  sysDark.addEventListener('change', e => {
+    state.theme = e.matches ? 'dark' : 'light';
+    paintTheme();
+    for (const k in frames) set(k, k === 'a' ? 'th' : 'lgt', THEME[k][state.theme]);
+    if (!ys.touched) { ys.theme = state.theme; for (const k in demo) sendDemo(k); drawDemoControls(); }
+  });
+
+  /* ------------------------------------------------------------ Make it yours: a phone of its own
+     Its controls change only this phone. It follows the page's style (Mural or Slate). */
+  const SW = {
+    a: { bg: [['#f6efe2', 'Cream'], ['#dfe8dc', 'Sage'], ['#dbe4f2', 'Pale blue'], ['#1d2433', 'Navy'], ['#20281f', 'Forest']],
+         ink: [['#141416', 'Black'], ['#b3261e', 'Red'], ['#1f4aa8', 'Blue'], ['#1c6b45', 'Green'], ['#6a35b0', 'Purple']],
+         kb: 'cbg', ki: 'cin', lb: 'Background', li: 'Lettering' },
+    b: { bg: [['#b9c8da', 'Blue'], ['#d6cfc2', 'Sand'], ['#bfcabb', 'Sage'], ['#2c3a55', 'Navy'], ['#4a2c33', 'Wine']],
+         ink: [['#e4354a', 'Red'], ['#f07a1f', 'Orange'], ['#1f8a56', 'Green'], ['#2462d6', 'Blue'], ['#7a3fd0', 'Purple']],
+         kb: 'cwl', ki: 'cac', lb: 'Background', li: 'Accent' }
+  };
+  /* what each phone starts with (the same as the colours its own Custom theme opens on) */
+  const ys = { theme: state.theme, touched: false, mat: { a: 'frost', b: 'acr' }, shp: 'float', mst: 'names', csd: 'acr',
+    cus: { a: { bg: '#f6efe2', ink: '#1c6b45' }, b: { bg: '#b9c8da', ink: '#e4354a' } } };
+  const dpost = (k, m) => { const w = demo[k].contentWindow; if (w && demo[k].dataset.ready) w.postMessage(m, '*'); };
+  const dset = (k, key, v) => dpost(k, { t: 'set', k: key, v });
+  const sendCustom = k => { dpost(k, { t: 'pick', k: SW[k].kb, c: ys.cus[k].bg }); dpost(k, { t: 'pick', k: SW[k].ki, c: ys.cus[k].ink }); };
+  function sendDemo(k) {
+    dset(k, k === 'a' ? 'th' : 'lgt', THEME[k][ys.theme]);
+    if (ys.theme === 'custom') sendCustom(k);
+    dset(k, 'mat', ys.mat[k]);
+    dset(k, 'shp', ys.shp);
+    if (k === 'b') { dset(k, 'mst', ys.mst); dset(k, 'csd', ys.csd); }
+  }
+  const ypress = (key, v) => $$(`.seg[data-y=${key}]`).forEach(g => press(g, v));
+  const swatches = (list, cur) => list.map(([c, n]) =>
+    `<button type="button" class="sw" data-c="${c}" style="--sw:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === cur}"></button>`).join('');
+  function drawDemoControls() {
+    const k = state.style, w = SW[k];
+    ypress('theme', ys.theme); ypress('mat', ys.mat[k]); ypress('shp', ys.shp); ypress('mst', ys.mst); ypress('csd', ys.csd);
+    $('#ycus').hidden = ys.theme !== 'custom';
+    $('#y-lbg').textContent = w.lb; $('#y-lin').textContent = w.li;
+    $('#y-bg').innerHTML = swatches(w.bg, ys.cus[k].bg);
+    $('#y-in').innerHTML = swatches(w.ink, ys.cus[k].ink);
+    $('#y-cs').hidden = !(k === 'b' && ys.mst === 'cubes');
+  }
+  let demoWanted = false;
+  function showDemo() {
+    const k = state.style;
+    for (const o in demo) if (o !== k) { const w = demo[o].contentWindow; if (w && demo[o].dataset.ready) w.postMessage({ t: 'stop' }, '*'); demo[o].hidden = true; }
+    if (demoWanted && !demo[k].getAttribute('src')) demo[k].src = k === 'a' ? 'phone-a.html' : 'phone-b.html';
+    demo[k].hidden = false;
+    drawDemoControls();
+    sizeDemo();
+  }
+  const phone2 = $('#phone2'), yslot = $('#yslot');
+  function sizeDemo() {
+    const narrow = innerWidth < 900, navH = topbar ? topbar.offsetHeight : 0;
+    const w = yslot.clientWidth || 410, h = narrow ? (innerHeight - navH) * .84 : innerHeight - navH - 32;
+    const s = Math.max(.5, Math.min(1, w / 410, h / 838));
+    phone2.style.setProperty('--s', s);
+    phone2.style.width = 410 * s + 'px';
+    phone2.style.height = 838 * s + 'px';
+    phone2.style.borderRadius = 53 * s + 'px';
+  }
+  addEventListener('resize', sizeDemo);
+  /* The phone loads when the reader gets near, and stops its sound when it leaves */
+  new IntersectionObserver(x => {
+    if (x[0].isIntersecting) { demoWanted = true; showDemo(); }
+    else for (const k in demo) dpost(k, { t: 'stop' });
+  }, { rootMargin: '700px 0px' }).observe(phone2);
+  new IntersectionObserver(x => { if (!x[0].isIntersecting) for (const k in demo) dpost(k, { t: 'stop' }); }).observe(phone2);
+
+  $('#yctl').addEventListener('click', e => {
+    const k = state.style;
+    const sw = e.target.closest('.sw');
+    if (sw) {
+      const isBg = sw.parentElement.id === 'y-bg';
+      ys.cus[k][isBg ? 'bg' : 'ink'] = sw.dataset.c;
+      dpost(k, { t: 'pick', k: isBg ? SW[k].kb : SW[k].ki, c: sw.dataset.c });
+      drawDemoControls();
+      return;
+    }
+    const b = e.target.closest('.seg[data-y] button');
+    if (!b) return;
+    const key = b.parentElement.dataset.y, v = b.dataset.v;
+    if (key === 'theme') { ys.theme = v; ys.touched = true; dset(k, k === 'a' ? 'th' : 'lgt', THEME[k][v]); if (v === 'custom') sendCustom(k); }
+    else if (key === 'mat') { ys.mat[k] = v; dset(k, 'mat', v); }
+    else { ys[key] = v; dset(k, key, v); }
+    drawDemoControls();
+  });
   show();
 
   /* The floating style switch shows once the main one has scrolled out of sight above, and only then */
@@ -254,13 +346,4 @@
   $('.mins').addEventListener('click', e => { const b = e.target.closest('button'); if (b) fit(+b.dataset.m); });
   $('#ep').addEventListener('click', e => { if (e.target.closest('.plb')) { const x = FIT[fitNow]; playIn(x.a, x.t, x.show); } });
   fit(30);
-
-  /* ------------------------------------------------------------ Make it yours: the four bar materials */
-  const MATS = [['frost', 'Frosted'], ['acr', 'Acrylic'], ['wsh', 'Mica'], ['solid', 'Solid']];
-  const ico = n => `<svg class="ic${n === 'ff' ? ' ff' : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-  mats.insertAdjacentHTML('beforeend', MATS.map(([c, n]) =>
-    `<div class="mbar ${c}">${c === 'wsh' ? `<span class="wash"><img src="${cover('a1')}" alt="" width="40" height="40"></span>` : ''}` +
-    `<span class="mname">${n}</span><div class="mini"><img src="${cover('a1')}" alt="" width="44" height="44">` +
-    `<span class="mt"><b>Paper Lighthouse</b><small>Pale Cartographer</small></span>${ico('pause')}${ico('ff')}</div>` +
-    `<div class="tabs"><span class="on">${ico('home')}</span><span>${ico('srch')}</span><span>${ico('lib')}</span><span>${ico('podc')}</span></div></div>`).join(''));
 })();
