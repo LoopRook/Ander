@@ -66,7 +66,9 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_time_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_heading
-import com.metrolist.shared.generated.resources.metroloop_podcast_try
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_15
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_30
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_60
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -374,15 +376,14 @@ private fun TryButton(
     onChoose: (TimeChoice) -> Unit,
     modifier: Modifier,
 ) {
-    val label =
+    val text =
         stringResource(
             when (next) {
-                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_time_15
-                TimeChoice.THIRTY -> Res.string.metroloop_podcast_time_30
-                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
+                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_try_15
+                TimeChoice.THIRTY -> Res.string.metroloop_podcast_try_30
+                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_try_60
             },
         )
-    val text = stringResource(Res.string.metroloop_podcast_try, label)
     // The label shrinks to the card's inner width instead of clipping at large text sizes.
     val labelSp =
         rememberFittedSp(

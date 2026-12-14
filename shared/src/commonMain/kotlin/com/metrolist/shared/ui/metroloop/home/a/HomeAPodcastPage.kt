@@ -108,7 +108,9 @@ fun HomeAPodcastPage(
         val pxPerUnit = density.density * metrics.scale
         val showsMetrics = ShowsMetrics(metrics.scale, density.fontScale)
         val layoutHolder = remember(placement) { arrayOfNulls<List<HomeAPodcastSection>>(1) }
-        val layout = stableHomeAPodcastSections(layoutHolder[0], page, placement, page.loading, showsLook, showsMetrics, inputs)
+        val emptyLines = rememberAEmptyLines(showsMetrics, metrics)
+        val layout =
+            stableHomeAPodcastSections(layoutHolder[0], page, placement, page.loading, showsLook, showsMetrics, inputs, emptyLines)
         layoutHolder[0] = layout
         val drawn = drawnHomeAPodcastSections(layout, page)
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -116,8 +118,10 @@ fun HomeAPodcastPage(
         val top = animateColorAsState(look.backgroundTop, if (animationsOn) tween(HOME_A_TINT_MS) else snap(), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val context =
-            remember(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn) {
-                HomeAPodcastContext(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn)
+            remember(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn, emptyLines) {
+                HomeAPodcastContext(
+                    page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn, emptyLines,
+                )
             }
         Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {
             Box(Modifier.fillMaxSize().verticalScroll(scroll)) {

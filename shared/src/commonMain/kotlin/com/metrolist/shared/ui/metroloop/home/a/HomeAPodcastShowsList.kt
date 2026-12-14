@@ -142,7 +142,7 @@ internal fun PodcastAShowsList(
 
 /** T77: "Nothing new in 7 days." in the quiet line's look: 15 sp, ink at 72%. */
 @Composable
-private fun ShowsNote(
+internal fun ShowsNote(
     days: Int,
     look: HomeLook,
     shows: ShowsMetrics,

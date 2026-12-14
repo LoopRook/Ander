@@ -8,6 +8,7 @@
 package com.metrolist.android.ui.metroloop
 
 import android.provider.Settings.Global
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -24,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -43,6 +45,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
+import com.metrolist.shared.generated.resources.unable_to_update_podcast
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
@@ -56,6 +59,7 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBPodcastPage
 import com.metrolist.shared.ui.metroloop.home.b.LocalHomeBAnimations
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksHolder
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeHolder
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
@@ -65,7 +69,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -170,8 +173,19 @@ fun HomeBRoute(
             PlayedProgressWriter(CoroutineScope(SupervisorJob() + Dispatchers.IO), DatabasePlayedStore(database))
         }
     DisposableEffect(progress) { onDispose { progress.close() } }
+    // MetroLoop: T77 Follow on the new account page: one save per show at a time, a message when it fails, tied to this screen.
+    val followScope = rememberCoroutineScope()
+    val followFailed = stringResource(Res.string.unable_to_update_podcast)
+    val follower =
+        remember(database, followScope, followFailed) {
+            PodcastFollower(
+                scope = followScope,
+                save = { show -> withContext(Dispatchers.IO) { PodcastLibrary.setPodcastSaved(database, show, true) } },
+                onFailure = { Toast.makeText(context, followFailed, Toast.LENGTH_SHORT).show() },
+            )
+        }
     val podcastActions =
-        remember(podcastHome, navigator, playerConnection, openPlayer) {
+        remember(podcastHome, navigator, playerConnection, openPlayer, follower) {
             HomeBPodcastActions(
                 // An episode always plays alone: an empty queue, or one that is not finite, makes Metrolist add radio after it. It resumes where it was stopped.
                 play = { song ->
@@ -184,11 +198,8 @@ fun HomeBRoute(
                 fits = { podcastHome.fits(it) },
                 // MetroLoop: T77 the new account page's search box and Follow buttons use the app's own search and library.
                 openSearch = { navigator.navigateToRoot(Screen.Search) },
-                follow = { show ->
-                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                        PodcastLibrary.setPodcastSaved(database, show, true)
-                    }
-                },
+                follow = follower::follow,
+                isFollowing = follower::isFollowing,
             )
         }
     // T58: the podcast side fades in over music in 300 ms; instant with animations off. Music stays composed underneath.

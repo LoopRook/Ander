@@ -341,6 +341,10 @@ data class PodcastHomeState(
     // MetroLoop: T66 YouTube Music's Podcasts page, shown while the owner saves fewer than three shows.
     val suggested: List<PodcastItem> = emptyList(),
     val suggestedEpisodes: List<Episode> = emptyList(),
+    /** T77: true once the phone has been read successfully; before that "no shows" only means "not known yet". */
+    val loaded: Boolean = false,
+    /** T77: followed shows the block rules hid, so an owner whose shows are all blocked is not told to find a first one. */
+    val blockedShows: Int = 0,
 )
 
 private fun EpisodeItem.toEpisode(showId: String): Episode {

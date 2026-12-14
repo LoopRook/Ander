@@ -12,10 +12,13 @@ import com.metrolist.shared.model.PodcastItem
 const val NEW_ACCOUNT_PICKS_MAX = SUGGESTED_SHOWS_MAX
 
 /**
- * True when the page shows "Find your first show": the owner follows no show. It waits for the first refresh, so the page
- * does not flash it before the saved shows are read. Started or saved episodes do not count as a followed show.
+ * True when the page shows "Find your first show": the phone has been read and the owner follows no show. It waits for the
+ * first successful read (a slow or failed read is not "no shows"), and it is not shown when the owner does follow shows
+ * that the block rules hide: they are not a new account, and the picks could point at what they blocked. Started or saved
+ * episodes do not count as a followed show.
  */
-fun showNewAccount(state: PodcastHomeState): Boolean = !state.loading && state.shows.isEmpty()
+fun showNewAccount(state: PodcastHomeState): Boolean =
+    state.loaded && !state.loading && state.shows.isEmpty() && state.blockedShows == 0
 
 /** The picks of the new account page; empty when YouTube Music offered none, and then the part is not drawn. */
 fun newAccountPicks(state: PodcastHomeState): List<PodcastItem> = state.suggested.take(NEW_ACCOUNT_PICKS_MAX)

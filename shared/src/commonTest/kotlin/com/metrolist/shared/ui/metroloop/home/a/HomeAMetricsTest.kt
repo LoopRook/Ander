@@ -204,7 +204,7 @@ class HomeAMetricsTest {
     fun emptyPodcastPartsAreLeftOutButTheTitleAndNewAccountStay() {
         assertEquals(
             listOf(HomeAPodcastPart.TITLE, HomeAPodcastPart.NEW_ACCOUNT),
-            homeAPodcastSections(PodcastHomeState(), HomeAPodcasts.SWITCH_AT_TOP).map { it.part },
+            homeAPodcastSections(PodcastHomeState(loaded = true), HomeAPodcasts.SWITCH_AT_TOP).map { it.part },
         )
         val oneCard = podcasts().copy(carryOn = listOf(episode("a")))
         // Nothing else unfinished: no "Also unfinished", but the card stays.

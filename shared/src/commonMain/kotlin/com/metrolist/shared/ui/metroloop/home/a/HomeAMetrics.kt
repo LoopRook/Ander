@@ -285,13 +285,14 @@ fun homeAPodcastSections(
     showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
     showsMetrics: ShowsMetrics = ShowsMetrics(),
     inputs: ShowsInputs = ShowsInputs(),
+    emptyLines: AEmptyLines? = null,
 ): List<HomeAPodcastSection> =
     podcastLayout(
         carryOn = homeAPodcastPartHasData(HomeAPodcastPart.CARRY_ON, state),
         also = homeAPodcastPartHasData(HomeAPodcastPart.ALSO, state),
         newAccountHeight = newAccountHeightFor(state, showsMetrics),
         howLong = homeAPodcastPartHasData(HomeAPodcastPart.HOW_LONG, state),
-        howPanel = podcastAPanelHeight(showsMetrics),
+        howPanel = podcastAPanelHeight(showsMetrics, emptyLines ?: podcastAEmptyLines(showsMetrics)),
         showsHeight = showsHeightFor(state, showsLook, showsMetrics, inputs),
         placement = placement,
     )
@@ -327,8 +328,9 @@ fun stableHomeAPodcastSections(
     showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
     showsMetrics: ShowsMetrics = ShowsMetrics(),
     inputs: ShowsInputs = ShowsInputs(),
+    emptyLines: AEmptyLines? = null,
 ): List<HomeAPodcastSection> {
-    val next = homeAPodcastSections(state, placement, showsLook, showsMetrics, inputs)
+    val next = homeAPodcastSections(state, placement, showsLook, showsMetrics, inputs, emptyLines)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeAPodcastPart.CARRY_ON }) {
         return podcastLayout(
@@ -336,7 +338,7 @@ fun stableHomeAPodcastSections(
             also = homeAPodcastPartHasData(HomeAPodcastPart.ALSO, state),
             newAccountHeight = newAccountHeightFor(state, showsMetrics),
             howLong = homeAPodcastPartHasData(HomeAPodcastPart.HOW_LONG, state),
-            howPanel = podcastAPanelHeight(showsMetrics),
+            howPanel = podcastAPanelHeight(showsMetrics, emptyLines ?: podcastAEmptyLines(showsMetrics)),
             showsHeight = showsHeightFor(state, showsLook, showsMetrics, inputs),
             placement = placement,
         )

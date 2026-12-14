@@ -79,21 +79,44 @@ const val PODCAST_A_EMPTY_LINE = 1.05f
 const val PODCAST_A_EMPTY_GAP = 6f
 const val PODCAST_A_EMPTY_TOP = 0f
 const val PODCAST_A_TRY_SP = 14f
-
-/** How many lines the empty message may take: one that shrinks to fit, two at larger text. */
-fun podcastAEmptyLines(m: ShowsMetrics): Int = if (m.fontScale > 1.15f) 2 else 1
-
-/** What the empty message and the Try button need under the time buttons, in design units. */
-fun podcastAEmptyNeed(m: ShowsMetrics): Float =
-    PODCAST_A_EMPTY_TOP + podcastAEmptyLines(m) * m.lineUnits(PODCAST_A_EMPTY_SP, PODCAST_A_EMPTY_LINE) +
-        PODCAST_A_EMPTY_GAP + m.tap(PODCAST_A_TRY_HEIGHT)
+const val PODCAST_A_TRY_LINE = 1.2f
+const val PODCAST_A_TRY_PAD = 22f
 
 /**
- * How Long's panel height: 214, or taller when the empty message and its 48 dp Try button need more room than the 78 high
+ * How many lines the empty message and the Try label really take at this phone's width and text size, measured from the
+ * text itself by the page (see rememberAEmptyLines). Without a measurement the estimate is one line, two at larger text.
+ */
+data class AEmptyLines(
+    val message: Int,
+    val tryLabel: Int = 1,
+)
+
+/** The estimate used where nothing was measured (pure tests, the first frame). */
+fun podcastAEmptyLines(m: ShowsMetrics): AEmptyLines = AEmptyLines(if (m.fontScale > 1.15f) 2 else 1)
+
+/** The Try button's height for [lines] lines of its label: 44, or the lines plus 16, and never under 48 dp. */
+fun podcastATryHeight(
+    m: ShowsMetrics,
+    lines: Int,
+): Float = m.tap(maxOf(PODCAST_A_TRY_HEIGHT, lines * m.lineUnits(PODCAST_A_TRY_SP, PODCAST_A_TRY_LINE) + 16f))
+
+/** What the empty message and the Try button need under the time buttons, in design units. */
+fun podcastAEmptyNeed(
+    m: ShowsMetrics,
+    lines: AEmptyLines = podcastAEmptyLines(m),
+): Float =
+    PODCAST_A_EMPTY_TOP + lines.message * m.lineUnits(PODCAST_A_EMPTY_SP, PODCAST_A_EMPTY_LINE) +
+        PODCAST_A_EMPTY_GAP + podcastATryHeight(m, lines.tryLabel)
+
+/**
+ * How Long's panel height: 214, or taller when the empty message and its Try button need more room than the 78 high
  * result row (a narrow phone or large text). One height for every choice, so the page never jumps when a time is tapped.
  */
-fun podcastAPanelHeight(m: ShowsMetrics): Float {
-    val below = maxOf(PODCAST_A_RESULT_HEIGHT, podcastAEmptyNeed(m))
+fun podcastAPanelHeight(
+    m: ShowsMetrics,
+    lines: AEmptyLines = podcastAEmptyLines(m),
+): Float {
+    val below = maxOf(PODCAST_A_RESULT_HEIGHT, podcastAEmptyNeed(m, lines))
     return maxOf(PODCAST_A_PANEL_HEIGHT, 2 * PODCAST_A_PANEL_PAD + PODCAST_A_FIT_HEIGHT + PODCAST_A_PANEL_GAP + below)
 }
 
@@ -312,7 +335,12 @@ fun podcastAShowsHeight(
     look: HomeShowsLookA,
     m: ShowsMetrics = ShowsMetrics(),
     note: Boolean = false,
-): Float = if (look == HomeShowsLookA.ROW) PODCAST_A_ROW_TOP + PODCAST_A_SHOWS_ROW_HEIGHT else podcastAShowsLayout(model, m, note).height
+): Float =
+    if (look == HomeShowsLookA.ROW) {
+        PODCAST_A_ROW_TOP + (if (note) podcastANoteHeight(m) + PODCAST_A_NOTE_GAP else 0f) + PODCAST_A_SHOWS_ROW_HEIGHT
+    } else {
+        podcastAShowsLayout(model, m, note).height
+    }
 
 /** The sort icon's tap box: 48 dp square (in design units), centred on the heading line, ending at the page's side padding. */
 data class AShowsSortBox(

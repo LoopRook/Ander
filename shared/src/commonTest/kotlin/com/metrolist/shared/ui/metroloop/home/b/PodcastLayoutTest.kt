@@ -54,6 +54,7 @@ class PodcastLayoutTest {
         newEpisodes = listOf(DayGroup(day, List(newRows) { episode("n$it") })),
         shows = List(shows) { show.copy(id = "s$it") to null },
         saved = listOf(episode("s")),
+        loaded = true,
     )
 
     @Test
@@ -113,7 +114,7 @@ class PodcastLayoutTest {
 
     @Test
     fun howLongIsDrawnWithOnlySuggestions() {
-        val state = PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))
+        val state = PodcastHomeState(suggestedEpisodes = listOf(episode("s1")), loaded = true)
         assertEquals(
             listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME),
             podcastSections(state, HomeTopButtons.WITH_NAMES).map { it.part },
@@ -127,23 +128,25 @@ class PodcastLayoutTest {
     @Test
     fun aPageWithNoFollowedShowGetsTheNewAccountPartAndNoPlaceholder() {
         // T77: the old one-line placeholder is gone; "Find your first show" is a real part under the title.
-        val sections = podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES)
+        val sections = podcastSections(PodcastHomeState(loaded = true), HomeTopButtons.WITH_NAMES)
         assertEquals(listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT), sections.map { it.part })
-        assertTrue(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState()))
+        assertTrue(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(loaded = true)))
+        // Not read yet (or the first read failed): nothing is known, so it is not a new account.
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState()))
         // While the first refresh runs it waits, so it does not flash before the saved shows are read.
-        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(loading = true)))
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(loading = true, loaded = true)))
         // One followed show and it is gone.
-        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(shows = listOf(show to null))))
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(shows = listOf(show to null), loaded = true)))
     }
 
     @Test
     fun theNewAccountPartStartsUnderTheTitleAndEndsWhereItsLayoutSays() {
-        val state = PodcastHomeState(suggested = List(4) { show.copy(id = "p$it") })
+        val state = PodcastHomeState(suggested = List(4) { show.copy(id = "p$it") }, loaded = true)
         val part = podcastSections(state, HomeTopButtons.WITH_NAMES).single { it.part == PodcastPart.NEW_ACCOUNT }
         assertEquals(PODCAST_TITLE_CONTENT_TOP, part.top, 0.01f)
         assertEquals(newAccountLayout(ShowsMetrics(), NewAccountStyle.SLATE, 4).height, part.height, 0.01f)
         // No picks from YouTube Music: the part is just the headline panel, so it is shorter.
-        val bare = podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES).single { it.part == PodcastPart.NEW_ACCOUNT }
+        val bare = podcastSections(PodcastHomeState(loaded = true), HomeTopButtons.WITH_NAMES).single { it.part == PodcastPart.NEW_ACCOUNT }
         assertTrue(bare.height < part.height)
     }
 
@@ -159,7 +162,7 @@ class PodcastLayoutTest {
         // T77: a show-less, news-less, history-less phone is a new account: the title and "Find your first show".
         assertEquals(
             listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT),
-            podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES).map { it.part },
+            podcastSections(PodcastHomeState(loaded = true), HomeTopButtons.WITH_NAMES).map { it.part },
         )
     }
 

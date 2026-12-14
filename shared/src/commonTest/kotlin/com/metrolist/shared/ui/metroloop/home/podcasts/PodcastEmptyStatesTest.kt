@@ -41,23 +41,36 @@ class PodcastEmptyStatesTest {
 
     @Test
     fun newAccountShowsWhenNoShowIsFollowed() {
-        assertTrue(showNewAccount(PodcastHomeState()))
+        assertTrue(showNewAccount(PodcastHomeState(loaded = true)))
     }
 
     @Test
     fun newAccountWaitsForTheFirstRefreshSoItDoesNotFlash() {
-        assertFalse(showNewAccount(PodcastHomeState(loading = true)))
+        assertFalse(showNewAccount(PodcastHomeState(loading = true, loaded = true)))
     }
 
     @Test
     fun newAccountIsGoneAsSoonAsOneShowIsFollowed() {
-        assertFalse(showNewAccount(withShows("a")))
+        assertFalse(showNewAccount(withShows("a").copy(loaded = true)))
     }
 
     @Test
     fun newAccountStaysWhenOnlyEpisodesWereStartedOrSaved() {
-        val started = PodcastHomeState(carryOn = listOf(episode("e1", "x")), saved = listOf(episode("e2", "y")))
+        val started = PodcastHomeState(carryOn = listOf(episode("e1", "x")), saved = listOf(episode("e2", "y")), loaded = true)
         assertTrue(showNewAccount(started))
+    }
+
+    @Test
+    fun newAccountWaitsForAReadThatSucceeded() {
+        // The default state is "not read yet" (or the first read failed), which says nothing about the owner's shows.
+        assertFalse(showNewAccount(PodcastHomeState()))
+    }
+
+    @Test
+    fun anOwnerWhoseOnlyShowsAreBlockedIsNotANewAccount() {
+        // The block rules hid every followed show: they do follow shows, so "Find your first show" would be wrong, and the
+        // picks could point at what they blocked. The page is hidden instead.
+        assertFalse(showNewAccount(PodcastHomeState(loaded = true, blockedShows = 2)))
     }
 
     @Test

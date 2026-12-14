@@ -209,6 +209,7 @@ private fun PickPanel(
     val followSp = layout.texts.getValue("follow")
     val followLabel = stringResource(Res.string.metroloop_newacc_follow)
     val followDesc = stringResource(Res.string.metroloop_newacc_follow_desc, show.title)
+    val following = actions.isFollowing(show.id)
     Column(
         Modifier
             .width(metrics.dp(layout.cardWidth))
@@ -256,14 +257,14 @@ private fun PickPanel(
                 .fillMaxWidth()
                 .height(metrics.dp(layout.followHeight))
                 .clip(PickShape)
-                .background(Sunken)
+                .background(if (following) Color(0x0A141517) else Sunken)
                 .semantics { contentDescription = followDesc }
-                .clickable(role = Role.Button) { actions.follow(show) },
+                .clickable(enabled = !following, role = Role.Button) { actions.follow(show) },
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = followLabel,
-                color = PodcastInk,
+                color = if (following) PodcastInkSoft else PodcastInk,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
                 fontSize = followSp.sp,

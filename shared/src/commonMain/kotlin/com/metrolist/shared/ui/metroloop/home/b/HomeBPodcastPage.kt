@@ -111,6 +111,8 @@ class HomeBPodcastActions(
     val openSearch: () -> Unit = {},
     /** T77: follows (saves) a show picked from YouTube Music's Podcasts page. */
     val follow: (PodcastItem) -> Unit = {},
+    /** T77: true while that show is being saved, so its Follow button is disabled. */
+    val isFollowing: (String) -> Boolean = { false },
 )
 
 private const val ROW_SIDE = 20f

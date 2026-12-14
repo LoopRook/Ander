@@ -224,6 +224,7 @@ private fun PickCard(
     val followSp = layout.texts.getValue("follow")
     val followLabel = stringResource(Res.string.metroloop_newacc_follow)
     val followDesc = stringResource(Res.string.metroloop_newacc_follow_desc, show.title)
+    val following = context.actions.isFollowing(show.id)
     Column(Modifier.width(metrics.dp(layout.cardWidth)).fillMaxSize()) {
         Column(
             Modifier
@@ -268,14 +269,14 @@ private fun PickCard(
                 .fillMaxWidth()
                 .height(metrics.dp(layout.followHeight))
                 .clip(RoundedCornerShape(percent = 50))
-                .background(look.ink.copy(alpha = 0.10f))
+                .background(look.ink.copy(alpha = if (following) 0.05f else 0.10f))
                 .semantics { contentDescription = followDesc }
-                .clickable(role = Role.Button) { context.actions.follow(show) },
+                .clickable(enabled = !following, role = Role.Button) { context.actions.follow(show) },
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = followLabel,
-                color = look.ink,
+                color = if (following) look.inkSoft else look.ink,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
                 fontSize = followSp.sp,

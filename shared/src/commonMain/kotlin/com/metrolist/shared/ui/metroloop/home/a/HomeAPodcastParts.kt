@@ -82,7 +82,9 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_time_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_heading
-import com.metrolist.shared.generated.resources.metroloop_podcast_try
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_15
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_30
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_60
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeShowsLookA
@@ -101,12 +103,12 @@ import com.metrolist.shared.ui.metroloop.home.b.wholeMinutes
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.MarkPlayedMenu
-import com.metrolist.shared.ui.metroloop.home.podcasts.SHOWS_MIN_TEXT_SP
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
 import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
+import com.metrolist.shared.ui.metroloop.home.podcasts.nothingNewDays
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeAwayToPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeThresholdDp
 import com.metrolist.shared.ui.metroloop.home.podcasts.tryNextChoice
@@ -435,7 +437,7 @@ internal fun PodcastAHowLong(
         Column(
             Modifier
                 .offset(x = metrics.dp(PODCAST_A_PANEL_LEFT), y = metrics.dp(PODCAST_A_ROW_TOP))
-                .size(width = metrics.dp(PODCAST_A_PANEL_WIDTH), height = metrics.dp(podcastAPanelHeight(shows)))
+                .size(width = metrics.dp(PODCAST_A_PANEL_WIDTH), height = metrics.dp(podcastAPanelHeight(shows, context.emptyLines)))
                 .clip(RoundedCornerShape(metrics.dp(PODCAST_A_PANEL_RADIUS)))
                 .background(panel)
                 .padding(metrics.dp(PODCAST_A_PANEL_PAD)),
@@ -466,7 +468,6 @@ internal fun PodcastAHowLong(
                         },
                     )
                 val emptySp = shows.sp(PODCAST_A_EMPTY_SP)
-                val lines = podcastAEmptyLines(shows)
                 BasicText(
                     text = message,
                     style =
@@ -478,20 +479,12 @@ internal fun PodcastAHowLong(
                             lineHeight = (emptySp * PODCAST_A_EMPTY_LINE).sp,
                             letterSpacing = (-0.04).em,
                         ),
-                    maxLines = lines,
-                    overflow = TextOverflow.Ellipsis,
-                    // One line shrinks to fit the panel's width (never under 12.5 sp); two lines are the large-text case.
-                    autoSize =
-                        if (lines == 1) {
-                            TextAutoSize.StepBased(minFontSize = SHOWS_MIN_TEXT_SP.sp, maxFontSize = emptySp.sp, stepSize = 0.5.sp)
-                        } else {
-                            null
-                        },
+                    // The panel was measured from these very lines (rememberAEmptyLines), so nothing is cut or shrunk.
                     modifier = Modifier.padding(top = metrics.dp(PODCAST_A_EMPTY_TOP)),
                 )
                 if (tryNext != null) {
                     Spacer(Modifier.height(metrics.dp(PODCAST_A_EMPTY_GAP)))
-                    TryButton(tryNext, shows, metrics) {
+                    TryButton(tryNext, shows, metrics, context.emptyLines.tryLabel) {
                         choice = tryNext
                         PodcastTimeMemory.last = tryNext
                         context.actions.choose(tryNext)
@@ -508,32 +501,25 @@ internal fun PodcastAHowLong(
     }
 }
 
-/** The empty panel's one button, "Try 30 minutes": a white pill at least 48 dp tall, its label never under 12.5 sp. */
+/** The empty panel's one button, "Try 30 minutes": a white pill, as tall as its label's real lines need, never under 48 dp. */
 @Composable
 private fun TryButton(
     next: TimeChoice,
     shows: ShowsMetrics,
     metrics: HomeAMetrics,
+    lines: Int,
     onClick: () -> Unit,
 ) {
-    val label =
-        stringResource(
-            when (next) {
-                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_time_15
-                TimeChoice.THIRTY -> Res.string.metroloop_podcast_time_30
-                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
-            },
-        )
-    val text = stringResource(Res.string.metroloop_podcast_try, label)
+    val text = stringResource(tryLabelRes(next))
     val sp = shows.sp(PODCAST_A_TRY_SP)
     Box(
         Modifier
-            .height(metrics.dp(shows.tap(PODCAST_A_TRY_HEIGHT)))
+            .height(metrics.dp(podcastATryHeight(shows, lines)))
             .clip(RoundedCornerShape(percent = 50))
             .background(Color.White)
             .semantics { contentDescription = text }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = metrics.dp(22f)),
+            .padding(horizontal = metrics.dp(PODCAST_A_TRY_PAD)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -542,7 +528,8 @@ private fun TryButton(
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
             fontSize = sp.sp,
-            maxLines = 1,
+            lineHeight = (sp * PODCAST_A_TRY_LINE).sp,
+            maxLines = lines,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics {},
         )
@@ -735,11 +722,18 @@ internal fun PodcastAShows(
                 .toLocalDateTime(TimeZone.currentSystemDefault())
                 .date
         }
+    // T77: the sideways row says "Nothing new in N days." too, under the heading, and the row sits below it.
+    val noteDays = remember(context.state, context.inputs) { nothingNewDays(context.state, context.inputs) }
+    val showsMetrics = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
+    val rowTop = PODCAST_A_ROW_TOP + if (noteDays != null) podcastANoteHeight(showsMetrics) + PODCAST_A_NOTE_GAP else 0f
     Box(Modifier.fillMaxSize()) {
         PodcastAHeading(stringResource(Res.string.metroloop_podcast_shows_heading), look, metrics)
+        if (noteDays != null) {
+            Box(Modifier.offset(y = metrics.dp(PODCAST_A_ROW_TOP))) { ShowsNote(noteDays, look, showsMetrics, metrics) }
+        }
         Row(
             Modifier
-                .offset(y = metrics.dp(PODCAST_A_ROW_TOP))
+                .offset(y = metrics.dp(rowTop))
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = metrics.dp(PODCAST_A_SIDE)),
             horizontalArrangement = Arrangement.spacedBy(metrics.dp(PODCAST_A_ROW_GAP)),
