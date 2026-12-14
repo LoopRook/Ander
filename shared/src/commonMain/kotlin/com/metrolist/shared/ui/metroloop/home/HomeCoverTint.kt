@@ -71,7 +71,8 @@ fun chooseCoverTint(input: CoverTintInput): CoverTintChoice? {
     return if (wantsSong(input)) song ?: mix else mix ?: song
 }
 
-private fun wantsSong(input: CoverTintInput): Boolean = input.theme == HomeThemeChoice.FROM_COVER && input.playState == CoverPlayState.PLAYING
+private fun wantsSong(input: CoverTintInput): Boolean =
+    input.theme == HomeThemeChoice.FROM_COVER && input.playState == CoverPlayState.PLAYING
 
 /** The most a song's colour is waited for when it never reports back (taking it from the cover normally takes well under a second). */
 const val COVER_TINT_PENDING_MAX_MS = 10_000L
