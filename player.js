@@ -165,17 +165,6 @@
      card into the full player on one value p (0 = bar, 1 = open). Everything below is a function of p. */
   const fast = ph => { if (ph <= 0) return 0; if (ph >= 1) return 1; const u = 6.64 * ph; return 1 - (1 + u) * Math.exp(-u); }; // the Material fast-effects spring
   const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const PAGES = {
-    home: () => '<h4>Home</h4><p class="hm-k">Listen again</p><div class="hm-g">' +
-      SONGS.map(t => `<div class="hm-c"><img src="${cover(t.k)}" alt="" width="48" height="48" loading="lazy"><span class="tt"><b>${t.t}</b><span>${t.a}</span></span></div>`).join('') +
-      '</div><p class="hm-k">Quick picks</p>' +
-      SONGS.slice().reverse().map(t => `<div class="hm-r"><img src="${cover(t.k)}" alt="" width="44" height="44" loading="lazy"><span class="tt"><b>${t.t}</b><span>${t.a}</span></span></div>`).join(''),
-    search: () => '<h4>Search</h4><div class="hm-f">Songs, albums, artists</div><p class="hm-k">Browse all</p><div class="hm-ch">' +
-      ['Morning', 'Focus', 'Late night', 'Rain', 'Walking', 'Quiet', 'Road trip', 'Kitchen'].map(t => `<span>${t}</span>`).join('') + '</div>',
-    lib: () => '<h4>Library</h4>' +
-      [['Liked songs', '128 songs'], ['Downloaded', '46 songs'], ['Playlists', '9 playlists'], ['Albums', '31 albums'], ['Artists', '24 artists']]
-        .map(([a, b]) => `<div class="hm-r"><i></i><span class="tt"><b>${a}</b><span>${b}</span></span></div>`).join('')
-  };
   function miniShell(layers) {
     const tab = (k, label, sel) => `<button type="button" class="hm-tab" data-t="${k}" aria-pressed="${sel}" aria-label="${label}">${ic(sel ? k + 'F' : k)}</button>`;
     return '<div class="hm-page" aria-hidden="true"></div><i class="hm-scrim"></i>' +
@@ -193,11 +182,37 @@
   function makeMini(host, o) {
     const q = s => $(s, host);
     const page = q('.hm-page'), mini = q('.hm-mini'), mrow = q('.hm-mrow'), ra = q('.ra'), full = q('.ip-full'), cvs = q('.hm-prism'), g2 = cvs.getContext('2d');
-    let p = 1, anim = 0, wasOpen = null, gone = false, tab = 'home', dx = 0, dy = 0, g = null, swallow = false, drawn = false, tint = [217, 185, 140];
+    let p = 1, anim = 0, wasOpen = null, gone = false, dx = 0, dy = 0, g = null, swallow = false, drawn = false, tint = [217, 185, 140];
     const upx = () => host.clientWidth / 410 || 1;
     const set = (k, v) => host.style.setProperty(k, v);
-    const renderPage = () => { page.innerHTML = PAGES[tab](); };
-    renderPage();
+    /* The page behind the bar is the page's own home: phone-a.html (Mural) or phone-b.html (Slate), drawn without its bar, so it is the
+       same Your Mix first screen as in the phones above, in the current style and theme. Nothing on it can be tapped. */
+    const HOME = { a: { src: 'phone-a.html?bare', key: 'th', v: { light: 'soft', dark: 'dark' } }, b: { src: 'phone-b.html?bare', key: 'lgt', v: { light: 'light', dark: 'dark' } } };
+    const homes = {}, root = document.documentElement;
+    let near = false;
+    const styleNow = () => root.dataset.style === 'b' ? 'b' : 'a';
+    const themeHome = k => {
+      const h = homes[k];
+      if (h && h.ready) h.f.contentWindow.postMessage({ t: 'set', k: HOME[k].key, v: HOME[k].v[root.dataset.theme === 'dark' ? 'dark' : 'light'] }, '*');
+    };
+    const sizeHome = () => { const s = host.clientWidth / 392 || 1; for (const k in homes) homes[k].f.style.transform = `scale(${s})`; };
+    const showHome = () => {
+      const k = styleNow();
+      if (near && !homes[k]) {
+        const f = document.createElement('iframe');
+        f.className = 'hm-home'; f.src = HOME[k].src; f.title = 'The Ander home screen behind the player (a picture, not interactive)';
+        f.width = 392; f.height = 820; f.tabIndex = -1; f.inert = true; f.setAttribute('aria-hidden', 'true');
+        homes[k] = { f, ready: false }; page.append(f); sizeHome();
+      }
+      for (const o in homes) homes[o].f.hidden = o !== k;
+    };
+    addEventListener('message', e => {
+      if (!e.data || e.data.t !== 'ready') return;
+      for (const k in homes) if (e.source === homes[k].f.contentWindow) { homes[k].ready = true; homes[k].f.classList.add('on'); themeHome(k); }
+    });
+    new MutationObserver(() => { showHome(); for (const k in homes) themeHome(k); }).observe(root, { attributes: true, attributeFilter: ['data-style', 'data-theme'] });
+    new ResizeObserver(sizeHome).observe(host);
+    new IntersectionObserver(x => { if (x[0].isIntersecting && !near) { near = true; showHome(); } }, { rootMargin: '800px 0px' }).observe(host);
 
     /* the Prism wave over the opening card (the app draws it with a shader on Android 13 and up; this is the same rings drawn as one radial gradient) */
     function prism() {
@@ -305,8 +320,8 @@
       const a = document.activeElement;
       if (e.key === 'Escape' && p >= .5 && (a === document.body || host.contains(a))) { goP(0, 0); e.preventDefault(); }
     });
+    /* Search and Library only move the highlight: the page behind stays Home (the app's other pages are not drawn here) */
     for (const b of $$('.hm-tab', host)) b.addEventListener('click', () => {
-      tab = b.dataset.t; renderPage();
       for (const c of $$('.hm-tab', host)) { const s = c === b; c.setAttribute('aria-pressed', String(s)); $('path', c).setAttribute('d', IC[s ? c.dataset.t + 'F' : c.dataset.t]); }
     });
     apply();

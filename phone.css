@@ -19,3 +19,9 @@ html,body{background:transparent;overflow:hidden}
 .tg.lk[aria-pressed=true] svg{fill:#ff5470}
 
 @media (prefers-reduced-motion:reduce){.nav .swap svg{animation:none}}
+
+/* ?bare: only the screen, no bar, no bezel, no taps. The player demo on the page draws its own bar over this. */
+html.bare,html.bare body{pointer-events:none}
+html.bare .stage{padding:0}
+html.bare .ph{border-radius:0;box-shadow:none}
+html.bare #bar{display:none!important}

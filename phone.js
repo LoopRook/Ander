@@ -2,6 +2,7 @@
    (ph, web, now, cur, openPage, bk, from, song, I, SRC). Talks to the page around it by postMessage. */
 (() => {
   const inFrame = parent !== window;
+  if (/[?&]bare\b/.test(location.search)) document.documentElement.classList.add('bare');
   const tell = m => { if (inFrame) parent.postMessage(m, '*'); };
 
   /* Every made-up song the demo can play, in queue order: [cover, title, artist] */
