@@ -48,6 +48,7 @@ import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.utils.supportsNativeBlur // MetroLoop: T41
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 private const val ANY_COLOR_CHOICE_ID = "ANY"
 
@@ -264,6 +265,19 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
                     description = stringResource(Res.string.metroloop_home_chip_tint_desc),
                     checked = settings.metroLoopHomeChipTintA,
                 ) { settings.metroLoopHomeChipTintA = it }
+
+                // MetroLoop: T83 TEMPORARY slider to choose Dark's cover share; the chosen value becomes COVER_SHARE_TOP_A_DARK again
+                val darkTint = settings.metroLoopHomeDarkTintA
+                inlineSlider(
+                    id = "metroloopHomeDarkTintA",
+                    title = stringResource(Res.string.metroloop_home_dark_tint),
+                    valueLabel = "$darkTint${stringResource(Res.string.percent_symbol)}",
+                    value = darkTint.toFloat(),
+                    defaultValue = 15f,
+                    range = 0f..40f,
+                    steps = 7,
+                    description = stringResource(Res.string.metroloop_home_dark_tint_desc),
+                ) { settings.metroLoopHomeDarkTintA = ((it / 5f).roundToInt() * 5).coerceIn(0, 40) }
 
                 homeBarRows(
                     settings = settings,

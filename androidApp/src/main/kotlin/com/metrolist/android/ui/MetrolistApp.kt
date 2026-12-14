@@ -360,6 +360,8 @@ import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.menu.settingsPage
+import com.metrolist.shared.ui.metroloop.home.CoverPlayState // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
 import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T60
@@ -380,6 +382,7 @@ import com.metrolist.shared.ui.metroloop.home.bar.homeBarSheetOffset // MetroLoo
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarTabsHeight // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeButtonPlace // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.rememberLiveBackdrop // MetroLoop: T41
+import com.metrolist.shared.ui.metroloop.home.rememberHomeACoverTint // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.rememberHomeLook // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
@@ -900,6 +903,23 @@ fun MetrolistApp(
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
         val homeCoverColor by playbackViewModel.homeCoverColor.collectAsState() // MetroLoop: T39
+        val homeAPlaying by playbackViewModel.isPlaying.collectAsState() // MetroLoop: T83
+        val homeASong by playbackViewModel.currentSong.collectAsState() // MetroLoop: T83
+        val styleACover = // MetroLoop: T83
+            rememberHomeACoverTint(
+                CoverTintInput(
+                    theme = Settings.shared.metroLoopHomeThemeA,
+                    playState =
+                        when {
+                            homeASong == null -> CoverPlayState.NONE
+                            homeAPlaying -> CoverPlayState.PLAYING
+                            else -> CoverPlayState.PAUSED
+                        },
+                    songId = homeASong?.id,
+                    songColor = homeCoverColor,
+                    mixColor = HomeAMixLeaderColor.color,
+                ),
+            )
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
                 uprightPhone =
@@ -910,9 +930,10 @@ fun MetrolistApp(
                         !isLandscape &&
                         LocalConfiguration.current.smallestScreenWidthDp < 600,
                 // MetroLoop: T60 style A's page tint follows the colour of the cover that leads Your Mix, ahead of the playing song's
+                // MetroLoop: T83 Light and Dark take the Your Mix cover; From cover takes the playing song, settled and faded
                 cover =
                     if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_A) {
-                        HomeAMixLeaderColor.color ?: homeCoverColor
+                        styleACover
                     } else {
                         homeCoverColor
                     },

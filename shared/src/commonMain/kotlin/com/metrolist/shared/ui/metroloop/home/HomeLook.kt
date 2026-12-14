@@ -86,6 +86,8 @@ data class HomeLookInput(
     val accentB: Color = Color(0xFFE4354A),
     val systemDark: Boolean = false,
     val cover: Color? = null,
+    /** T83: how much of the cover Mural's Dark top takes (the temporary Dark tint slider); 0 to 0.4. */
+    val darkTintShareA: Float = COVER_SHARE_TOP_A_DARK,
 )
 
 /**
@@ -144,7 +146,7 @@ private fun resolveStyleA(input: HomeLookInput): HomeLook {
             HomeThemeChoice.LIGHT -> input.cover?.let { mixSrgb(it, TintLightA, COVER_SHARE_TOP_A) } ?: TintLightA
             HomeThemeChoice.FROM_COVER -> darkenedTop
             HomeThemeChoice.CUSTOM -> background
-            else -> darkTopA(input.cover)
+            else -> darkTopA(input.cover, input.darkTintShareA)
         }
     val accent =
         when (theme) {
@@ -326,12 +328,15 @@ fun pageIconsAreDark(
 
 private const val COVER_SHARE_TOP_A = 0.40f
 
-/** Style A's Dark top: the fixed grey with [COVER_SHARE_TOP_A_DARK] of the cover mixed in, darkened if white text needs it. */
-internal fun darkTopA(cover: Color?): Color =
-    if (cover == null || COVER_SHARE_TOP_A_DARK <= 0f) {
+/** Style A's Dark top: the fixed grey with [share] (default [COVER_SHARE_TOP_A_DARK]) of the cover mixed in, darkened if white text needs it. */
+internal fun darkTopA(
+    cover: Color?,
+    share: Float = COVER_SHARE_TOP_A_DARK,
+): Color =
+    if (cover == null || share <= 0f) {
         TintDarkA
     } else {
-        darkenUntilReadable(mixSrgb(cover, TintDarkA, COVER_SHARE_TOP_A_DARK), InkALight, TEXT_CONTRAST)
+        darkenUntilReadable(mixSrgb(cover, TintDarkA, share), InkALight, TEXT_CONTRAST)
     }
 
 /** How much of the cover style A's Dark theme shows at the top (round 18, option 1). 0 turns it off. */

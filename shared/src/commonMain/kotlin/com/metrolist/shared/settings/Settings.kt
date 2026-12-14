@@ -166,6 +166,7 @@ import com.metrolist.shared.constants.MetroLoopHomeBarMaterialBKey // MetroLoop:
 import com.metrolist.shared.constants.MetroLoopHomeBarNamesKey // MetroLoop: T48 tab names key
 import com.metrolist.shared.constants.MetroLoopHomeBarShapeKey // MetroLoop: T40 home bar keys
 import com.metrolist.shared.constants.MetroLoopHomeChipTintAKey // MetroLoop: T80
+import com.metrolist.shared.constants.MetroLoopHomeDarkTintAKey // MetroLoop: T83
 import com.metrolist.shared.constants.MetroLoopHomeCubeSidesBKey // MetroLoop: T49 style B page keys
 import com.metrolist.shared.constants.MetroLoopHomeLetteringAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeLetteringColorAKey // MetroLoop: T39 home style keys
@@ -1142,6 +1143,10 @@ class Settings(
     var metroLoopHomeNewDays by preference(MetroLoopHomeNewDaysKey, HomeNewDays.DAYS_7) // MetroLoop: T80
     var metroLoopHomePlayButtonsA by preference(MetroLoopHomePlayButtonsAKey, false) // MetroLoop: T80
     var metroLoopHomeChipTintA by preference(MetroLoopHomeChipTintAKey, false) // MetroLoop: T80
+
+    // MetroLoop: T83 TEMPORARY: Mural's Dark tint in percent (0 to 40, default 15). Once the owner picks a value it becomes
+    // COVER_SHARE_TOP_A_DARK again and this key goes.
+    var metroLoopHomeDarkTintA by preference(MetroLoopHomeDarkTintAKey, 15)
 
     // MetroLoop: Automix (track analysis for smart transitions), off by default
     var metroLoopAutomix by preference(MetroLoopAutomixKey, false)
