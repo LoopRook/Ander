@@ -15,8 +15,11 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Today and the six days before; an episode first seen in this window can be news. */
-private const val NEWS_DAYS = 7
+/** The default news window: today and the six days before. T80: the owner can pick 3, 7, 14 or 30 days. */
+const val NEWS_DAYS = 7
+
+/** T80: the store keeps an episode this long, so the longest window the owner can pick still has its episodes. */
+const val NEWS_KEEP_DAYS = 30
 
 /** An unreadable date on a new episode uses the day it was first seen only this soon after the show's first check. */
 private const val FIRST_DAY_GRACE = 1
@@ -176,12 +179,16 @@ private fun isRecent(
     return if (day != null) day.toEpochDays() in oldest..days else entry.firstSeen.toEpochDays() in oldest..days
 }
 
-/** News from the last seven days, newest day first; the unreadable day is last. */
+/**
+ * News younger than [windowDays] days (today and the days before it), newest day first; the unreadable day is last. An
+ * episode is "younger than N days" when its age is 0 to N minus 1 days.
+ */
 fun newEpisodes(
     store: EpisodeStore,
     today: LocalDate,
+    windowDays: Int = NEWS_DAYS,
 ): List<DayGroup> {
-    val oldest = today.toEpochDays() - (NEWS_DAYS - 1)
+    val oldest = today.toEpochDays() - (windowDays.coerceIn(1, NEWS_KEEP_DAYS) - 1)
     val recent =
         store.seen
             .filter { it.episode.hasShow && !it.old && isRecent(it, oldest, today) }
@@ -196,6 +203,23 @@ fun newEpisodes(
         compareBy<DayGroup> { it.day == null }
             .thenByDescending { it.day?.toEpochDays() ?: Long.MIN_VALUE },
     )
+}
+
+/**
+ * T80: only unplayed news. An episode the owner started or finished (the phone's own progress, or the position the show
+ * page reported) is not new any more; a day left with nothing is dropped.
+ */
+fun List<DayGroup>.unplayed(facts: PodcastFacts): List<DayGroup> {
+    val played = HashSet<String>()
+    facts.unfinished.forEach { played += it.song.id }
+    played += facts.finished
+    return mapNotNull { group ->
+        val episodes =
+            group.episodes.filter { episode ->
+                episode.song.id !in played && (episode.positionMs ?: 0L) <= 0L
+            }
+        if (episodes.isEmpty()) null else group.copy(episodes = episodes)
+    }
 }
 
 /** Saved shows and bookmarked podcast channels: newest episode first (known days), then the rest as they were saved. */
@@ -324,7 +348,7 @@ private fun EpisodeItem.toEpisode(showId: String): Episode {
 
 /** Old and expired episodes keep only what matching them again needs, so the saved store stays small. */
 private fun SeenEpisode.compacted(today: LocalDate): SeenEpisode {
-    val expired = today.toEpochDays() - firstSeen.toEpochDays() >= NEWS_DAYS
+    val expired = today.toEpochDays() - firstSeen.toEpochDays() >= NEWS_KEEP_DAYS
     if (!old && !expired) return this
     val id = episode.song.id
     return SeenEpisode(
