@@ -109,7 +109,7 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 .hb{display:flex;align-items:baseline;margin:34px 20px 12px}.hb .h{margin:0;flex:1}.hb button{font-weight:700;color:#ffffffc9;padding:8px 0}.mini3{margin-top:16px}
 .fitw{margin:0 12px;border-radius:32px;background:var(--fk,#333);transition:background .35s;padding:20px}.fitn{display:flex;gap:8px}.fitn button{flex:1;height:78px;border-radius:22px;background:#ffffff21;text-align:center;font-size:34px;font-weight:900;letter-spacing:-.06em;line-height:1}.fitn button small{display:block;font-size:12px;font-weight:500;letter-spacing:0;margin-top:3px}.fitn button[aria-pressed=true]{background:#fff;color:#111}
 .fito{display:flex;align-items:center;gap:14px;margin-top:18px}.fito img{width:78px;height:78px;border-radius:16px}.fito>div{flex:1;min-width:0}.fito b{display:block;font-size:19px;line-height:1.12;letter-spacing:-.025em}.fito .s{color:#ffffffd0;white-space:normal}.fito .play{width:54px;height:54px;flex:none}.fito .play svg{width:27px}
-.resume .tx b{margin-right:78px}.fix{will-change:transform}.resume{height:376px}.resume>img{height:376px}.pod .hd{display:none;padding:44px 20px 0}.ph:not(.own) .pod .hd{display:flex}.ph:not(.own).pods .fix{display:none}.ph:not(.own) .pod{padding-top:0}.ph:not(.own) .ttl2{padding-top:14px}.pod .np{margin-top:34px}.pod .np .giant{font-size:88px}
+.resume .tx b{margin-right:78px}.fix{will-change:transform}.resume{height:376px}.resume>img{height:376px}.pod .hd{display:none;padding:44px 20px 0}.ph:not(.own) .pod .hd{display:flex}.ph:not(.own).pods .fix{display:none}.ph:not(.own) .pod{padding-top:0}.ph:not(.own) .ttl2{padding-top:14px}
 @font-face{font-family:I;src:url(fonts/inter_regular.ttf);font-weight:400}@font-face{font-family:I;src:url(fonts/inter_medium.ttf);font-weight:500}@font-face{font-family:I;src:url(fonts/inter_bold.ttf);font-weight:700}
 #wb{display:block}.ph:not(.tab) .ptab{display:none}.ph:not(.inpage) #pin{display:none}.ph{transition:--c .4s}
 
@@ -379,12 +379,12 @@ const layout=()=>{const live=YO.filter(a=>NEWC[a]&&ageOf(a)<WIN).sort((x,y)=>age
  return{groups:days.slice(0,3),chipsNew:days.slice(3).flatMap(d=>d.l),part,caught:nonNew.filter(a=>partIdx(a)<0)}};
 const SORT_NEW='<svg viewBox="0 0 24 24" aria-hidden=true><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1.2" class="fl"/></svg>',SORT_TIME='<svg viewBox="0 0 24 24" aria-hidden=true><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>';
 const rowA=(a,part)=>{const i=part?partIdx(a):0,e=SH[a].e[i],line=part?`${e[3]} min left · ${e[0]}`:`${NEWC[a]} new · ${e[0]}`;
- return `<div class="yw ykq yp" data-a=${a} data-t="${e[0]}" data-s="${SH[a].n}"${part?` data-dismiss="${a}:${i}"`:''} style="--k:${col[a]}"><button class="ym sq" data-playrow aria-label="Play ${e[0]}">${im(a)}<span class=tt><b>${SH[a].n}</b><span class=eq>${line}</span></span></button></div>`};
+ return `<div class="yw ykq yp" data-a=${a} data-t="${e[0]}" data-s="${SH[a].n}"${part?` data-dismiss="${a}:${i}"`:''} style="--k:${col[a]}"><button class="ym sq" data-playrow aria-label="Play ${e[0]} from ${SH[a].n}">${im(a)}<span class=tt><b>${SH[a].n}</b><span class=eq>${line}</span></span></button></div>`};
 function renderys(){
  const L=layout(),cur=SORT==='new'?'New first':'Time left',nxt=SORT==='new'?'Time left':'New first';
  let h=`<div class=yhd><h3 class=h>Your shows</h3><button class="ysb sq" data-sort title="Sort: ${cur}. Tap for ${nxt}." aria-label="Sort Your shows. Now: ${cur}. Tap for ${nxt}.">${SORT==='new'?SORT_NEW:SORT_TIME}</button></div>`;
  const partRows=()=>L.part.map(a=>rowA(a,1)).join('');
- if(SORT==='time'&&L.part.length)h+=`<div class=dsl>Part-played</div>`+partRows();
+ if(SORT==='time'&&L.part.length)h+=partRows();
  for(const g of L.groups)h+=`<div class=dsl>${SH[g.l[0]].e[0][1]}</div>`+g.l.map(a=>rowA(a,0)).join('');
  if(SORT!=='time'&&L.part.length)h+=`<div class=dsl>Part-played</div>`+partRows();
  const chips=L.chipsNew.concat(L.caught);
