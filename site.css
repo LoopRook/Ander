@@ -10,7 +10,7 @@
 /* ================================================================ looks
    The page has two styles (html[data-style]) and two themes (html[data-theme]: light, or dark when the device is dark).
    Everything below the opening reads these values, so one set of markup serves both. */
-:root{--c:#5e6a7f;--red:#e4354a;transition:--c .5s;--r:2px;--gutter:68px;--nav-h:53px}
+:root{--c:#5e6a7f;--red:#e4354a;transition:--c .5s;--r:2px;--gutter:68px}
 
 /* ---- Style B: grey walls, square floating panels, real shadows. Red means play. */
 html[data-style=b],:root{
@@ -68,33 +68,7 @@ img{display:block}
 .skip{position:absolute;left:12px;top:-60px;z-index:30;background:var(--panel);color:#141517;padding:10px 16px;font-weight:700;border-radius:var(--r)}
 .skip:focus{top:12px}
 
-/* ---------------------------------------------------------------- top menu */
-.topbar{
-  position:sticky;top:0;z-index:16;
-  background:color-mix(in srgb,var(--deep) 82%,transparent);
-  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
-  border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent);
-}
-.topnav{
-  max-width:1360px;margin:0 auto;
-  padding:4px clamp(12px,4vw,56px) 4px max(clamp(12px,4vw,56px),var(--gutter));
-  display:flex;align-items:center;gap:4px;
-  overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
-}
-.topnav::-webkit-scrollbar{display:none}
-.topnav a{
-  flex:none;display:inline-flex;align-items:center;justify-content:center;
-  min-height:44px;min-width:44px;padding:0 11px;
-  font-size:14px;font-weight:600;white-space:nowrap;text-decoration:none;
-  color:var(--ink2);border-radius:var(--r);
-  transition:background .15s,color .15s;
-}
-html[data-style=a] .topnav a{border-radius:999px}
-.topnav a:hover{color:var(--ink);background:var(--pill)}
-.topnav a:focus-visible{outline-offset:-3px;color:var(--ink)}
-.topnav .nav-gh{margin-left:auto;color:var(--ink);background:var(--pill)}
-.topnav .nav-gh:hover{background:var(--pillh)}
-.hero,#more,.part,#player,#lyrics,#automix{scroll-margin-top:calc(var(--nav-h) + 12px)}
+.hero,#more,.part,#player,#lyrics,#automix{scroll-margin-top:12px}
 
 /* ---------------------------------------------------------------- opening */
 .hero{
@@ -105,7 +79,7 @@ html[data-style=a] .topnav a{border-radius:999px}
   max-width:1360px;margin:0 auto;padding:32px clamp(20px,4vw,56px) 40px max(clamp(20px,4vw,56px),var(--gutter));
 }
 .intro{grid-area:intro;padding-top:clamp(0px,2.4vw,32px)}
-.stage{grid-area:stage;position:sticky;top:calc(var(--nav-h) + 16px)}
+.stage{grid-area:stage;position:sticky;top:16px}
 .controls{grid-area:controls}
 h1{font-size:clamp(60px,10.4vw,164px);line-height:.86;font-weight:900;letter-spacing:-.065em;margin:0 0 22px -.04em}
 html[data-style=b] h1{font-weight:800;letter-spacing:-.06em}
@@ -360,7 +334,6 @@ html[data-style=a] .dock .seg button{border-radius:50%}
 @media (max-width:640px){
   :root{--gutter:20px}
   body{font-size:16px}
-  .topnav{padding:4px 12px}
   .trio{grid-template-columns:1fr;gap:16px}
   .pick{min-height:0;padding-bottom:18px;padding-right:44%}
   .pick img{width:40%}

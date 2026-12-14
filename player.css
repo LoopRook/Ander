@@ -11,8 +11,8 @@ html[data-style=a] .pp-stage::before{content:"";position:absolute;z-index:-1;ins
 /* On a desktop or a tablet on its side the card, with all its controls, fits in the window under the menu (it keeps its shape and
    gets narrower). The menu links bring the card to rest just under the menu. Phones upright keep the full width and may scroll. */
 @media (min-width:700px) and (min-height:560px){
-  .pp-stage{--fit:max(240px,calc((100svh - var(--nav-h) - 16px) * 410 / 838))}
-  #player,#lyrics{scroll-margin-top:calc(var(--nav-h) + 8px - clamp(44px,7vw,96px) - clamp(8px,2.5vw,30px))}
+  .pp-stage{--fit:max(240px,calc((100svh - 16px) * 410 / 838))}
+  #player,#lyrics{scroll-margin-top:calc(8px - clamp(44px,7vw,96px) - clamp(8px,2.5vw,30px))}
 }
 .pp-ctl{flex:1 1 230px;max-width:340px;min-width:min(100%,230px);display:flex;flex-direction:column;gap:18px}
 .pp-ctl .help{margin:0}

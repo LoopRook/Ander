@@ -45,13 +45,11 @@
   };
 
   /* Fit the phone to the screen: whole on a desktop, with room around it on a phone so the page still scrolls */
-  const topbar = $('.topbar');
   const size = () => {
     const narrow = innerWidth < 900;
-    const navH = topbar ? topbar.offsetHeight : 0;
     const hs = getComputedStyle($('.hero'));
     const w = narrow ? $('.hero').clientWidth - parseFloat(hs.paddingLeft) - parseFloat(hs.paddingRight) : 410;
-    const h = narrow ? (innerHeight - navH) * .84 : innerHeight - navH - 32;
+    const h = narrow ? innerHeight * .84 : innerHeight - 32;
     const s = Math.max(.5, Math.min(1, w / 410, h / 838));
     phone.style.setProperty('--s', s);
     phone.style.width = 410 * s + 'px';
@@ -191,8 +189,8 @@
   }
   const phone2 = $('#phone2'), yslot = $('#yslot');
   function sizeDemo() {
-    const narrow = innerWidth < 900, navH = topbar ? topbar.offsetHeight : 0;
-    const w = yslot.clientWidth || 410, h = narrow ? (innerHeight - navH) * .84 : innerHeight - navH - 32;
+    const narrow = innerWidth < 900;
+    const w = yslot.clientWidth || 410, h = narrow ? innerHeight * .84 : innerHeight - 32;
     const s = Math.max(.5, Math.min(1, w / 410, h / 838));
     phone2.style.setProperty('--s', s);
     phone2.style.width = 410 * s + 'px';
@@ -233,7 +231,7 @@
   /* Checked on scroll, not by an observer: a jump from far above to far below changes no visibility but still changes the answer */
   const mainStyle = $('.controls .seg[data-k=style]');
   let tick = 0;
-  const checkDock = () => { tick = 0; const navH = topbar ? topbar.offsetHeight : 0; setDock(mainStyle.getBoundingClientRect().bottom < navH); };
+  const checkDock = () => { tick = 0; setDock(mainStyle.getBoundingClientRect().bottom < 0); };
   const queueDock = () => { if (!tick) tick = requestAnimationFrame(checkDock); };
   addEventListener('scroll', queueDock, { passive: true });
   addEventListener('resize', queueDock);
