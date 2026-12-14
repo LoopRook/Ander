@@ -10,10 +10,11 @@ package com.metrolist.shared.ui.metroloop.home.b
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
-import com.metrolist.shared.ui.metroloop.home.podcasts.showStatuses
 import com.metrolist.shared.ui.metroloop.home.podcasts.timeCandidates
+import com.metrolist.shared.ui.metroloop.home.podcasts.yourShowsModelFor
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -22,7 +23,7 @@ import kotlinx.datetime.LocalDate
  * missing (Carry on draws the title itself, in its own 3D). POPULAR is YouTube Music's Podcasts page, shown while the
  * owner saves fewer than three shows.
  */
-enum class PodcastPart { TITLE, CARRY_ON, TIME, NEW, SHOWS, POPULAR }
+enum class PodcastPart { TITLE, CARRY_ON, TIME, SHOWS, POPULAR }
 
 /** One part's place on the page, in design units. */
 data class PodcastSection(
@@ -49,31 +50,27 @@ const val PODCAST_TIME_SCENE_TOP = 76f
 const val PODCAST_TIME_SCENE_HEIGHT = 404f
 private const val TIME_HEIGHT = PODCAST_TIME_SCENE_TOP + PODCAST_TIME_SCENE_HEIGHT
 
-/** New episodes and Your shows: a heading 34 under the part's top, then the rows from 80. */
+/** Your shows and Popular: a heading 34 under the part's top, then the rows from 80. */
 const val PODCAST_LIST_HEADING_TOP = 34f
 const val PODCAST_LIST_ROWS_TOP = 80f
-const val PODCAST_NEW_ROW_HEIGHT = 76f
 
 /** The top row's end in design units: 92 with names, 120 with icons only (the icons sit 28 lower). */
 const val PODCAST_NAMES_ROW_END = 92f
 const val PODCAST_ICONS_ONLY_ROW_END = 120f
 const val PODCAST_ICONS_ONLY_SHIFT = 46f
 
-private fun newHeight(rows: Int): Float = PODCAST_LIST_ROWS_TOP + rows * PODCAST_NEW_ROW_HEIGHT
-
-/** Your shows' height (T76: the slim list and its one caught-up panel); null when there are no shows. */
-private fun showsHeightOf(
+/** Your shows' height (T80: day groups, part-played rows and one chip panel); null when there are no shows. */
+fun showsHeightOf(
     state: PodcastHomeState,
     m: ShowsMetrics,
-): Float? = podcastShowsHeight(showStatuses(state), m)
+    inputs: ShowsInputs = ShowsInputs(),
+): Float? = podcastShowsHeight(yourShowsModelFor(state, inputs), m)
 
 /** The Podcasts page's part: the same slim rows as Your shows, in one scene; null when there is nothing to suggest. */
 fun podcastSuggestedHeight(
     count: Int,
     m: ShowsMetrics = ShowsMetrics(),
-): Float? = if (count <= 0) null else podcastShowsScenes(count, 0, m).lastOrNull()?.let { it.top + it.height }
-
-private fun newRowCount(state: PodcastHomeState): Int = state.newEpisodes.sumOf { it.episodes.size }
+): Float? = if (count <= 0) null else podcastSuggestedScenes(count, m).lastOrNull()?.let { it.top + it.height }
 
 /** True when [state] has something for [part] to draw. Time is offered when anything could be played to fill it. */
 fun podcastPartHasData(
@@ -84,7 +81,6 @@ fun podcastPartHasData(
         PodcastPart.TITLE -> true
         PodcastPart.CARRY_ON -> state.carryOn.isNotEmpty()
         PodcastPart.TIME -> timeCandidates(state).isNotEmpty()
-        PodcastPart.NEW -> newRowCount(state) > 0
         PodcastPart.SHOWS -> state.shows.isNotEmpty()
         PodcastPart.POPULAR -> state.suggested.isNotEmpty()
     }
@@ -122,14 +118,13 @@ fun nextTimeChoice(choice: TimeChoice): TimeChoice? =
 private fun contentOffset(part: PodcastPart): Float =
     when (part) {
         PodcastPart.TIME -> PODCAST_TIME_HEADING_TOP
-        PodcastPart.NEW, PodcastPart.SHOWS, PodcastPart.POPULAR -> PODCAST_LIST_HEADING_TOP
+        PodcastPart.SHOWS, PodcastPart.POPULAR -> PODCAST_LIST_HEADING_TOP
         else -> 0f
     }
 
 private fun layoutOf(
     carryOn: Boolean,
     time: Boolean,
-    newRows: Int,
     showsHeight: Float?,
     suggestedHeight: Float?,
     top: HomeTopButtons,
@@ -159,7 +154,6 @@ private fun layoutOf(
         afterTitle = true
     }
     if (time) place(PodcastPart.TIME, TIME_HEIGHT)
-    if (newRows > 0) place(PodcastPart.NEW, newHeight(newRows))
     if (showsHeight != null) place(PodcastPart.SHOWS, showsHeight)
     if (suggestedHeight != null) place(PodcastPart.POPULAR, suggestedHeight)
     return out
@@ -173,12 +167,12 @@ fun podcastSections(
     state: PodcastHomeState,
     top: HomeTopButtons,
     showsMetrics: ShowsMetrics = ShowsMetrics(),
+    inputs: ShowsInputs = ShowsInputs(),
 ): List<PodcastSection> =
     layoutOf(
         carryOn = podcastPartHasData(PodcastPart.CARRY_ON, state),
         time = podcastPartHasData(PodcastPart.TIME, state),
-        newRows = newRowCount(state),
-        showsHeight = showsHeightOf(state, showsMetrics),
+        showsHeight = showsHeightOf(state, showsMetrics, inputs),
         suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
         top = top,
     )
@@ -193,15 +187,15 @@ fun stablePodcastSections(
     top: HomeTopButtons,
     loading: Boolean,
     showsMetrics: ShowsMetrics = ShowsMetrics(),
+    inputs: ShowsInputs = ShowsInputs(),
 ): List<PodcastSection> {
-    val next = podcastSections(state, top, showsMetrics)
+    val next = podcastSections(state, top, showsMetrics, inputs)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == PodcastPart.CARRY_ON }) {
         return layoutOf(
             carryOn = true,
             time = podcastPartHasData(PodcastPart.TIME, state),
-            newRows = newRowCount(state),
-            showsHeight = showsHeightOf(state, showsMetrics),
+            showsHeight = showsHeightOf(state, showsMetrics, inputs),
             suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
             top = top,
         )
@@ -214,18 +208,6 @@ fun drawnPodcastSections(
     layout: List<PodcastSection>,
     state: PodcastHomeState,
 ): List<PodcastSection> = layout.filter { podcastPartHasData(it.part, state) }
-
-/** How many rows a held [section] has room for: episode rows for New, else 0 (Your shows keeps whole scenes instead). */
-fun rowsThatFit(section: PodcastSection): Int =
-    when (section.part) {
-        PodcastPart.NEW -> {
-            ((section.height - PODCAST_LIST_ROWS_TOP) / PODCAST_NEW_ROW_HEIGHT + 0.001f).toInt()
-        }
-
-        else -> {
-            0
-        }
-    }
 
 // The dial: one tick a minute, all sixty lit above an hour.
 private const val DIAL_TICKS = 60

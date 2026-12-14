@@ -256,6 +256,20 @@ The picks and service are in `shared/.../ui/metroloop/home/podcasts/`; only the 
 | `state/GlobalYouTube.kt` | `applyContentRegion` clears `metroloopHomePodcastsJson` in both resets (country and language) where the T47 picks are cleared. |
 | `viewmodels/HomeViewModel.kt` | The session-change branch and `invalidateCacheForLocaleChange` clear `metroloopHomePodcastsJson` beside the T47 picks. |
 
+### T80: Your shows by day, the sort icon, mark as played (upstream hooks)
+
+The parts are MetroLoop's own (`shared/.../ui/metroloop/home/podcasts/`, `home/a/`, `home/b/`). Search the files for `// MetroLoop: T80`.
+
+| File | Change | Why |
+|---|---|---|
+| `shared/.../settings/Settings.kt`, `constants/MetroLoopPreferenceKeys.kt`, `settings/MetroLoopSettingEnums.kt` (`// MetroLoop: T80`) | Keys `metroloop_home_shows_order_a` (`metroLoopHomeShowsOrderA`, `HomeShowsOrderB`, default `NEW_FIRST`), `metroloop_home_new_days` (`metroLoopHomeNewDays`, `HomeNewDays { DAYS_3, DAYS_7, DAYS_14, DAYS_30 }`, default `DAYS_7`), `metroloop_home_play_buttons_a` (`metroLoopHomePlayButtonsA`, default off) and `metroloop_home_chip_tint_a` (`metroLoopHomeChipTintA`, default off). Ordinals, append only. | New keys, no migration, outside the presets. `MetroLoopHomeStoredValuesTest` pins them. |
+| `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt` (`// MetroLoop: T80`) | `homeNewDaysRow` (both styles), "Play buttons on Your shows" and "Tint show chips by cover" (style A only), after the T76 rows. | MetroLoop's own file. |
+| `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` (`// MetroLoop: T80`) | Pass the order, `newDays` and `progress` (and A's two switches) to the pages. `progress` is one `PlayedProgressWriter(scope on Dispatchers.IO, DatabasePlayedStore(database))`, closed when the route leaves. | The page marks an episode played, or takes it back, through ONE queue over the app's own position store; no second store. |
+| `shared/.../state/PodcastPlaybackProgress.kt` (`// MetroLoop: T80`) | Two new constructor parameters with defaults (`marks`, `clock`). A song marked played while it is loaded is checkpointed at its full length, and written at once; the mark is dropped when the player moves to another song, when the owner plays the episode again (it was marked during the pause that ends, or the pause lasted 2 s or more), and one made before the song was loaded is ignored. MusicService, PlayerState and IosPlaybackController are untouched (the defaults are the shared marks). | Without it the player's 30 s checkpoint wrote the live position over the mark and the episode came back. |
+| `shared/.../state/PodcastPlayedMarks.kt`, `PlayedProgressWriter.kt` (new, MetroLoop's own) | `PodcastPlayedMarks`: the episodes marked played, shared by the home page and the player's checkpoint writer. `PlayedProgressWriter`: one unbounded queue with one consumer; a mark reads the stored position inside the queue and writes the full length, Undo writes that same position back (null stays null), so an Undo always lands after its mark. | Review fixes (marking a playing episode, stale Undo position, unordered writes). |
+| `shared/.../ui/metroloop/home/podcasts/PodcastHome.kt` (`newsFor`), `PodcastPicks.kt` | New episodes inside the owner's window only, minus episodes already started or finished; the first-seen store keeps 30 days (was 7) so a 30 day window has data. `PodcastHomeState.newsPool` holds the same unplayed news over all 30 days, and Your shows applies the window itself (`showStatuses`), so changing "New episodes count for" shows at once without a new publish. | One function feeds both publish paths. |
+| `shared/.../ui/metroloop/home/b/PodcastNew.kt`, `home/a/HomeAPodcastParts.kt` (`PodcastANew`) | Deleted: the sideways New episodes strip (A) and the New episodes day list (B). Your shows takes over. | Round 19 decision. |
+
 ### T66: podcast suggestions
 
 The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloop/home/podcasts/`, `home/b/`) plus one string; no upstream file changes.

@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T63: style A's podcast side against the measurements (research/style-a-measurements.md sections 5 and 10). Names here
- * are invented.
+ * are invented. T80: the sideways New episodes strip is gone, so its slab, caption and giant word tests are gone with it.
  */
 
 package com.metrolist.shared.ui.metroloop.home.a
@@ -94,17 +94,6 @@ class PodcastALayoutTest {
     }
 
     @Test
-    fun newSlabsAreCappedNewestFirst() {
-        val many = PodcastHomeState(newEpisodes = listOf(DayGroup(day, List(30) { episode("n$it") })))
-        val slabs = podcastASlabs(many)
-        assertEquals(PODCAST_A_NEW_MAX, slabs.size)
-        val first = slabs.first()
-        val last = slabs.last()
-        assertEquals("n0", first.episode.song.id)
-        assertEquals("n${PODCAST_A_NEW_MAX - 1}", last.episode.song.id)
-    }
-
-    @Test
     fun theHowLongPanelIsOneHeightForEveryChoiceAndTheEmptyState() {
         // The panel height is a layout constant: 15, 30, 60+, "nothing fits", a long title and 1.3x text all get it.
         assertEquals(
@@ -125,45 +114,6 @@ class PodcastALayoutTest {
         // 368 - 2 * 20 - 78 - 14 - 54 - 14 = 168 wide.
         assertEquals(168f, podcastAHowLongTitleWidth())
         assertEquals(294f, podcastAHowLongPlayX())
-    }
-
-    @Test
-    fun newSlabsKeepEveryEpisodeInDayOrder() {
-        val slabs = podcastASlabs(state())
-        assertEquals(listOf("n1", "n2", "n3"), slabs.map { it.episode.song.id })
-        assertEquals(listOf(day, day, LocalDate(2026, 12, 9)), slabs.map { it.day })
-        assertTrue(podcastASlabs(PodcastHomeState()).isEmpty())
-    }
-
-    @Test
-    fun slabsAndCaptionsMoveAtTheMockupsTwoSpeeds() {
-        // At rest the captions sit 0, 46, 92 and 138 right of their slab; the pictures 0, -20, -40 and -60.
-        assertEquals(listOf(0f, 46f, 92f, 138f), List(4) { podcastASlabCaptionOffset(it, 0f) })
-        assertEquals(listOf(0f, -20f, -40f, -60f), List(4) { podcastASlabPictureOffset(it, 0f) })
-        // Half way to the next slab.
-        assertEquals(listOf(-23f, 23f, 69f, 115f), List(4) { podcastASlabCaptionOffset(it, 0.5f) })
-        assertEquals(listOf(10f, -10f, -30f, -50f), List(4) { podcastASlabPictureOffset(it, 0.5f) })
-    }
-
-    @Test
-    fun giantWordsLineUpAtEachStep() {
-        val starts = listOf(0f, 300f, 700f)
-        assertEquals(0f, podcastAWordOffset(starts, 0f))
-        assertEquals(150f, podcastAWordOffset(starts, 0.5f), 0.01f)
-        assertEquals(300f, podcastAWordOffset(starts, 1f), 0.01f)
-        assertEquals(500f, podcastAWordOffset(starts, 1.5f), 0.01f)
-        // The last word is reached, and never past it.
-        assertEquals(700f, podcastAWordOffset(starts, 2.5f), 1f)
-        assertEquals(0f, podcastAWordOffset(emptyList(), 1f))
-        assertEquals(0f, podcastAWordOffset(listOf(0f), 1f))
-    }
-
-    @Test
-    fun theStepFollowsTheStripsScrollInItsOwnWidths() {
-        assertEquals(0f, podcastASlabStep(0f, 338f))
-        assertEquals(1f, podcastASlabStep(338f, 338f), 0.01f)
-        assertEquals(0.5f, podcastASlabStep(169f, 338f), 0.01f)
-        assertEquals(0f, podcastASlabStep(169f, 0f))
     }
 
     @Test
@@ -200,7 +150,8 @@ class PodcastALayoutTest {
     }
 
     @Test
-    fun podcastSectionsLeaveRoomForEachPart() {
+    fun podcastSectionsLeaveRoomForEachPartAndThereIsNoNewStripSection() {
+        assertEquals(5, HomeAPodcastPart.entries.size)
         for (placement in HomeAPodcasts.entries) {
             val sections = homeAPodcastSections(state(), placement, HomeShowsLookA.ROW).associateBy { it.part }
             assertTrue(sections.getValue(HomeAPodcastPart.TITLE).height >= 62.7f)
@@ -213,7 +164,6 @@ class PodcastALayoutTest {
                 sections.getValue(HomeAPodcastPart.HOW_LONG).height >=
                     HOME_A_HEADING_HEIGHT + HOME_A_HEADING_GAP + PODCAST_A_PANEL_HEIGHT,
             )
-            assertEquals(500f, sections.getValue(HomeAPodcastPart.NEW).height)
             assertTrue(
                 sections.getValue(HomeAPodcastPart.SHOWS).height >=
                     HOME_A_HEADING_HEIGHT + HOME_A_HEADING_GAP + PODCAST_A_SHOWS_ROW_HEIGHT,

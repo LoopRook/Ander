@@ -6,7 +6,7 @@
  *   HomeAMixSlot.kt            T60   Your Mix
  *   HomeATodaySlots.kt         T61   Three for today, New this week, You used to play these
  *   HomeAWebSlot.kt            T62   the web
- *   HomeAPodcastSlots.kt       T63   Carry on, Also unfinished, How long, New episodes, Your shows
+ *   HomeAPodcastSlots.kt       T63   Carry on, Also unfinished, How long, Your shows
  *
  * To fill a slot, replace the placeholder call in that function with the real part; do not edit the page files, so four
  * builders can work at once without touching the same lines. The part is drawn inside a box that is exactly the page
@@ -27,12 +27,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.HomeShowsLookA
+import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBActions
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPodcastActions
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
+import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedSwipeHolder
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 
 /** What the music parts can ask the app to do: the same set style B uses (play, open, Not today, lead, go to). */
 typealias HomeAActions = HomeBActions
@@ -68,6 +71,16 @@ class HomeAPodcastContext(
     val actions: HomeAPodcastActions,
     /** T76: how Your shows is drawn. */
     val showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
+    /** T80: the order, the "New episodes count for" window and the day Your shows is built from. */
+    val inputs: ShowsInputs = ShowsInputs(),
+    val onShowsOrder: (HomeShowsOrderB) -> Unit = {},
+    /** T80: rows get a play button and a tap opens the show. */
+    val playButtons: Boolean = false,
+    /** T80: Library chips take a wash of their cover. */
+    val chipTint: Boolean = false,
+    /** T80: marking a part-played item as played, and its Undo. */
+    val swipes: PlayedSwipeHolder = PlayedSwipeHolder(null),
+    val animationsOn: Boolean = true,
 )
 
 /**

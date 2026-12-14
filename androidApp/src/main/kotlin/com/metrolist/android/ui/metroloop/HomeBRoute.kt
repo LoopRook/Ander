@@ -45,6 +45,8 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.DatabasePlayedStore
+import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBActions
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPage
@@ -58,7 +60,9 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -158,6 +162,12 @@ fun HomeBRoute(
                 },
             )
         }
+    // MetroLoop: T80 marking an episode played (and Undo) goes through ONE queue that also tells the player's own checkpoint writer.
+    val progress =
+        remember(database) {
+            PlayedProgressWriter(CoroutineScope(SupervisorJob() + Dispatchers.IO), DatabasePlayedStore(database))
+        }
+    DisposableEffect(progress) { onDispose { progress.close() } }
     val podcastActions =
         remember(podcastHome, navigator, playerConnection, openPlayer) {
             HomeBPodcastActions(
@@ -217,6 +227,8 @@ fun HomeBRoute(
                         accountButton = accountButton,
                         showsOrder = settings.metroLoopHomeShowsOrderB, // MetroLoop: T76
                         onShowsOrder = { settings.metroLoopHomeShowsOrderB = it }, // MetroLoop: T76
+                        newDays = settings.metroLoopHomeNewDays.days, // MetroLoop: T80
+                        progress = progress, // MetroLoop: T80
                     )
                 }
             }

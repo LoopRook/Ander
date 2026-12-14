@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -43,12 +44,22 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_home_side_podcasts
 import com.metrolist.shared.settings.HomeAPodcasts
 import com.metrolist.shared.settings.HomeShowsLookA
+import com.metrolist.shared.settings.HomeShowsOrderB
+import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.podcasts.NEWS_DAYS
+import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedUndoBar
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
+import com.metrolist.shared.ui.metroloop.home.podcasts.rememberPlayedSwipes
+import com.metrolist.shared.ui.metroloop.home.podcasts.undoBarLookFor
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 private const val TITLE_SP = 66f
 private const val TITLE_MIN_SP = 40f
@@ -71,7 +82,25 @@ fun HomeAPodcastPage(
     animationsOn: Boolean,
     accountButton: @Composable (Modifier) -> Unit,
     showsLook: HomeShowsLookA = HomeShowsLookA.LIST,
+    // MetroLoop: T80 the order (remembered), the "New episodes count for" days, the two Mural settings and the progress queue.
+    showsOrder: HomeShowsOrderB = HomeShowsOrderB.NEW_FIRST,
+    onShowsOrder: (HomeShowsOrderB) -> Unit = {},
+    newDays: Int = NEWS_DAYS,
+    playButtons: Boolean = false,
+    chipTint: Boolean = false,
+    progress: PlayedProgressWriter? = null,
 ) {
+    val swipes = rememberPlayedSwipes(progress)
+    // The state without what was just swiped away: every part below reads this one, so the episode leaves them all at once.
+    val page = swipes.apply(state)
+    val today =
+        remember(state) {
+            Clock.System
+                .now()
+                .toLocalDateTime(TimeZone.currentSystemDefault())
+                .date
+        }
+    val inputs = remember(showsOrder, newDays, today) { ShowsInputs(showsOrder, newDays, today) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeAMetrics(maxWidth.value) }
@@ -79,14 +108,17 @@ fun HomeAPodcastPage(
         val pxPerUnit = density.density * metrics.scale
         val showsMetrics = ShowsMetrics(metrics.scale, density.fontScale)
         val layoutHolder = remember(placement) { arrayOfNulls<List<HomeAPodcastSection>>(1) }
-        val layout = stableHomeAPodcastSections(layoutHolder[0], state, placement, state.loading, showsLook, showsMetrics)
+        val layout = stableHomeAPodcastSections(layoutHolder[0], page, placement, page.loading, showsLook, showsMetrics, inputs)
         layoutHolder[0] = layout
-        val drawn = drawnHomeAPodcastSections(layout, state)
+        val drawn = drawnHomeAPodcastSections(layout, page)
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
         val top = animateColorAsState(look.backgroundTop, if (animationsOn) tween(HOME_A_TINT_MS) else snap(), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
-        val context = remember(state, look, actions, showsLook) { HomeAPodcastContext(state, look, actions, showsLook) }
+        val context =
+            remember(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn) {
+                HomeAPodcastContext(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn)
+            }
         Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {
             Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 Box(
@@ -112,7 +144,6 @@ fun HomeAPodcastPage(
                                 HomeAPodcastPart.CARRY_ON -> HomeACarryOnSlot(area, context)
                                 HomeAPodcastPart.ALSO -> HomeAAlsoSlot(area, context)
                                 HomeAPodcastPart.HOW_LONG -> HomeAHowLongSlot(area, context)
-                                HomeAPodcastPart.NEW -> HomeANewEpisodesSlot(area, context)
                                 HomeAPodcastPart.SHOWS -> HomeAShowsSlot(area, context)
                             }
                         }
@@ -120,6 +151,12 @@ fun HomeAPodcastPage(
                 }
             }
         }
+        PlayedUndoBar(
+            holder = swipes,
+            look = undoBarLookFor(look, 26.dp),
+            bottomInset = bottomInset,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 

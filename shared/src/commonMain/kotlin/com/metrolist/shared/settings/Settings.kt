@@ -165,13 +165,17 @@ import com.metrolist.shared.constants.MetroLoopHomeBarMaterialAKey // MetroLoop:
 import com.metrolist.shared.constants.MetroLoopHomeBarMaterialBKey // MetroLoop: T40 home bar keys
 import com.metrolist.shared.constants.MetroLoopHomeBarNamesKey // MetroLoop: T48 tab names key
 import com.metrolist.shared.constants.MetroLoopHomeBarShapeKey // MetroLoop: T40 home bar keys
+import com.metrolist.shared.constants.MetroLoopHomeChipTintAKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomeCubeSidesBKey // MetroLoop: T49 style B page keys
 import com.metrolist.shared.constants.MetroLoopHomeLetteringAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeLetteringColorAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeMixLookBKey // MetroLoop: T49 style B page keys
+import com.metrolist.shared.constants.MetroLoopHomeNewDaysKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomeOpenedTabsKey // MetroLoop: T42 opened page tabs key
+import com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomePodcastsAKey // MetroLoop: T59
 import com.metrolist.shared.constants.MetroLoopHomeShowsLookAKey // MetroLoop: T76
+import com.metrolist.shared.constants.MetroLoopHomeShowsOrderAKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomeShowsOrderBKey // MetroLoop: T76
 import com.metrolist.shared.constants.MetroLoopHomeStyleKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeThemeAKey // MetroLoop: T39 home style keys
@@ -1134,6 +1138,10 @@ class Settings(
     var metroLoopHomePodcastsA by preference(MetroLoopHomePodcastsAKey, HomeAPodcasts.SWITCH_AT_TOP) // MetroLoop: T59
     var metroLoopHomeShowsLookA by preference(MetroLoopHomeShowsLookAKey, HomeShowsLookA.LIST) // MetroLoop: T76
     var metroLoopHomeShowsOrderB by preference(MetroLoopHomeShowsOrderBKey, HomeShowsOrderB.NEW_FIRST) // MetroLoop: T76
+    var metroLoopHomeShowsOrderA by preference(MetroLoopHomeShowsOrderAKey, HomeShowsOrderB.NEW_FIRST) // MetroLoop: T80
+    var metroLoopHomeNewDays by preference(MetroLoopHomeNewDaysKey, HomeNewDays.DAYS_7) // MetroLoop: T80
+    var metroLoopHomePlayButtonsA by preference(MetroLoopHomePlayButtonsAKey, false) // MetroLoop: T80
+    var metroLoopHomeChipTintA by preference(MetroLoopHomeChipTintAKey, false) // MetroLoop: T80
 
     // MetroLoop: Automix (track analysis for smart transitions), off by default
     var metroLoopAutomix by preference(MetroLoopAutomixKey, false)

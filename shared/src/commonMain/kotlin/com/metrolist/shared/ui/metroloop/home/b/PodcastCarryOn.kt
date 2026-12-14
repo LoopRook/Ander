@@ -7,8 +7,9 @@
 package com.metrolist.shared.ui.metroloop.home.b
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,13 +31,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +63,13 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
+import com.metrolist.shared.ui.metroloop.home.podcasts.MarkPlayedMenu
+import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedSwipeHolder
+import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
+import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
+import com.metrolist.shared.ui.metroloop.home.podcasts.swipeAwayToPlayed
+import com.metrolist.shared.ui.metroloop.home.podcasts.swipeThresholdDp
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.cos
@@ -119,6 +124,8 @@ fun PodcastCarryOn(
     scroll: () -> Float,
     actions: HomeBPodcastActions,
     cubeSides: HomeCubeSides,
+    // MetroLoop: T80 a swipe on the leading episode, or a long press on a cube, marks it played.
+    swipes: PlayedSwipeHolder? = null,
 ) {
     if (episodes.isEmpty()) return
     val animationsOn = LocalHomeBAnimations.current
@@ -136,10 +143,24 @@ fun PodcastCarryOn(
                 .fillMaxSize()
                 .podcastSceneTilt(sceneTop, PODCAST_CARRY_HEIGHT, scroll, animationsOn, metrics),
         ) {
-            CarryTitle(look, metrics)
-            CarryDial(lead, look, metrics)
-            CarryCard(lead, look, metrics)
-            CarryPlay(lead, look, metrics, actions)
+            val leadPlayed: () -> Unit = { swipes?.markPlayed(lead) }
+            val swipeable = swipes != null && canMarkPlayed(lead)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .swipeAwayToPlayed(
+                        enabled = swipeable,
+                        resetKey = lead.song.id,
+                        thresholdDp = swipeThresholdDp(metrics.scale),
+                        animationsOn = animationsOn,
+                        onPlayed = leadPlayed,
+                    ).markPlayedAction(swipeable, leadPlayed),
+            ) {
+                CarryTitle(look, metrics)
+                CarryDial(lead, look, metrics)
+                CarryCard(lead, look, metrics)
+                CarryPlay(lead, look, metrics, actions)
+            }
             cubes.forEachIndexed { index, episode ->
                 val left = index == 0
                 PodcastCube(
@@ -150,6 +171,7 @@ fun PodcastCarryOn(
                     sides = cubeSides,
                     metrics = metrics,
                     onClick = { order = swapLead(order, index + 1) },
+                    onPlayed = if (swipes != null && canMarkPlayed(episode)) ({ swipes.markPlayed(episode) }) else null,
                 )
             }
         }
@@ -355,7 +377,11 @@ internal fun PodcastPlayButton(
     }
 }
 
-/** One cube: the front of [episode]'s cover with its sides, turned by [turn] degrees, and its floor shadow. */
+/**
+ * One cube: the front of [episode]'s cover with its sides, turned by [turn] degrees, and its floor shadow. A long press
+ * offers "Mark as played" when [onPlayed] is given (the cubes sit beside each other, so a swipe would be too easy to hit).
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PodcastCube(
     episode: Episode,
@@ -365,7 +391,9 @@ private fun PodcastCube(
     sides: HomeCubeSides,
     metrics: HomeBMetrics,
     onClick: () -> Unit,
+    onPlayed: (() -> Unit)?,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val ppu = density.density * metrics.scale
     val context = LocalPlatformContext.current
@@ -408,7 +436,13 @@ private fun PodcastCube(
                 .align(Alignment.Center)
                 .size(metrics.dp(CUBE_TAP_SIZE))
                 .semantics { contentDescription = description }
-                .clickable(role = Role.Button, onClick = onClick),
+                .markPlayedAction(onPlayed != null) { onPlayed?.invoke() }
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = onClick,
+                    onLongClick = if (onPlayed != null) ({ menuOpen = true }) else null,
+                ),
         )
+        if (onPlayed != null) MarkPlayedMenu(menuOpen, { menuOpen = false }, onPlayed)
     }
 }

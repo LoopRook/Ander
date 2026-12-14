@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MetroLoopHomeStoredValuesTest {
     @Test
@@ -36,6 +37,11 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(HomeAPodcasts.SWITCH_AT_TOP, settings.metroLoopHomePodcastsA)
         assertEquals(HomeShowsLookA.LIST, settings.metroLoopHomeShowsLookA)
         assertEquals(HomeShowsOrderB.NEW_FIRST, settings.metroLoopHomeShowsOrderB)
+        assertEquals(HomeShowsOrderB.NEW_FIRST, settings.metroLoopHomeShowsOrderA)
+        assertEquals(HomeNewDays.DAYS_7, settings.metroLoopHomeNewDays)
+        assertEquals(7, settings.metroLoopHomeNewDays.days)
+        assertFalse(settings.metroLoopHomePlayButtonsA)
+        assertFalse(settings.metroLoopHomeChipTintA)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
             assertNull(map.getLongOrNull(key), key)
@@ -58,6 +64,10 @@ class MetroLoopHomeStoredValuesTest {
                 putInt("metroloop_home_mix_look_b", 2)
                 putInt("metroloop_home_cube_sides_b", 2)
                 putInt("metroloop_home_podcasts_a", 1)
+                putInt("metroloop_home_shows_order_a", 1)
+                putInt("metroloop_home_new_days", 3)
+                putBoolean("metroloop_home_play_buttons_a", true)
+                putBoolean("metroloop_home_chip_tint_a", true)
             }
         val settings = Settings(map)
         assertEquals(HomeStyle.HOME_B, settings.metroLoopHomeStyle)
@@ -72,6 +82,11 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(HomeMixLook.CUBES, settings.metroLoopHomeMixLookB)
         assertEquals(HomeCubeSides.COVER_ART, settings.metroLoopHomeCubeSidesB)
         assertEquals(HomeAPodcasts.BUTTON_IN_BAR, settings.metroLoopHomePodcastsA)
+        assertEquals(HomeShowsOrderB.TIME_LEFT, settings.metroLoopHomeShowsOrderA)
+        assertEquals(HomeNewDays.DAYS_30, settings.metroLoopHomeNewDays)
+        assertEquals(30, settings.metroLoopHomeNewDays.days)
+        assertTrue(settings.metroLoopHomePlayButtonsA)
+        assertTrue(settings.metroLoopHomeChipTintA)
         assertEquals(listOf("METROLIST", "HOME_A", "HOME_B"), HomeStyle.entries.map { it.name })
         assertEquals(listOf("LIGHT", "DARK", "FROM_COVER", "SYSTEM", "CUSTOM"), HomeThemeChoice.entries.map { it.name })
         assertEquals(listOf("PLAIN", "FROM_COVER", "OWN"), HomeLettering.entries.map { it.name })
@@ -84,6 +99,8 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(listOf("SWITCH_AT_TOP", "BUTTON_IN_BAR"), HomeAPodcasts.entries.map { it.name })
         assertEquals(listOf("LIST", "ROW"), HomeShowsLookA.entries.map { it.name })
         assertEquals(listOf("NEW_FIRST", "TIME_LEFT"), HomeShowsOrderB.entries.map { it.name })
+        assertEquals(listOf("DAYS_3", "DAYS_7", "DAYS_14", "DAYS_30"), HomeNewDays.entries.map { it.name })
+        assertEquals(listOf(3, 7, 14, 30), HomeNewDays.entries.map { it.days })
     }
 
     @Test
@@ -110,6 +127,11 @@ class MetroLoopHomeStoredValuesTest {
         settings.metroLoopHomePodcastsA = HomeAPodcasts.BUTTON_IN_BAR
         settings.metroLoopHomeShowsLookA = HomeShowsLookA.ROW
         settings.metroLoopHomeShowsOrderB = HomeShowsOrderB.TIME_LEFT
+        settings.metroLoopHomeShowsOrderA = HomeShowsOrderB.TIME_LEFT
+        settings.metroLoopHomeNewDays = HomeNewDays.DAYS_14
+        settings.metroLoopHomePlayButtonsA = true
+        settings.metroLoopHomeChipTintA = true
+        assertEquals(HomeNewDays.DAYS_14, settings.metroLoopHomeNewDays)
         assertEquals(HomeShowsLookA.ROW, settings.metroLoopHomeShowsLookA)
         assertEquals(HomeShowsOrderB.TIME_LEFT, settings.metroLoopHomeShowsOrderB)
         settings.metroloopHomePodcastsJson = "{}"
@@ -141,6 +163,10 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_podcasts_a", com.metrolist.shared.constants.MetroLoopHomePodcastsAKey)
         assertEquals("metroloop_home_shows_look_a", com.metrolist.shared.constants.MetroLoopHomeShowsLookAKey)
         assertEquals("metroloop_home_shows_order_b", com.metrolist.shared.constants.MetroLoopHomeShowsOrderBKey)
+        assertEquals("metroloop_home_shows_order_a", com.metrolist.shared.constants.MetroLoopHomeShowsOrderAKey)
+        assertEquals("metroloop_home_new_days", com.metrolist.shared.constants.MetroLoopHomeNewDaysKey)
+        assertEquals("metroloop_home_play_buttons_a", com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey)
+        assertEquals("metroloop_home_chip_tint_a", com.metrolist.shared.constants.MetroLoopHomeChipTintAKey)
     }
 
     private companion object {
@@ -165,6 +191,10 @@ class MetroLoopHomeStoredValuesTest {
                 "metroloop_home_podcasts_a",
                 "metroloop_home_shows_look_a",
                 "metroloop_home_shows_order_b",
+                "metroloop_home_shows_order_a",
+                "metroloop_home_new_days",
+                "metroloop_home_play_buttons_a",
+                "metroloop_home_chip_tint_a",
             )
     }
 }
