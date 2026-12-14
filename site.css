@@ -93,7 +93,7 @@ html[data-style=b] h1{font-weight:800;letter-spacing:-.06em}
 .lab{font-size:14px;font-weight:700;margin:0;color:var(--ink2)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{
-  font:inherit;font-size:15px;font-weight:600;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:var(--r);cursor:pointer;
+  font:inherit;font-size:15px;font-weight:600;white-space:nowrap;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:var(--r);cursor:pointer;
   color:var(--ink);background:var(--pill);box-shadow:var(--pillsh);
   transition:background .2s,color .2s,box-shadow .2s,transform .12s;
 }
@@ -243,13 +243,10 @@ html[data-style=a] .ep .bar{background:#ffffff40;margin:6px 0 4px}
 html[data-style=a] .ep .bar i{background:#fff}
 html[data-style=a] .ep .plb{position:static;width:54px;height:54px;flex:none;background:#fff;color:#111}
 
-/* ---- Make it yours: a phone of its own and the controls that change only it */
-.ypiece{display:grid;grid-template-columns:minmax(0,410px) minmax(240px,1fr);gap:28px 36px;align-items:start}
-/* below 1360 px the part's two columns leave the controls too little room beside the phone, so the words sit above and the piece takes the full width */
-@media (max-width:1360px){.part.yours{grid-template-columns:minmax(0,1fr);gap:28px}}
-.yslot{min-width:0}
-.yslot .phone{margin:0 auto}
-.yctl{display:flex;flex-direction:column;gap:22px;min-width:0}
+/* ---- Make it yours: the controls under Style in the opening. They change the phone beside them (and only it). */
+.ymy{display:flex;flex-direction:column;gap:22px;min-width:0}
+.ymyh{display:flex;flex-direction:column;gap:8px}
+.ymyh p{margin:0;max-width:30em}
 .ycus{display:flex;flex-direction:column;gap:10px;margin-top:6px}
 .sws{display:flex;flex-wrap:wrap}
 .sw{width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
@@ -258,7 +255,6 @@ html[data-style=b] .sw::before{border-radius:3px}
 .sw[aria-pressed=true]::before{outline:3px solid var(--ink);outline-offset:3px}
 .sw:focus-visible{outline:none}
 .sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:3px}
-@media (max-width:760px){.ypiece{grid-template-columns:minmax(0,1fr)}}
 
 /* ---- Full-width stacked part: Everything Metrolist does */
 .part.wide,.part.wide:nth-of-type(even){grid-template-columns:1fr;gap:28px}

@@ -28,17 +28,13 @@
   const phone = $('#phone');
   const frames = { a: $('#fa'), b: $('#fb') };
   const lastC = { a: '#5e6a7f', b: '#5e6a7f' };
-  /* The page is light, and dark when the device is set to dark. There is no page theme button: the themes live in Make it yours. */
+  /* The page is light, and dark when the device is set to dark. There is no page theme button: Theme, under Make it yours, changes only the phone. */
   const sysDark = matchMedia('(prefers-color-scheme: dark)');
-  const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light', mat: { a: 'frost', b: 'acr' } };
+  const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light' };
   const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover', custom: 'custom' }, b: { light: 'light', dark: 'dark', cover: 'cover', custom: 'custom' } };
 
   const post = (k, m) => { const w = frames[k].contentWindow; if (w && frames[k].dataset.ready) w.postMessage(m, '*'); };
   const set = (k, key, v) => post(k, { t: 'set', k: key, v });
-  const sendAll = k => {
-    set(k, k === 'a' ? 'th' : 'lgt', THEME[k][state.theme]);
-    set(k, 'mat', state.mat[k]);
-  };
 
   /* Fit the phone to the screen: whole on a desktop, with room around it on a phone so the page still scrolls */
   const size = () => {
@@ -62,23 +58,14 @@
   };
   const setC = c => document.documentElement.style.setProperty('--c', c);
 
-  /* The phones of Make it yours (two more iframes, with their own settings) */
-  const demo = { a: $('#ya'), b: $('#yb') };
-  const everyFrame = () => [...Object.values(frames), ...Object.values(demo)];
-  const stopOthers = src => { AnderWeb.stopAll(); for (const f of everyFrame()) if (f !== src) { const w = f.contentWindow; if (w && f.dataset.ready) w.postMessage({ t: 'stop' }, '*'); } };
+  const stopOthers = src => { AnderWeb.stopAll(); for (const f of Object.values(frames)) if (f !== src) { const w = f.contentWindow; if (w && f.dataset.ready) w.postMessage({ t: 'stop' }, '*'); } };
   /* the page's own Try something new starts a sound: every phone stops */
   addEventListener('ander-sound', () => stopOthers(null));
 
   addEventListener('message', e => {
     const k = Object.keys(frames).find(x => frames[x].contentWindow === e.source);
-    const d = k ? null : Object.keys(demo).find(x => demo[x].contentWindow === e.source);
-    if (!k && !d) return;
+    if (!k) return;
     const m = e.data || {};
-    if (d) {
-      if (m.t === 'ready') { demo[d].dataset.ready = 1; sendDemo(d); }
-      else if (m.t === 'sound') stopOthers(demo[d]);
-      return;
-    }
     if (m.t === 'ready') { frames[k].dataset.ready = 1; sendAll(k); }
     else if (m.t === 'c') { lastC[k] = m.c; if (k === state.style) { setC(m.c); paintTheme(); } }
     else if (m.t === 'sound') stopOthers(frames[k]);
@@ -117,7 +104,9 @@
     pressKey('style', k);
     setC(lastC[k]);
     paintTheme();
-    showDemo();
+    /* the controls under the phone drive whichever style is showing: bring its phone up to what they say */
+    if (f.dataset.ready) sendAll(k);
+    drawDemoControls();
   };
 
 
@@ -132,12 +121,11 @@
   sysDark.addEventListener('change', e => {
     state.theme = e.matches ? 'dark' : 'light';
     paintTheme();
-    for (const k in frames) set(k, k === 'a' ? 'th' : 'lgt', THEME[k][state.theme]);
-    if (!ys.touched) { ys.theme = state.theme; for (const k in demo) sendDemo(k); drawDemoControls(); }
+    if (!ys.touched) { ys.theme = state.theme; for (const k in frames) sendTheme(k); drawDemoControls(); }
   });
 
-  /* ------------------------------------------------------------ Make it yours: a phone of its own
-     Its controls change only this phone. It follows the page's style (Mural or Slate). */
+  /* ------------------------------------------------------------ Make it yours
+     The controls under Style change the phone beside them, and only it. The page keeps the device's light or dark. */
   const SW = {
     a: { bg: [['#f6efe2', 'Cream'], ['#dfe8dc', 'Sage'], ['#dbe4f2', 'Pale blue'], ['#1d2433', 'Navy'], ['#20281f', 'Forest']],
          ink: [['#141416', 'Black'], ['#b3261e', 'Red'], ['#1f4aa8', 'Blue'], ['#1c6b45', 'Green'], ['#6a35b0', 'Purple']],
@@ -149,15 +137,16 @@
   /* what each phone starts with (the same as the colours its own Custom theme opens on) */
   const ys = { theme: state.theme, touched: false, mat: { a: 'frost', b: 'acr' }, shp: 'float', mst: 'names', csd: 'acr',
     cus: { a: { bg: '#f6efe2', ink: '#1c6b45' }, b: { bg: '#b9c8da', ink: '#e4354a' } } };
-  const dpost = (k, m) => { const w = demo[k].contentWindow; if (w && demo[k].dataset.ready) w.postMessage(m, '*'); };
-  const dset = (k, key, v) => dpost(k, { t: 'set', k: key, v });
-  const sendCustom = k => { dpost(k, { t: 'pick', k: SW[k].kb, c: ys.cus[k].bg }); dpost(k, { t: 'pick', k: SW[k].ki, c: ys.cus[k].ink }); };
-  function sendDemo(k) {
-    dset(k, k === 'a' ? 'th' : 'lgt', THEME[k][ys.theme]);
+  const sendCustom = k => { post(k, { t: 'pick', k: SW[k].kb, c: ys.cus[k].bg }); post(k, { t: 'pick', k: SW[k].ki, c: ys.cus[k].ink }); };
+  function sendTheme(k) {
+    set(k, k === 'a' ? 'th' : 'lgt', THEME[k][ys.theme]);
     if (ys.theme === 'custom') sendCustom(k);
-    dset(k, 'mat', ys.mat[k]);
-    dset(k, 'shp', ys.shp);
-    if (k === 'b') { dset(k, 'mst', ys.mst); dset(k, 'csd', ys.csd); }
+  }
+  function sendAll(k) {
+    sendTheme(k);
+    set(k, 'mat', ys.mat[k]);
+    set(k, 'shp', ys.shp);
+    if (k === 'b') { set(k, 'mst', ys.mst); set(k, 'csd', ys.csd); }
   }
   const ypress = (key, v) => $$(`.seg[data-y=${key}]`).forEach(g => press(g, v));
   const swatches = (list, cur) => list.map(([c, n]) =>
@@ -173,49 +162,22 @@
     else for (const [id, cur] of [['#y-bg', ys.cus[k].bg], ['#y-in', ys.cus[k].ink]]) for (const b of $$(id + ' .sw')) b.setAttribute('aria-pressed', String(b.dataset.c === cur));
     $('#y-cs').hidden = !(k === 'b' && ys.mst === 'cubes');
   }
-  let demoWanted = false;
-  function showDemo() {
-    const k = state.style;
-    for (const o in demo) if (o !== k) { const w = demo[o].contentWindow; if (w && demo[o].dataset.ready) w.postMessage({ t: 'stop' }, '*'); demo[o].hidden = true; }
-    if (demoWanted && !demo[k].getAttribute('src')) demo[k].src = k === 'a' ? 'phone-a.html' : 'phone-b.html';
-    demo[k].hidden = false;
-    drawDemoControls();
-    sizeDemo();
-  }
-  const phone2 = $('#phone2'), yslot = $('#yslot');
-  function sizeDemo() {
-    const narrow = innerWidth < 900;
-    const w = yslot.clientWidth || 410, h = narrow ? innerHeight * .84 : innerHeight - 32;
-    const s = Math.max(.5, Math.min(1, w / 410, h / 838));
-    phone2.style.setProperty('--s', s);
-    phone2.style.width = 410 * s + 'px';
-    phone2.style.height = 838 * s + 'px';
-    phone2.style.borderRadius = 53 * s + 'px';
-  }
-  addEventListener('resize', sizeDemo);
-  /* The phone loads when the reader gets near, and stops its sound when it leaves */
-  new IntersectionObserver(x => {
-    if (x[0].isIntersecting) { demoWanted = true; showDemo(); }
-    else for (const k in demo) dpost(k, { t: 'stop' });
-  }, { rootMargin: '700px 0px' }).observe(phone2);
-  new IntersectionObserver(x => { if (!x[0].isIntersecting) for (const k in demo) dpost(k, { t: 'stop' }); }).observe(phone2);
-
   $('#yctl').addEventListener('click', e => {
     const k = state.style;
     const sw = e.target.closest('.sw');
     if (sw) {
       const isBg = sw.parentElement.id === 'y-bg';
       ys.cus[k][isBg ? 'bg' : 'ink'] = sw.dataset.c;
-      dpost(k, { t: 'pick', k: isBg ? SW[k].kb : SW[k].ki, c: sw.dataset.c });
+      post(k, { t: 'pick', k: isBg ? SW[k].kb : SW[k].ki, c: sw.dataset.c });
       drawDemoControls();
       return;
     }
     const b = e.target.closest('.seg[data-y] button');
     if (!b) return;
     const key = b.parentElement.dataset.y, v = b.dataset.v;
-    if (key === 'theme') { ys.theme = v; ys.touched = true; dset(k, k === 'a' ? 'th' : 'lgt', THEME[k][v]); if (v === 'custom') sendCustom(k); }
-    else if (key === 'mat') { ys.mat[k] = v; dset(k, 'mat', v); }
-    else { ys[key] = v; dset(k, key, v); }
+    if (key === 'theme') { ys.theme = v; ys.touched = true; sendTheme(k); }
+    else if (key === 'mat') { ys.mat[k] = v; set(k, 'mat', v); }
+    else { ys[key] = v; set(k, key, v); }
     drawDemoControls();
   });
   show();
