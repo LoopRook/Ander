@@ -70,3 +70,13 @@ enum class HomeShowsLookA { LIST, ROW }
 
 // The order of style B's Your shows (T76), under metroloop_home_shows_order_b: append only, never reorder.
 enum class HomeShowsOrderB { NEW_FIRST, TIME_LEFT }
+
+// How many days an episode counts as new on the podcast side (T80), under metroloop_home_new_days: append only.
+enum class HomeNewDays(
+    val days: Int,
+) {
+    DAYS_3(3),
+    DAYS_7(7),
+    DAYS_14(14),
+    DAYS_30(30),
+}

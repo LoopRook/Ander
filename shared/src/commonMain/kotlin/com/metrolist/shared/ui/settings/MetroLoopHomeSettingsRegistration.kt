@@ -27,6 +27,7 @@ import com.metrolist.shared.settings.HomeBarShape
 import com.metrolist.shared.settings.HomeCubeSides // MetroLoop: T49
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeMixLook // MetroLoop: T49
+import com.metrolist.shared.settings.HomeNewDays // MetroLoop: T80
 import com.metrolist.shared.settings.HomeShowsLookA // MetroLoop: T76
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
@@ -249,6 +250,21 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
                     selectedChoiceId = showsLookA.name,
                 ) { settings.metroLoopHomeShowsLookA = HomeShowsLookA.valueOf(it) }
 
+                // MetroLoop: T80 how long a new episode counts as new, the play buttons on Your shows and the chip tint
+                homeNewDaysRow(settings)
+                switch(
+                    id = "metroloopHomePlayButtonsA",
+                    title = stringResource(Res.string.metroloop_home_play_buttons),
+                    description = stringResource(Res.string.metroloop_home_play_buttons_desc),
+                    checked = settings.metroLoopHomePlayButtonsA,
+                ) { settings.metroLoopHomePlayButtonsA = it }
+                switch(
+                    id = "metroloopHomeChipTintA",
+                    title = stringResource(Res.string.metroloop_home_chip_tint),
+                    description = stringResource(Res.string.metroloop_home_chip_tint_desc),
+                    checked = settings.metroLoopHomeChipTintA,
+                ) { settings.metroLoopHomeChipTintA = it }
+
                 homeBarRows(
                     settings = settings,
                     shapeChoices = barShapeChoices,
@@ -298,6 +314,7 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
                 }
 
                 homeBPageRows(settings)
+                homeNewDaysRow(settings) // MetroLoop: T80
 
                 homeBarRows(
                     settings = settings,
@@ -326,6 +343,27 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
         }
         if (picksOpen) HomePicksTestDialog(onDismiss = { picksOpen = false })
     }
+}
+
+/** MetroLoop: T80 "New episodes count for": 3, 7, 14 or 30 days; both styles read the same setting. */
+@Composable
+private fun SettingsGroupRegistryBuilder.homeNewDaysRow(settings: Settings) {
+    val choices =
+        listOf(
+            SettingsChoice(HomeNewDays.DAYS_3.name, stringResource(Res.string.metroloop_home_new_days_3)),
+            SettingsChoice(HomeNewDays.DAYS_7.name, stringResource(Res.string.metroloop_home_new_days_7)),
+            SettingsChoice(HomeNewDays.DAYS_14.name, stringResource(Res.string.metroloop_home_new_days_14)),
+            SettingsChoice(HomeNewDays.DAYS_30.name, stringResource(Res.string.metroloop_home_new_days_30)),
+        )
+    val days = settings.metroLoopHomeNewDays
+    choice(
+        id = "metroloopHomeNewDays",
+        title = stringResource(Res.string.metroloop_home_new_days),
+        description = stringResource(Res.string.metroloop_home_new_days_desc),
+        valueLabel = choices.first { it.id == days.name }.label,
+        choices = choices,
+        selectedChoiceId = days.name,
+    ) { settings.metroLoopHomeNewDays = HomeNewDays.valueOf(it) }
 }
 
 /** Style B's page: the top buttons, how Your Mix looks and, for cubes, what the sides are made of (T49). */

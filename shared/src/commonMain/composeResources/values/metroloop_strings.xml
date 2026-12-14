@@ -291,10 +291,36 @@ to you</item>
     <!-- T76: Your shows in both podcast sides (the quiet line list, the slim list and the caught-up block). -->
     <string name="metroloop_shows_caught_up">Caught up</string>
     <string name="metroloop_shows_started">Started</string>
-    <string name="metroloop_shows_sort_new">New</string>
-    <string name="metroloop_shows_sort_time">Time</string>
-    <string name="metroloop_shows_sort_new_desc">Your shows: new episodes first. Tap to order by time left.</string>
-    <string name="metroloop_shows_sort_time_desc">Your shows: least time left first. Tap to put new episodes first.</string>
+    <!-- T80 (round 19): day groups, part-played rows, the merged Library grid, the sort icon and the settings. -->
+    <string name="metroloop_shows_order_new">New first</string>
+    <string name="metroloop_shows_order_time">Time left</string>
+    <string name="metroloop_shows_sort_desc">Sort: %1$s. Tap for %2$s.</string>
+    <string name="metroloop_shows_part_played">Part-played</string>
+    <string name="metroloop_shows_library">Library</string>
+    <string name="metroloop_shows_fact_title">%1$s · %2$s</string>
+    <string name="metroloop_shows_row_desc">%1$s, %2$s</string>
+    <string name="metroloop_shows_row_day_desc">%1$s, %2$s, %3$s</string>
+    <string name="metroloop_shows_chip_new_desc">%1$s, new episodes</string>
+    <string name="metroloop_shows_action_play">Play</string>
+    <string name="metroloop_shows_action_open">Open show</string>
+    <plurals name="metroloop_shows_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="metroloop_played_marked">Marked as played</string>
+    <string name="metroloop_played_note">It is gone from the page.</string>
+    <string name="metroloop_played_undo">Undo</string>
+    <string name="metroloop_played_mark">Mark as played</string>
+    <string name="metroloop_home_new_days">New episodes count for</string>
+    <string name="metroloop_home_new_days_desc">An episode you have not played counts as new for this long.</string>
+    <string name="metroloop_home_new_days_3">3 days</string>
+    <string name="metroloop_home_new_days_7">7 days</string>
+    <string name="metroloop_home_new_days_14">14 days</string>
+    <string name="metroloop_home_new_days_30">30 days</string>
+    <string name="metroloop_home_play_buttons">Play buttons on Your shows</string>
+    <string name="metroloop_home_play_buttons_desc">Off: tapping a row plays its newest episode. On: rows get a play button and tapping a row opens the show.</string>
+    <string name="metroloop_home_chip_tint">Tint show chips by cover</string>
+    <string name="metroloop_home_chip_tint_desc">The chips under Library take a wash of the show cover colour.</string>
     <string name="metroloop_home_shows_look">Your shows look</string>
     <string name="metroloop_home_shows_look_list">List</string>
     <string name="metroloop_home_shows_look_row">Sideways row</string>

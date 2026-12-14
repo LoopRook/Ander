@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -43,7 +44,9 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.HomeAActions
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPage
@@ -60,6 +63,7 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -170,6 +174,16 @@ fun HomeARoute(
                 },
             )
         }
+    // MetroLoop: T80 marking an episode played (and Undo) changes the phone's own saved position of that episode.
+    val progressScope = rememberCoroutineScope()
+    val setProgress: (SongItem, Long, Long) -> Unit =
+        remember(database, progressScope) {
+            { song, positionMs, lengthMs ->
+                progressScope.launch(Dispatchers.IO) {
+                    PodcastLibrary.updatePlaybackPosition(database, song, positionMs, lengthMs, updateMetadata = false)
+                }
+            }
+        }
     val podcastActions =
         remember(podcastHome, navigator, playerConnection, openPlayer) {
             HomeAPodcastActions(
@@ -229,6 +243,12 @@ fun HomeARoute(
                     animationsOn = animationsOn,
                     accountButton = accountButton,
                     showsLook = settings.metroLoopHomeShowsLookA, // MetroLoop: T76
+                    showsOrder = settings.metroLoopHomeShowsOrderA, // MetroLoop: T80
+                    onShowsOrder = { settings.metroLoopHomeShowsOrderA = it }, // MetroLoop: T80
+                    newDays = settings.metroLoopHomeNewDays.days, // MetroLoop: T80
+                    playButtons = settings.metroLoopHomePlayButtonsA, // MetroLoop: T80
+                    chipTint = settings.metroLoopHomeChipTintA, // MetroLoop: T80
+                    setProgress = setProgress, // MetroLoop: T80
                 )
             }
         }

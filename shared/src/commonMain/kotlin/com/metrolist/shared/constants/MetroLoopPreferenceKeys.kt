@@ -39,3 +39,7 @@ val MetroLoopHomeCubeSidesBKey = "metroloop_home_cube_sides_b"
 val MetroLoopHomePodcastsAKey = "metroloop_home_podcasts_a"
 val MetroLoopHomeShowsLookAKey = "metroloop_home_shows_look_a"
 val MetroLoopHomeShowsOrderBKey = "metroloop_home_shows_order_b"
+val MetroLoopHomeShowsOrderAKey = "metroloop_home_shows_order_a" // MetroLoop: T80
+val MetroLoopHomeNewDaysKey = "metroloop_home_new_days" // MetroLoop: T80
+val MetroLoopHomePlayButtonsAKey = "metroloop_home_play_buttons_a" // MetroLoop: T80
+val MetroLoopHomeChipTintAKey = "metroloop_home_chip_tint_a" // MetroLoop: T80
