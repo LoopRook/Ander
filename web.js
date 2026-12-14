@@ -129,7 +129,7 @@ return{root:R,on:()=>mode!=='idle',stop:()=>end(),mode:()=>mode,path:()=>path,hi
 const SHP17=['f6','k11','c','f8','f5','f7'],SHPD17={f6:blob17(6,.045),k11:blob17(11,.018),f8:blob17(8,.03),f5:blob17(5,.05),f7:blob17(7,.04),c:'M.5 0A.5.5 0 1 1 .5 1A.5.5 0 1 1 .5 0Z'};
 const shp17=id=>SHP17[Object.keys(D17).indexOf(id)%6];
 const FOOT_A17=(top,trailTop)=>`<div class=song style="top:${top}px"><b id=st></b><small id=ss></small><button class="ik kp" id=kp aria-pressed=false>${HRT17}<i id=kl>Like</i></button><button class="ik go" id=go>${PLY17}<i id=gl>Full song</i></button><span class=pbar></span></div><div class=trail style="top:${trailTop}px"><p id=tp></p><div class=r id=tr></div></div>`;
-W17.A1={h:826,css:`
+W17.A1={h:866,css:`
 .nm1{position:absolute;left:22px;right:22px;top:80px;font-weight:900;letter-spacing:-.065em;line-height:.95;white-space:nowrap;height:76px}
 #stg{position:absolute;left:0;top:196px;width:392px;height:404px}
 .nd{will-change:transform}.nd .nj img{clip-path:url(#f6)}.nd .nm{position:absolute;left:50%;bottom:-6px;transform:translateX(calc(-50% + var(--cs,0px)));max-width:150px;height:30px;line-height:30px;padding:0 12px;border-radius:15px;background:var(--panel);color:var(--pt);font:700 14px/30px Inter;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 16px -6px var(--sh)}
@@ -140,7 +140,7 @@ W17.A1={h:826,css:`
 .nd .nm{display:none}
 #chips{position:absolute;left:0;top:196px;width:392px;height:404px;pointer-events:none;z-index:6}
 .chip{position:absolute;left:0;top:0;transform:translateX(-50%);height:30px;padding:0 12px;border-radius:15px;background:var(--panel);color:var(--pt);font-family:inherit;font-size:14px;font-weight:700;line-height:30px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 16px -6px var(--sh);pointer-events:auto;transition:left .5s cubic-bezier(.2,1,.3,1),top .5s cubic-bezier(.2,1,.3,1),opacity .3s}
-`,html:`<div class=hd><button id=bk class=pl hidden>${BACK17}Back</button><button id=mu class=rb>${SPK17}<i id=ml class=vh></i></button></div><div class=nm1 id=nm aria-hidden=true></div><p class=sub id=sub></p><div id=stg><svg class=ring id=rg viewBox="0 0 1 1" preserveAspectRatio=none aria-hidden=true><path class=rg pathLength=100 id=rgp /></svg></div><div id=chips></div>`+FOOT_A17(612,722),
+`,html:`<div class=hd><button id=bk class=pl hidden>${BACK17}Back</button><button id=mu class=rb>${SPK17}<i id=ml class=vh></i></button></div><div class=nm1 id=nm aria-hidden=true></div><p class=sub id=sub></p><div id=stg><svg class=ring id=rg viewBox="0 0 1 1" preserveAspectRatio=none aria-hidden=true><path class=rg pathLength=100 id=rgp /></svg></div><div id=chips></div>`+FOOT_A17(628,762),
 draw(s,H){const stg=H.$('#stg'),{c,ns,full}=s,nm=H.N[c];
  const SL=[[64,62,108],[330,62,116],[340,262,96],[62,300,104],[250,346,112]],MID=[196,205,full?300:236];
  const place=(e,x,y,d,z)=>{e.style.width=e.style.height=d+'px';e.style.transform=`translate(${x-d/2}px,${y-d/2}px)`;e.style.zIndex=z};
