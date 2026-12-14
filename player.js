@@ -165,13 +165,11 @@
      card into the full player on one value p (0 = bar, 1 = open). Everything below is a function of p. */
   const fast = ph => { if (ph <= 0) return 0; if (ph >= 1) return 1; const u = 6.64 * ph; return 1 - (1 + u) * Math.exp(-u); }; // the Material fast-effects spring
   const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  function miniShell(layers, bg) {
+  function miniShell(layers) {
     const tab = (k, label, sel) => `<button type="button" class="hm-tab" data-t="${k}" aria-pressed="${sel}" aria-label="${label}">${ic(sel ? k + 'F' : k)}</button>`;
     return '<div class="hm-page" aria-hidden="true"></div><i class="hm-scrim"></i>' +
       `<div class="hm-bar"><i class="hm-grain"></i><div class="hm-tabs" role="group" aria-label="Pages of the app (a demo)">${tab('home', 'Home', true)}${tab('search', 'Search', false)}${tab('lib', 'Library', false)}</div></div>` +
-      // Player morph: the player's Live background sits under the content, not behind the sheet fill, so the cover
-      // colours fill the card while it opens (app: BottomSheet background slot, MetrolistApp.kt 2250-2266).
-      '<div class="ip-full"><i class="hm-fill"></i>' + bg + '<div class="ip-content">' + layers + '<div class="hm-grab"></div></div><canvas class="hm-prism" aria-hidden="true"></canvas></div>' +
+      '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div></div><canvas class="hm-prism" aria-hidden="true"></canvas></div>' +
       '<div class="hm-mini"><div class="hm-mrow">' +
         '<button type="button" class="mopen" aria-label="Open the full player"></button>' +
         `<button type="button" class="mpp" aria-label="Pause"><svg class="mrg" viewBox="0 0 48 48" aria-hidden="true"><circle class="rt" cx="24" cy="24" r="24"/><circle class="ra" cx="24" cy="24" r="24" pathLength="100"/></svg><img class="mth" alt="" width="40" height="40"><span class="mpv">${ic('playO')}</span></button>` +
@@ -225,7 +223,7 @@
       g2.clearRect(0, 0, W, H); drawn = true;
       const inten = clamp((1 - p) / .2, 0, 1) * Math.pow(clamp(p / .24, 0, 1), 2);
       if (inten <= 0) return;
-      const ox = W / 2, oy = H * 713 / 838, reach = Math.hypot(.5 * W / H, 713 / 838) + .18, front = .04 + (reach - .04) * p, span = front + .15;
+      const ox = W / 2, oy = H * 33 / 838, reach = Math.hypot(.5 * W / H, 1 - 33 / 838) + .18, front = .04 + (reach - .04) * p, span = front + .15;
       const lt = tint.map((v, i) => v + (255 * [.95, .97, 1][i] - v) * .65);
       const gr = g2.createRadialGradient(ox, oy, 0, ox, oy, span * H);
       for (let i = 0; i <= 30; i++) {
@@ -237,18 +235,24 @@
       g2.fillStyle = gr; g2.fillRect(0, 0, W, H);
     }
     const apply = () => {
-      /* The sheet fill: from the mini bar's paint to the player's own background by p = 0.08, as the app does.
-         Sources (app, read only): shared/.../home/bar/HomeBarLayout.kt:36 HOME_BAR_SHEET_FILL_END = 0.08;
-         shared/.../components/BottomSheet.kt:368-378, fillAlpha = progress / 0.08 and the colour lerps from the
-         bar's paint (style.color) to the player's expandedColor. Content alpha: shared/.../components/
-         PlayerSheetContainer.kt:166-177, expandedAlpha starts at p = 0.5, collapsedAlpha ends at p = 0.5 on the
-         fast effects spring, which is the fast() below. Wave: HomeBarLayout.kt:42 HOME_BAR_WAVE_FADE_IN_END = 0.24;
-         MetrolistApp.kt:2284; alpha cap 0.72 at morph/PrismShaderSource.kt:54; fade start 0.8 at
-         morph/PrismOverlay.android.kt:23. Spring 0.86 / 295: morph/SheetMotion.kt:19-20. */
+      /* The mini player morph, ported from the app (read only):
+         Fill: BottomSheet.kt:224 expandedColor = MaterialTheme.colorScheme.surfaceContainer; :368-378 fillAlpha =
+         progress / HOME_BAR_SHEET_FILL_END (0.08, HomeBarLayout.kt:36) and the colour is
+         lerp(style.color, expandedColor, progress), i.e. the bar's paint to a plain theme surface over the whole
+         progress, not to the cover.
+         Content: PlayerSheetContainer.kt:166-177, expandedAlpha = fastEffects((p - .5) * 2) and collapsedAlpha =
+         fastEffects(1 - p * 2); the fast() below is that fast-effects curve.
+         Bar: HomeBarLayout.kt:45 HomeBarSheetCoverHeadroom = 96dp; :131-155 homeBarHeightForSheet (the bar's top
+         follows the sheet, up to bar height + 96dp); :182-190 homeBarAlphaForProgress = 1 up to 0.08, then
+         collapsedAlpha of the rescaled progress.
+         Wave: HomeBarLayout.kt:42 HOME_BAR_WAVE_FADE_IN_END = 0.24; MetrolistApp.kt:2284; alpha cap 0.72 at
+         morph/PrismShaderSource.kt:54; fade start 0.8 at morph/PrismOverlay.android.kt:23; origin at the mini
+         player's centre (my = miniPlayerHeight / 2 / maxHeight = 33 / 838 at the sheet's top).
+         Spring 0.86 / 295: morph/SheetMotion.kt:19-20. */
       const fill = Math.min(1, p / .08);
       set('--p', p.toFixed(4)); set('--fa', fill.toFixed(3)); set('--ea', fast(2 * p - 1).toFixed(3));
-      set('--hf', `color-mix(in srgb, var(--hbar-base) ${(100 * (1 - fill)).toFixed(1)}%, var(--m4))`);
-      set('--ma', fast(1 - 2 * p).toFixed(3)); set('--ba', (p <= .08 ? 1 : fast(1 - (p - .08) / .92)).toFixed(3)); set('--sa', (p * .5).toFixed(3));
+      set('--hfill', `color-mix(in srgb, var(--hbar-base) ${(100 * (1 - p)).toFixed(1)}%, var(--hsurf))`);
+      set('--ma', fast(1 - 2 * p).toFixed(3)); set('--ba', (p <= .08 ? 1 : fast(1 - 2 * (p - .08) / .92)).toFixed(3)); set('--sa', (p * .5).toFixed(3));
       const open = p >= .5, act = document.activeElement, mine = act === document.body || host.contains(act);
       mini.inert = open || gone; full.inert = !open; host.dataset.open = open ? '1' : '0';
       /* The control that had the focus goes inert as the card opens or closes: carry the focus over, so the next Tab starts in the right place */
@@ -357,9 +361,8 @@
   /* ============================================================ the immersive player card */
   function makeCard(host, o) {
     host.className = 'ip'; host.dataset.view = o.lyrics ? 'lyrics' : 'art'; host.dataset.mode = 'full';
-    const bg =
-      '<div class="ip-bg"><i class="m m1"></i><i class="m m2"></i><i class="m m3"></i><i class="scrim"></i></div>';
     const layers =
+      '<div class="ip-bg"><i class="m m1"></i><i class="m m2"></i><i class="m m3"></i><i class="scrim"></i></div>' +
       '<div class="ip-own"></div>' +
       '<div class="ip-sheet">' +
         '<div class="ip-art"></div>' +
@@ -381,7 +384,7 @@
             `<span class="rb" aria-hidden="true">${ic('queue')}</span><span class="rb" aria-hidden="true">${ic('dots')}</span></div>` +
         '</div>' +
       '</div>';
-    host.innerHTML = o.mini ? miniShell(layers, bg) : bg + layers;
+    host.innerHTML = o.mini ? miniShell(layers) : layers;
     const art = $('.ip-art', host), sheet = $('.ip-sheet', host);
     const ppBtn = $('.pp', host);
     const bar = makeBar($('.ipbar-host', host), { label: 'Song position', onSeek: f => o.onSeek && o.onSeek(f) });
