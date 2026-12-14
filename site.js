@@ -31,7 +31,16 @@
   /* The page is light, and dark when the device is set to dark. There is no page theme button: Theme, under Make it yours, changes only the phone. */
   const sysDark = matchMedia('(prefers-color-scheme: dark)');
   const state = { style: 'a', theme: sysDark.matches ? 'dark' : 'light' };
-  const THEME = { a: { light: 'soft', dark: 'dark', cover: 'cover', custom: 'custom' }, b: { light: 'light', dark: 'dark', cover: 'cover', custom: 'custom' } };
+  /* Mural: Light, Dark, System, Custom. Slate keeps From cover and has no System. */
+  const THEME = {
+    a: { light: 'soft', dark: 'dark', system: 'system', custom: 'custom' },
+    b: { light: 'light', dark: 'dark', cover: 'cover', custom: 'custom' }
+  };
+  const THEMES = {
+    a: [['light', 'Light'], ['dark', 'Dark'], ['system', 'System'], ['custom', 'Custom']],
+    b: [['light', 'Light'], ['dark', 'Dark'], ['cover', 'From cover'], ['custom', 'Custom']]
+  };
+  const themeFallback = k => k === 'a' ? 'system' : (sysDark.matches ? 'dark' : 'light');
 
   const post = (k, m) => { const w = frames[k].contentWindow; if (w && frames[k].dataset.ready) w.postMessage(m, '*'); };
   const set = (k, key, v) => post(k, { t: 'set', k: key, v });
@@ -92,6 +101,7 @@
 
   const show = () => {
     const k = state.style;
+    if (!(ys.theme in THEME[k])) ys.theme = themeFallback(k);
     document.documentElement.dataset.style = k;
     for (const o in frames) {
       if (o !== k) { post(o, { t: 'stop' }); frames[o].hidden = true; }
@@ -122,6 +132,7 @@
     state.theme = e.matches ? 'dark' : 'light';
     paintTheme();
     if (!ys.touched) { ys.theme = state.theme; for (const k in frames) sendTheme(k); drawDemoControls(); }
+    else if (ys.theme === 'system') sendTheme(state.style);
   });
 
   /* ------------------------------------------------------------ Make it yours
@@ -151,9 +162,14 @@
   const ypress = (key, v) => $$(`.seg[data-y=${key}]`).forEach(g => press(g, v));
   const swatches = (list, cur) => list.map(([c, n]) =>
     `<button type="button" class="sw" data-c="${c}" style="--sw:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === cur}"></button>`).join('');
-  let swStyle = '';
+  let swStyle = '', themeStyle = '';
   function drawDemoControls() {
     const k = state.style, w = SW[k];
+    if (themeStyle !== k) {
+      themeStyle = k;
+      $('.seg[data-y=theme]').innerHTML = THEMES[k].map(([v, l]) =>
+        `<button type="button" data-v="${v}" aria-pressed="${v === ys.theme}">${l}</button>`).join('');
+    }
     ypress('theme', ys.theme); ypress('mat', ys.mat[k]); ypress('shp', ys.shp); ypress('mst', ys.mst); ypress('csd', ys.csd);
     $('#ycus').hidden = ys.theme !== 'custom';
     $('#y-lbg').textContent = w.lb; $('#y-lin').textContent = w.li;
