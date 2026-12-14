@@ -122,7 +122,6 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 .scene{overflow:visible;overflow-x:clip}.scene .rig{pointer-events:none}.scene .rig>*{pointer-events:auto}
 /* 9 + 692 + 128 = 829: the first screen ends at the phone bottom edge, so the floating bar bottom gap shows .mus (floor), not #s2 card tops */
 .s1{height:692px;margin-bottom:128px}.led{position:absolute;left:264px;top:118px;width:116px;font-size:13px;line-height:1.3;color:var(--ink2);font-weight:500}.led b{display:block;color:var(--ink);font-size:16px;line-height:1.15;letter-spacing:-.02em}
-.tip{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:500;color:var(--ink2)}
 .St .page{background:var(--deep);color:var(--ink)}.St .pgs{background:radial-gradient(130% 420px at 50% 190px,var(--wall2),transparent 78%),linear-gradient(var(--wall),var(--deep) 480px) no-repeat}.St .bk{background:#14151712;color:var(--ink)}.St:not(.light) .bk{background:#ffffff1f}.St .pgh span{color:var(--ink2)}.St .pgh img{border-radius:2px;box-shadow:0 26px 44px -6px var(--sh)}.St .pgh b{font-weight:700}.St .btn{background:var(--red);color:#fff;border-radius:2px}.St .pgs .song .s,.St .lay .song .s{color:var(--ink2)}
 .St .slab .cap{display:flex;flex-direction:column;align-items:flex-start}.hb{display:flex;align-items:baseline;margin:34px 20px 12px}.hb .h{margin:0;flex:1}.hb button{font-weight:700;color:var(--ink2);padding:8px 0}
 /* podcasts page */
@@ -468,7 +467,7 @@ ph.innerHTML=`<div class=sc><div class=mus>
 <div class=wt style="transform:translateZ(-70px)">Podcasts</div>
 <div class="p dk" style="left:164px;top:178px;width:212px;height:250px;transform:translateZ(-60px)"><svg class=dial viewBox="0 0 220 250" aria-hidden=true id=dl></svg><div class=dnum id=dn></div><div class=dlab>minutes left</div></div>
 <div class="p f" style="left:18px;top:314px;width:192px;height:196px;transform:translateZ(30px)"><div class=n id=pt7 style="font-size:26px"></div><div class=l id=pn7 style="max-width:80px"></div><span class=pic id=pi7 style="width:96px;height:96px"></span></div>
-<button class="p red" id=pp7 aria-label="Carry on" style="left:246px;top:404px;width:104px;height:104px;transform:translateZ(84px)">${I('play')}</button><span id=pc7></span></div><div class=tip style="top:658px">Tap a cube to switch to another unfinished episode</div></div>
+<button class="p red" id=pp7 aria-label="Carry on" style="left:246px;top:404px;width:104px;height:104px;transform:translateZ(84px)">${I('play')}</button><span id=pc7></span></div></div>
 <h3 class=h style="margin-top:30px">How long have you got?</h3><div class="scene p2"><div class=rig id=ft>${[[15,20,12,104,118],[30,134,0,116,134],[60,262,16,110,124]].map(([m,x,y,w,h])=>`<button class="p f mn3" data-m=${m} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class=n>${m===60?'60<i style="font-style:normal;font-size:.62em;vertical-align:.22em;letter-spacing:0">+</i>':m}</div><div class=d>minutes</div></button>`).join('')}
 <div class="p f" style="left:44px;top:176px;width:304px;height:176px;transform:translateZ(24px)"><div class=n id=ft7 style="font-size:27px;max-width:200px"></div><div class=d id=fd7 style="margin-top:9px"></div><div class=ftk><i id=ftf></i></div><span class=pic id=fi7 style="width:92px;height:92px"></span></div><button class="p red" id=fp7 aria-label="Play this one" style="left:28px;top:284px;width:78px;height:78px;transform:translateZ(70px)">${I('play')}</button></div></div>
 <div id=ys>${ysB()}</div></div></div>
@@ -550,9 +549,9 @@ ys.addEventListener('click',e=>{
 let uf=[...UF];const liveUF=()=>uf.filter(u=>SH[u[0]].e[u[1]][3]>0);
 const p1=$('#ph .scene.p1');
 const slidEls=new Set();const unslide=()=>{for(const el of slidEls){el.style.translate='';el.style.opacity='';el.style.transition=''}slidEls.clear()};
-function resume(){unslide();const live=liveUF(),rig=$('.rig',p1),tip=$('.tip',p1);
+function resume(){unslide();const live=liveUF(),rig=$('.rig',p1);
  for(const c of rig.children)if(!c.classList.contains('wt'))c.style.display=live.length?'':'none';
- tip.style.display=live.length>1?'':'none';p1.style.height=live.length?'':'180px';
+ p1.style.height=live.length?'':'180px';
  rig.dataset.dismiss=live.length?live[0][0]+':'+live[0][1]:'';
  if(!live.length)return;
  const x=ep(...live[0]);$('#pt7').textContent=x.t;$('#pn7').textContent=x.n;$('#pi7').innerHTML=im(x.a);$('#dn').textContent=x.l;
