@@ -254,6 +254,7 @@ img{display:block;object-fit:cover}.t{font-weight:700;white-space:nowrap;overflo
 #ctx p{margin:0 0 10px;font-size:13px;font-weight:400;color:#ffffffc4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ctx button{display:block;width:100%;min-height:48px;padding:0 16px;border-radius:2px;background:#ffffff1f;font-weight:700;text-align:left}
 #ctx .cx{margin-top:6px;background:none;color:#ffffffc4}
+#undo button:focus-visible,#ctx button:focus-visible{outline-color:#fff}
 /* How long have you got: the bar is always drawn, empty when the episode is not started */
 .ftk{position:absolute;left:74px;bottom:24px;width:112px;height:5px;background:color-mix(in srgb,currentColor 18%,transparent)}.ftk i{display:block;height:100%;background:currentColor}
 </style><link rel=stylesheet href=phone.css><svg width=0 height=0 style="position:absolute"><defs>
@@ -428,7 +429,7 @@ draw(s,H){const rg=H.$('#rg'),{c,ns,full}=s;
 
 W17.B1.css+='h1{font-size:22px}.p:not(.mid) .n{font-size:19px}.p .pic{width:56px;height:56px}.p[style*="width:108px"] .pic{width:48px;height:48px}';
 const webPart=(host,api)=>webPart17(host,api,'','1');
-const AN={'a1':'PaleCartographer','a2':'TallowKings','a3':'CinderAtlas','a4':'MarloweStatic','a5':'DuneTelegraph','a6':'Saltglass','a7':'VelvetAbacus','g1':'KestrelBloom','g2':'SundayFoundry','g3':'MothParade','g4':'Fernhouse','g5':'LowfieldChoir','g6':'BrassMeridian'},SL10=['Lamplight Errand','Copper Wire','Slow Ferry','Hollow Bell','Night Bus Hymn','Paper Moons','Weathervane','Late Orchard','Distant Static','Long Way Home'];const col={a1:'#5e6a7f',a2:'#965e59',a3:'#82242c',a4:'#7f4646',a5:'#776d5c',a6:'#567a98',a7:'#7f5658',g1:'#26788c',g2:'#b6593b',g3:'#832c78',g4:'#4d7f41',g5:'#45468f',g6:'#9a6f26',g7:'#4a5d7a',g8:'#8a5a3f'};
+const AN={'a1':'PaleCartographer','a2':'TallowKings','a3':'CinderAtlas','a4':'MarloweStatic','a5':'DuneTelegraph','a6':'Saltglass','a7':'VelvetAbacus','g1':'KestrelBloom','g2':'SundayFoundry','g3':'MothParade','g4':'Fernhouse','g5':'LowfieldChoir','g6':'BrassMeridian'},SL10=['Lamplight Errand','Copper Wire','Slow Ferry','Hollow Bell','Night Bus Hymn','Paper Moons','Weathervane','Late Orchard','Distant Static','Long Way Home'];const col={a1:'#5e6a7f',a2:'#965e59',a3:'#82242c',a4:'#7f4646',a5:'#776d5c',a6:'#567a98',a7:'#7f5658',g1:'#26788c',g2:'#b6593b',g3:'#832c78',g4:'#4d7f41',g5:'#45468f',g6:'#9a6f26',g7:'#4a5d7a',g8:'#8a5a3f',g9:'#6f4a2e',g10:'#a85a72',g11:'#2f7f6a',g12:'#8a8f99',g13:'#a08a2a'};
 const $=(s,e=document)=>e.querySelector(s),I=(n,w)=>`<svg aria-hidden=true ${w?`style="width:${w}px"`:''}><use href="#${n}"/></svg>`,SRC=a=>`covers/${a}.svg`,im=a=>`<img alt="" data-k="${a}" src="${SRC(a)}">`;
 function blob(n,d){let p='';for(let i=0;i<=120;i++){const a=i/120*2*Math.PI,r=.5-d+d*Math.cos(n*a);p+=(i?'L':'M')+(.5+r*Math.cos(a)).toFixed(4)+' '+(.5+r*Math.sin(a)).toFixed(4)}return p+'Z'}
 $('#fl').setAttribute('d',blob(6,.045));$('#ck').setAttribute('d',blob(11,.018));
@@ -442,10 +443,10 @@ const forgot=`<h3 class=h>You used to play these</h3>${song('a1','Paper Lighthou
 
 
 const SH={g5:{n:'The Late Shift',e:[['The long way round','Tuesday',55,21,62],['Two left turns','Last week',84,0,0],['The map was wrong','2 weeks ago',51,0,0]]},g3:{n:'Moth Hours',e:[['Episode 48: Porch lights','Today',44,0,0],['Episode 47: Wings like dust','Last week',39,0,0],['Episode 46: The tiger moth','2 weeks ago',42,0,0]]},g6:{n:'How Clocks Work',e:[['How Clocks Work','Yesterday',31,0,0],['Clocks with one hand','Last week',41,9,78],['The spring','2 weeks ago',28,0,0]]},g1:{n:'Above the Estuary',e:[['Under the harbour','Monday',58,34,41],['Low water','Last week',36,0,0],['The pilot boat','2 weeks ago',33,0,0]]}};
-Object.assign(SH,{g2:{n:'Paper Boats',e:[['Folding the horizon','Last week',64,0,0],['A boat for one','2 weeks ago',38,0,0],['The paper sea','3 weeks ago',47,0,0]]},g4:{n:'Green Hour',e:[['Moss and stone','Last week',37,0,0],['Garden at dusk','2 weeks ago',29,0,0],['Seeds','3 weeks ago',33,0,0]]},g7:{n:'Wire Garden',e:[['Loose threads','Monday',38,0,0],['The trellis','Last week',41,0,0],['Cut back','2 weeks ago',35,0,0]]},g8:{n:'Copper Kettle',e:[['Slow boil','Friday',46,0,0],['Two sugars','Last week',39,0,0],['The spout','3 weeks ago',32,0,0]]}});
-const YO=['g3','g6','g7','g8','g1','g5','g2','g4'],NEWC={g3:1,g6:1,g7:1,g8:1};let SORT='new';
+Object.assign(SH,{g2:{n:'Paper Boats',e:[['Folding the horizon','Last week',64,0,0],['A boat for one','2 weeks ago',38,0,0],['The paper sea','3 weeks ago',47,0,0]]},g4:{n:'Green Hour',e:[['Moss and stone','Last week',37,0,0],['Garden at dusk','2 weeks ago',29,0,0],['Seeds','3 weeks ago',33,0,0]]},g7:{n:'Wire Garden',e:[['Training wires','Monday',38,0,0],['The trellis','Last week',41,0,0],['Cut back','2 weeks ago',35,0,0]]},g8:{n:'Copper Kettle',e:[['Slow boil','Friday',46,0,0],['Two sugars','Last week',39,0,0],['The spout','3 weeks ago',32,0,0]]},g9:{n:'Cellar Door',e:[['Under the house','Sunday',42,0,0],['Stone steps','2 weeks ago',38,0,0],['The lamp','3 weeks ago',33,0,0]]},g10:{n:'Kite Repair',e:[['Torn panel','Last week',49,0,0],['String and tape','2 weeks ago',36,0,0],['Updraft','3 weeks ago',44,0,0]]},g11:{n:'Cold Frame',e:[['Frost on the glass','Monday',47,13,28],['Seed trays','Last week',39,0,0],['Hardening off','2 weeks ago',31,0,0]]},g12:{n:'Mill Pond',e:[['Still water','Last week',52,0,0],['The lily shelf','2 weeks ago',40,0,0],['Reeds','3 weeks ago',34,0,0]]},g13:{n:'Bird Count',e:[['Sixteen species','Last week',45,0,0],['Dawn chorus','2 weeks ago',37,0,0],['The tally','3 weeks ago',29,0,0]]}});
+const YO=['g3','g6','g7','g8','g9','g1','g5','g11','g2','g4','g10','g12','g13'],NEWC={g3:1,g6:1,g7:1,g8:1,g9:1};let SORT='new';
 /* New = unplayed and younger than 7 days (the setting is not on the page). */
-const AGE={Today:0,Yesterday:1,Monday:3,Friday:6},ageOf=a=>AGE[SH[a].e[0][1]]??99,WIN=7;
+const AGE={Today:0,Yesterday:1,Monday:3,Sunday:4,Friday:6},ageOf=a=>AGE[SH[a].e[0][1]]??99,WIN=7;
 const DIS=new Set(),gone=(a,i)=>DIS.has(a+':'+i);
 const partIdx=a=>{const e=SH[a].e;for(let i=0;i<e.length;i++)if(e[i][3]&&!gone(a,i))return i;return -1};
 const layout=()=>{const live=YO.filter(a=>NEWC[a]&&ageOf(a)<WIN).sort((x,y)=>ageOf(x)-ageOf(y)),nonNew=YO.filter(a=>!NEWC[a]||ageOf(a)>=WIN),days=[];
@@ -563,15 +564,17 @@ ys.addEventListener('click',e=>{
 
 let uf=[...UF];const liveUF=()=>uf.filter(u=>SH[u[0]].e[u[1]][3]>0);
 const p1=$('#ph .scene.p1');
-function resume(){const live=liveUF(),rig=$('.rig',p1),tip=$('.tip',p1);
- rig.style.display=live.length?'':'none';tip.style.display=live.length?'':'none';p1.style.height=live.length?'':'110px';
+const slidEls=new Set();const unslide=()=>{for(const el of slidEls){el.style.translate='';el.style.opacity='';el.style.transition=''}slidEls.clear()};
+function resume(){unslide();const live=liveUF(),rig=$('.rig',p1),tip=$('.tip',p1);
+ for(const c of rig.children)if(!c.classList.contains('wt'))c.style.display=live.length?'':'none';
+ tip.style.display=live.length>1?'':'none';p1.style.height=live.length?'':'180px';
  rig.dataset.dismiss=live.length?live[0][0]+':'+live[0][1]:'';
  if(!live.length)return;
  const x=ep(...live[0]);$('#pt7').textContent=x.t;$('#pn7').textContent=x.n;$('#pi7').innerHTML=im(x.a);$('#dn').textContent=x.l;
  $('#dl').innerHTML=Array.from({length:60},(_,i)=>{const a=i*Math.PI/30,s=Math.sin(a),c=-Math.cos(a),r=i%5?88:82;return `<line ${i<x.l?'class=on':''} x1=${110+r*s} y1=${125+r*c} x2=${110+97*s} y2=${125+97*c} />`}).join('');
  $('#pc7').innerHTML=live.slice(1,3).map((u,k)=>cube(u[0],[84,236][k],534,[24,-24][k]).replace('<button class="cube',`<button data-k="${u[0]}:${u[1]}" data-dismiss="${u[0]}:${u[1]}" class="cube`)).join('')}resume();
 $('#pc7').onclick=e=>{const b=e.target.closest('.cube');if(!b)return;const l=liveUF(),i=l.findIndex(u=>u[0]===b.dataset.k.split(':')[0]);if(i<0)return;[l[0],l[i]]=[l[i],l[0]];uf=l;resume()};$('#pp7').onclick=()=>{const x=ep(...liveUF()[0]);fly($('#pi7 img'),x.a,x.t,x.n)};
-const FITALT=[['g3',0],['g6',0],['g1',1],['g8',0]],fitAt=m=>{const f=FIT[m];return gone(f[0],f[1])?FITALT.find(u=>!gone(u[0],u[1]))||f:f};
+const FITALT=[['g11',0],['g6',1],['g3',0]],fitAt=m=>{const f=FIT[m];return gone(f[0],f[1])?FITALT.find(u=>!gone(u[0],u[1]))||f:f};
 let fm=30;function fit(m){fm=m;for(const b of document.querySelectorAll('.mn3')){const on=+b.dataset.m===m;b.setAttribute('aria-pressed',on);b.style.transform=`translateZ(${on?52:-30}px)`}const x=ep(...fitAt(m));$('#ft7').textContent=x.t;$('#fd7').textContent=`${x.n}, ${x.l?x.l+' min left':x.m+' min'}`;$('#fi7').innerHTML=im(x.a);$('#ftf').style.width=(x.l?x.p:0)+'%'}fit(30);
 $('#ft').addEventListener('click',e=>{const b=e.target.closest('.mn3');if(b)fit(+b.dataset.m)});$('#fp7').onclick=()=>{const x=ep(...fitAt(fm));fly($('#fi7 img'),x.a,x.t,x.n)};
 
@@ -580,24 +583,29 @@ const undo=document.createElement('div');undo.id='undo';undo.setAttribute('role'
 const ctx=document.createElement('div');ctx.id='ctx';ctx.setAttribute('role','dialog');ctx.setAttribute('aria-label','Episode actions');ctx.hidden=true;ph.append(ctx);
 let snap=null,undoT=0,pressT=0,dragged=false,at=null,ctxFrom=null,lpFired=false,eatClick=false;
 addEventListener('click',e=>{if(eatClick){eatClick=false;e.stopPropagation();e.preventDefault()}},true);
+ph.addEventListener('pointerdown',()=>{eatClick=false},{capture:true});
 const aboveBar=el=>{const b=bar.getBoundingClientRect(),p=ph.getBoundingClientRect();el.style.bottom=Math.round(p.bottom-b.top+10)+'px'};
-const repaint=()=>{drawys();resume();fit(fm)};
+const focusMe=el=>!el?null:el.matches&&el.matches('button,[href],input,select,textarea,[tabindex]')?el:el.querySelector('button,[href],input,select,textarea,[tabindex]');
+const sortBtn=()=>$('#ys [data-sort]');
+const repaint=()=>{unslide();drawys();resume();fit(fm)};
 function dismiss(key){const[a,iS]=key.split(':'),i=+iS;
+ if(gone(a,i))return;
  snap={key,uf:[...uf],left:SH[a].e[i][3],pos:SH[a].e[i][4]};
- SH[a].e[i][3]=0;SH[a].e[i][4]=0;repaint();
+ DIS.add(key);SH[a].e[i][3]=0;SH[a].e[i][4]=0;repaint();
  undo.innerHTML=`<span>Marked as played<small>${SH[a].e[i][0]}</small></span><button class=sq id=undoB>Undo</button>`;
  undo.hidden=false;aboveBar(undo);$('#undoB').onclick=doUndo;
  clearTimeout(undoT);undoT=setTimeout(()=>{undo.hidden=true;snap=null},5000)}
-function doUndo(){if(!snap)return;const[a,iS]=snap.key.split(':'),i=+iS;
- SH[a].e[i][3]=snap.left;SH[a].e[i][4]=snap.pos;uf=[...snap.uf];snap=null;
+function doUndo(){if(!snap)return;const key=snap.key,[a,iS]=key.split(':'),i=+iS;
+ DIS.delete(key);SH[a].e[i][3]=snap.left;SH[a].e[i][4]=snap.pos;uf=[...snap.uf];snap=null;
  clearTimeout(undoT);undo.hidden=true;repaint();
- const el=document.querySelector(`[data-dismiss="${a}:${i}"]`);el&&el.focus&&el.focus({preventScroll:true})}
+ const f=focusMe(document.querySelector(`[data-dismiss="${a}:${i}"]`))||sortBtn();f&&f.focus({preventScroll:true})}
 function openCtx(key,from){const[a,iS]=key.split(':'),i=+iS;
- ctxFrom=from||null;
+ ctxFrom=focusMe(from);
  ctx.innerHTML=`<p>${SH[a].n}: ${SH[a].e[i][0]}</p><button class=sq id=ctxM>Mark as played</button><button class="sq cx" id=ctxC>Cancel</button>`;
- ctx.hidden=false;aboveBar(ctx);$('#ctxM').onclick=()=>{closeCtx();dismiss(key)};$('#ctxC').onclick=()=>closeCtx();
+ ctx.hidden=false;aboveBar(ctx);$('#ctxC').onclick=()=>closeCtx();
+ $('#ctxM').onclick=()=>{closeCtx();dismiss(key);const u=$('#undoB');u&&u.focus({preventScroll:true})};
  $('#ctxM').focus({preventScroll:true})}
-function closeCtx(){if(ctx.hidden)return;ctx.hidden=true;const f=ctxFrom;ctxFrom=null;if(f&&f.isConnected)f.focus({preventScroll:true})}
+function closeCtx(){if(ctx.hidden)return;ctx.hidden=true;const f=ctxFrom||sortBtn();ctxFrom=null;if(f&&f.isConnected)f.focus({preventScroll:true})}
 const pickDismiss=t=>{const el=t.closest&&t.closest('[data-dismiss]');return el&&el.dataset.dismiss?{el,key:el.dataset.dismiss}:null};
 function swipeOn(root,pick){
  root.style.touchAction='pan-y';root.addEventListener('dragstart',e=>e.preventDefault());
@@ -608,8 +616,8 @@ function swipeOn(root,pick){
   if(st.on){st.dx=dx;st.t.el.style.translate=`${dx}px 0`;st.t.el.style.opacity=String(1-Math.min(.65,Math.abs(dx)/280))}});
  const end=e=>{if(!st||e.pointerId!==st.id)return;const s=st;st=null;if(!s.on)return;dragged=true;setTimeout(()=>dragged=false,60);
   const el=s.t.el;el.style.transition='translate .2s ease,opacity .2s ease';
-  if(Math.abs(s.dx)>90){el.style.translate=`${s.dx>0?460:-460}px 0`;el.style.opacity='0';setTimeout(()=>dismiss(s.t.key),190)}
-  else{el.style.translate='0 0';el.style.opacity='1'}};
+  if(Math.abs(s.dx)>90){el.style.translate=`${s.dx>0?460:-460}px 0`;el.style.opacity='0';slidEls.add(el);setTimeout(()=>dismiss(s.t.key),190)}
+  else{el.style.translate='0 0';el.style.opacity='1';setTimeout(()=>{if(el.style.translate==='0px 0px'||el.style.translate==='0 0'){el.style.translate='';el.style.opacity='';el.style.transition=''}},220)}};
  root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);
  root.addEventListener('click',e=>{if(dragged){e.stopPropagation();e.preventDefault()}},true)}
 swipeOn(ys,pickDismiss);
@@ -619,7 +627,7 @@ swipeOn(p1,t=>{const c=t.closest('.cube');if(c&&c.dataset.dismiss)return{el:c,ke
 ph.addEventListener('pointerdown',e=>{if(ctx.hidden===false||e.button)return;const t=pickDismiss(e.target);if(!t)return;
  at={x:e.clientX,y:e.clientY};clearTimeout(pressT);pressT=setTimeout(()=>{pressT=0;lpFired=true;openCtx(t.key,t.el)},520)});
 ph.addEventListener('pointermove',e=>{if(at&&(Math.abs(e.clientX-at.x)>10||Math.abs(e.clientY-at.y)>10)){clearTimeout(pressT);pressT=0;at=null}});
-addEventListener('pointerup',()=>{clearTimeout(pressT);pressT=0;at=null;if(lpFired){lpFired=false;eatClick=true;setTimeout(()=>eatClick=false,400)}});
+addEventListener('pointerup',()=>{clearTimeout(pressT);pressT=0;at=null;if(lpFired){lpFired=false;eatClick=true;setTimeout(()=>eatClick=false,900)}});
 addEventListener('pointercancel',()=>{clearTimeout(pressT);pressT=0;at=null});
 ph.addEventListener('contextmenu',e=>{const t=pickDismiss(e.target);if(t){e.preventDefault();openCtx(t.key,t.el)}});
 ph.addEventListener('pointerdown',e=>{if(!ctx.hidden&&!e.target.closest('#ctx'))closeCtx()},{capture:true});
