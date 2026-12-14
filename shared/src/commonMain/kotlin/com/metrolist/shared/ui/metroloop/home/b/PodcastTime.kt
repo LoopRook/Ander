@@ -66,7 +66,9 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_time_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_time_heading
-import com.metrolist.shared.generated.resources.metroloop_podcast_try
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_15
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_30
+import com.metrolist.shared.generated.resources.metroloop_podcast_try_60
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -75,6 +77,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
+import com.metrolist.shared.ui.metroloop.home.podcasts.tryNextChoice
 import org.jetbrains.compose.resources.stringResource
 
 /** The last choice, kept while the app is open (30 at a cold start, as the mockup). */
@@ -111,7 +114,7 @@ fun PodcastTime(
     // The offer depends on what the phone knows, so it is asked again when that changes.
     val offers = remember(state) { TimeChoice.entries.associateWith { actions.fits(it) } }
     val offer = offers[choice]
-    val next = nextTimeChoice(choice)?.takeIf { offers[it] != null }
+    val next = tryNextChoice(choice) { offers[it] }
     val choose: (TimeChoice) -> Unit = { panel ->
         choice = panel
         PodcastTimeMemory.last = panel
@@ -373,15 +376,14 @@ private fun TryButton(
     onChoose: (TimeChoice) -> Unit,
     modifier: Modifier,
 ) {
-    val label =
+    val text =
         stringResource(
             when (next) {
-                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_time_15
-                TimeChoice.THIRTY -> Res.string.metroloop_podcast_time_30
-                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_time_60
+                TimeChoice.FIFTEEN -> Res.string.metroloop_podcast_try_15
+                TimeChoice.THIRTY -> Res.string.metroloop_podcast_try_30
+                TimeChoice.HOUR_PLUS -> Res.string.metroloop_podcast_try_60
             },
         )
-    val text = stringResource(Res.string.metroloop_podcast_try, label)
     // The label shrinks to the card's inner width instead of clipping at large text sizes.
     val labelSp =
         rememberFittedSp(

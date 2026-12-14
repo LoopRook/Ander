@@ -52,6 +52,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_popular_headin
 import com.metrolist.shared.generated.resources.metroloop_podcast_shows_heading
 import com.metrolist.shared.generated.resources.metroloop_shows_chip_new_desc
 import com.metrolist.shared.generated.resources.metroloop_shows_library
+import com.metrolist.shared.generated.resources.metroloop_shows_nothing_new
 import com.metrolist.shared.generated.resources.metroloop_shows_part_played
 import com.metrolist.shared.generated.resources.metroloop_shows_row_day_desc
 import com.metrolist.shared.generated.resources.metroloop_shows_row_desc
@@ -74,6 +75,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.canMarkPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.chipGridCells
 import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
 import com.metrolist.shared.ui.metroloop.home.podcasts.nextShowsOrder
+import com.metrolist.shared.ui.metroloop.home.podcasts.nothingNewDays
 import com.metrolist.shared.ui.metroloop.home.podcasts.showFactText
 import com.metrolist.shared.ui.metroloop.home.podcasts.showsDayLabel
 import com.metrolist.shared.ui.metroloop.home.podcasts.showsDayLabelText
@@ -106,7 +108,11 @@ fun PodcastShows(
     val model = remember(state, page.inputs) { yourShowsModelFor(state, page.inputs) }
     if (model.isEmpty) return
     val shows = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
-    val scenes = remember(model, sectionHeight, shows) { showsScenesThatFit(podcastShowsScenes(model, shows), sectionHeight) }
+    val noteDays = remember(state, page.inputs) { nothingNewDays(state, page.inputs) }
+    val scenes =
+        remember(model, sectionHeight, shows, noteDays) {
+            showsScenesThatFit(podcastShowsScenes(model, shows, note = noteDays != null), sectionHeight)
+        }
     val animationsOn = LocalHomeBAnimations.current
     val sort = showsSortBox(shows)
     Box(Modifier.fillMaxSize()) {
@@ -125,6 +131,23 @@ fun PodcastShows(
             onClick = { page.onOrder(nextShowsOrder(page.inputs.order)) },
             modifier = Modifier.offset(x = metrics.dp(sort.left), y = metrics.dp(sort.top)),
         )
+        if (noteDays != null) {
+            val noteSp = shows.sp(SHOWS_NOTE_SP)
+            Text(
+                text = stringResource(Res.string.metroloop_shows_nothing_new, noteDays),
+                color = SoftInk,
+                fontFamily = homeFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = noteSp.sp,
+                lineHeight = (noteSp * SHOWS_NOTE_LINE).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .offset(x = metrics.dp(20f), y = metrics.dp(SHOWS_NOTE_TOP))
+                        .width(metrics.dp(352f)),
+            )
+        }
         scenes.forEach { scene ->
             Box(
                 Modifier

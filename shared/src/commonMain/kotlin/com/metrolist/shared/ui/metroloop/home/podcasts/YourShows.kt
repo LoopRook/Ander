@@ -227,8 +227,8 @@ const val SHOWS_CHIP_COLUMNS = 2
 /** The smallest a tap target may be, in dp. */
 const val SHOWS_MIN_TAP_DP = 48f
 
-/** Text never goes below this many sp when a narrow phone scales the layout down. */
-const val SHOWS_MIN_TEXT_SP = 11f
+/** Text never goes below this many sp when a narrow phone scales the layout down (T77: the mockups' smallest text, 12.5). */
+const val SHOWS_MIN_TEXT_SP = 12.5f
 
 /**
  * What the Your shows layout needs to turn design units into the real thing: [scale] is dp per design unit (screen

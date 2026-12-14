@@ -172,7 +172,7 @@ class PodcastAShowsListTest {
         for (w in widths) {
             for (f in fonts) {
                 val m = metrics(w, f)
-                assertTrue(podcastAHeadingSp(m) >= 11f - 0.001f, "sp $w $f")
+                assertTrue(podcastAHeadingSp(m) >= 12.5f - 0.001f, "sp $w $f")
                 assertTrue(podcastAHeadingSp(m) <= 22f + 0.001f, "sp $w $f")
                 val drawn = ShowsMetrics(m.scale, podcastAHeadingFontScale(m))
                 assertTrue(

@@ -161,7 +161,9 @@
     <string name="metroloop_podcast_nothing_30">Nothing fits 30 minutes.</string>
     <string name="metroloop_podcast_nothing_60">Nothing runs an hour or longer.</string>
     <!-- T66: the empty time panel's one button and the page with nothing at all, after empty-states-v2. -->
-    <string name="metroloop_podcast_try">Try %1$s</string>
+    <string name="metroloop_podcast_try_15">Try 15 minutes</string>
+    <string name="metroloop_podcast_try_30">Try 30 minutes</string>
+    <string name="metroloop_podcast_try_60">Try an hour or more</string>
     <string name="metroloop_podcast_find_first_show">Find your first show</string>
     <string name="metroloop_podcast_new_heading">New episodes</string>
     <string name="metroloop_podcast_shows_heading">Your shows</string>
@@ -297,6 +299,12 @@ to you</item>
     <string name="metroloop_shows_sort_desc">Sort: %1$s. Tap for %2$s.</string>
     <string name="metroloop_shows_part_played">Part-played</string>
     <string name="metroloop_shows_library">Library</string>
+    <!-- T77: the empty states (empty-states-v2, fitted to round 19). -->
+    <string name="metroloop_newacc_search">Search for a show</string>
+    <string name="metroloop_newacc_picks">Picks from YouTube Music</string>
+    <string name="metroloop_newacc_follow">Follow</string>
+    <string name="metroloop_newacc_follow_desc">Follow %1$s</string>
+    <string name="metroloop_shows_nothing_new">Nothing new in %1$d days.</string>
     <string name="metroloop_shows_fact_title">%1$s · %2$s</string>
     <string name="metroloop_shows_row_desc">%1$s, %2$s</string>
     <string name="metroloop_shows_row_day_desc">%1$s, %2$s, %3$s</string>

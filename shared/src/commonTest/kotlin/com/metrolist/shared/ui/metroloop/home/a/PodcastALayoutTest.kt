@@ -15,6 +15,8 @@ import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
+import com.metrolist.shared.ui.metroloop.home.podcasts.YourShowsModel
 import com.metrolist.shared.ui.metroloop.home.podcasts.leftMs
 import com.metrolist.shared.ui.theme.contrastRatio
 import kotlinx.datetime.LocalDate
@@ -151,7 +153,7 @@ class PodcastALayoutTest {
 
     @Test
     fun podcastSectionsLeaveRoomForEachPartAndThereIsNoNewStripSection() {
-        assertEquals(5, HomeAPodcastPart.entries.size)
+        assertEquals(6, HomeAPodcastPart.entries.size)
         for (placement in HomeAPodcasts.entries) {
             val sections = homeAPodcastSections(state(), placement, HomeShowsLookA.ROW).associateBy { it.part }
             assertTrue(sections.getValue(HomeAPodcastPart.TITLE).height >= 62.7f)
@@ -168,6 +170,68 @@ class PodcastALayoutTest {
                 sections.getValue(HomeAPodcastPart.SHOWS).height >=
                     HOME_A_HEADING_HEIGHT + HOME_A_HEADING_GAP + PODCAST_A_SHOWS_ROW_HEIGHT,
             )
+        }
+    }
+
+    // ---- T77: the empty How long panel is measured from the real lines, and the sideways row says "Nothing new" ----
+
+    @Test
+    fun theEmptyPanelGrowsWithTheRealLinesOfItsTextAtEveryWidthAndTextSize() {
+        for (width in listOf(320f, 360f, 392f)) {
+            for (font in listOf(1f, 2f)) {
+                val m = ShowsMetrics(width / 392f, font)
+                var last = 0f
+                for (lines in listOf(AEmptyLines(1, 1), AEmptyLines(2, 1), AEmptyLines(3, 2), AEmptyLines(4, 3))) {
+                    val height = podcastAPanelHeight(m, lines)
+                    val needed =
+                        2 * PODCAST_A_PANEL_PAD + PODCAST_A_FIT_HEIGHT + PODCAST_A_PANEL_GAP +
+                            lines.message * m.lineUnits(PODCAST_A_EMPTY_SP, PODCAST_A_EMPTY_LINE) +
+                            PODCAST_A_EMPTY_GAP + podcastATryHeight(m, lines.tryLabel)
+                    assertTrue(height >= needed - 0.01f, "$width/$font $lines: panel $height < text $needed")
+                    assertTrue(height >= last, "$width/$font: panel shrank with more lines")
+                    assertTrue(podcastATryHeight(m, lines.tryLabel) * m.scale >= 48f - 0.01f, "$width/$font try under 48 dp")
+                    last = height
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theLineCountComesFromTheMeasurerNotTheEstimate() {
+        val m = ShowsMetrics(320f / 392f, 2f)
+        val messages = listOf("one", "two", "three")
+        val labels = listOf("a", "b", "c")
+        val estimate = podcastAEmptyLines(m)
+        // A measurer that finds one more line than the estimate says, for the message and for the label.
+        val measured =
+            measuredAEmptyLines(messages, labels) { text, which ->
+                when (which) {
+                    AEmptyText.MESSAGE -> if (text == "three") estimate.message + 1 else 1
+                    AEmptyText.TRY -> if (text == "b") estimate.tryLabel + 1 else 1
+                }
+            }
+        assertEquals(AEmptyLines(estimate.message + 1, estimate.tryLabel + 1), measured)
+        assertTrue(podcastAPanelHeight(m, measured) > podcastAPanelHeight(m, estimate), "the taller measured text must grow the panel")
+        // The tallest of the three times sets the one panel height, and a nonsense count is read as one line.
+        assertEquals(AEmptyLines(1, 1), measuredAEmptyLines(messages, labels) { _, _ -> 0 })
+    }
+
+    @Test
+    fun theNormalPanelStaysTheMockupsHeightAtNormalSize() {
+        assertEquals(214f, podcastAPanelHeight(ShowsMetrics(), AEmptyLines(1, 1)), 0.01f)
+    }
+
+    @Test
+    fun theSidewaysRowMakesRoomForTheNothingNewLine() {
+        val model = YourShowsModel()
+        for (width in listOf(320f, 360f, 392f)) {
+            for (font in listOf(1f, 2f)) {
+                val m = ShowsMetrics(width / 392f, font)
+                val plain = podcastAShowsHeight(model, HomeShowsLookA.ROW, m)
+                val noted = podcastAShowsHeight(model, HomeShowsLookA.ROW, m, note = true)
+                assertEquals(PODCAST_A_ROW_TOP + PODCAST_A_SHOWS_ROW_HEIGHT, plain, 0.01f)
+                assertEquals(plain + podcastANoteHeight(m) + PODCAST_A_NOTE_GAP, noted, 0.01f)
+            }
         }
     }
 }

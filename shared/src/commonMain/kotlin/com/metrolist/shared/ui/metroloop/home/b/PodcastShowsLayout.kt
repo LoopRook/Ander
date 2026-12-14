@@ -100,6 +100,15 @@ const val SHOWS_DOT = 8f
 /** The chip panel's tilt, as a share of the normal tilt. */
 const val SHOWS_FLAT_TILT_SHARE = 0.25f
 
+/** T77: the "Nothing new in N days." line under the heading: 14 sp, drawn 6 above the rows' usual top, and 8 of room under it. */
+const val SHOWS_NOTE_SP = 14f
+const val SHOWS_NOTE_LINE = 1.4f
+const val SHOWS_NOTE_TOP = PODCAST_LIST_ROWS_TOP - 6f
+const val SHOWS_NOTE_GAP = 8f
+
+/** What the note pushes the scenes down by at [m]: its line and the gap under it, less the 6 it starts above the rows' top. */
+fun showsNoteBlock(m: ShowsMetrics): Float = m.lineUnits(SHOWS_NOTE_SP, SHOWS_NOTE_LINE) + SHOWS_NOTE_GAP - 6f
+
 /** The play button of a row: 50 design units, but never under 48 dp (the touch area is the whole circle). */
 fun showsPlaySize(m: ShowsMetrics): Float = m.tap(SHOWS_PLAY_SIZE)
 
@@ -200,9 +209,10 @@ fun showsLabelBlock(m: ShowsMetrics): Float = SHOWS_LABEL_TOP + showsTitleHeight
 fun podcastShowsScenes(
     model: YourShowsModel,
     m: ShowsMetrics = ShowsMetrics(),
+    note: Boolean = false,
 ): List<ShowsScene> {
     val out = ArrayList<ShowsScene>()
-    var y = PODCAST_LIST_ROWS_TOP
+    var y = PODCAST_LIST_ROWS_TOP + if (note) showsNoteBlock(m) else 0f
     val rowHeight = showsRowHeight(m)
     val step = showsRowStep(m)
 
@@ -237,9 +247,10 @@ fun podcastShowsScenes(
 fun podcastShowsHeight(
     model: YourShowsModel,
     m: ShowsMetrics = ShowsMetrics(),
+    note: Boolean = false,
 ): Float? {
     if (model.isEmpty) return null
-    return podcastShowsScenes(model, m).lastOrNull()?.let { it.top + it.height } ?: PODCAST_LIST_ROWS_TOP
+    return podcastShowsScenes(model, m, note).lastOrNull()?.let { it.top + it.height } ?: PODCAST_LIST_ROWS_TOP
 }
 
 /** The scenes of the Popular on YouTube Music part: [count] slim rows, in scenes of at most eight, no chips. */

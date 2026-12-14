@@ -81,6 +81,8 @@ class HomeAPodcastContext(
     /** T80: marking a part-played item as played, and its Undo. */
     val swipes: PlayedSwipeHolder = PlayedSwipeHolder(null),
     val animationsOn: Boolean = true,
+    /** T77: how many lines the empty How long message and Try label really take (measured by the page). */
+    val emptyLines: AEmptyLines = AEmptyLines(1),
 )
 
 /**

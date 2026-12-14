@@ -12,10 +12,12 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
+import com.metrolist.shared.ui.metroloop.home.podcasts.NewAccountStyle
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.newAccountLayout
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -52,6 +54,7 @@ class PodcastLayoutTest {
         newEpisodes = listOf(DayGroup(day, List(newRows) { episode("n$it") })),
         shows = List(shows) { show.copy(id = "s$it") to null },
         saved = listOf(episode("s")),
+        loaded = true,
     )
 
     @Test
@@ -69,8 +72,9 @@ class PodcastLayoutTest {
         // new, so the part is the one Library panel: 6 above it, the panel (two rows of chips), 32 below.
         assertEquals(1218f, sections[2].top + PODCAST_LIST_HEADING_TOP, 0.5f)
         assertEquals(1264f, sections[2].top + PODCAST_LIST_ROWS_TOP, 0.5f)
+        // T77: nothing is new, so "Nothing new in 7 days." sits under the heading and pushes the scenes down by its block.
         // Panel: 12 + 17.5 + 4 + two chip rows of 48 with 8 between + 14 = 151.5; scene: 6 + 151.5 + 32 = 189.5.
-        assertEquals(1264f + 189.5f, sections[2].top + sections[2].height, 0.01f)
+        assertEquals(1264f + showsNoteBlock(ShowsMetrics()) + 189.5f, sections[2].top + sections[2].height, 0.01f)
     }
 
     @Test
@@ -92,15 +96,16 @@ class PodcastLayoutTest {
             podcastSections(withShows, HomeTopButtons.WITH_NAMES).map { it.part },
         )
 
+        // T77: with no followed show the new account part draws the picks itself, so Popular is not drawn twice.
         val noShows = full().copy(shows = emptyList(), suggested = listOf(show))
         assertEquals(
-            listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.POPULAR),
+            listOf(PodcastPart.CARRY_ON, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME),
             podcastSections(noShows, HomeTopButtons.WITH_NAMES).map { it.part },
         )
 
         // The same slim rows as Your shows: 56 high with an 8 gap, in one scene 16 taller than its rows.
         fun popularHeight(cards: Int) =
-            podcastSections(noShows.copy(suggested = List(cards) { show.copy(id = "p$it") }), HomeTopButtons.WITH_NAMES)
+            podcastSections(withShows.copy(suggested = List(cards) { show.copy(id = "p$it") }), HomeTopButtons.WITH_NAMES)
                 .single { it.part == PodcastPart.POPULAR }
                 .height
         assertEquals(PODCAST_LIST_ROWS_TOP + 2 * 64f + 16f, popularHeight(2))
@@ -109,9 +114,9 @@ class PodcastLayoutTest {
 
     @Test
     fun howLongIsDrawnWithOnlySuggestions() {
-        val state = PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))
+        val state = PodcastHomeState(suggestedEpisodes = listOf(episode("s1")), loaded = true)
         assertEquals(
-            listOf(PodcastPart.TITLE, PodcastPart.TIME),
+            listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME),
             podcastSections(state, HomeTopButtons.WITH_NAMES).map { it.part },
         )
         // The next longer choice is what the empty card offers; the longest offers none.
@@ -121,25 +126,44 @@ class PodcastLayoutTest {
     }
 
     @Test
-    fun aPageWithNothingGetsThePlaceholder() {
-        assertTrue(podcastHasNothing(PodcastHomeState()))
-        assertTrue(podcastHasNothing(PodcastHomeState(carryOn = emptyList(), saved = emptyList(), shows = emptyList())))
-        assertFalse(podcastHasNothing(PodcastHomeState(suggested = listOf(show))))
-        // Suggested episodes alone draw How long, so the placeholder is not needed.
-        assertFalse(podcastHasNothing(PodcastHomeState(suggestedEpisodes = listOf(episode("s1")))))
+    fun aPageWithNoFollowedShowGetsTheNewAccountPartAndNoPlaceholder() {
+        // T77: the old one-line placeholder is gone; "Find your first show" is a real part under the title.
+        val sections = podcastSections(PodcastHomeState(loaded = true), HomeTopButtons.WITH_NAMES)
+        assertEquals(listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT), sections.map { it.part })
+        assertTrue(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(loaded = true)))
+        // Not read yet (or the first read failed): nothing is known, so it is not a new account.
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState()))
+        // While the first refresh runs it waits, so it does not flash before the saved shows are read.
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(loading = true, loaded = true)))
+        // One followed show and it is gone.
+        assertFalse(podcastPartHasData(PodcastPart.NEW_ACCOUNT, PodcastHomeState(shows = listOf(show to null), loaded = true)))
+    }
+
+    @Test
+    fun theNewAccountPartStartsUnderTheTitleAndEndsWhereItsLayoutSays() {
+        val state = PodcastHomeState(suggested = List(4) { show.copy(id = "p$it") }, loaded = true)
+        val part = podcastSections(state, HomeTopButtons.WITH_NAMES).single { it.part == PodcastPart.NEW_ACCOUNT }
+        assertEquals(PODCAST_TITLE_CONTENT_TOP, part.top, 0.01f)
+        assertEquals(newAccountLayout(ShowsMetrics(), NewAccountStyle.SLATE, 4).height, part.height, 0.01f)
+        // No picks from YouTube Music: the part is just the headline panel, so it is shorter.
+        val bare = podcastSections(PodcastHomeState(loaded = true), HomeTopButtons.WITH_NAMES).single { it.part == PodcastPart.NEW_ACCOUNT }
+        assertTrue(bare.height < part.height)
     }
 
     @Test
     fun emptyPartsAreLeftOutAndTheRestClosesUp() {
         val noShows = podcastSections(full().copy(shows = emptyList()), HomeTopButtons.WITH_NAMES)
-        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME), noShows.map { it.part })
+        assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME), noShows.map { it.part })
 
         val noNews = podcastSections(full().copy(newEpisodes = emptyList()), HomeTopButtons.WITH_NAMES)
         assertEquals(listOf(PodcastPart.CARRY_ON, PodcastPart.TIME, PodcastPart.SHOWS), noNews.map { it.part })
         assertEquals(1184f, noNews[2].top)
 
-        // A show-less, news-less, history-less phone has nothing to draw but the title (and the top row).
-        assertEquals(listOf(PodcastPart.TITLE), podcastSections(PodcastHomeState(), HomeTopButtons.WITH_NAMES).map { it.part })
+        // T77: a show-less, news-less, history-less phone is a new account: the title and "Find your first show".
+        assertEquals(
+            listOf(PodcastPart.TITLE, PodcastPart.NEW_ACCOUNT),
+            podcastSections(PodcastHomeState(loaded = true), HomeTopButtons.WITH_NAMES).map { it.part },
+        )
     }
 
     @Test
@@ -205,7 +229,7 @@ class PodcastLayoutTest {
         assertEquals(held, stablePodcastSections(held, growing, HomeTopButtons.WITH_NAMES, loading = true))
         val after = stablePodcastSections(held, growing, HomeTopButtons.WITH_NAMES, loading = false)
         // Nine chips are five rows: panel 12 + 17.5 + 4 + 5 * 48 + 4 * 8 + 14 = 319.5; the scene adds 6 and 32.
-        assertEquals(80f + 6f + 319.5f + 32f, after[2].height, 0.01f)
+        assertEquals(80f + showsNoteBlock(ShowsMetrics()) + 6f + 319.5f + 32f, after[2].height, 0.01f)
         // The first refresh with nothing to show keeps the Carry on slot, so nothing jumps when it arrives.
         val first = stablePodcastSections(null, PodcastHomeState(loading = true), HomeTopButtons.WITH_NAMES, loading = true)
         assertEquals(listOf(PodcastPart.CARRY_ON), first.map { it.part })
@@ -225,7 +249,8 @@ class PodcastLayoutTest {
         val late = ShowsInputs(today = LocalDate(2026, 12, 30))
         // In the window both are one day scene (2 rows: 2 * 84 + 16 = 184); outside it they are two chips (one panel row).
         assertEquals(80f + 184f, showsHeightOf(state, m, soon))
-        assertEquals(80f + 6f + (12f + 17.5f + 4f + 48f + 14f) + 32f, showsHeightOf(state, m, late)!!, 0.01f)
+        // Outside the window nothing is new, so the T77 note is there and pushes the panel down by its block.
+        assertEquals(80f + showsNoteBlock(m) + 6f + (12f + 17.5f + 4f + 48f + 14f) + 32f, showsHeightOf(state, m, late)!!, 0.01f)
         assertEquals(80f + 184f, showsHeightOf(state, m, late.copy(windowDays = 30)))
         // Sections use the same numbers, so the part is exactly as tall as the layout says.
         assertEquals(

@@ -59,6 +59,8 @@ data class PodcastFacts(
     val shows: List<PodcastItem>,
     /** The episodes the phone says are finished, so the side never suggests them again. */
     val finished: Set<String> = emptySet(),
+    /** T77: followed shows the block rules removed from [shows], so "no shows" is told apart from "all of them blocked". */
+    val blockedShows: Int = 0,
 )
 
 /**
@@ -139,13 +141,13 @@ suspend fun MusicDatabase.podcastFacts(now: Long): PodcastFacts {
                         .toEpochMilliseconds(),
             )
     }
+    val followed = shows.distinctBy { it.id }
     val visibleShows =
-        shows
+        followed
             .filterNot { blocked.isShowBlocked(it) }
-            .distinctBy { it.id }
             .sortedWith(compareByDescending<PodcastItem> { it.libraryAddedAt ?: Long.MIN_VALUE }.thenBy { it.title })
 
-    return PodcastFacts(unfinished, saved, visibleShows, finishedIds)
+    return PodcastFacts(unfinished, saved, visibleShows, finishedIds, blockedShows = followed.size - visibleShows.size)
 }
 
 /** A show is dropped like a followed one: by its own id or title, or by its host's name. */

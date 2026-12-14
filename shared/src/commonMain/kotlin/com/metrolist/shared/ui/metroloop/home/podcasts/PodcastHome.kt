@@ -259,6 +259,8 @@ class PodcastHome(
                 loading = loading,
                 suggested = suggestion.shows,
                 suggestedEpisodes = suggestion.episodes,
+                loaded = true,
+                blockedShows = loaded.blockedShows,
             )
     }
 

@@ -9,10 +9,15 @@ package com.metrolist.shared.ui.metroloop.home.b
 
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
+import com.metrolist.shared.ui.metroloop.home.podcasts.NewAccountStyle
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsInputs
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
+import com.metrolist.shared.ui.metroloop.home.podcasts.newAccountLayout
+import com.metrolist.shared.ui.metroloop.home.podcasts.newAccountPicks
+import com.metrolist.shared.ui.metroloop.home.podcasts.nothingNewDays
+import com.metrolist.shared.ui.metroloop.home.podcasts.showNewAccount
 import com.metrolist.shared.ui.metroloop.home.podcasts.timeCandidates
 import com.metrolist.shared.ui.metroloop.home.podcasts.yourShowsModelFor
 import kotlinx.datetime.DayOfWeek
@@ -21,9 +26,10 @@ import kotlinx.datetime.LocalDate
 /**
  * The parts of the podcast side, top to bottom. TITLE is the bare "Podcasts" title and stands in only when Carry on is
  * missing (Carry on draws the title itself, in its own 3D). POPULAR is YouTube Music's Podcasts page, shown while the
- * owner saves fewer than three shows.
+ * owner saves fewer than three shows. T77: NEW_ACCOUNT is "Find your first show" with its search and picks, shown while the
+ * owner follows no show (it takes the place of SHOWS and POPULAR then).
  */
-enum class PodcastPart { TITLE, CARRY_ON, TIME, SHOWS, POPULAR }
+enum class PodcastPart { TITLE, CARRY_ON, NEW_ACCOUNT, TIME, SHOWS, POPULAR }
 
 /** One part's place on the page, in design units. */
 data class PodcastSection(
@@ -64,13 +70,25 @@ fun showsHeightOf(
     state: PodcastHomeState,
     m: ShowsMetrics,
     inputs: ShowsInputs = ShowsInputs(),
-): Float? = podcastShowsHeight(yourShowsModelFor(state, inputs), m)
+): Float? = podcastShowsHeight(yourShowsModelFor(state, inputs), m, nothingNewDays(state, inputs) != null)
+
+/** T77: the new account part's height, or null when the owner follows a show or the first refresh is still running. */
+fun newAccountHeightOf(
+    state: PodcastHomeState,
+    m: ShowsMetrics,
+): Float? = if (showNewAccount(state)) newAccountLayout(m, NewAccountStyle.SLATE, newAccountPicks(state).size).height else null
 
 /** The Podcasts page's part: the same slim rows as Your shows, in one scene; null when there is nothing to suggest. */
 fun podcastSuggestedHeight(
     count: Int,
     m: ShowsMetrics = ShowsMetrics(),
 ): Float? = if (count <= 0) null else podcastSuggestedScenes(count, m).lastOrNull()?.let { it.top + it.height }
+
+/** Popular's height; with no followed show the new account part draws the picks, so Popular takes no room. */
+private fun suggestedHeightOf(
+    state: PodcastHomeState,
+    m: ShowsMetrics,
+): Float? = if (state.shows.isEmpty()) null else podcastSuggestedHeight(state.suggested.size, m)
 
 /** True when [state] has something for [part] to draw. Time is offered when anything could be played to fill it. */
 fun podcastPartHasData(
@@ -79,32 +97,18 @@ fun podcastPartHasData(
 ): Boolean =
     when (part) {
         PodcastPart.TITLE -> true
+
         PodcastPart.CARRY_ON -> state.carryOn.isNotEmpty()
+
+        PodcastPart.NEW_ACCOUNT -> showNewAccount(state)
+
         PodcastPart.TIME -> timeCandidates(state).isNotEmpty()
+
         PodcastPart.SHOWS -> state.shows.isNotEmpty()
-        PodcastPart.POPULAR -> state.suggested.isNotEmpty()
+
+        // With no followed show the new account page draws the picks itself, so Popular is for one or two shows only.
+        PodcastPart.POPULAR -> state.suggested.isNotEmpty() && state.shows.isNotEmpty()
     }
-
-/**
- * True when no part but the title has anything to draw, so the page shows the friendly placeholder instead. Loading is
- * not emptiness: the caller keeps the placeholder away until the first refresh has finished.
- */
-fun podcastHasNothing(state: PodcastHomeState): Boolean =
-    PodcastPart.entries.none { it != PodcastPart.TITLE && podcastPartHasData(it, state) }
-
-/** Where the friendly placeholder sits: a panel under the title, 352 wide as the mockup's. */
-const val PODCAST_EMPTY_TOP = 196f
-const val PODCAST_EMPTY_SIDE = 20f
-const val PODCAST_EMPTY_WIDTH = 352f
-
-/** The empty page panel's least height, in design units; its box grows above it when the text needs more room. */
-const val PODCAST_EMPTY_MIN_HEIGHT = 118f
-
-/**
- * The room the page keeps under the title for the empty panel. One function for the panel and the page's end, so a
- * replacement of the placeholder has one place to change.
- */
-fun podcastEmptyHeight(): Float = PODCAST_EMPTY_MIN_HEIGHT
 
 /** The longer choice the empty time card offers next, or null when it is already the longest. */
 fun nextTimeChoice(choice: TimeChoice): TimeChoice? =
@@ -124,6 +128,7 @@ private fun contentOffset(part: PodcastPart): Float =
 
 private fun layoutOf(
     carryOn: Boolean,
+    newAccountHeight: Float?,
     time: Boolean,
     showsHeight: Float?,
     suggestedHeight: Float?,
@@ -153,6 +158,7 @@ private fun layoutOf(
         y += PODCAST_TITLE_CONTENT_TOP
         afterTitle = true
     }
+    if (newAccountHeight != null) place(PodcastPart.NEW_ACCOUNT, newAccountHeight)
     if (time) place(PodcastPart.TIME, TIME_HEIGHT)
     if (showsHeight != null) place(PodcastPart.SHOWS, showsHeight)
     if (suggestedHeight != null) place(PodcastPart.POPULAR, suggestedHeight)
@@ -171,9 +177,10 @@ fun podcastSections(
 ): List<PodcastSection> =
     layoutOf(
         carryOn = podcastPartHasData(PodcastPart.CARRY_ON, state),
+        newAccountHeight = newAccountHeightOf(state, showsMetrics),
         time = podcastPartHasData(PodcastPart.TIME, state),
         showsHeight = showsHeightOf(state, showsMetrics, inputs),
-        suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
+        suggestedHeight = suggestedHeightOf(state, showsMetrics),
         top = top,
     )
 
@@ -194,9 +201,10 @@ fun stablePodcastSections(
     if (loading && next.none { it.part == PodcastPart.CARRY_ON }) {
         return layoutOf(
             carryOn = true,
+            newAccountHeight = newAccountHeightOf(state, showsMetrics),
             time = podcastPartHasData(PodcastPart.TIME, state),
             showsHeight = showsHeightOf(state, showsMetrics, inputs),
-            suggestedHeight = podcastSuggestedHeight(state.suggested.size, showsMetrics),
+            suggestedHeight = suggestedHeightOf(state, showsMetrics),
             top = top,
         )
     }

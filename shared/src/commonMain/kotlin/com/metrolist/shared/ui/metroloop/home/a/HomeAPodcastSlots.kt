@@ -27,6 +27,14 @@ fun HomeAAlsoSlot(
 }
 
 @Composable
+fun HomeANewAccountSlot(
+    area: HomeASlotArea,
+    context: HomeAPodcastContext,
+) {
+    PodcastANewAccount(area, context)
+}
+
+@Composable
 fun HomeAHowLongSlot(
     area: HomeASlotArea,
     context: HomeAPodcastContext,

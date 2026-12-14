@@ -26,6 +26,7 @@ import com.metrolist.shared.ui.metroloop.home.picks.YourMix
 import com.metrolist.shared.ui.metroloop.home.podcasts.DayGroup
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
+import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -156,6 +157,20 @@ class HomeAMetricsTest {
         )
 
     @Test
+    fun theHowLongSectionUsesTheMeasuredLinesNotTheEstimate() {
+        val m = ShowsMetrics(320f / 392f, 2f)
+        val estimate = podcastAEmptyLines(m)
+        val measured = AEmptyLines(estimate.message + 2, estimate.tryLabel + 1)
+
+        fun howLong(lines: AEmptyLines?) =
+            homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW, m, emptyLines = lines)
+                .first { it.part == HomeAPodcastPart.HOW_LONG }
+                .height
+        assertEquals(howLong(null), howLong(estimate), 0.01f)
+        assertTrue(howLong(measured) > howLong(estimate), "measured lines must make the section taller than the estimate")
+    }
+
+    @Test
     fun podcastSectionsSitAtTheMeasuredPageYWithTheSwitch() {
         val s = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
         assertEquals(
@@ -176,7 +191,8 @@ class HomeAMetricsTest {
         assertEquals(871f, s[3].top, 0.01f)
         // T80: the New episodes strip is gone, so Your shows takes the place it had (34 under How long).
         assertEquals(1161.8f, s[4].top, 0.01f)
-        assertEquals(1161.8f + 247f, s[4].top + s[4].height, 0.01f)
+        // T77: the four shows have nothing new, so the sideways row has the 21 + 8 "Nothing new" line above it.
+        assertEquals(1161.8f + 247f + 29f, s[4].top + s[4].height, 0.01f)
     }
 
     @Test
@@ -184,9 +200,10 @@ class HomeAMetricsTest {
         // The four shows here are all caught up: the heading's gap (42.8), then the label (19.6), 8, and two chip rows
         // of 52 with 8 between them. With nothing waiting the 16 above the label goes.
         val defaults = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP)
-        assertEquals(182.4f, defaults.last().height, 0.01f)
+        // T77: nothing is new, so the 15 sp "Nothing new in 7 days." line (21) and its 8 sit under the heading too.
+        assertEquals(182.4f + 21f + 8f, defaults.last().height, 0.01f)
         val row = homeAPodcastSections(podcasts(), HomeAPodcasts.SWITCH_AT_TOP, HomeShowsLookA.ROW)
-        assertEquals(247f, row.last().height, 0.01f)
+        assertEquals(247f + 29f, row.last().height, 0.01f)
     }
 
     @Test
@@ -200,10 +217,10 @@ class HomeAMetricsTest {
     }
 
     @Test
-    fun emptyPodcastPartsAreLeftOutButTheTitleStays() {
+    fun emptyPodcastPartsAreLeftOutButTheTitleAndNewAccountStay() {
         assertEquals(
-            listOf(HomeAPodcastPart.TITLE),
-            homeAPodcastSections(PodcastHomeState(), HomeAPodcasts.SWITCH_AT_TOP).map { it.part },
+            listOf(HomeAPodcastPart.TITLE, HomeAPodcastPart.NEW_ACCOUNT),
+            homeAPodcastSections(PodcastHomeState(loaded = true), HomeAPodcasts.SWITCH_AT_TOP).map { it.part },
         )
         val oneCard = podcasts().copy(carryOn = listOf(episode("a")))
         // Nothing else unfinished: no "Also unfinished", but the card stays.

@@ -7,7 +7,10 @@
 
 package com.metrolist.android.ui.metroloop
 
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings.Global
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -43,10 +46,12 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
+import com.metrolist.shared.generated.resources.unable_to_update_podcast
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
+import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBActions
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPage
@@ -55,6 +60,7 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBPodcastPage
 import com.metrolist.shared.ui.metroloop.home.b.LocalHomeBAnimations
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksHolder
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeHolder
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
@@ -168,8 +174,22 @@ fun HomeBRoute(
             PlayedProgressWriter(CoroutineScope(SupervisorJob() + Dispatchers.IO), DatabasePlayedStore(database))
         }
     DisposableEffect(progress) { onDispose { progress.close() } }
+    // MetroLoop: T77 Follow on the new account page: one save per show at a time, run in the podcast side's own scope so leaving the page cannot cut it, a message when it fails.
+    val appContext = context.applicationContext
+    val followFailed = stringResource(Res.string.unable_to_update_podcast)
+    val follower =
+        remember(database, appContext, followFailed) {
+            PodcastFollower(
+                launch = PodcastHomeHolder::launch,
+                save = { show -> withContext(Dispatchers.IO) { PodcastLibrary.setPodcastSaved(database, show, true) } },
+                // The save runs off the main thread and may finish with no screen, so the message goes through the main looper.
+                onFailure = {
+                    Handler(Looper.getMainLooper()).post { Toast.makeText(appContext, followFailed, Toast.LENGTH_SHORT).show() }
+                },
+            )
+        }
     val podcastActions =
-        remember(podcastHome, navigator, playerConnection, openPlayer) {
+        remember(podcastHome, navigator, playerConnection, openPlayer, follower) {
             HomeBPodcastActions(
                 // An episode always plays alone: an empty queue, or one that is not finite, makes Metrolist add radio after it. It resumes where it was stopped.
                 play = { song ->
@@ -180,6 +200,10 @@ fun HomeBRoute(
                 openSaved = { navigator.navigate(Screen.AutoPlaylist("SE")) },
                 choose = {},
                 fits = { podcastHome.fits(it) },
+                // MetroLoop: T77 the new account page's search box and Follow buttons use the app's own search and library.
+                openSearch = { navigator.navigateToRoot(Screen.Search) },
+                follow = follower::follow,
+                isFollowing = follower::isFollowing,
             )
         }
     // T58: the podcast side fades in over music in 300 ms; instant with animations off. Music stays composed underneath.
