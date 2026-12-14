@@ -7,7 +7,7 @@
 
 package com.metrolist.shared.ui.metroloop.home.b
 
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.metrolist.shared.ui.metroloop.home.CoverTintHolder
