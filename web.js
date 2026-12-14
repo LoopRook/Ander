@@ -1,5 +1,7 @@
-/* The page's own Go somewhere new: the same web as in the phones. Petals for Mural, Floating panels for Slate.
-   Silent: the sound code is left out. Every artist is made up. */
+/* The page's own rabbit hole: the same web as in the phones. Petals for Mural, Floating panels for Slate.
+   It makes sound, but only after a tap: each artist has a short made-up phrase (tempo, key, scale and timbre set by the artist),
+   played with Web Audio from nothing, so there are no audio files and nothing recorded. One plays at a time; it stops when the
+   piece scrolls off screen, the tab is hidden, the style changes or another sound on the page starts. Every artist is made up. */
 (() => {
 const SRC = a => 'covers/' + a + '.svg';
 const BASE_A17=`*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -76,10 +78,13 @@ const R=host.attachShadow({mode:'open'}),$=s=>R.querySelector(s),$$=s=>[...R.que
 R.innerHTML='<style>'+(STYLE17==='A'?BASE_A17:BASE_B17)+O.css+'</style><div class=pg style="height:'+O.h+'px">'+CLIPS17+'<h1>Go somewhere new</h1>'+O.html+'<div class=sr id=live role=status aria-live=polite></div></div>';
 const pg=$('.pg'),N=Object.fromEntries(Object.entries(D17).map(([k,v])=>[k,v.n]));
 const G={a5:['g3','a3','g5','a4','a1'],g3:['g1','g6','a3','g4','a5'],g1:['g4','g2','g5','a4','g3'],a3:['g5','g3','g2','g6','a5'],g5:['a7','g1','g4','a3','a5'],a4:['g6','g1','g2','a6','a5'],a1:['a6','a2','a7','g2','a5'],a6:['a7','a2','g6','a4','a1'],a2:['g2','a7','a6','g5','a1'],a7:['a6','g5','a2','g4','a1'],g2:['g6','g4','a2','g1','a3'],g4:['g1','g2','a7','g5','g3'],g6:['a4','g3','g2','a6','g4']};
-/*STATE*/let path=['a5'],heard=new Set(['a5']),kept=[],len=15,mode='idle',t0=0,dur=0,raf=0,auto=false,hint='ripple',tz=0,used=false,twice=true;
+/*STATE*/let path=['a5'],heard=new Set(['a5']),kept=[],len=7,mode='idle',t0=0,dur=0,raf=0,auto=false,hint='ripple',tz=0,used=false,twice=true;
 /* made-up sound */
-let ac,out,timer,muted=true;
-const stop=()=>{},sound=()=>{};
+let ac,out,timer,muted=false;
+function stop(f=.06){clearInterval(timer);timer=0;if(out){const o=out;out=null;o.gain.cancelScheduledValues(ac.currentTime);o.gain.setTargetAtTime(0,ac.currentTime,f);setTimeout(()=>o.disconnect(),f*8000)}}
+function sound(n,secs=7){stop();window.dispatchEvent(new Event('ander-sound'));ac=ac||new AudioContext();ac.resume();const i=Object.keys(N).indexOf(n),bpm=[150,92,84,104,76,118,164,124,96,132,88,140,110][i],root=[110,87,82,98,73,131,123,104,117,92,78,139,65][i],sc=[[0,3,7,10],[0,3,5,10],[0,2,7,9],[0,4,7,11],[0,1,7,8]][i%5],wave=['sawtooth','square','triangle','sine'][i%4],st=60/bpm/2,t0=ac.currentTime;let k=0,at=t0+.05;out=ac.createGain();out.gain.setValueAtTime(0,t0);out.gain.linearRampToValueAtTime(muted?0:.2,t0+.25);out.gain.setValueAtTime(muted?0:.2,t0+Math.max(.5,secs-1.2));out.gain.linearRampToValueAtTime(0,t0+secs);const lp=ac.createBiquadFilter();lp.frequency.value=900+i*170;lp.connect(out);out.connect(ac.destination);
+const nt=(f,t,d,w,g,dst)=>{const o=ac.createOscillator(),a=ac.createGain();o.type=w;o.frequency.setValueAtTime(f,t);a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(dst);o.start(t);o.stop(t+d);return o};
+timer=setInterval(()=>{if(!out)return;while(at<ac.currentTime+.25&&at<t0+secs){const b=k%16;if(b%(i%3?4:8)===0)nt(130,at,.22,'sine',.9,out).frequency.exponentialRampToValueAtTime(42,at+.16);if(b%4===0||b===6)nt(root,at,st*2,wave,.35,lp);nt(root*2*2**(sc[(k*(1+i%3)+(b>>3))%4]/12)*(b%8===7?2:1),at,st*1.4,wave,.2,lp);k++;at+=st}},60)}
 const near=c=>[...new Set([...G[c],...Object.keys(N)])].filter(n=>n!==c&&!heard.has(n)).slice(0,5),pick=c=>near(c)[0];
 const fact=n=>D17[n].k?{big:String(D17[n].k),unit:D17[n].k>1?'songs you know':'song you know',line:D17[n].k+(D17[n].k>1?' songs you know':' song you know')}:{big:'New',unit:'to you',line:'New to you'};
 const sa=(el,k,v)=>el&&el.setAttribute(k,v),tx=(s,t)=>{const e=$(s);if(e&&e.textContent!==t)e.textContent=t};
@@ -104,7 +109,7 @@ function setP(p){pg.style.setProperty('--p',p);$$('.rg').forEach(r=>r.style.stro
 function end(f){clearInterval(raf);stop(f);mode='idle';setP(0);draw();api?.off();quiet()}
 function quiet(){clearTimeout(tz);const go=more=>{if(used||mode!=='idle'||hint==='off')return;pg.classList.add('tease',hint);setTimeout(()=>pg.classList.remove('tease',hint),1100);if(more)tz=setTimeout(go,4000,false)};tz=setTimeout(go,150,twice);twice=false}
 function run(m,s){used=true;clearInterval(raf);mode=m;t0=performance.now();dur=s*1000;const f=()=>{if(api&&mode==='sample'&&api.away())return end(.2);const p=Math.min(1,(performance.now()-t0)/dur);setP(p);if(p<1)return;const nx=pick(path.at(-1));if(mode==='full'&&auto&&nx){stop();run('next',5)}else if(mode==='next'&&nx)hear(nx,true);else end()};clearTimeout(tz);api?.on(m,path.at(-1),N[path.at(-1)]);raf=setInterval(f,40);f();draw()}
-function hear(n,full){if(n!==path.at(-1))path.push(n);heard.add(n);sound(n);run(full?'full':'sample',full?14:len)}
+function hear(n,full){if(n!==path.at(-1))path.push(n);heard.add(n);sound(n,full?14:len);run(full?'full':'sample',full?14:len)}
 function jump(j){if(j<0||j>=path.length-1)return;path.length=j+1;hear(path[j])}
 pg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.hidden)return;
  if(b.dataset.n){const n=b.dataset.n;if(n===path.at(-1)&&(mode==='sample'||mode==='full'))end();else hear(n)}
@@ -143,7 +148,7 @@ draw(s,H){const stg=H.$('#stg'),{c,ns,full}=s,nm=H.N[c];
  const nodes=H.keyed(stg,want,id=>{const b=document.createElement('button');b.className='nd';b.innerHTML=`<span class=nj><img alt="" src="${H.SRC(id)}" style="clip-path:url(#${shp17(id)})"></span><i class=nm>${H.N[id]}</i>`;place(b,MID[0],MID[1],30,1);b.style.opacity=0;return b});
  for(const id in nodes){const e=nodes[id],mid=id===c;e.style.opacity=1;if(mid)place(e,...MID,3);else{const i=ns.indexOf(id),p=SL[i];place(e,p[0],p[1],p[2],2);e.style.setProperty('--i',i);e.dataset.cx=p[0]}
   e.classList.toggle('mid',mid);e.classList.toggle('cand',!mid);e.classList.toggle('heard',H.heard().has(id));
-  const f=H.fact(id);e.setAttribute('aria-label',mid?((s.mode==='sample'||full?'Stop sample of ':'Hear again: ')+nm):`Hear ${H.N[id]}. ${f.line}. Similar to ${nm}.`);const cs=chipShift17(H.N[id].length,e.dataset.cx||0);e.style.setProperty('--cs',cs+'px')}
+  const f=H.fact(id);e.setAttribute('aria-label',mid?((s.mode==='sample'||full?'Stop the sample of ':'Play a sample of ')+nm):`Play a sample of ${H.N[id]}. ${f.line}. Similar to ${nm}.`);const cs=chipShift17(H.N[id].length,e.dataset.cx||0);e.style.setProperty('--cs',cs+'px')}
  const ch=H.$('#chips');for(const e of [...ch.children])if(full||!ns.includes(e.dataset.c)){e.style.opacity=0;e.style.pointerEvents='none';e.dataset.c='';setTimeout(()=>e.remove(),320)}
  if(!full)ns.forEach((id,i)=>{const p=SL[i];let e=ch.querySelector(`[data-c="${id}"]`);if(!e){e=document.createElement('button');e.className='chip';e.dataset.c=id;e.dataset.n=id;e.tabIndex=-1;e.setAttribute('aria-hidden','true');e.textContent=H.N[id];e.style.transition='opacity .3s';e.style.left=(p[0]+chipShift17(H.N[id].length,p[0]))+'px';e.style.top=(p[1]+p[2]/2-24)+'px';e.style.opacity=0;ch.append(e);e.offsetWidth;e.style.transition=''}
   e.style.opacity=1;e.style.left=(p[0]+chipShift17(H.N[id].length,p[0]))+'px';e.style.top=(p[1]+p[2]/2-24)+'px'});
@@ -160,7 +165,7 @@ const HDR_B17=`<div class=hd><button id=bk class=hb hidden>${BACK17}Back</button
 const RING_B17='<svg class=ring aria-hidden=true><rect class=rg pathLength=100 /></svg>';
 const TRL_B17=top=>`<div class=trail style="top:${top}px"><p id=tp></p><div class=r id=tr></div></div>`;
 const putB17=(e,[x,y,w,h,z])=>{e.style.left=x+'px';e.style.top=y+'px';e.style.width=w+'px';e.style.height=h+'px';e.style.transform=`translateZ(${z}px)`};
-const lblB17=(s,H,id,mid)=>{const f=H.fact(id);return mid?((s.mode==='sample'||s.full?'Stop sample of ':'Hear again: ')+H.N[id]):`Hear ${H.N[id]}. ${f.line}. Similar to ${H.N[s.c]}.`};
+const lblB17=(s,H,id,mid)=>{const f=H.fact(id);return mid?((s.mode==='sample'||s.full?'Stop the sample of ':'Play a sample of ')+H.N[id]):`Play a sample of ${H.N[id]}. ${f.line}. Similar to ${H.N[s.c]}.`};
 const mkB17=(H,html,cls)=>id=>{const b=document.createElement('button');b.className='p '+(cls||'');b.innerHTML=html(id)+'<span class=pbar></span>';b.style.opacity=0;return b};
 const dkB17=i=>i%2===1;
 const fsB17=(nm,w,mx,mn)=>Math.max(mn,Math.min(mx,Math.floor(w/(Math.max(...nm.split(' ').map(x=>x.length))*.54))))+'px';
@@ -188,16 +193,28 @@ draw(s,H){const rg=H.$('#rg'),{c,ns,full}=s;
 
 
 W17.B1.css += 'h1{font-size:22px}.p:not(.mid) .n{font-size:19px}.p .pic{width:56px;height:56px}.p[style*="width:108px"] .pic{width:48px;height:48px}';
-const QUIET = '.pg{margin-top:0}h1,#mu{display:none}';
+const BARS = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M4 10h3v10H4zm6.500-6h3v16h-3zM17 8h3v12h-3z'/%3E%3C/svg%3E\")";
+const QUIET = '.pg{margin-top:0}h1,#mu{display:none}' +
+  /* a sound badge on the cover that is playing (the ring round it shows how far the sample has got) */
+  '.sample .mid::after,.full .mid::after{content:"";position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:#000000b8 ' + BARS + ' center/18px no-repeat;pointer-events:none;z-index:7}' +
+  '.sample .mid .nm,.full .mid .nm{display:none}';
 window.AnderWeb = {
+  stopAll() { const w = document.querySelector('#web'); if (w && w._web && w._web.on()) w._web.stop(); },
   height: s => W17[s + '1'].h,
   mount(host, style, onDraw) {
     if (host._web) host._web.stop();
+    if (host._webOff) host._webOff();
     const el = document.createElement('div');
     host.replaceChildren(el);
     const w = webPart17(el, null, '', '1', style);
     const st = document.createElement('style'); st.textContent = QUIET; w.root.append(st);
     host._web = w;
+    /* sound stops when the piece leaves the screen or the tab is hidden */
+    const io = new IntersectionObserver(x => { if (!x[0].isIntersecting && w.on()) w.stop(); });
+    io.observe(host);
+    const vis = () => { if (document.hidden && w.on()) w.stop(); };
+    document.addEventListener('visibilitychange', vis);
+    host._webOff = () => { io.disconnect(); document.removeEventListener('visibilitychange', vis); };
     return w;
   }
 };

@@ -71,7 +71,9 @@
   /* The phones of Make it yours (two more iframes, with their own settings) */
   const demo = { a: $('#ya'), b: $('#yb') };
   const everyFrame = () => [...Object.values(frames), ...Object.values(demo)];
-  const stopOthers = src => { for (const f of everyFrame()) if (f !== src) { const w = f.contentWindow; if (w && f.dataset.ready) w.postMessage({ t: 'stop' }, '*'); } };
+  const stopOthers = src => { AnderWeb.stopAll(); for (const f of everyFrame()) if (f !== src) { const w = f.contentWindow; if (w && f.dataset.ready) w.postMessage({ t: 'stop' }, '*'); } };
+  /* the page's own rabbit hole starts a sound: every phone stops */
+  addEventListener('ander-sound', () => stopOthers(null));
 
   addEventListener('message', e => {
     const k = Object.keys(frames).find(x => frames[x].contentWindow === e.source);
