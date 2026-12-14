@@ -523,8 +523,10 @@ class PodcastPicksTest {
     private fun fitsAt(
         choice: TimeChoice,
         leftMs: Long,
-    ): Boolean =
-        fitsIn(choice, PodcastFacts(emptyList(), listOf(withLeftMs("x", leftMs)), emptyList()), emptyList()) != null
+    ): Boolean {
+        val facts = PodcastFacts(emptyList(), listOf(withLeftMs("x", leftMs)), emptyList())
+        return fitsIn(choice, facts, emptyList()) != null
+    }
 
     private fun withLeft(
         id: String,

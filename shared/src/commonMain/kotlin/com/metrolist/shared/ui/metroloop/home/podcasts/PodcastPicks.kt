@@ -121,8 +121,7 @@ fun carryOn(facts: PodcastFacts): List<Episode> =
 private const val MS_PER_MINUTE = 60_000L
 
 /** Whole minutes of [ms], rounded up: part of a minute counts as the minute, as the episode labels show it. */
-internal fun minutesCeil(ms: Long): Int =
-    ((ms + MS_PER_MINUTE - 1) / MS_PER_MINUTE).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+internal fun minutesCeil(ms: Long): Int = ((ms + MS_PER_MINUTE - 1) / MS_PER_MINUTE).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 /**
  * "How long have you got?" choices. [fromMinutes] to [toMinutes] inclusive is the window of whole minutes left (rounded
