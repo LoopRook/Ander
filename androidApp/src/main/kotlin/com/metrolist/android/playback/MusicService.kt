@@ -604,7 +604,7 @@ class MusicService :
                 }
                 return@launch
             }
-            if (resume.isCurrent()) media3Player?.play() else triggerNotificationUpdate()
+            if (resume.isCurrent()) (media3Player as? MediaSessionPlayer)?.playByApp() else triggerNotificationUpdate()
         }
     }
 
@@ -1177,7 +1177,14 @@ class MusicService :
             AndroidFullSongHost(
                 storage = KeptQueueStorage.shared,
                 scope = serviceScope,
-                snapshot = { queueCoordinator.buildPersistPlayerState(keepForFullSong = true) },
+                snapshot = {
+                    // MetroLoop: T99. The Full song can be the very song the owner was playing: its session is set aside by name.
+                    player.currentSong.value?.id?.let { id ->
+                        listeningHistory.setAside(id)
+                        scrobbleManager.setAside(id)
+                    }
+                    queueCoordinator.buildPersistPlayerState(keepForFullSong = true)
+                },
                 liveSession = { queueCoordinator.liveQueueSession() },
                 queueKeys = {
                     player.queueState.value.entries

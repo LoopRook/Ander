@@ -604,12 +604,17 @@ class MediaSessionPlayer(
 
     override fun prepare() { }
 
-    override fun play() {
+    override fun play() = play(outside = true)
+
+    /** MetroLoop: T99. The app itself starts the music (headphones were just connected): nobody pressed a button to stop a clip. */
+    fun playByApp() = play(outside = false)
+
+    private fun play(outside: Boolean) {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PLAY), expectedQueue = musicPlayer.queueSnapshot())) return
         // MetroLoop: T99. A clip holds the music paused, so the one button on a headset or in the notification sends play. What
         // the owner means is "stop what I hear"; the next press plays their music.
-        if (onOutsidePlay()) {
+        if (outside && onOutsidePlay()) {
             onExplicitPause()
             return
         }
@@ -1148,6 +1153,8 @@ class MediaSessionPlayer(
         val mediaId = mediaItems.singleOrNull()?.mediaId ?: return false
         val queueState = musicPlayer.queueState.value
         val selectedIndex = automotiveQueueIndex(mediaId, queueState.entries) ?: return false
+        // MetroLoop: T99. Picking a song ends a clip. A live song ignores the seek below, so the pick is reported here.
+        onOwnerMove()
         if (selectForAutomotivePlayback || selectedIndex != queueState.currentIndex) {
             seekTo(selectedIndex, positionMs)
             return true
