@@ -28,6 +28,9 @@ class WebSoundControllerTest {
         var wants: Boolean,
     ) : ClipMusic {
         val log = ArrayList<String>()
+
+        /** What happened to the music itself; the saves of the playback state have tests of their own below. */
+        val moves: List<String> get() = log.filter { it != "saved" }
         var onCommand: ((ClipOwnerCommand) -> Unit)? = null
         override val wantsToPlay: Boolean get() = wants
 
@@ -94,7 +97,7 @@ class WebSoundControllerTest {
         runTest {
             val rig = Rig(this, wants = true)
             rig.sound.play("UC1", sample("a"))
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
             assertEquals(listOf(true), rig.engine.pausedWhenStarted)
             assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
             rig.sound.stop()
@@ -111,7 +114,7 @@ class WebSoundControllerTest {
             advanceTimeBy(2)
             runCurrent()
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
-            assertEquals(listOf("pause", "resume"), rig.music.log)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
             assertTrue(rig.engine.stops >= 1)
         }
 
@@ -127,7 +130,7 @@ class WebSoundControllerTest {
             rig.engine.position = 67_500
             assertEquals(0.5f, rig.sound.progress())
             rig.sound.onEnded(rig.engine.starts.last())
-            assertEquals(listOf("pause", "resume"), rig.music.log)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
             assertEquals(0f, rig.sound.progress())
         }
 
@@ -144,7 +147,7 @@ class WebSoundControllerTest {
             assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
             rig.sound.onReady(rig.engine.starts.last())
             rig.sound.onEnded(rig.engine.starts.last())
-            assertEquals(listOf("pause", "resume"), rig.music.log)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
         }
 
     @Test
@@ -170,7 +173,7 @@ class WebSoundControllerTest {
             rig.sound.onEnded(rig.engine.starts.last())
             // Its own resume() came back as a command too, and did not start anything.
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
-            assertEquals(listOf("pause", "resume"), rig.music.log)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
             rig.sound.play("UC2", sample("b"))
             assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
             rig.sound.stop()
@@ -186,10 +189,10 @@ class WebSoundControllerTest {
             rig.sound.onOwnerCommand(ClipOwnerCommand.PLAY)
             rig.music.wants = true
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
             assertFalse(rig.sound.holdingMusic)
             rig.sound.stop()
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
         }
 
     @Test
@@ -204,11 +207,11 @@ class WebSoundControllerTest {
             rig.sound.onOwnerCommand(ClipOwnerCommand.PAUSE)
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
             assertTrue(rig.engine.stops > before)
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
             assertFalse(rig.sound.holdingMusic)
             rig.sound.onEnded(rig.engine.starts.last()) // the engine's late report changes nothing
             rig.sound.stop()
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
         }
 
     @Test
@@ -219,10 +222,10 @@ class WebSoundControllerTest {
             rig.sound.onReady(rig.engine.starts.last())
             rig.sound.onOwnerCommand(ClipOwnerCommand.MOVE)
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
-            assertEquals(listOf("pause", "resumeAfterMove"), rig.music.log)
+            assertEquals(listOf("pause", "resumeAfterMove"), rig.music.moves)
             // A second move after the clip has ended is an ordinary command.
             rig.sound.onOwnerCommand(ClipOwnerCommand.MOVE)
-            assertEquals(listOf("pause", "resumeAfterMove"), rig.music.log)
+            assertEquals(listOf("pause", "resumeAfterMove"), rig.music.moves)
         }
 
     @Test
@@ -265,7 +268,7 @@ class WebSoundControllerTest {
             rig.sound.onReady(rig.engine.starts.last())
             rig.sound.onFocusLost(rig.engine.starts.last())
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
         }
 
     @Test
@@ -287,7 +290,7 @@ class WebSoundControllerTest {
             rig.sound.onReady(rig.engine.starts.last())
             rig.sound.setClipsAllowed(false)
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
-            assertEquals(listOf("pause", "resume"), rig.music.log)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
             assertTrue(rig.music.wants)
             assertEquals(false, rig.sound.state.value.clipsAllowed)
         }
@@ -318,11 +321,11 @@ class WebSoundControllerTest {
             rig.sound.shutdown()
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
             assertTrue(rig.engine.stops > before)
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
             assertFalse(rig.sound.holdingMusic)
             advanceTimeBy(CLIP_LOAD_TIMEOUT_MS * 2)
             runCurrent()
-            assertEquals(listOf("pause"), rig.music.log)
+            assertEquals(listOf("pause"), rig.music.moves)
         }
 
     @Test

@@ -35,7 +35,8 @@ fun webWordFitSp(
 ): Float {
     val letter = WORD_LETTER_SHARE * fontScale.coerceAtLeast(0.1f)
     val share = wordFitShare(text, width, minSp / baseSp) { it.length * letter * baseSp }
-    return baseSp * share
+    // The floor itself, not its share of the base: 12 / 21 * 21 is a hair over 12 in floats.
+    return if (share <= minSp / baseSp) minSp else baseSp * share
 }
 
 private const val HEADING_MIN_SP = 14f

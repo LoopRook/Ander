@@ -445,7 +445,7 @@ class FloatingPanelsTest {
         assertEquals(42f, floatingHeroNameSp("Alpha"), 0.01f)
         // M4: the floor is 16 (was 28), so a long single word shrinks to fit instead of being cut inside the word.
         assertEquals(16f, floatingHeroNameSp("AReallyVeryLongArtistNameThatKeepsGoing"), 0.01f)
-        assertEquals(204f / (11 * WORD_LETTER_SHARE), floatingHeroNameSp("Wolfeschlegel"), 0.5f)
+        assertEquals(204f / (13 * WORD_LETTER_SHARE), floatingHeroNameSp("Wolfeschlegel"), 0.5f)
         assertTrue(floatingHeroNameSp("The Extremely Long Artist Name Here", 1.3f) < 42f)
     }
 

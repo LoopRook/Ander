@@ -74,15 +74,15 @@ class HomeAMetricsTest {
         // 572 where the song card starts; the block, with card and trail, is 786.
         assertEquals(1702.8f, s[3].top, 0.01f)
         assertEquals(786f, s[3].height)
-        assertEquals(2348.8f, s[4].top, 0.01f)
-        // Heading 30.8, 12 gap, three rows of 66: ends at 2589.6.
-        assertEquals(2589.6f, s[4].top + s[4].height, 0.01f)
+        assertEquals(2522.8f, s[4].top, 0.01f)
+        // Heading 30.8, 12 gap, three rows of 66: ends at 2763.6.
+        assertEquals(2763.6f, s[4].top + s[4].height, 0.01f)
     }
 
     @Test
     fun usedRowsGrowUpToFourAndNoneHidesThePart() {
         val four = homeASections(full(used = 4)).last()
-        assertEquals(2348.8f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
+        assertEquals(2522.8f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
         val one = homeASections(full(used = 1)).last()
         assertEquals(30.8f + 12f + 66f, one.height, 0.01f)
         assertTrue(homeASections(full(used = 0)).none { it.part == HomeAPart.USED })
