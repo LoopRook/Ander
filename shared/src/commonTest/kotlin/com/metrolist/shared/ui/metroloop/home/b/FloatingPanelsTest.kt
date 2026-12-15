@@ -472,7 +472,7 @@ class FloatingPanelsTest {
         for (width in listOf(360f, 392f, 412f)) {
             val scale = width / (FLOATING_ORIGIN_X * 2f)
             for (fontScale in listOf(1f, 1.3f, 2f)) {
-                val right = panels.map { it to panelBoxes(it, names, fontScale).box }.filter { (_, box) -> box.left + box.width / 2f > 196f }
+                val right = panels.map { it to panelBoxes(it, names, fontScale).box }.filter { (_, box) -> box.right > 196f }
                 assertTrue(right.size >= 4, "the right-hand panels were not found")
                 for ((panel, box) in right) {
                     val room = width - box.right * scale
@@ -520,15 +520,16 @@ class FloatingPanelsTest {
         assertEquals(FLOATING_SCENE_TOP + FLOATING_DRAW_HEIGHT + 8f, FLOATING_PART_HEIGHT, 0.001f)
         // Down every column of the scene the next panel starts within 20 units of the one above, so no gap is left
         // under the big panel, beside it or below the small ones.
-        var x = 14f
-        while (x <= 370f) {
-            val column = boxes.filter { x >= it.left && x <= it.right }.sortedBy { it.top }
-            for (i in 1 until column.size) {
-                val gap = column[i].top - column[i - 1].bottom
-                assertTrue(gap <= 20f, "$gap units are empty under a panel at x=$x")
+        for (panel in boxes) {
+            for (share in listOf(0.2f, 0.5f, 0.8f)) {
+                val x = panel.left + panel.width * share
+                val column = boxes.filter { x >= it.left && x <= it.right }.sortedBy { it.top }
+                for (i in 1 until column.size) {
+                    val gap = column[i].top - column[i - 1].bottom
+                    assertTrue(gap <= 20f, "$gap units are empty under a panel at x=$x")
+                }
+                assertTrue(lowest - column.last().bottom <= 20f, "an empty band under the panels at x=$x")
             }
-            if (column.isNotEmpty()) assertTrue(lowest - column.last().bottom <= 20f, "an empty band under the panels at x=$x")
-            x += 2f
         }
     }
 

@@ -280,7 +280,8 @@ fun fitWholeWords(
         val lines = wrappedLineCount(shorter, width, measure)
         if (lines <= maxLines) return FittedText(shorter, lines)
     }
-    return FittedText(words.first(), maxLines)
+    val first = words.first() + if (words.size > 1) "\u2026" else ""
+    return FittedText(first, wrappedLineCount(first, width, measure).coerceIn(1, maxLines))
 }
 
 /** A small panel this wide or wider puts its cover beside the text at full size instead of shrinking it. */
