@@ -32,12 +32,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
-import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
-import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
+import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
+import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
