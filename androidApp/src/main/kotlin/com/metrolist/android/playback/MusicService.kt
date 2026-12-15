@@ -360,8 +360,9 @@ class MusicService :
         private set
 
     // MetroLoop: T85. The clip player for "Go somewhere new": its own small player, never the queue, history or reporters.
-    var webSound: WebSoundController? = null
-        private set
+    private val webSoundHolder = MutableStateFlow<WebSoundController?>(null)
+    val webSoundOrNull: StateFlow<WebSoundController?> = webSoundHolder.asStateFlow()
+    private val webSound: WebSoundController? get() = webSoundHolder.value
     private var samplePlayer: SamplePlayer? = null
     private var castWakeLock: PowerManager.WakeLock? = null
     private var castWifiLock: WifiManager.WifiLock? = null
@@ -670,12 +671,12 @@ class MusicService :
             ExoPlaybackPlayer(
                 this,
                 onPlaybackCommand = ::onPlaybackCommand,
+                onOwnerCommand = { webSound?.onOwnerCommand(it) }, // MetroLoop: T85
                 isVideoTransitionPending = { ::videoMode.isInitialized && videoMode.isVideoModeResolving.value },
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
             )
         restorePlaybackParameters()
-        startWebSound() // MetroLoop: T85
         queueCoordinator =
             AndroidQueueCoordinator(
                 context = this,
@@ -891,7 +892,7 @@ class MusicService :
     private suspend fun stopPlaybackService(stillUnneeded: () -> Boolean = { true }) {
         playingAtStop =
             queueCoordinator.buildPersistPlayerState()?.playWhenReady?.let {
-                it || Settings.shared.pendingContinuePlayback
+                it || Settings.shared.pendingContinuePlayback || clipHoldsMusic() // MetroLoop: T85
             }
         saveFinalPlaybackState()?.join()
         if (!stillUnneeded()) {
@@ -1002,16 +1003,29 @@ class MusicService :
     // MetroLoop: T85, debug builds only. The phone proof: nothing in the UI calls the clip player yet, so this plays one clip.
     // adb shell am startservice -n com.ander.music.debug/com.metrolist.android.playback.MusicService -a com.ander.music.debug.DEBUG_CLIP
     //   --es id <videoId> --el start 60000 --el length 15000      (stop it early with --ez stop true)
+    // Remove before release.
     private fun playDebugClip(intent: Intent) {
-        val sound = webSound ?: return
+        val sound = ensureWebSound()
         if (intent.getBooleanExtra("stop", false)) return sound.stop()
         val id = intent.getStringExtra("id")?.takeIf { it.isNotBlank() } ?: return
         val song = SongItem(id, "Debug clip", null, listOf(ArtistTiny("UCDEBUG", "Debug")), null)
         sound.play("UCDEBUG", Sample(song, intent.getLongExtra("start", 60_000L), intent.getLongExtra("length", 15_000L)))
     }
 
-    // MetroLoop: T85. Clips pause and resume the owner's music through the player's own commands, so nothing else changes.
-    private fun startWebSound() {
+    /** MetroLoop: T85. Does the clip player hold the owner's music paused? Then everything that records "playing" says yes. */
+    private fun clipHoldsMusic(): Boolean = webSound?.holdingMusic == true
+
+    private fun clipsAllowedNow(): Boolean =
+        castManager.state.value.status == CastConnectionStatus.DISCONNECTED &&
+            !AndroidListenTogetherManager.foregroundRequired.value &&
+            !AndroidListenTogetherManager.isGuestPlaybackLocked
+
+    /**
+     * MetroLoop: T85. The clip player, made on first use (or when a Mural or Slate home style is on, see PlayerConnection) and
+     * never with Home style Metrolist. It pauses and resumes the owner's music through the player's own commands.
+     */
+    fun ensureWebSound(): WebSoundController {
+        webSound?.let { return it }
         val clips =
             SamplePlayer(
                 context = this,
@@ -1019,7 +1033,8 @@ class MusicService :
                 resolve = { song -> fetchPlaybackResource(song, wantVideo = false).resource },
                 ownerVolume = { player.volume.value },
             )
-        val sound =
+        lateinit var sound: WebSoundController
+        sound =
             WebSoundController(
                 scope = serviceScope,
                 music =
@@ -1029,12 +1044,26 @@ class MusicService :
                         override fun pause() = player.pause()
 
                         override fun resume() = player.resume()
+
+                        // The player acts on the owner's next, previous or seek after reporting it, so look afterwards. A
+                        // pending queue request takes its play intent from setPendingPlaybackIntent; a seek just resumes.
+                        override fun resumeAfterOwnerMove() {
+                            mainHandler.post {
+                                sound.asClip {
+                                    if (!player.wantsPlayback) {
+                                        player.setPendingPlaybackIntent(player.latestQueuePlaybackRequestId, true)
+                                        if (!player.wantsPlayback) player.resume()
+                                    }
+                                }
+                            }
+                        }
                     },
                 engine = clips,
             )
+        sound.setClipsAllowed(clipsAllowedNow())
         samplePlayer = clips
-        webSound = sound
-        // Someone else started the owner's music (headset, notification, mini player): the clip ends, nothing pauses it again.
+        webSoundHolder.value = sound
+        // The owner's music started some other way (a late report; the commands themselves arrive through onOwnerCommand).
         serviceScope.launch { player.wantsPlaybackState.collect { if (it) sound.onMusicStarted() } }
         // Casting or Listen Together: clips are off and a tap only moves the web.
         serviceScope.launch {
@@ -1046,6 +1075,7 @@ class MusicService :
                 .distinctUntilChanged()
                 .collect { sound.setClipsAllowed(it) }
         }
+        return sound
     }
 
     internal fun onPlaybackCommand() {
@@ -1078,7 +1108,7 @@ class MusicService :
             enabled = Settings.shared.pauseOnMute,
             playing =
                 playbackActiveForDeviceMute(
-                    isPlaying = player.isPlaying.value,
+                    isPlaying = player.isPlaying.value || clipHoldsMusic(), // MetroLoop: T85
                     wantsPlayback = player.wantsPlayback,
                     playbackState = player.playbackState,
                     hasSong = player.currentSong.value != null,
@@ -1212,7 +1242,8 @@ class MusicService :
             }
             val previousCastState = castManager.state.value.takeIf { it.isConnected }
             val position = previousCastState?.positionMs ?: player.getRealtimePositionMs()
-            val playing = previousCastState?.isPlaying ?: player.isPlaying.value
+            // MetroLoop: T85. A clip has paused the music for a moment; the handover reads it as it was before the clip.
+            val playing = previousCastState?.isPlaying ?: (player.isPlaying.value || clipHoldsMusic())
             val duration = previousCastState?.durationMs?.takeIf { it > 0L } ?: player.duration.value
             val volume = previousCastState?.volume ?: player.volume.value
             if (previousCastState == null && playing) player.pause()
@@ -3157,7 +3188,7 @@ class MusicService :
         } else {
             queueCoordinator.buildPersistPlayerState()?.let { state ->
                 val preservedPlayWhenReady =
-                    playingAtStop ?: if (Settings.shared.pendingContinuePlayback) true else null
+                    playingAtStop ?: if (Settings.shared.pendingContinuePlayback || clipHoldsMusic()) true else null // MetroLoop: T85
                 preservedPlayWhenReady?.let { state.copy(playWhenReady = it, playbackState = if (it) 3 else 1) } ?: state
             }
         }
@@ -3638,7 +3669,6 @@ class MusicService :
             return
         }
         playbackBenchmark.cancel()
-        samplePlayer?.release() // MetroLoop: T85
         // A failure while saving state must not leak the session, or the next service fails with a duplicate session ID.
         try {
             releasePlaybackState()
@@ -3647,6 +3677,10 @@ class MusicService :
             compatSessionToken.value = null
             mediaSession?.release()
             MediaArtworkProvider.currentArtwork = null
+            // MetroLoop: T85. After the final save (which still saw the music as held), before the player goes: ends the clip and
+            // leaves the music alone, so nothing plays on the way out.
+            webSound?.shutdown()
+            samplePlayer?.release()
             player.release()
             SkipLatencyLog.setPreloadProbe(null) // MetroLoop: T81. The probe points into this service.
             super.onDestroy()

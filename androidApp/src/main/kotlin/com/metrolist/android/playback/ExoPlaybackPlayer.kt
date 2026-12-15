@@ -92,6 +92,7 @@ import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.settings.metroLoopMixesBetweenSongs // MetroLoop: Automix
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -381,6 +382,7 @@ internal fun effectivePlaybackVolume(
 class ExoPlaybackPlayer(
     context: Context,
     private val onPlaybackCommand: () -> Unit = {},
+    private val onOwnerCommand: (ClipOwnerCommand) -> Unit = {}, // MetroLoop: T85
     private val isVideoTransitionPending: () -> Boolean = { false },
     private val isCasting: () -> Boolean = { false },
     private val sabrPlaybackCache: SabrPlaybackCache = SabrPlaybackCache(),
@@ -1124,6 +1126,7 @@ class ExoPlaybackPlayer(
         startPlaying: Boolean,
     ) {
         onPlaybackCommand()
+        onOwnerCommand(if (startPlaying) ClipOwnerCommand.PLAY else ClipOwnerCommand.PAUSE) // MetroLoop: T85
         requestCounter++
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         playbackTransitions.clear()
@@ -1172,6 +1175,7 @@ class ExoPlaybackPlayer(
 
     override fun pause() {
         onPlaybackCommand()
+        onOwnerCommand(ClipOwnerCommand.PAUSE) // MetroLoop: T85
         logCommand("pause")
         exo.pause()
         if (nextStarted) nextPlayer?.pause()
@@ -1180,6 +1184,7 @@ class ExoPlaybackPlayer(
 
     override fun resume() {
         onPlaybackCommand()
+        onOwnerCommand(ClipOwnerCommand.PLAY) // MetroLoop: T85
         logCommand("resume")
         if (currentResource == null && retryPendingQueuePlayback()) return
         if (currentSong.value?.isLive == true) {
@@ -1194,6 +1199,7 @@ class ExoPlaybackPlayer(
 
     override fun stop() {
         onPlaybackCommand()
+        onOwnerCommand(ClipOwnerCommand.PAUSE) // MetroLoop: T85
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         controllerClock = null
         displayVolumeState.value = _volume.value
@@ -1247,6 +1253,7 @@ class ExoPlaybackPlayer(
     ) {
         if (currentSong.value?.isLive == true) return
         onPlaybackCommand()
+        onOwnerCommand(ClipOwnerCommand.MOVE) // MetroLoop: T85
         if (nextStarted) cancelNextInternal()
         val target = position.coerceAtLeast(0L)
         recordSeek(exo, target, source)
@@ -3409,6 +3416,7 @@ class ExoPlaybackPlayer(
         backward: Boolean = false,
     ) {
         song ?: return
+        onOwnerCommand(ClipOwnerCommand.MOVE) // MetroLoop: T85. Next, previous, a queue pick: all of them come through here.
         // MetroLoop: T81. What the next-track preload was doing when this request dropped it. "Ready" is what skipToNext uses to
         // promote: a queued playlist item, or a second player that has finished opening (one still opening is in flight).
         val preloadWas =

@@ -47,6 +47,7 @@ import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.settings.HomeStyle // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState // MetroLoop: T85
@@ -462,24 +463,25 @@ class PlayerConnection(
         object : WebSound {
             override val state: StateFlow<WebSoundState> = webSoundState.asStateFlow()
 
-            override fun progress(): Float = musicService?.webSound?.progress() ?: 0f
+            override fun progress(): Float = musicService?.webSoundOrNull?.value?.progress() ?: 0f
 
+            // The clip player is made on the first tap, so with Home style Metrolist it never exists.
             override fun play(
                 artistId: String,
                 sample: Sample,
             ) {
-                musicService?.webSound?.play(artistId, sample)
+                musicService?.ensureWebSound()?.play(artistId, sample)
             }
 
             override fun stop() {
-                musicService?.webSound?.stop()
+                musicService?.webSoundOrNull?.value?.stop()
             }
 
             override fun fullSong(
                 artistId: String,
                 song: SongItem,
             ) {
-                musicService?.webSound?.fullSong(artistId, song)
+                musicService?.webSoundOrNull?.value?.fullSong(artistId, song)
             }
         }
 
@@ -806,7 +808,11 @@ class PlayerConnection(
             service.plannedMixWindow.collect { plannedMixWindowValue.value = it } // MetroLoop: T12
         }
         // MetroLoop: T85
-        observationScope?.launch { service.webSound?.state?.collect { webSoundState.value = it } }
+        // A Mural or Slate home style makes the clip player now so its state is live; with Metrolist nothing is created.
+        if (Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST) service.ensureWebSound()
+        observationScope?.launch {
+            service.webSoundOrNull.flatMapLatest { it?.state ?: flowOf(WebSoundState()) }.collect { webSoundState.value = it }
+        }
         scope.launch {
             service.isVideoModeActive.collect {
                 _isVideoModeActive.value = it
