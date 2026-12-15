@@ -2273,6 +2273,123 @@ class HomePicksTest {
             assertTrue(gates.values.none { it.isCompleted }, "the prefetch requests are still blocked")
         }
 
+    @Test
+    fun aMoveWithoutKeptFactsReadsFreshAndTheNextMoveUsesTheKeptCopy() =
+        timedTest { timed, timedScope ->
+            configureRealistic()
+            timed.refresh()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val restarted =
+                HomePicks(
+                    source,
+                    clock,
+                    { zone },
+                    timedScope,
+                    settings,
+                    dispatcher,
+                    testScheduler.timeSource,
+                    prefetchAllowed = { prefetchAllowed },
+                )
+            source.calls.clear()
+            val gate = gate("facts")
+            var result: WebMoveResult? = null
+            val job = launch { result = restarted.goTo(ArtistItem("UCleader2", "Leader Two", null)) }
+            runCurrent()
+            assertEquals(1, source.calls.count { it == "facts" }, "with no kept copy the move reads facts")
+            gate.complete(Unit)
+            runCurrent()
+            job.join()
+            assertEquals(WebMoveResult.MOVED, result)
+            source.calls.clear()
+
+            assertEquals(WebMoveResult.MOVED, restarted.goTo(ArtistItem("UCleader3", "Leader Three", null)))
+            assertEquals(0, source.calls.count { it == "facts" }, "the second move returns without a facts read")
+            runCurrent()
+            assertEquals(1, source.calls.count { it == "facts" }, "one background refresh follows")
+        }
+
+    @Test
+    fun aSlowBackgroundFactsReadNeverDelaysAMove() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            source.calls.clear()
+            val gate = gate("facts")
+
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+            assertEquals(0, source.calls.count { it == "facts" }, "the move does not start the facts read itself")
+            runCurrent()
+            assertEquals(1, source.calls.count { it == "facts" }, "the background read is waiting")
+            assertFalse(gate.isCompleted)
+
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader3", "Leader Three", null)))
+            assertEquals(1, source.calls.count { it == "facts" }, "the slow background read did not delay the move")
+            assertFalse(gate.isCompleted)
+            gate.complete(Unit)
+            runCurrent()
+        }
+
+    @Test
+    fun twoMovesStartOnlyOneBackgroundFactsRead() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            source.calls.clear()
+            val gate = gate("facts")
+
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader3", "Leader Three", null)))
+            runCurrent()
+            assertEquals(1, source.calls.count { it == "facts" }, "only one background facts read is started")
+            assertFalse(gate.isCompleted)
+            gate.complete(Unit)
+            runCurrent()
+        }
+
+    @Test
+    fun anAccountChangeForcesAFreshFactsRead() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            source.calls.clear()
+            source.accountId = "account-b"
+
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+
+            assertEquals(1, source.calls.count { it == "facts" }, "the new account reads fresh facts")
+        }
+
+    @Test
+    fun aBlockedContentChangeForcesAFreshFactsRead() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            BlockedContent.blockArtist("UCblockedtest", "Blocked Test Artist")
+            yield()
+            source.calls.clear()
+
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+
+            assertEquals(1, source.calls.count { it == "facts" }, "the blocked content change clears kept facts")
+        }
+
+    @Test
+    fun factsOlderThanTenMinutesAreNotUsed() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            source.calls.clear()
+            now += 11.minutes
+
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+            assertEquals(1, source.calls.count { it == "facts" }, "a stale kept copy is not used")
+
+            source.calls.clear()
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader3", "Leader Three", null)))
+            assertEquals(0, source.calls.count { it == "facts" }, "the fresh read is kept for the next move")
+            runCurrent()
+        }
+
     private fun installPrefetchWeb(outerIds: List<String>) {
         val web = WebStop(ArtistItem("UChub", "Hub", null), outerIds.map { ArtistItem(it, "Outer $it", null) })
         val saved = savedPicks()
