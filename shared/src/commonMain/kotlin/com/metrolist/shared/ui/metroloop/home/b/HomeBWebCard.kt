@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,9 +55,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_on_desc
+import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_paused_desc
+import com.metrolist.shared.generated.resources.metroloop_homea_web_no_sample
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_card_like
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_card_unlike
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_full_song
@@ -83,6 +88,10 @@ data class WebCardUi(
     val artistId: String?,
     val artistName: String,
     val liked: Boolean,
+    /** The artist has no song to play: the card says so and has no heart and no Full song (the same state as Mural). */
+    val noSample: Boolean = false,
+    /** The Full song is paused: the words and the label say paused. */
+    val fullSongPaused: Boolean = false,
 )
 
 /**
@@ -124,6 +133,29 @@ internal fun rememberWordMeasure(
     return remember(measurer, style, pxPerDesign) {
         { line -> measurer.measure(line, style, softWrap = false).size.width / pxPerDesign * WORD_MEASURE_SLACK }
     }
+}
+
+/** A text style and the width of its words, both made smaller by the same share. */
+private class ShrunkText(
+    val style: TextStyle,
+    val measure: TextWidth,
+)
+
+/**
+ * [style] made smaller (down to [minShare]) so the longest word of [text] fits [width] units, with [measure] following. A
+ * word is made smaller before it is ever cut (M4); a text of several words still wraps or shortens between words.
+ */
+private fun shrunk(
+    style: TextStyle,
+    text: String,
+    width: Float,
+    minShare: Float,
+    measure: TextWidth,
+): ShrunkText {
+    val share = wordFitShare(text, width, minShare) { measure(it) }
+    if (share >= 1f) return ShrunkText(style, measure)
+    val line = if (style.lineHeight.isSpecified) style.lineHeight * share else style.lineHeight
+    return ShrunkText(style.copy(fontSize = style.fontSize * share, lineHeight = line)) { measure(it) * share }
 }
 
 /** A tap without Material's ripple, as the other Slate parts do it. */
@@ -174,18 +206,24 @@ internal fun HomeBWebCard(
     val buttonMeasure = rememberWordMeasure(buttonStyle, pxPerDesign)
     val fullLabel =
         stringResource(if (fullSong) Res.string.metroloop_homeb_web_whole_song else Res.string.metroloop_homeb_web_full_song)
-    val title =
-        remember(
-            card.title,
-            titleMeasure,
-            fontScale,
-        ) { fitWholeWords(card.title, layout.title.width, webCardTitleLines(fontScale), titleMeasure) }
-    val artist = remember(card.artistName, artistMeasure) { fitWholeWords(card.artistName, layout.artist.width, 1, artistMeasure) }
-    val button = remember(fullLabel, buttonMeasure) { fitWholeWords(fullLabel, layout.fullSong.width - BUTTON_PAD * 2f, 2, buttonMeasure) }
+    val noSampleText = stringResource(Res.string.metroloop_homea_web_no_sample)
+    val titleText = if (card.noSample) noSampleText else card.title
+    val titleShrunk = shrunk(titleStyle, titleText, layout.title.width, 0.6f, titleMeasure)
+    val title = fitWholeWords(titleText, layout.title.width, webCardTitleLines(fontScale), titleShrunk.measure)
+    val artistShrunk = shrunk(artistStyle, card.artistName, layout.artist.width, 0.7f, artistMeasure)
+    val artist = fitWholeWords(card.artistName, layout.artist.width, 1, artistShrunk.measure)
+    val buttonWidth = layout.fullSong.width - BUTTON_PAD * 2f
+    val buttonShrunk = shrunk(buttonStyle, fullLabel, buttonWidth, 0.7f, buttonMeasure)
+    val button = fitWholeWords(fullLabel, buttonWidth, 2, buttonShrunk.measure)
     val openArtist = stringResource(Res.string.metroloop_homeb_web_open_artist, card.artistName)
     val likeLabel =
         stringResource(if (card.liked) Res.string.metroloop_homeb_web_card_unlike else Res.string.metroloop_homeb_web_card_like)
-    val fullDescription = stringResource(Res.string.metroloop_homeb_web_full_song_play, card.artistName)
+    val fullDescription =
+        when {
+            fullSong && card.fullSongPaused -> stringResource(Res.string.metroloop_homea_web_full_song_paused_desc, card.artistName)
+            fullSong -> stringResource(Res.string.metroloop_homea_web_full_song_on_desc, card.artistName)
+            else -> stringResource(Res.string.metroloop_homeb_web_full_song_play, card.artistName)
+        }
 
     Box(
         Modifier
@@ -200,7 +238,7 @@ internal fun HomeBWebCard(
                 Modifier
                     .offset(metrics.dp(layout.title.left), metrics.dp(layout.title.top))
                     .width(metrics.dp(layout.title.width)),
-            style = titleStyle,
+            style = titleShrunk.style,
             color = WebPanelInk,
             maxLines = title.lines.coerceAtLeast(1),
         )
@@ -216,18 +254,21 @@ internal fun HomeBWebCard(
             Text(
                 text = artist.text,
                 modifier = Modifier.clearAndSetSemantics { },
-                style = artistStyle,
+                style = artistShrunk.style,
                 color = WebPanelInkSoft,
                 maxLines = 1,
             )
         }
-        // The heart: the same like as the player's.
-        Box(
+        // The heart: the same like as the player's. Not drawn when there is no song: no button that does nothing.
+        if (!card.noSample) Box(
             Modifier
                 .offset(metrics.dp(layout.heart.left), metrics.dp(layout.heart.top))
                 .size(targetDp(layout.heart.width, metrics), targetDp(layout.heart.height, metrics))
                 .webTap(taps.onLike)
-                .semantics(mergeDescendants = true) { contentDescription = likeLabel },
+                .semantics(mergeDescendants = true) {
+                    contentDescription = likeLabel
+                    selected = card.liked
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -238,7 +279,7 @@ internal fun HomeBWebCard(
             )
         }
         // Full song: red while it is not playing, dark with "Whole song" while it is. It grows upwards if its label wraps.
-        Box(
+        if (!card.noSample) Box(
             Modifier
                 .offset(metrics.dp(layout.fullSongRoom.left), metrics.dp(layout.fullSongRoom.top))
                 .size(metrics.dp(layout.fullSongRoom.width), metrics.dp(layout.fullSongRoom.height)),
@@ -251,14 +292,14 @@ internal fun HomeBWebCard(
                     .homeBPanel(look, fill = if (fullSong) look.panelDark else look.accent, highlight = false)
                     .clip(CardShape)
                     .webTap(taps.onFullSong)
-                    .semantics(mergeDescendants = true) { contentDescription = if (fullSong) fullLabel else fullDescription }
+                    .semantics(mergeDescendants = true) { contentDescription = fullDescription }
                     .padding(horizontal = metrics.dp(BUTTON_PAD)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = button.text,
                     modifier = Modifier.clearAndSetSemantics { },
-                    style = buttonStyle,
+                    style = buttonShrunk.style,
                     color = if (fullSong) WebPanelDarkInk else look.onAccent,
                     textAlign = TextAlign.Center,
                     maxLines = button.lines.coerceAtLeast(1),
@@ -281,6 +322,8 @@ internal fun HomeBWebTrail(
     look: HomeLook,
     metrics: HomeBMetrics,
     animationsOn: Boolean,
+    fontScale: Float,
+    pxPerDesign: Float,
     onTrail: (TrailArtist) -> Unit,
 ) {
     val count = trail.artists.size
@@ -290,6 +333,18 @@ internal fun HomeBWebTrail(
         } else {
             pluralStringResource(Res.plurals.metroloop_homeb_web_trail_since, count - 1, count - 1, trail.artists.first().name)
         }
+    // The caption is one line that never reaches the tiles: it shrinks and drops whole words, and the row starts under it.
+    val captionStyle =
+        TextStyle(
+            fontFamily = homeFontFamily(),
+            fontWeight = FontWeight.Normal,
+            fontSize = (WEB_TRAIL_CAPTION_SP * metrics.scale).sp,
+            lineHeight = (WEB_TRAIL_CAPTION_SP * TRAIL_CAPTION_LINE * metrics.scale).sp,
+        )
+    val captionMeasure = rememberWordMeasure(captionStyle, pxPerDesign)
+    val captionWidth = WEB_CARD_WIDTH
+    val captionShrunk = shrunk(captionStyle, caption, captionWidth, 0.7f, captionMeasure)
+    val captionFit = fitWholeWords(caption, captionWidth, 1, captionShrunk.measure)
     val scroll = rememberScrollState()
     // A new stop on the trail scrolls into view once the row has been laid out.
     LaunchedEffect(count) {
@@ -305,18 +360,15 @@ internal fun HomeBWebTrail(
             .height(metrics.dp(WEB_TRAIL_HEIGHT)),
     ) {
         Text(
-            text = caption,
+            text = captionFit.text,
             modifier = Modifier.offset(x = metrics.dp(WEB_CARD_SIDE)),
+            style = captionShrunk.style,
             color = look.inkSoft,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Normal,
-            fontSize = (WEB_TRAIL_CAPTION_SP * metrics.scale).sp,
-            lineHeight = (WEB_TRAIL_CAPTION_SP * TRAIL_CAPTION_LINE * metrics.scale).sp,
-            maxLines = 2,
+            maxLines = 1,
         )
         Row(
             Modifier
-                .offset(y = metrics.dp(WEB_TRAIL_ROW_TOP))
+                .offset(y = metrics.dp(webTrailRowTop(fontScale)))
                 .fillMaxWidth()
                 .horizontalScroll(scroll)
                 .padding(horizontal = metrics.dp(WEB_CARD_SIDE)),
@@ -357,10 +409,11 @@ private fun TrailTile(
     Box(
         Modifier
             .size(targetDp(WEB_TRAIL_TILE_WIDTH, metrics), targetDp(WEB_TRAIL_TILE_HEIGHT, metrics))
-            .webTap(onClick)
+            .then(if (current) Modifier else Modifier.webTap(onClick))
             .semantics(mergeDescendants = true) {
                 contentDescription = label
-                role = Role.Button
+                // Where you are now is not a button: tapping it would only start a move to the same artist.
+                if (!current) role = Role.Button
             },
         contentAlignment = Alignment.Center,
     ) {

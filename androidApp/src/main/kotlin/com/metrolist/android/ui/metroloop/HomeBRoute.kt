@@ -188,7 +188,9 @@ fun HomeBRoute(
     }
     val playerOpen = LocalPlayerExpandedOrExpanding.current
     val awayFromWeb = playerOpen || side == HomeSide.PODCASTS || !lifecycleState.isAtLeast(Lifecycle.State.STARTED)
-    LaunchedEffect(awayFromWeb) { if (awayFromWeb) WebSessionHolder.session.onLeaveHome() }
+    LaunchedEffect(awayFromWeb) {
+        if (awayFromWeb) WebSessionHolder.session.onLeaveHome() else WebSessionHolder.session.onHomeBack()
+    }
 
     val animationsOn =
         remember(context) {

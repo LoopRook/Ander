@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_paused
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_go_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_like
@@ -83,13 +84,14 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_web_whole_song
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.a.rememberFrameTick
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.sound.LineKind
-import com.metrolist.shared.ui.metroloop.home.sound.MiddleState
+import com.metrolist.shared.ui.metroloop.home.sound.WebMoveTracker
 import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
@@ -206,8 +208,14 @@ fun HomeBWeb(
         if (view.fullSongOn) host?.fullSongProgress() ?: 0f else host?.sound?.progress() ?: 0f
     }
     val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
-    // The cover just tapped, until the new web arrives (a new stop starts this over) or the move ends without moving.
-    var tapped by remember(stop) { mutableStateOf<String?>(null) }
+    // The cover just tapped, until its web arrives or its move ends without moving. A later tap replaces it: every tap
+    // starts a move of its own and the answer of an older move is ignored (WebMoveTracker, T88).
+    val moves = remember { WebMoveTracker() }
+    val tapped by moves.tapped.collectAsState()
+    LaunchedEffect(stop.centre.id) { moves.arrived(stop.centre.id) }
+    // Whether the web is a quarter in view: the line's frame tick runs only then. [resync] restarts the check when Home is back.
+    var webVisible by remember { mutableStateOf(true) }
+    val resync by session.resync.collectAsState()
     var active by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { active = false } }
     val density = LocalDensity.current
@@ -227,11 +235,18 @@ fun HomeBWeb(
                     LineKind.CLIP -> ClipPhase.PLAYING
                     LineKind.FULL -> ClipPhase.FULL_SONG
                 },
-            fullSongPaused = view.middle == MiddleState.FULL_PAUSED,
+            fullSongPaused = view.fullSongPaused,
             clipsAllowed = view.clipsAllowed,
             card =
-                if (view.hasCard && view.songTitle != null) {
-                    WebCardUi(view.songTitle, view.artistId, view.artistName.orEmpty(), view.liked)
+                if (view.hasCard && (view.songTitle != null || view.noSample)) {
+                    WebCardUi(
+                        title = view.songTitle.orEmpty(),
+                        artistId = view.artistId,
+                        artistName = view.artistName.orEmpty(),
+                        liked = view.liked,
+                        noSample = view.noSample,
+                        fullSongPaused = view.fullSongPaused,
+                    )
                 } else {
                     null
                 },
@@ -239,6 +254,7 @@ fun HomeBWeb(
         )
     val samplePlaying = stringResource(Res.string.metroloop_homeb_web_sample_playing)
     val wholeSong = stringResource(Res.string.metroloop_homeb_web_whole_song)
+    val songPaused = stringResource(Res.string.metroloop_homea_web_full_song_paused)
 
     // The panels and their facts are one pure layout, the same one the tests check. The big panel says the mockup's
     // "You play them most" only when the picks say it is true; the five around it say what they are.
@@ -248,7 +264,7 @@ fun HomeBWeb(
                 centre -> {
                     when {
                         ui.phase == ClipPhase.PLAYING -> samplePlaying
-                        ui.phase == ClipPhase.FULL_SONG -> wholeSong
+                        ui.phase == ClipPhase.FULL_SONG -> if (ui.fullSongPaused) songPaused else wholeSong
                         stop.mostPlayed -> playMost
                         else -> null
                     }
@@ -273,24 +289,27 @@ fun HomeBWeb(
     val facts = panels.associate { it.artistId to it.factText }
     val shownFacts = tapped?.let { facts - it } ?: facts
 
-    // What the big panel says and does while sound is wired in: the middle stops or replays the clip, pauses or resumes a
-    // Full song, or does nothing when clips are not allowed. Without [taps] it keeps its old job of opening the artist.
+    // What the big panel says and does: the same as Mural. The middle always goes to the session. During a move it cancels the
+    // waiting tap and stops any clip, so that is what its label says. With no song or with clips off it is a plain label.
     val middleName = centreName
     val hearAgain = stringResource(Res.string.metroloop_homeb_web_middle_hear_again, middleName)
     val stopSample = stringResource(Res.string.metroloop_homeb_web_middle_stop, middleName)
     val pauseFull = stringResource(Res.string.metroloop_homeb_web_middle_pause_full, middleName)
     val resumeFull = stringResource(Res.string.metroloop_homeb_web_middle_resume_full, middleName)
-    val middleLabel: String? =
+    val middleLabel: String =
         when {
-            ui.fullSong -> if (ui.fullSongPaused) resumeFull else pauseFull
-            !ui.clipsAllowed -> middleName
+            ui.fullSong && tapped == null -> if (ui.fullSongPaused) resumeFull else pauseFull
+            tapped != null -> stopSample
+            !ui.clipsAllowed || view.noSample -> middleName
             ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.LOADING -> stopSample
             else -> hearAgain
         }
-    val middleEnabled = ui.fullSong || ui.clipsAllowed
+    val middleEnabled = tapped != null || ui.fullSong || (ui.clipsAllowed && !view.noSample)
+    val lineOn = webVisible && (ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.FULL_SONG)
+    val tick = rememberFrameTick(lineOn, animationsOn)
     val panelLine =
         if (tapped == null && ui.phase != ClipPhase.IDLE) {
-            PanelLine(bar = ui.fullSong, progress = if (ui.phase == ClipPhase.LOADING) LoadingLine else progress)
+            PanelLine(bar = ui.fullSong, progress = if (ui.phase == ClipPhase.LOADING) LoadingLine else progress, tick = { tick.longValue })
         } else {
             null
         }
@@ -299,11 +318,12 @@ fun HomeBWeb(
     // T86: the outer artists start loading once the web is a quarter in view.
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (metrics.scale > 0f) windowHeight / (density.density * metrics.scale) else 0f
-    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop) {
+    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop, resync) {
         if (viewportUnits <= 0f) return@LaunchedEffect
         snapshotFlow {
             webPartVisibleFraction(sceneTop, WEB_SECTION_HEIGHT, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
         }.distinctUntilChanged().collectLatest { visible ->
+            webVisible = visible
             if (visible) actions.prefetchWeb()
             session.onViewFraction(if (visible) 1f else 0f)
         }
@@ -315,13 +335,14 @@ fun HomeBWeb(
     ) {
         if (centre) {
             session.onMiddleTap()
-        } else if (tapped == null) {
-            tapped = artist.id
+        } else {
+            // Every outer or trail tap starts its own move; the answer of an older one is ignored.
+            val mine = moves.begin(artist.id)
             session.onOuterTap(artist)
             // If the web has not moved when this ends, the panels go back; if the artist has no similar artists, open
             // that artist's page instead of leaving a dead-end web.
             actions.goTo(artist) { result ->
-                tapped = null
+                if (!moves.finish(mine)) return@goTo
                 session.onMoveFinished(artist.id, result == WebMoveResult.MOVED)
                 if (active && result == WebMoveResult.NO_SIMILAR) {
                     actions.openArtist(artist.id)
@@ -352,10 +373,9 @@ fun HomeBWeb(
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
-            fontSize = (HEADING_SP * metrics.scale).sp,
+            fontSize = (webHeadingSp(headingText, FLOATING_ORIGIN_X * 2f - SIDE * 2f, HEADING_SP, fontScale) * metrics.scale).sp,
             letterSpacing = (-0.04).em,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = 2,
         )
         Box(
             Modifier
@@ -409,7 +429,7 @@ fun HomeBWeb(
                     traversalIndex = TRAIL_ORDER
                 },
             ) {
-                HomeBWebTrail(ui.trail, look, metrics, animationsOn, taps.onTrail)
+                HomeBWebTrail(ui.trail, look, metrics, animationsOn, fontScale, pxPerDesign, taps.onTrail)
             }
         }
     }
@@ -419,6 +439,8 @@ fun HomeBWeb(
 private class PanelLine(
     val bar: Boolean,
     val progress: () -> Float,
+    /** The frame time, read only while drawing, so the line moves without recomposing. */
+    val tick: () -> Long,
 )
 
 private val LoadingLine: () -> Float = { WEB_LINE_LOADING }
@@ -542,7 +564,7 @@ private fun FloatingPanelView(
                 }.homeBPanel(look, dark = dark)
                 .clip(PanelShape)
                 .then(
-                    if (centre && line != null) Modifier.webProgressLine(look.accent, metrics.scale, line.bar, line.progress) else Modifier,
+                    if (centre && line != null) Modifier.webProgressLine(look.accent, metrics.scale, line.bar, line.progress, line.tick) else Modifier,
                 ),
         ) {
             PanelCover(

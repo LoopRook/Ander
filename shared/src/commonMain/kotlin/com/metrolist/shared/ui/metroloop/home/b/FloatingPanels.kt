@@ -179,7 +179,8 @@ private const val COVER_GAP = 4f
 
 private const val SMALL_NAME_SP = 21f
 private const val HERO_NAME_MAX_SP = 42f
-private const val HERO_NAME_MIN_SP = 28f
+private const val HERO_NAME_MIN_SP = 16f
+private const val SMALL_NAME_MIN_SP = 12f
 private const val HERO_NAME_WIDTH = 204f
 
 private const val SMALL_FACT_GAP = 5f
@@ -191,15 +192,15 @@ private const val SMALL_FACT_LINES = 2
 private const val HERO_FACT_LINES = 2
 
 /**
- * The big panel's name size: the mockup's 42, shrunk so the longest word fits [HERO_NAME_WIDTH] at 0.54 of the size per
- * letter, and never below 28. [fontScale] keeps the drawn line the same width when the owner's text setting is larger.
+ * The big panel's name size: the mockup's 42, shrunk so the longest word fits [HERO_NAME_WIDTH] at 0.58 of the size per
+ * letter, and never below 16. [fontScale] keeps the drawn line the same width when the owner's text setting is larger.
  */
 fun floatingHeroNameSp(
     name: String,
     fontScale: Float = 1f,
 ): Float {
     val longest = name.split(' ').maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
-    val perLetter = 0.54f * fontScale.coerceAtLeast(0.1f)
+    val perLetter = WORD_LETTER_SHARE * fontScale.coerceAtLeast(0.1f)
     val fit = HERO_NAME_WIDTH / (longest * perLetter)
     return fit.coerceIn(HERO_NAME_MIN_SP, HERO_NAME_MAX_SP)
 }
@@ -298,11 +299,18 @@ fun floatingContent(
     measureFact: TextWidth? = null,
 ): FloatingContent {
     val pad = if (centre) HERO_PAD else SMALL_PAD
-    val nameSp = if (centre) floatingHeroNameSp(name, fontScale) else SMALL_NAME_SP
+    // A name is made smaller before a word is cut (M4): the longest word must fit the panel's text width.
+    fun nameSpFor(width: Float): Float =
+        if (centre) {
+            floatingHeroNameSp(name, fontScale)
+        } else {
+            webWordFitSp(name, width, SMALL_NAME_SP, SMALL_NAME_MIN_SP, fontScale)
+        }
+    var nameSp = nameSpFor(place.width - pad * 2f)
     val factSp = if (centre) FLOATING_HERO_FACT_SP else FLOATING_SMALL_FACT_SP
     val maxNameLines = if (centre) HERO_NAME_LINES else SMALL_NAME_LINES
     val maxFactLines = if (centre) HERO_FACT_LINES else SMALL_FACT_LINES
-    val nameLine = nameSp * FLOATING_NAME_LINE * fontScale.coerceAtLeast(0.1f)
+    var nameLine = nameSp * FLOATING_NAME_LINE * fontScale.coerceAtLeast(0.1f)
     val factLine = factSp * FLOATING_FACT_LINE * fontScale.coerceAtLeast(0.1f)
     val factGap = if (centre) HERO_FACT_GAP else SMALL_FACT_GAP
     val baseCover = if (centre) HERO_COVER else SMALL_COVER
@@ -325,6 +333,9 @@ fun floatingContent(
         // Keep the picture a picture and put the text beside it instead.
         cover = minCover
         textWidth = (place.width - pad - cover - COVER_GAP).coerceAtLeast(1f)
+        // The text is narrower now: the name shrinks again so its longest word still fits.
+        nameSp = nameSpFor(textWidth)
+        nameLine = nameSp * FLOATING_NAME_LINE * fontScale.coerceAtLeast(0.1f)
         height = textHeight(textWidth)
     }
     cover = cover.coerceAtMost(place.height)

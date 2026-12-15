@@ -443,9 +443,28 @@ class FloatingPanelsTest {
     @Test
     fun theBigNameFitsItsPanelAndKeepsAFloor() {
         assertEquals(42f, floatingHeroNameSp("Alpha"), 0.01f)
-        assertEquals(28f, floatingHeroNameSp("AReallyVeryLongArtistNameThatKeepsGoing"), 0.01f)
-        assertTrue(floatingHeroNameSp("AReallyVeryLongArtistNameThatKeepsGoing", 1.3f) <= 28f)
+        // M4: the floor is 16 (was 28), so a long single word shrinks to fit instead of being cut inside the word.
+        assertEquals(16f, floatingHeroNameSp("AReallyVeryLongArtistNameThatKeepsGoing"), 0.01f)
+        assertEquals(204f / (11 * WORD_LETTER_SHARE), floatingHeroNameSp("Wolfeschlegel"), 0.5f)
         assertTrue(floatingHeroNameSp("The Extremely Long Artist Name Here", 1.3f) < 42f)
+    }
+
+    @Test
+    fun aSmallPanelsLongestWordFitsItsNameAtEveryTextSize() {
+        val stop =
+            WebStop(
+                centre = artist("lead", "Lead"),
+                around = List(5) { artist("a$it", "Wolfeschlegelstein Band $it") },
+            )
+        val panels = floatingPanels(stop, factFor = facts())
+        for (fontScale in listOf(1f, 1.3f, 2f)) {
+            for (panel in panels.drop(1)) {
+                val content = floatingContent(panel.place, "Wolfeschlegelstein Band", null, fontScale, false)
+                val width = panel.place.width - 24f
+                val word = "Wolfeschlegelstein".length * WORD_LETTER_SHARE * fontScale * content.nameSp
+                assertTrue(content.nameSp <= 21f && (content.nameSp == 12f || word <= width + 0.01f), "the word is cut at $fontScale")
+            }
+        }
     }
 
     @Test
