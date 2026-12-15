@@ -248,7 +248,7 @@ private fun monochromePalette(swatches: List<MeshSwatch>): MeshPalette {
     )
 }
 
-/** Crossfade progress after which the mesh follows the incoming song, as in Obsidian. */
+/** Crossfade progress after which the background follows the incoming song, as in Obsidian. */
 internal const val MESH_CROSSFADE_SWITCH = 0.35f
 
 /**

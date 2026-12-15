@@ -1,0 +1,174 @@
+// MetroLoop (Metrolist fork), GPL-3.0. Own effect, ported from ander-fx
+package com.metrolist.shared.ui.metroloop.anderfx
+
+/**
+ * AGSL ports of ander-fx effects/change.js. The same shader runs on both stacked layers: the old cover below with
+ * uRole 0 and the new cover above with uRole 1. All shaping has compact support, so progress 0 is exactly the old
+ * cover and progress 1 is exactly the new one.
+ */
+internal val ANDER_FX_WET_INK_SOURCE: String =
+    ANDER_FX_SONG_CHANGE_HEAD + ANDER_FX_NOISE + ANDER_FX_SWEEP +
+        """
+        float4 effect(float2 px) {
+          float2 u = px / uSize;
+          float s = along(u);
+          float2 q = float2(s, u.y);
+
+          // The soaked edge: big tongues, smaller fingers, and paper fibre.
+          float2 w = float2(noise(q * 3.0 + 7.0), noise(q * 3.0 + 31.0)) - 0.5;
+          float rag = (noise(float2(2.2, 5.5) * q + w * 2.6) - 0.5) * 0.44
+                    + (noise(float2(8.0, 17.0) * q + w * 5.0) - 0.5) * 0.18
+                    + (noise(q * 46.0) - 0.5) * 0.05;
+          float d = mix(-0.50, 1.78, travel(uProgress)) - s - rag;
+          float2 back = float2(uDirection, 0.0);
+
+          if (uRole < 0.5) {
+            // Old cover: water runs ahead of the ink, drags the picture a little and darkens the paper.
+            float damp = smoothstep(-0.15, 0.0, d);
+            float3 c = cover(px + (back * 0.035 + w * 0.10) * damp * uSize);
+            return float4(mix(c, c * c * 0.86, damp * 0.6), 1.0);
+          }
+
+          // New cover: at the edge its colours are still running, further in they have settled into the picture.
+          float wet = 1.0 - smoothstep(0.0, 0.40, d);
+          float2 run = (back * (0.10 + 0.22 * wet) + float2(0.0, w.y * 0.34)) * wet * wet;
+          float3 sharp = cover(px);
+          float3 bled = cover(px + run * 0.35 * uSize) * 0.4
+                      + cover(px + run * 0.80 * uSize) * 0.35
+                      + cover(px + (run * 1.25 + w.yx * 0.10 * wet) * uSize) * 0.25;
+          float3 c = mix(sharp, bled, smoothstep(0.0, 0.45, wet));
+
+          // Pigment collects in a thin dark rim right at the edge, and lies thin just behind it.
+          float rim = 1.0 - smoothstep(0.0, 0.055, d);
+          float thin = smoothstep(0.03, 0.10, d) * (1.0 - smoothstep(0.10, 0.34, d));
+          c = mix(c, c * c * 0.72, rim * 0.85);
+          c = mix(c, float3(1.0) - (float3(1.0) - c) * 0.72, thin * 0.45);
+
+          float a = smoothstep(0.0, 0.022, d);
+          return float4(c * a, a);
+        }
+        half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
+        """.trimIndent()
+
+internal val ANDER_FX_PRINT_DOTS_SOURCE: String =
+    ANDER_FX_SONG_CHANGE_HEAD + ANDER_FX_SWEEP +
+        """
+        // One ink plate: a turned grid of dots. Each dot reads the picture once, at its own centre, and its size is the
+        // amount of that ink there. Returns 1 where there is ink.
+        float waveAt(float2 u) {
+          return mix(-0.42, 1.46, travel(uProgress)) - along(u) - 0.09 * sin(u.y * 3.1416) + 0.045;
+        }
+        float plate(float2 px, float pitch, float2 rotation, float3 pick) {
+          float2 g = float2(rotation.x * px.x + rotation.y * px.y, rotation.x * px.y - rotation.y * px.x) / pitch;
+          float2 c = floor(g) + 0.5;
+          float2 at = float2(rotation.x * c.x - rotation.y * c.y, rotation.x * c.y + rotation.y * c.x) * pitch;
+          float ink = 1.0 - dot(cover(at), pick);
+          float size = mix(0.46, 1.0, smoothstep(0.0, 0.26, abs(waveAt(at / uSize))));
+          // Radius that covers the right share of the cell; the last part closes the corners for full ink.
+          float r = (0.564 * sqrt(ink) + 0.16 * ink * ink * ink * ink) * size;
+          float soft = 0.9 / pitch;
+          return (1.0 - smoothstep(r - soft, r + soft, length(g - c))) * smoothstep(0.02, 0.10, r);
+        }
+        float4 effect(float2 px) {
+          float d = waveAt(px / uSize);
+          float3 pic = cover(px);
+          // Dots about 1/26 of the cover, never finer than 7 pixels.
+          float pitch = max(min(uSize.x, uSize.y) / 26.0, 7.0);
+          float3 ink = float3(plate(px, pitch, float2(0.9659, 0.2588), float3(1.0, 0.0, 0.0)),
+                              plate(px, pitch, float2(0.2588, 0.9659), float3(0.0, 1.0, 0.0)),
+                              plate(px, pitch, float2(1.0, 0.0), float3(0.0, 0.0, 1.0)));
+          // The paper keeps a stain of the picture, so a dark cover does not flash white.
+          float3 paper = mix(float3(0.965, 0.955, 0.93), pic, 0.42);
+          float3 print = paper * (1.0 - ink * float3(0.95, 0.92, 0.90));
+          float3 c = mix(print, pic, smoothstep(0.14, 0.36, abs(d)));
+          float a = uRole > 0.5 ? smoothstep(-0.03, 0.03, d) : 1.0;
+          return float4(c * a, a);
+        }
+        half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
+        """.trimIndent()
+
+internal val ANDER_FX_THICK_GLASS_SOURCE: String =
+    ANDER_FX_SONG_CHANGE_HEAD + ANDER_FX_SWEEP +
+        """
+        float4 effect(float2 px) {
+          float2 u = px / uSize;
+          float s = along(u);
+          // The swell is a bowed bar, fatter in the middle, leaning as it travels.
+          float bow = sin(u.y * 3.1416);
+          float half_ = 0.17 + 0.07 * bow;
+          float front = mix(-0.46, 1.74, travel(uProgress)) + 0.10 * bow + 0.05 * (u.y - 0.5) - 0.06;
+          float x = (s - front) / half_;
+          float inside = 1.0 - step(1.0, abs(x));
+          float dome = max(1.0 - x * x, 0.0);
+
+          // Glass: magnifies in the middle, squeezes hard at its edges. Each colour bends by its own amount.
+          float3 bend = float3(0.56, 0.64, 0.72) * dome * x * half_;
+          float sink = (u.y - 0.5) * dome * 0.16;
+          // Behind the glass the cover still rocks a little, then lies still.
+          float tail = smoothstep(-3.0, -1.0, x) * (1.0 - step(-1.0, x));
+          float rock = sin((x + 1.0) * 5.2) * 0.013 * tail * tail;
+          float2 flip = float2(-uDirection, 0.0);
+          float2 lift = float2(0.0, -sink);
+          float3 c = float3(0.0);
+          c.r = cover(px + (flip * (rock - bend.r) + lift) * uSize).r;
+          c.g = cover(px + (flip * (rock - bend.g) + lift) * uSize).g;
+          c.b = cover(px + (flip * (rock - bend.b) + lift) * uSize).b;
+
+          // Light: the far flank is in shade, the near flank catches two clean streaks, and the bar drops a shadow.
+          float edge = pow(abs(x), 6.0) * inside;
+          float shade = inside * (0.10 + 0.20 * smoothstep(-0.2, 1.0, x)) + edge * 0.30;
+          float shadow = (smoothstep(1.75, 1.0, x) * step(1.0, x) + smoothstep(-1.5, -1.0, x) * (1.0 - step(-1.0, x)) * 0.6) * 0.30;
+          float streak = smoothstep(0.085, 0.0, abs(x + 0.52)) * (0.35 + 0.65 * bow) * 0.75
+                       + smoothstep(0.035, 0.0, abs(x - 0.74)) * 0.45
+                       + smoothstep(0.30, 0.0, abs(x + 0.50)) * 0.16;
+          float ripple = cos((x + 1.0) * 5.2) * 0.07 * tail * tail;
+          c = c * (1.0 - shade) * (1.0 - shadow) * (1.0 + ripple);
+          c += (float3(1.0) - c) * streak * inside;
+
+          // The covers trade places inside the glass.
+          float a = uRole > 0.5 ? smoothstep(0.22, -0.22, x) : 1.0;
+          return float4(c * a, a);
+        }
+        half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
+        """.trimIndent()
+
+internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
+    ANDER_FX_SONG_CHANGE_HEAD + ANDER_FX_NOISE + ANDER_FX_SWEEP +
+        """
+        // The picture's colour at one fixed spot of a tilted grid.
+        float3 spot(float2 g) {
+          float2 h = g / 4.2;
+          return cover((float2(0.809 * h.x - 0.588 * h.y, 0.809 * h.y + 0.588 * h.x) + 0.5) * uSize);
+        }
+        float4 effect(float2 px) {
+          float2 u = px / uSize;
+          float s = along(u);
+          float2 w = float2(noise(u * 2.6 + 3.0), noise(u * 2.6 + 19.0)) - 0.5;
+          float d = mix(-0.75, 1.75, travel(uProgress)) - s - w.x * 0.44;
+          float near = 1.0 - smoothstep(0.0, 0.52, abs(d));
+
+          // The picture itself slides and stretches before it lets go.
+          float2 back = float2(uDirection, 0.0);
+          float2 slide = (back * 0.16 * -sign(uRole - 0.5) + w * 0.55) * near * near;
+          float3 pic = cover(px + slide * uSize);
+
+          // Pools: four fixed spots of the picture, blended softly, on a grid that the wave twists.
+          float2 v = u - 0.5 + w * float2(1.0, 1.3) * near + w.yx * 0.30 + back * d * 0.22;
+          float2 g = float2(0.809 * v.x + 0.588 * v.y, 0.809 * v.y - 0.588 * v.x) * 4.2;
+          float2 c = floor(g);
+          float2 f = g - c;
+          f = f * f * (3.0 - 2.0 * f);
+          float3 pool = mix(mix(spot(c), spot(c + float2(1.0, 0.0)), f.x),
+                            mix(spot(c + float2(0.0, 1.0)), spot(c + float2(1.0, 1.0)), f.x), f.y);
+          float grey = dot(pool, float3(0.3, 0.55, 0.15));
+          pool = clamp(mix(float3(grey), pool, 1.12), float3(0.0), float3(1.0));
+
+          float3 col = mix(pic, pool, smoothstep(0.05, 0.62, near));
+          // A breath of light rides the crest; on white it turns to a breath of shade.
+          float crest = near * near * near;
+          col = mix(col, col * 0.80 + 0.20 * (1.0 - grey), crest * 0.7);
+          float a = uRole > 0.5 ? smoothstep(-0.17, 0.17, d) : 1.0;
+          return float4(col * a, a);
+        }
+        half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
+        """.trimIndent()

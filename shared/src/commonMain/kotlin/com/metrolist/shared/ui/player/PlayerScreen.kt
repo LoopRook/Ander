@@ -313,7 +313,7 @@ internal fun ArtworkSwipeBox(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.Center,
     swipeEdgePadding: Dp = 0.dp,
-    // MetroLoop: false in Classic / Sketch Wave: the swipe only changes the song, no slide and no neighbour panes.
+    // MetroLoop: false in Classic and the Ander effects: the swipe only changes the song, no slide and no neighbour panes.
     slideEnabled: Boolean = true,
     // MetroLoop: called just before a swipe navigates, with the settle direction (+1 from the left, -1 from the right).
     // The hook converts it to the visual direction the transition needs.
@@ -1654,7 +1654,7 @@ fun PlayerScreen(
                                             onContrastChanged = { url, contrast ->
                                                 if (url == currentSong.displayThumbnail) fullscreenContrast = contrast?.let { url to it }
                                             },
-                                            // MetroLoop: T14a Classic / Sketch Wave on the cover.
+                                            // MetroLoop: T14a Classic and the Ander effects on the cover.
                                             artworkTransition =
                                                 mlScene.fullBleedSource(
                                                     uiState = uiState,
@@ -2409,7 +2409,7 @@ fun PlayerScreen(
 
                                                 if (activeLyricsAboveArtwork) placeActiveLyrics()
 
-                                                // MetroLoop: Classic / Sketch Wave replace the pane slide, but only where they draw the artwork.
+                                                // MetroLoop: Classic and the Ander effects replace the pane slide, but only where they draw the artwork.
                                                 val mlSwipe =
                                                     mlScene.swipe(
                                                         swipeEnabled = artworkSwipeEnabled,
@@ -2554,7 +2554,7 @@ fun PlayerScreen(
                                                                         .clip(albumArtShape)
                                                                         .then(mlScene.cardModifier), // MetroLoop: H6, T14
                                                             ) {
-                                                                // MetroLoop: Classic / Sketch Wave song-change transition; Metrolist's art is unchanged.
+                                                                // MetroLoop: Classic and the Ander effects song-change transition; Metrolist's art is unchanged.
                                                                 mlScene.artworkCard(
                                                                     uiState = uiState,
                                                                     artworkUrl = currentSong.displayThumbnail,

@@ -2,6 +2,7 @@
 // Effect design after Obsidian Music v3.5.1 by Varun (github.com/Varun7009): song-change driver selection.
 package com.metrolist.shared.ui.metroloop.transition
 
+import com.metrolist.shared.ui.metroloop.anderfx.SongChangeEffect
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -134,130 +135,52 @@ class ArtworkChangeSourceTest {
 
 class ArtworkDriverSelectionTest {
     @Test
-    fun manualSkipUsesTheCompressedDriver() {
+    fun manualSkipAndAutomaticAdvanceUseTheSameEffectPlan() {
         assertEquals(ArtworkDriver.MANUAL_SKIP, selectArtworkDriver(ArtworkChangeSource.MANUAL, mixActive = false))
-    }
-
-    @Test
-    fun automaticAdvanceUsesTheNaturalDriver() {
         assertEquals(ArtworkDriver.NATURAL, selectArtworkDriver(ArtworkChangeSource.AUTO, mixActive = false))
+        assertEquals(
+            listOf(DriverStep.WaitForArt(SONG_CHANGE_ART_WAIT_MAX_MS), DriverStep.Tween(1f, SongChangeEffect.SOFT_COLOURS.durationMs)),
+            planDriverSteps(ArtworkDriver.MANUAL_SKIP, SongChangeEffect.SOFT_COLOURS),
+        )
+        assertEquals(
+            planDriverSteps(ArtworkDriver.MANUAL_SKIP, SongChangeEffect.SOFT_COLOURS),
+            planDriverSteps(ArtworkDriver.NATURAL, SongChangeEffect.SOFT_COLOURS),
+        )
     }
 
     @Test
     fun crossfadeFollowsTheMixForManualAndAutomaticChanges() {
         assertEquals(ArtworkDriver.MIX, selectArtworkDriver(ArtworkChangeSource.MANUAL, mixActive = true))
         assertEquals(ArtworkDriver.MIX, selectArtworkDriver(ArtworkChangeSource.AUTO, mixActive = true))
-        assertTrue(planDriverSteps(ArtworkDriver.MIX, 0).isEmpty())
+        assertTrue(planDriverSteps(ArtworkDriver.MIX, SongChangeEffect.SOFT_COLOURS).isEmpty())
+        assertTrue(planDriverSteps(ArtworkDriver.NONE, SongChangeEffect.SOFT_COLOURS).isEmpty())
     }
 
     @Test
-    fun manualDriverPlaysTheRecoveredProfile() {
+    fun eachEffectRunsItsOwnDurationFromChangeJs() {
         assertEquals(
-            listOf(
-                DriverStep.Tween(680, 280),
-                DriverStep.Tween(1220, 240),
-                DriverStep.WaitForArt(800),
-                DriverStep.Tween(2900, 1210),
+            mapOf(
+                SongChangeEffect.WET_INK to 900,
+                SongChangeEffect.PRINT_DOTS to 820,
+                SongChangeEffect.THICK_GLASS to 780,
+                SongChangeEffect.SOFT_COLOURS to 950,
             ),
-            planDriverSteps(ArtworkDriver.MANUAL_SKIP, 0),
+            SongChangeEffect.entries.associateWith { it.durationMs },
         )
-    }
-
-    @Test
-    fun naturalDriverPlaysTheFullTimelineInRealTime() {
-        assertEquals(
-            listOf(
-                DriverStep.Tween(1220, 1220),
-                DriverStep.WaitForArt(800),
-                DriverStep.Tween(2900, 1680),
-            ),
-            planDriverSteps(ArtworkDriver.NATURAL, 0),
-        )
-    }
-
-    @Test
-    fun manualDriverIsMuchShorterThanTheNaturalOne() {
-        fun total(steps: List<DriverStep>) = steps.filterIsInstance<DriverStep.Tween>().sumOf { it.durationMs }
-        assertEquals(1730, total(planDriverSteps(ArtworkDriver.MANUAL_SKIP, 0)))
-        assertEquals(2900, total(planDriverSteps(ArtworkDriver.NATURAL, 0)))
-    }
-
-    @Test
-    fun plansResumeFromAMidSessionPosition() {
-        // Halfway through the retract: only the rest of that stage, the wait and the remainder are left.
-        assertEquals(
-            listOf(
-                DriverStep.Tween(1220, 120),
-                DriverStep.WaitForArt(800),
-                DriverStep.Tween(2900, 1210),
-            ),
-            planDriverSteps(ArtworkDriver.MANUAL_SKIP, 950),
-        )
-        // Once the incoming art is visible there is nothing to wait for.
-        assertEquals(
-            listOf(DriverStep.Tween(2900, 1210)),
-            planDriverSteps(ArtworkDriver.MANUAL_SKIP, 1220),
-        )
-    }
-
-    @Test
-    fun skipDuringTheSweepFastForwardsThenContinuesWithTheNewDriver() {
-        val steps = planRetargetSteps(ArtworkDriver.MANUAL_SKIP, 300)
-        assertEquals(DriverStep.Tween(680, retarget(300).durationMs), steps.first())
-        assertEquals(
-            listOf(DriverStep.Tween(1220, 240), DriverStep.WaitForArt(800), DriverStep.Tween(2900, 1210)),
-            steps.drop(1),
-        )
-        // A natural session that is skipped by hand keeps its own driver for the rest.
-        val natural = planRetargetSteps(ArtworkDriver.NATURAL, 300)
-        assertEquals(DriverStep.Tween(680, retarget(300).durationMs), natural.first())
-        assertEquals(DriverStep.Tween(1220, 540), natural[1])
-    }
-
-    @Test
-    fun skipDuringTheRetractStillWaitsForTheNewArt() {
-        // Next at t = 0, then Next at 900 ms: the fast-forward ends at 1220 ms, where the incoming pane
-        // still holds the first skip's art. The reveal must wait for the new art before it starts.
-        val steps = planRetargetSteps(ArtworkDriver.MANUAL_SKIP, 900)
-        assertEquals(
-            listOf(
-                DriverStep.Tween(1220, retarget(900).durationMs),
-                DriverStep.WaitForArt(800),
-                DriverStep.Tween(2900, 1210),
-            ),
-            steps,
-        )
-        assertEquals(
-            listOf(
-                DriverStep.Tween(1220, retarget(900).durationMs),
-                DriverStep.WaitForArt(800),
-                DriverStep.Tween(2900, 1680),
-            ),
-            planRetargetSteps(ArtworkDriver.NATURAL, 900),
-        )
-    }
-
-    @Test
-    fun everyRetargetBelowTheRetractEndWaitsForArt() {
-        for (driver in listOf(ArtworkDriver.MANUAL_SKIP, ArtworkDriver.NATURAL)) {
-            for (elapsed in 0 until SKETCH_RETRACT_END_MS step 20) {
-                val steps = planRetargetSteps(driver, elapsed)
-                val wait = steps.indexOfFirst { it is DriverStep.WaitForArt }
-                val reveal = steps.indexOfLast { it is DriverStep.Tween }
-                assertTrue(wait in 0 until reveal, "no wait before the reveal at $elapsed ms for $driver")
-            }
+        for (effect in SongChangeEffect.entries) {
+            val steps = planDriverSteps(ArtworkDriver.MANUAL_SKIP, effect)
+            assertEquals(SONG_CHANGE_ART_WAIT_MAX_MS, (steps.first() as DriverStep.WaitForArt).maxMs, "$effect")
+            assertEquals(effect.durationMs, (steps.last() as DriverStep.Tween).durationMs, "$effect")
         }
     }
 
     @Test
-    fun aFreshPlanStillSkipsTheWaitOnceTheIncomingArtIsVisible() {
-        assertTrue(planDriverSteps(ArtworkDriver.MANUAL_SKIP, 1500).none { it is DriverStep.WaitForArt })
-        assertTrue(planDriverSteps(ArtworkDriver.MANUAL_SKIP, 1100).any { it is DriverStep.WaitForArt })
-    }
-
-    @Test
-    fun skipAfterTheIncomingArtShowsRestartsFromZero() {
-        assertEquals(planDriverSteps(ArtworkDriver.MANUAL_SKIP, 0), planRetargetSteps(ArtworkDriver.MANUAL_SKIP, 1500))
+    fun plansResumeFromAMidSessionPosition() {
+        val effect = SongChangeEffect.WET_INK
+        assertEquals(
+            listOf(DriverStep.Tween(1f, (effect.durationMs * 0.5f).toInt())),
+            planDriverSteps(ArtworkDriver.MANUAL_SKIP, effect, fromProgress = 0.5f, waitForArt = false),
+        )
     }
 }
 
@@ -354,27 +277,27 @@ class MixChangeGateTest {
 
 class MixWallClockTest {
     @Test
-    fun wallTimeNeverRunsBackwardsWithinOneCrossfade() {
-        var wall = 0
+    fun progressNeverRunsBackwardsWithinOneCrossfade() {
         var progress = 0f
-        // A dipping progress sample (below the restart drop) must not move the wall back.
+        var mix = 0f
+        // A dipping progress sample (below the restart drop) must not move progress back.
         for (next in listOf(0.1f, 0.3f, 0.29f, 0.5f, 0.49f, 0.76f, 0.75f, 0.95f, 1f)) {
-            val updated = nextMixWallMs(wall, progress, next)
-            assertTrue(updated >= wall, "wall went back at progress $next: $wall -> $updated")
-            wall = updated
-            progress = next
+            val updated = nextMixProgress(progress, mix, next)
+            assertTrue(updated >= progress, "progress went back at $next: $progress -> $updated")
+            progress = updated
+            mix = next
         }
-        assertEquals(SKETCH_WAVE_DURATION_MS, wall)
+        assertEquals(1f, progress)
     }
 
     @Test
     fun aReversedProgressReadingCannotPlayTheTimelineBackwards() {
-        // The engine's own progress is used, so a flip never turns 0.6 into 0.4. If it did, the wall holds.
-        assertEquals(mixToWallMs(0.6f), nextMixWallMs(mixToWallMs(0.6f), 0.6f, 0.4f))
+        // The engine's own progress is used, so a flip never turns 0.6 into 0.4. If it did, progress holds.
+        assertEquals(0.6f, nextMixProgress(0.6f, 0.6f, 0.4f))
     }
 
     @Test
     fun aNewCrossfadeStartsOver() {
-        assertEquals(0, nextMixWallMs(SKETCH_WAVE_DURATION_MS, 0.99f, 0f))
+        assertEquals(0f, nextMixProgress(0.98f, 0.99f, 0f))
     }
 }

@@ -43,8 +43,8 @@ internal fun swipeArtworkMode(
         else -> SwipeArtworkMode.SLIDE
     }
 
-/** CLASSIC and SKETCH_WAVE play on every track change, swipes included. */
-internal fun SongTransitionKind.playsOnSwipe(): Boolean = this == SongTransitionKind.CLASSIC || this == SongTransitionKind.SKETCH_WAVE
+/** CLASSIC and the four Ander effects play on every track change, swipes included. */
+internal fun SongTransitionKind.playsOnSwipe(): Boolean = this == SongTransitionKind.CLASSIC || songChangeEffect() != null
 
 /**
  * The branch of the player that composes [MetroLoopArtworkTransition] (the compact thumbnail). The render

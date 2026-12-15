@@ -56,7 +56,7 @@ internal fun artworkTransitionHostsArtwork(
 ): Boolean = (compactSlot || fullBleedSlot) && hasArtwork && transitionEnabled
 
 /**
- * Whether Classic or Sketch Wave plays on a change in the full-bleed layer. Every change plays, swipes included
+ * Whether Classic or an Ander effect plays on a change in the full-bleed layer. Every change plays, swipes included
  * (owner's revised Q1). METROLIST renders Metrolist's own cross-fade and NONE (motion off) swaps instantly.
  */
 internal fun fullBleedTransitionRuns(
@@ -85,7 +85,7 @@ internal class ContrastForward<C : Any>(
  * Keeps the title colours on the art that is actually on screen while the song-change transition runs.
  *
  * Both panes of the transition report their own contrast. Only the pane that is visible may drive the colours:
- * the incoming cover's contrast is held until it is revealed (about 1.2 s into a Sketch Wave session), so the
+ * the incoming cover's contrast is held until it is revealed (the reveal midpoint of the effect session), so the
  * text does not flip at the start of the change. [held] is the contrast of the art on screen, so a new song
  * can be handed the previous colours while its own art is still hidden.
  */
@@ -128,7 +128,7 @@ internal class FullBleedContrastGate<C : Any> {
  * and not from the song on screen (which lags the playing one while a cover loads, spec 5.2 item 3).
  *
  * - still to still: the transition runs.
- * - still to video: the slot is closed from the first composition of the change, so no Sketch is started and then aborted.
+ * - still to video: the slot is closed from the first composition of the change, so no effect session is started and then aborted.
  * - video to still: the slot stays closed through Metrolist's own cover cross-fade ([VIDEO_COVER_FADE_HOLD_MS]), so the
  *   host does not replace that fade with a cut when the displayed song flips.
  * - video to video: Metrolist's cross-fade, as before.
