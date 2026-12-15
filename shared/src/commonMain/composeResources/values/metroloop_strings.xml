@@ -269,6 +269,12 @@
     <string name="metroloop_homea_mix_one_mix">With %1$s, %2$s and songs you haven't heard.</string>
     <string name="metroloop_homea_mix_one_mix_two">With %1$s and songs you haven't heard.</string>
     <string name="metroloop_homea_mix_one_mix_one">Songs you know and songs you haven't heard.</string>
+    <!-- T93: used while a mix has no songs that are new to the owner, or is not ready yet, so nothing is promised. -->
+    <string name="metroloop_homea_mix_known">With %1$s, %2$s and more of your music.</string>
+    <string name="metroloop_homea_mix_known_two">With %1$s and more of your music.</string>
+    <string name="metroloop_homea_mix_known_one">A mix of your music.</string>
+    <string name="metroloop_homea_mix_numbers_known">%1$s · %2$s</string>
+    <string name="metroloop_homeb_mix_songs_in_mix">songs in\nthis mix</string>
     <string name="metroloop_homea_mix_title">Your
 Mix</string>
     <string name="metroloop_homea_mix_numbers">%1$s · %2$s, %3$s</string>

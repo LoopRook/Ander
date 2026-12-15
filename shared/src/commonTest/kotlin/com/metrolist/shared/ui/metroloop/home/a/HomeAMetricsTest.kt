@@ -117,6 +117,13 @@ class HomeAMetricsTest {
     }
 
     @Test
+    fun aMixOnlyPromisesNewSongsWhenItIsReadyAndHasSome() {
+        assertFalse(mixPromisesNew(null))
+        assertFalse(mixPromisesNew(30 to 0))
+        assertTrue(mixPromisesNew(30 to 1))
+    }
+
+    @Test
     fun layoutHoldsWhilePicksArrive() {
         val before = homeASections(full().copy(mix = null))
         val held = stableHomeASections(before, full(), loading = true)

@@ -76,6 +76,7 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_mix_led_by
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_new_to_you_count
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_play
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_see_songs
+import com.metrolist.shared.generated.resources.metroloop_homeb_mix_songs_in_mix
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeMixLook
@@ -313,7 +314,11 @@ private fun MixInfoPanel(
             maxLines = 1,
         )
         Text(
-            pluralStringResource(Res.plurals.metroloop_homeb_mix_new_to_you_count, counts.second, counts.second),
+            if (counts.second > 0) {
+                pluralStringResource(Res.plurals.metroloop_homeb_mix_new_to_you_count, counts.second, counts.second)
+            } else {
+                stringResource(Res.string.metroloop_homeb_mix_songs_in_mix) // never "0 new to you"
+            },
             modifier = Modifier.offset(metrics.dp(56f), metrics.dp(3f)),
             color = PanelInk,
             fontFamily = font,

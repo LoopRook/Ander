@@ -173,6 +173,9 @@ fun mixANumbers(
         else -> null
     }
 
+/** Whether the mix may say it holds songs the owner hasn't heard: only when it is ready and really has some. */
+fun mixPromisesNew(counts: Pair<Int, Int>?): Boolean = counts != null && counts.second > 0
+
 /** One cover's box at shrink [progress], without building the whole table (it is read for every cover on every frame). */
 fun mixASlot(
     progress: Float,
