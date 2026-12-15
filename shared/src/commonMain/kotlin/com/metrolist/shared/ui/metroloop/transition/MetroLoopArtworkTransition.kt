@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -293,6 +294,8 @@ private class SongChangeController(
         private set
     private val progressState = mutableFloatStateOf(1f)
     val progress: Float get() = progressState.floatValue
+    private val warmTick = mutableIntStateOf(0)
+    val warmVersion: Int get() = warmTick.intValue
     private var driveJob: Job? = null
     private var mixJob: Job? = null
     private var mixProgressLast = 0f
@@ -312,7 +315,7 @@ private class SongChangeController(
 
     private fun startRunLog() {
         runLog?.finish()
-        runLog = AnderFxRunLog(effect.debugName)
+        runLog = AnderFxRunLog(effect.debugName).also { it.start() }
     }
 
     private fun finishRunLog() {
@@ -416,6 +419,7 @@ private class SongChangeController(
                     when (step) {
                         is DriverStep.WaitForArt -> {
                             awaitArtwork(::incomingReady, step.maxMs)
+                            warmUpFrames()
                         }
 
                         is DriverStep.Tween -> {
@@ -429,6 +433,15 @@ private class SongChangeController(
                 }
                 settle()
             }
+    }
+
+    /** Draws the panes at progress 0 for a couple of frames so shader compilation and texture upload happen before motion. */
+    private suspend fun warmUpFrames() {
+        repeat(SONG_CHANGE_WARM_FRAMES) {
+            withFrameNanos { }
+            warmTick.intValue++
+        }
+        withFrameNanos { }
     }
 
     /** Starts a crossfade session. The mix job is the only writer of `progress` until it is stopped. */
@@ -587,10 +600,11 @@ private fun AnderFxArtwork(
                     val isOutgoing = current?.outSlot == slot
                     val slotModifier =
                         Modifier.fillMaxSize().zIndex(if (isOutgoing) 0f else 1f).graphicsLayer {
+                            if (controller.warmVersion < 0) return@graphicsLayer
                             if (current != null) {
                                 alpha = controller.slotAlpha(slot, renderer)
                                 if (!effectOnCover) applySongChangeFrame(controller, shader, renderer, slot, effectOnCover)
-                                if (renderer == SongChangeRenderer.CROSSFADE && slot == current.inSlot) controller.recordDrawnFrame()
+                                if (slot == current.inSlot) controller.recordDrawnFrame()
                             } else if (!effectOnCover) {
                                 renderEffect = null
                             }
@@ -619,11 +633,11 @@ private fun GraphicsLayerScope.applySongChangeFrame(
         renderEffect = null
         return
     }
+    if (controller.warmVersion < 0) return
     if (!effectOnCover && slot != current.outSlot && slot != current.inSlot) return
     val role = if (slot == current.outSlot) SONG_CHANGE_OLD_ROLE else SONG_CHANGE_NEW_ROLE
     val progress = controller.progress
     renderEffect = shader.renderEffect(progress, current.direction, role, size.width, size.height)
-    if (role == SONG_CHANGE_NEW_ROLE) controller.recordDrawnFrame()
 }
 
 // endregion

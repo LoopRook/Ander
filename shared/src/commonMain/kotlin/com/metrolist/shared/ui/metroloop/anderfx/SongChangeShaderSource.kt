@@ -96,8 +96,12 @@ internal val ANDER_FX_THICK_GLASS_SOURCE: String =
           // The swell is a bowed bar, fatter in the middle, leaning as it travels.
           float bow = sin(u.y * 3.1416);
           float half_ = 0.17 + 0.07 * bow;
-          float front = mix(-0.46, 1.74, travel(uProgress)) + 0.10 * bow + 0.05 * (u.y - 0.5) - 0.06;
+          // Start closer to the cover edge and shorten the run a little: the glass answers sooner without changing its shape.
+          float front = mix(-0.30, 1.74, travel(uProgress)) + 0.10 * bow + 0.05 * (u.y - 0.5) - 0.06;
           float x = (s - front) / half_;
+          // The new cover is transparent ahead of the glass; the old cover is hidden under the new one behind it.
+          if (uRole > 0.5 && x >= 0.22) return float4(0.0);
+          if (uRole < 0.5 && x <= -0.22) return float4(0.0);
           float inside = 1.0 - step(1.0, abs(x));
           float dome = max(1.0 - x * x, 0.0);
 
@@ -117,7 +121,9 @@ internal val ANDER_FX_THICK_GLASS_SOURCE: String =
           // Light: the far flank is in shade, the near flank catches two clean streaks, and the bar drops a shadow.
           float edge = pow(abs(x), 6.0) * inside;
           float shade = inside * (0.10 + 0.20 * smoothstep(-0.2, 1.0, x)) + edge * 0.30;
-          float shadow = (smoothstep(1.75, 1.0, x) * step(1.0, x) + smoothstep(-1.5, -1.0, x) * (1.0 - step(-1.0, x)) * 0.6) * 0.30;
+          // At progress 0 the old cover is still exactly the plain old cover; the shadow arrives with the first motion.
+          float shadow = (smoothstep(1.75, 1.0, x) * step(1.0, x) + smoothstep(-1.5, -1.0, x) * (1.0 - step(-1.0, x)) * 0.6) * 0.30
+                       * smoothstep(0.0, 0.05, uProgress);
           float streak = smoothstep(0.085, 0.0, abs(x + 0.52)) * (0.35 + 0.65 * bow) * 0.75
                        + smoothstep(0.035, 0.0, abs(x - 0.74)) * 0.45
                        + smoothstep(0.30, 0.0, abs(x + 0.50)) * 0.16;
@@ -135,31 +141,38 @@ internal val ANDER_FX_THICK_GLASS_SOURCE: String =
 internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
     ANDER_FX_SONG_CHANGE_HEAD + ANDER_FX_NOISE + ANDER_FX_SWEEP +
         """
-        // The picture's colour at one fixed spot of a tilted grid.
-        float3 spot(float2 g) {
-          float2 h = g / 4.2;
-          return cover((float2(0.809 * h.x - 0.588 * h.y, 0.809 * h.y + 0.588 * h.x) + 0.5) * uSize);
-        }
         float4 effect(float2 px) {
           float2 u = px / uSize;
           float s = along(u);
-          float2 w = float2(noise(u * 2.6 + 3.0), noise(u * 2.6 + 19.0)) - 0.5;
-          float d = mix(-0.75, 1.75, travel(uProgress)) - s - w.x * 0.44;
+          float wx = noise(u * 2.6 + 3.0) - 0.5;
+          float d = mix(-0.75, 1.75, travel(uProgress)) - s - wx * 0.44;
+          float a = uRole > 0.5 ? smoothstep(-0.17, 0.17, d) : 1.0;
+          // Only the pixels around the moving wave need the pools; the plain old and new covers skip the rest.
+          if (uRole > 0.5 && a <= 0.0) return float4(0.0);
+          if (uRole < 0.5 && d >= 0.17) return float4(0.0);
           float near = 1.0 - smoothstep(0.0, 0.52, abs(d));
+          if (near <= 0.001) return float4(cover(px) * a, a);
+
+          float wy = noise(u * 2.6 + 19.0) - 0.5;
+          float2 w = float2(wx, wy);
 
           // The picture itself slides and stretches before it lets go.
           float2 back = float2(uDirection, 0.0);
           float2 slide = (back * 0.16 * -sign(uRole - 0.5) + w * 0.55) * near * near;
           float3 pic = cover(px + slide * uSize);
 
-          // Pools: four fixed spots of the picture, blended softly, on a grid that the wave twists.
+          // Pools: three soft samples of the picture's own colours, blended by slowly turning weights on a grid
+          // that the wave twists. Continuous sampling leaves no cell corners, sides or steps on hard-edged covers.
           float2 v = u - 0.5 + w * float2(1.0, 1.3) * near + w.yx * 0.30 + back * d * 0.22;
-          float2 g = float2(0.809 * v.x + 0.588 * v.y, 0.809 * v.y - 0.588 * v.x) * 4.2;
-          float2 c = floor(g);
-          float2 f = g - c;
-          f = f * f * (3.0 - 2.0 * f);
-          float3 pool = mix(mix(spot(c), spot(c + float2(1.0, 0.0)), f.x),
-                            mix(spot(c + float2(0.0, 1.0)), spot(c + float2(1.0, 1.0)), f.x), f.y);
+          float2 tilt = float2(0.809 * v.x + 0.588 * v.y, 0.809 * v.y - 0.588 * v.x);
+          float3 s0 = cover((0.5 + v + float2(-0.20, -0.11)) * uSize);
+          float3 s1 = cover((0.5 + v + float2(0.18, -0.15)) * uSize);
+          float3 s2 = cover((0.5 + v + float2(0.02, 0.22)) * uSize);
+          float w0 = 0.5 + 0.5 * sin(tilt.x * 6.0 + tilt.y * 2.4 + 0.7);
+          float w1 = 0.5 + 0.5 * sin(tilt.y * 6.5 - tilt.x * 2.0 + 2.4);
+          float w2 = 0.5 + 0.5 * sin((tilt.x - tilt.y) * 5.2 + 4.3);
+          float wsum = max(w0 + w1 + w2, 0.001);
+          float3 pool = (s0 * w0 + s1 * w1 + s2 * w2) / wsum;
           float grey = dot(pool, float3(0.3, 0.55, 0.15));
           pool = clamp(mix(float3(grey), pool, 1.12), float3(0.0), float3(1.0));
 
@@ -167,7 +180,9 @@ internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
           // A breath of light rides the crest; on white it turns to a breath of shade.
           float crest = near * near * near;
           col = mix(col, col * 0.80 + 0.20 * (1.0 - grey), crest * 0.7);
-          float a = uRole > 0.5 ? smoothstep(-0.17, 0.17, d) : 1.0;
+          // Fine dither against bands in the soft colour pools.
+          float dither = (hash(floor(px)) - 0.5) / 255.0;
+          col = clamp(col + float3(dither), float3(0.0), float3(1.0));
           return float4(col * a, a);
         }
         half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }

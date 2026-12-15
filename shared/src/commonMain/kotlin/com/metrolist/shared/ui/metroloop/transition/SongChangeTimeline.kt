@@ -7,6 +7,9 @@ import kotlin.math.roundToInt
 /** How long a skip waits for the incoming picture before revealing it; the old cover stays whole meanwhile. */
 internal const val SONG_CHANGE_ART_WAIT_MAX_MS = 800
 
+/** Frames drawn at progress 0 after the picture is ready, warming the compiled shader and cover textures before motion. */
+internal const val SONG_CHANGE_WARM_FRAMES = 2
+
 /** Crossfade progress at which the title contrast follows the incoming cover. */
 internal const val SONG_CHANGE_VISIBLE_PROGRESS = 0.5f
 

@@ -47,8 +47,8 @@ class ArtworkChangeSourceTest {
             selectArtworkDriver(ArtworkChangeSource.SWIPE, mixActive = false),
         )
         assertEquals(
-            planDriverSteps(ArtworkDriver.MANUAL_SKIP, 0),
-            planDriverSteps(selectArtworkDriver(ArtworkChangeSource.SWIPE, mixActive = false), 0),
+            planDriverSteps(ArtworkDriver.MANUAL_SKIP, SongChangeEffect.SOFT_COLOURS),
+            planDriverSteps(selectArtworkDriver(ArtworkChangeSource.SWIPE, mixActive = false), SongChangeEffect.SOFT_COLOURS),
         )
     }
 
@@ -72,7 +72,7 @@ class ArtworkChangeSourceTest {
                 assertTrue(selectArtworkDriver(source, mix) != ArtworkDriver.NONE, "$source mix=$mix")
             }
         }
-        assertTrue(planDriverSteps(ArtworkDriver.NONE, 0).isEmpty())
+        assertTrue(planDriverSteps(ArtworkDriver.NONE, SongChangeEffect.SOFT_COLOURS).isEmpty())
     }
 
     @Test
@@ -162,7 +162,7 @@ class ArtworkDriverSelectionTest {
             mapOf(
                 SongChangeEffect.WET_INK to 900,
                 SongChangeEffect.PRINT_DOTS to 820,
-                SongChangeEffect.THICK_GLASS to 780,
+                SongChangeEffect.THICK_GLASS to 624,
                 SongChangeEffect.SOFT_COLOURS to 950,
             ),
             SongChangeEffect.entries.associateWith { it.durationMs },

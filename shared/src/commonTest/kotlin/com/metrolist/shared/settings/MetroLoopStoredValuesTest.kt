@@ -83,10 +83,10 @@ class MetroLoopStoredValuesTest {
     fun aCustomStyleWithTheLegacyTransitionKeepsAllItsOtherOptions() {
         val map =
             ownersPhone().apply {
-                putInt("metroloop_live_background", 0)
+                putInt("metroloop_live_background", MetroLoopToggle.OFF.ordinal)
                 putInt("metroloop_live_background_look", LiveBackgroundLook.CREAM.ordinal)
                 putInt("metroloop_progress_bar", 2)
-                putInt("metroloop_press_squish", 0)
+                putInt("metroloop_press_squish", MetroLoopToggle.OFF.ordinal)
             }
         val options = Settings(map).metroLoopStyleOptions()
         assertEquals(

@@ -47,7 +47,7 @@ internal expect fun rememberAnderFxBackgroundShader(look: LiveBackgroundLook): A
  * @param onShaderFrame called with the active shader on each drawn shader frame, for the debug timing log.
  */
 @Composable
-internal expect fun Modifier.metroLoopBloomOverlay(
+expect fun Modifier.metroLoopBloomOverlay(
     progress: () -> Float,
     origin: () -> Offset,
     primary: Color,

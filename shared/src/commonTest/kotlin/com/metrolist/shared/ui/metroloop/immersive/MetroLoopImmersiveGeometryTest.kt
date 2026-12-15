@@ -14,31 +14,59 @@ class MetroLoopImmersiveGeometryTest {
     ) = assertEquals(expected, actual, 0.001f, message)
 
     @Test
-    fun theFadeFollowsTheRecordedStops() {
-        val expected = listOf(0f to 1f, 0.5f to 1f, 0.68f to 0.9f, 0.8f to 0.6f, 0.9f to 0.25f, 1f to 0f)
-        for ((at, alpha) in expected) near(alpha, immersiveFadeAlpha(at), "at $at")
+    fun theFadeIsAnEasedRampWithZeroSlopeEnds() {
+        // The sharp cover fades over 0.40..0.84 and the blurred continuation over 0.60..1; both same for every look.
+        near(1f, immersiveFadeAlpha(0f))
+        near(1f, immersiveFadeAlpha(0.39f))
+        near(1f, immersiveFadeAlpha(0.40f))
+        near(0.5f, immersiveFadeAlpha(0.62f))
+        near(0f, immersiveFadeAlpha(0.84f))
+        near(0f, immersiveFadeAlpha(1f))
+        near(1f, immersiveUnderlayFadeAlpha(0.60f))
+        near(0.5f, immersiveUnderlayFadeAlpha(0.80f))
+        near(0f, immersiveUnderlayFadeAlpha(1f))
+        // Eased ends: the first and last hundredth change far less than the middle.
+        val sharpStartDrop = immersiveFadeAlpha(0.40f) - immersiveFadeAlpha(0.41f)
+        val sharpMidDrop = immersiveFadeAlpha(0.615f) - immersiveFadeAlpha(0.625f)
+        val sharpEndDrop = immersiveFadeAlpha(0.83f) - immersiveFadeAlpha(0.84f)
+        assertTrue(sharpStartDrop < sharpMidDrop * 0.1f && sharpEndDrop < sharpMidDrop * 0.1f)
+        val underStartDrop = immersiveUnderlayFadeAlpha(0.60f) - immersiveUnderlayFadeAlpha(0.61f)
+        val underEndDrop = immersiveUnderlayFadeAlpha(0.99f) - immersiveUnderlayFadeAlpha(1f)
+        assertTrue(underStartDrop < 0.01f && underEndDrop < 0.01f)
     }
 
     @Test
-    fun theFadeIsLinearBetweenStopsAndNeverIncreases() {
-        near(0.95f, immersiveFadeAlpha(0.59f))
-        near(0.75f, immersiveFadeAlpha(0.74f))
-        near(0.425f, immersiveFadeAlpha(0.85f))
+    fun theFadeNeverIncreasesOrLeavesItsRange() {
         var last = 1f
         for (i in 0..100) {
             val a = immersiveFadeAlpha(i / 100f)
             assertTrue(a <= last + 1e-6f, "i=$i")
+            assertTrue(a in 0f..1f, "i=$i alpha=$a")
+            last = a
+        }
+        last = 1f
+        for (i in 0..100) {
+            val a = immersiveUnderlayFadeAlpha(i / 100f)
+            assertTrue(a <= last + 1e-6f, "i=$i")
+            assertTrue(a in 0f..1f, "i=$i alpha=$a")
             last = a
         }
         near(1f, immersiveFadeAlpha(-1f))
         near(0f, immersiveFadeAlpha(2f))
+        near(1f, immersiveUnderlayFadeAlpha(-1f))
+        near(0f, immersiveUnderlayFadeAlpha(2f))
     }
 
     @Test
-    fun theFadeTableHasMatchingLengthsAndStartsAtTheTopEndsAtTheBottom() {
+    fun theFadeTablesMatchTheirFunctionsAndSpanTheArt() {
         assertEquals(ImmersiveFadePositions.size, ImmersiveFadeAlphas.size)
+        assertEquals(ImmersiveFadePositions.size, ImmersiveUnderlayFadeAlphas.size)
         near(0f, ImmersiveFadePositions.first())
         near(1f, ImmersiveFadePositions.last())
+        for (i in ImmersiveFadePositions.indices) {
+            near(immersiveFadeAlpha(ImmersiveFadePositions[i]), ImmersiveFadeAlphas[i], "sharp $i")
+            near(immersiveUnderlayFadeAlpha(ImmersiveFadePositions[i]), ImmersiveUnderlayFadeAlphas[i], "underlay $i")
+        }
     }
 
     @Test

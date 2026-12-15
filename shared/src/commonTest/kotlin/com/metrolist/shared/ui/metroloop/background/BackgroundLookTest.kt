@@ -9,7 +9,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
-import kotlin.math.log
+import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -233,7 +233,7 @@ class BackgroundLookTest {
         val vy = zy - by
         val ru = ux * ux + uy * uy
         val rv = vx * vx + vy * vy
-        val far = 0.5f * (log(ru + 0.0010f) - log(rv + 0.0010f))
+        val far = 0.5f * (ln(ru + 0.0010f) - ln(rv + 0.0010f))
         val round = atan2(uy, ux) - atan2(vy, vx)
         val flow = round + far * 1.95f + turn(time * 0.24f)
         val fold = round - far * 0.85f - turn(time * 0.15f) + 1.3f

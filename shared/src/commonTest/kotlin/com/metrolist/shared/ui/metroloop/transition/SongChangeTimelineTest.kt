@@ -17,7 +17,7 @@ class SongChangeTimelineTest {
         assertEquals(1f, songChangeLayerAlpha(SongChangeRenderer.CROSSFADE, SONG_CHANGE_OLD_ROLE, 0f))
         assertEquals(0f, songChangeLayerAlpha(SongChangeRenderer.CROSSFADE, SONG_CHANGE_NEW_ROLE, 0f))
         assertEquals(0f, songChangeReveal(SongChangeRenderer.SHADER, 0f))
-        assertEquals(1f, songChangeReveal(SongChangeRenderer.CROSSFADE, 0f))
+        assertEquals(0f, songChangeReveal(SongChangeRenderer.CROSSFADE, 0f))
         // Both shader panes are drawn (old below, new above) and the shader's own role decides what shows.
         assertEquals(1f, songChangeLayerAlpha(SongChangeRenderer.SHADER, SONG_CHANGE_OLD_ROLE, 0f))
         assertEquals(1f, songChangeLayerAlpha(SongChangeRenderer.SHADER, SONG_CHANGE_NEW_ROLE, 0f))
@@ -64,7 +64,11 @@ class SongChangeTimelineTest {
         assertEquals(SkipRestart.RESTART_FROM_INCOMING, skipRestartMode(progress = 0.9f, incomingReady = true))
         // A fresh plan after a restart begins at progress 0 with the old cover whole and waits for the newest art.
         val steps = planDriverSteps(ArtworkDriver.MANUAL_SKIP, SongChangeEffect.THICK_GLASS, fromProgress = 0f, waitForArt = true)
-        assertEquals(listOf(DriverStep.WaitForArt(SONG_CHANGE_ART_WAIT_MAX_MS), DriverStep.Tween(1f, 780)), steps)
+        assertEquals(
+            listOf(DriverStep.WaitForArt(SONG_CHANGE_ART_WAIT_MAX_MS), DriverStep.Tween(1f, SongChangeEffect.THICK_GLASS.durationMs)),
+            steps,
+        )
+        assertEquals(624, SongChangeEffect.THICK_GLASS.durationMs)
     }
 
     @Test

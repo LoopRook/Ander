@@ -32,7 +32,7 @@
     <string name="metroloop_option_print_dots">Print dots</string>
     <string name="metroloop_option_thick_glass">Thick glass</string>
     <string name="metroloop_option_soft_colours">Soft colours</string>
-    <string name="metroloop_option_metrolist_desc">Metrolist&#39;s own song-change animation.</string>
+    <string name="metroloop_option_metrolist_desc">The app&#39;s own song-change animation.</string>
     <string name="metroloop_option_classic_desc">The old cover slides away and the new one slides in.</string>
     <string name="metroloop_option_wet_ink_desc">The new cover soaks in like ink on wet paper, with a ragged edge that runs, pools and dries.</string>
     <string name="metroloop_option_print_dots_desc">The cover breaks into printed colour dots that shrink, change over and grow back as the new cover.</string>

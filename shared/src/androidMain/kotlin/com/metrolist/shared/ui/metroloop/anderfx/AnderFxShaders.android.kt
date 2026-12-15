@@ -14,11 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.ui.metroloop.transition.ANDER_FX_SHADER_MIN_SDK
+import android.graphics.RenderEffect as AndroidRenderEffect
 
 private const val TAG = "AnderFx"
 
@@ -72,7 +74,7 @@ private class AndroidSongChangeShader(
         var direction = 0
         var width = 0f
         var height = 0f
-        var effect: androidx.compose.ui.graphics.RenderEffect? = null
+        var effect: RenderEffect? = null
     }
 
     override fun renderEffect(
@@ -81,7 +83,7 @@ private class AndroidSongChangeShader(
         role: Int,
         widthPx: Float,
         heightPx: Float,
-    ): androidx.compose.ui.graphics.RenderEffect {
+    ): RenderEffect {
         val slot = cached[if (role > 0) 1 else 0]
         val dir = if (direction >= 0) 1 else -1
         slot.effect?.let {
@@ -93,10 +95,7 @@ private class AndroidSongChangeShader(
         shader.setFloatUniform("uProgress", progress)
         shader.setFloatUniform("uDirection", dir.toFloat())
         shader.setFloatUniform("uRole", if (role > 0) 1f else 0f)
-        val effect =
-            androidx.graphics.RenderEffect
-                .createRuntimeShaderEffect(shader, "uCover")
-                .asComposeRenderEffect()
+        val effect = AndroidRenderEffect.createRuntimeShaderEffect(shader, "uCover").asComposeRenderEffect()
         slot.paramsSet = true
         slot.progress = progress
         slot.direction = dir
@@ -125,7 +124,7 @@ private fun sharedBloomShader(): RuntimeShader? {
 }
 
 @Composable
-internal actual fun Modifier.metroLoopBloomOverlay(
+actual fun Modifier.metroLoopBloomOverlay(
     progress: () -> Float,
     origin: () -> Offset,
     primary: Color,
@@ -144,7 +143,7 @@ internal actual fun Modifier.metroLoopBloomOverlay(
         val p = currentProgress.value()
         if (p > 0f && p < 1f) {
             val o = currentOrigin.value()
-            runLog.start()
+            runLog.startIfFinished()
             runLog.recordFrame()
             shader.setFloatUniform("uSize", size.width, size.height)
             shader.setFloatUniform("uOrigin", o.x * size.width, o.y * size.height)

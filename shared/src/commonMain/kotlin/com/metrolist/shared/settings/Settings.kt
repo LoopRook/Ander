@@ -382,7 +382,9 @@ class Settings(
         val master = runCatching { settings.getBoolean(MetroLoopLegacyMasterKey, false) }.getOrDefault(false)
         migratedMetroLoopStyleValues(master, stored).forEach { (key, ordinal) -> settings.putInt(key, ordinal) }
         if (!runCatching { settings.getBoolean(MetroLoopSongTransitionV2Key, false) }.getOrDefault(false)) {
-            migratedLegacySongTransitionOrdinal(stored[MetroLoopSongTransitionKey])?.let { settings.putInt(MetroLoopSongTransitionKey, it) }
+            if (stored[MetroLoopSongTransitionKey] == LEGACY_SKETCH_WAVE_ORDINAL) {
+                settings.putInt(MetroLoopSongTransitionKey, SongTransitionStyle.SOFT_COLOURS.ordinal)
+            }
             settings.putBoolean(MetroLoopSongTransitionV2Key, true)
         }
     }

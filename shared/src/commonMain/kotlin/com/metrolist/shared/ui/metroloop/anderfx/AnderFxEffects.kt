@@ -10,7 +10,7 @@ enum class SongChangeEffect(
 ) {
     WET_INK("Wet ink", 900),
     PRINT_DOTS("Print dots", 820),
-    THICK_GLASS("Thick glass", 780),
+    THICK_GLASS("Thick glass", 624),
     SOFT_COLOURS("Soft colours", 950),
 }
 

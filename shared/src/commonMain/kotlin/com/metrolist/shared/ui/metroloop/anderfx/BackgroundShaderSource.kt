@@ -29,7 +29,7 @@ private const val COLOR_HELPERS =
 internal val ANDER_FX_FLOW_SOURCE: String =
     BACKGROUND_HEAD + ANDER_FX_NOISE + ANDER_FX_READABLE + COLOR_HELPERS +
         """
-        // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+        // MPL-2.0: This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
         // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
         //
         // Port of Vellum's Flow at its defaults (warp 0.6, swirl 0.1, pace 0.5, seed 0), except scale:

@@ -7,41 +7,48 @@ import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
 /**
- * Debug-only timing of one effect run: frames drawn and the average and worst gap between them. Logs one `AnderFx`
- * line when the run finishes; compiled out of release logging by the BuildConfig.DEBUG check.
+ * Debug-only timing of one effect run: the first frame, then the average and worst gap between later frames. Logs one
+ * `AnderFx` line when the run finishes; a run with no drawn frames is left out.
  */
 internal class AnderFxRunLog(
     private val name: String,
 ) {
     private var clock = TimeSource.Monotonic.markNow()
     private var lastNanos = 0L
+    private var firstFrameNanos = 0L
     private var frames = 0
-    private var gaps = 0
+    private var laterGaps = 0
     private var totalGapNanos = 0L
     private var worstGapNanos = 0L
-    private var finished = false
+    private var finished = true
 
-    /** Begins a new run after the previous one was finished (for a reused effect such as the Bloom overlay). */
+    /** Begins a new run. */
     fun start() {
-        if (!finished) return
         clock = TimeSource.Monotonic.markNow()
         lastNanos = 0L
+        firstFrameNanos = 0L
         frames = 0
-        gaps = 0
+        laterGaps = 0
         totalGapNanos = 0L
         worstGapNanos = 0L
         finished = false
+    }
+
+    /** Starts a new run only when the previous one was finished (for a reused effect such as Bloom). */
+    fun startIfFinished() {
+        if (finished) start()
     }
 
     fun recordFrame() {
         if (finished) return
         val now = clock.elapsedNow().inWholeNanoseconds
         if (frames == 0) {
+            firstFrameNanos = now
             lastNanos = now
         } else {
             val gap = (now - lastNanos).coerceAtLeast(0L)
             totalGapNanos += gap
-            gaps++
+            laterGaps++
             if (gap > worstGapNanos) worstGapNanos = gap
             lastNanos = now
         }
@@ -51,13 +58,12 @@ internal class AnderFxRunLog(
     fun finish() {
         if (finished) return
         finished = true
-        if (!BuildConfig.DEBUG) return
-        val averageMs = if (gaps > 0) totalGapNanos.toDouble() / gaps / 1_000_000.0 else 0.0
+        if (frames == 0) return
+        val firstMs = firstFrameNanos.toDouble() / 1_000_000.0
+        val averageMs = if (laterGaps > 0) totalGapNanos.toDouble() / laterGaps / 1_000_000.0 else 0.0
         val worstMs = worstGapNanos.toDouble() / 1_000_000.0
-        YtLogger.d(
-            "AnderFx",
-            "$name frames=$frames avg=${oneDecimal(averageMs)}ms worst=${oneDecimal(worstMs)}ms",
-        )
+        val message = "$name frames=$frames first=${oneDecimal(firstMs)}ms avg=${oneDecimal(averageMs)}ms worst=${oneDecimal(worstMs)}ms"
+        if (BuildConfig.DEBUG) YtLogger.d("AnderFx", message)
     }
 
     private fun oneDecimal(value: Double): String {
