@@ -43,11 +43,11 @@ import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.HomeStyle // MetroLoop: T85
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.settings.HomeStyle // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState // MetroLoop: T85
