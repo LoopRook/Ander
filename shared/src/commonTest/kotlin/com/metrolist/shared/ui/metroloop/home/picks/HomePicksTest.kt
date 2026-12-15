@@ -653,7 +653,9 @@ class HomePicksTest {
 
             source.fail = { false }
             picks.refresh()
-            assertFalse(picks.loadFailed.value, "a good refresh clears it")
+            assertTrue(picks.loadFailed.value, "an ordinary refresh waits out the pause after a failure")
+            picks.tryAgain()
+            assertFalse(picks.loadFailed.value, "the Try again button asks at once, and a good answer clears it")
             assertFalse(picks.busy.value)
         }
 

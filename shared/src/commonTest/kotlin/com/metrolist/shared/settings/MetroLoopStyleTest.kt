@@ -97,6 +97,7 @@ class MetroLoopStyleTest {
     @Test
     fun aStrayAutoReadsAsTheMetrolistValue() {
         val settings = Settings(MapSettings())
+        settings.applyMetroLoopStyle(metrolist)
         settings.metroLoopPlayerLayout = MetroLoopPlayerLayout.AUTO
         settings.metroLoopSongTransition = SongTransitionStyle.AUTO
         settings.metroLoopProgressBar = ProgressBarStyle.AUTO

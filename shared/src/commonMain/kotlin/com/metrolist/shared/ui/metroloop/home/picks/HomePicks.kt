@@ -424,6 +424,12 @@ class HomePicks(
         }
     }
 
+    /** The Try again button: the owner asks, so the thirty-minute pause after a failed request does not hold it back. */
+    suspend fun tryAgain() {
+        synchronized(memory) { failedAt.clear() }
+        refresh()
+    }
+
     /** Another leader; that leader's mix stays the same all day, and is asked for again when its radio failed. */
     suspend fun lead(artistId: String) {
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
