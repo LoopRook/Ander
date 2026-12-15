@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homea_web_cover
-import com.metrolist.shared.generated.resources.metroloop_homea_web_help
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
 import com.metrolist.shared.model.ArtistItem
@@ -164,14 +163,11 @@ internal fun HomeAWeb(
     val pxPerDesign = density.density * area.metrics.scale
     val fontScale = density.fontScale
     val heading = stringResource(Res.string.metroloop_homeb_web_heading)
-    val help = stringResource(Res.string.metroloop_homea_web_help)
     val side = area.metrics.dp(WEB_A_SIDE)
     val widthScale = area.metrics.scale
     val nameSize = petalsNameSp(centreName, fontScale, widthScale)
     val headingSp = PETALS_HEADING_FONT * widthScale
     val headingLineSp = PETALS_HEADING_LINE * widthScale
-    val helpSp = 15f * widthScale
-    val helpLineSp = 21f * widthScale
 
     // The nudge: 200 ms after the web comes into view, again 4 s later, and never after a cover was used.
     val windowHeight = LocalWindowInfo.current.containerSize.height
@@ -256,20 +252,6 @@ internal fun HomeAWeb(
             letterSpacing = (-0.065).em,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = help,
-            modifier =
-                Modifier
-                    .offset(x = side, y = area.metrics.dp(PETALS_HELP_TOP))
-                    .width(area.metrics.dp(PETALS_BLOCK_WIDTH - WEB_A_SIDE * 2f)),
-            color = look.inkSoft,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Normal,
-            fontSize = helpSp.sp,
-            lineHeight = helpLineSp.sp,
-            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Box(

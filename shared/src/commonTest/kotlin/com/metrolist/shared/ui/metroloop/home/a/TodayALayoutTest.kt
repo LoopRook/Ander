@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T61: the deck rules of style A's Three for today and the row count of You used to play these. Names here are invented.
+ * T61: the deck rules of style A's Three for today and the row count of It's been a while. Names here are invented.
  */
 
 package com.metrolist.shared.ui.metroloop.home.a

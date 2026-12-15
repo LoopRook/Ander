@@ -25,8 +25,8 @@ const val PETALS_NAME_WIDTH = 348f
 const val PETALS_NAME_MAX_SP = 78f
 const val PETALS_NAME_MIN_SP = 20f
 
-/** The help line starts under the name; the collage starts under that (the mockup's 156 and 196). */
-const val PETALS_HELP_TOP = 156f
+/** The giant name ends above 156; the collage starts at 196 (the mockup's help line between them was removed). */
+const val PETALS_NAME_BOTTOM = 156f
 const val PETALS_STAGE_TOP = 196f
 
 /** The stage must hold the lowest chip: 196 + 412 = 608, and the lowest chip ends at 604. */

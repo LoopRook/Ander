@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T61: "You used to play these" in style A (measurements section 8): up to four song rows with a 52 cover, a title and
+ * T61: "It's been a while" in style A (measurements section 8): up to four song rows with a 52 cover, a title and
  * the artist. Fewer songs show fewer rows and no song hides the whole part, which the page metrics already decide.
  * A tap plays the list from that row.
  */

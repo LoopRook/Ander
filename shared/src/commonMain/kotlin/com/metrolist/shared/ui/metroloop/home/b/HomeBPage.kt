@@ -131,6 +131,7 @@ fun HomeBPage(
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
         val realStatusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val pxPerUnit = density.density * metrics.scale
+        val room = rememberHomeBRoom(look, LocalHomeBAnimations.current)
         // The Today part's height follows its cards but never moves what the reader is looking at (see planTodayHeight).
         val wantedToday = layout.firstOrNull { it.part == HomeBPart.TODAY }?.height
         var todayShown by remember { mutableFloatStateOf(-1f) }
@@ -181,7 +182,7 @@ fun HomeBPage(
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
                     .height(metrics.dp(placement.contentEnd) + bottomInset)
-                    .homeBBackground(look, pxPerUnit),
+                    .homeBBackground(room, pxPerUnit),
             ) {
                 placement.sections.forEach { drawn ->
                     val sceneTop = drawn.top

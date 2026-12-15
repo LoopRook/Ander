@@ -42,13 +42,67 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(7, settings.metroLoopHomeNewDays.days)
         assertFalse(settings.metroLoopHomePlayButtonsA)
         assertFalse(settings.metroLoopHomeChipTintA)
-        assertEquals(15, settings.metroLoopHomeDarkTintA)
         assertEquals(15, settings.metroLoopSampleSeconds)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
             assertNull(map.getLongOrNull(key), key)
         }
     }
+
+    @Test
+    fun aStoredMuralFromCoverReadsAsDarkWithTheSwitchOn() {
+        val map =
+            MapSettings().apply {
+                putInt("metroloop_home_theme_a", 2)
+                putBoolean("metroloop_home_tint_follows_a", false)
+            }
+        val settings = Settings(map)
+        // rewritten at startup, before anything reads it, so an export shows what the app uses
+        assertEquals(1, map.getInt("metroloop_home_theme_a", -1))
+        assertEquals(true, map.getBooleanOrNull("metroloop_home_tint_follows_a"))
+        assertEquals(HomeThemeChoice.DARK, settings.metroLoopHomeThemeA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
+        // Slate keeps its From cover
+        map.putInt("metroloop_home_theme_b", 2)
+        assertEquals(HomeThemeChoice.FROM_COVER, Settings(map).metroLoopHomeThemeB)
+        // choosing another theme afterwards sticks
+        settings.metroLoopHomeThemeA = HomeThemeChoice.LIGHT
+        assertEquals(HomeThemeChoice.LIGHT, settings.metroLoopHomeThemeA)
+        settings.metroLoopHomeTintFollowsA = false
+        assertFalse(Settings(map).metroLoopHomeTintFollowsA)
+    }
+
+    private fun olderBackup() =
+        PortableSettings(
+            entries =
+                listOf(
+                    PortableSetting("metroloop_home_theme_a", SettingType.INT, "2"),
+                    PortableSetting("metroloop_home_theme_b", SettingType.INT, "2"),
+                    PortableSetting("metroloop_home_dark_tint_a", SettingType.INT, "25"),
+                ),
+        )
+
+    private fun assertOlderBackupRestored(restore: (Settings) -> Unit) {
+        val map = MapSettings()
+        val settings = Settings(map)
+        settings.metroLoopHomeTintFollowsA = false
+        restore(settings)
+        assertEquals(1, map.getInt("metroloop_home_theme_a", -1))
+        assertEquals(HomeThemeChoice.DARK, settings.metroLoopHomeThemeA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
+        assertEquals(HomeThemeChoice.FROM_COVER, settings.metroLoopHomeThemeB)
+        assertFalse(map.hasKey("metroloop_home_dark_tint_a"))
+        // turning the switch off afterwards survives a restart
+        settings.metroLoopHomeTintFollowsA = false
+        assertFalse(Settings(map).metroLoopHomeTintFollowsA)
+    }
+
+    @Test
+    fun importingAnOlderBackupConvertsMuralFromCover() = assertOlderBackupRestored { it.importBackupSettings(olderBackup()) }
+
+    @Test
+    fun restoringAnOlderSnapshotConvertsMuralFromCover() = assertOlderBackupRestored { it.restoreBackupSettingsSnapshot(olderBackup()) }
 
     @Test
     fun ordinalsNeverMove() {
@@ -174,14 +228,15 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_new_days", com.metrolist.shared.constants.MetroLoopHomeNewDaysKey)
         assertEquals("metroloop_home_play_buttons_a", com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey)
         assertEquals("metroloop_home_chip_tint_a", com.metrolist.shared.constants.MetroLoopHomeChipTintAKey)
-        assertEquals("metroloop_home_dark_tint_a", com.metrolist.shared.constants.MetroLoopHomeDarkTintAKey)
         assertEquals("metroloop_sample_seconds", com.metrolist.shared.constants.MetroLoopSampleSecondsKey)
+        assertEquals("metroloop_home_tint_follows_a", com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey)
     }
 
     private companion object {
         val HOME_KEYS =
             listOf(
                 "metroloop_home_style",
+                "metroloop_home_tint_follows_a",
                 "metroloop_home_theme_a",
                 "metroloop_home_theme_b",
                 "metroloop_home_background_a",
