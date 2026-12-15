@@ -182,7 +182,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.sentry.android)
+    // MetroLoop: T92: Sentry Gradle plugin removed; Android builds upload nothing to Sentry.
 }
 
 java {
@@ -192,7 +192,6 @@ java {
     }
 }
 
-val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
 val appVersion = providers.gradleProperty("appVersion").get()
 // MetroLoop: app ID, display name, launcher icon and release asset name come from metroloop.properties (one place).
 val branding =
@@ -256,28 +255,7 @@ val bundledLanguageTags =
         .toList()
         .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
 
-sentry {
-    includeProguardMapping.set(true)
-    includeSourceContext.set(sentryAuthToken.isPresent)
-    autoUploadSourceContext.set(sentryAuthToken.isPresent)
-    autoUploadProguardMapping.set(sentryAuthToken.isPresent)
-    uploadNativeSymbols.set(sentryAuthToken.isPresent)
-    autoUploadNativeSymbols.set(sentryAuthToken.isPresent)
-    additionalSourceDirsForSourceContext.set(
-        setOf(
-            rootProject.file("shared/src/commonMain/kotlin").absolutePath,
-            rootProject.file("shared/src/androidMain/kotlin").absolutePath,
-        ),
-    )
-    autoInstallation {
-        enabled.set(false)
-    }
-    ignoredBuildTypes.set(setOf("debug", "benchmark", "izzy"))
-    tracingInstrumentation.enabled.set(false)
-    org.set("metrolistgroup")
-    projectName.set("metrolist-kmp")
-    authToken.set(sentryAuthToken)
-}
+// MetroLoop: T92: Sentry upload settings removed; no source context, mappings or symbols leave the build.
 
 android {
     namespace = "com.metrolist.android"
@@ -531,7 +509,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.splashscreen)
 
-    releaseImplementation(libs.sentry.android.ndk)
+    // MetroLoop: T92: no Sentry native crash library in Android builds.
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit4)
