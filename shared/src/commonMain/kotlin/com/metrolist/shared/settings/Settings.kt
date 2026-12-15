@@ -173,6 +173,7 @@ import com.metrolist.shared.constants.MetroLoopHomeLetteringAKey // MetroLoop: T
 import com.metrolist.shared.constants.MetroLoopHomeLetteringColorAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeMixLookBKey // MetroLoop: T49 style B page keys
 import com.metrolist.shared.constants.MetroLoopHomeNewDaysKey // MetroLoop: T80
+import com.metrolist.shared.constants.MetroLoopSampleSecondsKey // MetroLoop: T85
 import com.metrolist.shared.constants.MetroLoopHomeOpenedTabsKey // MetroLoop: T42 opened page tabs key
 import com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomePodcastsAKey // MetroLoop: T59
@@ -1144,6 +1145,7 @@ class Settings(
     var metroLoopHomeNewDays by preference(MetroLoopHomeNewDaysKey, HomeNewDays.DAYS_7) // MetroLoop: T80
     var metroLoopHomePlayButtonsA by preference(MetroLoopHomePlayButtonsAKey, false) // MetroLoop: T80
     var metroLoopHomeChipTintA by preference(MetroLoopHomeChipTintAKey, false) // MetroLoop: T80
+    var metroLoopSampleSeconds by preference(MetroLoopSampleSecondsKey, 15) // MetroLoop: T85, clip length in seconds
 
     // MetroLoop: T83 TEMPORARY: Mural's Dark tint in percent (0 to 40, default 15). Once the owner picks a value it becomes
     // COVER_SHARE_TOP_A_DARK again and this key goes.

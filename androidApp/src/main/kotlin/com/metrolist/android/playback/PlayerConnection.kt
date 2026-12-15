@@ -26,6 +26,9 @@ import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState // MetroLoop: T85
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.playback.MusicQueue
@@ -453,8 +456,36 @@ class PlayerConnection(
         scope.launch { _loadError.value = getString(Res.string.error_unknown) }
     }
 
+    // MetroLoop: T85. The clip player lives in the service; this is the UI's view of it. Not connected means no clip.
+    private val webSoundState = MutableStateFlow(WebSoundState())
+    val webSound: WebSound =
+        object : WebSound {
+            override val state: StateFlow<WebSoundState> = webSoundState.asStateFlow()
+
+            override fun progress(): Float = musicService?.webSound?.progress() ?: 0f
+
+            override fun play(
+                artistId: String,
+                sample: Sample,
+            ) {
+                musicService?.webSound?.play(artistId, sample)
+            }
+
+            override fun stop() {
+                musicService?.webSound?.stop()
+            }
+
+            override fun fullSong(
+                artistId: String,
+                song: SongItem,
+            ) {
+                musicService?.webSound?.fullSong(artistId, song)
+            }
+        }
+
     private fun disconnect() {
         connectionJob?.cancel()
+        webSoundState.value = WebSoundState() // MetroLoop: T85
         observationScope?.cancel()
         observationScope = null
         musicService?.player?.removePlayerListener(readinessListener)
@@ -774,6 +805,8 @@ class PlayerConnection(
         scope.launch {
             service.plannedMixWindow.collect { plannedMixWindowValue.value = it } // MetroLoop: T12
         }
+        // MetroLoop: T85
+        observationScope?.launch { service.webSound?.state?.collect { webSoundState.value = it } }
         scope.launch {
             service.isVideoModeActive.collect {
                 _isVideoModeActive.value = it

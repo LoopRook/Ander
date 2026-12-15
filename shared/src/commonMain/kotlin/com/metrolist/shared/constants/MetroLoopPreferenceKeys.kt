@@ -43,5 +43,6 @@ val MetroLoopHomeShowsOrderAKey = "metroloop_home_shows_order_a" // MetroLoop: T
 val MetroLoopHomeNewDaysKey = "metroloop_home_new_days" // MetroLoop: T80
 val MetroLoopHomePlayButtonsAKey = "metroloop_home_play_buttons_a" // MetroLoop: T80
 val MetroLoopHomeChipTintAKey = "metroloop_home_chip_tint_a" // MetroLoop: T80
-val MetroLoopHomeDarkTintAKey = "metroloop_home_dark_tint_a" // MetroLoop: T83 (temporary)
+val MetroLoopSampleSecondsKey = "metroloop_sample_seconds" // MetroLoop: T85, seconds (10, 15, 20, 30), never renumbered
+val MetroLoopHomeDarkTintAKey ="metroloop_home_dark_tint_a" // MetroLoop: T83 (temporary)
 val MetroLoopHomeDarkTintDefaultPercent = 15 // MetroLoop: T83 (temporary)

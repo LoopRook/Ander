@@ -43,6 +43,7 @@ class MetroLoopHomeStoredValuesTest {
         assertFalse(settings.metroLoopHomePlayButtonsA)
         assertFalse(settings.metroLoopHomeChipTintA)
         assertEquals(15, settings.metroLoopHomeDarkTintA)
+        assertEquals(15, settings.metroLoopSampleSeconds)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
             assertNull(map.getLongOrNull(key), key)
@@ -132,6 +133,8 @@ class MetroLoopHomeStoredValuesTest {
         settings.metroLoopHomeNewDays = HomeNewDays.DAYS_14
         settings.metroLoopHomePlayButtonsA = true
         settings.metroLoopHomeChipTintA = true
+        settings.metroLoopSampleSeconds = 30
+        assertEquals(30, settings.metroLoopSampleSeconds)
         assertEquals(HomeNewDays.DAYS_14, settings.metroLoopHomeNewDays)
         assertEquals(HomeShowsLookA.ROW, settings.metroLoopHomeShowsLookA)
         assertEquals(HomeShowsOrderB.TIME_LEFT, settings.metroLoopHomeShowsOrderB)
@@ -169,6 +172,7 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_play_buttons_a", com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey)
         assertEquals("metroloop_home_chip_tint_a", com.metrolist.shared.constants.MetroLoopHomeChipTintAKey)
         assertEquals("metroloop_home_dark_tint_a", com.metrolist.shared.constants.MetroLoopHomeDarkTintAKey)
+        assertEquals("metroloop_sample_seconds", com.metrolist.shared.constants.MetroLoopSampleSecondsKey)
     }
 
     private companion object {
@@ -197,6 +201,7 @@ class MetroLoopHomeStoredValuesTest {
                 "metroloop_home_new_days",
                 "metroloop_home_play_buttons_a",
                 "metroloop_home_chip_tint_a",
+                "metroloop_sample_seconds",
             )
     }
 }

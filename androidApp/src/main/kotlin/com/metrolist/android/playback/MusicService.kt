@@ -112,6 +112,8 @@ import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_t
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.ArtistTiny // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
 import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
@@ -295,6 +297,7 @@ class MusicService :
         private const val MUSIC_VIDEO_TAG = "MusicVideo"
         const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
+        const val ACTION_DEBUG_CLIP = "com.ander.music.debug.DEBUG_CLIP" // MetroLoop: T85, read only in debug builds
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
         private const val MAX_HEALTHY_REQUEST_HISTORY = 64
         private const val MAX_CONSECUTIVE_FAILURE_SKIPS = 3
@@ -994,6 +997,17 @@ class MusicService :
         Settings.shared.playbackSpeed = speed
         Settings.shared.playbackPitch = pitch
         player.setTempoPitch(speed, pitch)
+    }
+
+    // MetroLoop: T85, debug builds only. The phone proof: nothing in the UI calls the clip player yet, so this plays one clip.
+    // adb shell am startservice -n com.ander.music.debug/com.metrolist.android.playback.MusicService -a com.ander.music.debug.DEBUG_CLIP
+    //   --es id <videoId> --el start 60000 --el length 15000      (stop it early with --ez stop true)
+    private fun playDebugClip(intent: Intent) {
+        val sound = webSound ?: return
+        if (intent.getBooleanExtra("stop", false)) return sound.stop()
+        val id = intent.getStringExtra("id")?.takeIf { it.isNotBlank() } ?: return
+        val song = SongItem(id, "Debug clip", null, listOf(ArtistTiny("UCDEBUG", "Debug")), null)
+        sound.play("UCDEBUG", Sample(song, intent.getLongExtra("start", 60_000L), intent.getLongExtra("length", 15_000L)))
     }
 
     // MetroLoop: T85. Clips pause and resume the owner's music through the player's own commands, so nothing else changes.
@@ -2845,6 +2859,7 @@ class MusicService :
         }
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == MusicWidgetReceiver.ACTION_UPDATE_WIDGET) updateWidgetsNow()
+        if (BuildConfig.DEBUG && intent?.action == ACTION_DEBUG_CLIP) playDebugClip(intent) // MetroLoop: T85, debug builds only
         if (intent?.action == ACTION_REFRESH_AUTOMOTIVE_LIBRARY) {
             mediaSession?.let { session ->
                 for (browser in session.getSubscribedControllers(AutomotiveMediaIds.ROOT)) {
