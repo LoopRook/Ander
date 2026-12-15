@@ -36,15 +36,16 @@ const val PETALS_STAGE_TOP = 156f
 const val PETALS_STAGE_HEIGHT = 412f
 
 /**
- * The song card and the trail under the stage: the mockup's 612 and 722 less the 40 of the removed help line. The card is 118
- * tall; the trail's box is 96 and starts 8 inside the card's foot as in the mockup. The block ends 8 under the trail.
+ * The song card and the trail under the stage: the mockup's 612 and 722 less the 40 of the removed help line. The card is 125.6
+ * tall (the mockup's 118 and room under its status line); the trail's box is 96 and starts 8 under the card, because the
+ * mockup's 8 inside its foot put the caption on top of the card's text. The block ends 8 under the trail.
  */
 const val PETALS_CARD_SIDE = 16f
 const val PETALS_CARD_TOP = 572f
-const val PETALS_CARD_HEIGHT = 118f
-const val PETALS_TRAIL_TOP = 682f
+const val PETALS_CARD_HEIGHT = 125.6f
+const val PETALS_TRAIL_TOP = 705.6f
 const val PETALS_TRAIL_HEIGHT = 96f
-const val PETALS_BLOCK_HEIGHT = 786f
+const val PETALS_BLOCK_HEIGHT = 809.6f
 
 /** The stage is the whole phone width; covers and chips live inside it. */
 const val PETALS_BLOCK_WIDTH = 392f
@@ -270,7 +271,7 @@ fun petalsChips(
 private const val CARD_TITLE_LINES = 2
 private const val CARD_TITLE_LINE = 20f * 1.15f
 private const val CARD_STATUS_LINE = 13f * 1.2f
-private const val CARD_SLACK = 8f
+private const val CARD_SLACK = 16f
 private const val TARGET_DP = 48f
 
 /** The trail's caption line is 14 at 1.4 plus 4 under it; its row is 52 tall and at least 48 dp. */
@@ -278,12 +279,12 @@ private const val TRAIL_CAPTION_LINE = 14f * 1.4f
 private const val TRAIL_CAPTION_GAP = 4f
 private const val TRAIL_ROW = 52f
 
-/** The trail's box starts this far inside the card's foot, as in the mockup (722 against 730). */
-const val PETALS_TRAIL_OVERLAP = 8f
+/** The trail's box starts this far under the card. */
+const val PETALS_TRAIL_GAP = 8f
 
 /**
  * The song card's height in design units for a text size of [fontScale] on a screen of [widthScale] (design unit to dp):
- * the mockup's 118 at normal text, taller when two title lines, the 48 dp artist link and the status line need it.
+ * 125.6 at normal text, taller when two title lines, the 48 dp artist link and the status line need it.
  */
 fun petalsCardHeight(
     fontScale: Float,
@@ -309,9 +310,9 @@ fun petalsTrailHeight(
 fun petalsTrailTop(
     fontScale: Float,
     widthScale: Float,
-): Float = PETALS_CARD_TOP + petalsCardHeight(fontScale, widthScale) - PETALS_TRAIL_OVERLAP
+): Float = PETALS_CARD_TOP + petalsCardHeight(fontScale, widthScale) + PETALS_TRAIL_GAP
 
-/** The web part's height: 786 at normal text, more when the card or the trail grew. */
+/** The web part's height: 809.6 at normal text, more when the card or the trail grew. */
 fun petalsBlockHeight(
     fontScale: Float,
     widthScale: Float,

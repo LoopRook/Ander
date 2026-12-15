@@ -16,10 +16,10 @@ class HomeAWebFitTest {
     private fun scale(width: Float) = width / 392f
 
     @Test
-    fun atNormalTextOnTheDesignPhoneTheBlockIsTheMockupsMinus40() {
-        assertEquals(118f, petalsCardHeight(1f, 1f), 0.5f)
-        assertEquals(682f, petalsTrailTop(1f, 1f), 0.5f)
-        assertEquals(786f, petalsBlockHeight(1f, 1f), 0.5f)
+    fun atNormalTextOnTheDesignPhoneTheTrailIsUnderTheCard() {
+        assertEquals(125.6f, petalsCardHeight(1f, 1f), 0.5f)
+        assertEquals(705.6f, petalsTrailTop(1f, 1f), 0.5f)
+        assertEquals(809.6f, petalsBlockHeight(1f, 1f), 0.5f)
     }
 
     @Test
@@ -65,11 +65,11 @@ class HomeAWebFitTest {
     }
 
     @Test
-    fun theTrailStartsInsideTheCardsFootByTheMockupsEight() {
+    fun theTrailStartsEightUnderTheCard() {
         for (w in widths) {
             for (fs in fontScales) {
                 val s = scale(w)
-                assertEquals(PETALS_CARD_TOP + petalsCardHeight(fs, s) - 8f, petalsTrailTop(fs, s), 0.01f)
+                assertEquals(PETALS_CARD_TOP + petalsCardHeight(fs, s) + 8f, petalsTrailTop(fs, s), 0.01f)
             }
         }
     }

@@ -49,6 +49,7 @@ import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.CLIP_LOAD_TIMEOUT_MS // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState // MetroLoop: T85
@@ -456,11 +457,25 @@ class PlayerConnection(
     private fun bindingFailed() {
         bindingRequested = false
         pendingCommands.clear()
+        pendingWebSound.clear() // MetroLoop: T85
         scope.launch { _loadError.value = getString(Res.string.error_unknown) }
     }
 
     // MetroLoop: T85. The clip player lives in the service; this is the UI's view of it. Not connected means no clip.
     private val webSoundState = MutableStateFlow(WebSoundState())
+
+    // Right after the app opens the service is not there yet: the web's last tap waits for it, as every play button does.
+    private val pendingWebSound = LatestRequest(android.os.SystemClock::elapsedRealtime)
+
+    private fun deferWebSound(
+        maxWaitMs: Long,
+        request: () -> Unit,
+    ) {
+        if (musicService != null) return
+        pendingWebSound.set(maxWaitMs, request)
+        if (!deferUntilConnected { pendingWebSound.run() }) pendingWebSound.clear()
+    }
+
     val webSound: WebSound =
         object : WebSound {
             override val state: StateFlow<WebSoundState> = webSoundState.asStateFlow()
@@ -474,12 +489,13 @@ class PlayerConnection(
             ) {
                 // With Home style Metrolist a clip never starts, even if the clip player is still there from before.
                 if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
-                val service = musicService ?: return
+                val service = musicService ?: return deferWebSound(CLIP_LOAD_TIMEOUT_MS) { play(artistId, sample) }
                 if (!service.clipsAllowedNow()) return
                 service.ensureWebSound().play(artistId, sample)
             }
 
             override fun stop() {
+                pendingWebSound.clear()
                 musicService?.webSoundOrNull?.value?.stop()
             }
 
@@ -489,7 +505,7 @@ class PlayerConnection(
                 song: SongItem,
             ) {
                 if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
-                val service = musicService ?: return
+                val service = musicService ?: return deferWebSound(Long.MAX_VALUE) { fullSong(artistId, song) }
                 // Casting, Listen Together or a locked guest: the button is an ordinary song tap, with the same checks and the
                 // same request a tap makes (a locked guest sends the song to the room). Nothing is kept.
                 if (!service.clipsAllowedNow()) return playSong(song, "")
