@@ -144,6 +144,12 @@ def check(root: Path) -> list[str]:
         problem = holes_problem(m.group(1), ft.group(1) if ft else None, name) if m else f"{name}: no path"
         if problem:
             problems.append(problem)
+    # 5. every colour literal in a resource folder has 3, 4, 6 or 8 hex digits (aapt2 refuses the rest)
+    literal = re.compile(r"(?<=[\"'>])#([0-9A-Za-z]*)(?=[\"'<])")
+    for f in sorted((root / "androidApp/src").glob("*/res/**/*.xml")):
+        for m in literal.finditer(f.read_text(encoding="utf-8", errors="ignore")):
+            if len(m.group(1)) not in (3, 4, 6, 8) or not re.fullmatch(r"[0-9A-Fa-f]+", m.group(1)):
+                problems.append(f"{f.relative_to(root)}: bad colour #{m.group(1)}")
     return problems
 
 

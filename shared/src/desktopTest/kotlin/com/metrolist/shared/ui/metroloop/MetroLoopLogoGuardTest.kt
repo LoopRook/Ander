@@ -91,6 +91,20 @@ class MetroLoopLogoGuardTest {
     }
 
     @Test
+    fun everyColourLiteralInTheResourcesIsReadable() {
+        // A colour with ten digits, say, makes aapt2 stop the whole build. Only 3, 4, 6 or 8 hex digits are valid.
+        val literal = Regex("(?<=[\"'>])#([0-9A-Za-z]*)(?=[\"'<])")
+        val bad =
+            File(repo, "androidApp/src").listFiles { f -> f.isDirectory }.orEmpty().flatMap { set ->
+                File(set, "res").walkTopDown().filter { it.isFile && it.extension == "xml" }.toList()
+            }.flatMap { file ->
+                literal.findAll(file.readText()).filter { it.groupValues[1].length !in setOf(3, 4, 6, 8) || !it.groupValues[1].all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' } }
+                    .map { "${file.path}: ${it.value}" }.toList()
+            }
+        assertTrue(bad.isEmpty(), "unreadable colour literals:\n" + bad.joinToString("\n"))
+    }
+
+    @Test
     fun everyLauncherFileFindsItsParts() {
         val default = choices.first { it.id == defaultId }
         for (dir in listOf("mipmap-anydpi-v26", "mipmap-anydpi")) {

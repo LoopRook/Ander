@@ -258,7 +258,7 @@ def build() -> tuple[dict[Path, str], list[str]]:
     # TV banner: the mark on the default background, centred, as tall as the banner (320 x 180 dp).
     banner_fg = read("foreground", default["palette"], config)
     k = 180 / banner_fg.viewbox[2]
-    banner = path_el(bg_color, "M0,0h320v180h-320z")
+    banner = path_el(next(s for s in main_bg.shapes).color, "M0,0h320v180h-320z")
     banner += "".join(
         path_el(s.color, sv.path_data(s.subpaths, scale=k, ox=(320 - 180) / 2, oy=0)) for s in banner_fg.shapes if isinstance(s, sv.SvgPath)
     )
@@ -287,6 +287,19 @@ def generated_leftovers(files: dict[Path, str]) -> list[Path]:
     return sorted(stale)
 
 
+COLOUR_LITERAL = re.compile(r"(?<=[\"'>])#([0-9A-Za-z]*)(?=[\"'<])")
+
+
+def bad_colour_literals() -> list[str]:
+    """Colour literals under androidApp/src/*/res that Android cannot read: only 3, 4, 6 or 8 hex digits are valid."""
+    bad = []
+    for f in sorted((ROOT / "androidApp" / "src").glob("*/res/**/*.xml")):
+        for m in COLOUR_LITERAL.finditer(f.read_text(encoding="utf-8", errors="ignore")):
+            if len(m.group(1)) not in (3, 4, 6, 8) or not re.fullmatch(r"[0-9A-Fa-f]+", m.group(1)):
+                bad.append(f"{f.relative_to(ROOT)}: bad colour #{m.group(1)}")
+    return bad
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if any file would change")
@@ -307,7 +320,9 @@ def main() -> int:
             print("would change:", p.relative_to(ROOT))
         for p in stale:
             print("stale:", p.relative_to(ROOT))
-        return 1 if changed or stale else 0
+        colours = bad_colour_literals()
+        print("\n".join(colours))
+        return 1 if changed or stale or colours else 0
     for p in changed:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(files[p], encoding="utf-8", newline="\n")
