@@ -226,7 +226,7 @@ the owner chose to leave the remaining "Metrolist" strings until a rebrand, so u
    - `drawable/logo_foreground.xml` (shared; desktop window icon in `desktopApp/.../Main.kt`);
    - desktop packaging icons in `desktopApp/src/desktopMain/resources/` (`logo.ico`, `logo.icns`, `logo.png`, `logo.svg`, `logo_dark.png`,
      `installer_background.tiff`; the desktop app is not released);
-   - the in-app icon picker's themed icons (`ic_launcher_aurum_dark` and the rest) keep their own artwork; leave them or redo them as a set.
+   - the in-app icon picker's eight choices come from `branding/logo/` (see `docs/metroloop/logo.md`); replace the SVGs there and run `scripts/metroloop/generate_logo.py`.
 5. **Release asset**: `releaseApkName` (item 1) drives the workflow and `BuildConfig.RELEASE_APK_NAME`. Also update the fixed names in the
    updater's `PREFERRED_APK_NAMES` (`AppUpdateManager.kt`: `Metrolist.apk`, `Metrolist-Android-release.apk`, `nightly-Metrolist-Android-release.apk`),
    and the `Metrolist.apk` rename in `metroloop-release.yml`'s collect step, if the new name should still accept them or drop them.
