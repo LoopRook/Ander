@@ -185,7 +185,10 @@ fun HomeARoute(
     }
     val playerOpen = LocalPlayerExpandedOrExpanding.current
     val awayFromWeb = playerOpen || side == HomeSide.PODCASTS || !lifecycleState.isAtLeast(Lifecycle.State.STARTED)
-    LaunchedEffect(awayFromWeb) { if (awayFromWeb) WebSessionHolder.session.onLeaveHome() }
+    LaunchedEffect(awayFromWeb) {
+        // Back in front: the web tells the session its real view again (the screen's last value may not have changed).
+        if (awayFromWeb) WebSessionHolder.session.onLeaveHome() else WebSessionHolder.session.onHomeBack()
+    }
 
     val animationsOn =
         remember(context) {

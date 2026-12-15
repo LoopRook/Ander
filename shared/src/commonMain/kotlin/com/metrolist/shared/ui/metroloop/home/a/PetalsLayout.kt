@@ -263,3 +263,76 @@ fun petalsChips(
             PetalsChip(cover.artistId, name, petalsChipRect(name, cover.x, cover.y, cover.size, fontScale))
         }
 }
+
+// ---- T88: the card and the trail grow with large text instead of clipping ----
+
+/** The card's title runs up to two lines of 20 at 1.15; its status line is 13 at 1.2; the artist link is a 48 dp target. */
+private const val CARD_TITLE_LINES = 2
+private const val CARD_TITLE_LINE = 20f * 1.15f
+private const val CARD_STATUS_LINE = 13f * 1.2f
+private const val CARD_SLACK = 8f
+private const val TARGET_DP = 48f
+
+/** The trail's caption line is 14 at 1.4 plus 4 under it; its row is 52 tall and at least 48 dp. */
+private const val TRAIL_CAPTION_LINE = 14f * 1.4f
+private const val TRAIL_CAPTION_GAP = 4f
+private const val TRAIL_ROW = 52f
+
+/** The trail's box starts this far inside the card's foot, as in the mockup (722 against 730). */
+const val PETALS_TRAIL_OVERLAP = 8f
+
+/**
+ * The song card's height in design units for a text size of [fontScale] on a screen of [widthScale] (design unit to dp):
+ * the mockup's 118 at normal text, taller when two title lines, the 48 dp artist link and the status line need it.
+ */
+fun petalsCardHeight(
+    fontScale: Float,
+    widthScale: Float,
+): Float {
+    val fs = fontScale.coerceAtLeast(1f)
+    val link = maxOf(TARGET_DP / widthScale.coerceAtLeast(0.1f), 48f)
+    val needed = CARD_TITLE_LINES * CARD_TITLE_LINE * fs + link + CARD_STATUS_LINE * fs + CARD_SLACK
+    return maxOf(PETALS_CARD_HEIGHT, needed)
+}
+
+/** The trail's height: its caption and its row, at least the mockup's 96. */
+fun petalsTrailHeight(
+    fontScale: Float,
+    widthScale: Float,
+): Float {
+    val fs = fontScale.coerceAtLeast(1f)
+    val row = maxOf(TRAIL_ROW, TARGET_DP / widthScale.coerceAtLeast(0.1f))
+    return maxOf(PETALS_TRAIL_HEIGHT, TRAIL_CAPTION_LINE * fs + TRAIL_CAPTION_GAP + row)
+}
+
+/** Where the trail starts, from the web part's top. */
+fun petalsTrailTop(
+    fontScale: Float,
+    widthScale: Float,
+): Float = PETALS_CARD_TOP + petalsCardHeight(fontScale, widthScale) - PETALS_TRAIL_OVERLAP
+
+/** The web part's height: 786 at normal text, more when the card or the trail grew. */
+fun petalsBlockHeight(
+    fontScale: Float,
+    widthScale: Float,
+): Float = petalsTrailTop(fontScale, widthScale) + petalsTrailHeight(fontScale, widthScale) + (PETALS_BLOCK_HEIGHT - PETALS_TRAIL_TOP - PETALS_TRAIL_HEIGHT)
+
+/**
+ * The largest text size, in sp, from [baseSp] down to [minShare] of it, for which [fits] is true; [minShare] of it when none
+ * does. Used so a name is made smaller before a word is ever cut.
+ */
+fun fitSp(
+    baseSp: Float,
+    minShare: Float = 0.6f,
+    fits: (Float) -> Boolean,
+): Float {
+    var share = 1f
+    while (share > minShare) {
+        val sp = baseSp * share
+        if (fits(sp)) return sp
+        share -= FIT_STEP
+    }
+    return baseSp * minShare
+}
+
+private const val FIT_STEP = 0.04f

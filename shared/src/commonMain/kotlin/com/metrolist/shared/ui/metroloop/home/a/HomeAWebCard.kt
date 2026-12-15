@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,11 +55,17 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,6 +78,9 @@ import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song
 import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_desc
 import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_on
 import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_on_desc
+import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_paused
+import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_paused_desc
+import com.metrolist.shared.generated.resources.metroloop_homea_web_no_sample
 import com.metrolist.shared.generated.resources.metroloop_homea_web_like
 import com.metrolist.shared.generated.resources.metroloop_homea_web_like_desc
 import com.metrolist.shared.generated.resources.metroloop_homea_web_liked
@@ -138,12 +148,17 @@ internal class HomeAWebCardActions(
     val fullSongProgress: () -> Float,
 )
 
-/** The song card. Empty and calm while a tap waits for its web. */
+/**
+ * The song card. Empty and calm while a tap waits for its web. [heightUnits] is the card's height in design units (it grows
+ * with large text, see petalsCardHeight). An artist with no song keeps its name and says so, with no heart and no Full song.
+ */
 @Composable
 internal fun HomeAWebCard(
     view: WebCardView,
     look: HomeLook,
     area: HomeASlotArea,
+    heightUnits: Float,
+    animating: Boolean,
     actions: HomeAWebCardActions,
     modifier: Modifier = Modifier,
 ) {
@@ -152,9 +167,10 @@ internal fun HomeAWebCard(
     Box(
         modifier
             .fillMaxWidth()
-            .height(area.metrics.dp(PETALS_CARD_HEIGHT))
+            .height(area.metrics.dp(heightUnits))
             .clip(corner)
-            .background(look.panel, corner),
+            .background(look.panel, corner)
+            .semantics { isTraversalGroup = true },
     ) {
         if (view.hasCard) {
             Row(
@@ -164,49 +180,131 @@ internal fun HomeAWebCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = area.metrics.dp(8f)), verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = view.songTitle.orEmpty(),
-                        color = look.ink,
-                        fontFamily = homeFontFamily(),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = (CARD_TITLE_SP * widthScale).sp,
-                        lineHeight = (CARD_TITLE_SP * 1.15f * widthScale).sp,
-                        letterSpacing = (-0.02).em,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (view.noSample) {
+                        WholeWordText(
+                            text = stringResource(Res.string.metroloop_homea_web_no_sample),
+                            baseSp = CARD_TITLE_SP * widthScale,
+                            minShare = 0.6f,
+                            maxLines = 2,
+                            color = look.ink,
+                            fontWeight = FontWeight.Bold,
+                            lineRatio = 1.15f,
+                        )
+                    } else {
+                        WholeWordText(
+                            text = view.songTitle.orEmpty(),
+                            baseSp = CARD_TITLE_SP * widthScale,
+                            minShare = 0.6f,
+                            maxLines = 2,
+                            color = look.ink,
+                            fontWeight = FontWeight.Bold,
+                            lineRatio = 1.15f,
+                            letterSpacing = (-0.02).em,
+                        )
+                    }
                     val openLabel = stringResource(Res.string.metroloop_homea_web_card_artist, view.artistName.orEmpty())
-                    Text(
-                        text = view.artistName.orEmpty(),
-                        modifier =
-                            Modifier
-                                .heightIn(min = target(area, CARD_TARGET))
-                                .clickable(role = Role.Button, onClick = actions.openArtist)
-                                .semantics { contentDescription = openLabel }
-                                .padding(vertical = area.metrics.dp(4f)),
-                        color = look.inkSoft,
-                        fontFamily = homeFontFamily(),
-                        fontSize = (CARD_ARTIST_SP * widthScale).sp,
-                        lineHeight = (CARD_ARTIST_SP * 1.3f * widthScale).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (view.fullSongOn) {
-                        Text(
-                            text = stringResource(Res.string.metroloop_homea_web_full_song_on),
-                            color = look.inkSoft,
-                            fontFamily = homeFontFamily(),
-                            fontSize = (CARD_STATUS_SP * widthScale).sp,
+                    Box(
+                        Modifier
+                            .heightIn(min = target(area, CARD_TARGET))
+                            .widthIn(min = target(area, CARD_TARGET))
+                            .clickable(role = Role.Button, onClick = actions.openArtist)
+                            .semantics { contentDescription = openLabel },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        WholeWordText(
+                            text = view.artistName.orEmpty(),
+                            baseSp = CARD_ARTIST_SP * widthScale,
+                            minShare = 0.7f,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            color = look.inkSoft,
+                            fontWeight = FontWeight.Normal,
+                            lineRatio = 1.3f,
+                        )
+                    }
+                    if (view.fullSongOn) {
+                        WholeWordText(
+                            text =
+                                stringResource(
+                                    if (view.fullSongPaused) {
+                                        Res.string.metroloop_homea_web_full_song_paused
+                                    } else {
+                                        Res.string.metroloop_homea_web_full_song_on
+                                    },
+                                ),
+                            baseSp = CARD_STATUS_SP * widthScale,
+                            minShare = 0.7f,
+                            maxLines = 1,
+                            color = look.inkSoft,
+                            fontWeight = FontWeight.Normal,
+                            lineRatio = 1.2f,
                         )
                     }
                 }
-                HeartButton(view, look, area, actions.heart)
-                FullSongButton(view, look, area, actions.fullSong)
+                if (!view.noSample) {
+                    HeartButton(view, look, area, actions.heart)
+                    FullSongButton(view, look, area, actions.fullSong)
+                }
             }
-            if (view.fullSongOn) FullSongBar(look, area, actions.fullSongProgress)
+            if (view.fullSongOn) FullSongBar(look, area, animating, actions.fullSongProgress)
         }
+    }
+}
+
+/**
+ * Text that is made smaller before any word is cut: from [baseSp] down to [minShare] of it until every word fits the width
+ * and the text fits [maxLines]. Only below that does it end with an ellipsis. The size is measured again when the text, the
+ * width or the text setting changes.
+ */
+@Composable
+internal fun WholeWordText(
+    text: String,
+    baseSp: Float,
+    minShare: Float,
+    maxLines: Int,
+    color: Color,
+    fontWeight: FontWeight,
+    lineRatio: Float,
+    modifier: Modifier = Modifier,
+    fontFamily: FontFamily = homeFontFamily(),
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val widthPx = constraints.maxWidth
+        val sp =
+            remember(text, baseSp, minShare, maxLines, widthPx, fontFamily, fontWeight, letterSpacing) {
+                if (widthPx <= 0 || widthPx == Constraints.Infinity) {
+                    baseSp
+                } else {
+                    fitSp(baseSp, minShare) { size ->
+                        val style =
+                            TextStyle(
+                                fontFamily = fontFamily,
+                                fontWeight = fontWeight,
+                                fontSize = size.sp,
+                                lineHeight = (size * lineRatio).sp,
+                                letterSpacing = letterSpacing,
+                            )
+                        val whole = measurer.measure(text, style, maxLines = maxLines, constraints = Constraints(maxWidth = widthPx))
+                        !whole.didOverflowHeight &&
+                            !whole.didOverflowWidth &&
+                            text.split(' ', '\n').filter { it.isNotBlank() }.all {
+                                measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= widthPx
+                            }
+                    }
+                }
+            }
+        Text(
+            text = text,
+            color = color,
+            fontFamily = fontFamily,
+            fontWeight = fontWeight,
+            fontSize = sp.sp,
+            lineHeight = (sp * lineRatio).sp,
+            letterSpacing = letterSpacing,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -258,7 +356,9 @@ private fun FullSongButton(
 ) {
     val name = view.artistName.orEmpty()
     val desc =
-        if (view.fullSongOn) {
+        if (view.fullSongPaused) {
+            stringResource(Res.string.metroloop_homea_web_full_song_paused_desc, name)
+        } else if (view.fullSongOn) {
             stringResource(Res.string.metroloop_homea_web_full_song_on_desc, name)
         } else {
             stringResource(Res.string.metroloop_homea_web_full_song_desc, name)
@@ -296,9 +396,10 @@ private fun FullSongButton(
 private fun FullSongBar(
     look: HomeLook,
     area: HomeASlotArea,
+    animating: Boolean,
     progress: () -> Float,
 ) {
-    val tick = rememberFrameTick(true, area.animationsOn)
+    val tick = rememberFrameTick(animating, area.animationsOn)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
         Box(
             Modifier
@@ -359,6 +460,7 @@ internal fun HomeAWebTrail(
     look: HomeLook,
     area: HomeASlotArea,
     animationsOn: Boolean,
+    heightUnits: Float,
     onGoBack: (TrailArtist) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -370,24 +472,24 @@ internal fun HomeAWebTrail(
         if (currentIndex < 0) return@LaunchedEffect
         if (animationsOn) listState.animateScrollToItem(currentIndex) else listState.scrollToItem(currentIndex)
     }
-    Column(modifier.fillMaxWidth().height(area.metrics.dp(PETALS_TRAIL_HEIGHT))) {
+    Column(modifier.fillMaxWidth().height(area.metrics.dp(heightUnits)).semantics { isTraversalGroup = true }) {
         val newCount = trail.artists.size - 1
         if (newCount >= 1) {
             val first = trail.artists.first().name
-            Text(
+            WholeWordText(
                 text =
                     if (newCount == 1) {
                         stringResource(Res.string.metroloop_homea_web_trail_one, first)
                     } else {
                         stringResource(Res.string.metroloop_homea_web_trail_many, newCount, first)
                     },
-                modifier = Modifier.padding(bottom = area.metrics.dp(4f)),
-                color = look.inkSoft,
-                fontFamily = homeFontFamily(),
-                fontSize = (TRAIL_CAPTION_SP * scale).sp,
-                lineHeight = (TRAIL_CAPTION_SP * 1.4f * scale).sp,
+                baseSp = TRAIL_CAPTION_SP * scale,
+                minShare = 0.7f,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = look.inkSoft,
+                fontWeight = FontWeight.Normal,
+                lineRatio = 1.4f,
+                modifier = Modifier.padding(bottom = area.metrics.dp(4f)),
             )
         }
         LazyRow(
@@ -478,10 +580,11 @@ internal fun PetalsLine(
     coverSize: () -> Float,
     colour: Color,
     animationsOn: Boolean,
+    animating: Boolean,
     progress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val tick = rememberFrameTick(kind == LineKind.CLIP, animationsOn)
+    val tick = rememberFrameTick(animating && kind == LineKind.CLIP, animationsOn)
     Box(
         modifier.drawBehind {
             tick.longValue

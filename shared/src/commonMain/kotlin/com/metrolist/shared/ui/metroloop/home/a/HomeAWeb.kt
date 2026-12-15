@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.traversalIndex
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
@@ -84,6 +86,7 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.sound.MiddleState
+import com.metrolist.shared.ui.metroloop.home.sound.WebMoveTracker
 import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
@@ -101,6 +104,10 @@ private const val CHIP_SHADOW_DP = 8f
 
 /** A chip is this much wider than its measured text, so rounding never ellipsizes a name that fits. */
 private const val CHIP_TEXT_SLACK = 1.5f
+private const val CHIP_MIN_SHARE = 0.7f
+
+/** Asks petalsChipWidth for the widest a chip may be, whatever the text. */
+private const val CHIP_UNBOUNDED = 10_000f
 private const val COVER_PRESS_MS = 120
 private const val COVER_PRESS_SCALE = 0.95f
 
@@ -177,8 +184,14 @@ internal fun HomeAWeb(
     DisposableEffect(Unit) { onDispose { session.onLeaveHome() } }
     val shown = remember(stop, view.fullSongOn) { petalsCovers(stop, view.fullSongOn) }
     val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
-    // The cover just tapped, until the new web arrives (a new stop starts this over) or the move ends without moving.
-    var tapped by remember(stop) { mutableStateOf<String?>(null) }
+    // The cover just tapped, until its web arrives or its move ends without moving. A later tap replaces it: every tap starts
+    // a move of its own and the answer of an older move is ignored (moveSeq).
+    val moves = remember { WebMoveTracker() }
+    val tapped by moves.tapped.collectAsState()
+    LaunchedEffect(stop.centre.id) { moves.arrived(stop.centre.id) }
+    // Whether the web is a quarter in view: the frame tickers run only then. [resync] restarts the check when Home is back.
+    var webVisible by remember { mutableStateOf(true) }
+    val resync by session.resync.collectAsState()
     var active by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { active = false } }
     // The artists visited today, from the saved picks: their covers stay drawn but fade so the new ones stand out.
@@ -203,11 +216,12 @@ internal fun HomeAWeb(
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (area.metrics.scale > 0f) windowHeight / (density.density * area.metrics.scale) else 0f
     // T86: the outer artists start loading once the web is a quarter in view, also when animations are off.
-    LaunchedEffect(area.top, area.height, viewportUnits, stop) {
+    LaunchedEffect(area.top, area.height, viewportUnits, stop, resync) {
         if (viewportUnits <= 0f) return@LaunchedEffect
         snapshotFlow {
             webPartVisibleFraction(area.top, area.height, area.scrollUnits(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
         }.distinctUntilChanged().collectLatest { visible ->
+            webVisible = visible
             if (visible) actions.prefetchWeb()
             session.onViewFraction(if (visible) 1f else 0f)
         }
@@ -236,15 +250,16 @@ internal fun HomeAWeb(
             used = true
             WebANudgeSession.used = true
             session.onMiddleTap()
-        } else if (tapped == null) {
-            tapped = artist.id
+        } else {
+            // Every outer or trail tap starts its own move; the answer of an older one is ignored.
+            val mine = moves.begin(artist.id)
             used = true
             WebANudgeSession.used = true
             session.onOuterTap(artist)
             // If the web has not moved when this ends, the covers go back; if the artist has no similar artists, open
             // that artist's page instead of leaving a dead-end web.
             actions.goTo(artist) { result ->
-                tapped = null
+                if (!moves.finish(mine)) return@goTo
                 session.onMoveFinished(artist.id, result == WebMoveResult.MOVED)
                 if (active && result == WebMoveResult.NO_SIMILAR) {
                     actions.openArtist(artist.id)
@@ -254,38 +269,37 @@ internal fun HomeAWeb(
     }
 
     Box(Modifier.fillMaxSize()) {
-        Text(
+        // The heading and the giant name are made smaller before a word is cut.
+        WholeWordText(
             text = heading,
+            baseSp = headingSp,
+            minShare = 0.5f,
+            maxLines = 1,
+            color = look.ink,
+            fontWeight = FontWeight.ExtraBold,
+            lineRatio = headingLineSp / headingSp,
+            letterSpacing = (-0.02).em,
             modifier =
                 Modifier
                     .offset(x = side, y = area.metrics.dp(petalsHeadingTop(fontScale)))
-                    .width(area.metrics.dp(PETALS_BLOCK_WIDTH - WEB_A_SIDE * 2f)),
-            color = look.ink,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = headingSp.sp,
-            lineHeight = headingLineSp.sp,
-            letterSpacing = (-0.02).em,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+                    .width(area.metrics.dp(PETALS_BLOCK_WIDTH - WEB_A_SIDE * 2f))
+                    .semantics { heading() },
         )
-        // The artist in giant type. Hidden from TalkBack: the big cover already reads "Open <name>".
-        Text(
+        // The artist in giant type. Hidden from TalkBack: the big cover already reads the name.
+        WholeWordText(
             text = centreName,
+            baseSp = nameSize,
+            minShare = 0.35f,
+            maxLines = 1,
+            color = look.ink,
+            fontWeight = FontWeight.Black,
+            lineRatio = 0.95f,
+            letterSpacing = (-0.065).em,
             modifier =
                 Modifier
                     .offset(x = area.metrics.dp(22f), y = area.metrics.dp(PETALS_NAME_TOP))
                     .width(area.metrics.dp(PETALS_NAME_WIDTH))
                     .clearAndSetSemantics { },
-            color = look.ink,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Black,
-            fontSize = nameSize.sp,
-            lineHeight = (nameSize * 0.95f).sp,
-            letterSpacing = (-0.065).em,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
         )
         Box(
             Modifier
@@ -302,7 +316,7 @@ internal fun HomeAWeb(
                         centre = motion.artistId == centreId,
                         centreName = centreName,
                         middle = view.middle,
-                        clipsAllowed = view.clipsAllowed,
+                        clipsAllowed = view.clipsAllowed && tapped == null,
                         heard = motion.artistId != centreId && motion.artistId in heard,
                         index = index,
                         nudgeTick = nudgeTick,
@@ -322,6 +336,7 @@ internal fun HomeAWeb(
                     coverSize = { motion.size.value },
                     colour = look.ink,
                     animationsOn = area.animationsOn,
+                    animating = webVisible,
                     progress = { host?.sound?.progress() ?: 0f },
                     modifier =
                         Modifier
@@ -341,10 +356,15 @@ internal fun HomeAWeb(
                 }
             }
         }
+        val cardHeight = petalsCardHeight(fontScale, widthScale)
+        val side16 = area.metrics.dp(PETALS_CARD_SIDE)
+        val inner = area.metrics.dp(PETALS_BLOCK_WIDTH - PETALS_CARD_SIDE * 2f)
         HomeAWebCard(
             view = view,
             look = look,
             area = area,
+            heightUnits = cardHeight,
+            animating = webVisible,
             actions =
                 HomeAWebCardActions(
                     openArtist = { view.artistId?.let(actions.openArtist) },
@@ -352,15 +372,16 @@ internal fun HomeAWeb(
                     fullSong = session::onFullSongTap,
                     fullSongProgress = { host?.fullSongProgress() ?: 0f },
                 ),
-            modifier = Modifier.offset(x = area.metrics.dp(PETALS_CARD_SIDE), y = area.metrics.dp(PETALS_CARD_TOP)).width(area.metrics.dp(PETALS_BLOCK_WIDTH - PETALS_CARD_SIDE * 2f)),
+            modifier = Modifier.offset(x = side16, y = area.metrics.dp(PETALS_CARD_TOP)).width(inner),
         )
         HomeAWebTrail(
             trail = sessionState.trail,
             look = look,
             area = area,
             animationsOn = area.animationsOn,
+            heightUnits = petalsTrailHeight(fontScale, widthScale),
             onGoBack = { artist -> tap(ArtistItem(artist.id, artist.name, artist.pictureUrl), centre = false) },
-            modifier = Modifier.offset(x = area.metrics.dp(PETALS_CARD_SIDE), y = area.metrics.dp(PETALS_TRAIL_TOP)).width(area.metrics.dp(PETALS_BLOCK_WIDTH - PETALS_CARD_SIDE * 2f)),
+            modifier = Modifier.offset(x = side16, y = area.metrics.dp(petalsTrailTop(fontScale, widthScale))).width(inner),
         )
     }
 }
@@ -480,34 +501,46 @@ private fun PetalsChipView(
     val artist = motion.artist ?: return
     if (!motion.chipShown) return
     val name = artist.title
-    val chipSp = petalsChipSp(area.metrics.scale)
-    // The text is measured, not guessed: a chip shows the whole name up to its maximum width, whatever the letters are.
+    val baseSp = petalsChipSp(area.metrics.scale)
+    // The text is measured, not guessed: a chip shows the whole name up to its maximum width. A name that does not fit is made
+    // smaller (down to 70 per cent) before it is cut, and never cut inside a word.
     val measurer = rememberTextMeasurer()
     val fontFamily = homeFontFamily()
-    val textUnits =
-        remember(name, chipSp, fontScale, pxPerDesign, fontFamily) {
-            val style = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = chipSp.sp, lineHeight = (chipSp * 1.2f).sp)
-            measurer.measure(name, style, maxLines = 1, softWrap = false).size.width / pxPerDesign + CHIP_TEXT_SLACK
+    val fitted =
+        remember(name, baseSp, fontScale, pxPerDesign, fontFamily) {
+            fun textPx(sp: Float): Int {
+                val style = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = sp.sp, lineHeight = (sp * 1.2f).sp)
+                return measurer.measure(name, style, maxLines = 1, softWrap = false).size.width
+            }
+            val maxPx = (petalsChipWidth(name, fontScale, CHIP_UNBOUNDED) - PETALS_CHIP_PADDING * 2f) * pxPerDesign - CHIP_TEXT_SLACK
+            val sp = fitSp(baseSp, CHIP_MIN_SHARE) { textPx(it) <= maxPx }
+            ChipFit(sp, textPx(sp) / pxPerDesign + CHIP_TEXT_SLACK)
         }
+    val chipSp = fitted.sp
+    val textUnits = fitted.textUnits
     val width = petalsChipWidth(name, fontScale, textUnits)
     val shadow = if (look.isDark) ShadowDark else ShadowLight
     val corner = RoundedCornerShape(area.metrics.dp(PETALS_CHIP_HEIGHT / 2f))
     val source = remember { MutableInteractionSource() }
+    // The pill keeps the mockup's 30 units; the touch box round it is at least 48 dp each way.
+    val pillWidth = area.metrics.dp(width)
+    val pillHeight = area.metrics.dp(PETALS_CHIP_HEIGHT)
+    val touchWidth = maxOf(pillWidth, 48.dp)
+    val touchHeight = maxOf(pillHeight, 48.dp)
     Box(
         Modifier
             .offset {
                 val rect = petalsChipRect(name, motion.x.value, motion.y.value, motion.size.value, fontScale, textUnits)
-                IntOffset((rect.left * pxPerDesign).roundToInt(), (rect.top * pxPerDesign).roundToInt())
-            }.width(area.metrics.dp(width))
-            .height(area.metrics.dp(PETALS_CHIP_HEIGHT))
+                val dx = (touchWidth.toPx() - rect.width * pxPerDesign) / 2f
+                val dy = (touchHeight.toPx() - rect.height * pxPerDesign) / 2f
+                IntOffset((rect.left * pxPerDesign - dx).roundToInt(), (rect.top * pxPerDesign - dy).roundToInt())
+            }.size(touchWidth, touchHeight)
             .graphicsLayer {
                 // A cover that is still growing in shows its name only as it nears its size.
                 val target = motion.targetSize.coerceAtLeast(1f)
                 val grown = ((motion.size.value / target - ENTER_RATIO) / (1f - ENTER_RATIO)).coerceIn(0f, 1f)
                 alpha = motion.alpha.value * motion.chipAlpha.value * grown
-            }.shadow(area.metrics.dp(CHIP_SHADOW_DP), corner, clip = false, ambientColor = shadow, spotColor = shadow)
-            .background(look.panel, corner)
-            .clickable(
+            }.clickable(
                 interactionSource = source,
                 indication = null,
                 role = Role.Button,
@@ -517,20 +550,34 @@ private fun PetalsChipView(
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = name,
-            modifier = Modifier.padding(horizontal = area.metrics.dp(PETALS_CHIP_PADDING)),
-            color = look.ink,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Bold,
-            fontSize = chipSp.sp,
-            lineHeight = (chipSp * 1.2f).sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(
+            Modifier
+                .size(pillWidth, pillHeight)
+                .shadow(area.metrics.dp(CHIP_SHADOW_DP), corner, clip = false, ambientColor = shadow, spotColor = shadow)
+                .background(look.panel, corner),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = name,
+                modifier = Modifier.padding(horizontal = area.metrics.dp(PETALS_CHIP_PADDING)),
+                color = look.ink,
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = chipSp.sp,
+                lineHeight = (chipSp * 1.2f).sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
+
+/** The text size a chip settled on and the text's measured width in design units. */
+private class ChipFit(
+    val sp: Float,
+    val textUnits: Float,
+)
 
 /**
  * The covers of the web and what they are doing. The first set is simply there; after that a cover moves to its new

@@ -108,6 +108,7 @@ private fun musicLayout(
     new: Boolean,
     web: Boolean,
     usedRows: Int,
+    webHeight: Float = HOME_A_WEB_HEIGHT,
 ): List<HomeASection> {
     val out = ArrayList<HomeASection>(5)
     // Your Mix holds the top row inside its own 676; any other first part gets the row's 92 reserved in front of it.
@@ -131,8 +132,8 @@ private fun musicLayout(
     if (web) {
         // The web overlaps the end of New this week by 34 (the slab shadows fall into it); after anything else it is spaced as a part.
         val top = if (new) y - WEB_OVERLAP else y + NEW_GAP
-        out += HomeASection(HomeAPart.WEB, top, HOME_A_WEB_HEIGHT)
-        y = top + HOME_A_WEB_HEIGHT
+        out += HomeASection(HomeAPart.WEB, top, webHeight)
+        y = top + webHeight
     }
     if (usedRows > 0) {
         val top = y + (if (web) USED_GAP else NEW_GAP)
@@ -149,6 +150,7 @@ private fun musicLayout(
 fun homeASections(
     state: HomePicksState,
     todayPending: Boolean = false,
+    webHeight: Float = HOME_A_WEB_HEIGHT,
 ): List<HomeASection> =
     musicLayout(
         mix = homeAPartHasData(HomeAPart.MIX, state),
@@ -156,6 +158,7 @@ fun homeASections(
         new = homeAPartHasData(HomeAPart.NEW, state),
         web = homeAPartHasData(HomeAPart.WEB, state),
         usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
+        webHeight = webHeight,
     )
 
 /** "It's been a while" shows up to four songs. */
@@ -170,8 +173,9 @@ fun stableHomeASections(
     state: HomePicksState,
     loading: Boolean,
     todayPending: Boolean = false,
+    webHeight: Float = HOME_A_WEB_HEIGHT,
 ): List<HomeASection> {
-    val next = homeASections(state, todayPending)
+    val next = homeASections(state, todayPending, webHeight)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeAPart.MIX }) {
         return musicLayout(
@@ -180,6 +184,7 @@ fun stableHomeASections(
             new = homeAPartHasData(HomeAPart.NEW, state),
             web = homeAPartHasData(HomeAPart.WEB, state),
             usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
+            webHeight = webHeight,
         )
     }
     return next
