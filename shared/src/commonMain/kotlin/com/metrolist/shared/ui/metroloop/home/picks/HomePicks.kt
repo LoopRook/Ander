@@ -296,10 +296,11 @@ class HomePicks(
                     if (connected) reconnectKick() else reconnectCancelWaiting()
                 }
             }
+        val blockedVersionAtStart = BlockedContent.version.value
         // A blocked artist must leave the picks at once, also while a refresh is running and the page stays open.
         scope.launch(dispatcher) {
             BlockedContent.version.collect { version ->
-                if (version == 0) return@collect
+                if (version == blockedVersionAtStart || version == 0) return@collect
                 invalidateFacts()
                 stateLock.withLock {
                     val saved = readSaved() ?: return@withLock
