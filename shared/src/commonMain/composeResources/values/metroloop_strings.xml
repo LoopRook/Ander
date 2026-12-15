@@ -273,8 +273,6 @@
     <string name="metroloop_homea_mix_known">With %1$s, %2$s and more of your music.</string>
     <string name="metroloop_homea_mix_known_two">With %1$s and more of your music.</string>
     <string name="metroloop_homea_mix_known_one">A mix of your music.</string>
-    <string name="metroloop_homea_mix_numbers_known">%1$s · %2$s</string>
-    <string name="metroloop_homeb_mix_songs_in_mix">songs in\nthis mix</string>
     <string name="metroloop_homea_mix_title">Your
 Mix</string>
     <string name="metroloop_homea_mix_numbers">%1$s · %2$s, %3$s</string>

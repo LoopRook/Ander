@@ -75,7 +75,6 @@ import com.metrolist.shared.generated.resources.metroloop_homea_mix_numbers
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known_one
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known_two
-import com.metrolist.shared.generated.resources.metroloop_homea_mix_numbers_known
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_one_mix
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_one_mix_one
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_one_mix_two
@@ -405,18 +404,13 @@ private fun MixAWhy(
         if (counts == null) {
             AnnotatedString(stringResource(Res.string.metroloop_homeb_mix_getting_ready, leader.name))
         } else {
-            val songs = pluralStringResource(Res.plurals.metroloop_homea_mix_songs, counts.first, counts.first)
             val line =
-                if (hasNew) {
-                    stringResource(
-                        Res.string.metroloop_homea_mix_numbers,
-                        seeSongs,
-                        pluralStringResource(Res.plurals.metroloop_homea_mix_new_to_you, counts.second, counts.second),
-                        songs,
-                    )
-                } else {
-                    stringResource(Res.string.metroloop_homea_mix_numbers_known, seeSongs, songs)
-                }
+                stringResource(
+                    Res.string.metroloop_homea_mix_numbers,
+                    seeSongs,
+                    pluralStringResource(Res.plurals.metroloop_homea_mix_new_to_you, counts.second, counts.second),
+                    pluralStringResource(Res.plurals.metroloop_homea_mix_songs, counts.first, counts.first),
+                )
             val start = line.indexOf(seeSongs)
             buildAnnotatedString {
                 append(line)
