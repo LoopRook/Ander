@@ -99,7 +99,15 @@ fun HomeAPage(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = viewportHeight)
-                        .then(if (notice == null) Modifier.height(metrics.dp(homeAContentEnd(drawn)) + statusShift + bottomInset) else Modifier),
+                        .then(
+                            if (notice ==
+                                null
+                            ) {
+                                Modifier.height(metrics.dp(homeAContentEnd(drawn)) + statusShift + bottomInset)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
                     if (notice != null) { // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
                         HomeEmptyNoticeView(

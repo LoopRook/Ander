@@ -71,11 +71,23 @@ fun HomeEmptyNoticeView(
     val shows = ShowsMetrics(scale, LocalDensity.current.fontScale)
     val title =
         stringResource(
-            if (notice == HomeEmptyNotice.OFFLINE) Res.string.metroloop_home_empty_offline_title else Res.string.metroloop_home_empty_nothing_title,
+            if (notice ==
+                HomeEmptyNotice.OFFLINE
+            ) {
+                Res.string.metroloop_home_empty_offline_title
+            } else {
+                Res.string.metroloop_home_empty_nothing_title
+            },
         )
     val line =
         stringResource(
-            if (notice == HomeEmptyNotice.OFFLINE) Res.string.metroloop_home_empty_offline_line else Res.string.metroloop_home_empty_nothing_line,
+            if (notice ==
+                HomeEmptyNotice.OFFLINE
+            ) {
+                Res.string.metroloop_home_empty_offline_line
+            } else {
+                Res.string.metroloop_home_empty_nothing_line
+            },
         )
     val family = homeFontFamily()
     val headingSp = shows.sp(HEADING_SP)
