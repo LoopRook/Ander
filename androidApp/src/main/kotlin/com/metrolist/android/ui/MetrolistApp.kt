@@ -418,7 +418,6 @@ import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.player.LocalPlayerPlatformOrNull // MetroLoop: T15
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
-import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
@@ -730,7 +729,7 @@ fun MetrolistApp(
             }
         }
 
-        SupportPrompt()
+        // MetroLoop: T92: the Android app never shows Metrolist's support prompt or counts its launches.
 
         PopupContent(updatePrompt) { release ->
             AlertDialog(
