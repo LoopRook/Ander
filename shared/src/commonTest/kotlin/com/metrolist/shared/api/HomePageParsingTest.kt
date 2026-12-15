@@ -311,6 +311,29 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun aVisitorFromBeforeASignInIsNeverSentWithTheAccount() =
+        runBlocking {
+            val bodies = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        bodies += (request.body as TextContent).text
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val innerTube =
+                InnerTube(client, retryDelay = {}).apply { replaceSession("SAPISID=b", "visitor-b", "sync-b", "0", true) }
+            try {
+                val _ = YouTubeRepository(innerTube).getHomeSectionsContinuation("page-2", visitorData = "visitor-a")
+                assertTrue(bodies.isNotEmpty())
+                assertTrue(bodies.none { "visitor-a" in it })
+            } finally {
+                innerTube.close()
+                client.close()
+            }
+        }
+
+    @Test
     fun homeContinuationIsAskedAsTheVisitorOfItsFirstPage() =
         runBlocking {
             // The visitor at page 1, the visitor at page 2 (a new install gets its own in between), and the one page 2 needs.

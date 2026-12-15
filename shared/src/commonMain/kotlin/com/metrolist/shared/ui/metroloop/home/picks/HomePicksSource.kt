@@ -138,11 +138,13 @@ class YouTubeHomePicksSource(
         }
 
     private suspend fun readHomePages(): List<HomeSection> {
+        val reader = account()
         val first = youtube.getHomePageData()
         val sections = first.sections.toMutableList()
         var continuation = first.continuation
         var pages = 1
         while (continuation != null && pages < HOME_PAGES) {
+            check(account() == reader) { "Account changed" }
             val (more, next) = youtube.getHomeSectionsContinuation(continuation, visitorData = first.visitorData)
             sections += more
             continuation = next

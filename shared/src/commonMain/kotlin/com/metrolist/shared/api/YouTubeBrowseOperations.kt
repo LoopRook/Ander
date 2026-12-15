@@ -326,8 +326,12 @@ internal class YouTubeBrowseOperations(
                 continuation = token,
                 setLogin = setLogin,
                 // The pages after the first belong to the first one's visitor. On a new install the app gets its own visitor
-                // meanwhile, and YouTube answers an empty page when the two differ.
-                requestVisitorData = visitorData?.takeIf { it.isNotBlank() && it != session.visitorData },
+                // meanwhile, and YouTube answers an empty page when the two differ. Never with a signed-in account: its own
+                // visitor belongs to it, and someone may have signed in since the first page.
+                requestVisitorData =
+                    visitorData?.takeIf {
+                        it.isNotBlank() && it != session.visitorData && !innerTube.hasSapCookieAuth(session)
+                    },
             )
         check(response.status.isSuccess()) { "Browse continuation failed with HTTP ${response.status.value}" }
         return response.browseResponseWithVotes(
