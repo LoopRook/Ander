@@ -1,0 +1,22 @@
+{
+  "_comment": "The one list of Ander's launcher icon choices. scripts/metroloop/generate_logo.py reads it and the SVGs under icons/. See branding/logo/README.md.",
+  "defaultChoice": "RED_AT_NIGHT",
+  "mainFolder": "night-red",
+  "choices": [
+    {"id": "RED_AT_NIGHT", "folder": "night-red", "slug": "red_at_night", "alias": "MainActivityOriginal"},
+    {"id": "RED", "folder": "red", "slug": "red", "alias": "MainActivityRed"},
+    {"id": "BLACK_AND_WHITE", "folder": "night", "slug": "black_and_white", "alias": "MainActivityBlackAndWhite"},
+    {"id": "PAPER", "folder": "paper", "slug": "paper", "alias": "MainActivityPaper"},
+    {"id": "BLUE", "folder": "blue", "slug": "blue", "alias": "MainActivityBlue"},
+    {"id": "FOREST", "folder": "forest", "slug": "forest", "alias": "MainActivityForest"},
+    {"id": "CORAL_ON_NAVY", "folder": "coral", "slug": "coral_on_navy", "alias": "MainActivityCoralOnNavy"},
+    {"id": "LILAC", "folder": "lilac", "slug": "lilac", "alias": "MainActivityLilac"}
+  ],
+  "legacyAliases": [
+    "MainActivityArcticHaze", "MainActivityAurumDark", "MainActivityAurumLight", "MainActivityHazeDark",
+    "MainActivityLeapDark", "MainActivityPrideSpectrum", "MainActivityLavenderLeap", "MainActivityMetromallow",
+    "MainActivityPrideSpecial", "MainActivityDynamicBg", "MainActivityKayeStatic", "MainActivityZenithBlack",
+    "MainActivityZenithWhite", "MainActivityGradient", "MainActivityGradientLight", "MainActivityTrainBlack",
+    "MainActivityTrainWhite", "MainActivityDefault", "MainActivityDynamic"
+  ]
+}

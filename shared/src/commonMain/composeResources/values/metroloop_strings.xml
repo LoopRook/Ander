@@ -333,4 +333,12 @@ to you</item>
     <string name="metroloop_home_shows_look">Your shows look</string>
     <string name="metroloop_home_shows_look_list">List</string>
     <string name="metroloop_home_shows_look_row">Sideways row</string>
+    <string name="metroloop_app_icon_red_at_night">Red at night</string>
+    <string name="metroloop_app_icon_red">Red</string>
+    <string name="metroloop_app_icon_black_and_white">Black and white</string>
+    <string name="metroloop_app_icon_paper">Paper</string>
+    <string name="metroloop_app_icon_blue">Blue</string>
+    <string name="metroloop_app_icon_forest">Forest</string>
+    <string name="metroloop_app_icon_coral_on_navy">Coral on navy</string>
+    <string name="metroloop_app_icon_lilac">Lilac</string>
 </resources>
