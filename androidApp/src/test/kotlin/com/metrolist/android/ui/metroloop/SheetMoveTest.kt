@@ -11,7 +11,7 @@ import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class PlayerSheetForSongTest {
+class SheetMoveTest {
     @Test
     fun withNoSongTheSheetGoesAway() = assertEquals(SheetMove.DISMISS, sheetMoveForSong(false, true, EXPANDED_ANCHOR))
 
