@@ -62,66 +62,6 @@ class TimelineViewMathTest {
     // ---- Reveal --------------------------------------------------------------------------------------------------------
 
     @Test
-    fun theWordsOfARevealingPhraseComeInOneAfterAnother() {
-        val n = 4
-        assertEquals(0f, timelineWordReveal(0.38f, 0, n))
-        assertEquals(1f, timelineWordReveal(0.998f, 3, n))
-        for (r in listOf(0.5f, 0.6f, 0.7f, 0.8f, 0.9f)) {
-            for (k in 1 until n) {
-                assertTrue(
-                    timelineWordReveal(r, k, n) <= timelineWordReveal(r, k - 1, n),
-                    "word $k ahead of ${k - 1} at $r",
-                )
-            }
-        }
-        // word k starts at 0.38 + 0.42 k / (n + 1)
-        val start = 0.38f + 0.42f * 2 / 5
-        assertEquals(0f, timelineWordReveal(start, 2, n))
-        assertTrue(timelineWordReveal(start + 0.05f, 2, n) > 0f)
-    }
-
-    @Test
-    fun theDotsStartSlightlyBeforeTheWords() {
-        assertEquals(0f, timelineDotReveal(0.36f, 0, 3))
-        assertTrue(timelineDotReveal(0.37f, 0, 3) > 0f)
-        // dot 1 starts at 0.36 + 0.42 / 4, word 1 at 0.38 + 0.42 / 4
-        assertTrue(timelineDotReveal(0.475f, 1, 3) > 0f)
-        assertEquals(0f, timelineWordReveal(0.475f, 1, 3))
-        assertEquals(1f, timelineDotReveal(0.998f, 2, 3))
-    }
-
-    @Test
-    fun theConnectorDrawsFirstThenTheTrack() {
-        assertEquals(0f, timelineConnectorReveal(0f))
-        assertEquals(1f, timelineConnectorReveal(0.42f), 1e-6f)
-        assertEquals(0f, timelineTrackReveal(0.36f))
-        assertTrue(timelineTrackReveal(0.6f) in 0.01f..0.99f)
-        assertEquals(1f, timelineTrackReveal(0.999f))
-        assertEquals(0f, timelineRevealAlpha(0f))
-        assertEquals(0.5f, timelineRevealAlpha(0.14f), 1e-6f)
-        assertEquals(1f, timelineRevealAlpha(0.28f))
-        assertEquals(1f, timelineRevealAlpha(0.9f))
-    }
-
-    @Test
-    fun theCometShinesOnlyWhileTheConnectorIsRevealing() {
-        assertEquals(0f, timelineCometStrength(0.03f))
-        assertEquals(1f, timelineCometStrength(0.5f), 1e-6f)
-        assertEquals(0f, timelineCometStrength(0.97f))
-        assertTrue(timelineCometStrength(0.2f) in 0.5f..0.7f)
-    }
-
-    @Test
-    fun theInstrumentalPulseIsASineThatRipplesAlongTheDots() {
-        for (t in listOf(0.0, 0.3, 1.7, 9.99, 12_345.6)) for (k in 0..4) assertTrue(timelinePulse(t, k) in 0f..1f)
-        assertEquals(0.5f, timelinePulse(0.0, 0), 1e-6f)
-        assertTrue(timelinePulse(0.2, 0) != timelinePulse(0.2, 1))
-        // a period of 2 pi / 4.523894 s, about 1.39 s
-        val period = 2 * kotlin.math.PI / TimelineViewSpec.PULSE_RATE
-        assertEquals(timelinePulse(0.4, 2), timelinePulse(0.4 + period, 2), 1e-4f)
-    }
-
-    @Test
     fun aValueApproachesItsTargetAndSnapsAtTheEnds() {
         val v = timelineApproach(0f, 1f, 18f, 0.016)
         assertEquals((1 - kotlin.math.exp(-18 * 0.016)).toFloat(), v, 1e-6f)
@@ -135,21 +75,6 @@ class TimelineViewMathTest {
     fun theAnchorIsTheOriginalsFormula() {
         assertEquals(300f, timelineAnchorYDp(600f, 0f, 0f))
         assertEquals(300f + 0.35f * (120f - 100f), timelineAnchorYDp(600f, 120f, 100f), 1e-4f)
-    }
-
-    @Test
-    fun theEdgeFadeStopsAreTheOriginals() {
-        // a 400 x 800 px stage at density 2 (200 x 400 dp), edge padding 30 dp, no insets or clearances
-        val s = timelineEdgeFadeStops(400f, 800f, 2f, 30f, 0f, 0f, 0f, 0f)
-        assertEquals(0.045f, s[0], 1e-6f) // 0.65 * 60 / 400 = 0.0975, capped at 0.045
-        assertEquals(36f / 800f, s[1], 1e-6f) // (0 + 18 dp) / h
-        assertEquals(36f / 800f + 0.02f, s[2], 1e-6f) // 10 dp is less than the previous stop + 0.02
-        assertEquals(0.92f, s[3], 1e-6f) // 1 - 12 / 800 capped at 0.92
-        assertEquals(1f - 32f / 800f, s[4], 1e-6f) // 1 - (0 + 16 dp) / h
-        for (k in 2..4) assertTrue(s[k] > s[k - 1])
-        // a tiny stage never inverts the stops
-        val t = timelineEdgeFadeStops(10f, 10f, 3f, 30f, 40f, 90f, 90f, 40f)
-        for (k in 2..4) assertTrue(t[k] > t[k - 1])
     }
 
     // ---- Estimated (line-only) ring --------------------------------------------------------------------------------------
@@ -171,30 +96,6 @@ class TimelineViewMathTest {
         val c = timelineEstimatedRingX(node, interp.sample(300L))
         assertEquals(b - a, c - b, 1e-6)
         assertTrue(b > a)
-    }
-
-    @Test
-    fun anEstimatedRingIsMonotoneAndEndsWhereTheConnectorStarts() {
-        val plan = planOf(estimatedLyric(0, 0, 4000), lyric(1, 4050, 6000))
-        val world = worldOf(plan)
-        val node = world.nodes[0]
-        val interp = TimelineInterpolator(plan.phrases)
-        var previous = Double.NEGATIVE_INFINITY
-        var t = 0L
-        var lastOffConnector = Double.NaN
-        while (t < 4050L) {
-            val s = interp.sample(t)
-            if (s.connectorFraction > 0f) break
-            val x = timelineEstimatedRingX(node, s)
-            assertTrue(x >= previous - 1e-9, "never moves back (t=$t)")
-            previous = x
-            lastOffConnector = x
-            t++
-        }
-        // Just before the connector the ring is on the last word, where the connector's path begins.
-        assertEquals(node.slots.last().centerX, lastOffConnector, 1e-6)
-        val firstOn = TimelineCamera.ringPose(world, interp.sample(t))
-        assertTrue(abs(firstOn.point.x - lastOffConnector) < 2.0, "the hand-over to the connector is continuous")
     }
 
     @Test

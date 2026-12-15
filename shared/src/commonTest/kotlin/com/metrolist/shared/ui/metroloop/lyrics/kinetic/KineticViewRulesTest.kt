@@ -82,33 +82,6 @@ class KineticViewRulesTest {
     }
 
     @Test
-    fun aGuessedLineLightsAsOneAndTheBoxNeverWipes() {
-        val tokens = guessed.tokens
-        assertTrue(guessed.isEstimated)
-        assertTrue(tokens.any { it.role == KineticRole.DISPLAY_BOXED }, "the fixture needs a boxed word")
-        var previousAlpha = 0f
-        for (pos in 900L..1600L step 10L) {
-            val first = tokens.first()
-            val progress = kineticWordProgress(guessed, first, pos, live = true)
-            val fill = kineticWordFill(guessed, first, pos, active = true, done = false)
-            for (token in tokens) {
-                // Every word has the same look at every moment: no word is "reached" before another.
-                assertEquals(progress, kineticWordProgress(guessed, token, pos, live = true), 1e-6f, "progress of ${token.rawText} at $pos")
-                assertEquals(fill, kineticWordFill(guessed, token, pos, active = true, done = false), 1e-6f)
-                assertEquals(kineticPopScale(progress, true), kineticPopScale(kineticWordProgress(guessed, token, pos, true), true))
-            }
-            val width = kineticBoxWidth(estimated = true, fill = fill)
-            val alpha = kineticBoxAlpha(estimated = true, fill = fill)
-            // The box is whole or absent: it never sweeps across the word.
-            assertTrue(width == 0f || width == 1f, "box width $width at $pos")
-            assertTrue(alpha >= previousAlpha, "fade went back at $pos")
-            previousAlpha = alpha
-        }
-        assertEquals(0f, kineticBoxAlpha(true, kineticWordFill(guessed, tokens.first(), 1000, active = true, done = false)))
-        assertEquals(1f, kineticBoxAlpha(true, kineticWordFill(guessed, tokens.first(), 1400, active = true, done = false)))
-    }
-
-    @Test
     fun aTimedBoxGrowsWithTheEasedFillAndIsOpaque() {
         for (step in 0..20) {
             val fill = step / 20f
@@ -121,29 +94,6 @@ class KineticViewRulesTest {
     }
 
     @Test
-    fun settledBlocksAreDoneAboveTheFocusAndWaitingBelowIt() {
-        for (token in real.tokens) {
-            for (pos in listOf(0L, 2500L, 99_000L)) {
-                // Outside the live blocks the progress is fixed, so the look does not follow the clock.
-                val p = kineticWordProgress(real, token, pos, live = false)
-                assertEquals(KineticViewSpec.PROGRESS_AT_REST, p)
-                assertEquals(1f, kineticPopScale(p, live = false))
-                assertEquals(0f, kineticPopAmount(p, live = false, dip = 1f))
-                val doneFill = kineticWordFill(real, token, pos, active = false, done = true)
-                assertEquals(1f, doneFill)
-                assertTrue(KineticProgress.boxedTextOnAccent(p, doneFill))
-                assertTrue(KineticProgress.outlineLit(p, doneFill))
-                assertEquals(1f, kineticBoxWidth(false, doneFill))
-                val waitingFill = kineticWordFill(real, token, pos, active = false, done = false)
-                assertEquals(0f, waitingFill)
-                assertFalse(KineticProgress.boxedTextOnAccent(p, waitingFill))
-                assertFalse(KineticProgress.outlineLit(p, waitingFill))
-                assertEquals(0f, kineticBoxAlpha(false, waitingFill))
-            }
-        }
-    }
-
-    @Test
     fun realWordsMoveOneAfterAnother() {
         val (river, carries) = real.tokens
         val at = 1500L
@@ -151,44 +101,6 @@ class KineticViewRulesTest {
         assertEquals(0f, kineticWordProgress(real, carries, at, live = true))
         assertEquals(1f, kineticWordFill(real, river, at, active = true, done = false))
         assertEquals(0f, kineticWordFill(real, carries, at, active = true, done = false))
-    }
-
-    @Test
-    fun aWordPopsFrom95To102OverTheFirst35PercentThenSits() {
-        assertEquals(1f, kineticPopScale(0f, live = true))
-        assertEquals(1f, kineticPopScale(0.009f, live = true))
-        assertEquals(0.95f + 0.07f * (0.01f / 0.35f), kineticPopScale(0.01f, live = true), 1e-6f)
-        assertEquals(1.02f, kineticPopScale(0.35f, live = true), 1e-6f)
-        assertEquals(1f, kineticPopScale(0.36f, live = true))
-        assertEquals(1f, kineticPopScale(0.2f, live = false))
-        // The dip and the rise are scaled by the pre-beat factor; for a synced lyric that factor is 0.
-        assertEquals(0f, kineticPopAmount(0f, live = true, dip = KineticViewSpec.PRE_BEAT_DIP_SYNCED))
-        assertEquals(1f, kineticPopAmount(0f, live = true, dip = 1f))
-        assertEquals(0f, kineticPopAmount(1.2f, live = true, dip = 1f))
-        assertEquals(1f - 0.48f, kineticPopAlpha(1f), 1e-6f)
-        assertEquals(10f, kineticPopRiseDp(1f, connector = false))
-        assertEquals(6f, kineticPopRiseDp(1f, connector = true))
-    }
-
-    @Test
-    fun theCursorFollowsTheRecordedRule() {
-        // Settled blocks: full behind the focus, a 7 dp stub ahead of it.
-        assertEquals(1f, kineticCursorProgress(real, 0L, active = false, done = true))
-        assertEquals(0f, kineticCursorProgress(real, 99_000L, active = false, done = false))
-        // Active timed block: creeps with the line, opens out over the 420 ms after the last word.
-        val atStart = kineticCursorProgress(real, 1000L, active = true, done = false)
-        assertEquals(0f, atStart)
-        val midLine = kineticCursorProgress(real, 2500L, active = true, done = false)
-        assertEquals(KineticProgress.easeOutCubic(0.18f * 0.5f), midLine, 1e-5f)
-        assertEquals(1f, kineticCursorProgress(real, 4000L + 420L, active = true, done = false), 1e-6f)
-        var previous = 0f
-        for (pos in 1000L..5000L step 20L) {
-            val t = kineticCursorProgress(real, pos, active = true, done = false)
-            assertTrue(t >= previous - 1e-6f && t in 0f..1f, "cursor at $pos")
-            previous = t
-        }
-        // Active guessed block: the steady time through the line.
-        assertEquals(0.5f, kineticCursorProgress(guessed, 3500L, active = true, done = false), 1e-5f)
     }
 
     @Test
@@ -220,53 +132,9 @@ class KineticViewRulesTest {
     }
 
     @Test
-    fun edgeFadeStopsFollowTheInsetsAndAlwaysRise() {
-        val stops = kineticEdgeFadeStops(800f, 24f + 34f, 112f + 64f, 108f + 68f, 48f + 36f)
-        assertEquals(58f / 800f, stops[0], 1e-6f)
-        assertEquals(176f / 800f, stops[1], 1e-6f)
-        assertEquals(1f - 176f / 800f, stops[2], 1e-6f)
-        assertEquals(1f - 84f / 800f, stops[3], 1e-6f)
-        for (h in listOf(1f, 100f, 300f, 2000f)) {
-            val s = kineticEdgeFadeStops(h, 500f, 500f, 500f, 500f)
-            assertTrue(s[0] < s[1] && s[1] < s[2] && s[2] < s[3] && s[3] <= 0.99f, "stops at $h: ${s.toList()}")
-        }
-    }
-
-    @Test
     fun theLastRowKeepsRoomForTheCursorButNotBelow110() {
         assertEquals(308f - 62f, kineticLastRowWidthDp(308f, 62f))
         assertEquals(110f, kineticLastRowWidthDp(150f, 62f))
-    }
-
-    @Test
-    fun instrumentalBarsStayInRangeAndRepeatEvery1600Ms() {
-        for (bar in 0 until KineticViewSpec.INSTRUMENTAL_BARS) {
-            for (t in 0L..4000L step 25L) {
-                for (fill in listOf(0f, 0.5f, 1f)) {
-                    val h = kineticInstrumentalBarHeight(bar, t, fill, moving = true)
-                    assertTrue(h in KineticViewSpec.INSTRUMENTAL_MIN..1f, "bar $bar at $t: $h")
-                    assertEquals(h, kineticInstrumentalBarHeight(bar, t + 1600, fill, moving = true), 1e-4f)
-                }
-            }
-        }
-        // At the start of the cycle with no fill: 0.32 + (sin(-0.72 bar) / 2 + 0.5) x 0.42.
-        assertEquals(0.32f + 0.5f * 0.42f, kineticInstrumentalBarHeight(0, 0L, 0f, moving = true), 1e-5f)
-    }
-
-    @Test
-    fun instrumentalBarsFillInTurnAndBrighten() {
-        assertEquals(1f, kineticInstrumentalBarFill(0, 0.5f))
-        assertEquals(0.5f, kineticInstrumentalBarFill(2, 0.5f), 1e-6f)
-        assertEquals(0f, kineticInstrumentalBarFill(4, 0.5f))
-        assertEquals(0.28f, kineticInstrumentalBarAlpha(0f), 1e-6f)
-        assertEquals(1f, kineticInstrumentalBarAlpha(1f), 1e-6f)
-        // Reduced motion: the bars do not follow the clock.
-        assertEquals(kineticInstrumentalBarHeight(2, 0L, 0.3f, false), kineticInstrumentalBarHeight(2, 777L, 0.3f, false))
-        // An 88 dp box: (88 - 4 x 8) / 5 = 11.2 dp bars.
-        assertEquals(11.2f, kineticInstrumentalBarWidthDp(88f), 1e-5f)
-        assertEquals(4f, kineticInstrumentalBarWidthDp(30f))
-        assertTrue(kineticInstrumentalOpen(active = false, focus = false, browsing = true))
-        assertFalse(kineticInstrumentalOpen(active = false, focus = false, browsing = false))
     }
 
     @Test

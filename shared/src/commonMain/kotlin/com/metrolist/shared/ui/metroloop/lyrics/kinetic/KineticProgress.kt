@@ -54,30 +54,22 @@ object KineticProgress {
         fill: Float,
     ): Boolean = progress > OUTLINE_MIN_PROGRESS && fill > OUTLINE_MIN_FILL
 
-    /**
-     * How far through the word the singer is, 0 up to 1.35 (it overshoots so a word can ease out). Drives the
-     * text colour switch and the outline colour. Estimated blocks use [lineLight] for every word.
-     */
+    // T100: own design goes here.
     fun wordProgress(
         block: KineticBlock,
         token: KineticToken,
         positionMs: Long,
     ): Float {
-        if (block.isEstimated) return lineLight(block, positionMs)
-        val from = token.startMs - LEAD_IN_MS
-        val span = maxOf(token.endMs - from, MIN_WORD_SPAN_MS)
-        return ((positionMs - from).toFloat() / span).coerceIn(0f, MAX_WORD_PROGRESS)
+        TODO("T100")
     }
 
-    /** How much of the boxed fill is drawn: a quick fill over 140..260 ms from the word's start. Estimated: [lineLight]. */
+    // T100: own design goes here.
     fun fillProgress(
         block: KineticBlock,
         token: KineticToken,
         positionMs: Long,
     ): Float {
-        if (block.isEstimated) return lineLight(block, positionMs)
-        val span = (token.endMs - token.startMs).coerceIn(MIN_FILL_MS, MAX_FILL_MS)
-        return ((positionMs - token.startMs).toFloat() / span).coerceIn(0f, 1f)
+        TODO("T100")
     }
 
     /** 0 before the block starts, then rises to 1 over [LINE_LIGHT_MS], so a whole estimated line fades its accents in together. */

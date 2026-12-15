@@ -713,29 +713,6 @@ class KineticPlannerTest {
     }
 
     @Test
-    fun aZeroLengthWordInsideAMultiWordLineDoesNotBreakTheBlock() {
-        val line =
-            wordLine(0, 1000, "one two three").copy(
-                words =
-                    listOf(
-                        StyledWord("one", 1000, 1400, true, false),
-                        StyledWord("two", 1400, 1400, true, false),
-                        StyledWord("three", 1400, 2000, false, false),
-                    ),
-                endMs = 2000,
-            )
-        val block = KineticPlanner.plan(listOf(row(line))).single()
-        assertEquals(3, block.tokens.size)
-        for (p in listOf(900L, 1400L, 1500L, 2500L)) {
-            for (tok in block.tokens) {
-                assertTrue(KineticProgress.wordProgress(block, tok, p).isFinite())
-                assertTrue(KineticProgress.fillProgress(block, tok, p).isFinite())
-            }
-            assertTrue(KineticProgress.cursorProgress(block, p) in 0f..1f)
-        }
-    }
-
-    @Test
     fun noWordIsBoxedWhenNoLaterWordQualifies() {
         val block = planOne("hello xxxxxxxxxxxx yyyyyyyyyyyy")
         assertTrue(block.tokens.none { it.role == KineticRole.DISPLAY_BOXED })

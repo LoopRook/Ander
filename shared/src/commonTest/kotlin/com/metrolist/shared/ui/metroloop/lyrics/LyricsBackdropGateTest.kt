@@ -187,24 +187,6 @@ class LyricsBackdropGateTest {
         assertEquals(0.85f, kineticWashCentreFraction(790f, 800f))
     }
 
-    @Test
-    fun kineticsSystemBarEdgesFollowTheInsets() {
-        // A phone: 24 dp status bar, 24 dp navigation bar, 112 / 108 dp clearances.
-        val edges = kineticEdgeShadows(statusTopDp = 24f, navBottomDp = 24f, topClearanceDp = 112f, bottomClearanceDp = 108f)
-        assertEquals(176f, edges.topHeightDp)
-        assertEquals(0.14f, edges.topSolidEnd, 1e-5f) // 24 / 176 is under the 0.14 floor
-        assertEquals(0.72f * 112f / 176f, edges.topSoftEnd, 1e-5f)
-        assertEquals(184f, edges.bottomHeightDp)
-        assertEquals(1f - 24f / 184f, edges.bottomSolidStart, 1e-5f)
-        assertEquals(1f - 0.78f * 108f / 184f, edges.bottomSoftStart, 1e-5f)
-        // No insets: the floors and ceilings hold the order (solid, then soft, then clear).
-        val none = kineticEdgeShadows(0f, 0f, 0f, 0f)
-        assertEquals(0.14f, none.topSolidEnd)
-        assertEquals(0.22f, none.topSoftEnd, 1e-5f)
-        assertEquals(0.9f, none.bottomSolidStart)
-        assertEquals(0.82f, none.bottomSoftStart, 1e-5f)
-    }
-
     // ---- review fixes --------------------------------------------------------------------------------------------------------
 
     @AfterTest

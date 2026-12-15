@@ -97,39 +97,7 @@ object KineticPlanner {
 
     /** Words that become small italic connectors when they sit inside a block of three or more words. */
     val ConnectorWords: Set<String> =
-        setOf(
-            "into",
-            "with",
-            "the",
-            "a",
-            "an",
-            "to",
-            "of",
-            "on",
-            "in",
-            "for",
-            "and",
-            "or",
-            "but",
-            "by",
-            "at",
-            "from",
-            "as",
-            "my",
-            "her",
-            "his",
-            "our",
-            "your",
-            "their",
-            "it",
-            "is",
-            "are",
-            "was",
-            "were",
-            "be",
-            "im",
-            "i'm",
-        )
+        setOf()
 
     /**
      * Plans [rows] (from `buildStyledRows`, ideally with `estimateWords = true` and `trailingGap = false`; use
@@ -399,69 +367,13 @@ object KineticPlanner {
 
     private fun isConnectorWord(word: String): Boolean = trimmedOf(word).lowercase().replace('’', '\'') in ConnectorWords
 
-    /**
-     * The role of each word, from the position of the block ([seed]) only.
-     *
-     * 1. One word: solid.
-     * 2. Latin, three or more words: an inside word from [ConnectorWords] is a connector, unless the word before it
-     *    already is one (so connectors are never next to each other, and never first or last).
-     * 3. Among the other (solid) words: with three or more, leave out the first and box the word at
-     *    `seed mod count` of those with 2 to 11 letters (none if no word qualifies). With exactly two, an even seed boxes the second and an odd
-     *    seed the first. **Change:** the recorded rule can box a word of any length in the two-word case; here a word
-     *    outside 2..11 letters is not boxed (the other one is tried, else none), so a 30-letter word is never put in a box.
-     * 4. Latin, three or more solid words left over: the first word after the boxed one with 4 to 10 letters is
-     *    outlined, else the last such word with 4 or more letters (never the first word).
-     *    **Change:** only Latin blocks are outlined (the stroke is drawn for Latin only anyway).
-     */
+    // T100: own design goes here.
     internal fun assignRoles(
         words: List<String>,
         script: ScriptProfile,
         seed: Int,
     ): Array<KineticRole> {
-        val n = words.size
-        val roles = Array(n) { KineticRole.DISPLAY_SOLID }
-        if (n <= 1) return roles
-        val latin = script == ScriptProfile.LATIN
-        if (latin && n >= MIN_WORDS_FOR_CONNECTORS) {
-            for (i in 1 until n - 1) {
-                if (roles[i - 1] != KineticRole.CONNECTOR_ITALIC && isConnectorWord(words[i])) {
-                    roles[i] = KineticRole.CONNECTOR_ITALIC
-                }
-            }
-        }
-        val solids = words.indices.filter { roles[it] == KineticRole.DISPLAY_SOLID }
-        val letters = IntArray(n) { graphemeCount(trimmedOf(words[it])) }
-
-        fun boxable(i: Int) = letters[i] in BOXED_MIN_GRAPHEMES..BOXED_MAX_GRAPHEMES
-        val safeSeed = if (seed < 0) 0 else seed
-        val boxed: Int? =
-            when {
-                solids.size >= MIN_SOLIDS_FOR_PICK -> {
-                    val candidates = solids.drop(1).filter(::boxable)
-                    if (candidates.isEmpty()) null else candidates[safeSeed % candidates.size]
-                }
-
-                solids.size == 2 -> {
-                    val order = if (safeSeed % 2 == 0) listOf(solids[1], solids[0]) else listOf(solids[0], solids[1])
-                    order.firstOrNull(::boxable)
-                }
-
-                else -> {
-                    solids.firstOrNull()?.takeIf(::boxable)
-                }
-            }
-        if (boxed != null) roles[boxed] = KineticRole.DISPLAY_BOXED
-        if (latin) {
-            val rest = solids.filter { it != boxed }
-            if (rest.size >= MIN_SOLIDS_FOR_OUTLINE) {
-                val after = boxed ?: 0
-                val outlined =
-                    rest.firstOrNull { it > after && letters[it] in OUTLINED_MIN_GRAPHEMES..OUTLINED_MAX_GRAPHEMES }
-                        ?: rest.lastOrNull { it != 0 && letters[it] >= OUTLINED_MIN_GRAPHEMES }
-                if (outlined != null) roles[outlined] = KineticRole.DISPLAY_OUTLINED
-            }
-        }
-        return roles
+        TODO("T100")
     }
 
     /** Latin blocks are shown in capitals, connectors in lower case. Other scripts are drawn as sung. */

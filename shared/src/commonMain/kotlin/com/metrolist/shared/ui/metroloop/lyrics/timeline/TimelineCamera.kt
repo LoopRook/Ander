@@ -107,8 +107,6 @@ data class TimelineRingPose(
 )
 
 object TimelineCamera {
-    /** Where the glide from one word to the next begins, as a fraction of the way to the next word. */
-    const val GLIDE_START = 0.76
 
     /** The camera leads the ring by this share of the stage width, in the direction the phrase runs. */
     const val LEAD_SHARE = 0.04
@@ -120,49 +118,16 @@ object TimelineCamera {
 
     private fun ease(t: Double): Double = LyricsMotionTokens.TimelineFluidEasing.transform(t.coerceIn(0.0, 1.0).toFloat()).toDouble()
 
-    /** Where the parts of a connector end: last word to exit, then the S-curve, then entry to the next first word. */
-    const val CONNECTOR_EXIT_END = 0.14
-    const val CONNECTOR_CURVE_END = 0.85
 
-    /**
-     * The point the ribbon is at for [sample] (the original's node point): the head of the pale sung trail and the place the
-     * glow hands from dot to dot.
-     * - lead-in: the first word;
-     * - in a phrase: the active word's centre, gliding to the next word's centre over the last 24% of the time from its start
-     *   to the next word's start;
-     * - on a connector, in three eased parts: up to 0.14 from the last word to the phrase exit, up to 0.85 along the S-curve
-     *   (by curve parameter), then from the next entry to the next phrase's first word.
-     *
-     * [TimelineRingPose.curveT] is how far along the S-curve the point is (0 before it, 1 after it).
-     */
+    // T100: own design goes here.
     fun ringPose(
         world: TimelineWorld,
         sample: TimelinePlaybackSample,
     ): TimelineRingPose {
-        if (world.size == 0) return TimelineRingPose(WorldPoint(0.0, 0.0), 0.0)
-        val node = world.nodes[sample.activePhraseIndex.coerceIn(0, world.size - 1)]
-        if (node.slots.isEmpty()) return TimelineRingPose(node.entryPoint, 0.0)
-        if (sample.isLeadInBeforeStart) {
-            return TimelineRingPose(
-                node.wordCenter(sample.activeWordIndex.coerceIn(0, node.slots.lastIndex)),
-                0.0,
-            )
-        }
-        val next = world.nodes.getOrNull(node.phraseIndex + 1)
-        if (sample.connectorFraction > 0f && next != null) {
-            return connectorPose(world, node, next, sample.connectorFraction.toDouble(), sample.entryWordIndex)
-        }
-        val wordIndex = sample.activeWordIndex.coerceIn(0, node.slots.lastIndex)
-        val here = node.wordCenter(wordIndex)
-        val glide = sample.wordGlideFraction.toDouble()
-        if (wordIndex < node.slots.lastIndex && glide > GLIDE_START) {
-            val t = ease((glide - GLIDE_START) / (1.0 - GLIDE_START))
-            val target = sample.nextWordIndex.coerceIn(wordIndex + 1, node.slots.lastIndex)
-            return TimelineRingPose(lerp(here, node.wordCenter(target), t), 0.0)
-        }
-        return TimelineRingPose(here, 0.0)
+        TODO("T100")
     }
 
+    // T100: own design goes here.
     private fun connectorPose(
         world: TimelineWorld,
         node: TimelineNode,
@@ -170,18 +135,7 @@ object TimelineCamera {
         fraction: Double,
         entryWord: Int,
     ): TimelineRingPose {
-        val f = fraction.coerceIn(0.0, 1.0)
-        if (f <= CONNECTOR_EXIT_END) {
-            val last = node.wordCenter(node.slots.lastIndex)
-            return TimelineRingPose(lerp(last, node.exitPoint, ease(f / CONNECTOR_EXIT_END)), 0.0)
-        }
-        if (f <= CONNECTOR_CURVE_END) {
-            val curve = world.connectorOf(node.phraseIndex) ?: CubicCurve.sConnector(node.exitPoint, next.entryPoint)
-            val t = ease((f - CONNECTOR_EXIT_END) / (CONNECTOR_CURVE_END - CONNECTOR_EXIT_END))
-            return TimelineRingPose(curve.pointAt(t), t)
-        }
-        val end = if (next.slots.isEmpty()) next.entryPoint else next.wordCenter(entryWord.coerceIn(0, next.slots.lastIndex))
-        return TimelineRingPose(lerp(next.entryPoint, end, ease((f - CONNECTOR_CURVE_END) / (1.0 - CONNECTOR_CURVE_END))), 1.0)
+        TODO("T100")
     }
 
     /**

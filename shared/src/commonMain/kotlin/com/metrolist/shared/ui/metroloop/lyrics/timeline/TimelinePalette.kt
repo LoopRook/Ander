@@ -29,24 +29,15 @@ data class TimelinePalette(
     val ambientWashTop: Color,
     val ambientWashBottom: Color,
 ) {
-    /** The track colour of phrase [index]: the three accents in turn (start, end, tertiary), as the original's ribbon. */
-    fun phraseColor(index: Int): Color =
-        when (((index % 3) + 3) % 3) {
-            0 -> accentStart
-            1 -> accentEnd
-            else -> accentTertiary
-        }
+    // T100: own design goes here.
+    fun phraseColor(index: Int): Color {
+        TODO("T100")
+    }
 
-    /**
-     * The accent the words of phrase [index] are tinted with. The original's word layer takes the accents in a different order
-     * from its ribbon (start, tertiary, end), so the tint of phrase 1 and 2 is not their track colour; kept as it is.
-     */
-    fun wordAccent(index: Int): Color =
-        when (((index % 3) + 3) % 3) {
-            0 -> accentStart
-            1 -> accentTertiary
-            else -> accentEnd
-        }
+    // T100: own design goes here.
+    fun wordAccent(index: Int): Color {
+        TODO("T100")
+    }
 }
 
 object TimelinePaletteResolver {
@@ -64,14 +55,6 @@ object TimelinePaletteResolver {
             ambientWashBottom = Color(0xFF07090D),
         )
 
-    private const val MIN_SATURATION = 0.1f
-    private const val SECOND_HUE_SEPARATION = 34f
-    private const val TERTIARY_HUE_SEPARATION = 42f
-    private const val GRADIENT_HUE_SEPARATION = 54f
-    private const val GRADIENT_LUMINANCE_GAP = 0.18f
-    private const val YELLOW_FROM = 38f
-    private const val YELLOW_TO = 66f
-    private const val YELLOW_PENALTY = 0.4f
     private const val FALLBACK_HUE_STEP = 84f
     private const val TERTIARY_FALLBACK_HUE_STEP = 148f
     private const val GREY_SATURATION = 0.08f
@@ -89,53 +72,9 @@ object TimelinePaletteResolver {
         return Slot(color, hsl[0], hsl[1], hsl[2])
     }
 
-    /**
-     * Resolves the palette from the artwork's four mesh colours (`MeshPalette`, in order). Fewer than four are padded
-     * with the last one; none gives [Default].
-     *
-     * - No colourful swatch (saturation under 0.1): a neutral grey palette with a white ring.
-     * - Otherwise the best-scoring swatch (saturation, nearness to mid lightness, distance in hue from the first mesh
-     *   colour, minus 0.4 for yellows) becomes the end accent; the next one at least 34 degrees away becomes the start
-     *   accent, nudged by 84 degrees when the two would not contrast; the tertiary is the first swatch 42 degrees from both,
-     *   else the end hue plus 148 degrees.
-     */
+    // T100: own design goes here.
     fun fromMeshColors(mesh: List<Color>): TimelinePalette {
-        if (mesh.isEmpty()) return Default
-        val colors = List(4) { mesh[minOf(it, mesh.lastIndex)] }
-        val slots = colors.map(::slotOf)
-        val colourful = slots.filter { it.saturation >= MIN_SATURATION }
-        if (colourful.isEmpty()) return greyPalette(slots)
-        val anchorHue = slots[0].hue
-        val scored =
-            colourful
-                .map { it to score(it, anchorHue) }
-                .sortedByDescending { it.second }
-                .map { it.first }
-        val best = scored.first()
-        val second =
-            scored.drop(1).firstOrNull { hueDistance(it.hue, best.hue) >= SECOND_HUE_SEPARATION }
-                ?: scored.getOrNull(1)
-                ?: slots[1]
-        val endAccent = boostVibrant(best, 0.64f, 0.78f)
-        val startAccent = ensureGradientContrast(boostVibrant(second, 0.6f, 0.76f), endAccent)
-        val startHue = rgbToHsl(startAccent.toArgb())[0]
-        val endHsl = rgbToHsl(endAccent.toArgb())
-        val tertiary =
-            scored
-                .firstOrNull {
-                    hueDistance(it.hue, endHsl[0]) >= TERTIARY_HUE_SEPARATION && hueDistance(it.hue, startHue) >= TERTIARY_HUE_SEPARATION
-                }?.let { boostVibrant(it, 0.62f, 0.78f) }
-                ?: hslToColor(endHsl[0] + TERTIARY_FALLBACK_HUE_STEP, endHsl[1].coerceIn(0.82f, 0.96f), endHsl[2].coerceIn(0.6f, 0.76f))
-        return TimelinePalette(
-            accentStart = startAccent,
-            accentEnd = endAccent,
-            accentTertiary = tertiary,
-            nodeRing = hslToColor(endHsl[0], endHsl[1] * 0.94f, minOf(0.92f, endHsl[2] + 0.18f)),
-            nodeCore = NodeCore,
-            haloGlow = hslToColor(endHsl[0], endHsl[1] * 0.96f, 0.64f),
-            ambientWashTop = deepTint(slots[2], best, 0.05f, 0.12f),
-            ambientWashBottom = deepTint(slots[0], slots[2], 0.03f, 0.08f),
-        )
+        TODO("T100")
     }
 
     /** The backdrop's base colour, which every accent is checked against. */
@@ -276,75 +215,45 @@ object TimelinePaletteResolver {
         return if (arc >= 180f) (from + arc / 2f) % 360f else (from + arc + (360f - arc) / 2f) % 360f
     }
 
-    private fun greyPalette(slots: List<Slot>): TimelinePalette =
-        TimelinePalette(
-            accentStart = hslToColor(0f, 0f, 0.58f),
-            accentEnd = hslToColor(0f, 0f, 0.84f),
-            accentTertiary = hslToColor(0f, 0f, 0.72f),
-            nodeRing = Color.White,
-            nodeCore = NodeCore,
-            haloGlow = Color(0xFFDCE2ED),
-            ambientWashTop = deepTint(slots[2], slots[0], 0.05f, 0.11f),
-            ambientWashBottom = deepTint(slots[0], slots[2], 0.03f, 0.07f),
-        )
+    // T100: own design goes here.
+    private fun greyPalette(slots: List<Slot>): TimelinePalette {
+        TODO("T100")
+    }
 
     private fun isYellow(hue: Float) = hue in YELLOW_FROM..YELLOW_TO
 
+    // T100: own design goes here.
     private fun score(
         slot: Slot,
         anchorHue: Float,
     ): Float {
-        val base =
-            slot.saturation * 0.65f +
-                (1f - abs(slot.lightness - 0.52f)) * 0.35f +
-                hueDistance(slot.hue, anchorHue) / 180f * 0.45f
-        return if (isYellow(slot.hue)) base - YELLOW_PENALTY else base
+        TODO("T100")
     }
 
-    /** A saturated, bright version of [slot]; a grey stays grey (light, so it still reads on a dark stage). */
+    // T100: own design goes here.
     private fun boostVibrant(
         slot: Slot,
         lightnessMin: Float,
         lightnessMax: Float,
-    ): Color =
-        if (slot.saturation < 0.08f) {
-            hslToColor(slot.hue, 0f, slot.lightness.coerceIn(0.76f, 0.9f))
-        } else {
-            hslToColor(slot.hue, slot.saturation.coerceIn(0.82f, 1f), slot.lightness.coerceIn(lightnessMin, lightnessMax))
-        }
+    ): Color {
+        TODO("T100")
+    }
 
-    /**
-     * [start] stays when it differs from [end] by 54 degrees of hue or 0.18 of luminance. Otherwise it becomes [end]'s hue plus
-     * 84 degrees, with [end]'s saturation kept to 0.82..0.98 and its lightness minus 0.03 kept to 0.56..0.74. A grey [end]
-     * (saturation under 0.08) gives a mid grey.
-     */
+    // T100: own design goes here.
     private fun ensureGradientContrast(
         start: Color,
         end: Color,
     ): Color {
-        val s = rgbToHsl(start.toArgb())
-        val e = rgbToHsl(end.toArgb())
-        if (e[1] < GREY_SATURATION) return hslToColor(0f, 0f, 0.58f)
-        if (hueDistance(s[0], e[0]) >= GRADIENT_HUE_SEPARATION ||
-            abs(start.luminance() - end.luminance()) >= GRADIENT_LUMINANCE_GAP
-        ) {
-            return start
-        }
-        return hslToColor(e[0] + FALLBACK_HUE_STEP, e[1].coerceIn(0.82f, 0.98f), (e[2] - 0.03f).coerceIn(0.56f, 0.74f))
+        TODO("T100")
     }
 
-    /**
-     * A very dark wash from [raw]: its hue, its saturation capped at 0.55 and its lightness kept to
-     * [minLightness]..[maxLightness]; a nearly grey [raw] (saturation under 0.06) takes [fallback]'s hue, saturation and
-     * lightness instead.
-     */
+    // T100: own design goes here.
     private fun deepTint(
         raw: Slot,
         fallback: Slot,
         minLightness: Float,
         maxLightness: Float,
     ): Color {
-        val source = if (raw.saturation < 0.06f) fallback else raw
-        return hslToColor(source.hue, minOf(source.saturation, 0.55f), source.lightness.coerceIn(minLightness, maxLightness))
+        TODO("T100")
     }
 }

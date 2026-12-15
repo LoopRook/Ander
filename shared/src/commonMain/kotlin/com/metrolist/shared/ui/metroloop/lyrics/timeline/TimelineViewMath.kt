@@ -160,11 +160,7 @@ internal object TimelineViewSpec {
     const val BROWSE_OVERRUN_SHARE = 0.3
 }
 
-/**
- * The stops of the stage's edge fade, as the original: `[x, top clear, top solid, bottom solid, bottom clear]`, each a
- * share of the stage. `x` is the fade at both sides (`0.65 * edge padding / width`, 0.015..0.045). Sizes in px; insets and
- * clearances in dp, turned to px with [density].
- */
+// T100: own design goes here.
 internal fun timelineEdgeFadeStops(
     widthPx: Float,
     heightPx: Float,
@@ -175,22 +171,7 @@ internal fun timelineEdgeFadeStops(
     bottomClearanceDp: Float,
     navBottomDp: Float,
 ): FloatArray {
-    val w = max(widthPx, 1f)
-    val h = max(heightPx, 1f)
-    val x =
-        (TimelineViewSpec.EDGE_FADE_PAD_SHARE * edgePaddingDp * density / w).coerceIn(
-            TimelineViewSpec.EDGE_FADE_X_MIN,
-            TimelineViewSpec.EDGE_FADE_X_MAX,
-        )
-    val topClear = ((statusTopDp + TimelineViewSpec.EDGE_FADE_TOP_DP) * density / h).coerceIn(0.03f, 0.22f)
-    val topSolid = ((topClearanceDp + TimelineViewSpec.EDGE_FADE_TOP_SOLID_DP) * density / h).coerceIn(topClear + 0.02f, 0.3f)
-    val bottomSolid =
-        (1f - (bottomClearanceDp + TimelineViewSpec.EDGE_FADE_BOTTOM_SOLID_DP) * density / h).coerceIn(
-            0.15f + topSolid,
-            0.92f,
-        )
-    val bottomClear = (1f - (navBottomDp + TimelineViewSpec.EDGE_FADE_BOTTOM_DP) * density / h).coerceIn(bottomSolid + 0.02f, 0.99f)
-    return floatArrayOf(x, topClear, topSolid, bottomSolid, bottomClear)
+    TODO("T100")
 }
 
 /** The camera point's distance from the top of a stage [heightDp] high with the given clearances (the original's formula). */
@@ -246,64 +227,50 @@ internal fun timelinePhraseAlpha(
     }
 }
 
-/** How far word [k] of [count] has come in while its phrase's reveal is [reveal] (0..1, decelerating), as the original. */
+// T100: own design goes here.
 internal fun timelineWordReveal(
     reveal: Float,
     k: Int,
     count: Int,
 ): Float {
-    if (reveal >= 0.998f) return 1f
-    val from = TimelineViewSpec.WORD_REVEAL_START + TimelineViewSpec.REVEAL_SPREAD * k / max(count + 1, 1)
-    val t = ((reveal - from) / max(1f - from, TimelineViewSpec.WORD_REVEAL_MIN_SPAN)).coerceIn(0f, 1f)
-    return LyricsMotionTokens.TimelineDecelEasing.transform(t)
+    TODO("T100")
 }
 
-/** How far the dot of word [k] of [count] has come in while its phrase's reveal is [reveal] (0..1, fast-out-slow-in). */
+// T100: own design goes here.
 internal fun timelineDotReveal(
     reveal: Float,
     k: Int,
     count: Int,
 ): Float {
-    if (reveal >= 0.998f) return 1f
-    val from = TimelineViewSpec.DOT_REVEAL_START + TimelineViewSpec.REVEAL_SPREAD * k / max(count + 1, 1)
-    val t = ((reveal - from) / max(1f - from, TimelineViewSpec.DOT_REVEAL_MIN_SPAN)).coerceIn(0f, 1f)
-    return FastOutSlowInEasing.transform(t)
+    TODO("T100")
 }
 
-/** How much of the connector into a phrase is drawn while the phrase's reveal is [reveal]. */
-internal fun timelineConnectorReveal(reveal: Float): Float =
-    if (reveal >=
-        0.999f
-    ) {
-        1f
-    } else {
-        LyricsMotionTokens.TimelineFluidEasing.transform((reveal / TimelineViewSpec.CONNECTOR_REVEAL_END).coerceIn(0f, 1f))
-    }
+// T100: own design goes here.
+internal fun timelineConnectorReveal(reveal: Float): Float {
+    TODO("T100")
+}
 
-/** How much of a phrase's track (entry to its last word) is drawn while its reveal is [reveal]. */
-internal fun timelineTrackReveal(reveal: Float): Float =
-    if (reveal >= 0.999f) {
-        1f
-    } else {
-        LyricsMotionTokens.TimelineFluidEasing.transform(
-            ((reveal - TimelineViewSpec.TRACK_REVEAL_START) / (1f - TimelineViewSpec.TRACK_REVEAL_START)).coerceIn(0f, 1f),
-        )
-    }
+// T100: own design goes here.
+internal fun timelineTrackReveal(reveal: Float): Float {
+    TODO("T100")
+}
 
-/** The alpha of a phrase's track and connector while its reveal is [reveal]: full from 28%. */
-internal fun timelineRevealAlpha(reveal: Float): Float = (reveal / TimelineViewSpec.REVEAL_FADE_END).coerceIn(0f, 1f)
+// T100: own design goes here.
+internal fun timelineRevealAlpha(reveal: Float): Float {
+    TODO("T100")
+}
 
-/** The strength of the comet at the head of a revealing connector: `sin(pi * reveal)` between 3% and 96%, else 0. */
-internal fun timelineCometStrength(reveal: Float): Float =
-    if (reveal <= TimelineViewSpec.COMET_FROM || reveal > TimelineViewSpec.COMET_TO) 0f else sin(PI.toFloat() * reveal).coerceIn(0f, 1f)
+// T100: own design goes here.
+internal fun timelineCometStrength(reveal: Float): Float {
+    TODO("T100")
+}
 
-/** The instrumental pulse of dot [k] at [seconds] of the dot clock, 0..1. */
+// T100: own design goes here.
 internal fun timelinePulse(
     seconds: Double,
     k: Int,
 ): Float {
-    val t = seconds - floor(seconds / 10.0) * 10.0
-    return (sin(TimelineViewSpec.PULSE_RATE * t - k * TimelineViewSpec.PULSE_PHASE_STEP) * 0.5 + 0.5).toFloat()
+    TODO("T100")
 }
 
 /** One frame of a value moving toward [target] at [rate] per second: `value + (target - value) * (1 - exp(-rate dt))`. */
@@ -322,11 +289,7 @@ internal fun timelineApproach(
     }
 }
 
-/**
- * One frame of a phrase's linear reveal: up at 1 / [TimelineViewSpec.REVEAL_FAST_S] per second for the phrases up to the
- * active one (all of them while browsing), at 1 / [TimelineViewSpec.REVEAL_NEXT_S] for the next phrase, and down at
- * 1 / [TimelineViewSpec.HIDE_S] for the phrases after it.
- */
+// T100: own design goes here.
 internal fun timelineRevealStep(
     linear: Float,
     index: Int,
@@ -334,21 +297,13 @@ internal fun timelineRevealStep(
     browsing: Boolean,
     dtSeconds: Double,
 ): Float {
-    val dt = dtSeconds.toFloat()
-    return when {
-        browsing || index <= activeIndex -> min(1f, linear + dt / TimelineViewSpec.REVEAL_FAST_S)
-        index == activeIndex + 1 -> min(1f, linear + dt / TimelineViewSpec.REVEAL_NEXT_S)
-        else -> max(0f, linear - dt / TimelineViewSpec.HIDE_S)
-    }
+    TODO("T100")
 }
 
-/** The eased reveal the drawing uses for a linear reveal [linear]. */
-internal fun timelineRevealEased(linear: Float): Float =
-    when {
-        linear <= 0.001f -> 0f
-        linear >= 0.999f -> 1f
-        else -> LyricsMotionTokens.TimelineFluidEasing.transform(linear)
-    }
+// T100: own design goes here.
+internal fun timelineRevealEased(linear: Float): Float {
+    TODO("T100")
+}
 
 /**
  * The ring's x inside a phrase whose words are estimated (a line-only lyric): it runs straight from one word centre to the

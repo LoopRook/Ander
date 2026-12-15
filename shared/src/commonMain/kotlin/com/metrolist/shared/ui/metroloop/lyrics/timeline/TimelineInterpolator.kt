@@ -20,11 +20,6 @@ import kotlin.math.min
  * Pure and allocation-light: one binary search per call, so a song with thousands of phrases costs the same as one
  * with ten. Every output depends only on [phrases] and the position, so it is safe to call from any frame, in any
  * order (seeking back and forth gives the same answers as playing).
- *
- * Matches the original's interpolator (TimelinePlaybackInterpolator.sample), including the end of a phrase: when the next
- * phrase follows within [TIGHT_GAP_MS], the connector runs inside the last word from 72% of it. One deliberate difference:
- * the rail runs on into the connector instead of jumping to 1 (nothing drawn reads the rail during a connector, so it only
- * keeps the value continuous).
  */
 class TimelineInterpolator(
     private val phrases: List<TimelinePhrase>,
@@ -69,89 +64,27 @@ class TimelineInterpolator(
         return found
     }
 
+    // T100: own design goes here.
     private fun gapSample(
         index: Int,
         phrase: TimelinePhrase,
         next: TimelinePhrase,
         pos: Double,
     ): TimelinePlaybackSample {
-        val phraseEnd = phrase.endMs.toDouble()
-        val gap = next.startMs - phraseEnd
-        val connector =
-            when {
-                gap < TIGHT_GAP_MS -> {
-                    1.0
-                }
-
-                gap <= SHORT_GAP_MS -> {
-                    (pos - phraseEnd) / gap
-                }
-
-                else -> {
-                    val window = min(LONG_GAP_WINDOW_MS, gap - min(320.0, gap / 4.0))
-                    (pos - (next.startMs - window)) / window
-                }
-            }
-        return TimelinePlaybackSample(
-            activePhraseIndex = index,
-            activeWordIndex = phrase.words.lastIndex,
-            activeWordFraction = 1f,
-            wordGlideFraction = 1f,
-            phraseRailFraction = 1f,
-            connectorFraction = clamp01(connector).toFloat(),
-            isLeadInBeforeStart = false,
-            entryWordIndex = entryWordIndex(next.words),
-        )
+        TODO("T100")
     }
 
+    // T100: own design goes here.
     private fun phraseSample(
         index: Int,
         phrase: TimelinePhrase,
         next: TimelinePhrase?,
         pos: Double,
     ): TimelinePlaybackSample {
-        val words = phrase.words
-        val wordIndex = activeWordIndexAt(words, pos)
-        val word = words[wordIndex]
-        val start = word.startMs.toDouble()
-        val fraction = clamp01((pos - start) / (max(word.endMs.toDouble(), start + MIN_WORD_SPAN_MS) - start))
-        // The glide runs from the word's start to the next word's start, across any gap between them, as the original's ring
-        // does (its glide input is the phrase rail fraction, made from this span, not the word's own fraction). A next word
-        // that starts no later than this one does not count.
-        val nextWord = words.getOrNull(wordIndex + 1)?.takeIf { it.startMs > word.startMs }
-        val glideEnd =
-            when {
-                nextWord != null -> nextWord.startMs.toDouble()
-                word.endMs > word.startMs -> word.endMs.toDouble()
-                else -> start + FALLBACK_WORD_MS
-            }
-        val glide = clamp01((pos - start) / max(glideEnd - start, 1.0))
-        // The word that becomes active when the next start comes: the last of the words starting then (T34).
-        val target = if (nextWord != null) activeWordIndexAt(words, nextWord.startMs.toDouble()) else wordIndex + 1
-        val connector = if (wordIndex == words.lastIndex && next != null) tailConnector(phrase, word, next, pos, glide) else 0.0
-        val baseRail = if (words.size == 1) glide else (wordIndex + glide * (target - wordIndex).coerceAtLeast(1)) / words.size
-        // The rail runs on into the connector instead of jumping to 1, so the lit track never snaps.
-        val rail = (baseRail + (1.0 - baseRail) * clamp01(connector)).toFloat()
-        return TimelinePlaybackSample(
-            activePhraseIndex = index,
-            activeWordIndex = wordIndex,
-            activeWordFraction = fraction.toFloat(),
-            wordGlideFraction = glide.toFloat(),
-            phraseRailFraction = rail,
-            connectorFraction = clamp01(connector).toFloat(),
-            isLeadInBeforeStart = false,
-            nextWordIndex = target,
-            entryWordIndex = if (next != null) entryWordIndex(next.words) else 0,
-        )
+        TODO("T100")
     }
 
-    /**
-     * The connector at the end of a phrase that is followed at once by another phrase (the gap is under [TIGHT_GAP_MS]), as in
-     * the original:
-     * - a lyric phrase: 0 until 72% of the last word (its start to its end, or to start + 120 ms when it has no length), then
-     *   linear to 1 at the word's end, where it holds until the next phrase starts;
-     * - an instrumental phrase: the last `min(900, max(0.3 x the last dot's length, 180))` ms before the phrase end.
-     */
+    // T100: own design goes here.
     private fun tailConnector(
         phrase: TimelinePhrase,
         word: TimelineWord,
@@ -159,15 +92,7 @@ class TimelineInterpolator(
         pos: Double,
         glide: Double,
     ): Double {
-        val phraseEnd = phrase.endMs.toDouble()
-        if (next.startMs - phraseEnd >= TIGHT_GAP_MS) return 0.0
-        if (phrase.isInstrumental) {
-            val window =
-                min(INSTRUMENTAL_WINDOW_MAX_MS, max(INSTRUMENTAL_WINDOW_SHARE * (word.endMs - word.startMs), MIN_CONNECTOR_WINDOW_MS))
-            val remaining = phraseEnd - pos
-            return if (remaining < 0.0 || remaining >= window) 0.0 else 1.0 - remaining / window
-        }
-        return (glide - CONNECTOR_START_FRACTION) / (1.0 - CONNECTOR_START_FRACTION)
+        TODO("T100")
     }
 
     /**
@@ -204,18 +129,7 @@ class TimelineInterpolator(
     }
 
     companion object {
-        /** Phrases closer than this have no gap: the connector runs inside the last word. */
-        const val TIGHT_GAP_MS = 120.0
 
-        /** A gap up to this long is crossed by the connector over its whole length. */
-        const val SHORT_GAP_MS = 1800.0
-        const val LONG_GAP_WINDOW_MS = 1600.0
-        const val CONNECTOR_START_FRACTION = 0.72
-        const val MIN_CONNECTOR_WINDOW_MS = 180.0
-        const val INSTRUMENTAL_WINDOW_MAX_MS = 900.0
-        const val INSTRUMENTAL_WINDOW_SHARE = 0.3
-        const val MIN_WORD_SPAN_MS = 80.0
-        const val FALLBACK_WORD_MS = 120.0
 
         private fun clamp01(v: Double): Double = if (v.isNaN()) 0.0 else v.coerceIn(0.0, 1.0)
     }

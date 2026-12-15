@@ -111,20 +111,6 @@ class KineticViewSpecTest {
     }
 
     @Test
-    fun edgeFade() {
-        pin(34f, KineticViewSpec.FADE_TOP_START_DP, "\$5:157 status top + 34")
-        pin(64f, KineticViewSpec.FADE_TOP_FULL_DP, "\$5:157 top clearance + 64")
-        pin(68f, KineticViewSpec.FADE_BOTTOM_FULL_DP, "\$5:157 bottom clearance + 68")
-        pin(36f, KineticViewSpec.FADE_BOTTOM_END_DP, "\$5:157 nav bottom + 36")
-        // KV:14437-14441: stops clamped to [0, 0.3], [a + 0.02, 0.42], [0.12 + b, 0.9], [0.02 + c, 0.99].
-        val stops = kineticEdgeFadeStops(1000f, 0f, 0f, 0f, 0f)
-        pin(0f, stops[0], "KV:14438")
-        pin(0.02f, stops[1], "KV:14439")
-        assertEquals(0.9f, stops[2], 1e-6f, "KV:14440")
-        assertEquals(0.99f, stops[3], 1e-6f, "KV:14441")
-    }
-
-    @Test
     fun instrumentalRow() {
         pin(52f, KineticViewSpec.INSTRUMENTAL_ROW_DP, "KV:9560 row 52 dp x swell")
         pin(380, KineticViewSpec.INSTRUMENTAL_SWELL_ACTIVE_MS, "KV:9558 PlayerEnterMs = 380 (ObsidianMotion.java:16)")
