@@ -1,5 +1,5 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
-// Behaviour after Obsidian Music v3.5.1 by Varun (github.com/Varun7009): the pure rules of the Kinetic view (T27).
+// Design by MetroLoop (T100): the pure rules of the Kinetic view.
 package com.metrolist.shared.ui.metroloop.lyrics.kinetic
 
 import com.metrolist.shared.model.LyricsEntry
@@ -11,6 +11,7 @@ import com.metrolist.shared.ui.metroloop.lyrics.core.StyledLine
 import com.metrolist.shared.ui.metroloop.lyrics.core.StyledRow
 import com.metrolist.shared.ui.metroloop.lyrics.core.StyledWord
 import kotlinx.coroutines.test.runTest
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -97,7 +98,7 @@ class KineticViewRulesTest {
     fun realWordsMoveOneAfterAnother() {
         val (river, carries) = real.tokens
         val at = 1500L
-        assertTrue(kineticWordProgress(real, river, at, live = true) > KineticViewSpec.POP_SCALE_END)
+        assertTrue(kineticWordProgress(real, river, at, live = true) > 0.5f)
         assertEquals(0f, kineticWordProgress(real, carries, at, live = true))
         assertEquals(1f, kineticWordFill(real, river, at, active = true, done = false))
         assertEquals(0f, kineticWordFill(real, carries, at, active = true, done = false))
@@ -295,5 +296,170 @@ class KineticViewRulesTest {
         assertSame(plain, kineticDisplayEntries(listOf(plain), true, true).single())
         val none = LyricsEntry(time = 0, text = "hello")
         assertSame(none, kineticDisplayEntries(listOf(none), true, true).single())
+    }
+
+    // ---- T100: edge fade, pop, cursor, instrumental bars and dark edges ------------------------------------------------
+
+    @Test
+    fun kineticEdgeFadeStopsAreStrictlyIncreasingForEveryHeightAndBarSize() {
+        val bars =
+            listOf(
+                listOf(0f, 64f, 68f, 36f),
+                listOf(24f + 34f, 112f + 64f, 108f + 68f, 24f + 36f),
+                listOf(500f, 600f, 700f, 300f),
+                listOf(-10f, 0f, 0f, -20f),
+                listOf(4000f, 5000f, 5000f, 4000f),
+            )
+        for (height in listOf(200f, 320f, 600f, 1000f, 2000f)) {
+            for ((i, bar) in bars.withIndex()) {
+                val stops = kineticEdgeFadeStops(height, bar[0], bar[1], bar[2], bar[3])
+                assertEquals(4, stops.size)
+                for (v in stops) assertTrue(v.isFinite() && v > 0f && v < 1f, "height $height bar $i stop $v")
+                assertTrue(stops[0] < stops[1], "height $height bar $i ${stops.toList()}")
+                assertTrue(stops[1] < stops[2], "height $height bar $i ${stops.toList()}")
+                assertTrue(stops[2] < stops[3], "height $height bar $i ${stops.toList()}")
+            }
+        }
+    }
+
+    @Test
+    fun kineticEdgeFadeStopsUseTheBarAreasAndKeepTheFadeAtTheEdges() {
+        val stops = kineticEdgeFadeStops(800f, 24f + 34f, 112f + 64f, 108f + 68f, 24f + 36f)
+        assertTrue(stops[0] > 0.05f && stops[1] < 0.35f, "top ${stops[0]}, ${stops[1]}")
+        assertTrue(stops[2] > 0.65f && stops[3] < 0.97f, "bottom ${stops[2]}, ${stops[3]}")
+        // Degenerate sizes do not throw or collapse the stops.
+        val zero = kineticEdgeFadeStops(0f, 0f, 0f, 0f, 0f)
+        for (i in 0 until 3) assertTrue(zero[i] < zero[i + 1])
+        val nan = kineticEdgeFadeStops(Float.NaN, Float.NaN, Float.NaN, Float.NaN, Float.NaN)
+        for (i in 0 until 3) assertTrue(nan[i].isFinite() && nan[i] < nan[i + 1])
+    }
+
+    @Test
+    fun thePopIsAGentleSmoothHumpThatEndsExactlyAtNormalSize() {
+        assertEquals(1f, kineticPopScale(0.3f, live = false))
+        assertEquals(1f, kineticPopScale(0f, live = true))
+        assertEquals(1f, kineticPopScale(1f, live = true))
+        assertEquals(1f, kineticPopScale(3f, live = true))
+        assertEquals(1f, kineticPopScale(Float.NaN, live = true))
+        var previous = kineticPopScale(0f, live = true)
+        var peak = previous
+        var maxStep = 0f
+        for (step in 1..500) {
+            val progress = step / 500f
+            val scale = kineticPopScale(progress, live = true)
+            assertTrue(scale.isFinite() && scale >= 0.98f && scale <= 1.2f, "scale $scale at $progress")
+            peak = maxOf(peak, scale)
+            maxStep = maxOf(maxStep, abs(scale - previous))
+            previous = scale
+        }
+        assertTrue(peak > 1.01f, "the pop is visible ($peak)")
+        assertTrue(maxStep < 0.01f, "the pop is smooth ($maxStep per step)")
+        // No jump at the end of the pop.
+        assertTrue(abs(kineticPopScale(0.999f, live = true) - 1f) < 1e-3f)
+    }
+
+    @Test
+    fun popAmountUsesTheDipFactorAndDrivesAlphaAndRise() {
+        for (p in listOf(0f, 0.1f, 0.3f, 0.6f, 1f)) {
+            assertEquals(0f, kineticPopAmount(p, live = true, dip = 0f))
+            assertEquals(0f, kineticPopAmount(p, live = false, dip = 1f))
+            val a = kineticPopAmount(p, live = true, dip = 1f)
+            assertTrue(a.isFinite() && a in 0f..1f, "amount $a at $p")
+        }
+        var peak = 0f
+        for (step in 0..200) peak = maxOf(peak, kineticPopAmount(step / 200f, live = true, dip = 1f))
+        assertTrue(peak > 0.4f, "amount peaks ($peak)")
+        for (amount in listOf(0f, 0.25f, 0.5f, 1f)) {
+            val alpha = kineticPopAlpha(amount)
+            assertTrue(alpha.isFinite() && alpha in 0.3f..1f, "alpha $alpha")
+            val rise = kineticPopRiseDp(amount, connector = false)
+            val riseConnector = kineticPopRiseDp(amount, connector = true)
+            assertTrue(rise.isFinite() && rise >= 0f && rise <= 12f)
+            assertTrue(riseConnector.isFinite() && riseConnector >= 0f && riseConnector <= rise + 1e-6f)
+        }
+        assertEquals(1f, kineticPopAlpha(0f))
+        assertEquals(0f, kineticPopRiseDp(0f, connector = false))
+        assertTrue(kineticPopAlpha(Float.NaN).let { it.isFinite() })
+    }
+
+    @Test
+    fun theCursorProgressFollowsTheActiveBlockAndIsFullWhenDone() {
+        for (p in listOf(999L, 1000L, 1500L, 2500L, 4000L, 9000L)) {
+            assertEquals(KineticProgress.cursorProgress(real, p), kineticCursorProgress(real, p, active = true, done = false), 1e-6f)
+            assertEquals(1f, kineticCursorProgress(real, p, active = false, done = true))
+            assertEquals(0f, kineticCursorProgress(real, p, active = false, done = false))
+        }
+        assertEquals(
+            KineticProgress.cursorProgress(guessed, 2500),
+            kineticCursorProgress(guessed, 2500, active = true, done = false),
+            1e-6f,
+        )
+    }
+
+    @Test
+    fun instrumentalBarsFillInTurnAndMoveCalmly() {
+        for (bar in 0 until 5) {
+            assertEquals(0f, kineticInstrumentalBarFill(bar, 0f))
+            assertEquals(1f, kineticInstrumentalBarFill(bar, 1f))
+            var previous = -1f
+            for (step in 0..100) {
+                val fill = kineticInstrumentalBarFill(bar, step / 100f)
+                assertTrue(fill.isFinite() && fill in 0f..1f)
+                assertTrue(fill >= previous - 1e-6f)
+                previous = fill
+            }
+        }
+        val mid = (0 until 5).map { kineticInstrumentalBarFill(it, 0.5f) }
+        assertEquals(mid.sortedDescending(), mid, "earlier bars are at least as full: $mid")
+        assertTrue(mid.first() > mid.last(), "bars fill in turn: $mid")
+        assertEquals(0f, kineticInstrumentalBarFill(2, Float.NaN))
+
+        for (bar in 0 until 5) {
+            for (clock in listOf(0L, 100L, 777L, 4000L)) {
+                for (fill in listOf(0f, 0.3f, 1f)) {
+                    val h = kineticInstrumentalBarHeight(bar, clock, fill, moving = true)
+                    assertTrue(h.isFinite() && h in 0f..1f, "height $h")
+                    val still = kineticInstrumentalBarHeight(bar, clock, fill, moving = false)
+                    assertTrue(still.isFinite() && still in 0f..1f)
+                    assertEquals(still, kineticInstrumentalBarHeight(bar, clock + 500L, fill, moving = false))
+                }
+            }
+            val moving = (0..6).map { kineticInstrumentalBarHeight(bar, it * 300L, 0.5f, moving = true) }.distinct().size
+            assertTrue(moving > 1, "bar $bar should move with the clock")
+            assertTrue(kineticInstrumentalBarHeight(bar, Long.MAX_VALUE, 0.5f, moving = true).isFinite())
+        }
+        for (fill in listOf(0f, 0.5f, 1f, 2f, -1f)) {
+            val a = kineticInstrumentalBarAlpha(fill)
+            assertTrue(a.isFinite() && a in 0f..1f)
+        }
+        assertTrue(kineticInstrumentalBarAlpha(1f) > kineticInstrumentalBarAlpha(0f))
+        assertTrue(kineticInstrumentalBarAlpha(Float.NaN).isFinite())
+    }
+
+    @Test
+    fun theDarkEdgesCoverTheSystemBarsAndFadeIntoTheStage() {
+        val cases = listOf(0f to 0f, 24f to 24f, 44f to 16f, 300f to 300f)
+        for ((status, nav) in cases) {
+            val s = kineticEdgeShadows(status, nav, topClearanceDp = 112f, bottomClearanceDp = 108f)
+            assertTrue(s.topHeightDp > status, "top height ${s.topHeightDp} with status $status")
+            assertTrue(s.bottomHeightDp > nav, "bottom height ${s.bottomHeightDp} with nav $nav")
+            assertTrue(s.topSolidEnd in 0f..1f && s.topSoftEnd in 0f..1f, "top ${s.topSolidEnd}, ${s.topSoftEnd}")
+            assertTrue(s.bottomSoftStart in 0f..1f && s.bottomSolidStart in 0f..1f, "bottom ${s.bottomSoftStart}, ${s.bottomSolidStart}")
+            assertTrue(s.topSolidEnd < s.topSoftEnd, "top stops ${s.topSolidEnd}, ${s.topSoftEnd}")
+            assertTrue(s.bottomSoftStart < s.bottomSolidStart, "bottom stops ${s.bottomSoftStart}, ${s.bottomSolidStart}")
+            // Solid black covers the system bar itself.
+            assertTrue(s.topSolidEnd * s.topHeightDp >= status - 1e-3f)
+            assertTrue(s.bottomSolidStart * s.bottomHeightDp <= s.bottomHeightDp - nav + 1e-3f)
+            assertTrue(s.topSolidEnd > 0f && s.topSoftEnd < 1f)
+            assertTrue(s.bottomSoftStart > 0f && s.bottomSolidStart < 1f)
+        }
+        val more = kineticEdgeShadows(24f, 24f, 112f, 108f)
+        val less = kineticEdgeShadows(0f, 0f, 112f, 108f)
+        assertTrue(more.topHeightDp > less.topHeightDp && more.bottomHeightDp > less.bottomHeightDp)
+        val nan = kineticEdgeShadows(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
+        assertTrue(
+            nan.topHeightDp.isFinite() && nan.topSolidEnd.isFinite() && nan.topSoftEnd.isFinite() &&
+                nan.bottomHeightDp.isFinite() && nan.bottomSoftStart.isFinite() && nan.bottomSolidStart.isFinite(),
+        )
     }
 }
