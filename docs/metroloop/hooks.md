@@ -159,8 +159,8 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 
 | Hook | Purpose |
 |---|---|
-| Imports of `BuildConfig` and `HomeStyle` (`// MetroLoop: T39`) | Gate cover colour extraction to debug builds while a home style is active. |
-| `_homeCoverColor`, `homeCoverColor`, `homeCoverUrl`, `init` collector, `extractHomeCoverColor` (`// MetroLoop: T39`) | Second cover colour flow extracted like `seedColor`, only while `BuildConfig.DEBUG` and `metroLoopHomeStyle != METROLIST`; leaves `seedColor` untouched. |
+| Import of `HomeStyle` (`// MetroLoop: T39`) | Tells the cover colour collector whether a home style is active. |
+| `_homeCoverColor`, `homeCoverColor`, `homeCoverUrl`, `init` collector, `extractHomeCoverColor` (`// MetroLoop: T39`) | Second cover colour flow extracted like `seedColor`, only while `metroLoopHomeStyle != METROLIST` (T90: in release builds too); leaves `seedColor` untouched. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt` (MetroLoop style)
 
@@ -263,9 +263,12 @@ The decisions are MetroLoop's own (`shared/.../ui/metroloop/home/sound/FullSong.
 | File | Change | Why |
 |---|---|---|
 | `androidApp/.../playback/ExoPlaybackPlayer.kt` | Constructor parameter `onOwnerNext` (default false) and its first line in `skipToNext`: when it returns true a Full song has handed the kept queue back and the skip is done | Every next (app, notification, headset, car, widget) ends in `skipToNext`; a one-song queue has no next |
-| `androidApp/.../playback/AndroidQueueCoordinator.kt` | `buildPersistPlayerState(keepForFullSong)` skips the "remember queue" check; `restorePersistedQueue(replaceExisting)` may replace a queue that is not empty | The kept queue is built from the live queue; the return replaces the one-song queue with the restore code the app start already uses |
-| `androidApp/.../playback/MusicService.kt` | Imports; `onOwnerNext` passed to the player; `ensureWebSound` builds `AndroidFullSongHost` and passes it to the controller, watches the queue's entry keys and keeps repeat off while a Full song is on; `playFullSongQueue`, `returnKeptQueue`, `warmUpFacts`, `warmClipLookup`; `buildPersistPlayerState` returns null while a Full song is on; `handlePlaybackCompletion` hands the kept queue back before the normal end-of-song steps; `startPreloadedNextAtEof` is skipped while a Full song is on; `resumeAfterOwnerMove` checks `returnCount`; `restorePersistedPlayback` reads the kept queue first (and clears it when queues are not remembered); the debug trigger `--ez full true` | The service owns the player and the queue |
-| `androidApp/.../playback/PlayerConnection.kt` | `webSound.fullSong` and `warmUp` (nothing with Home style Metrolist; otherwise make the clip player on first use) | The UI's view of the controller |
+| `androidApp/.../playback/MediaSessionPlayer.kt` | Constructor parameters `onOwnerNext` and `fullSongOn`; `seekToNext` and `seekToNextMediaItem` call `onOwnerNext()` right after `onOwnerMove()` and stop when it returns true; `hasNextMediaItem` is also true while a Full song plays | The notification, headset, car and widget reach next here; a one-song queue has no next, so without this they did nothing |
+| `androidApp/.../playback/AndroidQueueCoordinator.kt` | `buildPersistPlayerState(keepForFullSong)` skips the "remember queue" check; `restorePersistedQueue(replaceExisting, live)` may replace a queue that is not empty and puts back the playlist paging and radio continuation; `LiveQueueSession` and `liveQueueSession()` | The kept queue is built from the live queue; the return replaces the one-song queue with the restore code the app start already uses, and a return in the same process keeps the live paging |
+| `androidApp/.../models/PersistPlayerState.kt` | Field `savedAtMs`, stamped by `PlaybackPersistenceWriter.write` | At a restart a kept queue older than the normal saved queue is ignored |
+| `androidApp/.../playback/AndroidListeningHistory.kt`, `shared/.../scrobble/ScrobbleManager.kt` | `carryOver(songId)` and a `ListeningCarry` (MetroLoop's own, `shared/.../playback/ListeningCarry.kt`) | The owner's song, back after a Full song, continues its earlier listening session and is not counted twice |
+| `androidApp/.../playback/MusicService.kt` | Imports; `onOwnerNext` passed to the player; `ensureWebSound` builds `AndroidFullSongHost` and passes it to the controller, watches the queue's entry keys and keeps repeat off while a Full song is on; `playFullSongQueue`, `commitKeptQueue`, `fullSongNext`, `fullSongFailed` (called at the top of `publishTerminalPlaybackError`, `skipFailedTrackOrStop` and the offline branch of `skipUnavailableOfflineSong`), `webSound?.beforeHandover()` at the top of `castTo`, `clipsAllowedNow` made public, `warmUpFacts`, `warmClipLookup`; `buildPersistPlayerState` returns null while a Full song (or its leftover one-song queue) is on; `handlePlaybackCompletion` hands the kept queue back before the normal end-of-song steps; `startPreloadedNextAtEof` is skipped while a Full song is on; `resumeAfterOwnerMove` checks `returnCount`; `restorePersistedPlayback` reads the kept queue first, in a `runCatching`, and uses it only if it is not older than the normal saved queue (and clears it when queues are not remembered); the debug trigger `--ez full true` | The service owns the player and the queue |
+| `androidApp/.../playback/PlayerConnection.kt` | `webSound.fullSong` (nothing with Home style Metrolist; with casting, Listen Together or a locked guest it is `playSong`, the ordinary tap) and `warmUp`; `skipToNextInternal` asks `fullSongNext()` first | The UI's view of the controller |
 | `shared/.../settings/Settings.kt`, `settings/PlatformSettings.kt` | Blob `metroloopKeptQueueJson` (large-setting file, never a style key) | The kept queue, so a killed app can bring it back |
 | `androidApp/.../playback/sample/SamplePlayer.kt` | `warmUp` (makes the player, runs the warm-up lookup once per app start) | MetroLoop's own file |
 
@@ -473,7 +476,7 @@ Merge notes:
 | Lines | Purpose |
 |---|---|
 | 363 | Calls `metroLoopStyleGroup(settings, host)` in the Appearance page, non-desktop block. Since T32 the lyrics style and its blur are not in it: they are on the Lyrics page (see `LyricsSettingsRegistration.kt`). |
-| 364 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the hidden "Home page" group only on Android debug builds. |
+| 364 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the "Home page" group on Android, release and test builds alike (T90); only its picks test row is test-only. |
 | `disableAnimatedArtworkOnMobileData` switch (T36) | The description points at `metroloop_animated_artwork_mobile_data_desc` in `metroloop_strings.xml` instead of upstream's `disable_animated_artwork_on_mobile_data_desc`, which does not mention Canvas videos. One tagged line (`// MetroLoop: Canvas wording`); the title is upstream's. If a merge conflicts here, take upstream's block and re-apply the one line. The upstream string stays in `strings.xml`, unused by this switch. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt` (T32, lyrics style)
@@ -572,6 +575,25 @@ New fork-owned files: `androidApp/.../playback/SkipLatencyLog.kt` and the tests 
 One line per item change, tag `SkipLatency`: `item=<n> cause=<ui|car|notification|external|remote|auto-advance|automix|crossfade|other> path=<promote|request> preloaded=<ready|in-flight|none> net=<cellular|wifi-or-other|offline> reqPosMs= resolveStartMs= resolveEndMs= prepareStartMs= preparedMs= firstAudioMs= firstAudioPosMs= end=<playing|superseded|ended>`. Times are milliseconds after the command (a skip's own button press, or the change itself when nothing asked for it); `-` means the step did not happen. `item` is a per-process counter: no titles, artists or video IDs. `net=wifi-or-other` because the app only knows cellular or not. A `warm-up` line (`next stream warm-up outcome=<SKIPPED_ON_DEVICE|SKIPPED_COUNTERPART_ON_DEVICE|LOOKED_UP_FOUND|LOOKED_UP_NOT_FOUND> ms=`) is written when the cellular look-ahead finishes.
 
 Cellular warm-up: 1.5 s into a track, on cellular only, `warmNextStream` does nothing when the track plays from a download or the audio cache (`getCachedPlaybackResource(touch = false)`); otherwise it picks the same song the preload will (`resolveAndroidAudioTrackSelection`, so a video's audio twin) and calls the same `fetchPlaybackResource` the preload and a skip use, and drops the result. `DefaultStreamResolver` keeps it (cache and one lookup in flight at a time), so a skip before the full preload (5 s in, then resolve and prepare) finds the address ready. It loads no audio.
+
+### T92: no Metrolist crash reporting or support prompt on Android
+
+Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
+`isCrashReportingAvailable()` is false on Android, which hides onboarding's crash-report page (its step count is
+`pages.size`, so it stays right) and Settings > Privacy's crash-report row. The stored `sentryEnabled` key is kept so
+old backups still restore; a stored `true` has no effect. Desktop and iOS are untouched and still send when opted in.
+
+| File | Change | Why |
+|---|---|---|
+| `shared/.../utils/CrashReporting.kt` | `// MetroLoop: T92`: `platformCrashReportingAvailable` expect property ANDed into `isCrashReportingAvailable()` | Lets the shared UI hide crash reporting on Android only. |
+| `shared/src/androidMain/.../utils/CrashReporting.android.kt` | New: `platformCrashReportingAvailable = false` | Android never offers or starts crash reporting. Debug builds previously showed the page even though their reporter was a no-op. |
+| `shared/src/desktopMain/.../utils/CrashReporting.desktop.kt`, `shared/src/iosMain/.../utils/CrashReporting.ios.kt` | New actuals returning `true` | Keep upstream's `'+' !in appVersion` rule unchanged off Android. |
+| `androidApp/src/release/.../utils/SentryManager.kt` | Replaced Sentry initialisation with the debug-style no-op (keeps the stored `sentryEnabled` write and calls `PlaybackClientStats.takeReportOnLaunch()` so counters stay bounded); removed the Metrolist DSN and SDK imports | Release Android must not contain the address or start Sentry. |
+| `androidApp/src/release/.../playback/PlaybackErrorReporter.kt` | Replaced Sentry forwarding with the debug-style no-op | Release Android never reports playback errors or logs. |
+| `androidApp/src/release/AndroidManifest.xml`, `androidApp/src/benchmark/AndroidManifest.xml` | Removed `io.sentry.auto-init`/tombstone metadata; `tools:node="remove"` on `SentryInitProvider` and `SentryPerformanceProvider` | No manifest metadata or content provider can start Sentry. |
+| `androidApp/build.gradle.kts` | Removed the `io.sentry.android.gradle` plugin, `sentryAuthToken`, the `sentry { }` upload block and `releaseImplementation(libs.sentry.android.ndk)` | Builds upload no source context, mapping or native symbols to Sentry; release has no Sentry NDK. |
+| `androidApp/src/main/.../ui/MetrolistApp.kt` | `// MetroLoop: T92`: removed the `SupportPrompt()` call and its import | Android never shows Metrolist's support pop-up or counts launches for it. The shared `SupportPrompt.kt` and its stored keys are untouched, and About's credits stay. |
+| `shared/src/desktopTest/.../ui/metroloop/MetroLoopTelemetryGuardTest.kt` | New source guard | Fails if an Android production source regains a Sentry address/SDK call, plugin/upload settings, manifest auto-init, or a `SupportPrompt` call/count. |
 
 ## Untagged changes (found by diff)
 

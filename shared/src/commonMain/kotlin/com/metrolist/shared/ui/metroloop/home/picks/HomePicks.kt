@@ -6,6 +6,7 @@
 
 package com.metrolist.shared.ui.metroloop.home.picks
 
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
@@ -65,6 +66,15 @@ private const val MAX_PREFETCH = 2
 
 /** How many outer artists of the web are prefetched. */
 private const val WEB_PREFETCH_LIMIT = 5
+
+/** A failed prefetch waits this long before another prefetch tries the same page or details; a tap never waits. */
+private const val PREFETCH_RETRY_MS = 5L * 60_000L
+
+/** The page cache holds at most this many artist pages. */
+private const val MAX_PAGE_CACHE = 30
+
+/** The details cache holds at most this many songs. */
+private const val MAX_DETAILS_CACHE = 100
 
 /** A kept facts copy for web moves is used only under this age. */
 private const val FACTS_MAX_AGE_MS = 10L * 60_000L
@@ -129,6 +139,8 @@ data class HomePicksState(
     val loading: Boolean = false,
     /** The shown mix has its radio answer; until it does, the page shows the getting-ready panel and play stays off. */
     val mixSettled: Boolean = false,
+    /** T90: the page shows the offline view, so a mix with nothing playable is not a part (see homeAPartHasData). */
+    val offline: Boolean = false,
 )
 
 /**
@@ -236,6 +248,14 @@ class HomePicks(
     private val _state = MutableStateFlow(HomePicksState())
     val state: StateFlow<HomePicksState> = _state.asStateFlow()
 
+    // T90: true from the start of a refresh until all of it has returned, including the quiet work after `loading` ends.
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    // T90: the last refresh could not read the phone's facts, or its home request failed.
+    private val _loadFailed = MutableStateFlow(false)
+    val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
+
     /** Short: read a saved record, change one part, write it and publish. Never held over a request. */
     private val stateLock = Mutex()
 
@@ -248,7 +268,11 @@ class HomePicks(
     private val memory = Any()
     private val pageLocks = HashMap<String, Mutex>()
     private val pageCache = HashMap<String, ArtistPageResult>()
+    private val pageOrder = LinkedHashSet<String>()
     private val detailsCache = HashMap<String, SongItem>()
+    private val detailsOrder = LinkedHashSet<String>()
+    private val prefetchFailedAt = HashMap<String, Long>()
+    private var prefetchRetryOnConnect = false
     private var prefetchJob: Job? = null
     private var prefetchTask: WebPrefetchTask? = null
     private var prefetchKey: PrefetchKey? = null
@@ -256,6 +280,7 @@ class HomePicks(
     private var keptFacts: KeptFacts? = null
     private var factsGeneration = 0L
     private var factsRefreshJob: Job? = null
+    private var factsExpiryJob: Job? = null
 
     /** One radio request at a time per leader: a tap waits for preparation's answer instead of asking again. */
     private val radioCalls = HashMap<String, CompletableDeferred<RadioAnswer>>()
@@ -292,7 +317,12 @@ class HomePicks(
         connectionWatcher =
             scope.launch(dispatcher) {
                 source.connections.distinctUntilChanged().collect { connected ->
-                    if (connected) reconnectKick() else reconnectCancelWaiting()
+                    if (connected) {
+                        reconnectKick()
+                        resumePrefetchOnConnect()
+                    } else {
+                        reconnectCancelWaiting()
+                    }
                 }
             }
         val blockedVersionAtStart = BlockedContent.version.value
@@ -529,7 +559,7 @@ class HomePicks(
                 "pageMs=${page?.inWholeMilliseconds?.coerceAtLeast(0) ?: "-"} " +
                 "pageCached=$pageCached " +
                 "detailsMs=${details?.inWholeMilliseconds?.coerceAtLeast(0) ?: "-"}"
-        YtLogger.d(WEB_MOVE_TAG, line)
+        if (BuildConfig.DEBUG) YtLogger.d(WEB_MOVE_TAG, line)
     }
 
     /**
@@ -543,7 +573,11 @@ class HomePicks(
         val state = _state.value
         val day = state.day ?: return
         val web = state.web ?: return
-        if (web.around.isEmpty() || !source.online()) return
+        if (web.around.isEmpty()) return
+        if (!source.online()) {
+            notePrefetchPaused()
+            return
+        }
         val task = WebPrefetchTask(prefetchKeyFor(day, web), web)
         synchronized(memory) {
             if (task.key == prefetchKey && pendingPrefetch == null) return
@@ -555,6 +589,20 @@ class HomePicks(
         }
     }
 
+    private fun notePrefetchPaused() {
+        if (!source.online()) synchronized(memory) { prefetchRetryOnConnect = true }
+    }
+
+    private fun resumePrefetchOnConnect() {
+        val retry =
+            synchronized(memory) {
+                val wanted = prefetchRetryOnConnect
+                prefetchRetryOnConnect = false
+                wanted
+            }
+        if (retry) prefetchWeb()
+    }
+
     private fun prefetchKeyFor(
         day: LocalDate,
         web: WebStop,
@@ -563,6 +611,7 @@ class HomePicks(
     private fun startPrefetchLocked(task: WebPrefetchTask) {
         prefetchJob?.cancel()
         pendingPrefetch = null
+        prefetchRetryOnConnect = false
         prefetchKey = task.key
         prefetchTask = task
         lateinit var job: Job
@@ -600,6 +649,7 @@ class HomePicks(
         job: Job,
     ) {
         if (!canPrefetchNow()) {
+            notePrefetchPaused()
             clearPrefetchKey(task, job)
             return
         }
@@ -637,14 +687,24 @@ class HomePicks(
             for (artist in artists) {
                 launch {
                     slots.withPermit {
-                        if (!canPrefetchNow()) return@withPermit
+                        if (!canPrefetchNow()) {
+                            notePrefetchPaused()
+                            return@withPermit
+                        }
                         val page = pageOrNull(artist.id, ask, now, prefetch = true) ?: return@withPermit
-                        if (!canPrefetchNow()) return@withPermit
+                        if (!canPrefetchNow()) {
+                            notePrefetchPaused()
+                            return@withPermit
+                        }
                         val shelf = page.toShelf(artist)
                         sampleFor(shelf.songs, facts, now, prefetch = true)
                     }
                 }
             }
+        }
+        if (!canPrefetchNow()) {
+            notePrefetchPaused()
+            clearPrefetchKey(task, job)
         }
     }
 
@@ -659,6 +719,7 @@ class HomePicks(
                 prefetchTask = null
                 prefetchKey = null
                 pendingPrefetch = null
+                prefetchRetryOnConnect = false
                 active
             }
         job?.cancel()
@@ -701,10 +762,11 @@ class HomePicks(
         val today = localDay()
         val live = Ask(source.account(), contentLanguage(settings), today)
         ensurePageCache(live)
-        pausePrefetchForRefresh()
         setRefreshing(true)
         setQuiet(false)
+        _loadFailed.value = false
         try {
+            pausePrefetchForRefresh()
             var previous: SavedPicks? = null
             var record: SavedPicks? = null
             stateLock.withLock {
@@ -742,6 +804,7 @@ class HomePicks(
 
             val facts = readFreshFacts(ask.account, ask.language, now)
             if (facts == null) {
+                _loadFailed.value = true
                 stateLock.withLock {
                     setOfflineShown(false)
                     publish(previous ?: start, loading = false)
@@ -775,6 +838,7 @@ class HomePicks(
 
             var home: Result<List<HomeSection>> = Result.success(emptyList())
             if (needsHome) home = homeSections(now)
+            if (needsHome && home.isFailure) _loadFailed.value = true
             var recaps = needed.recaps.mapValues { (_, songs) -> playable(songs) }
             var recapsFailed = false
             // An empty answer is asked again the next day: an empty week would hide recaps that arrive late.
@@ -1386,12 +1450,21 @@ class HomePicks(
     ): SampleAnswer {
         val base = sampleOf(songs, facts, sampleSeconds()) ?: return SampleAnswer(null, true)
         if (base.song.duration != null) return SampleAnswer(base, true)
-        val cached = synchronized(memory) { detailsCache[base.song.id] }
+        val key = "details:${base.song.id}"
+        val cached = synchronized(memory) { cachedDetailsLocked(base.song.id) }
         if (cached != null) {
-            return SampleAnswer(sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, sampleSeconds()), true)
+            if (songAllowed(cached)) {
+                if (prefetch) clearPrefetchFailure(key) else clearFailure(key)
+                return SampleAnswer(sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, sampleSeconds()), true)
+            }
+            synchronized(memory) { dropDetailsLocked(cached.id) }
         }
         // Popular lists may carry no length: ask for the chosen song's details first. SongItem.duration is seconds.
-        if (cooling("details:${base.song.id}", now)) return SampleAnswer(base, false)
+        if (prefetch) {
+            if (prefetchCooling(key, now)) return SampleAnswer(base, false)
+        } else if (cooling(key, now)) {
+            return SampleAnswer(base, false)
+        }
         val detailsMark = timeSource.markNow()
         try {
             val detailed =
@@ -1401,11 +1474,11 @@ class HomePicks(
                     answering { request { source.songDetails(base.song.id) } }.getOrNull()
                 }
             if (detailed == null || !songAllowed(detailed)) {
-                recordFailure("details:${base.song.id}", now)
+                if (prefetch) recordPrefetchFailure(key, now) else recordFailure(key, now)
                 return SampleAnswer(base, false)
             }
-            synchronized(memory) { detailsCache[detailed.id] = detailed }
-            clearFailure("details:${base.song.id}")
+            synchronized(memory) { storeDetailsLocked(detailed) }
+            if (prefetch) clearPrefetchFailure(key) else clearFailure(key)
             return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, sampleSeconds()), true)
         } finally {
             onDetails?.invoke(detailsMark.elapsedNow())
@@ -1587,6 +1660,7 @@ class HomePicks(
 
     private fun setRefreshing(value: Boolean) {
         synchronized(memory) { refreshing = value }
+        _busy.value = value
     }
 
     /** True once the page has everything visible: later commits publish without turning the page back to loading. */
@@ -1605,6 +1679,66 @@ class HomePicks(
             next
         }
 
+    // ---- The two caches. Both are small LRUs; the web on screen is never dropped. ----
+
+    private fun cachedPageLocked(id: String): ArtistPageResult? {
+        val page = pageCache[id] ?: return null
+        pageOrder.remove(id)
+        pageOrder.add(id)
+        return page
+    }
+
+    private fun storePageLocked(
+        id: String,
+        page: ArtistPageResult,
+    ) {
+        pageCache[id] = page
+        pageOrder.remove(id)
+        pageOrder.add(id)
+        if (pageCache.size <= MAX_PAGE_CACHE) return
+        val protected = webArtistIdsLocked()
+        val order = pageOrder.iterator()
+        while (pageCache.size > MAX_PAGE_CACHE && order.hasNext()) {
+            val old = order.next()
+            if (old in protected) continue
+            order.remove()
+            pageCache.remove(old)
+        }
+    }
+
+    private fun cachedDetailsLocked(id: String): SongItem? {
+        val song = detailsCache[id] ?: return null
+        detailsOrder.remove(id)
+        detailsOrder.add(id)
+        return song
+    }
+
+    private fun storeDetailsLocked(song: SongItem) {
+        detailsCache[song.id] = song
+        detailsOrder.remove(song.id)
+        detailsOrder.add(song.id)
+        if (detailsCache.size <= MAX_DETAILS_CACHE) return
+        val protected = webArtistIdsLocked()
+        val order = detailsOrder.iterator()
+        while (detailsCache.size > MAX_DETAILS_CACHE && order.hasNext()) {
+            val old = order.next()
+            val songOfOld = detailsCache[old]
+            if (songOfOld != null && songOfOld.artists.any { it.id != null && it.id in protected }) continue
+            order.remove()
+            detailsCache.remove(old)
+        }
+    }
+
+    private fun dropDetailsLocked(id: String) {
+        detailsCache.remove(id)
+        detailsOrder.remove(id)
+    }
+
+    private fun webArtistIdsLocked(): Set<String> =
+        _state.value.web
+            ?.let { web -> (listOf(web.centre) + web.around).mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet() }
+            .orEmpty()
+
     // ---- Kept facts for web moves. Fresh reads fill it; older reads never overwrite newer ones. ----
 
     private fun beginFactsRead(): Long = synchronized(memory) { ++factsGeneration }
@@ -1620,15 +1754,42 @@ class HomePicks(
         synchronized(memory) {
             if (token != factsGeneration) return
             keptFacts = KeptFacts(facts, account, language, at, blockedVersion)
+            armFactsExpiryLocked()
         }
+    }
+
+    private fun armFactsExpiryLocked() {
+        factsExpiryJob?.cancel()
+        lateinit var job: Job
+        job =
+            scope.launch(dispatcher, start = CoroutineStart.LAZY) {
+                try {
+                    delay(FACTS_MAX_AGE_MS.milliseconds)
+                    synchronized(memory) {
+                        if (factsExpiryJob === job) {
+                            keptFacts = null
+                            factsExpiryJob = null
+                        }
+                    }
+                } finally {
+                    synchronized(memory) {
+                        if (factsExpiryJob === job) factsExpiryJob = null
+                    }
+                }
+            }
+        factsExpiryJob = job
+        job.start()
     }
 
     private fun invalidateFactsLocked() {
         ++factsGeneration
         keptFacts = null
-        val job = factsRefreshJob
+        val refresh = factsRefreshJob
         factsRefreshJob = null
-        job?.cancel()
+        refresh?.cancel()
+        val expiry = factsExpiryJob
+        factsExpiryJob = null
+        expiry?.cancel()
     }
 
     private fun invalidateFacts() {
@@ -1716,8 +1877,12 @@ class HomePicks(
             epochs.clear()
             failedAt.clear()
             pageCache.clear()
+            pageOrder.clear()
             pageLocks.clear()
             detailsCache.clear()
+            detailsOrder.clear()
+            prefetchFailedAt.clear()
+            prefetchRetryOnConnect = false
             prefetchJob?.cancel()
             prefetchJob = null
             prefetchTask = null
@@ -1755,6 +1920,27 @@ class HomePicks(
 
     private fun clearFailure(key: String) {
         synchronized(memory) { failedAt.remove(key) }
+    }
+
+    /** A prefetch failure only holds back the next prefetch; a tap always asks for itself. */
+    private fun prefetchCooling(
+        key: String,
+        now: Long,
+    ): Boolean =
+        synchronized(memory) {
+            val at = prefetchFailedAt[key] ?: return false
+            now - at in 0 until PREFETCH_RETRY_MS
+        }
+
+    private fun recordPrefetchFailure(
+        key: String,
+        now: Long,
+    ) {
+        synchronized(memory) { prefetchFailedAt[key] = now }
+    }
+
+    private fun clearPrefetchFailure(key: String) {
+        synchronized(memory) { prefetchFailedAt.remove(key) }
     }
 
     /** The tries saved with the day, cached in memory; a restart reads them back instead of granting three more. */
@@ -1995,8 +2181,12 @@ class HomePicks(
             if (cacheKey != key) {
                 invalidateFactsLocked()
                 pageCache.clear()
+                pageOrder.clear()
                 pageLocks.clear()
                 detailsCache.clear()
+                detailsOrder.clear()
+                prefetchFailedAt.clear()
+                prefetchRetryOnConnect = false
                 prefetchJob?.cancel()
                 prefetchJob = null
                 prefetchTask = null
@@ -2027,10 +2217,25 @@ class HomePicks(
     ): ArtistPageResult? {
         if (id.isBlank()) return null
         val key = "artist:$id"
+        ensurePageCache(ask)
+        synchronized(memory) { cachedPageLocked(id) }?.let {
+            onCache?.invoke(true)
+            if (prefetch) clearPrefetchFailure(key) else clearFailure(key)
+            return filterPage(it)
+        }
+        if (prefetch) {
+            if (prefetchCooling(key, now)) return null
+            return answering { page(id, ask, requested, onCache, prefetch = true) }
+                .onSuccess { clearPrefetchFailure(key) }
+                .onFailure { recordPrefetchFailure(key, now) }
+                .getOrNull()
+        }
         if (cooling(key, now)) return null
-        return answering { page(id, ask, requested, onCache, prefetch) }
-            .onSuccess { clearFailure(key) }
-            .onFailure { recordFailure(key, now) }
+        return answering { page(id, ask, requested, onCache) }
+            .onSuccess {
+                clearFailure(key)
+                clearPrefetchFailure(key)
+            }.onFailure { recordFailure(key, now) }
             .getOrNull()
     }
 
@@ -2042,13 +2247,13 @@ class HomePicks(
         prefetch: Boolean = false,
     ): ArtistPageResult {
         ensurePageCache(ask)
-        synchronized(memory) { pageCache[id] }?.let {
+        synchronized(memory) { cachedPageLocked(id) }?.let {
             onCache?.invoke(true)
             return filterPage(it)
         }
         val lock = synchronized(memory) { pageLocks.getOrPut(id) { Mutex() } }
         return lock.withLock {
-            synchronized(memory) { pageCache[id] }?.let {
+            synchronized(memory) { cachedPageLocked(id) }?.let {
                 onCache?.invoke(true)
                 return@withLock filterPage(it)
             }
@@ -2060,7 +2265,7 @@ class HomePicks(
                 } else {
                     request { source.artist(id) }
                 }
-            synchronized(memory) { pageCache[id] = page }
+            synchronized(memory) { storePageLocked(id, page) }
             filterPage(page)
         }
     }
@@ -2277,6 +2482,7 @@ class HomePicks(
             loading = false,
             // Offline cannot be waited out: a mix with downloaded songs is playable, whatever the saved day says.
             mixSettled = mix?.songs?.isNotEmpty() == true,
+            offline = true,
         )
     }
 }

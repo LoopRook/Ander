@@ -93,10 +93,10 @@ import com.metrolist.shared.ui.metroloop.home.b.mixFollowTarget
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** The box every cover is drawn in: the biggest a cover gets (the open leader), so a picture is loaded once at its largest drawn size. */
 private const val COVER_BOX = 236f
@@ -386,18 +386,24 @@ private fun MixAWhy(
     val hasNew = mixPromisesNew(counts)
     val oneMix =
         when (withNames.size) {
-            0 -> stringResource(if (hasNew) Res.string.metroloop_homea_mix_one_mix_one else Res.string.metroloop_homea_mix_known_one)
-            1 ->
+            0 -> {
+                stringResource(if (hasNew) Res.string.metroloop_homea_mix_one_mix_one else Res.string.metroloop_homea_mix_known_one)
+            }
+
+            1 -> {
                 stringResource(
                     if (hasNew) Res.string.metroloop_homea_mix_one_mix_two else Res.string.metroloop_homea_mix_known_two,
                     withNames[0],
                 )
-            else ->
+            }
+
+            else -> {
                 stringResource(
                     if (hasNew) Res.string.metroloop_homea_mix_one_mix else Res.string.metroloop_homea_mix_known,
                     withNames[0],
                     withNames[1],
                 )
+            }
         }
     val seeSongs = stringResource(Res.string.metroloop_homeb_mix_see_songs)
     val numbersText: AnnotatedString =

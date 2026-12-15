@@ -70,9 +70,11 @@ import com.metrolist.android.models.decodePersistPlayerState
 import com.metrolist.android.playback.automix.AutomixAnalysisScheduler
 import com.metrolist.android.playback.automix.AutomixTracks
 import com.metrolist.android.playback.sample.AndroidFullSongHost // MetroLoop: T87
+import com.metrolist.android.playback.sample.KeptQueueRecord // MetroLoop: T87
 import com.metrolist.android.playback.sample.KeptQueueStorage // MetroLoop: T87
 import com.metrolist.android.playback.sample.SamplePlayer // MetroLoop: T85
 import com.metrolist.android.playback.sample.takeKeptQueue // MetroLoop: T87
+import com.metrolist.shared.ui.metroloop.home.sound.keptQueueIsFresh // MetroLoop: T87
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
@@ -121,6 +123,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.playlistOccurrenceIdentity
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.playback.MusicQueueSnapshot // MetroLoop: T87
 import com.metrolist.shared.playback.PauseOnMuteController
 import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailure
@@ -762,6 +765,8 @@ class MusicService :
                     playingAtStop = null
                 },
                 onOwnerMove = { webSound?.onOwnerCommand(ClipOwnerCommand.MOVE) }, // MetroLoop: T85
+                onOwnerNext = ::fullSongNext, // MetroLoop: T87
+                fullSongOn = { webSound?.fullSongActive == true }, // MetroLoop: T87
                 onExplicitPause = {
                     if (!isDestroying && isRunning) {
                         val hadPendingResume = Settings.shared.pendingContinuePlayback || playingAtStop == true
@@ -1033,22 +1038,37 @@ class MusicService :
      * normal play, so it counts in history like any other.
      */
     private fun playFullSongQueue(song: SongItem) {
-        _repeatMode.value = Player.REPEAT_MODE_OFF
+        val before = player.queueState.value.entries.map { it.key }
         playQueue(listOf(song), 0, queueTitle = null, finite = true, shuffleModeEnabled = false, songsOnly = true, startPlaying = true)
+        // Repeat and the recommendation lock change only once the one-song queue is really in place (a blocked song replaces nothing).
+        if (player.queueState.value.entries.map { it.key } == before) return
+        _repeatMode.value = Player.REPEAT_MODE_OFF
         queueCoordinator.lockRecommendationsForSelectedSong()
     }
 
     /**
      * MetroLoop: T87. Puts the owner's kept queue back at its index and position, with its shuffle and repeat, playing only if
-     * it was playing. The ended (or skipped) Full song is stopped first, so the restored song loads like after a restart.
+     * it was playing. The host prepared the queue off the main thread while the Full song played; this is the quick part, on
+     * the main thread, with no gap. False (nothing stopped) when there is no queue to put back. After a failed load the
+     * failed song's error stays (no stop), and a return in this process also puts back the
+     * playlist paging and radio continuation the queue had.
      */
-    private fun returnKeptQueue(
-        state: PersistPlayerState,
+    private fun commitKeptQueue(
+        prepared: Any,
         play: Boolean,
-    ) {
-        val (restoredState, restoredQueue) = state.restoredPlaybackState(true, BlockedContent.snapshot()::isBlocked)
-        player.stop()
-        if (restoredQueue.displayedItems.isEmpty()) return
+        live: Any?,
+        afterFailure: Boolean,
+    ): Boolean {
+        @Suppress("UNCHECKED_CAST")
+        val (restoredState, restoredQueue) = prepared as Pair<PersistPlayerState, MusicQueueSnapshot>
+        // Nothing is stopped before there is a queue to put back.
+        if (restoredQueue.displayedItems.isEmpty()) return false
+        if (!afterFailure) player.stop()
+        // The owner's song continues its earlier history and scrobble session and is not counted twice.
+        restoredQueue.displayedItems.getOrNull(restoredQueue.currentIndex)?.id?.let { id ->
+            listeningHistory.carryOver(id)
+            scrobbleManager.carryOver(id)
+        }
         val restored =
             queueCoordinator.restorePersistedQueue(
                 restoredState,
@@ -1056,8 +1076,11 @@ class MusicService :
                 queueCoordinator.queueSessionId,
                 restoreModes = true,
                 replaceExisting = true,
+                live = live as? AndroidQueueCoordinator.LiveQueueSession,
             )
-        if (restored && play) player.resume()
+        if (!restored) return false
+        if (play) player.resume()
+        return true
     }
 
     /** MetroLoop: T87. Whether a warm-up may use the network now: not on metered data with Data Saver on. */
@@ -1066,7 +1089,8 @@ class MusicService :
         return WarmUpFacts(
             connected = PlaybackNetworkStateStore.current.connected,
             metered = connectivity?.isActiveNetworkMetered == true,
-            dataSaverOn = connectivity?.restrictBackgroundStatus.let { it != null && it != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED },
+            dataSaverOn =
+                connectivity?.restrictBackgroundStatus.let { it != null && it != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED },
         )
     }
 
@@ -1093,7 +1117,25 @@ class MusicService :
     /** MetroLoop: T85. The playing state a cast hand-off reads: `isPlaying`, plus music a clip holds or is giving back. */
     private fun playingForHandover(): Boolean = handoverPlaying(player.isPlaying.value, clipHoldsMusic())
 
-    private fun clipsAllowedNow(): Boolean =
+    /**
+     * MetroLoop: T87. The owner asked for next (or something did on their behalf): true when a Full song took it and handed
+     * the queue back.
+     */
+    fun fullSongNext(): Boolean = webSound?.onOwnerNext() == true
+
+    /**
+     * MetroLoop: T87. The song of a Full song cannot play. The owner's kept queue comes back paused at its place and the usual
+     * error message shows. False when no Full song is on (the ordinary failure handling then goes on).
+     */
+    private fun fullSongFailed(): Boolean {
+        val sound = webSound ?: return false
+        if (!sound.fullSongActive) return false
+        if (!sound.onFullSongFailed()) return false
+        showPlaybackErrorToast(getString(R.string.playback_unable_to_play_queued_track))
+        return true
+    }
+
+    fun clipsAllowedNow(): Boolean =
         castManager.state.value.status == CastConnectionStatus.DISCONNECTED &&
             !AndroidListenTogetherManager.foregroundRequired.value &&
             !AndroidListenTogetherManager.isGuestPlaybackLocked
@@ -1117,12 +1159,17 @@ class MusicService :
         // MetroLoop: T87. Keeps the owner's queue aside for a Full song and hands it back. Decisions are in shared.
         val fullSongHost =
             AndroidFullSongHost(
-                storage = KeptQueueStorage(),
+                storage = KeptQueueStorage.shared,
+                scope = serviceScope,
                 snapshot = { queueCoordinator.buildPersistPlayerState(keepForFullSong = true) },
+                liveSession = { queueCoordinator.liveQueueSession() },
                 queueKeys = { player.queueState.value.entries.map { it.key } },
                 playOne = ::playFullSongQueue,
                 playNormal = { playSongRadio(it, startPositionMs = 0L, startPlaying = true, startVideo = false) },
-                restore = ::returnKeptQueue,
+                prepare = { state -> state.restoredPlaybackState(true, BlockedContent.snapshot()::isBlocked) },
+                rawPrepared = { state -> state.queueSnapshot?.takeIf { it.displayedItems.isNotEmpty() }?.let { state to it } },
+                commit = ::commitKeptQueue,
+                appendToLive = { songs -> player.addToQueue(songs, playNext = false) },
                 queueEdited = { sound.onQueueChanged() },
             )
         sound =
@@ -1323,6 +1370,7 @@ class MusicService :
     fun castTo(device: CastDevice) {
         if (!Settings.shared.castEnabled) return
         if (!canStartCast()) return
+        webSound?.beforeHandover() // MetroLoop: T87. A Full song is merged in front of the owner's queue before it is read.
         val song = player.currentSong.value
         if (song == null) {
             castManager.showError(CastError.NO_MEDIA)
@@ -1862,6 +1910,7 @@ class MusicService :
     }
 
     private fun publishTerminalPlaybackError(error: Throwable?) {
+        if (fullSongFailed()) return // MetroLoop: T87
         val code = automotivePlaybackErrorCode(error)
         val needsLogin = code == PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
         player.pause()
@@ -1885,6 +1934,7 @@ class MusicService :
     }
 
     private suspend fun skipFailedTrackOrStop(error: Throwable?) {
+        if (fullSongFailed()) return // MetroLoop: T87
         if (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isFollowing ||
             consecutiveFailureSkips >= MAX_CONSECUTIVE_FAILURE_SKIPS
         ) {
@@ -2790,7 +2840,7 @@ class MusicService :
         if (!isCurrentQueueRequest(sessionId, request)) return
         if (next != null && !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive) {
             player.skipToQueueItem(next, resumePlayback = player.wantsPlayback)
-        } else {
+        } else if (!fullSongFailed()) { // MetroLoop: T87, a Full song that is not saved offline hands the queue back instead
             player.pause()
         }
     }
@@ -3294,7 +3344,7 @@ class MusicService :
     private fun buildPersistPlayerState(): PersistPlayerState? =
         // MetroLoop: T87. While a Full song plays, the one-song queue is never saved as the owner's queue: the saved state keeps
         // the queue from before it, and the kept queue (its own storage) has the exact position.
-        if (playbackPersistenceLifecycle.restoring || webSound?.fullSongActive == true) {
+        if (playbackPersistenceLifecycle.restoring || webSound?.keepsOneSongQueue == true) {
             null
         } else {
             queueCoordinator.buildPersistPlayerState()?.let { state ->
@@ -3306,6 +3356,7 @@ class MusicService :
         }
 
     internal fun savePlaybackState() {
+        KeptQueueStorage.shared.retryFailed() // MetroLoop: T87, a kept-queue clear that failed is tried again
         if (!playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
         val decision =
             decidePlaybackCheckpoint(
@@ -3365,30 +3416,46 @@ class MusicService :
 
     internal suspend fun awaitPlaybackRestore() = playbackRestoreJob.join()
 
+    /** MetroLoop: T87. Reads and clears the kept queue off the main thread; any failure but a cancel means "none". */
+    private suspend fun takeKept(): KeptQueueRecord? =
+        try {
+            withContext(Dispatchers.IO) { takeKeptQueue() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+
     private suspend fun restorePersistedPlayback() {
         queueCoordinator.restoreShuffleMode()
         if (!Settings.shared.persistentQueue) {
             Settings.shared.pendingContinuePlayback = false
-            withContext(Dispatchers.IO) { takeKeptQueue() } // MetroLoop: T87, nothing is brought back when queues are not remembered
+            takeKept() // MetroLoop: T87, nothing is brought back when queues are not remembered
             return
         }
         val expectedQueueSessionId = queueCoordinator.queueSessionId
         try {
             finalPlaybackPersistence?.join()
             // MetroLoop: T87. A queue kept aside for a Full song when the app died comes back instead of the one-song queue.
-            val kept = withContext(Dispatchers.IO) { takeKeptQueue() }
+            val keptRecord = takeKept() // never throws for a bad record; the normal queue then loads
             val raw = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackState }
-            if (raw.isBlank() && kept == null) {
-                Settings.shared.pendingContinuePlayback = false
-                return
-            }
             val restoreModes = Settings.shared.rememberShuffleAndRepeat
             val blocked = BlockedContent.snapshot()
             val position = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackPosition }
+            val normal =
+                withContext(Dispatchers.Default) {
+                    if (raw.isBlank()) null else runCatching { decodePersistPlayerState(raw, position) }.getOrNull()
+                }
+            // A kept queue older than the normal saved queue is not the owner's latest: the normal one wins.
+            val kept = keptRecord?.takeIf { keptQueueIsFresh(it.state.savedAtMs, normal?.savedAtMs ?: 0L) }
+            if (normal == null && kept == null) {
+                Settings.shared.pendingContinuePlayback = false
+                return
+            }
             val (state, restoredQueue) =
                 withContext(Dispatchers.Default) {
                     kept?.state?.restoredPlaybackState(true, blocked::isBlocked) // MetroLoop: T87
-                        ?: decodePersistPlayerState(raw, position).restoredPlaybackState(restoreModes, blocked::isBlocked)
+                        ?: normal!!.restoredPlaybackState(restoreModes, blocked::isBlocked)
                 }
             val restoredSongs = restoredQueue.displayedItems
             if (restoredSongs.isEmpty()) {

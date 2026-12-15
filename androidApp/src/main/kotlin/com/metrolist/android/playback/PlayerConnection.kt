@@ -487,7 +487,11 @@ class PlayerConnection(
                 song: SongItem,
             ) {
                 if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
-                musicService?.ensureWebSound()?.fullSong(artistId, song)
+                val service = musicService ?: return
+                // Casting, Listen Together or a locked guest: the button is an ordinary song tap, with the same checks and the
+                // same request a tap makes (a locked guest sends the song to the room). Nothing is kept.
+                if (!service.clipsAllowedNow()) return playSong(song, "")
+                service.ensureWebSound().fullSong(artistId, song)
             }
 
             override fun warmUp(song: SongItem) {
@@ -1351,6 +1355,8 @@ class PlayerConnection(
         val player = musicService?.player ?: return
         if (expectedSongId != null && player.currentSong.value?.id != expectedSongId) return
         SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
+        // MetroLoop: T87. A Full song takes the next and hands the owner's queue back; nothing else may skip.
+        if (musicService?.fullSongNext() == true) return
         // MetroLoop: T85. Read the play value first: reporting the move ends the clip and its hold.
         val resumePlayback =
             readThenReportMove(

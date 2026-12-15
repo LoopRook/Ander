@@ -32,9 +32,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
+import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
+import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
@@ -55,6 +58,13 @@ fun HomeAPage(
     bottomInset: Dp,
     animationsOn: Boolean,
     accountButton: @Composable (Modifier) -> Unit,
+    // T90: [settled] is true once the first refresh has returned and [busy] while any refresh runs, quiet work included.
+    // With no part to show the page says why instead of staying blank; [failed] adds a Try again button ([onRetry]).
+    settled: Boolean = false,
+    online: Boolean = true,
+    busy: Boolean = false,
+    failed: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -70,6 +80,7 @@ fun HomeAPage(
         layoutHolder[0] = layout
         val drawn = drawnHomeASections(layout, state, todayPending)
         val hasMix = drawn.any { it.part == HomeAPart.MIX }
+        val notice = homeEmptyNotice(settled, state.loading || busy, drawn.isNotEmpty(), online && !state.offline, failed) // MetroLoop: T90
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
@@ -94,8 +105,27 @@ fun HomeAPage(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = viewportHeight)
-                        .height(metrics.dp(homeAContentEnd(drawn)) + statusShift + bottomInset),
+                        .then(
+                            if (notice ==
+                                null
+                            ) {
+                                Modifier.height(metrics.dp(homeAContentEnd(drawn)) + statusShift + bottomInset)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
+                    // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
+                    if (notice != null) {
+                        HomeEmptyNoticeView(
+                            notice,
+                            look,
+                            metrics.scale,
+                            Modifier.padding(top = metrics.dp(HOME_A_TOP_ROW_HEIGHT + HOME_EMPTY_GAP) + statusShift, bottom = bottomInset),
+                            onRetry = onRetry,
+                            retryEnabled = !busy,
+                        )
+                    }
                     drawn.forEach { section ->
                         Box(
                             Modifier

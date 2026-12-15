@@ -81,7 +81,8 @@ class FullSongTest {
 
     @Test
     fun theOwnersNextReturnsTheQueueOnce() {
-        val (model, effects) = run(FullSongModel(), start(), FullSongEvent.OwnerNext, FullSongEvent.OwnerNext, FullSongEvent.SongEnded(false))
+        val (model, effects) =
+            run(FullSongModel(), start(), FullSongEvent.OwnerNext, FullSongEvent.OwnerNext, FullSongEvent.SongEnded(false))
         assertEquals(1, effects.count { it is FullSongEffect.ReturnKept })
         assertEquals(FullSongModel(), model)
     }
@@ -102,7 +103,8 @@ class FullSongTest {
 
     @Test
     fun aReplacedOrEditedQueueDropsTheKeptQueueAndTheOwnersChoiceWins() {
-        val (model, effects) = run(FullSongModel(), start(), FullSongEvent.QueueChanged, FullSongEvent.SongEnded(false), FullSongEvent.OwnerNext)
+        val (model, effects) =
+            run(FullSongModel(), start(), FullSongEvent.QueueChanged, FullSongEvent.SongEnded(false), FullSongEvent.OwnerNext)
         assertEquals(
             listOf(FullSongEffect.KeepQueue(true), FullSongEffect.PlayFull(song("a")), FullSongEffect.DropKept),
             effects,
@@ -122,7 +124,10 @@ class FullSongTest {
         val (model, effects) =
             run(FullSongModel(), start("a", "UC1", playing = true), start("b", "UC2", playing = false), FullSongEvent.SongEnded(false))
         assertEquals(1, effects.count { it is FullSongEffect.KeepQueue })
-        assertEquals(listOf(FullSongEffect.PlayFull(song("a")), FullSongEffect.PlayFull(song("b"))), effects.filterIsInstance<FullSongEffect.PlayFull>())
+        assertEquals(
+            listOf(FullSongEffect.PlayFull(song("a")), FullSongEffect.PlayFull(song("b"))),
+            effects.filterIsInstance<FullSongEffect.PlayFull>(),
+        )
         assertEquals(FullSongEffect.ReturnKept(play = true), effects.last())
         assertEquals(FullSongModel(), model)
     }
@@ -143,11 +148,65 @@ class FullSongTest {
     }
 
     @Test
-    fun castingOrAListenTogetherRoomStartingDropsTheKeptQueueAndTheSongIsTheOwnersNow() {
+    fun castingOrAListenTogetherRoomStartingMergesTheKeptQueueIntoTheLiveOneAndNeverDropsIt() {
         val (model, effects) = run(FullSongModel(), start(), FullSongEvent.ClipsAllowed(false), FullSongEvent.SongEnded(false))
-        assertEquals(FullSongEffect.DropKept, effects.last())
+        assertEquals(FullSongEffect.MergeKept, effects.last())
         assertEquals(0, effects.count { it is FullSongEffect.ReturnKept })
+        assertEquals(0, effects.count { it == FullSongEffect.DropKept })
         assertEquals(FullSongModel(), model)
+    }
+
+    @Test
+    fun castingStartingWithNothingKeptJustEndsTheFullSongState() {
+        val (model, effects) = run(FullSongModel(), start(hasQueue = false), FullSongEvent.ClipsAllowed(false))
+        assertEquals(listOf<FullSongEffect>(FullSongEffect.PlayFull(song("a"))), effects)
+        assertEquals(FullSongModel(), model)
+    }
+
+    @Test
+    fun aFullSongThatCannotPlayReturnsTheKeptQueuePausedAndClearsTheState() {
+        val (model, effects) = run(FullSongModel(), start(playing = true), FullSongEvent.Failed, FullSongEvent.Failed)
+        assertEquals(FullSongEffect.ReturnKept(play = false, afterFailure = true), effects.last())
+        assertEquals(1, effects.count { it is FullSongEffect.ReturnKept })
+        assertEquals(FullSongModel(), model)
+    }
+
+    @Test
+    fun aFailureWithNoQueueBeforeLeavesTheOneSongQueueMarkedAsNotTheOwners() {
+        val (model, effects) = run(FullSongModel(), start(hasQueue = false), FullSongEvent.Failed)
+        assertEquals(1, effects.size)
+        assertFalse(model.active)
+        assertTrue(model.leftover)
+    }
+
+    @Test
+    fun withNoQueueBeforeTheEndLeavesTheOneSongQueueMarkedUntilTheOwnerChangesTheQueue() {
+        val (ended, _) = run(FullSongModel(), start(hasQueue = false), FullSongEvent.SongEnded(false))
+        assertFalse(ended.active)
+        assertTrue(ended.leftover)
+        val (after, effects) = run(ended, FullSongEvent.QueueChanged)
+        assertEquals(FullSongModel(), after)
+        assertTrue(effects.isEmpty())
+        val (next, _) = run(FullSongModel(), start(hasQueue = false), FullSongEvent.OwnerNext)
+        assertTrue(next.leftover)
+    }
+
+    @Test
+    fun aFullSongAfterALeftoverQueueStartsFresh() {
+        val leftover = FullSongModel(leftover = true)
+        val (model, effects) = run(leftover, start(hasQueue = false))
+        assertTrue(model.active)
+        assertFalse(model.leftover)
+        assertEquals(listOf<FullSongEffect>(FullSongEffect.PlayFull(song("a"))), effects)
+    }
+
+    @Test
+    fun aKeptQueueOlderThanTheNormalSavedQueueIsIgnored() {
+        assertTrue(keptQueueIsFresh(keptSavedAtMs = 2_000, normalSavedAtMs = 1_000))
+        assertFalse("a tie goes to the normal queue", keptQueueIsFresh(keptSavedAtMs = 1_000, normalSavedAtMs = 1_000))
+        assertFalse(keptQueueIsFresh(keptSavedAtMs = 999, normalSavedAtMs = 1_000))
+        assertTrue(keptQueueIsFresh(keptSavedAtMs = 5, normalSavedAtMs = 0))
+        assertFalse(keptQueueIsFresh(keptSavedAtMs = 0, normalSavedAtMs = 1))
     }
 
     @Test
@@ -158,10 +217,10 @@ class FullSongTest {
     }
 
     @Test
-    fun aFullSongStartedWhileANormalPlayIsWantedAfterAStaleModelDropsTheOldKeptQueue() {
+    fun aNormalPlayAfterAStaleModelReturnsTheKeptQueueFirstSoNothingIsLost() {
         val stale = FullSongModel(active = true, artistId = "UC1", song = song("a"), kept = true, keptWasPlaying = true)
         val (model, effects) = run(stale, start("b", allowed = false))
-        assertEquals(listOf(FullSongEffect.DropKept, FullSongEffect.PlayNormally(song("b"))), effects)
+        assertEquals(listOf(FullSongEffect.ReturnKept(play = false), FullSongEffect.PlayNormally(song("b"))), effects)
         assertEquals(FullSongModel(), model)
     }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeAPodcasts
 import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.ui.metroloop.home.b.webNodes
+import com.metrolist.shared.ui.metroloop.home.mixIsAPart
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.NewAccountStyle
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
@@ -93,7 +94,7 @@ fun homeAPartHasData(
     todayPending: Boolean = false,
 ): Boolean =
     when (part) {
-        HomeAPart.MIX -> state.leaders.isNotEmpty() || (state.mix != null && state.mixSettled)
+        HomeAPart.MIX -> mixIsAPart(state)
         HomeAPart.TODAY -> state.today.isNotEmpty() || todayPending
         HomeAPart.NEW -> state.releases.isNotEmpty()
         HomeAPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true

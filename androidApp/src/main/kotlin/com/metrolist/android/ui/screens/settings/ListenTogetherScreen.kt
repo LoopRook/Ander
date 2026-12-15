@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.utils.CrashLogUploader
@@ -57,8 +58,9 @@ fun ListenTogetherScreen(
             Toast.makeText(context, message, if (isFailure) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         },
         bottomInset = LocalMiniPlayerBottomInset.current,
+        // T90: the report holds device details and connection logs and goes to a paste site: test builds only
         onDebugUpload =
-            manager?.let { listenTogether ->
+            manager?.takeIf { BuildConfig.DEBUG }?.let { listenTogether ->
                 {
                     if (!uploading) {
                         uploading = true

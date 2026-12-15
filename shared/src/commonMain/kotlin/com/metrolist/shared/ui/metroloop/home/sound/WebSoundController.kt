@@ -96,11 +96,26 @@ interface FullSongHost {
     /** Plays the song the normal way (casting or Listen Together). Keeps nothing. */
     fun playNormally(song: SongItem)
 
-    /** Puts the kept queue back at its index and position, playing only if [play]; clears it from storage. */
-    fun returnKept(play: Boolean)
+    /**
+     * Puts the kept queue back at its index and position, playing only if [play]; clears it from storage. [afterFailure]: the
+     * Full song could not play and the app's error message is still shown, so the player's error state must be left alone.
+     */
+    fun returnKept(
+        play: Boolean,
+        afterFailure: Boolean = false,
+    )
 
     /** Forgets the kept queue, in memory and in storage. */
     fun dropKept()
+
+    /**
+     * Makes the live queue the Full song followed by the kept queue from its current song onward, in the owner's order, and
+     * clears the kept copy. Called before a cast hand-off or a Listen Together room reads the queue.
+     */
+    fun mergeKept()
+
+    /** True when the queue is not the one-song queue the host made (an edit or another play the host has not been told of yet). */
+    fun queueChangedSinceMade(): Boolean
 
     /** The service is going away. The kept queue stays in storage: it comes back at the next start. */
     fun shutdown() = Unit
@@ -130,8 +145,14 @@ class WebSoundController(
     private val _state = MutableStateFlow(model.state)
     override val state: StateFlow<WebSoundState> = _state.asStateFlow()
 
-    /** T87. True while a Full song is the owner's music: the one-song queue must not be saved as theirs or extended. */
+    /** T87. True while a Full song is the owner's music: the one-song queue must not be extended. */
     val fullSongActive: Boolean get() = fullModel.active
+
+    /**
+     * T87. The live queue is a Full song's one-song queue that is not the owner's (also after it ended, until the owner
+     * changes the queue).
+     */
+    val keepsOneSongQueue: Boolean get() = fullModel.active || fullModel.leftover
 
     /** T87. Counts the times a Full song has handed the owner's queue back. A late "resume after a move" checks it. */
     var returnCount: Long = 0
@@ -206,7 +227,7 @@ class WebSoundController(
         val host = full ?: return
         // A clip holding the music still counts as playing: "playing" means as it was before the clip.
         val playing = music.wantsToPlay || model.holdingMusic
-        runFull(FullSongEvent.Start(artistId, song, model.state.clipsAllowed, playing, host.hasQueue))
+        runFull(FullSongEvent.Start(artistId, song, model.state.clipsAllowed, playing, host.hasQueue && !fullModel.leftover))
     }
 
     override fun warmUp(song: SongItem) = engine.warmUp(song)
@@ -222,8 +243,23 @@ class WebSoundController(
         runFull(FullSongEvent.QueueChanged)
     }
 
+    /** T87. The song cannot play (offline, deleted, blocked, a terminal error). True when the kept queue came back, paused. */
+    fun onFullSongFailed(): Boolean = runFull(FullSongEvent.Failed)
+
+    /** T87. Casting or a Listen Together room is about to read the queue: merge the kept queue in behind the song first. */
+    fun beforeHandover() {
+        runFull(FullSongEvent.ClipsAllowed(false))
+    }
+
     private fun runFull(event: FullSongEvent): Boolean {
         val host = full ?: return false
+        if ((event is FullSongEvent.SongEnded || event === FullSongEvent.OwnerNext || event === FullSongEvent.Failed) &&
+            (fullModel.active || fullModel.leftover) && host.queueChangedSinceMade()
+        ) {
+            // The owner changed the queue a moment ago and the watcher has not told us yet: their choice wins, no return.
+            runFull(FullSongEvent.QueueChanged)
+            return false
+        }
         val before = fullModel
         val step = reduceFullSong(fullModel, event)
         fullModel = step.model
@@ -257,7 +293,7 @@ class WebSoundController(
                 is FullSongEffect.ReturnKept -> {
                     dispatch(ClipEvent.MusicReplaced)
                     returnCount++
-                    host.returnKept(effect.play)
+                    host.returnKept(effect.play, effect.afterFailure)
                     // A queue returned to playing is a give-back: until it really plays, the saved state and a cast hand-off
                     // must read it as playing, as for a clip's give-back.
                     if (effect.play) startGiveBack()
@@ -266,6 +302,10 @@ class WebSoundController(
 
                 FullSongEffect.DropKept -> {
                     host.dropKept()
+                }
+
+                FullSongEffect.MergeKept -> {
+                    host.mergeKept()
                 }
             }
         }

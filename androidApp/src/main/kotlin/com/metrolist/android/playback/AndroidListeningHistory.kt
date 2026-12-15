@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.ListeningCarry // MetroLoop: T87
 import com.metrolist.shared.playback.ListeningHistoryClock
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
@@ -29,6 +30,14 @@ internal class AndroidListeningHistory(
     private var lastListeningSong: SongItem? = null
     private val listeningClock = ListeningHistoryClock(nowMs)
     private var listeningIsPlaying: Boolean = false
+
+    // MetroLoop: T87. A song that comes back after a Full song continues its earlier session and is not counted twice.
+    private val carry = ListeningCarry()
+    private var carriedMs = 0L
+    private var carriedCounted = false
+
+    /** MetroLoop: T87. [songId] is about to come back after a Full song. */
+    fun carryOver(songId: String) = carry.carryOver(songId)
 
     private val reportingEnabledState = MutableStateFlow(true)
     val reportingEnabled = reportingEnabledState.asStateFlow()
@@ -75,6 +84,10 @@ internal class AndroidListeningHistory(
             finishSession()
             lastListeningSong = song
             listeningSongId = song?.id
+            // MetroLoop: T87
+            val back = song?.id?.let(carry::takeFor)
+            carriedMs = back?.playedMs ?: 0L
+            carriedCounted = back?.counted == true
         }
         listeningIsPlaying = playing
         listeningClock.update(playing, Settings.shared.pauseListenHistory)
@@ -86,12 +99,18 @@ internal class AndroidListeningHistory(
 
     private fun finishSession() {
         val song = lastListeningSong
-        val playTime = listeningClock.elapsedMs()
+        val playTime = listeningClock.elapsedMs() + carriedMs // MetroLoop: T87
+        val alreadyCounted = carriedCounted // MetroLoop: T87
+        carriedMs = 0L
+        carriedCounted = false
         lastListeningSong = null
         listeningSongId = null
         listeningClock.reset()
         listeningIsPlaying = false
-        if (song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L) {
+        val qualifies =
+            song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L
+        if (song != null) carry.finished(song.id, playTime, counted = alreadyCounted || qualifies) // MetroLoop: T87
+        if (qualifies && !alreadyCounted && song != null) {
             val previousWrite = pendingWrite
             pendingWrite =
                 writerScope.launch {

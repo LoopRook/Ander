@@ -291,6 +291,8 @@ private fun cutToFit(
     return floored.mapIndexed { index, width -> if (index == widest) maxOf(0f, width - excess) else width }
 }
 
+private const val LABEL_SPARE_PX = 2f
+
 /** The row's label style; [textScale] shrinks it when the row is narrow. */
 @Composable
 private fun topRowLabelStyle(textScale: Float): TextStyle =
@@ -330,7 +332,9 @@ fun HomeATopRowView(
             val density = LocalDensity.current
             val (switchLabels, actionLabelWidth) =
                 remember(measurer, labelStyle, density, music, podcasts, label, row.switchShown) {
-                    fun widthOf(text: String): Float = measurer.measure(text, labelStyle).size.width / density.density
+                    // The button's width and its paddings are each rounded to whole pixels, which can leave an exact fit a pixel
+                    // short and cut the label ("Podca..."), so a label gets two pixels to spare.
+                    fun widthOf(text: String): Float = (measurer.measure(text, labelStyle).size.width + LABEL_SPARE_PX) / density.density
                     (if (row.switchShown) listOf(widthOf(music), widthOf(podcasts)) else emptyList()) to widthOf(label)
                 }
             val layout = homeATopRowLayout(maxWidth.value, metrics.scale, switchLabels, actionLabelWidth)

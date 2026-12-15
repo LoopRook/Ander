@@ -105,7 +105,13 @@ class FullSongControllerTest {
             log += "normal(${song.id})"
         }
 
-        override fun returnKept(play: Boolean) {
+        var lastAfterFailure = false
+
+        override fun returnKept(
+            play: Boolean,
+            afterFailure: Boolean,
+        ) {
+            lastAfterFailure = afterFailure
             queue = checkNotNull(kept)
             kept = null
             music.wants = play
@@ -115,6 +121,17 @@ class FullSongControllerTest {
         override fun dropKept() {
             kept = null
             log += "drop"
+        }
+
+        var changedSinceMade = false
+
+        override fun queueChangedSinceMade() = changedSinceMade
+
+        override fun mergeKept() {
+            val old = checkNotNull(kept)
+            queue = queue + old
+            kept = null
+            log += "merge"
         }
     }
 
@@ -317,12 +334,13 @@ class FullSongControllerTest {
         }
 
     @Test
-    fun castingStartingDuringAFullSongDropsTheKeptQueue() =
+    fun castingStartingDuringAFullSongMergesTheKeptQueueAfterTheSongAndLosesNothing() =
         runTest {
             val rig = Rig(this, wants = true)
             rig.sound.fullSong("UC1", song("a"))
             rig.sound.setClipsAllowed(false)
-            assertEquals(listOf("keep(playing)", "full(a)", "drop"), rig.host.log)
+            assertEquals(listOf("keep(playing)", "full(a)", "merge"), rig.host.log)
+            assertEquals(listOf("a", "q1", "q2", "q3"), rig.host.queue)
             assertFalse(rig.sound.onSongEnded(false))
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
             assertFalse(rig.sound.state.value.clipsAllowed)
@@ -462,13 +480,13 @@ class FullSongControllerTest {
         }
 
     @Test
-    fun castStartingDuringAClipOverAFullSongDropsTheKeptQueueAndGivesTheSongBackForTheHandover() =
+    fun castStartingDuringAClipOverAFullSongMergesTheKeptQueueAndGivesTheSongBackForTheHandover() =
         runTest {
             val rig = Rig(this, wants = true)
             rig.sound.fullSong("UC1", song("a"))
             rig.sound.play("UC2", sample("c"))
             rig.sound.setClipsAllowed(false)
-            assertEquals("drop", rig.host.log.last())
+            assertEquals("merge", rig.host.log.last())
             assertFalse(rig.sound.fullSongActive)
             assertTrue(rig.music.wants) // the clip gave the song back
             assertTrue(rig.sound.keepsMusicOn) // the hand-off reads it as playing
@@ -482,8 +500,118 @@ class FullSongControllerTest {
             rig.sound.fullSong("UC1", song("a"))
             rig.music.wants = false // the owner paused the full song
             rig.sound.setClipsAllowed(false)
-            assertEquals("drop", rig.host.log.last())
+            assertEquals("merge", rig.host.log.last())
             assertFalse(rig.sound.keepsMusicOn)
+        }
+
+    @Test
+    fun theHandoverHookMergesBeforeTheCastReadsTheQueueAndTheLaterFlipDoesNothingMore() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.beforeHandover()
+            assertEquals(listOf("keep(playing)", "full(a)", "merge"), rig.host.log)
+            rig.sound.setClipsAllowed(false)
+            assertEquals(3, rig.host.log.size)
+        }
+
+    @Test
+    fun aFullSongThatFailsToPlayReturnsTheKeptQueuePaused() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            assertTrue(rig.sound.onFullSongFailed())
+            assertFalse(rig.sound.onFullSongFailed())
+            assertEquals("return(paused)", rig.host.log.last())
+            assertTrue(rig.host.lastAfterFailure)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+            assertFalse(rig.music.wants)
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertFalse(rig.sound.givingBack)
+        }
+
+    @Test
+    fun anEditMadeJustBeforeTheEndIsNotOverwrittenByTheReturn() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.host.changedSinceMade = true // the owner added a song; the watcher has not run yet
+            assertFalse(rig.sound.onSongEnded(false))
+            assertEquals(listOf("keep(playing)", "full(a)", "drop"), rig.host.log)
+            assertFalse(rig.sound.onOwnerNext())
+        }
+
+    @Test
+    fun anEditMadeJustBeforeNextIsNotOverwrittenByTheReturn() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.host.changedSinceMade = true
+            assertFalse(rig.sound.onOwnerNext())
+            assertEquals("drop", rig.host.log.last())
+        }
+
+    @Test
+    fun withNoQueueBeforeTheOneSongQueueIsNeverSavedAsTheOwnersAfterTheEnd() =
+        runTest {
+            val rig = Rig(this, wants = false, hasQueue = false)
+            rig.sound.fullSong("UC1", song("a"))
+            assertTrue(rig.sound.keepsOneSongQueue)
+            rig.sound.onSongEnded(false)
+            assertFalse(rig.sound.fullSongActive)
+            assertTrue(rig.sound.keepsOneSongQueue)
+            rig.sound.onQueueChanged()
+            assertFalse(rig.sound.keepsOneSongQueue)
+        }
+
+    @Test
+    fun aFullSongStartedAfterALeftoverQueueDoesNotKeepTheLeftoverAsTheOwnersQueue() =
+        runTest {
+            val rig = Rig(this, wants = false, hasQueue = false)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.onSongEnded(false)
+            rig.sound.fullSong("UC2", song("b"))
+            assertEquals(listOf("full(a)", "full(b)"), rig.host.log)
+            assertEquals(null, rig.host.kept)
+        }
+
+    // The return is synchronous: when the end or next call comes back the owner's queue is already live, so nothing that
+    // follows can land in the middle of it.
+
+    @Test
+    fun aSecondFullSongStraightAfterTheEndKeepsTheOwnersQueueNotTheOneSongQueue() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.onSongEnded(false)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+            rig.sound.fullSong("UC2", song("b"))
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.kept)
+            rig.sound.onOwnerNext()
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+        }
+
+    @Test
+    fun castStraightAfterTheEndSeesTheOwnersQueueAndMergesNothing() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.onOwnerNext()
+            rig.sound.setClipsAllowed(false)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+            assertFalse(rig.host.log.contains("merge"))
+        }
+
+    @Test
+    fun aPauseStraightAfterTheEndLeavesTheReturnedQueuePaused() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.onSongEnded(false)
+            rig.music.pause()
+            assertFalse(rig.music.wants)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+            assertFalse(rig.sound.keepsOneSongQueue)
         }
 
     @Test

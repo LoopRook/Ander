@@ -60,10 +60,13 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.time.Clock
 
+/** The test page exists in test builds only; its settings row and sheet both ask this. */
+fun homePicksTestAvailable(): Boolean = BuildConfig.DEBUG
+
 /** The debug sheet: one row opens it from Settings > Appearance > Home page. */
 @Composable
 fun HomePicksTestDialog(onDismiss: () -> Unit) {
-    if (!BuildConfig.DEBUG) return
+    if (!homePicksTestAvailable()) return
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -79,7 +82,7 @@ fun HomePicksTestDialog(onDismiss: () -> Unit) {
 
 @Composable
 fun HomePicksTestPage(modifier: Modifier = Modifier) {
-    if (!BuildConfig.DEBUG) return
+    if (!homePicksTestAvailable()) return
     val database = remember { KoinPlatform.getKoinOrNull()?.getOrNull<MusicDatabase>() } ?: return
     val scope = rememberCoroutineScope()
     val picks =
