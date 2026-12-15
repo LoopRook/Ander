@@ -52,11 +52,13 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -67,16 +69,23 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_go_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_like
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_hear_again
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_pause_full
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_resume_full
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_stop
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_fact
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_play_most
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_sample_playing
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_similar
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_whole_song
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -91,9 +100,9 @@ private const val HEADING_TOP = 54f
 private const val HEADING_SP = 24f
 
 /** Text on the panels: the mockup's fixed panel ink, because style B's panels are light in every theme. */
-private val PanelInk = Color(0xFF141517)
-private val PanelInkSoft = Color(0xA3141517)
-private val PanelDarkInk = Color(0xFFF1F1EF)
+internal val PanelInk = Color(0xFF141517)
+internal val PanelInkSoft = Color(0xA3141517)
+internal val PanelDarkInk = Color(0xFFF1F1EF)
 private val PanelDarkInkSoft = Color(0xB0F1F1EF)
 
 /** A panel that is new to the web grows from the big panel's middle at this size. */
@@ -105,9 +114,6 @@ private const val PRESS_SCALE = 0.98f
 
 /** A panel narrower than this shows the short fact, as the mockup does below 130. */
 private const val SHORT_FACT_WIDTH = 130f
-
-/** The measured width of a fact is made 2 % wider, so a line that only just fits is wrapped rather than cut. */
-private const val FACT_MEASURE_SLACK = 1.02f
 
 /** Compose's camera distance unit, as style B's other scenes use it. */
 private const val FLOATING_CAMERA_UNIT = 72f
@@ -173,6 +179,12 @@ fun HomeBWeb(
     sceneTop: Float,
     scroll: () -> Float,
     actions: HomeBActions,
+    /** T89: what the web shows of the sound (card, trail, line). Null until the page passes the session's state. */
+    ui: HomeBWebUi? = null,
+    /** T89: the taps for [ui]. Null keeps the old behaviour: a tap on the big panel opens the artist. */
+    taps: HomeBWebTaps? = null,
+    /** T89: how far the clip or Full song is, 0 to 1. Read only while drawing, so it never recomposes. */
+    progress: () -> Float = { 0f },
 ) {
     // A held slot may have no web (or no artists around the middle) to draw. Guard before any composable state.
     val stop = state.web?.takeIf { webNodes(it).size > 1 } ?: return
@@ -184,18 +196,26 @@ fun HomeBWeb(
     val density = LocalDensity.current
     val pxPerDesign = density.density * metrics.scale
     val fontScale = density.fontScale
-    val heading = stringResource(Res.string.metroloop_homeb_web_heading)
+    val headingText = stringResource(Res.string.metroloop_homeb_web_heading)
     val playMost = stringResource(Res.string.metroloop_homeb_web_play_most)
     val similar = stringResource(Res.string.metroloop_homeb_web_similar, stop.centre.title)
     val like = stringResource(Res.string.metroloop_homeb_web_like, stop.centre.title)
     val side = metrics.dp(SIDE)
+    val samplePlaying = stringResource(Res.string.metroloop_homeb_web_sample_playing)
+    val wholeSong = stringResource(Res.string.metroloop_homeb_web_whole_song)
 
     // The panels and their facts are one pure layout, the same one the tests check. The big panel says the mockup's
     // "You play them most" only when the picks say it is true; the five around it say what they are.
     val panels =
         floatingPanels(stop) { place, centre, _ ->
             when {
-                centre -> if (stop.mostPlayed) playMost else null
+                centre ->
+                    when {
+                        ui?.phase == ClipPhase.PLAYING -> samplePlaying
+                        ui?.phase == ClipPhase.FULL_SONG -> wholeSong
+                        stop.mostPlayed -> playMost
+                        else -> null
+                    }
                 place.width < SHORT_FACT_WIDTH -> like
                 else -> similar
             }
@@ -210,6 +230,30 @@ fun HomeBWeb(
     val facts = panels.associate { it.artistId to it.factText }
     val shownFacts = tapped?.let { facts - it } ?: facts
 
+    // What the big panel says and does while sound is wired in: the middle stops or replays the clip, pauses or resumes a
+    // Full song, or does nothing when clips are not allowed. Without [taps] it keeps its old job of opening the artist.
+    val middleName = centreName
+    val hearAgain = stringResource(Res.string.metroloop_homeb_web_middle_hear_again, middleName)
+    val stopSample = stringResource(Res.string.metroloop_homeb_web_middle_stop, middleName)
+    val pauseFull = stringResource(Res.string.metroloop_homeb_web_middle_pause_full, middleName)
+    val resumeFull = stringResource(Res.string.metroloop_homeb_web_middle_resume_full, middleName)
+    val middleLabel: String? =
+        when {
+            ui == null || taps == null -> null
+            ui.fullSong -> if (ui.fullSongPaused) resumeFull else pauseFull
+            !ui.clipsAllowed -> middleName
+            ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.LOADING -> stopSample
+            else -> hearAgain
+        }
+    val middleEnabled = ui == null || taps == null || ui.fullSong || ui.clipsAllowed
+    val panelLine =
+        if (ui != null && tapped == null && ui.phase != ClipPhase.IDLE) {
+            PanelLine(bar = ui.fullSong, progress = if (ui.phase == ClipPhase.LOADING) LoadingLine else progress)
+        } else {
+            null
+        }
+    val readingIndex = panels.withIndex().associate { (index, panel) -> panel.artistId to index }
+
     // T86: the outer artists start loading once the web is a quarter in view.
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (metrics.scale > 0f) windowHeight / (density.density * metrics.scale) else 0f
@@ -222,13 +266,17 @@ fun HomeBWeb(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         Text(
-            text = heading,
+            text = headingText,
             modifier =
                 Modifier
                     .offset(x = side, y = metrics.dp(HEADING_TOP))
-                    .width(metrics.dp(FLOATING_ORIGIN_X * 2f - SIDE * 2f)),
+                    .width(metrics.dp(FLOATING_ORIGIN_X * 2f - SIDE * 2f))
+                    .semantics {
+                        heading()
+                        traversalIndex = HEADING_ORDER
+                    },
             color = look.ink,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
@@ -242,7 +290,11 @@ fun HomeBWeb(
                 .offset(y = metrics.dp(FLOATING_SCENE_TOP))
                 .fillMaxWidth()
                 .height(metrics.dp(FLOATING_DRAW_HEIGHT))
-                .floatingSceneTilt(sceneTop, scroll, animationsOn, metrics),
+                .floatingSceneTilt(sceneTop, scroll, animationsOn, metrics)
+                .semantics {
+                    isTraversalGroup = true
+                    traversalIndex = SCENE_ORDER
+                },
         ) {
             // Fading panels go under everything; the rest are back to front, so the front panel is drawn last.
             motions
@@ -259,9 +311,13 @@ fun HomeBWeb(
                             pxPerDesign = pxPerDesign,
                             fontScale = fontScale,
                             animationsOn = animationsOn,
+                            readingIndex = readingIndex[motion.artistId] ?: 0,
+                            middleLabel = middleLabel,
+                            middleEnabled = middleEnabled,
+                            line = panelLine,
                         ) { artist ->
                             if (motion.artistId == centreId) {
-                                actions.openArtist(artist.id)
+                                if (taps == null) actions.openArtist(artist.id) else taps.onMiddle()
                             } else if (tapped == null) {
                                 tapped = artist.id
                                 // If the web has not moved when this ends, the panels go back; if the artist has no
@@ -277,8 +333,33 @@ fun HomeBWeb(
                     }
                 }
         }
+        // The song card and the trail, under the scene (T89). They are drawn only when the page passes the sound's state.
+        if (ui != null && taps != null) {
+            ui.card?.let { card ->
+                Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true; traversalIndex = CARD_ORDER }) {
+                    HomeBWebCard(card, ui.fullSong, look, metrics, pxPerDesign, fontScale, taps)
+                }
+            }
+            Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true; traversalIndex = TRAIL_ORDER }) {
+                HomeBWebTrail(ui.trail, look, metrics, animationsOn, taps.onTrail)
+            }
+        }
     }
 }
+
+/** The line on the big panel: along its edge for a clip, along its bottom for a Full song. */
+private class PanelLine(
+    val bar: Boolean,
+    val progress: () -> Float,
+)
+
+private val LoadingLine: () -> Float = { WEB_LINE_LOADING }
+
+/** TalkBack's order: the heading, the song card with its buttons, the scene's panels, the trail. */
+private const val HEADING_ORDER = 0f
+private const val CARD_ORDER = 1f
+private const val SCENE_ORDER = 2f
+private const val TRAIL_ORDER = 3f
 
 /** One panel: its background, cover, name and fact, one button, moved and scaled by its depth. */
 @Composable
@@ -292,12 +373,15 @@ private fun FloatingPanelView(
     pxPerDesign: Float,
     fontScale: Float,
     animationsOn: Boolean,
+    readingIndex: Int,
+    middleLabel: String?,
+    middleEnabled: Boolean,
+    line: PanelLine?,
     onTap: (ArtistItem) -> Unit,
 ) {
     val artist = motion.artist ?: return
     val place = motion.currentPlace()
     // The fact is fitted with the font's own widths, so it wraps or shortens only between whole words.
-    val measurer = rememberTextMeasurer()
     val family = homeFontFamily()
     val factStyle =
         TextStyle(
@@ -305,15 +389,14 @@ private fun FloatingPanelView(
             fontWeight = FontWeight.Medium,
             fontSize = ((if (centre) FLOATING_HERO_FACT_SP else FLOATING_SMALL_FACT_SP) * metrics.scale).sp,
         )
-    val measureFact: TextWidth =
-        remember(measurer, factStyle, pxPerDesign) {
-            { line -> measurer.measure(line, factStyle, softWrap = false).size.width / pxPerDesign * FACT_MEASURE_SLACK }
-        }
+    val measureFact = rememberWordMeasure(factStyle, pxPerDesign)
     val content = floatingContent(place, artist.title, fact, fontScale, centre, measureFact)
     val text = floatingScreenText(content.nameSp, centre, metrics.scale)
     val dark = !centre && motion.dark
     val label =
-        if (centre) {
+        if (centre && middleLabel != null) {
+            middleLabel
+        } else if (centre) {
             if (fact == null) {
                 stringResource(Res.string.metroloop_homeb_web_open_artist, artist.title)
             } else {
@@ -353,19 +436,26 @@ private fun FloatingPanelView(
             }
     // A fading panel is only a picture on its way out: it takes no taps and is not read by TalkBack.
     val modifier =
-        if (motion.fading) {
-            base
-        } else {
-            base
-                .clickable(
-                    interactionSource = source,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = { onTap(artist) },
-                ).semantics(mergeDescendants = true) {
+        when {
+            motion.fading -> base
+            // Clips are off: the big panel only says who it is, and takes no tap.
+            centre && !middleEnabled ->
+                base.semantics(mergeDescendants = true) {
                     contentDescription = label
-                    role = Role.Button
+                    traversalIndex = readingIndex.toFloat()
                 }
+            else ->
+                base
+                    .clickable(
+                        interactionSource = source,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onTap(artist) },
+                    ).semantics(mergeDescendants = true) {
+                        contentDescription = label
+                        role = Role.Button
+                        traversalIndex = readingIndex.toFloat()
+                    }
         }
 
     Box(modifier) {
@@ -376,7 +466,10 @@ private fun FloatingPanelView(
                     scaleX = press
                     scaleY = press
                 }.homeBPanel(look, dark = dark)
-                .clip(PanelShape),
+                .clip(PanelShape)
+                .then(
+                    if (centre && line != null) Modifier.webProgressLine(look.accent, metrics.scale, line.bar, line.progress) else Modifier,
+                ),
         ) {
             PanelCover(
                 artist = artist,
