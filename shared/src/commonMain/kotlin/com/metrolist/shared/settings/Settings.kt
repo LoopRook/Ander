@@ -317,6 +317,7 @@ class Settings(
     private fun migrateInitialSettings() {
         migrateLegacySettings(settings)
         migrateMetroLoopStyle() // MetroLoop: Auto style options become explicit values
+        migrateMuralFromCover() // MetroLoop: T84
         migrateAnimatedArtworkCacheSettings(settings)
         if (!settings.getBoolean(WrappedCardV141ResetKey, false) &&
             ReleaseVersion.parse(BuildConfig.APP_VERSION)?.let { it >= ReleaseVersion(14, 1, 0, emptyList()) } == true
@@ -344,6 +345,13 @@ class Settings(
     }
 
     // MetroLoop: Auto followed the master switch; write what it resolved to, so owners with the master on see no change.
+    // MetroLoop: T84 Mural's old From cover theme is now Dark with the colour switch on. Done here, not while a screen reads it.
+    private fun migrateMuralFromCover() {
+        if (settings.getIntOrNull(MetroLoopHomeThemeAKey) != HomeThemeChoice.FROM_COVER.ordinal) return
+        settings.putInt(MetroLoopHomeThemeAKey, HomeThemeChoice.DARK.ordinal)
+        settings.putBoolean(MetroLoopHomeTintFollowsAKey, true)
+    }
+
     private fun migrateMetroLoopStyle() {
         val master = runCatching { settings.getBoolean(MetroLoopLegacyMasterKey, false) }.getOrDefault(false)
         val stored = METROLOOP_STYLE_KEYS.associateWith { key -> runCatching { settings.getIntOrNull(key) }.getOrNull() }
@@ -1123,17 +1131,9 @@ class Settings(
     var metroLoopHomeStyle by preference(MetroLoopHomeStyleKey, HomeStyle.METROLIST) // MetroLoop: T39
     private var metroLoopHomeThemeAStored by preference(MetroLoopHomeThemeAKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
 
-    // MetroLoop: T84 Mural has no From cover theme any more: an older stored one is rewritten to Dark, switch on, on first read.
+    // MetroLoop: T84 Mural has no From cover theme any more: an older stored one is rewritten to Dark, switch on, at startup.
     var metroLoopHomeThemeA: HomeThemeChoice
-        get() {
-            val stored = metroLoopHomeThemeAStored
-            if (stored == HomeThemeChoice.FROM_COVER) {
-                // Rewritten once, so a backup or export shows the value the app uses (the switch is on, as it defaults to).
-                metroLoopHomeThemeAStored = HomeThemeChoice.DARK
-                metroLoopHomeTintFollowsA = true
-            }
-            return muralTheme(stored)
-        }
+        get() = muralTheme(metroLoopHomeThemeAStored)
         set(value) {
             metroLoopHomeThemeAStored = value
         }
