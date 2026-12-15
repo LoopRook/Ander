@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_on_desc
+import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_paused
 import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_paused_desc
 import com.metrolist.shared.generated.resources.metroloop_homea_web_no_sample
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_card_like
