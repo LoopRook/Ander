@@ -81,10 +81,22 @@ class FullSongControllerTest {
             log += "keep(${if (wasPlaying) "playing" else "paused"})"
         }
 
-        override fun playFullSong(song: SongItem) {
+        var playOk = true
+        var shutdowns = 0
+
+        override fun playFullSong(song: SongItem): Boolean {
+            if (!playOk) {
+                log += "refused(${song.id})"
+                return false
+            }
             queue = listOf(song.id)
             music.wants = true
             log += "full(${song.id})"
+            return true
+        }
+
+        override fun shutdown() {
+            shutdowns++
         }
 
         override fun playNormally(song: SongItem) {
@@ -336,6 +348,42 @@ class FullSongControllerTest {
             assertTrue(rig.sound.fullSongActive)
             rig.sound.onOwnerNext()
             assertFalse(rig.sound.fullSongActive)
+        }
+
+    @Test
+    fun aFullSongThePlayerDoesNotTakeLeavesNothingActiveAndKeepsNothing() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.host.playOk = false
+            rig.sound.fullSong("UC1", song("a"))
+            assertEquals(listOf("keep(playing)", "refused(a)", "drop"), rig.host.log)
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertFalse(rig.sound.fullSongActive)
+            assertFalse(rig.sound.onSongEnded(false))
+        }
+
+    @Test
+    fun aSecondFullSongThePlayerDoesNotTakeLeavesTheFirstAsItWas() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.host.playOk = false
+            rig.sound.fullSong("UC2", song("b"))
+            assertEquals("UC1", rig.sound.state.value.artistId)
+            assertEquals(ClipPhase.FULL_SONG, rig.sound.state.value.phase)
+            rig.sound.onSongEnded(false)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+        }
+
+    @Test
+    fun shuttingDownTheServiceLeavesTheKeptQueueInStorage() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.shutdown()
+            assertEquals(1, rig.host.shutdowns)
+            assertEquals(listOf("keep(playing)", "full(a)"), rig.host.log)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.kept)
         }
 
     @Test

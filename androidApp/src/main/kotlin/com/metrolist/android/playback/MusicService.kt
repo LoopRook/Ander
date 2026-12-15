@@ -69,7 +69,10 @@ import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.decodePersistPlayerState
 import com.metrolist.android.playback.automix.AutomixAnalysisScheduler
 import com.metrolist.android.playback.automix.AutomixTracks
+import com.metrolist.android.playback.sample.AndroidFullSongHost // MetroLoop: T87
+import com.metrolist.android.playback.sample.KeptQueueStorage // MetroLoop: T87
 import com.metrolist.android.playback.sample.SamplePlayer // MetroLoop: T85
+import com.metrolist.android.playback.sample.takeKeptQueue // MetroLoop: T87
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
@@ -156,9 +159,11 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipMusic // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.WarmUpFacts // MetroLoop: T87
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundController // MetroLoop: T85
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
+import com.metrolist.shared.youtube.playback.AndroidTokenProvider // MetroLoop: T87
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -673,6 +678,7 @@ class MusicService :
                 this,
                 onPlaybackCommand = ::onPlaybackCommand,
                 onOwnerCommand = { webSound?.onOwnerCommand(it) }, // MetroLoop: T85
+                onOwnerNext = { webSound?.onOwnerNext() == true }, // MetroLoop: T87
                 isVideoTransitionPending = { ::videoMode.isInitialized && videoMode.isVideoModeResolving.value },
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
@@ -807,7 +813,10 @@ class MusicService :
                 elapsedRealtimeMs = SystemClock::elapsedRealtime,
             )
         player.startPreloadedNextAtEof = { completedInstance ->
-            if (!sleepTimerController.isStopAfterCurrentSong) queueCoordinator.tryStartPreloadedNextAtEof(completedInstance)
+            // MetroLoop: T87. A Full song's end returns the kept queue; nothing is mixed or crossfaded into anything.
+            if (!sleepTimerController.isStopAfterCurrentSong && webSound?.fullSongActive != true) {
+                queueCoordinator.tryStartPreloadedNextAtEof(completedInstance)
+            }
         }
 
         ScrobbleSessions
@@ -1011,11 +1020,66 @@ class MusicService :
         if (intent.getBooleanExtra("stop", false)) return sound.stop()
         val id = intent.getStringExtra("id")?.takeIf { it.isNotBlank() } ?: return
         val song = SongItem(id, "Debug clip", null, listOf(ArtistTiny("UCDEBUG", "Debug")), null)
+        // MetroLoop: T87, debug only. `--ez full true --es id <videoId>` starts a Full song of that song. Remove before release.
+        if (intent.getBooleanExtra("full", false)) return sound.fullSong("UCDEBUG", song)
         sound.play("UCDEBUG", Sample(song, intent.getLongExtra("start", 60_000L), intent.getLongExtra("length", 15_000L)))
     }
 
     /** MetroLoop: T85. Does the clip player hold the owner's music paused? Then everything that records "playing" says yes. */
     private fun clipHoldsMusic(): Boolean = webSound?.holdingMusic == true
+
+    /**
+     * MetroLoop: T87. The one-song queue of a Full song: repeat off, shuffle off, no autoplay and no radio after it. It is a
+     * normal play, so it counts in history like any other.
+     */
+    private fun playFullSongQueue(song: SongItem) {
+        _repeatMode.value = Player.REPEAT_MODE_OFF
+        playQueue(listOf(song), 0, queueTitle = null, finite = true, shuffleModeEnabled = false, songsOnly = true, startPlaying = true)
+        queueCoordinator.lockRecommendationsForSelectedSong()
+    }
+
+    /**
+     * MetroLoop: T87. Puts the owner's kept queue back at its index and position, with its shuffle and repeat, playing only if
+     * it was playing. The ended (or skipped) Full song is stopped first, so the restored song loads like after a restart.
+     */
+    private fun returnKeptQueue(
+        state: PersistPlayerState,
+        play: Boolean,
+    ) {
+        val (restoredState, restoredQueue) = state.restoredPlaybackState(true, BlockedContent.snapshot()::isBlocked)
+        player.stop()
+        if (restoredQueue.displayedItems.isEmpty()) return
+        val restored =
+            queueCoordinator.restorePersistedQueue(
+                restoredState,
+                restoredQueue,
+                queueCoordinator.queueSessionId,
+                restoreModes = true,
+                replaceExisting = true,
+            )
+        if (restored && play) player.resume()
+    }
+
+    /** MetroLoop: T87. Whether a warm-up may use the network now: not on metered data with Data Saver on. */
+    private fun warmUpFacts(): WarmUpFacts {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        return WarmUpFacts(
+            connected = PlaybackNetworkStateStore.current.connected,
+            metered = connectivity?.isActiveNetworkMetered == true,
+            dataSaverOn = connectivity?.restrictBackgroundStatus.let { it != null && it != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED },
+        )
+    }
+
+    /**
+     * MetroLoop: T87. What the first clip would otherwise wait for, done once with no sound: the stream resolver's own warm-up,
+     * the token service (its process and BotGuard start on first use), and one real lookup of [song] (saved file first), whose
+     * answer the resolver keeps. Which of these is the slow part of the first lookup was not measured on a device.
+     */
+    private suspend fun warmClipLookup(song: SongItem) {
+        streamResolver.prewarm()
+        (getKoin().get<TokenProvider>() as? AndroidTokenProvider)?.prewarm()
+        fetchPlaybackResource(song, wantVideo = false)
+    }
 
     /** MetroLoop: T85. Does the owner's music want to play, counting music a clip is holding paused? */
     fun wantsPlaybackOrHeld(): Boolean = player.wantsPlayback || clipHoldsMusic()
@@ -1043,8 +1107,21 @@ class MusicService :
                 scope = serviceScope,
                 resolve = { song -> fetchPlaybackResource(song, wantVideo = false).resource },
                 ownerVolume = { player.volume.value },
+                warm = ::warmClipLookup, // MetroLoop: T87
+                warmFacts = ::warmUpFacts, // MetroLoop: T87
             )
         lateinit var sound: WebSoundController
+        // MetroLoop: T87. Keeps the owner's queue aside for a Full song and hands it back. Decisions are in shared.
+        val fullSongHost =
+            AndroidFullSongHost(
+                storage = KeptQueueStorage(),
+                snapshot = { queueCoordinator.buildPersistPlayerState(keepForFullSong = true) },
+                queueKeys = { player.queueState.value.entries.map { it.key } },
+                playOne = ::playFullSongQueue,
+                playNormal = { playSongRadio(it, startPositionMs = 0L, startPlaying = true, startVideo = false) },
+                restore = ::returnKeptQueue,
+                queueEdited = { sound.onQueueChanged() },
+            )
         sound =
             WebSoundController(
                 scope = serviceScope,
@@ -1059,7 +1136,9 @@ class MusicService :
                         // The player acts on the owner's next, previous or seek after reporting it, so look afterwards. A
                         // pending queue request takes its play intent from setPendingPlaybackIntent; a seek just resumes.
                         override fun resumeAfterOwnerMove() {
+                            val returns = sound.returnCount // MetroLoop: T87, a Full song's return decides playing itself
                             mainHandler.post {
+                                if (sound.returnCount != returns) return@post
                                 sound.asClip {
                                     if (!player.wantsPlayback) {
                                         player.setPendingPlaybackIntent(player.latestQueuePlaybackRequestId, true)
@@ -1075,8 +1154,17 @@ class MusicService :
                 onHoldEnded = {
                     if (!isDestroying) mainHandler.post { if (!isDestroying) savePlaybackState() }
                 },
+                full = fullSongHost, // MetroLoop: T87
             )
         sound.setClipsAllowed(clipsAllowedNow())
+        // MetroLoop: T87. Any change to the one-song queue we made (another play, add, play next, remove, reorder) drops the
+        // kept queue; and the repeat modes stay off while a Full song plays, so it cannot loop for ever.
+        serviceScope.launch {
+            player.queueState.map { state -> state.entries.map { it.key } }.distinctUntilChanged().collect(fullSongHost::onQueueKeys)
+        }
+        serviceScope.launch {
+            _repeatMode.collect { if (it != Player.REPEAT_MODE_OFF && sound.fullSongActive) _repeatMode.value = Player.REPEAT_MODE_OFF }
+        }
         samplePlayer = clips
         webSoundHolder.value = sound
         // The owner's music started some other way (a late report; the commands themselves arrive through onOwnerCommand).
@@ -3199,7 +3287,9 @@ class MusicService :
     private var playingAtStop: Boolean? = null
 
     private fun buildPersistPlayerState(): PersistPlayerState? =
-        if (playbackPersistenceLifecycle.restoring) {
+        // MetroLoop: T87. While a Full song plays, the one-song queue is never saved as the owner's queue: the saved state keeps
+        // the queue from before it, and the kept queue (its own storage) has the exact position.
+        if (playbackPersistenceLifecycle.restoring || webSound?.fullSongActive == true) {
             null
         } else {
             queueCoordinator.buildPersistPlayerState()?.let { state ->
@@ -3273,13 +3363,16 @@ class MusicService :
         queueCoordinator.restoreShuffleMode()
         if (!Settings.shared.persistentQueue) {
             Settings.shared.pendingContinuePlayback = false
+            withContext(Dispatchers.IO) { takeKeptQueue() } // MetroLoop: T87, nothing is brought back when queues are not remembered
             return
         }
         val expectedQueueSessionId = queueCoordinator.queueSessionId
         try {
             finalPlaybackPersistence?.join()
+            // MetroLoop: T87. A queue kept aside for a Full song when the app died comes back instead of the one-song queue.
+            val kept = withContext(Dispatchers.IO) { takeKeptQueue() }
             val raw = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackState }
-            if (raw.isBlank()) {
+            if (raw.isBlank() && kept == null) {
                 Settings.shared.pendingContinuePlayback = false
                 return
             }
@@ -3288,7 +3381,8 @@ class MusicService :
             val position = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackPosition }
             val (state, restoredQueue) =
                 withContext(Dispatchers.Default) {
-                    decodePersistPlayerState(raw, position).restoredPlaybackState(restoreModes, blocked::isBlocked)
+                    kept?.state?.restoredPlaybackState(true, blocked::isBlocked) // MetroLoop: T87
+                        ?: decodePersistPlayerState(raw, position).restoredPlaybackState(restoreModes, blocked::isBlocked)
                 }
             val restoredSongs = restoredQueue.displayedItems
             if (restoredSongs.isEmpty()) {
@@ -3320,6 +3414,11 @@ class MusicService :
             return
         }
         flushPodcastProgress()
+        // MetroLoop: T87. A Full song that ends hands the kept queue back; the sleep timer's "end of song" still stops it.
+        if (webSound?.onSongEnded(sleepTimerController.isStopAfterCurrentSong) == true) {
+            if (sleepTimerController.isStopAfterCurrentSong) sleepTimerController.onEndOfMediaItem()
+            return
+        }
         savePlaybackState()
         if (sleepTimerController.isStopAfterCurrentSong) {
             sleepTimerController.onEndOfMediaItem()

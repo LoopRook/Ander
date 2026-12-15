@@ -480,11 +480,18 @@ class PlayerConnection(
                 musicService?.webSoundOrNull?.value?.stop()
             }
 
+            // MetroLoop: T87. With Home style Metrolist nothing happens; otherwise the clip player is made on first use.
             override fun fullSong(
                 artistId: String,
                 song: SongItem,
             ) {
-                musicService?.webSoundOrNull?.value?.fullSong(artistId, song)
+                if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
+                musicService?.ensureWebSound()?.fullSong(artistId, song)
+            }
+
+            override fun warmUp(song: SongItem) {
+                if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
+                musicService?.ensureWebSound()?.warmUp(song)
             }
         }
 

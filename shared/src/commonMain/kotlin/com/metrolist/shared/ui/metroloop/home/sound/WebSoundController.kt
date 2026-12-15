@@ -87,8 +87,11 @@ interface FullSongHost {
     /** Saves the queue, its index, position, modes and title in memory and in storage. [wasPlaying] is stored with it. */
     fun keepQueue(wasPlaying: Boolean)
 
-    /** Plays this one song from the start through the normal player; no radio or autoplay extends it. */
-    fun playFullSong(song: SongItem)
+    /**
+     * Plays this one song from the start through the normal player; no radio or autoplay extends it. False when the player
+     * did not take the queue (for example another device is in control): the controller then undoes what it started.
+     */
+    fun playFullSong(song: SongItem): Boolean
 
     /** Plays the song the normal way (casting or Listen Together). Keeps nothing. */
     fun playNormally(song: SongItem)
@@ -98,6 +101,9 @@ interface FullSongHost {
 
     /** Forgets the kept queue, in memory and in storage. */
     fun dropKept()
+
+    /** The service is going away. The kept queue stays in storage: it comes back at the next start. */
+    fun shutdown() = Unit
 }
 
 class WebSoundController(
@@ -174,6 +180,7 @@ class WebSoundController(
 
     private fun runFull(event: FullSongEvent): Boolean {
         val host = full ?: return false
+        val before = fullModel
         val step = reduceFullSong(fullModel, event)
         fullModel = step.model
         var returned = false
@@ -187,7 +194,16 @@ class WebSoundController(
                     // The clip ends without giving the old music back: it is being replaced.
                     dispatch(ClipEvent.MusicReplaced)
                     publish()
-                    host.playFullSong(effect.song)
+                    if (!host.playFullSong(effect.song)) {
+                        // The player did not take it. A first Full song is undone; a second one leaves the first as it was.
+                        if (before.active) {
+                            fullModel = before
+                        } else {
+                            val wasKept = fullModel.kept
+                            fullModel = FullSongModel()
+                            if (wasKept) host.dropKept()
+                        }
+                    }
                 }
 
                 is FullSongEffect.PlayNormally -> {
@@ -261,7 +277,10 @@ class WebSoundController(
     }
 
     /** The service is going away: end the clip and leave the music exactly as it is (no burst of sound on the way out). */
-    fun shutdown() = dispatch(ClipEvent.Shutdown)
+    fun shutdown() {
+        dispatch(ClipEvent.Shutdown)
+        full?.shutdown()
+    }
 
     override fun onReady(token: Long) = dispatch(ClipEvent.Ready(token))
 

@@ -235,8 +235,8 @@ internal class AndroidQueueCoordinator(
             restoredShuffleMode(Settings.shared.shuffleEnabled, Settings.shared.rememberShuffleAndRepeat)
     }
 
-    fun buildPersistPlayerState(): PersistPlayerState? {
-        if (!Settings.shared.persistentQueue) return null
+    fun buildPersistPlayerState(keepForFullSong: Boolean = false): PersistPlayerState? {
+        if (!Settings.shared.persistentQueue && !keepForFullSong) return null // MetroLoop: T87, a kept queue is built even then
         val queue = player.queueSnapshots.value
         if (queue.displayedItems.isEmpty()) return null
         val currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices)
@@ -282,9 +282,12 @@ internal class AndroidQueueCoordinator(
         restoredQueue: MusicQueueSnapshot,
         expectedQueueSessionId: Long,
         restoreModes: Boolean,
+        replaceExisting: Boolean = false, // MetroLoop: T87, the return from a Full song replaces the one-song queue
     ): Boolean =
         synchronized(queueSessionLock) {
-            if (queueSessionId != expectedQueueSessionId || player.songQueue.value.isNotEmpty()) return@synchronized false
+            if (queueSessionId != expectedQueueSessionId || (!replaceExisting && player.songQueue.value.isNotEmpty())) {
+                return@synchronized false
+            }
             val restoredSongs = restoredQueue.displayedItems
             val restoredSeed =
                 restoredQueue.originalItems.firstOrNull { !it.queueSourceTitle.isRecommendationGeneratedQueueSource() }

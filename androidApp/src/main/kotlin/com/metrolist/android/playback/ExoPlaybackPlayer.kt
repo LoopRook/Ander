@@ -384,6 +384,7 @@ class ExoPlaybackPlayer(
     context: Context,
     private val onPlaybackCommand: () -> Unit = {},
     private val onOwnerCommand: (ClipOwnerCommand) -> Unit = {}, // MetroLoop: T85
+    private val onOwnerNext: () -> Boolean = { false }, // MetroLoop: T87. True when a Full song handed the kept queue back instead.
     private val isVideoTransitionPending: () -> Boolean = { false },
     private val isCasting: () -> Boolean = { false },
     private val sabrPlaybackCache: SabrPlaybackCache = SabrPlaybackCache(),
@@ -1581,6 +1582,7 @@ class ExoPlaybackPlayer(
     override var startPreloadedNextAtEof: ((Long) -> Unit)? = null
 
     override fun skipToNext(resumePlayback: Boolean) {
+        if (onOwnerNext()) return // MetroLoop: T87
         if (resumePlayback && nextStarted && skipDuringCrossfade?.invoke() == true) return
         advanceWithPreloadedNext(
             ready =

@@ -23,6 +23,8 @@ import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.metroloop.home.sound.CLIP_IDLE_RELEASE_MS
+import com.metrolist.shared.ui.metroloop.home.sound.WarmUpFacts
+import com.metrolist.shared.ui.metroloop.home.sound.WarmUpGate
 import com.metrolist.shared.ui.metroloop.home.sound.ClipEngine
 import com.metrolist.shared.ui.metroloop.home.sound.ClipEngineEvents
 import com.metrolist.shared.ui.metroloop.home.sound.clipFade
@@ -35,6 +37,9 @@ import kotlinx.coroutines.launch
 
 private const val CLIP_TICK_MS = 40L
 
+/** T87. One warm-up per app start, whatever happens to the service. */
+private val clipWarmGate = WarmUpGate()
+
 /**
  * [resolve] is the service's own lookup (saved file first, then the stream resolver, nothing reported). It returns null
  * when the song cannot be played, for example offline and not saved. [ownerVolume] is the owner's volume, 0..1.
@@ -45,6 +50,9 @@ class SamplePlayer(
     private val scope: CoroutineScope,
     private val resolve: suspend (SongItem) -> PlaybackResource?,
     private val ownerVolume: () -> Float,
+    /** T87. The one-time work the first lookup would wait for (see `MusicService.warmClipLookup`). */
+    private val warm: suspend (SongItem) -> Unit = {},
+    private val warmFacts: () -> WarmUpFacts = { WarmUpFacts(connected = false, metered = false, dataSaverOn = false) },
 ) : ClipEngine {
     private val context = context.applicationContext
     override var events: ClipEngineEvents? = null
@@ -216,6 +224,26 @@ class SamplePlayer(
     }
 
     override fun stop() = endCurrent()
+
+    /**
+     * T87. Makes the player and does the warm-up lookup once per app start, with no sound. A clip that starts meanwhile is not
+     * delayed by it: it asks for its own lookup, which shares whatever the warm-up already finished.
+     */
+    override fun warmUp(song: SongItem) {
+        if (!clipWarmGate.tryStart(warmFacts())) return
+        if (player == null) player = createPlayer()
+        scheduleIdleRelease()
+        scope.launch {
+            try {
+                warm(song)
+            } catch (e: CancellationException) {
+                clipWarmGate.failed()
+                throw e
+            } catch (e: Exception) {
+                // One try per app start: a failure is not retried on every call.
+            }
+        }
+    }
 
     override fun positionMs(): Long = if (activeToken == 0L) startMs else player?.currentPosition ?: startMs
 
