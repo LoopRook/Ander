@@ -2636,8 +2636,8 @@
     <string name="lyrics_share_story_image">Obrázek příběhu</string>
     <string name="prefer_word_synced_lyrics_description">Před použitím textu skladby synchronizovaného po řádcích nebo prostého textu prohledá povolené zdroje, zda obsahují časování po slovech</string>
     <string name="classic_recommendations">Klasická doporučení</string>
-    <string name="classic_recommendations_desc">Vytvoří rychlé výběry z vaší historie poslechu a popořadě přehraje vaši frontu z YouTube, stejně jako v Metrolistu 13</string>
-    <string name="classic_recommendations_desc_desktop">Popořadě přehraje vaši frontu z YouTube, stejně jako v Metrolistu 13</string>
+    <string name="classic_recommendations_desc">Vytvoří rychlé výběry z vaší historie poslechu a popořadě přehraje vaši frontu z YouTube</string>
+    <string name="classic_recommendations_desc_desktop">Popořadě přehraje vaši frontu z YouTube</string>
     <string name="devtools_playback_log_cleared">Protokol aplikace byl vymazán</string>
     <string name="devtools_playback_log_export_failed">Nepodařilo se exportovat protokol aplikace</string>
     <string name="devtools_playback_log_share_title">Exportovat protokol aplikace</string>

@@ -6,7 +6,7 @@ In 1.0 a user sees **Ander** everywhere, in every language. The name **Metrolist
    support prompt that points at Metrolist's developers, the licence texts under `files/licenses/`);
 2. the name of the style options for Home, the player and lyrics (`metroloop_option_metrolist`) and the sentences that
    refer to that style, plus sentences about Metrolist as a separate app (the stand-alone app's database that Ander can
-   bring over, "like Metrolist 13").
+   bring over).
 
 The old working name **MetroLoop** is not shown anywhere. Code, class names, log tags and preference keys that say
 MetroLoop or Metrolist are not user-visible and are left as they are, so Metrolist's weekly updates merge cleanly.

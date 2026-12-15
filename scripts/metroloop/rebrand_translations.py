@@ -44,6 +44,10 @@ FIXUPS = {
         (r"Ander([’'])te\b", r"Ander\1de"),
         (r"Ander([’'])ten\b", r"Ander\1den"),
     ],
+    # Slovak: "Andere" is not a form of the name; say "in the app Ander", which is how the other strings talk.
+    "sk": [(r"\b([Vv]) Andere\b", r"\1 aplikácii Ander"), (r"\b([Nn])a Andere\b", r"v aplikácii Ander")],
+    # Swedish: "Anders" reads as the first name, and the compound needs a hyphen.
+    "sv": [(r"Anders inställningar", "inställningarna för Ander"), (r"Andersäkerhetskopia", "Ander-säkerhetskopia")],
     # Hungarian: "az" before a vowel, and the accusative of a name ending in a consonant.
     "hu": [(r"\bA Ander", "Az Ander"), (r"\ba Ander", "az Ander"), (r"Anderet\b", "Andert")],
     # Elision before a vowel.
@@ -53,20 +57,48 @@ FIXUPS = {
 
 
 def allowed_keys():
+    """Lines are "key" (every language), "lang:key" (one language, e.g. pl:credits_creator_section) or "code: regex"
+    (for the Kotlin literal test; ignored here)."""
     keys = set()
     for line in ALLOWLIST.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
-        if line:
+        if line and not line.startswith("code:"):
             keys.add(line)
     return keys
 
 
+# Left exactly as written: XML comments and web addresses (metrolist.cc, github.com/MetrolistGroup, ...).
+PROTECTED = re.compile(r"(<!--.*?-->|https?://[^\s<\"]+|github\.com/MetrolistGroup[^\s<\",]*|(?:[\w-]+\.)*metrolist\.cc[^\s<\",]*)", re.DOTALL | re.IGNORECASE)
+
+
 def swap(text, language):
-    text = TRANSLITERATIONS.sub("Ander", text)
-    text = NAME.sub("Ander", text)
-    for pattern, replacement in FIXUPS.get(language, []):
-        text = re.sub(pattern, replacement, text)
-    return text
+    parts = PROTECTED.split(text)  # odd entries are the protected pieces
+    for index in range(0, len(parts), 2):
+        piece = TRANSLITERATIONS.sub("Ander", parts[index])
+        piece = NAME.sub("Ander", piece)
+        for pattern, replacement in FIXUPS.get(language, []):
+            piece = re.sub(pattern, replacement, piece)
+        parts[index] = piece
+    return "".join(parts)
+
+
+def self_test():
+    """python -I scripts/metroloop/rebrand_translations.py --self-test"""
+    assert swap("Open https://metrolist.cc/privacy in Metrolist", "en") == "Open https://metrolist.cc/privacy in Ander"
+    assert swap("see github.com/MetrolistGroup/Metrolist, Metrolist", "en").endswith("Ander")
+    assert "github.com/MetrolistGroup/Metrolist" in swap("see github.com/MetrolistGroup/Metrolist, Metrolist", "en")
+    assert swap("a <!-- Metrolist note --> Metrolist", "en") == "a <!-- Metrolist note --> Ander"
+    assert swap("Metrolist metrolist.cc/party", "en") == "Ander metrolist.cc/party"
+    source = '<!-- Metrolist -->\n<string name="a">Metrolist <!-- c Metrolist --></string>\n<string name="b">Metrolist</string>'
+    out, changed = rewrite(source, "en", {"b", "pl:b"})
+    assert out == '<!-- Metrolist -->\n<string name="a">Ander <!-- c Metrolist --></string>\n<string name="b">Metrolist</string>', out
+    assert changed == 1
+    out, _ = rewrite('<string name="b">Metrolist</string>', "pl", {"pl:b"})
+    assert out == '<string name="b">Metrolist</string>'
+    assert swap("Hrať na Metroliste", "sk") == "Hrať v aplikácii Ander"
+    assert swap("Ändra Metrolists inställningar", "sv") == "Ändra inställningarna för Ander"
+    assert swap("Skapa Metrolistsäkerhetskopia", "sv") == "Skapa Ander-säkerhetskopia"
+    print("self-test ok")
 
 
 def rewrite(source, language, keep):
@@ -89,7 +121,7 @@ def rewrite(source, language, keep):
                     key = name
         out.append(source[pos : m.start("text")])
         text = m.group("text")
-        if key not in keep and (NAME.search(text) or TRANSLITERATIONS.search(text)):
+        if key not in keep and f"{language}:{key}" not in keep and (NAME.search(text) or TRANSLITERATIONS.search(text)):
             new = swap(text, language)
             if new != text:
                 changed += 1
@@ -103,8 +135,12 @@ def rewrite(source, language, keep):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if any file would change")
+    parser.add_argument("--self-test", action="store_true", help="check the script's own rules and exit")
     parser.add_argument("--resources", type=Path, default=RESOURCES)
     args = parser.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
 
     keep = allowed_keys()
     total_files = total_strings = 0

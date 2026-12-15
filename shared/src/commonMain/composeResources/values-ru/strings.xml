@@ -2713,8 +2713,8 @@
     <string name="lyrics_share_square_image">Квадратное изображение</string>
     <string name="lyrics_share_story_image">Изображение для истории</string>
     <string name="auto_download_saved_collections">Автоскачивание сохранённых альбомов и плейлистов</string>
-    <string name="classic_recommendations_desc">Формировать «Рекомендуем» на основе собственной истории прослушивания и воспроизводить персональную очередь «Далее» от YouTube по порядку, как в Metrolist 13</string>
-    <string name="classic_recommendations_desc_desktop">Воспроизводить персональную очередь «Далее» от YouTube по порядку, как в Metrolist 13</string>
+    <string name="classic_recommendations_desc">Формировать «Рекомендуем» на основе собственной истории прослушивания и воспроизводить персональную очередь «Далее» от YouTube по порядку</string>
+    <string name="classic_recommendations_desc_desktop">Воспроизводить персональную очередь «Далее» от YouTube по порядку</string>
     <string name="clearing_search_history">Очистка истории поиска…</string>
     <string name="widget_expressive_player">Плеер Expressive</string>
     <string name="widget_expressive_description">Обложка в форме капсулы и кнопки с волнистым краем</string>

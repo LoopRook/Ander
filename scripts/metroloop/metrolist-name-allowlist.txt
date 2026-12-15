@@ -20,6 +20,23 @@ metroloop_lyrics_preview_not_here # "Metrolist's view"
 
 # About Metrolist as a separate app
 onboarding_migration_description # the stand-alone Metrolist app's database, which Ander can bring over
-classic_recommendations_desc # "like Metrolist 13", an earlier version of that app
-classic_recommendations_desc_desktop # same
 matugen_colors_description # the folder ~/.config/metrolist/ is where the app reads the file
+
+# One language only ("language:key"): a credit that the translator wrote and the script must not turn into Ander
+pl:credits_creator_section # "Twórca Metrolist": credit to the creator of Metrolist (English says only "Creator")
+
+# Kotlin string literals ("code: regex"): MetroLoopBrandNameTest reads the string literals of androidApp/src/main and
+# shared/src/{commonMain,androidMain,jvmSharedMain}; a literal that says Metrolist or MetroLoop in any case must match
+# one of these. None of them is shown to a user; changing them would break links, saved data or other devices.
+code: ^[Mm]etro[Ll]oop[A-Za-z]*$|^metroloop_ # settings row ids, saved-setting keys and animation or log labels built from a property name
+code: ^MetrolistStartup$|^Metrolist\.startup|^Metrolist:[A-Za-z]+$ # log tag, trace section, wake lock names
+code: ^Metrolist/(Cache|Downloads)$ # folders where the user's existing music and cache live
+code: com\.metrolist\. # package names, intent actions, widget commands
+code: metrolist(-auth|-approval|-widget)?://|^metrolist(-auth|-approval|-widget)?$|app\.metrolist|metrolist\.internal|metrolist\.cc # link schemes and hosts, Listen Together share links
+code: ^https://github\.com/MetrolistGroup/Metrolist(/blob/main/LICENSE)?$ # the credit and licence links, and the old Discord default address
+code: MetrolistGroup/faraday # the player configuration address the app needs to play music
+code: metrolist-(device-connect|cast-discovery|liked-order)|_metrolist-connect|^metrolist-\$deviceId # names used to find and talk to other devices, and signed labels
+code: ^metrolist-(sabr-|\$deviceId)|^metrolist-$|^#?METROLIST|^__METROLIST|^__metrolist|#metrolist-refresh|metrolist:(queue-source|route)|^x-metrolist-artwork-source$ # protocol ids, temp file and queue source names, in-page script names
+code: ^metrolist_|metrolist\.settings|metrolist_data_repairs|METROLIST_LOCAL # database, stored-setting and secret-store names
+code: github-releases-metrolist|metroloop-version-code # update cache marker and the release-note marker
+code: ^Visit Metrolist$ # the old Discord button text, kept only to recognise and replace it

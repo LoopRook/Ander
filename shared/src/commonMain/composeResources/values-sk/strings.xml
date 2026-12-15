@@ -640,7 +640,7 @@
     <string name="updates_channel_description">Oznámenia o nových verziách Anderu</string>
     <string name="updates_download_failed">Aktualizáciu sa nepodarilo stiahnuť.</string>
     <string name="updates_release_unavailable">Toto vydanie neobsahuje kompatibilný súbor APK.</string>
-    <string name="updates_release_notes_title">Čo je nové v Andere %1$s</string>
+    <string name="updates_release_notes_title">Čo je nové v aplikácii Ander %1$s</string>
     <string name="device_connect_title">Pripojenie zariadenia</string>
     <string name="device_connect_summary">Spárujte dôveryhodné zariadenia vo svojej lokálnej sieti. Pripojenia sú šifrované.</string>
     <string name="device_connect_beta">Beta</string>
@@ -924,7 +924,7 @@
     <string name="recognition_history_earlier">Skôr</string>
     <string name="no_recognized_songs_hint">Skladby, ktoré rozpoznáte, sa zobrazia tu.</string>
     <string name="recognition_listening_hint">Podržte telefón blízko hudby</string>
-    <string name="play_on_app">Hrať na Andere</string>
+    <string name="play_on_app">Hrať v aplikácii Ander</string>
     <string name="try_again">Skúste to znova</string>
     <string name="playlist_order_original">Poradie playlistu</string>
     <string name="lyrics_share_content_scale">Mierka obsahu: %1$d\u0025</string>

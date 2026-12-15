@@ -2636,8 +2636,8 @@
     <string name="tray_hide_miniplayer">Nascondi miniplayer</string>
     <string name="updates_force_install">Installa comunque</string>
     <string name="classic_recommendations">Consigli classici</string>
-    <string name="classic_recommendations_desc">Crea Scelte rapide dalla tua cronologia di ascolto e riproduci in ordine la coda personalizzata di YouTube, come in Metrolist 13</string>
-    <string name="classic_recommendations_desc_desktop">Riproduci in ordine la coda personalizzata di YouTube, come in Metrolist 13</string>
+    <string name="classic_recommendations_desc">Crea Scelte rapide dalla tua cronologia di ascolto e riproduci in ordine la coda personalizzata di YouTube</string>
+    <string name="classic_recommendations_desc_desktop">Riproduci in ordine la coda personalizzata di YouTube</string>
     <string name="devtools_playback_log_title">Log degli eventi dell'app</string>
     <string name="devtools_playback_log_count">%1$d eventi acquisiti</string>
     <string name="devtools_playback_log_cleared">Log dell'app eliminato</string>

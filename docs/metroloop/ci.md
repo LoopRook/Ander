@@ -266,7 +266,7 @@ the owner chose to leave the remaining "Metrolist" strings until a rebrand, so u
 Audited on `main` at T36, base `values/` only. Android has no strings of its own: `androidApp/src/main/res/values/` holds only colours, styles
 and themes, and its `R.string` is generated from the shared resources. The 60 translation folders (`values-*`) follow the base strings, so each
 rename needs the same edit in every one that has the string (or the translation falls back to the base text only where it is missing).
-Strings marked "not translated" (`translatable="false"`) exist only in the base file. The RENAME-ON-REBRAND rows were applied to the base English strings on 2026-12-12 (70 of 71 strings; `backup_filename_prefix` stays `metrolist-backup` because the automatic backup code uses the same hard-coded prefix on Android, desktop and iOS). Translations are pending.
+Strings marked "not translated" (`translatable="false"`) exist only in the base file. The RENAME-ON-REBRAND rows were applied to the base English strings on 2026-12-12 (70 of 71 strings; `backup_filename_prefix` is now `ander-backup` (T91); older `metrolist-backup-*` files are still found by their `.zip` extension. Translations were done in T91.
 
 82 strings in the base `values/` files mention Metrolist: 11 KEEP, 71 RENAME-ON-REBRAND.
 
@@ -275,8 +275,8 @@ Strings marked "not translated" (`translatable="false"`) exist only in the base 
 | String | Current text | Why it stays |
 |---|---|---|
 | `account_menu_license` | GPL-3.0 MetrolistGroup | licence line |
-| `classic_recommendations_desc` | Build Quick picks from your own listening history and play your personal YouTube up next in order, like Metrolist 13 | names a specific upstream version |
-| `classic_recommendations_desc_desktop` | Play your personal YouTube up next in order, like Metrolist 13 | names a specific upstream version |
+| `classic_recommendations_desc` | Build Quick picks from your own listening history and play your personal YouTube up next in order | the "like Metrolist 13" clause was dropped (T91) |
+| `classic_recommendations_desc_desktop` | Play your personal YouTube up next in order | the "like Metrolist 13" clause was dropped (T91) |
 | `credits_creator` | Creator of Metrolist | credit |
 | `support_prompt_message` | Support Metrolist's development by supporting the developers behind it. Tap someone to open their support page. | credit: points supporters at upstream's developers |
 | `credits_license_desc` | Metrolist is licensed under GPL-3.0 | licence line |
@@ -327,7 +327,7 @@ Strings marked "not translated" (`translatable="false"`) exist only in the base 
 | `backup_picker_title` | Restore Metrolist backup |  |
 | `create_backup_dialog_title` | Create Metrolist backup |  |
 | `restore_replaces_data` | This replaces your current settings, credentials, accounts, and library data. Metrolist will restart automatically. |  |
-| `backup_filename_prefix` | metrolist-backup | file name of new backups; old backups keep theirs; not translated |
+| `backup_filename_prefix` | ander-backup | file name of new backups (T91); old backups keep theirs; not translated |
 | `desktop_minimize_to_tray_desc` | Closing the window will minimize Metrolist to the tray instead |  |
 | `desktop_tray_toggle_on_click_desc` | Left-clicking the tray icon will open or close the Metrolist window |  |
 | `desktop_tray_toggle_on_click_desc_mac` | Right-clicking the tray icon will open or close the Metrolist window |  |
