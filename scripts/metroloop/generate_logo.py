@@ -106,6 +106,9 @@ def check_safe_zone(choice_id: str, svg: sv.Svg) -> float:
             for sub in shape.subpaths:
                 for x, y in sv.flatten(sub):
                     farthest = max(farthest, math.hypot(x - side / 2, y - side / 2) * to_dp)
+        else:  # a rectangle starts at the top left corner; its far corners count
+            for x, y in ((0, 0), (shape.width, 0), (0, shape.height), (shape.width, shape.height)):
+                farthest = max(farthest, math.hypot(x - side / 2, y - side / 2) * to_dp)
     if farthest > SAFE_CIRCLE_DP / 2:
         raise SystemExit(
             f"{choice_id}: the mark reaches {farthest:.2f} dp from the middle; the safe circle is {SAFE_CIRCLE_DP / 2:.0f} dp. "
@@ -202,7 +205,11 @@ def build() -> tuple[dict[Path, str], list[str]]:
         slug = choice["slug"]
         fg = read("foreground", choice["palette"], config)
         bg = read("background", choice["palette"], config)
+        side = fg.viewbox[2]
         farthest = check_safe_zone(choice["id"], fg)
+        covers = any(isinstance(r, sv.SvgRect) and r.width >= side and r.height >= side for r in bg.shapes)
+        if not covers:
+            raise SystemExit(f"{choice['id']}: background.svg must have a rectangle covering the whole {side:.0f} square")
         notes.append(f"{choice['id']:<16} mark reaches {farthest:.2f} dp of {SAFE_CIRCLE_DP / 2:.0f} dp from the middle")
         side = fg.viewbox[2]
         files[RES / "drawable" / f"logo_{slug}_foreground.xml"] = vector(CANVAS_DP, CANVAS_DP, side, side, shapes_xml(fg))
@@ -228,6 +235,7 @@ def build() -> tuple[dict[Path, str], list[str]]:
 
     # Themed monochrome icon (the same drawing for every choice): body with its inner shapes as real holes.
     mono = read("one-colour")
+    check_safe_zone("one-colour", mono)
     mono_path = next(s for s in mono.shapes)
     subs = sv.holes_wound_opposite(mono_path.subpaths)
     side = mono.viewbox[2]
@@ -250,7 +258,7 @@ def build() -> tuple[dict[Path, str], list[str]]:
     # TV banner: the mark on the default background, centred, as tall as the banner (320 x 180 dp).
     banner_fg = read("foreground", default["palette"], config)
     k = 180 / banner_fg.viewbox[2]
-    banner = path_el(bg_color, "M0,0h320v180h-320z")
+    banner = path_el(next(s for s in main_bg.shapes).color, "M0,0h320v180h-320z")
     banner += "".join(
         path_el(s.color, sv.path_data(s.subpaths, scale=k, ox=(320 - 180) / 2, oy=0)) for s in banner_fg.shapes if isinstance(s, sv.SvgPath)
     )
@@ -279,6 +287,19 @@ def generated_leftovers(files: dict[Path, str]) -> list[Path]:
     return sorted(stale)
 
 
+COLOUR_LITERAL = re.compile(r"(?<=[\"'>])#([0-9A-Za-z]*)(?=[\"'<])")
+
+
+def bad_colour_literals() -> list[str]:
+    """Colour literals under androidApp/src/*/res that Android cannot read: only 3, 4, 6 or 8 hex digits are valid."""
+    bad = []
+    for f in sorted((ROOT / "androidApp" / "src").glob("*/res/**/*.xml")):
+        for m in COLOUR_LITERAL.finditer(f.read_text(encoding="utf-8", errors="ignore")):
+            if len(m.group(1)) not in (3, 4, 6, 8) or not re.fullmatch(r"[0-9A-Fa-f]+", m.group(1)):
+                bad.append(f"{f.relative_to(ROOT)}: bad colour #{m.group(1)}")
+    return bad
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if any file would change")
@@ -299,7 +320,9 @@ def main() -> int:
             print("would change:", p.relative_to(ROOT))
         for p in stale:
             print("stale:", p.relative_to(ROOT))
-        return 1 if changed or stale else 0
+        colours = bad_colour_literals()
+        print("\n".join(colours))
+        return 1 if changed or stale or colours else 0
     for p in changed:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(files[p], encoding="utf-8", newline="\n")
