@@ -89,9 +89,8 @@ private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
 
 /**
- * The web part's height. Round 17's Floating panels block is 766 tall including its trail and song card (part 6). The
- * big panel keeps the mockup's size and place, so the two lowest small panels need the scene to run to 600: the part is
- * 104 + 600 + 8 = 712. Part 6's trail and song card then follow below this, rather than at the mockup's 652.
+ * The web part's height. T89 (fit): the scene starts at 88 (the hint line is gone) and runs 590, so the scene part is
+ * 88 + 590 + 8 = 686. Part 6's song card and trail then follow below this, rather than at the mockup's 652.
  */
 const val WEB_SECTION_HEIGHT = FLOATING_PART_HEIGHT
 

@@ -11,18 +11,29 @@ package com.metrolist.shared.ui.metroloop.home.b
 
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.picks.WebStop
+import kotlin.math.ceil
 
-/** The scene starts this far into the web part (the mockup's `#sc{top:104px}`). */
-const val FLOATING_SCENE_TOP = 104f
+/**
+ * The scene starts this far into the web part. The mockup's `#sc{top:104px}` left room for the hint line under the
+ * heading; the hint is gone (owner, 2026-12-15), so the scene moves up 16 and the first panel starts about 20 under the
+ * heading's bottom ([FLOATING_HEADING_BOTTOM]).
+ */
+const val FLOATING_SCENE_TOP = 88f
 
-/** The scene's mockup height (used for its tilt and perspective), and the taller area the panels now need. */
+/** Where the heading's text ends in the web part: it starts at 54 and is 24 sp, about 30 units tall. */
+const val FLOATING_HEADING_BOTTOM = 84f
+
+/** A panel on the right keeps at least this much room to the screen edge (owner's fit request: 16 dp at 360 dp wide). */
+const val FLOATING_SIDE_MARGIN = 18f
+
+/** The scene's mockup height (used for its tilt and perspective), and the area the panels now need. */
 const val FLOATING_SCENE_HEIGHT = 540f
-const val FLOATING_DRAW_HEIGHT = 600f
+const val FLOATING_DRAW_HEIGHT = 590f
 const val FLOATING_PERSPECTIVE = 900f
 const val FLOATING_ORIGIN_X = 196f
 const val FLOATING_ORIGIN_Y = FLOATING_SCENE_HEIGHT * 0.42f
 
-/** The web part ends here: the drawn scene's bottom, plus the 8 units before the mockup's trail (part 6). */
+/** The scene part ends here: the drawn scene's bottom, plus the 8 units before the song card (686). */
 const val FLOATING_PART_HEIGHT = FLOATING_SCENE_TOP + FLOATING_DRAW_HEIGHT + 8f
 
 /** Text sizes in the mockup's design units: the fact lines and the two line heights. */
@@ -60,17 +71,19 @@ data class FloatingRect(
 val FLOATING_HERO = FloatingPlace(16f, 36f, 236f, 304f, 20f)
 
 /**
- * The five next stops, in the order the picks list them (the mockup's SL). The big panel keeps the mockup's size, so the
- * lower panels move down to leave the owner's 8 dp gap: the third starts 54 lower and the last 57 lower. The first is 8
- * to the right and 2 lower, and the second 7 lower, to clear the big panel and the (since removed) help line. The scene grows with them.
+ * The five next stops, in the order the picks list them (the mockup's SL). The big panel keeps the mockup's size and
+ * place. T89's fit (owner's screenshot, 2026-12-14): every panel on the right ends at least 18 units from the screen
+ * edge once the depth is applied (the mockup's reached 14 and 9.8); the two upper right panels grow to fill the column
+ * beside the big panel; the lower pair sit side by side right under it; and the last is one wide panel across the
+ * bottom, so no empty place is left under the big panel or beside the last one. Every pair keeps the owner's gap.
  */
 val FLOATING_AROUND =
     listOf(
-        FloatingPlace(270f, 2f, 114f, 142f, -60f),
-        FloatingPlace(268f, 163f, 108f, 122f, 30f),
-        FloatingPlace(188f, 346f, 176f, 118f, 60f),
-        FloatingPlace(16f, 352f, 160f, 136f, 50f),
-        FloatingPlace(188f, 491f, 188f, 96f, 10f),
+        FloatingPlace(270f, 2f, 112f, 160f, -60f),
+        FloatingPlace(266f, 179f, 100f, 158f, 30f),
+        FloatingPlace(188f, 346f, 172f, 118f, 60f),
+        FloatingPlace(22f, 347f, 154f, 118f, 50f),
+        FloatingPlace(14f, 490f, 356f, 84f, 10f),
     )
 
 /** The panel a cover at [index] takes: 0 is the big one, then the five around it. */
@@ -98,6 +111,8 @@ data class FloatingContent(
     val cover: FloatingRect,
     val name: FloatingRect,
     val fact: FloatingRect?,
+    /** The fact as it is drawn: whole words only, shortened with an ellipsis when it cannot wrap into [factLines]. */
+    val factText: String?,
     val nameSp: Float,
     val nameLines: Int,
     val factLines: Int,
@@ -118,6 +133,7 @@ data class FloatingPanelBoxes(
     val cover: FloatingRect,
     val name: FloatingRect,
     val fact: FloatingRect?,
+    val factText: String?,
     val nameSp: Float,
     val nameLines: Int,
     val factLines: Int,
@@ -171,7 +187,7 @@ private const val HERO_FACT_GAP = 8f
 private const val HERO_FACT_WIDTH = 130f
 private const val SMALL_NAME_LINES = 2
 private const val HERO_NAME_LINES = 2
-private const val SMALL_FACT_LINES = 1
+private const val SMALL_FACT_LINES = 2
 private const val HERO_FACT_LINES = 2
 
 /**
@@ -202,6 +218,74 @@ internal fun floatingLineCount(
     return ((text.length + perLine - 1) / perLine).coerceIn(1, maxLines)
 }
 
+/** A text as it is drawn: [text] (maybe shortened at a whole word) and the [lines] it needs. */
+data class FittedText(
+    val text: String,
+    val lines: Int,
+)
+
+/** How wide the drawing's own font sets a text, in design units; the pure layout uses [estimatedTextWidth] instead. */
+typealias TextWidth = (String) -> Float
+
+/** The mockup's 0.54 of the size per letter, the estimate every pure width in this file uses. */
+internal fun estimatedTextWidth(
+    sp: Float,
+    fontScale: Float,
+): TextWidth {
+    val letter = 0.54f * sp * fontScale.coerceAtLeast(0.1f)
+    return { it.length * letter }
+}
+
+/** The lines [text] needs at [width] when it breaks only between words (a word wider than the line breaks by letters). */
+internal fun wrappedLineCount(
+    text: String,
+    width: Float,
+    measure: TextWidth,
+): Int {
+    if (text.isEmpty()) return 0
+    val room = width.coerceAtLeast(1f)
+    var lines = 1
+    var line = ""
+    for (word in text.split(' ').filter { it.isNotEmpty() }) {
+        val joined = if (line.isEmpty()) word else "$line $word"
+        if (measure(joined) <= room) {
+            line = joined
+            continue
+        }
+        if (line.isNotEmpty()) lines++
+        // One word wider than a whole line is broken by letters; only a single long word can cause that.
+        lines += (ceil(measure(word) / room).toInt() - 1).coerceAtLeast(0)
+        line = word
+    }
+    return lines
+}
+
+/**
+ * [text] for a box [width] wide and at most [maxLines] lines. It wraps between words; if it still needs more lines, the
+ * last words are dropped one at a time and an ellipsis closes it, so a line is never cut inside a word or a phrase's
+ * first word. At least the first word stays.
+ */
+fun fitWholeWords(
+    text: String,
+    width: Float,
+    maxLines: Int,
+    measure: TextWidth,
+): FittedText {
+    if (text.isEmpty() || maxLines <= 0) return FittedText("", 0)
+    val needed = wrappedLineCount(text, width, measure)
+    if (needed <= maxLines) return FittedText(text, needed)
+    val words = text.split(' ').filter { it.isNotEmpty() }
+    for (keep in words.size - 1 downTo 1) {
+        val shorter = words.take(keep).joinToString(" ") + "\u2026"
+        val lines = wrappedLineCount(shorter, width, measure)
+        if (lines <= maxLines) return FittedText(shorter, lines)
+    }
+    return FittedText(words.first(), maxLines)
+}
+
+/** A small panel this wide or wider puts its cover beside the text at full size instead of shrinking it. */
+private const val WIDE_TEXT_ROOM = 140f
+
 /**
  * The cover and text of one panel. The name sits at the top left, the fact under it, and the cover at the bottom right.
  * The cover shrinks so the text never sits under it; when it is already at its smallest, the text narrows to the left of
@@ -213,6 +297,7 @@ fun floatingContent(
     fact: String?,
     fontScale: Float = 1f,
     centre: Boolean = false,
+    measureFact: TextWidth? = null,
 ): FloatingContent {
     val pad = if (centre) HERO_PAD else SMALL_PAD
     val nameSp = if (centre) floatingHeroNameSp(name, fontScale) else SMALL_NAME_SP
@@ -224,11 +309,14 @@ fun floatingContent(
     val factGap = if (centre) HERO_FACT_GAP else SMALL_FACT_GAP
     val baseCover = if (centre) HERO_COVER else SMALL_COVER
     val minCover = if (centre) HERO_MIN_COVER else SMALL_MIN_COVER
+    val measure = measureFact ?: estimatedTextWidth(factSp, fontScale)
+
+    fun factFor(width: Float): FittedText? =
+        fact?.let { fitWholeWords(it, if (centre) minOf(width, HERO_FACT_WIDTH) else width, maxFactLines, measure) }
 
     fun textHeight(width: Float): Float {
         val lines = floatingLineCount(name, width, nameSp, fontScale, maxNameLines)
-        val factWidth = if (centre) minOf(width, HERO_FACT_WIDTH) else width
-        val factLines = if (fact == null) 0 else floatingLineCount(fact, factWidth, factSp, fontScale, maxFactLines)
+        val factLines = factFor(width)?.lines ?: 0
         return lines * nameLine + if (factLines > 0) factGap + factLines * factLine else 0f
     }
 
@@ -236,16 +324,18 @@ fun floatingContent(
     var height = textHeight(textWidth)
     var cover = minOf(baseCover, place.height - pad - height - COVER_GAP)
     if (cover < minCover) {
-        // Keep the picture a picture and put the text beside it instead.
-        cover = minCover
+        // Keep the picture a picture and put the text beside it instead. A wide panel has room for the full cover.
+        val wide = !centre && place.width - pad - baseCover - COVER_GAP >= WIDE_TEXT_ROOM
+        cover = if (wide) minOf(baseCover, place.height) else minCover
         textWidth = (place.width - pad - cover - COVER_GAP).coerceAtLeast(1f)
         height = textHeight(textWidth)
     }
     cover = cover.coerceAtMost(place.height)
     val nameLines = floatingLineCount(name, textWidth, nameSp, fontScale, maxNameLines)
     val nameHeight = nameLines * nameLine
+    val fitted = factFor(textWidth)
+    val factLines = fitted?.lines ?: 0
     val factWidth = if (centre) minOf(textWidth, HERO_FACT_WIDTH) else textWidth
-    val factLines = if (fact == null) 0 else floatingLineCount(fact, factWidth, factSp, fontScale, maxFactLines)
     return FloatingContent(
         cover = FloatingRect(place.width - cover, place.height - cover, cover, cover),
         name = FloatingRect(pad, pad, textWidth, nameHeight),
@@ -255,6 +345,7 @@ fun floatingContent(
             } else {
                 FloatingRect(pad, pad + nameHeight + factGap, factWidth, factLines * factLine)
             },
+        factText = if (factLines == 0) null else fitted?.text,
         nameSp = nameSp,
         nameLines = nameLines,
         factLines = factLines,
@@ -277,8 +368,9 @@ fun floatingPanelBoxes(
     fact: String?,
     fontScale: Float = 1f,
     centre: Boolean = false,
+    measureFact: TextWidth? = null,
 ): FloatingPanelBoxes {
-    val content = floatingContent(place, name, fact, fontScale, centre)
+    val content = floatingContent(place, name, fact, fontScale, centre, measureFact)
     val offset = FloatingRect(place.left, place.top, place.width, place.height)
 
     fun projected(rect: FloatingRect) = projectFloatingRect(rect.shift(place.left, place.top), place.depth)
@@ -288,6 +380,7 @@ fun floatingPanelBoxes(
         cover = projected(content.cover),
         name = projected(content.name),
         fact = content.fact?.let(::projected),
+        factText = content.factText,
         nameSp = content.nameSp,
         nameLines = content.nameLines,
         factLines = content.factLines,

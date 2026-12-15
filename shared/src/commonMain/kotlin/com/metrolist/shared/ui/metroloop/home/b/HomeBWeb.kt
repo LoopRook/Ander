@@ -54,7 +54,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -103,6 +105,9 @@ private const val PRESS_SCALE = 0.98f
 
 /** A panel narrower than this shows the short fact, as the mockup does below 130. */
 private const val SHORT_FACT_WIDTH = 130f
+
+/** The measured width of a fact is made 2 % wider, so a line that only just fits is wrapped rather than cut. */
+private const val FACT_MEASURE_SLACK = 1.02f
 
 /** Compose's camera distance unit, as style B's other scenes use it. */
 private const val FLOATING_CAMERA_UNIT = 72f
@@ -291,7 +296,20 @@ private fun FloatingPanelView(
 ) {
     val artist = motion.artist ?: return
     val place = motion.currentPlace()
-    val content = floatingContent(place, artist.title, fact, fontScale, centre)
+    // The fact is fitted with the font's own widths, so it wraps or shortens only between whole words.
+    val measurer = rememberTextMeasurer()
+    val family = homeFontFamily()
+    val factStyle =
+        TextStyle(
+            fontFamily = family,
+            fontWeight = FontWeight.Medium,
+            fontSize = ((if (centre) FLOATING_HERO_FACT_SP else FLOATING_SMALL_FACT_SP) * metrics.scale).sp,
+        )
+    val measureFact: TextWidth =
+        remember(measurer, factStyle, pxPerDesign) {
+            { line -> measurer.measure(line, factStyle, softWrap = false).size.width / pxPerDesign * FACT_MEASURE_SLACK }
+        }
+    val content = floatingContent(place, artist.title, fact, fontScale, centre, measureFact)
     val text = floatingScreenText(content.nameSp, centre, metrics.scale)
     val dark = !centre && motion.dark
     val label =
@@ -385,9 +403,9 @@ private fun FloatingPanelView(
                 maxLines = content.nameLines.coerceAtLeast(1),
                 overflow = TextOverflow.Ellipsis,
             )
-            if (fact != null && content.fact != null) {
+            if (content.factText != null && content.fact != null) {
                 Text(
-                    text = fact,
+                    text = content.factText,
                     modifier =
                         Modifier
                             .offset(x = metrics.dp(content.fact.left), y = metrics.dp(content.fact.top))
