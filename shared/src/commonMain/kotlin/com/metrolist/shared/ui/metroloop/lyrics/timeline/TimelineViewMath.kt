@@ -84,8 +84,8 @@ internal object TimelineViewSpec {
     const val TRACK_REVEAL_START_SHARE = 0.3f
     const val ALPHA_REVEAL_SHARE = 0.3f
 
-    /** T100: the comet at the head of a revealing connector fades out completely by this reveal value. */
-    const val COMET_FADE_END = 0.9f
+    /** T100: the comet fades out completely by the reveal value where the connector finishes drawing. */
+    const val COMET_FADE_END = CONNECTOR_REVEAL_SHARE
 
     /** T100: reveal times in seconds for phrases up to the active one, the next phrase, and hiding. */
     const val REVEAL_IN_S = 0.22f
@@ -153,11 +153,12 @@ internal fun timelineEdgeFadeStops(
     val horizontal =
         (safePadding * safeDensity * TimelineViewSpec.EDGE_FADE_SIDE_SHARE / width)
             .coerceIn(TimelineViewSpec.EDGE_FADE_SIDE_MIN, TimelineViewSpec.EDGE_FADE_SIDE_MAX)
-    val topClear = finiteOr(statusTopDp, 0f) + TimelineViewSpec.EDGE_FADE_TOP_CLEAR_DP
-    val topSolid = finiteOr(topClearanceDp, 0f) + TimelineViewSpec.EDGE_FADE_TOP_SOLID_DP
-    val bottomSolid = heightDp - finiteOr(bottomClearanceDp, 0f) - TimelineViewSpec.EDGE_FADE_BOTTOM_SOLID_DP
-    val bottomClear = heightDp - finiteOr(navBottomDp, 0f) - TimelineViewSpec.EDGE_FADE_BOTTOM_CLEAR_DP
-    val vertical = orderedEdgeStops(topClear / heightDp, topSolid / heightDp, bottomSolid / heightDp, bottomClear / heightDp)
+    val topClear = finiteOr(statusTopDp, 0f).coerceAtLeast(0f) + TimelineViewSpec.EDGE_FADE_TOP_CLEAR_DP
+    val topFull = maxOf(topClear, finiteOr(topClearanceDp, 0f).coerceAtLeast(0f) + TimelineViewSpec.EDGE_FADE_TOP_SOLID_DP)
+    val bottomClear = finiteOr(navBottomDp, 0f).coerceAtLeast(0f) + TimelineViewSpec.EDGE_FADE_BOTTOM_CLEAR_DP
+    val bottomSolid =
+        maxOf(bottomClear, finiteOr(bottomClearanceDp, 0f).coerceAtLeast(0f) + TimelineViewSpec.EDGE_FADE_BOTTOM_SOLID_DP)
+    val vertical = compressedEdgeStops(heightDp, topClear, topFull, bottomSolid, bottomClear)
     return floatArrayOf(horizontal, vertical[0], vertical[1], vertical[2], vertical[3])
 }
 
@@ -166,24 +167,50 @@ private fun finiteOr(
     fallback: Float,
 ): Float = if (value.isFinite()) value else fallback
 
-/** Keeps four vertical edge stops in strict ascending order inside (0, 1), preserving them when they already fit. */
-private fun orderedEdgeStops(
-    r0: Float,
-    r1: Float,
-    r2: Float,
-    r3: Float,
+/** Keeps a fifth of the height as an unfaded readable band; fades compress smoothly into the rest. */
+private const val MIN_READABLE_BAND_SHARE = 0.2f
+
+/** Four vertical stops as fractions, scaled down smoothly when the top and bottom fades would crowd the stage. */
+private fun compressedEdgeStops(
+    heightDp: Float,
+    topStart: Float,
+    topFull: Float,
+    bottomSolid: Float,
+    bottomClear: Float,
 ): FloatArray {
+    val minBand = heightDp * MIN_READABLE_BAND_SHARE
+    val maxEdge = (heightDp - minBand).coerceAtLeast(0f)
+    val solidSum = topFull + bottomSolid
+    val scale = if (solidSum > maxEdge && solidSum > 0f) maxEdge / solidSum else 1f
+    val r0 = topStart * scale / heightDp
+    val r1 = topFull * scale / heightDp
+    val r2 = 1f - bottomSolid * scale / heightDp
+    val r3 = 1f - bottomClear * scale / heightDp
     val margin = 0.002f
     val gap = 0.001f
-    val fallback = floatArrayOf(0.1f, 0.2f, 0.8f, 0.9f)
-
-    fun clamp(v: Float): Float = if (v.isFinite()) v.coerceIn(margin, 1f - margin) else margin
-    val s = floatArrayOf(clamp(r0), clamp(r1), clamp(r2), clamp(r3))
-    if (s[1] < s[0] + gap) s[1] = s[0] + gap
-    if (s[2] > s[3] - gap) s[2] = s[3] - gap
-    if (s[1] > 1f - margin || s[2] < margin) return fallback
-    if (s[1] >= s[2] - gap * 0.5f) return fallback
-    return s
+    var s0 = r0
+    var s1 = r1
+    var s2 = r2
+    var s3 = r3
+    if (s0 < margin) {
+        val shift = margin - s0
+        s0 += shift
+        s1 += shift
+    }
+    if (s3 > 1f - margin) {
+        val shift = s3 - (1f - margin)
+        s3 -= shift
+        s2 -= shift
+    }
+    if (s1 < s0 + gap) s1 = s0 + gap
+    if (s3 < s2 + gap) s2 = s3 - gap
+    if (s1 > s2 - gap) {
+        s0 = minOf(s0, s1 - gap).coerceAtLeast(margin)
+        s2 = maxOf(s2, s1 + gap).coerceAtMost(1f - margin)
+        s3 = maxOf(s3, s2 + gap).coerceAtMost(1f - margin)
+        s1 = minOf(maxOf(s1, s0 + gap), s2 - gap)
+    }
+    return floatArrayOf(s0, s1, s2, s3)
 }
 
 /** The camera point's distance from the top of a stage [heightDp] high with the given clearances (the original's formula). */
@@ -295,15 +322,29 @@ internal fun timelineCometStrength(reveal: Float): Float {
     return (4f * t * (1f - t)).coerceIn(0f, 1f)
 }
 
-/** The calm pulse used for instrumental dots and the paused lead-in glow: a sine in -1..1, 0 for bad time. */
+/** The calm pulse used for instrumental dots and the paused lead-in glow: a sine in 0..1, 0 for bad time. */
 internal fun timelinePulse(
     seconds: Double,
     k: Int,
 ): Float {
     if (!seconds.isFinite()) return 0f
     val phase = (seconds / TimelineViewSpec.PULSE_PERIOD_S) * (2.0 * PI) - k * TimelineViewSpec.PULSE_PHASE_STEP_RAD
-    return sin(phase).toFloat().coerceIn(-1f, 1f)
+    return ((sin(phase) + 1.0) * 0.5).toFloat().coerceIn(0f, 1f)
 }
+
+/** The instrumental dot pulse, still (0) while paused or with reduced motion. */
+internal fun timelineInstrumentalPulse(
+    seconds: Double,
+    k: Int,
+    motion: Boolean,
+    playing: Boolean,
+): Float = if (motion && playing) timelinePulse(seconds, k) else 0f
+
+/** The line-only marker waits for the song to start and stays with the ring across connectors. */
+internal fun timelineLineOnlyMarkerVisible(
+    activeIsEstimated: Boolean,
+    leadIn: Boolean,
+): Boolean = activeIsEstimated && !leadIn
 
 /** One frame of a value moving toward [target] at [rate] per second: `value + (target - value) * (1 - exp(-rate dt))`. */
 internal fun timelineApproach(

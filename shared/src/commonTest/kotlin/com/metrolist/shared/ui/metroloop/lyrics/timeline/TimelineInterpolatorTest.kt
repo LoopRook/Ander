@@ -97,7 +97,11 @@ class TimelineInterpolatorTest {
         assertEquals(0f, atC.activeWordFraction)
         assertEquals(0f, atC.wordGlideFraction)
         assertEquals(0f, atC.connectorFraction)
-        assertEquals(1f, atC.phraseRailFraction, 1e-6f)
+        assertTrue(atC.phraseRailFraction < 1f, "the rail should still be travelling through the last word")
+        assertEquals(2f / 3f, atC.phraseRailFraction, 1e-6f)
+        // The rail follows real word times and reaches the end of the track only at the last word's end.
+        assertEquals(5f / 6f, interp.sample(3500.0).phraseRailFraction, 1e-6f)
+        assertEquals(1f, interp.sample(4000.0).phraseRailFraction, 1e-6f)
 
         var pos = 1000.0
         while (pos <= 4000.0) {
@@ -303,6 +307,42 @@ class TimelineInterpolatorTest {
                 pos += 1.0
             }
         }
+    }
+
+    @Test
+    fun veryShortAndZeroLengthLastWordsWithNoGapBehaveAlikeWithoutATeleport() {
+        fun planWith(
+            lastStart: Long,
+            lastEnd: Long,
+        ): TimelinePlan {
+            val words = listOf(tword("a", 0, 1000, 0), tword("b", lastStart, lastEnd, 1))
+            return planOf(phrase(0, 0, 2000, words), phrase(1, 2000, 3000, listOf(tword("x", 2000, 3000, 0))))
+        }
+        val short = planWith(1999, 2000)
+        val zero = planWith(2000, 2000)
+        val iShort = TimelineInterpolator(short.phrases)
+        val iZero = TimelineInterpolator(zero.phrases)
+        val wShort = TimelineWorldLayout.build(short, widthsOf(short), PhoneMetrics)
+        val wZero = TimelineWorldLayout.build(zero, widthsOf(zero), PhoneMetrics)
+        var previous: WorldPoint? = null
+        var maxMove = 0.0
+        var connectorAtHalf = 0f
+        var pos = 0.0
+        while (pos <= 2000.0) {
+            val a = iShort.sample(pos)
+            val b = iZero.sample(pos)
+            assertFiniteInRange(a, "short $pos")
+            assertFiniteInRange(b, "zero $pos")
+            assertEquals(a.connectorFraction, b.connectorFraction, 1e-6f, "fractions differ at $pos")
+            assertTrue(a.connectorFraction >= 0f && a.connectorFraction <= 1f)
+            if (pos == 1000.0) connectorAtHalf = a.connectorFraction
+            val p = TimelineCamera.ringPose(wShort, a).point
+            previous?.let { maxMove = maxOf(maxMove, kotlin.math.hypot(p.x - it.x, p.y - it.y)) }
+            previous = p
+            pos += 1.0
+        }
+        assertEquals(0f, connectorAtHalf, 1e-6f)
+        assertTrue(maxMove < 5.0, "a very short or zero last word teleported: max move $maxMove dp per ms")
     }
 
     @Test

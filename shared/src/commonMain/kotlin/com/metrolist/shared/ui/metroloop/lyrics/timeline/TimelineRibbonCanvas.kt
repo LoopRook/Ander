@@ -38,6 +38,8 @@ internal class TimelineDrawCache {
 
     var trackStroke = Stroke(1f)
         private set
+    var paleStroke = Stroke(1f)
+        private set
     var dotStroke = Stroke(1f)
         private set
 
@@ -56,10 +58,16 @@ internal class TimelineDrawCache {
         this.density = density
         val m = world.metrics
         trackStroke = Stroke(width = m.lineStrokeDp * density, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        paleStroke =
+            Stroke(
+                width = m.lineStrokeDp * density * RIBBON_SUNG_WIDTH_SHARE,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            )
         dotStroke = Stroke(width = m.drawnRingStrokeDp * density)
     }
 
-    /** The dot halo for phrase colour [color] (slot [slot]): the original's six stops, white at the centre to the colour. */
+    /** The dot halo for phrase colour [color] (slot [slot]): six stops from white at the centre to the colour. */
     fun halo(
         slot: Int,
         color: Color,
@@ -198,6 +206,8 @@ internal fun DrawScope.drawTimelineRibbon(
     val lineWidth = metrics.lineStrokeDp * d
     val activeIndex = stage.sample.activePhraseIndex
     val leadIn = stage.sample.isLeadInBeforeStart
+    val onConnector = stage.onConnector
+    val curveT = stage.curveT.coerceIn(0.0, 1.0)
     val reveal = stage.revealEased
     val wordOffset = stage.wordOffset
     val dotGlow = stage.dotGlow
@@ -213,6 +223,7 @@ internal fun DrawScope.drawTimelineRibbon(
         val alpha = timelineRevealAlpha(r).coerceIn(0f, 1f)
         if (alpha <= 0f) continue
         val yPx = (stage.screenYDp(node.y) * d).toFloat()
+        val paleColor = lerp(Color.White, color, RIBBON_SUNG_TINT)
 
         // Incoming connector from the phrase before, drawn in this phrase's colour as this phrase is revealed.
         if (i > 0) {
@@ -233,8 +244,15 @@ internal fun DrawScope.drawTimelineRibbon(
                     val head = appendSubCubic(cache.segment, x0, y0, x1, y1, x2, y2, x3, y3, connector)
                     drawPath(cache.segment, color.copy(alpha = alpha), style = cache.trackStroke)
                     val comet = timelineCometStrength(r)
-                    if (comet > 0f && connector < 0.999f) {
+                    if (comet > 0f) {
                         drawGlow(cache.comet(slot, color), head, baseRadius * RIBBON_COMET_RADII, comet * alpha)
+                    }
+                    // The pale sung trail follows the ring along the active connector curve.
+                    if (i - 1 == activeIndex && onConnector && !leadIn && curveT > 0.0) {
+                        cache.trail.rewind()
+                        cache.trail.moveTo(x0, y0)
+                        appendSubCubic(cache.trail, x0, y0, x1, y1, x2, y2, x3, y3, curveT.toFloat())
+                        drawPath(cache.trail, paleColor.copy(alpha = alpha), style = cache.paleStroke)
                     }
                 }
             }
@@ -243,8 +261,8 @@ internal fun DrawScope.drawTimelineRibbon(
         // The phrase's track, revealed from its entry side.
         val track = timelineTrackReveal(r)
         val entryPx = (stage.screenXDp(node.entryX) * d).toFloat()
+        val trackEndX = node.entryX + (node.exitX - node.entryX) * track.toDouble()
         if (track > 0f) {
-            val trackEndX = node.entryX + (node.exitX - node.entryX) * track.toDouble()
             val endPx = (stage.screenXDp(trackEndX) * d).toFloat()
             if (abs(endPx - entryPx) > 0.01f) {
                 drawLine(
@@ -257,20 +275,44 @@ internal fun DrawScope.drawTimelineRibbon(
             }
         }
 
-        // The pale part already sung, over the track.
-        val sungShare =
+        // The pale sung trail ends exactly at the ring: along this phrase by real word positions, or along the
+        // next phrase's entry track once the ring has crossed the connector curve.
+        val litWorldX =
             when {
-                i < activeIndex -> 1f
-                i > activeIndex || leadIn -> 0f
-                else -> stage.sample.phraseRailFraction.coerceIn(0f, 1f)
+                track <= 0f -> {
+                    Double.NaN
+                }
+
+                i < activeIndex -> {
+                    node.exitX
+                }
+
+                i == activeIndex && !leadIn -> {
+                    if (onConnector) {
+                        if (curveT > 0.0) node.exitX else stage.ringX
+                    } else {
+                        stage.ringX
+                    }
+                }
+
+                i == activeIndex + 1 && onConnector && !leadIn && curveT >= 1.0 -> {
+                    stage.ringX
+                }
+
+                else -> {
+                    Double.NaN
+                }
             }
-        val lit = minOf(sungShare, track)
-        if (lit > 0f) {
-            val litEndX = node.entryX + (node.exitX - node.entryX) * lit.toDouble()
+        if (!litWorldX.isNaN()) {
+            val litLo = minOf(node.entryX, node.exitX)
+            val litHi = maxOf(node.entryX, node.exitX)
+            val trackLo = minOf(node.entryX, trackEndX)
+            val trackHi = maxOf(node.entryX, trackEndX)
+            val litEndX = litWorldX.coerceIn(litLo, litHi).coerceIn(trackLo, trackHi)
             val litEndPx = (stage.screenXDp(litEndX) * d).toFloat()
             if (abs(litEndPx - entryPx) > 0.01f) {
                 drawLine(
-                    color = lerp(Color.White, color, RIBBON_SUNG_TINT).copy(alpha = alpha),
+                    color = paleColor.copy(alpha = alpha),
                     start = Offset(entryPx, yPx),
                     end = Offset(litEndPx, yPx),
                     strokeWidth = lineWidth * RIBBON_SUNG_WIDTH_SHARE,
@@ -291,7 +333,12 @@ internal fun DrawScope.drawTimelineRibbon(
             val glow = if (index < dotGlow.size) dotGlow[index].coerceIn(0f, 1f) else 0f
             val sung = if (index < dotSung.size) dotSung[index].coerceIn(0f, 1f) else 0f
             val lastScale = if (!node.isInstrumental && k == count - 1) TimelineViewSpec.LAST_DOT_SCALE else 1f
-            val pulse = if (node.isInstrumental) timelinePulse(seconds, k) else 0f
+            val pulse =
+                if (node.isInstrumental) {
+                    timelineInstrumentalPulse(seconds, k, stage.motion, stage.playing)
+                } else {
+                    0f
+                }
             val dotRadius =
                 baseRadius * lastScale * (1f + RIBBON_INSTRUMENTAL_PULSE * pulse) *
                     (RIBBON_DOT_REVEAL_SCALE + (1f - RIBBON_DOT_REVEAL_SCALE) * appear)
@@ -309,7 +356,7 @@ internal fun DrawScope.drawTimelineRibbon(
     }
 
     // Line-only phrases claim no single word: their ring point is shown by this moving white marker instead.
-    if (stage.activeIsEstimated && !stage.onConnector) {
+    if (timelineLineOnlyMarkerVisible(stage.activeIsEstimated, leadIn)) {
         val center = Offset((stage.screenXDp(stage.ringX) * d).toFloat(), (stage.screenYDp(stage.ringY) * d).toFloat())
         drawGlow(
             cache.halo(TimelineDrawCache.MARKER_SLOT, Color.White),

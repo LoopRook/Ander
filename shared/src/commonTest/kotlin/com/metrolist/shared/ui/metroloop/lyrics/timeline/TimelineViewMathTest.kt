@@ -584,6 +584,7 @@ class TimelineViewMathTest {
         }
         assertTrue(cometRose && cometFell, "comet should rise and fade")
         assertEquals(0f, timelineCometStrength(1f))
+        assertEquals(0f, timelineCometStrength(TimelineViewSpec.CONNECTOR_REVEAL_SHARE), "comet must be gone as the connector completes")
         assertEquals(0f, timelineConnectorReveal(Float.NaN))
     }
 
@@ -592,7 +593,7 @@ class TimelineViewMathTest {
         for (t in listOf(0.0, 0.1, 0.37, 1.0, 5.5)) {
             for (k in 0..4) {
                 val v = timelinePulse(t, k)
-                assertTrue(v.isFinite() && v in -1f..1f, "pulse $v")
+                assertTrue(v.isFinite() && v in 0f..1f, "pulse $v")
             }
         }
         // Find the period without pinning the constant (compare several times so a half period does not count).
@@ -615,6 +616,35 @@ class TimelineViewMathTest {
         assertTrue(abs(timelinePulse(0.2, 0) - timelinePulse(0.2, 1)) > 1e-3f)
         assertEquals(0f, timelinePulse(Double.NaN, 0))
         assertTrue(timelinePulse(Double.POSITIVE_INFINITY, 0).isFinite())
+    }
+
+    @Test
+    fun instrumentalPulseIsStillWhenPausedOrMotionIsReduced() {
+        assertEquals(0f, timelineInstrumentalPulse(0.2, 0, motion = false, playing = true))
+        assertEquals(0f, timelineInstrumentalPulse(0.2, 0, motion = true, playing = false))
+        assertTrue(timelineInstrumentalPulse(0.2, 0, motion = true, playing = true) > 0f)
+    }
+
+    @Test
+    fun lineOnlyMarkerIsHiddenBeforeTheFirstPhraseAndShownOnConnectors() {
+        assertFalse(timelineLineOnlyMarkerVisible(activeIsEstimated = true, leadIn = true))
+        assertTrue(timelineLineOnlyMarkerVisible(activeIsEstimated = true, leadIn = false))
+        assertFalse(timelineLineOnlyMarkerVisible(activeIsEstimated = false, leadIn = false))
+    }
+
+    @Test
+    fun edgeFadesShrinkSmoothlyAtSplitScreenHeightsAndKeepAReadableBand() {
+        var previous: FloatArray? = null
+        var maxJump = 0f
+        for (height in 300..400) {
+            val h = height.toFloat()
+            val stops = timelineEdgeFadeStops(390f * 3f, h * 3f, 3f, 18f, 24f, 112f, 108f, 24f)
+            assertTrue(stops[1] < stops[2] && stops[2] < stops[3] && stops[3] < stops[4], "stops ${stops.toList()} at $h")
+            assertTrue(stops[2] - stops[1] >= 0.15f, "readable band ${stops[2] - stops[1]} at $h")
+            previous?.let { p -> for (i in 1..4) maxJump = maxOf(maxJump, abs(stops[i] - p[i])) }
+            previous = stops
+        }
+        assertTrue(maxJump < 0.02f, "edge fade jumped $maxJump per dp near split screen")
     }
 
     @Test
