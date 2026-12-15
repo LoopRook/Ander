@@ -80,13 +80,18 @@ fun HomeBRoute(
     scrollToTopEvents: Flow<Long>,
 ) {
     val database: MusicDatabase = koinInject()
-    val picks = remember(database) { HomePicksHolder.get(database) }
+    val context = LocalContext.current
+    val prefetchContext = remember(context) { context.applicationContext }
+    // MetroLoop: T86 metered data with Data Saver on skips the web prefetch.
+    val picks =
+        remember(database, prefetchContext) {
+            HomePicksHolder.get(database) { prefetchContext.webPrefetchAllowed() }
+        }
     val state by picks.state.collectAsState()
     val navigator = LocalNavigator.current
     val playerConnection = LocalPlayerConnection.current
     val openPlayer = LocalOpenPlayer.current
     val accountButton = LocalAppAccountButton.current
-    val context = LocalContext.current
     val settings = Settings.shared
     val mixTitle = stringResource(Res.string.metroloop_picks_mix)
 
@@ -166,6 +171,8 @@ fun HomeBRoute(
                         }
                     }
                 },
+                // MetroLoop: T86 the web prefetches its outer artists once it is a quarter in view.
+                prefetchWeb = { picks.prefetchWeb() },
             )
         }
     // MetroLoop: T80 marking an episode played (and Undo) goes through ONE queue that also tells the player's own checkpoint writer.

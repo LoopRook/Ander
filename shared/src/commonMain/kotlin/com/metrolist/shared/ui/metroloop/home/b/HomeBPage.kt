@@ -89,6 +89,8 @@ class HomeBActions(
     val lead: (String) -> Unit,
     /** Moves the web to the artist; calls the second argument on finish with the outcome. */
     val goTo: (ArtistItem, done: (WebMoveResult) -> Unit) -> Unit,
+    /** Starts loading the current web's outer artist pages and clip details in the background. */
+    val prefetchWeb: () -> Unit,
 )
 
 private const val ROW_SIDE = 20f
