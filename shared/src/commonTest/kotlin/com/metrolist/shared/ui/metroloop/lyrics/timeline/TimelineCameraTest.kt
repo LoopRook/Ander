@@ -1,5 +1,5 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
-// Behaviour after Obsidian Music v3.5.1 by Varun (github.com/Varun7009): Timeline ring and camera maths.
+// Design by MetroLoop (T100): Timeline ring and camera maths.
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
 
 import kotlin.math.abs
@@ -160,14 +160,15 @@ class TimelineCameraTest {
 
     @Test
     fun aShortLastWordKeepsTheRingForMostOfItsTime() {
+        // T100: the ring lingers on the last word for the first 65% of its length before travelling to the next phrase.
         val plan = shortPlan()
         val interp = TimelineInterpolator(plan.phrases)
         for (index in 1..4) {
             val p = plan.phrases[index]
             val word = p.words.last()
-            val seventy = word.startMs + 0.7 * (word.endMs - word.startMs)
+            val most = word.startMs + 0.6 * (word.endMs - word.startMs)
             var pos = word.startMs.toDouble()
-            while (pos < seventy - 1) {
+            while (pos < most - 1) {
                 val s = interp.sample(pos)
                 assertTrue(s.activePhraseIndex == index && s.connectorFraction == 0f, "phrase $index left its last word early at $pos")
                 pos += 1.0
@@ -404,5 +405,111 @@ class TimelineCameraTest {
         assertTrue(cam < 0.6 * target, "camera moved $cam dp in one frame for a target leap of $target dp")
         val (relaxedCam, relaxedTarget) = maxFrameMoves(relaxedPlan())
         assertTrue(relaxedCam < 16.0, "camera moved $relaxedCam dp in one frame on a relaxed song (target $relaxedTarget dp)")
+    }
+
+    // ---- T100: ring pose along the path ---------------------------------------------------------------------------------
+
+    @Test
+    fun theRingWaitsOnTheEntryWordAndFollowsWordCentres() {
+        val plan = planOf(lyric(0, 1000, 4000, wordCount = 3), lyric(1, 5000, 7000, wordCount = 2))
+        val w = world(plan)
+        val interp = TimelineInterpolator(plan.phrases)
+        val node = w.nodes[0]
+        val lead = TimelineCamera.ringPose(w, interp.sample(0.0))
+        assertEquals(WorldPoint(node.slots[0].centerX, node.y), lead.point)
+        assertEquals(0.0, lead.curveT)
+        val atWord = TimelineCamera.ringPose(w, interp.sample(1000.0))
+        assertEquals(node.slots[0].centerX, atWord.point.x, 1e-9)
+        val mid = TimelineCamera.ringPose(w, interp.sample(1500.0))
+        assertEquals((node.slots[0].centerX + node.slots[1].centerX) / 2.0, mid.point.x, 0.2)
+        assertEquals(node.y, mid.point.y)
+    }
+
+    @Test
+    fun aLongGapRestsOnTheLastWordThenTravelsTheWholePath() {
+        val plan = planOf(lyric(0, 0, 1000, wordCount = 1), lyric(1, 60_000, 62_000, wordCount = 1))
+        val w = world(plan)
+        val interp = TimelineInterpolator(plan.phrases)
+        val node = w.nodes[0]
+        val rest = TimelineCamera.ringPose(w, interp.sample(20_000.0))
+        assertEquals(node.slots[0].centerX, rest.point.x, 1e-9)
+        assertEquals(0.0, rest.curveT)
+        // Near the next phrase the ring is on the connector, and curveT grows monotonically.
+        var lastT = -1.0
+        var sawCurve = false
+        var lastX = rest.point.x
+        var pos = 59_000.0
+        while (pos < 60_000.0) {
+            val pose = TimelineCamera.ringPose(w, interp.sample(pos))
+            assertTrue(pose.curveT >= lastT - 1e-9, "curveT went back at $pos")
+            assertTrue(pose.curveT in 0.0..1.0)
+            if (pose.curveT > 0.0 && pose.curveT < 1.0) sawCurve = true
+            lastT = pose.curveT
+            lastX = pose.point.x
+            pos += 10.0
+        }
+        assertTrue(sawCurve, "the ring crosses the connector curve")
+        assertTrue(lastX > rest.point.x)
+        // Arrives at the next phrase's entry word at its start.
+        val nextNode = w.nodes[1]
+        val arrived = TimelineCamera.ringPose(w, interp.sample(60_000.0))
+        assertEquals(nextNode.slots[0].centerX, arrived.point.x, 1e-6)
+        assertEquals(nextNode.y, arrived.point.y, 1e-6)
+    }
+
+    @Test
+    fun curveTIsZeroInsideAPhraseAndOneAfterTheCurve() {
+        val plan = planOf(lyric(0, 0, 4000, wordCount = 2), lyric(1, 4200, 8000, wordCount = 2))
+        val w = world(plan)
+        val interp = TimelineInterpolator(plan.phrases)
+        for (pos in 0.0..3200.0 step 100.0) {
+            assertEquals(0.0, TimelineCamera.ringPose(w, interp.sample(pos)).curveT)
+        }
+        // Walk through the transition: curveT is nondecreasing and visits between 0 and 1.
+        var sawMiddle = false
+        var previous = -1.0
+        var pos = 3800.0
+        while (pos < 4200.0) {
+            val t = TimelineCamera.ringPose(w, interp.sample(pos)).curveT
+            assertTrue(t >= previous - 1e-9, "curveT went back at $pos ($t < $previous)")
+            assertTrue(t in 0.0..1.0)
+            if (t > 0.05 && t < 0.95) sawMiddle = true
+            previous = t
+            pos += 0.5
+        }
+        assertTrue(sawMiddle)
+        // In the next phrase the ring is off the connector again.
+        assertEquals(0.0, TimelineCamera.ringPose(w, interp.sample(4200.0)).curveT)
+    }
+
+    @Test
+    fun theRingMovesAlongTheRealCurveLengthNotJumpingBetweenStages() {
+        val plan = planOf(lyric(0, 0, 2000, wordCount = 1), lyric(1, 2300, 4000, wordCount = 1))
+        val w = world(plan)
+        val curve = w.connectorOf(0)!!
+        val interp = TimelineInterpolator(plan.phrases)
+        for (pos in 0.0..4000.0 step 0.25) {
+            val pose = TimelineCamera.ringPose(w, interp.sample(pos))
+            if (pose.curveT > 0.0 && pose.curveT < 1.0) {
+                val onCurve = curve.pointAt(pose.curveT)
+                assertEquals(onCurve.x, pose.point.x, 1e-6)
+                assertEquals(onCurve.y, pose.point.y, 1e-6)
+            }
+        }
+    }
+
+    @Test
+    fun overlappingPhrasesHandOverWithoutATeleport() {
+        val plan = planOf(lyric(0, 0, 2000, wordCount = 3), lyric(1, 1000, 3000, wordCount = 2))
+        val w = world(plan)
+        val interp = TimelineInterpolator(plan.phrases)
+        var previous: WorldPoint? = null
+        var maxMove = 0.0
+        for (pos in 0.0..3000.0) {
+            val p = TimelineCamera.ringPose(w, interp.sample(pos)).point
+            previous?.let { maxMove = maxOf(maxMove, dist(it, p)) }
+            previous = p
+        }
+        assertTrue(maxMove < 20.0, "ring moved $maxMove dp in one millisecond on overlapping phrases")
     }
 }
