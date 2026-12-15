@@ -443,6 +443,10 @@ private fun PetalsCoverView(
                 scaleX = k
                 scaleY = k
                 alpha = motion.alpha.value
+                // The big middle cover is tapped only where it is drawn: the empty corners of its square reach over the
+                // covers around it. The outer covers are left alone, because their nudge grows past this box.
+                shape = coverShape
+                clip = centre
             }.clickable(
                 interactionSource = source,
                 indication = null,
