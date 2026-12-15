@@ -121,7 +121,10 @@ class MetroLoopHomeStoredValuesTest {
         // a backup that names Metrolist keeps it, merged or restored whole
         val merged = Settings(MapSettings()).apply { importBackupSettings(metrolistChoice) }
         assertEquals(HomeStyle.METROLIST, merged.metroLoopHomeStyle)
-        val restored = Settings(MapSettings().apply { putInt("metroloop_home_style", 2) }).apply { restoreBackupSettingsSnapshot(metrolistChoice) }
+        val restored =
+            Settings(
+                MapSettings().apply { putInt("metroloop_home_style", 2) },
+            ).apply { restoreBackupSettingsSnapshot(metrolistChoice) }
         assertEquals(HomeStyle.METROLIST, restored.metroLoopHomeStyle)
         // a backup without the key (upstream Metrolist, or ours from before the styles) merged: the phone keeps what it has
         val keeps = Settings(MapSettings().apply { putInt("metroloop_home_style", 2) }).apply { importBackupSettings(noChoice) }

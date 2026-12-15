@@ -23,7 +23,7 @@ object AppIconChoices {
         )
 
     /**
-     * The choice a stored preference stands for. Metrolist's icons (ORIGINAL, AURUM_DARK, ...) no longer exist: a
+     * The choice a stored preference stands for. Metrolist's icons no longer exist: a
      * setting or backup that still names one gets the default icon instead of nothing.
      */
     fun resolve(stored: String?): String = stored?.takeIf { it in ids } ?: DEFAULT

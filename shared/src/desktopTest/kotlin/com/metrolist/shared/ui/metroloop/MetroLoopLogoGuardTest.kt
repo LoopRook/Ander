@@ -25,7 +25,7 @@ class MetroLoopLogoGuardTest {
             .groupValues[1].let { Regex("\"([^\"]+)\"").findAll(it).map { m -> m.groupValues[1] }.toList() }
 
     private val choices: List<Map<String, String>> =
-        Regex("\\{[^{}]*\"id\"[^{}]*}").findAll(config).map { block ->
+        Regex("\\{[^{}]*\"id\"[^{}]*\\{[^{}]*}\\s*}").findAll(config).map { block ->
             Regex("\"(\\w+)\"\\s*:\\s*\"([^\"]*)\"").findAll(block.value).associate { it.groupValues[1] to it.groupValues[2] }
         }.toList()
     private val defaultId = Regex("\"defaultChoice\"\\s*:\\s*\"([^\"]+)\"").find(config)!!.groupValues[1]
