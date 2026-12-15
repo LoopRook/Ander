@@ -460,7 +460,7 @@ private fun enterBox(
 ): WebBox {
     val width = target.width * ENTER_SCALE
     val height = target.height * ENTER_SCALE
-    val hero = WebBox(WEB_HERO_LEFT, heroTop, WEB_HERO_WIDTH, WEB_HERO_HEIGHT)
+    val hero = WebHeroBox.copy(top = heroTop)
     return WebBox(
         left = hero.left + (hero.width - width) / 2f,
         top = hero.top + (hero.height - height) / 2f,

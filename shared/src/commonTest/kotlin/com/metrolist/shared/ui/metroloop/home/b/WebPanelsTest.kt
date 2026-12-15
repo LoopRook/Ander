@@ -36,7 +36,6 @@ class WebPanelsTest {
     @Test
     fun theWebPartIs686HighAndTheTrailEndsAtTheBottom() {
         assertEquals(686f, WEB_PART_HEIGHT)
-        assertEquals(686f, WEB_SECTION_HEIGHT)
         assertEquals(WebBox(16f, 92f, 360f, 236f), WebHeroBox)
         assertEquals(339f, WEB_FACT_TOP)
         assertEquals(364f, WEB_SUGGESTION_TOP)

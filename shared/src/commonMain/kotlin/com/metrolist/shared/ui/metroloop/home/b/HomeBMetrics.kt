@@ -90,12 +90,6 @@ private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
 
 /**
- * The web part's height: T102 "All in the big panel" draws the whole part, heading, big panel, suggestions and trail,
- * in 686 design units.
- */
-const val WEB_SECTION_HEIGHT = WEB_PART_HEIGHT
-
-/**
  * The parts that have something to show, in order. A part with nothing is left out, and the parts below close up and
  * keep their gaps. With icons only everything moves up 46.
  */
