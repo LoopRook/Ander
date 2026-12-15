@@ -69,6 +69,13 @@ fun clipFade(
     return minOf(fadeIn, fadeOut)
 }
 
+/**
+ * Seeks that are the owner's own: the app's seek bar and lyrics ("other"), the notification, headset, car and TV
+ * ("media_session"), and a connected device ("device_connect"). Everything else that seeks (queue restore, error recovery,
+ * SponsorBlock, video mode, silence skipping, a Listen Together room) is the app acting on its own and never ends a clip.
+ */
+fun isOwnerSeekSource(name: String): Boolean = name == "other" || name == "media_session" || name == "device_connect"
+
 /** How much of the clip has played, 0..1. A clip with no length reads 0. */
 fun clipProgress(
     positionMs: Long,

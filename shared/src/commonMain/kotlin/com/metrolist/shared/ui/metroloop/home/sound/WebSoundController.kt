@@ -78,6 +78,12 @@ class WebSoundController(
     private val music: ClipMusic,
     private val engine: ClipEngine,
     private val loadTimeoutMs: Long = CLIP_LOAD_TIMEOUT_MS,
+    /**
+     * Called once each time a clip stops holding the music, whatever the reason, after the music has been put in its final
+     * state (given back, or left paused). The service saves the playback state again here, so the file never keeps "playing"
+     * for music the owner paused, and never gets "paused" for music that was given back.
+     */
+    private val onHoldEnded: () -> Unit = {},
 ) : WebSound,
     ClipEngineEvents {
     private var model = ClipModel()
@@ -159,6 +165,7 @@ class WebSoundController(
     override fun onFocusLost(token: Long) = dispatch(ClipEvent.FocusLost(token))
 
     private fun dispatch(event: ClipEvent) {
+        val wasHolding = model.holdingMusic
         val step = reduceClip(model, event)
         model = step.model
         if (model.state.phase != ClipPhase.LOADING) {
@@ -197,5 +204,6 @@ class WebSoundController(
                 }
             }
         }
+        if (wasHolding && !model.holdingMusic) onHoldEnded()
     }
 }

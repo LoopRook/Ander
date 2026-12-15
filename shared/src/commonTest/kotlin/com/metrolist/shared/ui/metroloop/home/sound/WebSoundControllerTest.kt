@@ -84,7 +84,9 @@ class WebSoundControllerTest {
     ) {
         val music = FakeMusic(wants)
         val engine = FakeEngine(music)
-        val sound = WebSoundController(scope, music, engine).also { controller -> music.onCommand = controller::onOwnerCommand }
+        val sound =
+            WebSoundController(scope, music, engine, onHoldEnded = { music.log += "saved" })
+                .also { controller -> music.onCommand = controller::onOwnerCommand }
     }
 
     @Test
@@ -321,5 +323,80 @@ class WebSoundControllerTest {
             advanceTimeBy(CLIP_LOAD_TIMEOUT_MS * 2)
             runCurrent()
             assertEquals(listOf("pause"), rig.music.log)
+        }
+
+    @Test
+    fun theStateIsSavedAgainOnceTheHoldEndsWhateverTheReason() =
+        runTest {
+            // The saved state said "playing" while the clip held the music. Each way the hold can end must leave one new save,
+            // after the music is in its final state, so it never saves "paused" for music that is then given back.
+            fun rig() = Rig(this, wants = true).also { it.sound.play("UC1", sample("a")) }
+
+            val ended = rig()
+            ended.sound.onReady(ended.engine.starts.last())
+            ended.sound.onEnded(ended.engine.starts.last())
+            assertEquals(listOf("pause", "resume", "saved"), ended.music.log)
+
+            val paused = rig()
+            paused.sound.onOwnerCommand(ClipOwnerCommand.PAUSE) // headset pause key, sleep timer, pause on mute
+            assertEquals(listOf("pause", "saved"), paused.music.log)
+
+            val focus = rig()
+            focus.sound.onFocusLost(focus.engine.starts.last())
+            assertEquals(listOf("pause", "saved"), focus.music.log)
+
+            val moved = rig()
+            moved.sound.onOwnerCommand(ClipOwnerCommand.MOVE)
+            assertEquals(listOf("pause", "resumeAfterMove", "saved"), moved.music.log)
+
+            val cast = rig()
+            cast.sound.setClipsAllowed(false)
+            assertEquals(listOf("pause", "resume", "saved"), cast.music.log)
+
+            val down = rig()
+            down.sound.shutdown()
+            assertEquals(listOf("pause", "saved"), down.music.log)
+
+            val played = rig()
+            played.sound.onOwnerCommand(ClipOwnerCommand.PLAY)
+            assertEquals(listOf("pause", "saved"), played.music.log)
+
+            val stopped = rig()
+            stopped.sound.stop()
+            stopped.sound.stop()
+            assertEquals(listOf("pause", "resume", "saved"), stopped.music.log)
+        }
+
+    @Test
+    fun aLoadTimeoutAlsoSavesOnce() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            advanceTimeBy(CLIP_LOAD_TIMEOUT_MS + 1)
+            runCurrent()
+            assertEquals(listOf("pause", "resume", "saved"), rig.music.log)
+        }
+
+    @Test
+    fun nothingIsSavedWhileTheHoldContinuesAcrossTaps() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.play("UC2", sample("b"))
+            rig.sound.play("UC3", sample("c"))
+            assertEquals(listOf("pause"), rig.music.log)
+            rig.sound.stop()
+            assertEquals(listOf("pause", "resume", "saved"), rig.music.log)
+        }
+
+    @Test
+    fun noSaveWhenTheClipNeverHeldTheMusic() =
+        runTest {
+            val rig = Rig(this, wants = false)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onOwnerCommand(ClipOwnerCommand.PAUSE)
+            rig.sound.play("UC2", sample("b"))
+            rig.sound.stop()
+            assertEquals(emptyList(), rig.music.log)
         }
 }

@@ -155,6 +155,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipMusic // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundController // MetroLoop: T85
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
@@ -751,6 +752,7 @@ class MusicService :
                     Settings.shared.pendingContinuePlayback = false
                     playingAtStop = null
                 },
+                onOwnerMove = { webSound?.onOwnerCommand(ClipOwnerCommand.MOVE) }, // MetroLoop: T85
                 onExplicitPause = {
                     if (!isDestroying && isRunning) {
                         val hadPendingResume = Settings.shared.pendingContinuePlayback || playingAtStop == true
@@ -1015,6 +1017,15 @@ class MusicService :
     /** MetroLoop: T85. Does the clip player hold the owner's music paused? Then everything that records "playing" says yes. */
     private fun clipHoldsMusic(): Boolean = webSound?.holdingMusic == true
 
+    /** MetroLoop: T85. Does the owner's music want to play, counting music a clip is holding paused? */
+    fun wantsPlaybackOrHeld(): Boolean = player.wantsPlayback || clipHoldsMusic()
+
+    /**
+     * MetroLoop: T85. The playing state a cast hand-off reads. With a clip player in the service it reads the play intent: a
+     * clip that has just given the music back has called play, but `isPlaying` only follows a moment later.
+     */
+    private fun playingForHandover(): Boolean = player.isPlaying.value || (webSound != null && wantsPlaybackOrHeld())
+
     private fun clipsAllowedNow(): Boolean =
         castManager.state.value.status == CastConnectionStatus.DISCONNECTED &&
             !AndroidListenTogetherManager.foregroundRequired.value &&
@@ -1059,6 +1070,11 @@ class MusicService :
                         }
                     },
                 engine = clips,
+                // The saved state said "playing" while the clip held the music. Save again once the hold is over, after the
+                // music is in its final state; posted so it runs after a resume that is itself posted (a skip).
+                onHoldEnded = {
+                    if (!isDestroying) mainHandler.post { if (!isDestroying) savePlaybackState() }
+                },
             )
         sound.setClipsAllowed(clipsAllowedNow())
         samplePlayer = clips
@@ -1243,7 +1259,7 @@ class MusicService :
             val previousCastState = castManager.state.value.takeIf { it.isConnected }
             val position = previousCastState?.positionMs ?: player.getRealtimePositionMs()
             // MetroLoop: T85. A clip has paused the music for a moment; the handover reads it as it was before the clip.
-            val playing = previousCastState?.isPlaying ?: (player.isPlaying.value || clipHoldsMusic())
+            val playing = previousCastState?.isPlaying ?: playingForHandover()
             val duration = previousCastState?.durationMs?.takeIf { it > 0L } ?: player.duration.value
             val volume = previousCastState?.volume ?: player.volume.value
             if (previousCastState == null && playing) player.pause()

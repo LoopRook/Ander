@@ -97,6 +97,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.isOwnerSeekSource // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.layout.PlayedAudioFormat // MetroLoop: T15
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
@@ -1253,7 +1254,10 @@ class ExoPlaybackPlayer(
     ) {
         if (currentSong.value?.isLive == true) return
         onPlaybackCommand()
-        onOwnerCommand(ClipOwnerCommand.MOVE) // MetroLoop: T85
+        // MetroLoop: T85. Only the owner's seeks (the app, notification, headset, car, TV, a connected device) count; queue restore,
+        // error recovery, SponsorBlock and video-mode replacement do not. Next, previous and queue picks are reported by the
+        // classes the owner reaches (PlayerConnection and MediaSessionPlayer), not here.
+        if (isOwnerSeekSource(source.name)) onOwnerCommand(ClipOwnerCommand.MOVE)
         if (nextStarted) cancelNextInternal()
         val target = position.coerceAtLeast(0L)
         recordSeek(exo, target, source)
@@ -3416,7 +3420,6 @@ class ExoPlaybackPlayer(
         backward: Boolean = false,
     ) {
         song ?: return
-        onOwnerCommand(ClipOwnerCommand.MOVE) // MetroLoop: T85. Next, previous, a queue pick: all of them come through here.
         // MetroLoop: T81. What the next-track preload was doing when this request dropped it. "Ready" is what skipToNext uses to
         // promote: a queued playlist item, or a second player that has finished opening (one still opening is in flight).
         val preloadWas =

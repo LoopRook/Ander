@@ -306,6 +306,16 @@ class WebSoundTest {
     }
 
     @Test
+    fun onlyTheOwnersOwnSeeksCountAsMoves() {
+        assertTrue(isOwnerSeekSource("other"))
+        assertTrue(isOwnerSeekSource("media_session"))
+        assertTrue(isOwnerSeekSource("device_connect"))
+        for (internal in listOf("queue_restore", "recovery", "sponsorblock", "replacement", "silence_skip", "listen_together", "")) {
+            assertEquals(false, isOwnerSeekSource(internal), internal)
+        }
+    }
+
+    @Test
     fun theClipFadesInOver150MsAndOutOver300Ms() {
         assertEquals(0f, clipFade(0, 15_000))
         assertEquals(0.5f, clipFade(75, 15_000))

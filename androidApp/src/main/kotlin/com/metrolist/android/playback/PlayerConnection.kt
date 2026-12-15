@@ -49,6 +49,7 @@ import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.layout.withPlayedAudioFormat // MetroLoop: T15
@@ -470,6 +471,8 @@ class PlayerConnection(
                 artistId: String,
                 sample: Sample,
             ) {
+                // With Home style Metrolist a clip never starts, even if the clip player is still there from before.
+                if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
                 musicService?.ensureWebSound()?.play(artistId, sample)
             }
 
@@ -896,8 +899,15 @@ class PlayerConnection(
             shouldPlayAfterSongChange(
                 keepPaused = Settings.shared.keepPausedOnSongChange,
                 hasCurrentSong = _currentSong.value != null,
-                playbackRequested = musicService?.player?.wantsPlayback == true,
+                // MetroLoop: T85. Music a clip is holding paused counts as playing.
+                playbackRequested = musicService?.wantsPlaybackOrHeld() == true,
             )
+
+    // MetroLoop: T85. The owner moved the music (next, previous, a queue pick, a radio): a clip on ends. Reported here, at the
+    // owner's entry points, so automatic moves (error recovery, auto-advance, queue restore) never count.
+    private fun ownerMoved() {
+        musicService?.webSoundOrNull?.value?.onOwnerCommand(ClipOwnerCommand.MOVE)
+    }
 
     private fun playSongInternal(
         song: SongItem,
@@ -1333,6 +1343,7 @@ class PlayerConnection(
         val player = musicService?.player ?: return
         if (expectedSongId != null && player.currentSong.value?.id != expectedSongId) return
         SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
+        ownerMoved() // MetroLoop: T85
         val resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback
         if (musicService?.extendPlaylistBeforeSkip(resumePlayback) == true) return
         val mode = _repeatMode.value
@@ -1355,6 +1366,7 @@ class PlayerConnection(
         if (deferUntilConnected { skipToPreviousInternal(local) }) return
         val player = musicService?.player ?: return
         SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
+        ownerMoved() // MetroLoop: T85
         player.skipToPrevious(
             repeatAll = _repeatMode.value == Player.REPEAT_MODE_ALL,
             resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback,
@@ -1382,6 +1394,7 @@ class PlayerConnection(
             return
         }
         if (toIndex >= 0 && toIndex != index) player.moveQueueItem(index, toIndex)
+        ownerMoved() // MetroLoop: T85
         player.skipToQueueItem(if (toIndex >= 0) toIndex else index, resumePlayback = localSongChangeStartsPlayback())
     }
 
@@ -1409,6 +1422,7 @@ class PlayerConnection(
             return
         }
         if (targetIndex != index) player.moveQueueItem(index, targetIndex)
+        ownerMoved() // MetroLoop: T85
         player.skipToQueueItem(targetIndex, resumePlayback = localSongChangeStartsPlayback())
     }
 
@@ -1492,6 +1506,8 @@ class PlayerConnection(
             listenTogetherPlaybackRequestsState.tryEmit(ListenTogetherPlaybackRequest(song = song))
             return
         }
+        // MetroLoop: T85. A radio for the song that is already playing sends no player command, so a clip is ended here.
+        ownerMoved()
         musicService?.playMix(song, startPlaying = localSongChangeStartsPlayback())
     }
 
