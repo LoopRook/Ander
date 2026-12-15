@@ -1,0 +1,25 @@
+# Strings that may still say "Metrolist" in any language. Everything else says Ander.
+# One string key per line, then " # why". Read by rebrand_translations.py (it leaves these alone) and by the
+# MetroLoopBrandNameTest (it fails on any other string that says Metrolist or MetroLoop).
+# Keep this list short. The owner's rule: Metrolist stays only in the credits and licence notices, and as the
+# name of the style options for Home, the player and lyrics.
+
+# Credits and licence notices
+account_menu_license # licence line "GPL-3.0 MetrolistGroup"
+credits_creator # credit: "Creator of Metrolist"
+credits_based_on_metrolist # credit link on the About page
+credits_license_desc # licence notice: "Metrolist is licensed under GPL-3.0"
+support_prompt_message # asks the user to support the people who build Metrolist
+
+# The name of the style options (Home, player, lyrics) and the sentences that refer to that style
+metroloop_option_metrolist # the option itself
+metroloop_lyrics_style_desc # says Metrolist keeps its own lyrics view
+metroloop_lyrics_not_used_by # "Metrolist's own view"
+metroloop_lyrics_preview_full_screen # "Metrolist's view"
+metroloop_lyrics_preview_not_here # "Metrolist's view"
+
+# About Metrolist as a separate app
+onboarding_migration_description # the stand-alone Metrolist app's database, which Ander can bring over
+classic_recommendations_desc # "like Metrolist 13", an earlier version of that app
+classic_recommendations_desc_desktop # same
+matugen_colors_description # the folder ~/.config/metrolist/ is where the app reads the file
