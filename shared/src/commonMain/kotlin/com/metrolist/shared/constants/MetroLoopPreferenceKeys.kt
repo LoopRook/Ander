@@ -43,4 +43,5 @@ val MetroLoopHomeShowsOrderAKey = "metroloop_home_shows_order_a" // MetroLoop: T
 val MetroLoopHomeNewDaysKey = "metroloop_home_new_days" // MetroLoop: T80
 val MetroLoopHomePlayButtonsAKey = "metroloop_home_play_buttons_a" // MetroLoop: T80
 val MetroLoopHomeChipTintAKey = "metroloop_home_chip_tint_a" // MetroLoop: T80
+val MetroLoopSampleSecondsKey = "metroloop_sample_seconds" // MetroLoop: T85, seconds (10, 15, 20, 30), never renumbered
 val MetroLoopHomeTintFollowsAKey = "metroloop_home_tint_follows_a" // MetroLoop: T84 "Colour follows what's playing"

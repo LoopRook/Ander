@@ -8,6 +8,8 @@ The player look and motion in MetroLoop are modelled on **Obsidian Music v3.5.1 
 
 **Licence status.** The Obsidian Music repository labels itself Apache-2.0, but the release is a closed-source APK, and that APK bundles code under GPL and AGPL licences (its lyrics renderer is AGPL-3.0). The Apache-2.0 label therefore cannot be relied on for the released build, and no source under that label is available to check. A source request is open as [Varun7009/Obsidian-Music#62](https://github.com/Varun7009/Obsidian-Music/issues/62). MetroLoop ships no Obsidian file: the components below were rebuilt in Kotlin from recorded parameters, except the Sketch Wave and Prism shaders, which are ports of the AGSL recovered from the released APK, and the three warp lines of the Live Background shader, which reproduce Obsidian's expressions. If Obsidian's source is released under a licence compatible with GPL-3.0, this notice will be updated with the exact terms and attribution.
 
+**Apache-2.0 notice.** Obsidian Music is published at github.com/Varun7009/Obsidian-Music under the Apache License 2.0; a copy from that repository is in [licenses/Obsidian-Music-Apache-2.0.txt](licenses/Obsidian-Music-Apache-2.0.txt). Where that licence applies to the parts named below, Ander uses them under it. They have been changed: the table says what was reused and what was modified.
+
 ## Components
 
 `S/` is `shared/src/commonMain/kotlin/com/metrolist/shared/`.

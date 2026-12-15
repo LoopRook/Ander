@@ -757,6 +757,8 @@
     <string name="credits_ander_creator">Creator of Ander</string>
     <string name="credits_creator">Creator of Metrolist</string>
     <string name="credits_based_on_metrolist">Based on Metrolist</string>
+    <!-- Translators: Credit in the About screen. Obsidian Music is the name of another app; do not translate it. -->
+    <string name="credits_player_based_on_obsidian">Player design based on Obsidian Music</string>
     <!-- Translators: Heading for Rich Presence in the Discord integration. -->
     <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
     <!-- Translators: Label for credits android developer in the About screen. -->

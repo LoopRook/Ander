@@ -349,6 +349,10 @@ class MediaSessionPlayer(
     private val onQueueCleared: () -> Unit = {},
     private val onExplicitPlay: () -> Unit = {},
     private val onExplicitPause: () -> Unit = {},
+    private val onOwnerMove: () -> Unit = {}, // MetroLoop: T85. Next, previous or a queue pick from the notification, headset, car, TV.
+    // MetroLoop: T87. True when a Full song took the next (it hands the owner's queue back).
+    private val onOwnerNext: () -> Boolean = { false },
+    private val fullSongOn: () -> Boolean = { false }, // MetroLoop: T87. A Full song plays: outside controllers are still offered "next".
     private val artworkUri: (String?) -> Uri? = { it?.let(::canonicalArtworkUrl)?.toUri() },
     private val mediaItemResolver: (MediaItem) -> SongItem? = { null },
     currentArtworkUri: (String?) -> Uri? = artworkUri,
@@ -655,6 +659,7 @@ class MediaSessionPlayer(
         if (action == DcPlaybackAction.SELECT) {
             if (remotePlaybackState?.value?.isConnected == true) return
             if (mediaItemIndex in musicPlayer.songQueue.value.indices) {
+                onOwnerMove() // MetroLoop: T85
                 musicPlayer.skipToQueueItem(mediaItemIndex, position)
             }
         } else if (remotePlaybackState?.value?.isConnected == true) {
@@ -936,13 +941,15 @@ class MediaSessionPlayer(
         }
     }
 
-    override fun hasNextMediaItem(): Boolean = getNextMediaItemIndex() != C.INDEX_UNSET
+    override fun hasNextMediaItem(): Boolean = getNextMediaItemIndex() != C.INDEX_UNSET || fullSongOn() // MetroLoop: T87
 
     override fun hasPreviousMediaItem(): Boolean = getPreviousMediaItemIndex() != C.INDEX_UNSET
 
     override fun seekToNext() {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.NEXT))) return
+        onOwnerMove() // MetroLoop: T85
+        if (onOwnerNext()) return // MetroLoop: T87
         if (extendPlaylistBeforeSkip()) return
         val mode = repeatMode.value
         val index = musicPlayer.currentMediaItemIndex.value
@@ -959,6 +966,7 @@ class MediaSessionPlayer(
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PREVIOUS))) return
         val remoteState = remotePlaybackState?.value?.takeIf { it.isConnected }
         if (remoteState == null) {
+            onOwnerMove() // MetroLoop: T85
             musicPlayer.skipToPrevious(repeatAll = repeatMode.value == Player.REPEAT_MODE_ALL, resumePlayback = musicPlayer.wantsPlayback)
         } else if (isCurrentMediaItemLive) {
             val previousIndex = getPreviousMediaItemIndex()
@@ -983,6 +991,8 @@ class MediaSessionPlayer(
     override fun seekToNextMediaItem() {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.NEXT))) return
+        onOwnerMove() // MetroLoop: T85
+        if (onOwnerNext()) return // MetroLoop: T87
         if (extendPlaylistBeforeSkip()) return
         getNextMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let {
             musicPlayer.skipToQueueItem(it, resumePlayback = musicPlayer.wantsPlayback)
@@ -992,6 +1002,7 @@ class MediaSessionPlayer(
     override fun seekToPreviousMediaItem() {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PREVIOUS))) return
+        onOwnerMove() // MetroLoop: T85
         getPreviousMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let {
             musicPlayer.skipToQueueItem(it, resumePlayback = musicPlayer.wantsPlayback, backward = true)
         }
@@ -1184,6 +1195,7 @@ class MediaSessionPlayer(
         if (reorderExistingQueue(playableMediaItems)) {
             if (musicPlayer.queueState.value != stateBeforeReorder) onQueueChanged(false)
             if (musicPlayer.currentMediaItemIndex.value != appliedStartIndex) {
+                onOwnerMove() // MetroLoop: T85
                 musicPlayer.skipToQueueItem(appliedStartIndex, startPositionMs)
             } else {
                 if (musicPlayer.currentPosition.value != startPositionMs) seekTo(startPositionMs)
@@ -1418,6 +1430,7 @@ class MediaSessionPlayer(
             musicPlayer.removeQueueItems((fromIndex until toIndex).toSet())
             val replacedEmptyQueue = replacements.isNotEmpty() && insertResolvedMediaItems(fromIndex, replacements, wantsPlayback)
             if (replacesCurrent && replacements.isNotEmpty() && !replacedEmptyQueue) {
+                onOwnerMove() // MetroLoop: T85
                 musicPlayer.skipToQueueItem(
                     fromIndex.coerceAtMost(musicPlayer.songQueue.value.lastIndex),
                     resumePlayback = wantsPlayback,

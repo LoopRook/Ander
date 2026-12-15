@@ -193,6 +193,7 @@ import com.metrolist.shared.constants.MetroLoopPlayerLayoutKey // MetroLoop: sty
 import com.metrolist.shared.constants.MetroLoopPlayerMorphKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopPressSquishKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopProgressBarKey // MetroLoop: style key
+import com.metrolist.shared.constants.MetroLoopSampleSecondsKey // MetroLoop: T85
 import com.metrolist.shared.constants.MetroLoopSongTransitionKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopTextBlurInKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopTimelineColorsKey // MetroLoop: T33 Timeline colour source key
@@ -1104,6 +1105,9 @@ class Settings(
     // MetroLoop: T56 the podcast side's first-seen store, handled like the two above.
     var metroloopHomePodcastsJson by blobPreference("metroloopHomePodcastsJson")
 
+    // MetroLoop: T87 the owner's queue kept aside during a Full song, so a killed app can bring it back. Never in the style keys.
+    var metroloopKeptQueueJson by blobPreference("metroloopKeptQueueJson")
+
     var enableSystemWindowFrame by preference(false)
     var minimizeToTrayOnClose by preference(defaultMinimizeToTrayOnClose())
     var desktopTrayToggleOnClick by preference(true)
@@ -1180,6 +1184,7 @@ class Settings(
     var metroLoopHomeNewDays by preference(MetroLoopHomeNewDaysKey, HomeNewDays.DAYS_7) // MetroLoop: T80
     var metroLoopHomePlayButtonsA by preference(MetroLoopHomePlayButtonsAKey, false) // MetroLoop: T80
     var metroLoopHomeChipTintA by preference(MetroLoopHomeChipTintAKey, false) // MetroLoop: T80
+    var metroLoopSampleSeconds by preference(MetroLoopSampleSecondsKey, 15) // MetroLoop: T85, clip length in seconds
 
     // MetroLoop: T84 "Colour follows what's playing": on = the playing song's cover tints Mural while it plays (the Your Mix
     // cover in front otherwise); off = always the Your Mix cover. Not read for Custom.

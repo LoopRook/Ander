@@ -13,6 +13,7 @@ import com.metrolist.shared.api.listenbrainz.ListenBrainz
 import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
+import com.metrolist.shared.playback.ListeningCarry
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.utils.Logger
@@ -65,6 +66,11 @@ class ScrobbleManager internal constructor(
     private var lastUpdateMs: Long? = null
     private var currentSong: SongItem? = null
     private var isScrobbled = false
+
+    // MetroLoop: T87. A song that comes back after a Full song keeps its played time and is not scrobbled twice.
+    private val carry = ListeningCarry()
+
+    fun carryOver(songId: String) = carry.carryOver(songId)
 
     private var hasInheritedScrobblePending = false
     private var isScrobbleInFlight = false
@@ -255,6 +261,11 @@ class ScrobbleManager internal constructor(
         totalPlayedMs = 0L
         lastUpdateMs = monotonicClock()
         isScrobbled = false
+        carry.takeFor(song.id)?.let {
+            // MetroLoop: T87
+            totalPlayedMs = it.playedMs
+            isScrobbled = it.counted
+        }
         hasInheritedScrobblePending = false
         isScrobbleInFlight = false
         songStartedAtTimestamp = clock() / 1000
@@ -289,6 +300,7 @@ class ScrobbleManager internal constructor(
         songGeneration++
         scrobbleJob?.cancel()
         scrobbleJob = null
+        currentSong?.let { carry.finished(it.id, totalPlayedMs, isScrobbled || isScrobbleInFlight) } // MetroLoop: T87
         currentSong = null
         lastUpdateMs = null
     }

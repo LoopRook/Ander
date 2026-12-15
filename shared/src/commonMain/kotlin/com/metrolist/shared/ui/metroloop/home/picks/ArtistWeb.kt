@@ -107,6 +107,22 @@ fun sampleOf(
 ): Sample? {
     val playable = songs.filter { it.id.isNotBlank() && !it.isUnavailable }
     val song = playable.firstOrNull { !facts.knows(it) } ?: playable.firstOrNull() ?: return null
+    return sampleWindow(song, seconds)
+}
+
+/**
+ * [sample] again for a clip of [seconds]: the same song, with the start and length that [sampleOf] would give it. Used when
+ * the Clip length setting changes after a sample was saved, so no new request is needed.
+ */
+fun resampled(
+    sample: Sample,
+    seconds: Int,
+): Sample = sampleWindow(sample.song, seconds)
+
+private fun sampleWindow(
+    song: SongItem,
+    seconds: Int,
+): Sample {
     val sampleMs = seconds.coerceAtLeast(0) * 1000L
     val durationMs = song.duration?.takeIf { it > 0 }?.times(1000L) ?: return Sample(song, UNKNOWN_LENGTH_START_MS, sampleMs)
     val lengthMs = minOf(sampleMs, durationMs)

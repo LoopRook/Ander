@@ -70,6 +70,8 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_home_mix_play_song
+import com.metrolist.shared.generated.resources.metroloop_home_mix_starter
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_getting_ready
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_lead_this
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_led_by
@@ -82,8 +84,10 @@ import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.starterCover
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -119,7 +123,10 @@ fun HomeBMix(
     cubeSides: HomeCubeSides,
 ) {
     val mix = state.mix
-    val leaders = state.leaders.take(MAX_LEADERS)
+    // Before any artist can lead, the covers are songs of YouTube's own list.
+    val starters = remember(state.leaders, mix) { mixStarterSongs(state, MAX_LEADERS) }
+    val starter = starters.isNotEmpty()
+    val leaders = remember(state.leaders, starters) { state.leaders.take(MAX_LEADERS).ifEmpty { starters.map { it.starterCover() } } }
     // The part is drawn from the leaders alone; only the counts and the play button wait for the mix.
     if (leaders.isEmpty() && mix == null) return
     val count = leaders.size
@@ -135,9 +142,10 @@ fun HomeBMix(
     val leaderIndex = if (mixLook == HomeMixLook.NAMES) selected else order.firstOrNull() ?: 0
     val leader = leaders.getOrNull(leaderIndex)
     val slots = remember(mixLook, count, leaderIndex, order) { mixSlots(mixLook, count, leaderIndex, order) }
-    val counts = mixCounts(leader?.id ?: mix?.leaderId.orEmpty(), mix, state.mixSettled)
+    val counts = mixCounts(leader?.id?.takeUnless { starter } ?: mix?.leaderId.orEmpty(), mix, state.mixSettled)
 
     fun lead(index: Int) {
+        if (starter) return
         val id = leaders[index].id
         if (id != requested) {
             requested = id
@@ -179,7 +187,7 @@ fun HomeBMix(
 
     // Cover rig: title, who leads, wheel, covers.
     Box(rigModifier) {
-        MixTitle(look, metrics, leader)
+        MixTitle(look, metrics, leader, starter)
         if (mixLook == HomeMixLook.NAMES && leaders.isNotEmpty()) {
             val names = remember(leaders) { leaders.map { it.name } }
             MixWheel(
@@ -214,8 +222,15 @@ fun HomeBMix(
                     mixLook = mixLook,
                     cubeSides = cubeSides,
                     back = !front && !isLead,
+                    playTitle = starters.getOrNull(index)?.title,
                     onTap =
-                        if (!slot.shown || isLead) {
+                        if (!slot.shown) {
+                            null
+                        } else if (starter) {
+                            {
+                                mix?.let { actions.playSongs(it.songs, it.songs.indexOf(starters[index]).coerceAtLeast(0)) }
+                            }
+                        } else if (isLead) {
                             null
                         } else if (mixLook == HomeMixLook.NAMES) {
                             { wheelScope.launch { wheelState.animateScrollToItem(index) } }
@@ -245,6 +260,7 @@ private fun MixTitle(
     look: HomeLook,
     metrics: HomeBMetrics,
     leader: KnownArtist?,
+    starter: Boolean,
 ) {
     val font = homeFontFamily()
     Text(
@@ -261,7 +277,11 @@ private fun MixTitle(
     )
     if (leader == null) return
     Text(
-        stringResource(Res.string.metroloop_homeb_mix_led_by, leader.name),
+        if (starter) {
+            stringResource(Res.string.metroloop_home_mix_starter)
+        } else {
+            stringResource(Res.string.metroloop_homeb_mix_led_by, leader.name)
+        },
         modifier = Modifier.offset(metrics.dp(22f), metrics.dp(160f)).width(metrics.dp(MIX_WIDTH - 44f)),
         color = look.inkSoft,
         fontFamily = font,
@@ -420,6 +440,7 @@ private fun MixCover(
     mixLook: HomeMixLook,
     cubeSides: HomeCubeSides,
     back: Boolean,
+    playTitle: String?,
     onTap: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
@@ -437,7 +458,12 @@ private fun MixCover(
     var loadFailed by remember(artist.thumbnail) { mutableStateOf(false) }
     val noPicture = artist.thumbnail.isNullOrBlank() || loadFailed
     val half = MIX_LEAD_SIZE / 2f
-    val description = stringResource(Res.string.metroloop_homeb_mix_lead_this, artist.name)
+    val description =
+        if (playTitle != null) {
+            stringResource(Res.string.metroloop_home_mix_play_song, playTitle, artist.name)
+        } else {
+            stringResource(Res.string.metroloop_homeb_mix_lead_this, artist.name)
+        }
     val tapModifier =
         if (onTap != null && slot.shown) {
             Modifier

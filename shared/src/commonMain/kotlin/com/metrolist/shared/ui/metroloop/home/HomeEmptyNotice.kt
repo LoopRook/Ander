@@ -51,14 +51,15 @@ enum class HomeEmptyNotice { OFFLINE, NOTHING, FAILED }
 
 /**
  * Whether Your Mix is a part of the page. Online it is one as soon as there is a leader (its songs may still be on the
- * way: "Getting ready"). On the offline view it is one only when it has songs that can play, so a mix with nothing
- * playable is neither drawn nor counted, and the other parts (or the offline line) take its place.
+ * way: "Getting ready"); without one it needs a mix with songs, whose covers are drawn instead. On the offline view it is
+ * one only when it has songs that can play, so a mix with nothing playable is neither drawn nor counted, and the other
+ * parts (or the offline line) take its place.
  */
 fun mixIsAPart(state: HomePicksState): Boolean =
     if (state.offline) {
         state.mix?.songs?.isNotEmpty() == true
     } else {
-        state.leaders.isNotEmpty() || (state.mix != null && state.mixSettled)
+        state.leaders.isNotEmpty() || (state.mix?.songs?.isNotEmpty() == true && state.mixSettled)
     }
 
 /**

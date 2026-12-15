@@ -63,11 +63,11 @@ private const val USED_GAP = 34f
 private const val USED_ROW_HEIGHT = 66f
 
 /**
- * The web's part. The mockup's block is 826 tall: the Petals collage (named and drawn from 54 to 604) and then the song
- * card and trail (612 to 818), which the web's sound part adds. Until then the part ends where the song card would start,
- * so the page has no hole and the next part keeps the mockup's 8 units of breathing room under the lowest chip.
+ * The web's part. The mockup's block is 826 tall: the Petals collage (named and drawn from 54 to 604), then the song card and
+ * trail (612 to 818). The removed help line took 40 units with it (156 to 196), so the collage ends at 564, the card runs
+ * 572 to 697.6, the trail 705.6 to 801.6 and the block 809.6 (T88).
  */
-const val HOME_A_WEB_HEIGHT = 612f
+const val HOME_A_WEB_HEIGHT = PETALS_BLOCK_HEIGHT
 
 /** The room under the last part, besides the bottom bar and mini player (the mockup ends 10.4 below its last row). */
 const val HOME_A_END_MARGIN = 10.4f
@@ -109,6 +109,7 @@ private fun musicLayout(
     new: Boolean,
     web: Boolean,
     usedRows: Int,
+    webHeight: Float = HOME_A_WEB_HEIGHT,
 ): List<HomeASection> {
     val out = ArrayList<HomeASection>(5)
     // Your Mix holds the top row inside its own 676; any other first part gets the row's 92 reserved in front of it.
@@ -132,8 +133,8 @@ private fun musicLayout(
     if (web) {
         // The web overlaps the end of New this week by 34 (the slab shadows fall into it); after anything else it is spaced as a part.
         val top = if (new) y - WEB_OVERLAP else y + NEW_GAP
-        out += HomeASection(HomeAPart.WEB, top, HOME_A_WEB_HEIGHT)
-        y = top + HOME_A_WEB_HEIGHT
+        out += HomeASection(HomeAPart.WEB, top, webHeight)
+        y = top + webHeight
     }
     if (usedRows > 0) {
         val top = y + (if (web) USED_GAP else NEW_GAP)
@@ -150,6 +151,7 @@ private fun musicLayout(
 fun homeASections(
     state: HomePicksState,
     todayPending: Boolean = false,
+    webHeight: Float = HOME_A_WEB_HEIGHT,
 ): List<HomeASection> =
     musicLayout(
         mix = homeAPartHasData(HomeAPart.MIX, state),
@@ -157,6 +159,7 @@ fun homeASections(
         new = homeAPartHasData(HomeAPart.NEW, state),
         web = homeAPartHasData(HomeAPart.WEB, state),
         usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
+        webHeight = webHeight,
     )
 
 /** "It's been a while" shows up to four songs. */
@@ -171,8 +174,9 @@ fun stableHomeASections(
     state: HomePicksState,
     loading: Boolean,
     todayPending: Boolean = false,
+    webHeight: Float = HOME_A_WEB_HEIGHT,
 ): List<HomeASection> {
-    val next = homeASections(state, todayPending)
+    val next = homeASections(state, todayPending, webHeight)
     if (!previous.isNullOrEmpty()) return if (loading) previous else next
     if (loading && next.none { it.part == HomeAPart.MIX }) {
         return musicLayout(
@@ -181,6 +185,7 @@ fun stableHomeASections(
             new = homeAPartHasData(HomeAPart.NEW, state),
             web = homeAPartHasData(HomeAPart.WEB, state),
             usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
+            webHeight = webHeight,
         )
     }
     return next

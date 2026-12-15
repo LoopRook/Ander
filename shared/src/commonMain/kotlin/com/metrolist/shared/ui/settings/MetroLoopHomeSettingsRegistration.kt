@@ -45,6 +45,8 @@ import com.metrolist.shared.ui.metroloop.home.colorAdjustment
 import com.metrolist.shared.ui.metroloop.home.colorToRgbLong
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksTestDialog // MetroLoop: T47
 import com.metrolist.shared.ui.metroloop.home.picks.homePicksTestAvailable // MetroLoop: T47
+import com.metrolist.shared.ui.metroloop.home.sound.CLIP_SECONDS_CHOICES // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.clipSecondsOf // MetroLoop: T85
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.utils.supportsNativeBlur // MetroLoop: T41
 import org.jetbrains.compose.resources.StringResource
@@ -268,6 +270,7 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
 
                 // MetroLoop: T80 how long a new episode counts as new, the play buttons on Your shows and the chip tint
                 homeNewDaysRow(settings)
+                clipLengthRow(settings) // MetroLoop: T85
                 switch(
                     id = "metroloopHomePlayButtonsA",
                     title = stringResource(Res.string.metroloop_home_play_buttons),
@@ -331,6 +334,7 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
 
                 homeBPageRows(settings)
                 homeNewDaysRow(settings) // MetroLoop: T80
+                clipLengthRow(settings) // MetroLoop: T85
 
                 homeBarRows(
                     settings = settings,
@@ -362,6 +366,22 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
             if (picksOpen) HomePicksTestDialog(onDismiss = { picksOpen = false })
         }
     }
+}
+
+/** MetroLoop: T85 "Clip length": how long a clip in Go somewhere new plays. 10, 15, 20 or 30 seconds; both styles read it. */
+@Composable
+private fun SettingsGroupRegistryBuilder.clipLengthRow(settings: Settings) {
+    val choices =
+        CLIP_SECONDS_CHOICES.map { SettingsChoice(it.toString(), stringResource(Res.string.metroloop_clip_seconds, it)) }
+    val seconds = clipSecondsOf(settings.metroLoopSampleSeconds).toString()
+    choice(
+        id = "metroloopClipLength",
+        title = stringResource(Res.string.metroloop_clip_length),
+        description = stringResource(Res.string.metroloop_clip_length_desc),
+        valueLabel = choices.first { it.id == seconds }.label,
+        choices = choices,
+        selectedChoiceId = seconds,
+    ) { settings.metroLoopSampleSeconds = clipSecondsOf(it.toInt()) }
 }
 
 /** MetroLoop: T80 "New episodes count for": 3, 7, 14 or 30 days; both styles read the same setting. */

@@ -74,7 +74,9 @@ fun HomeAPage(
         val layoutHolder = remember { arrayOfNulls<List<HomeASection>>(1) }
         // MetroLoop: T61 a dismissed Three for today card keeps its section while the replacement is on its way.
         val todayPending = HomeATodayPending.state.value != null
-        val layout = stableHomeASections(layoutHolder[0], state, state.loading, todayPending)
+        // MetroLoop: T88 the web's card and trail grow with large text, so the part is as tall as they need.
+        val webHeight = petalsBlockHeight(LocalDensity.current.fontScale, metrics.scale)
+        val layout = stableHomeASections(layoutHolder[0], state, state.loading, todayPending, webHeight)
         layoutHolder[0] = layout
         val drawn = drawnHomeASections(layout, state, todayPending)
         val hasMix = drawn.any { it.part == HomeAPart.MIX }

@@ -25,18 +25,36 @@ const val PETALS_NAME_WIDTH = 348f
 const val PETALS_NAME_MAX_SP = 78f
 const val PETALS_NAME_MIN_SP = 20f
 
-/** The giant name ends above 156; the collage starts at 196 (the mockup's help line between them was removed). */
+/**
+ * The giant name ends at 156 and the collage starts there: the mockup's help line sat between 156 and 196, was removed, and
+ * everything below moved up by those 40 units (T88).
+ */
 const val PETALS_NAME_BOTTOM = 156f
-const val PETALS_STAGE_TOP = 196f
+const val PETALS_STAGE_TOP = 156f
 
-/** The stage must hold the lowest chip: 196 + 412 = 608, and the lowest chip ends at 604. */
+/** The stage must hold the lowest chip: 156 + 412 = 568, and the lowest chip ends at 564. */
 const val PETALS_STAGE_HEIGHT = 412f
+
+/**
+ * The song card and the trail under the stage: the mockup's 612 and 722 less the 40 of the removed help line. The card is 125.6
+ * tall (the mockup's 118 and room under its status line); the trail's box is 96 and starts 8 under the card, because the
+ * mockup's 8 inside its foot put the caption on top of the card's text. The block ends 8 under the trail.
+ */
+const val PETALS_CARD_SIDE = 16f
+const val PETALS_CARD_TOP = 572f
+const val PETALS_CARD_HEIGHT = 125.6f
+const val PETALS_TRAIL_TOP = 705.6f
+const val PETALS_TRAIL_HEIGHT = 96f
+const val PETALS_BLOCK_HEIGHT = 809.6f
 
 /** The stage is the whole phone width; covers and chips live inside it. */
 const val PETALS_BLOCK_WIDTH = 392f
 
-/** The box every cover is drawn in, the biggest one (the middle), so a picture is loaded once at its largest size. */
-const val PETALS_MAX_COVER = 236f
+/** The middle cover's size while a Full song plays (the mockup's 300). */
+const val PETALS_FULL_SIZE = 300f
+
+/** The box every cover is drawn in, the biggest one (the middle during a Full song), so a picture is loaded once at its largest size. */
+const val PETALS_MAX_COVER = PETALS_FULL_SIZE
 
 /** One cover's place: its middle and its drawn size, inside the stage. */
 data class PetalsSlot(
@@ -109,6 +127,24 @@ class PetalsCoverShape(
     ): Outline = Outline.Generic(lobedCoverPath(shape.lobes, shape.depth, size.width))
 }
 
+/**
+ * The pieces of a cover's outline, [length] long, that are drawn when [reached] (0..1) of it is done. The outline starts at
+ * the right and runs clockwise; the line starts at the top, three quarters along, so it wraps past the outline's own start.
+ * The outline itself is never turned: its waves must stay on the cover's waves.
+ */
+fun petalsLineParts(
+    length: Float,
+    reached: Float,
+): List<Pair<Float, Float>> {
+    val start = length * 0.75f
+    val end = start + length * reached.coerceIn(0f, 1f)
+    return when {
+        end <= start -> emptyList()
+        end <= length -> listOf(start to end)
+        else -> listOf(start to length, 0f to end - length)
+    }
+}
+
 /** One cover of the web. */
 data class PetalsCover(
     val artistId: String,
@@ -141,9 +177,17 @@ data class PetalsChip(
  * The covers drawn for [stop]: the middle one first, then the ones around it in the five places, with no artist twice
  * (the rules of [webNodes], which style B shares) and each artist's own shape.
  */
-fun petalsCovers(stop: WebStop): List<PetalsCover> =
+fun petalsCovers(
+    stop: WebStop,
+    full: Boolean = false,
+): List<PetalsCover> =
     webNodes(stop).mapIndexed { index, node ->
-        val slot = if (node.centre) PETALS_CENTRE_SLOT else PETALS_AROUND_SLOTS[index - 1]
+        val slot =
+            when {
+                node.centre && full -> PETALS_CENTRE_SLOT.copy(size = PETALS_FULL_SIZE)
+                node.centre -> PETALS_CENTRE_SLOT
+                else -> PETALS_AROUND_SLOTS[index - 1]
+            }
         PetalsCover(node.artistId, slot.x, slot.y, slot.size, node.centre, petalsShapeFor(node.artistId))
     }
 
@@ -193,9 +237,11 @@ private const val CHIP_LETTER_WIDTH = 8f
 fun petalsChipWidth(
     name: String,
     fontScale: Float = 1f,
+    /** The name's measured text width in design units, when the caller has measured it; then it is used, not a guess. */
+    textWidth: Float? = null,
 ): Float {
     val scale = fontScale.coerceAtLeast(0.1f)
-    val wanted = name.length * CHIP_LETTER_WIDTH * scale + PETALS_CHIP_PADDING * 2f
+    val wanted = (textWidth ?: (name.length * CHIP_LETTER_WIDTH * scale)) + PETALS_CHIP_PADDING * 2f
     return minOf(PETALS_CHIP_MAX_WIDTH * scale, PETALS_CHIP_CAP, wanted, PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN * 2f)
 }
 
@@ -210,8 +256,9 @@ fun petalsChipRect(
     y: Float,
     size: Float,
     fontScale: Float = 1f,
+    textWidth: Float? = null,
 ): PetalsRect {
-    val width = petalsChipWidth(name, fontScale)
+    val width = petalsChipWidth(name, fontScale, textWidth)
     val half = width / 2f
     val shift = maxOf(PETALS_CHIP_MARGIN + half - x, minOf(0f, PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN - half - x))
     return PetalsRect(
@@ -235,3 +282,78 @@ fun petalsChips(
             PetalsChip(cover.artistId, name, petalsChipRect(name, cover.x, cover.y, cover.size, fontScale))
         }
 }
+
+// ---- T88: the card and the trail grow with large text instead of clipping ----
+
+/** The card's title runs up to two lines of 20 at 1.15; its status line is 13 at 1.2; the artist link is a 48 dp target. */
+private const val CARD_TITLE_LINES = 2
+private const val CARD_TITLE_LINE = 20f * 1.15f
+private const val CARD_STATUS_LINE = 13f * 1.2f
+private const val CARD_SLACK = 16f
+private const val TARGET_DP = 48f
+
+/** The trail's caption line is 14 at 1.4 plus 4 under it; its row is 52 tall and at least 48 dp. */
+private const val TRAIL_CAPTION_LINE = 14f * 1.4f
+private const val TRAIL_CAPTION_GAP = 4f
+private const val TRAIL_ROW = 52f
+
+/** The trail's box starts this far under the card. */
+const val PETALS_TRAIL_GAP = 8f
+
+/**
+ * The song card's height in design units for a text size of [fontScale] on a screen of [widthScale] (design unit to dp):
+ * 125.6 at normal text, taller when two title lines, the 48 dp artist link and the status line need it.
+ */
+fun petalsCardHeight(
+    fontScale: Float,
+    widthScale: Float,
+): Float {
+    val fs = fontScale.coerceAtLeast(1f)
+    val link = maxOf(TARGET_DP / widthScale.coerceAtLeast(0.1f), 48f)
+    val needed = CARD_TITLE_LINES * CARD_TITLE_LINE * fs + link + CARD_STATUS_LINE * fs + CARD_SLACK
+    return maxOf(PETALS_CARD_HEIGHT, needed)
+}
+
+/** The trail's height: its caption and its row, at least the mockup's 96. */
+fun petalsTrailHeight(
+    fontScale: Float,
+    widthScale: Float,
+): Float {
+    val fs = fontScale.coerceAtLeast(1f)
+    val row = maxOf(TRAIL_ROW, TARGET_DP / widthScale.coerceAtLeast(0.1f))
+    return maxOf(PETALS_TRAIL_HEIGHT, TRAIL_CAPTION_LINE * fs + TRAIL_CAPTION_GAP + row)
+}
+
+/** Where the trail starts, from the web part's top. */
+fun petalsTrailTop(
+    fontScale: Float,
+    widthScale: Float,
+): Float = PETALS_CARD_TOP + petalsCardHeight(fontScale, widthScale) + PETALS_TRAIL_GAP
+
+/** The web part's height: 809.6 at normal text, more when the card or the trail grew. */
+fun petalsBlockHeight(
+    fontScale: Float,
+    widthScale: Float,
+): Float =
+    petalsTrailTop(fontScale, widthScale) + petalsTrailHeight(fontScale, widthScale) +
+        (PETALS_BLOCK_HEIGHT - PETALS_TRAIL_TOP - PETALS_TRAIL_HEIGHT)
+
+/**
+ * The largest text size, in sp, from [baseSp] down to [minShare] of it, for which [fits] is true; [minShare] of it when none
+ * does. Used so a name is made smaller before a word is ever cut.
+ */
+fun fitSp(
+    baseSp: Float,
+    minShare: Float = 0.6f,
+    fits: (Float) -> Boolean,
+): Float {
+    var share = 1f
+    while (share > minShare) {
+        val sp = baseSp * share
+        if (fits(sp)) return sp
+        share -= FIT_STEP
+    }
+    return baseSp * minShare
+}
+
+private const val FIT_STEP = 0.04f

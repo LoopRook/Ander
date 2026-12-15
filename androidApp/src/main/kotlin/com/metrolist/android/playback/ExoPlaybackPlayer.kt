@@ -96,6 +96,8 @@ import com.metrolist.shared.settings.metroLoopMixesBetweenSongs // MetroLoop: Au
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.isOwnerSeekSource // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.layout.PlayedAudioFormat // MetroLoop: T15
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
@@ -381,6 +383,8 @@ internal fun effectivePlaybackVolume(
 class ExoPlaybackPlayer(
     context: Context,
     private val onPlaybackCommand: () -> Unit = {},
+    private val onOwnerCommand: (ClipOwnerCommand) -> Unit = {}, // MetroLoop: T85
+    private val onOwnerNext: () -> Boolean = { false }, // MetroLoop: T87. True when a Full song handed the kept queue back instead.
     private val isVideoTransitionPending: () -> Boolean = { false },
     private val isCasting: () -> Boolean = { false },
     private val sabrPlaybackCache: SabrPlaybackCache = SabrPlaybackCache(),
@@ -1124,6 +1128,7 @@ class ExoPlaybackPlayer(
         startPlaying: Boolean,
     ) {
         onPlaybackCommand()
+        onOwnerCommand(if (startPlaying) ClipOwnerCommand.PLAY else ClipOwnerCommand.PAUSE) // MetroLoop: T85
         requestCounter++
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         playbackTransitions.clear()
@@ -1172,6 +1177,7 @@ class ExoPlaybackPlayer(
 
     override fun pause() {
         onPlaybackCommand()
+        onOwnerCommand(ClipOwnerCommand.PAUSE) // MetroLoop: T85
         logCommand("pause")
         exo.pause()
         if (nextStarted) nextPlayer?.pause()
@@ -1180,6 +1186,7 @@ class ExoPlaybackPlayer(
 
     override fun resume() {
         onPlaybackCommand()
+        onOwnerCommand(ClipOwnerCommand.PLAY) // MetroLoop: T85
         logCommand("resume")
         if (currentResource == null && retryPendingQueuePlayback()) return
         if (currentSong.value?.isLive == true) {
@@ -1194,6 +1201,7 @@ class ExoPlaybackPlayer(
 
     override fun stop() {
         onPlaybackCommand()
+        onOwnerCommand(ClipOwnerCommand.PAUSE) // MetroLoop: T85
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         controllerClock = null
         displayVolumeState.value = _volume.value
@@ -1247,6 +1255,10 @@ class ExoPlaybackPlayer(
     ) {
         if (currentSong.value?.isLive == true) return
         onPlaybackCommand()
+        // MetroLoop: T85. Only the owner's seeks (the app, notification, headset, car, TV, a connected device) count; queue restore,
+        // error recovery, SponsorBlock and video-mode replacement do not. Next, previous and queue picks are reported by the
+        // classes the owner reaches (PlayerConnection and MediaSessionPlayer), not here.
+        if (isOwnerSeekSource(source.name)) onOwnerCommand(ClipOwnerCommand.MOVE)
         if (nextStarted) cancelNextInternal()
         val target = position.coerceAtLeast(0L)
         recordSeek(exo, target, source)
@@ -1570,6 +1582,7 @@ class ExoPlaybackPlayer(
     override var startPreloadedNextAtEof: ((Long) -> Unit)? = null
 
     override fun skipToNext(resumePlayback: Boolean) {
+        if (onOwnerNext()) return // MetroLoop: T87
         if (resumePlayback && nextStarted && skipDuringCrossfade?.invoke() == true) return
         advanceWithPreloadedNext(
             ready =

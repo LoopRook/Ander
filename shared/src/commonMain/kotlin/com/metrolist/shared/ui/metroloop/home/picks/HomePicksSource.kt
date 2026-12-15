@@ -19,6 +19,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
@@ -116,18 +118,40 @@ class YouTubeHomePicksSource(
             val now = clock.now().toEpochMilliseconds()
             val key = HomeCacheKey(account(), contentLanguage(settings))
             homeCache?.takeIf { it.first == key && now - it.second < HOME_CACHE_MS }?.third?.let { return@withLock it }
-            val first = youtube.getHomePageData()
-            val sections = first.sections.toMutableList()
-            var continuation = first.continuation
-            var pages = 1
-            while (continuation != null && pages < HOME_PAGES) {
-                val (more, next) = youtube.getHomeSectionsContinuation(continuation)
-                sections += more
-                continuation = next
-                pages++
-            }
+            val sections =
+                try {
+                    readHomePages()
+                } catch (e: CancellationException) {
+                    // A new install gets its YouTube visitor while the page loads, and the reader reports that as a
+                    // cancellation. Only a real one may end the refresh; the page is read once more otherwise.
+                    currentCoroutineContext().ensureActive()
+                    try {
+                        readHomePages()
+                    } catch (again: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        throw IllegalStateException("YouTube session changed", again)
+                    }
+                }
+            // Someone else may have signed in while the page loaded: their page must never count as this account's.
+            check(account() == key.account) { "Account changed" }
             sections.also { homeCache = Triple(key, now, it) }
         }
+
+    private suspend fun readHomePages(): List<HomeSection> {
+        val reader = account()
+        val first = youtube.getHomePageData()
+        val sections = first.sections.toMutableList()
+        var continuation = first.continuation
+        var pages = 1
+        while (continuation != null && pages < HOME_PAGES) {
+            check(account() == reader) { "Account changed" }
+            val (more, next) = youtube.getHomeSectionsContinuation(continuation, visitorData = first.visitorData)
+            sections += more
+            continuation = next
+            pages++
+        }
+        return sections
+    }
 
     override suspend fun recaps(): Map<Int, List<SongItem>> {
         val yearNow = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).year

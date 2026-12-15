@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -140,6 +141,10 @@ internal class YouTubeBrowseOperations(
                 chips = (chips + categoryChips).distinctBy { it.title to it.params },
                 sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
                 continuation = continuationToken,
+                // The visitor this page was made for: the session's, or on a new install the one YouTube just gave.
+                visitorData =
+                    session.visitorData?.takeIf { it.isNotBlank() }
+                        ?: (response.responseContext?.get("visitorData") as? JsonPrimitive)?.contentOrNull,
             )
         }
 
@@ -293,9 +298,9 @@ internal class YouTubeBrowseOperations(
         }
     }
 
-    private fun shelfPager() =
+    private fun shelfPager(visitorData: String? = null) =
         BrowseContinuationPager(
-            pageSource = BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin) },
+            pageSource = BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin, visitorData) },
             itemParser = ::parseItem,
         )
 
@@ -311,10 +316,23 @@ internal class YouTubeBrowseOperations(
     private suspend fun browseContinuation(
         token: String,
         setLogin: Boolean,
+        visitorData: String? = null,
     ): BrowseResponse {
         val session = innerTube.sessionSnapshot()
         val revision = SongLikeState.voteObservationRevision()
-        val response = innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
+        val response =
+            innerTube.browse(
+                YouTubeClient.WEB_REMIX,
+                continuation = token,
+                setLogin = setLogin,
+                // The pages after the first belong to the first one's visitor. On a new install the app gets its own visitor
+                // meanwhile, and YouTube answers an empty page when the two differ. Never with a signed-in account: its own
+                // visitor belongs to it, and someone may have signed in since the first page.
+                requestVisitorData =
+                    visitorData?.takeIf {
+                        it.isNotBlank() && it != session.visitorData && !innerTube.hasSapCookieAuth(session)
+                    },
+            )
         check(response.status.isSuccess()) { "Browse continuation failed with HTTP ${response.status.value}" }
         return response.browseResponseWithVotes(
             innerTube,
@@ -329,10 +347,11 @@ internal class YouTubeBrowseOperations(
         token: String,
         isPersonal: Boolean = false,
         loadAllPages: Boolean = true,
+        visitorData: String? = null,
     ): Pair<List<HomeSection>, String?> =
         withContext(responseDecodeDispatcher) {
             val setLogin = isPersonal || innerTube.useLoginForBrowse
-            val response = browseContinuation(token, setLogin)
+            val response = browseContinuation(token, setLogin, visitorData)
             val cont = response.continuationContents?.sectionListContinuation
             val sections =
                 processBrowseSections(
@@ -366,7 +385,7 @@ internal class YouTubeBrowseOperations(
                                 if (section.continuation != null) {
                                     val extra =
                                         shelfRequests.withPermit {
-                                            shelfPager().collectPage(
+                                            shelfPager(visitorData).collectPage(
                                                 section.continuation,
                                                 maxPages = if (loadAllPages) 4 else 0,
                                                 setLogin = setLogin,

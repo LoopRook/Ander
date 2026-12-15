@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- T89: Slate's web with sound: the song card, the trail and what the big panel says while it plays. -->
+    <string name="metroloop_homeb_web_card_like">Like this song</string>
+    <string name="metroloop_homeb_web_card_unlike">Remove the like from this song</string>
+    <string name="metroloop_homeb_web_full_song">Full song</string>
+    <string name="metroloop_homeb_web_whole_song">Whole song</string>
+    <string name="metroloop_homeb_web_full_song_play">Play the whole song by %1$s</string>
+    <string name="metroloop_homeb_web_full_song_playing">Playing the whole song. Tap the big panel to pause</string>
+    <string name="metroloop_homeb_web_sample_playing">Sample playing</string>
+    <string name="metroloop_homeb_web_middle_hear_again">Hear again: %1$s</string>
+    <string name="metroloop_homeb_web_middle_stop">Stop sample of %1$s</string>
+    <string name="metroloop_homeb_web_middle_pause_full">Pause the whole song by %1$s</string>
+    <string name="metroloop_homeb_web_middle_resume_full">Resume the whole song by %1$s</string>
+    <string name="metroloop_homeb_web_trail_empty">Your trail shows up here</string>
+    <plurals name="metroloop_homeb_web_trail_since">
+        <item quantity="one">%1$d new artist since %2$s</item>
+        <item quantity="other">%1$d new artists since %2$s</item>
+    </plurals>
+    <string name="metroloop_homeb_web_trail_back">Go back to %1$s</string>
+    <string name="metroloop_homeb_web_trail_back_liked">Go back to %1$s. You liked them</string>
+    <string name="metroloop_homeb_web_trail_now">%1$s, where you are now</string>
+</resources>

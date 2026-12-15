@@ -42,6 +42,7 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(7, settings.metroLoopHomeNewDays.days)
         assertFalse(settings.metroLoopHomePlayButtonsA)
         assertFalse(settings.metroLoopHomeChipTintA)
+        assertEquals(15, settings.metroLoopSampleSeconds)
         assertTrue(settings.metroLoopHomeTintFollowsA)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
@@ -219,12 +220,17 @@ class MetroLoopHomeStoredValuesTest {
         settings.metroLoopHomeNewDays = HomeNewDays.DAYS_14
         settings.metroLoopHomePlayButtonsA = true
         settings.metroLoopHomeChipTintA = true
+        settings.metroLoopSampleSeconds = 30
+        assertEquals(30, settings.metroLoopSampleSeconds)
         assertEquals(HomeNewDays.DAYS_14, settings.metroLoopHomeNewDays)
         assertEquals(HomeShowsLookA.ROW, settings.metroLoopHomeShowsLookA)
         assertEquals(HomeShowsOrderB.TIME_LEFT, settings.metroLoopHomeShowsOrderB)
         settings.metroloopHomePodcastsJson = "{}"
+        settings.metroloopKeptQueueJson = "{}" // T87
+        assertEquals("{}", settings.metroloopKeptQueueJson)
         assertEquals(before, MetroLoopPresets.detect(settings.metroLoopStyleOptions()))
         assertFalse("metroloopHomePodcastsJson" in METROLOOP_STYLE_KEYS)
+        assertFalse("metroloopKeptQueueJson" in METROLOOP_STYLE_KEYS)
         for (key in HOME_KEYS) {
             assertFalse(key in METROLOOP_STYLE_KEYS, key)
         }
@@ -255,6 +261,7 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_new_days", com.metrolist.shared.constants.MetroLoopHomeNewDaysKey)
         assertEquals("metroloop_home_play_buttons_a", com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey)
         assertEquals("metroloop_home_chip_tint_a", com.metrolist.shared.constants.MetroLoopHomeChipTintAKey)
+        assertEquals("metroloop_sample_seconds", com.metrolist.shared.constants.MetroLoopSampleSecondsKey)
         assertEquals("metroloop_home_tint_follows_a", com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey)
     }
 
@@ -285,6 +292,7 @@ class MetroLoopHomeStoredValuesTest {
                 "metroloop_home_new_days",
                 "metroloop_home_play_buttons_a",
                 "metroloop_home_chip_tint_a",
+                "metroloop_sample_seconds",
             )
     }
 }

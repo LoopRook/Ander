@@ -71,18 +71,18 @@ class HomeAMetricsTest {
         assertEquals(1236.8f, s[2].top, 0.01f)
         assertEquals(500f, s[2].height)
         // The web overlaps the end of New this week by 34. The Petals collage and its chips end at 604; the part stops at
-        // 612, where the mockup's song card starts and the web's sound part will add it.
+        // 572 where the song card starts; the block, with card and trail, is 809.6.
         assertEquals(1702.8f, s[3].top, 0.01f)
-        assertEquals(612f, s[3].height)
-        assertEquals(2348.8f, s[4].top, 0.01f)
-        // Heading 30.8, 12 gap, three rows of 66: ends at 2589.6.
-        assertEquals(2589.6f, s[4].top + s[4].height, 0.01f)
+        assertEquals(809.6f, s[3].height)
+        assertEquals(2546.4f, s[4].top, 0.01f)
+        // Heading 30.8, 12 gap, three rows of 66: ends at 2787.2.
+        assertEquals(2787.2f, s[4].top + s[4].height, 0.01f)
     }
 
     @Test
     fun usedRowsGrowUpToFourAndNoneHidesThePart() {
         val four = homeASections(full(used = 4)).last()
-        assertEquals(2348.8f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
+        assertEquals(2546.4f + 30.8f + 12f + 4 * 66f, four.top + four.height, 0.01f)
         val one = homeASections(full(used = 1)).last()
         assertEquals(30.8f + 12f + 66f, one.height, 0.01f)
         assertTrue(homeASections(full(used = 0)).none { it.part == HomeAPart.USED })

@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_home_mix_play_song
+import com.metrolist.shared.generated.resources.metroloop_home_mix_starter
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known_one
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known_two
@@ -92,7 +94,9 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.b.mixFollowTarget
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.starterCover
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -126,7 +130,7 @@ private fun shapeOf(kind: MixShapeKind) =
 
 /**
  * Style A's Your Mix. An unsettled saved mix (its leader's radio answer is not in yet) keeps the panel and covers but
- * shows getting ready and keeps play off (T65).
+ * shows getting ready and keeps play off (T65). Before any artist can lead, the covers are songs of YouTube's own list.
  */
 @Composable
 fun HomeAMix(
@@ -138,12 +142,14 @@ fun HomeAMix(
     val actions = context.actions
     val metrics = area.metrics
     val mix = state.mix
-    val ids = state.leaders.map { it.id }
+    val starters = remember(state.leaders, mix) { mixStarterSongs(state, MIX_A_COVERS) }
+    val people = remember(state.leaders, starters) { state.leaders.ifEmpty { starters.map { it.starterCover() } } }
+    val ids = people.map { it.id }
     // The mix's own leader is always one of the covers, even when it is the sixth to ninth artist.
     val mixLeaderHolder = remember(ids) { arrayOfNulls<String>(1) }
     if (mixLeaderHolder[0] == null) mixLeaderHolder[0] = mix?.leaderId
     val coverIds = mixACoverIds(ids, mixLeaderHolder[0])
-    val covers = coverIds.mapNotNull { id -> state.leaders.firstOrNull { it.id == id } }
+    val covers = coverIds.mapNotNull { id -> people.firstOrNull { it.id == id } }
     // The part is drawn from the leaders alone; only the numbers and the play button wait for the mix.
     if (covers.isEmpty()) return
     val count = covers.size
@@ -194,12 +200,14 @@ fun HomeAMix(
             counts = counts,
             look = look,
             area = area,
+            starter = starters.isNotEmpty(),
             onSeeSongs = { mix?.let(actions.seeSongs) },
         )
         MixAPlay(look, area, enabled = counts != null, leaderName = leader.name) {
             mix?.let { actions.playSongs(it.songs, 0) }
         }
         covers.forEachIndexed { index, artist ->
+            val starter = starters.firstOrNull { it.id == artist.id }
             key(artist.id) {
                 MixACover(
                     artist = artist,
@@ -208,11 +216,16 @@ fun HomeAMix(
                     look = look,
                     area = area,
                     ppu = ppu,
-                    canTap = count > 1,
+                    canTap = starter != null || count > 1,
+                    playTitle = starter?.title,
                     isLeader = index == order.first(),
                     onTap = {
-                        order = mixAOrder(order, index)
-                        lead(order.first())
+                        if (starter != null) {
+                            mix?.let { actions.playSongs(it.songs, it.songs.indexOf(starter).coerceAtLeast(0)) }
+                        } else {
+                            order = mixAOrder(order, index)
+                            lead(order.first())
+                        }
                     },
                 )
             }
@@ -246,6 +259,7 @@ private fun MixACover(
     ppu: Float,
     canTap: Boolean,
     isLeader: Boolean,
+    playTitle: String?,
     onTap: () -> Unit,
 ) {
     val animationsOn = area.animationsOn
@@ -270,7 +284,12 @@ private fun MixACover(
     val press by pressScale(source, animationsOn)
     var loadFailed by remember(artist.thumbnail) { mutableStateOf(false) }
     val noPicture = artist.thumbnail.isNullOrBlank() || loadFailed
-    val description = if (isLeader) artist.name else stringResource(Res.string.metroloop_homeb_mix_lead_this, artist.name)
+    val description =
+        when {
+            playTitle != null -> stringResource(Res.string.metroloop_home_mix_play_song, playTitle, artist.name)
+            isLeader -> artist.name
+            else -> stringResource(Res.string.metroloop_homeb_mix_lead_this, artist.name)
+        }
     val leadingState = stringResource(Res.string.metroloop_homea_mix_leading)
     val boxDp = area.metrics.dp(COVER_BOX)
     val tap =
@@ -279,7 +298,7 @@ private fun MixACover(
                 .semantics(mergeDescendants = true) {
                     contentDescription = description
                     role = Role.Button
-                    if (isLeader) stateDescription = leadingState
+                    if (isLeader && playTitle == null) stateDescription = leadingState
                 }.clickable(interactionSource = source, indication = null, onClick = onTap)
         } else {
             Modifier.semantics {
@@ -375,6 +394,7 @@ private fun MixAWhy(
     counts: Pair<Int, Int>?,
     look: HomeLook,
     area: HomeASlotArea,
+    starter: Boolean,
     onSeeSongs: () -> Unit,
 ) {
     val metrics = area.metrics
@@ -382,7 +402,8 @@ private fun MixAWhy(
     val measurer = rememberTextMeasurer()
     val font = homeFontFamily()
     val why = look.ink.copy(alpha = WHY_ALPHA)
-    val withNames = mixAWithNames(names, order)
+    // Nobody leads a starter mix, so the first cover's artist is named in the line as well.
+    val withNames = if (starter) names.distinct().take(2) else mixAWithNames(names, order)
     val hasNew = mixPromisesNew(counts)
     val oneMix =
         when (withNames.size) {
@@ -463,7 +484,11 @@ private fun MixAWhy(
                 .width(metrics.dp(MIX_A_WHY_WIDTH)),
         ) {
             Text(
-                stringResource(Res.string.metroloop_homeb_mix_led_by, leader.name),
+                if (starter) {
+                    stringResource(Res.string.metroloop_home_mix_starter)
+                } else {
+                    stringResource(Res.string.metroloop_homeb_mix_led_by, leader.name)
+                },
                 style = ledStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

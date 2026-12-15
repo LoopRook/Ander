@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -37,11 +38,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.android.LocalAppAccountButton
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalOpenPlayer
+import com.metrolist.android.LocalPlayerExpandedOrExpanding // MetroLoop: T89
 import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.db.MusicDatabase
@@ -72,6 +75,7 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
 import com.metrolist.shared.ui.metroloop.home.slateTintRule // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T84
+import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder // MetroLoop: T89
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -175,6 +179,35 @@ fun HomeBRoute(
                 (if (sideState.current() == HomeSide.PODCASTS) podcastScroll else scroll).scrollTo(0)
             }
         }
+    }
+
+    // MetroLoop: T89 the web's session reaches the player through this host while Home is shown (same as Mural). A clip ends,
+    // and the music comes back, when the player opens, the podcast side shows, or the app is not in front.
+    val webHost = remember(playerConnection) { playerConnection?.let { PlayerWebSessionHost(it) } }
+    DisposableEffect(webHost) {
+        webHost?.let { WebSessionHolder.attach(it) }
+        onDispose { webHost?.let { WebSessionHolder.detach(it) } }
+    }
+    val playerOpen = LocalPlayerExpandedOrExpanding.current
+    val awayFromWeb = playerOpen || side == HomeSide.PODCASTS || !lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(awayFromWeb) {
+        if (awayFromWeb) WebSessionHolder.session.onLeaveHome() else WebSessionHolder.session.onHomeBack()
+    }
+
+    // With the screen off no frame is drawn, so the effect above would not run: the lifecycle itself ends the clip.
+    val webCovered = rememberUpdatedState(playerOpen || side == HomeSide.PODCASTS)
+    val webLifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(webLifecycle) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> WebSessionHolder.session.onLeaveHome()
+                    Lifecycle.Event.ON_START -> if (!webCovered.value) WebSessionHolder.session.onHomeBack()
+                    else -> Unit
+                }
+            }
+        webLifecycle.addObserver(observer)
+        onDispose { webLifecycle.removeObserver(observer) }
     }
 
     val animationsOn =

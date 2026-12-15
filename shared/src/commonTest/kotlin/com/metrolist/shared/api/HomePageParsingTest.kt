@@ -311,6 +311,76 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun aVisitorFromBeforeASignInIsNeverSentWithTheAccount() =
+        runBlocking {
+            val bodies = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        bodies += (request.body as TextContent).text
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val innerTube =
+                InnerTube(client, retryDelay = {}).apply { replaceSession("SAPISID=b", "visitor-b", "sync-b", "0", true) }
+            try {
+                val _ = YouTubeRepository(innerTube).getHomeSectionsContinuation("page-2", visitorData = "visitor-a")
+                assertTrue(bodies.isNotEmpty())
+                assertTrue(bodies.none { "visitor-a" in it })
+            } finally {
+                innerTube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun homeContinuationIsAskedAsTheVisitorOfItsFirstPage() =
+        runBlocking {
+            // The visitor at page 1, the visitor at page 2 (a new install gets its own in between), and the one page 2 needs.
+            for (
+            (own, later, expected) in listOf(
+                Triple(null, null, "first-page-visitor"),
+                Triple(null, "late-visitor", "first-page-visitor"),
+                Triple("own-visitor", "own-visitor", "own-visitor"),
+            )
+            ) {
+                val bodies = mutableListOf<String>()
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            bodies += (request.body as TextContent).text
+                            respond(
+                                """{"responseContext":{"visitorData":"first-page-visitor"}}""",
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        },
+                    ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+                val innerTube = InnerTube(client, retryDelay = {}).apply { replaceSession(null, own, null, "0", false) }
+                try {
+                    val repository = YouTubeRepository(innerTube)
+                    val page = repository.getHomePageData()
+                    assertEquals(expected, page.visitorData)
+                    innerTube.replaceSession(null, later, null, "0", false)
+                    val _ = repository.getHomeSectionsContinuation("page-2", visitorData = page.visitorData)
+                    val sent =
+                        Json
+                            .parseToJsonElement(bodies.last())
+                            .jsonObject["context"]
+                            ?.jsonObject
+                            ?.get("client")
+                            ?.jsonObject
+                            ?.get("visitorData")
+                            ?.jsonPrimitive
+                            ?.content
+                    assertEquals(expected, sent)
+                } finally {
+                    innerTube.close()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun homeContinuationPropagatesFailures() =
         runBlocking {
             assertFails { repository("{").getHomeSectionsContinuation("page-1") }

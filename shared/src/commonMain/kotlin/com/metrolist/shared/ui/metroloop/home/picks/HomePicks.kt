@@ -20,6 +20,7 @@ import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.metroloop.home.sound.clipSecondsOf
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -81,9 +82,6 @@ private const val FACTS_MAX_AGE_MS = 10L * 60_000L
 
 /** Debug log tag for one line per web move, with durations only. */
 private const val WEB_MOVE_TAG = "MetroLoopWeb"
-
-/** How long a sample plays. [SongItem.duration] is in seconds; a [Sample] is in milliseconds. */
-private const val SAMPLE_SECONDS = 15
 
 /** How many of the favourite's neighbours are worth a page of their own. */
 private const val STRANGER_PAGES = 5
@@ -845,7 +843,13 @@ class HomePicks(
             val needsUsed = MADE_USED !in needed.made
             val emptyLeaders = needed.leaders.isEmpty()
             val chosen = chosenLeader(needed)
-            val needsMix = if (chosen == null) "" !in needed.mixSettled else chosen.id !in needed.mixSettled
+            // Without lead artists the mix is YouTube's own list. A page without one is asked again at the next visit.
+            val needsMix =
+                if (chosen == null) {
+                    needed.mixOf(needed.leaderId)?.songs.isNullOrEmpty()
+                } else {
+                    chosen.id !in needed.mixSettled
+                }
             val needsHome = needsComeBack || needsUsed || (emptyLeaders && needsMix)
 
             var home: Result<List<HomeSection>> = Result.success(emptyList())
@@ -1047,7 +1051,8 @@ class HomePicks(
                 picks.takeIf { it.isNotEmpty() }?.let {
                     YourMix(leaderId, it, it.filter { song -> facts.song(song) == null }.mapTo(LinkedHashSet()) { song -> song.id })
                 }
-            commitMix(ask, epoch, leaderId, mix, settled = true, requireLeader = false)
+            // A page without songs settles nothing: it must not stop the next answer from filling the mix.
+            commitMix(ask, epoch, leaderId, mix, settled = mix != null, requireLeader = false)
             return
         }
         fetchMix(ask, leader, leaders, facts, now, force = false)
@@ -1064,7 +1069,8 @@ class HomePicks(
         commit { current ->
             if (!askMatches(current, ask) || epoch != epoch(EPOCH_MIX)) return@commit null
             if (requireLeader && current.leaderId != leaderId) return@commit null
-            if (leaderId in current.mixSettled) return@commit null
+            val ownListMissing = !requireLeader && current.mixOf(leaderId)?.songs.isNullOrEmpty()
+            if (leaderId in current.mixSettled && !ownListMissing) return@commit null
             val mixes = if (mix == null) current.mixes else current.mixes + (leaderId to mix)
             val mixSettled = if (settled) current.mixSettled + leaderId else current.mixSettled
             current.copy(
@@ -1485,6 +1491,9 @@ class HomePicks(
         return Parted(null, !failed, similarOut, asked = requested > 0)
     }
 
+    /** The Clip length setting, read each time so a change needs no new request. */
+    private fun sampleSeconds(): Int = clipSecondsOf(settings.metroLoopSampleSeconds)
+
     private suspend fun sampleFor(
         songs: List<SongItem>,
         facts: ListeningFacts,
@@ -1492,14 +1501,14 @@ class HomePicks(
         prefetch: Boolean = false,
         onDetails: ((Duration) -> Unit)? = null,
     ): SampleAnswer {
-        val base = sampleOf(songs, facts, SAMPLE_SECONDS) ?: return SampleAnswer(null, true)
+        val base = sampleOf(songs, facts, sampleSeconds()) ?: return SampleAnswer(null, true)
         if (base.song.duration != null) return SampleAnswer(base, true)
         val key = "details:${base.song.id}"
         val cached = synchronized(memory) { cachedDetailsLocked(base.song.id) }
         if (cached != null) {
             if (songAllowed(cached)) {
                 if (prefetch) clearPrefetchFailure(key) else clearFailure(key)
-                return SampleAnswer(sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, SAMPLE_SECONDS), true)
+                return SampleAnswer(sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, sampleSeconds()), true)
             }
             synchronized(memory) { dropDetailsLocked(cached.id) }
         }
@@ -1523,7 +1532,7 @@ class HomePicks(
             }
             synchronized(memory) { storeDetailsLocked(detailed) }
             if (prefetch) clearPrefetchFailure(key) else clearFailure(key)
-            return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, SAMPLE_SECONDS), true)
+            return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, sampleSeconds()), true)
         } finally {
             onDetails?.invoke(detailsMark.elapsedNow())
         }
