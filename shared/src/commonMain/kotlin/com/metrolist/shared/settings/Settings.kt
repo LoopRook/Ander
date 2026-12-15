@@ -1144,7 +1144,8 @@ class Settings(
 
     // MetroLoop: home styles (T39), standalone and outside the presets. Colours are Longs in the same format as
     // selectedThemeColor (24-bit RGB); the defaults are the plan's ready colours.
-    var metroLoopHomeStyle by preference(MetroLoopHomeStyleKey, HomeStyle.HOME_A) // MetroLoop: T39, T90 Mural is the default for anyone who never chose
+    // MetroLoop: T39, T90 Mural is the default for anyone who never chose
+    var metroLoopHomeStyle by preference(MetroLoopHomeStyleKey, HomeStyle.HOME_A)
     private var metroLoopHomeThemeAStored by preference(MetroLoopHomeThemeAKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
 
     // MetroLoop: T84 Mural has no From cover theme any more: an older stored one is rewritten to Dark, switch on, at startup.
