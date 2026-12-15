@@ -62,11 +62,11 @@ private const val USED_GAP = 34f
 private const val USED_ROW_HEIGHT = 66f
 
 /**
- * The web's part. The mockup's block is 826 tall: the Petals collage (named and drawn from 54 to 604) and then the song
- * card and trail (612 to 818), which the web's sound part adds. Until then the part ends where the song card would start,
- * so the page has no hole and the next part keeps the mockup's 8 units of breathing room under the lowest chip.
+ * The web's part. The mockup's block is 826 tall: the Petals collage (named and drawn from 54 to 604), then the song card and
+ * trail (612 to 818). The removed help line took 40 units with it (156 to 196), so the collage ends at 564, the card runs
+ * 572 to 690, the trail 682 to 778 and the block 786 (T88).
  */
-const val HOME_A_WEB_HEIGHT = 612f
+const val HOME_A_WEB_HEIGHT = PETALS_BLOCK_HEIGHT
 
 /** The room under the last part, besides the bottom bar and mini player (the mockup ends 10.4 below its last row). */
 const val HOME_A_END_MARGIN = 10.4f

@@ -11,15 +11,21 @@ import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 object WebSessionHolder {
-    private var host: WebSessionHost? = null
+    private val hostState = MutableStateFlow<WebSessionHost?>(null)
+
+    /** The attached host, so a style can follow the player it is given. */
+    val hostFlow: StateFlow<WebSessionHost?> = hostState.asStateFlow()
 
     /** The session of this app run. Made on first use; only the main thread asks. */
     val session: WebSession by lazy {
         WebSession(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-            host = { host },
+            host = { hostState.value },
             sampleSeconds = { clipSecondsOf(Settings.shared.metroLoopSampleSeconds) },
             toggleLike = SongLikeState::toggleLike,
         )
@@ -27,11 +33,11 @@ object WebSessionHolder {
 
     /** A home style shows the web: it says how to reach the player. A later call replaces an earlier one. */
     fun attach(newHost: WebSessionHost) {
-        host = newHost
+        hostState.value = newHost
     }
 
     /** The style stops showing the web. Only the host that is attached is removed, so a new style's host is not lost. */
     fun detach(oldHost: WebSessionHost) {
-        if (host === oldHost) host = null
+        if (hostState.value === oldHost) hostState.value = null
     }
 }

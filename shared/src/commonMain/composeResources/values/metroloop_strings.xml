@@ -338,4 +338,25 @@ to you</item>
     <string name="metroloop_home_shows_look">Your shows look</string>
     <string name="metroloop_home_shows_look_list">List</string>
     <string name="metroloop_home_shows_look_row">Sideways row</string>
+    <!-- T88: Mural's web with sound: the song card, the middle cover and the trail. -->
+    <string name="metroloop_homea_web_full_song">Full song</string>
+    <string name="metroloop_homea_web_full_song_on">Playing the whole song</string>
+    <string name="metroloop_homea_web_full_song_desc">Play the whole song by %1$s</string>
+    <string name="metroloop_homea_web_full_song_on_desc">Playing the whole song by %1$s</string>
+    <string name="metroloop_homea_web_like">Like</string>
+    <string name="metroloop_homea_web_liked">Liked</string>
+    <string name="metroloop_homea_web_like_desc">Like this song</string>
+    <string name="metroloop_homea_web_unlike_desc">Unlike this song</string>
+    <string name="metroloop_homea_web_card_artist">Open %1$s</string>
+    <string name="metroloop_homea_web_middle_hear">Hear again: %1$s</string>
+    <string name="metroloop_homea_web_middle_stop">Stop the clip of %1$s</string>
+    <string name="metroloop_homea_web_middle_loading">Loading a clip of %1$s</string>
+    <string name="metroloop_homea_web_middle_pause">Pause the full song of %1$s</string>
+    <string name="metroloop_homea_web_middle_resume">Play the full song of %1$s again</string>
+    <string name="metroloop_homea_web_middle_plain">%1$s</string>
+    <string name="metroloop_homea_web_trail_one">1 new artist since %1$s</string>
+    <string name="metroloop_homea_web_trail_many">%1$d new artists since %2$s</string>
+    <string name="metroloop_homea_web_trail_back">Go back to %1$s</string>
+    <string name="metroloop_homea_web_trail_here">You are here: %1$s</string>
+    <string name="metroloop_homea_web_trail_liked">%1$s, liked</string>
 </resources>

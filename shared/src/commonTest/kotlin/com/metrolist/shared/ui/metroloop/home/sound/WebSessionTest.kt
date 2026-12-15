@@ -68,6 +68,10 @@ class WebSessionTest {
         override fun toggleFullSongPause() {
             pauseToggles++
         }
+
+        override fun fullSongProgress(): Float = 0f
+
+        override val playing: StateFlow<Boolean> = MutableStateFlow(true)
     }
 
     private class Rig(

@@ -31,6 +31,12 @@ interface WebSessionHost {
 
     /** The middle was tapped during a Full song: pause the song, or play it again if it is paused. */
     fun toggleFullSongPause()
+
+    /** 0..1 of the Full song played, read while drawing; 0 when none plays. */
+    fun fullSongProgress(): Float
+
+    /** Whether the owner's player plays now (a Full song that is paused reads false). */
+    val playing: StateFlow<Boolean>
 }
 
 /** What the last outer tap is waiting for: that artist's sample. A later tap replaces it. */
@@ -276,15 +282,15 @@ class WebSession(
      * clip player up once. A Full song goes on.
      */
     fun onViewFraction(fraction: Float) {
-        val visible = fraction >= WEB_CLIP_VIEW_FRACTION
-        if (visible == inView) return
-        inView = visible
-        if (visible) {
-            warmedThisView = false
-            warmUpIfNeeded()
-        } else {
+        if (fraction < WEB_CLIP_VIEW_FRACTION) {
+            inView = false
             endClip()
+            return
         }
+        if (inView) return
+        inView = true
+        warmedThisView = false
+        warmUpIfNeeded()
     }
 
     /** Home was left (tab, opened page, player, podcast side), the screen locked, or the app went to the background. */
