@@ -1077,6 +1077,9 @@ class Settings(
     // MetroLoop: T56 the podcast side's first-seen store, handled like the two above.
     var metroloopHomePodcastsJson by blobPreference("metroloopHomePodcastsJson")
 
+    // MetroLoop: T87 the owner's queue kept aside during a Full song, so a killed app can bring it back. Never in the style keys.
+    var metroloopKeptQueueJson by blobPreference("metroloopKeptQueueJson")
+
     var enableSystemWindowFrame by preference(false)
     var minimizeToTrayOnClose by preference(defaultMinimizeToTrayOnClose())
     var desktopTrayToggleOnClick by preference(true)

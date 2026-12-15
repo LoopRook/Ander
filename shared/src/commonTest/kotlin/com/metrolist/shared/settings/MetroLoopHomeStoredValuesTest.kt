@@ -139,8 +139,11 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(HomeShowsLookA.ROW, settings.metroLoopHomeShowsLookA)
         assertEquals(HomeShowsOrderB.TIME_LEFT, settings.metroLoopHomeShowsOrderB)
         settings.metroloopHomePodcastsJson = "{}"
+        settings.metroloopKeptQueueJson = "{}" // T87
+        assertEquals("{}", settings.metroloopKeptQueueJson)
         assertEquals(before, MetroLoopPresets.detect(settings.metroLoopStyleOptions()))
         assertFalse("metroloopHomePodcastsJson" in METROLOOP_STYLE_KEYS)
+        assertFalse("metroloopKeptQueueJson" in METROLOOP_STYLE_KEYS)
         for (key in HOME_KEYS) {
             assertFalse(key in METROLOOP_STYLE_KEYS, key)
         }
