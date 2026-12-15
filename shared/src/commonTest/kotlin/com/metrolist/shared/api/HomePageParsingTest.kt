@@ -311,6 +311,45 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun homeContinuationIsAskedAsTheVisitorOfItsFirstPageOnlyWithoutOneOfItsOwn() =
+        runBlocking {
+            for ((own, expected) in listOf(null to "first-page-visitor", "own-visitor" to "own-visitor")) {
+                val bodies = mutableListOf<String>()
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            bodies += (request.body as TextContent).text
+                            respond(
+                                """{"responseContext":{"visitorData":"first-page-visitor"}}""",
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        },
+                    ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+                val innerTube = InnerTube(client, retryDelay = {}).apply { replaceSession(null, own, null, "0", false) }
+                try {
+                    val repository = YouTubeRepository(innerTube)
+                    val page = repository.getHomePageData()
+                    assertEquals("first-page-visitor", page.visitorData)
+                    val _ = repository.getHomeSectionsContinuation("page-2", visitorData = page.visitorData)
+                    val sent =
+                        Json
+                            .parseToJsonElement(bodies.last())
+                            .jsonObject["context"]
+                            ?.jsonObject
+                            ?.get("client")
+                            ?.jsonObject
+                            ?.get("visitorData")
+                            ?.jsonPrimitive
+                            ?.content
+                    assertEquals(expected, sent)
+                } finally {
+                    innerTube.close()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun homeContinuationPropagatesFailures() =
         runBlocking {
             assertFails { repository("{").getHomeSectionsContinuation("page-1") }

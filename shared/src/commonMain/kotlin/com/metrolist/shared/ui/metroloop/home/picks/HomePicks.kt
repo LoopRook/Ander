@@ -845,7 +845,13 @@ class HomePicks(
             val needsUsed = MADE_USED !in needed.made
             val emptyLeaders = needed.leaders.isEmpty()
             val chosen = chosenLeader(needed)
-            val needsMix = if (chosen == null) "" !in needed.mixSettled else chosen.id !in needed.mixSettled
+            // Without lead artists the mix is YouTube's own list. A page without one is asked again at the next visit.
+            val needsMix =
+                if (chosen == null) {
+                    needed.mixOf(needed.leaderId)?.songs.isNullOrEmpty()
+                } else {
+                    chosen.id !in needed.mixSettled
+                }
             val needsHome = needsComeBack || needsUsed || (emptyLeaders && needsMix)
 
             var home: Result<List<HomeSection>> = Result.success(emptyList())

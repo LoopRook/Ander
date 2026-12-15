@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -140,6 +141,7 @@ internal class YouTubeBrowseOperations(
                 chips = (chips + categoryChips).distinctBy { it.title to it.params },
                 sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
                 continuation = continuationToken,
+                visitorData = (response.responseContext?.get("visitorData") as? JsonPrimitive)?.contentOrNull,
             )
         }
 
@@ -311,10 +313,18 @@ internal class YouTubeBrowseOperations(
     private suspend fun browseContinuation(
         token: String,
         setLogin: Boolean,
+        visitorData: String? = null,
     ): BrowseResponse {
         val session = innerTube.sessionSnapshot()
         val revision = SongLikeState.voteObservationRevision()
-        val response = innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
+        val response =
+            innerTube.browse(
+                YouTubeClient.WEB_REMIX,
+                continuation = token,
+                setLogin = setLogin,
+                // A new install has no visitor of its own yet, and the pages after the first belong to the first one's.
+                requestVisitorData = visitorData.takeIf { session.visitorData.isNullOrBlank() },
+            )
         check(response.status.isSuccess()) { "Browse continuation failed with HTTP ${response.status.value}" }
         return response.browseResponseWithVotes(
             innerTube,
@@ -329,10 +339,11 @@ internal class YouTubeBrowseOperations(
         token: String,
         isPersonal: Boolean = false,
         loadAllPages: Boolean = true,
+        visitorData: String? = null,
     ): Pair<List<HomeSection>, String?> =
         withContext(responseDecodeDispatcher) {
             val setLogin = isPersonal || innerTube.useLoginForBrowse
-            val response = browseContinuation(token, setLogin)
+            val response = browseContinuation(token, setLogin, visitorData)
             val cont = response.continuationContents?.sectionListContinuation
             val sections =
                 processBrowseSections(
