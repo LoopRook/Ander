@@ -148,7 +148,10 @@ class WebSoundController(
     /** T87. True while a Full song is the owner's music: the one-song queue must not be extended. */
     val fullSongActive: Boolean get() = fullModel.active
 
-    /** T87. The live queue is a Full song's one-song queue that is not the owner's (also after it ended, until the owner changes the queue). */
+    /**
+     * T87. The live queue is a Full song's one-song queue that is not the owner's (also after it ended, until the owner
+     * changes the queue).
+     */
     val keepsOneSongQueue: Boolean get() = fullModel.active || fullModel.leftover
 
     /** T87. Counts the times a Full song has handed the owner's queue back. A late "resume after a move" checks it. */

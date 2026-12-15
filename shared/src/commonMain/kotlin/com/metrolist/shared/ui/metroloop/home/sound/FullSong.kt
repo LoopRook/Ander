@@ -100,7 +100,8 @@ data class FullSongStep(
 )
 
 /**
- * A kept queue is used at the next start only if it is newer than the normal saved queue (a tie goes to the normal one): a newer normal save means the
+ * A kept queue is used at the next start only if it is newer than the normal saved queue (a tie goes to the normal one): a
+ * newer normal save means the
  * owner changed the queue after the Full song began, and their choice wins. Both are the times (ms) the states were written;
  * 0 means unknown (an older save).
  */

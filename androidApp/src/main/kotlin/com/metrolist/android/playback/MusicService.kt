@@ -1049,8 +1049,8 @@ class MusicService :
     /**
      * MetroLoop: T87. Puts the owner's kept queue back at its index and position, with its shuffle and repeat, playing only if
      * it was playing. The host prepared the queue off the main thread while the Full song played; this is the quick part, on
-     * the main thread, with no gap. False (nothing stopped) when there is no queue to put back. After a failed load the failed song's error stays (no stop), and a return in this process also puts back the
-     * playlist paging and radio continuation the queue had.
+     * the main thread, with no gap. False (nothing stopped) when there is no queue to put back. After a failed load the
+     * failed song's error stays (no stop), and a return in this process also puts back the playlist paging and radio continuation the queue had.
      */
     private fun commitKeptQueue(
         prepared: Any,
@@ -1088,7 +1088,8 @@ class MusicService :
         return WarmUpFacts(
             connected = PlaybackNetworkStateStore.current.connected,
             metered = connectivity?.isActiveNetworkMetered == true,
-            dataSaverOn = connectivity?.restrictBackgroundStatus.let { it != null && it != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED },
+            dataSaverOn =
+                connectivity?.restrictBackgroundStatus.let { it != null && it != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED },
         )
     }
 
@@ -1115,7 +1116,10 @@ class MusicService :
     /** MetroLoop: T85. The playing state a cast hand-off reads: `isPlaying`, plus music a clip holds or is giving back. */
     private fun playingForHandover(): Boolean = handoverPlaying(player.isPlaying.value, clipHoldsMusic())
 
-    /** MetroLoop: T87. The owner asked for next (or something did on their behalf): true when a Full song took it and handed the queue back. */
+    /**
+     * MetroLoop: T87. The owner asked for next (or something did on their behalf): true when a Full song took it and handed
+     * the queue back.
+     */
     fun fullSongNext(): Boolean = webSound?.onOwnerNext() == true
 
     /**

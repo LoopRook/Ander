@@ -107,7 +107,8 @@ internal class AndroidListeningHistory(
         listeningSongId = null
         listeningClock.reset()
         listeningIsPlaying = false
-        val qualifies = song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L
+        val qualifies =
+            song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L
         if (song != null) carry.finished(song.id, playTime, counted = alreadyCounted || qualifies) // MetroLoop: T87
         if (qualifies && !alreadyCounted && song != null) {
             val previousWrite = pendingWrite

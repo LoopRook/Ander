@@ -350,7 +350,8 @@ class MediaSessionPlayer(
     private val onExplicitPlay: () -> Unit = {},
     private val onExplicitPause: () -> Unit = {},
     private val onOwnerMove: () -> Unit = {}, // MetroLoop: T85. Next, previous or a queue pick from the notification, headset, car, TV.
-    private val onOwnerNext: () -> Boolean = { false }, // MetroLoop: T87. True when a Full song took the next (it hands the owner's queue back).
+    // MetroLoop: T87. True when a Full song took the next (it hands the owner's queue back).
+    private val onOwnerNext: () -> Boolean = { false },
     private val fullSongOn: () -> Boolean = { false }, // MetroLoop: T87. A Full song plays: outside controllers are still offered "next".
     private val artworkUri: (String?) -> Uri? = { it?.let(::canonicalArtworkUrl)?.toUri() },
     private val mediaItemResolver: (MediaItem) -> SongItem? = { null },

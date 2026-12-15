@@ -203,7 +203,11 @@ internal class AndroidFullSongHost(
 
     override fun keepQueue(wasPlaying: Boolean) {
         val state = snapshot() ?: return
-        val record = KeptQueueRecord(wasPlaying = wasPlaying, state = state.copy(playWhenReady = wasPlaying, playbackState = if (wasPlaying) 3 else 1))
+        val record =
+            KeptQueueRecord(
+                wasPlaying = wasPlaying,
+                state = state.copy(playWhenReady = wasPlaying, playbackState = if (wasPlaying) 3 else 1),
+            )
         val held = Kept(record, liveSession()).also { kept = it }
         scope.launch(prepareContext) { held.prepared = runCatching { prepare(record.state) }.getOrNull() }
         // The owner turned the saved queue off: nothing of theirs is written, so a killed app does not bring it back.

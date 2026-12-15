@@ -99,7 +99,13 @@ class FullSongHostTest {
             val storage =
                 KeptQueueStorage(scope, sink = { written += it }, retryDelayMs = 10, maxTries = 3)
             // A write that fails for a while, then a clear arrives: only the clear may land.
-            val failing = KeptQueueStorage(scope, sink = { if (blockedOnce[0]) throw IllegalStateException("disk") else written += it }, 10, 3)
+            val failing =
+                KeptQueueStorage(
+                    scope,
+                    sink = { if (blockedOnce[0]) throw IllegalStateException("disk") else written += it },
+                    retryDelayMs = 10,
+                    maxTries = 3,
+                )
             failing.write(record(savedAtMs = 1))
             failing.clear()
             blockedOnce[0] = false
