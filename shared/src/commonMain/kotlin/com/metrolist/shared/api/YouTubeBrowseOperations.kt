@@ -295,9 +295,9 @@ internal class YouTubeBrowseOperations(
         }
     }
 
-    private fun shelfPager() =
+    private fun shelfPager(visitorData: String? = null) =
         BrowseContinuationPager(
-            pageSource = BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin) },
+            pageSource = BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin, visitorData) },
             itemParser = ::parseItem,
         )
 
@@ -377,7 +377,7 @@ internal class YouTubeBrowseOperations(
                                 if (section.continuation != null) {
                                     val extra =
                                         shelfRequests.withPermit {
-                                            shelfPager().collectPage(
+                                            shelfPager(visitorData).collectPage(
                                                 section.continuation,
                                                 maxPages = if (loadAllPages) 4 else 0,
                                                 setLogin = setLogin,
