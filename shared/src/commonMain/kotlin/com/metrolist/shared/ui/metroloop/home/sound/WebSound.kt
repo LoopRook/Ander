@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class ClipPhase { IDLE, LOADING, PLAYING, FULL_SONG }
 
+// T87: the clip reducer only ever holds IDLE, LOADING and PLAYING. FULL_SONG is added by the controller (see FullSong.kt),
+// so a clip can play over a Full song and the state is FULL_SONG again when it ends.
+
 data class WebSoundState(
     val phase: ClipPhase = ClipPhase.IDLE,
     val artistId: String? = null,
@@ -35,11 +38,20 @@ interface WebSound {
     /** Ends the clip and gives the music back. */
     fun stop()
 
-    /** T87. A no-op until then. */
+    /**
+     * T87. Ends the clip, keeps the owner's queue, and plays this one song from the start as a normal play. When it ends,
+     * or the owner presses next, the kept queue returns. `state.phase` is FULL_SONG until then.
+     */
     fun fullSong(
         artistId: String,
         song: SongItem,
     )
+
+    /**
+     * T87. Gets the first clip ready ahead of time: makes the clip player and warms the stream lookup once per app start,
+     * with no sound, and not on metered data with Data Saver on. [song] is any song the lookup can be done for.
+     */
+    fun warmUp(song: SongItem)
 }
 
 /** A clip that has not started making sound after this long ends quietly and the music comes back. */
@@ -124,6 +136,9 @@ sealed interface ClipEvent {
 
     /** The service is going away: the clip ends and the music is not touched. */
     data object Shutdown : ClipEvent
+
+    /** T87. A Full song starts or returns the kept queue: the clip ends and the music is not touched (it is being replaced). */
+    data object MusicReplaced : ClipEvent
 
     data class Ready(
         val token: Long,
@@ -212,7 +227,7 @@ fun reduceClip(
             if (!event.allowed && model.active()) allowed.idle(resume = true) else ClipStep(allowed)
         }
 
-        ClipEvent.MusicStarted, ClipEvent.OwnerPaused, ClipEvent.Shutdown -> {
+        ClipEvent.MusicStarted, ClipEvent.OwnerPaused, ClipEvent.Shutdown, ClipEvent.MusicReplaced -> {
             if (model.active()) model.idle(resume = false) else ClipStep(model)
         }
 
@@ -256,7 +271,7 @@ private fun play(
     event: ClipEvent.Play,
 ): ClipStep {
     val state = model.state
-    if (!state.clipsAllowed || state.phase == ClipPhase.FULL_SONG || event.sample.lengthMs <= 0) return ClipStep(model)
+    if (!state.clipsAllowed || event.sample.lengthMs <= 0) return ClipStep(model)
     val firstClip = !model.active()
     val token = model.token + 1
     val pausing = firstClip && event.musicPlaying

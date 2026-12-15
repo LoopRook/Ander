@@ -71,6 +71,33 @@ interface ClipEngine {
 
     /** Where the clip is in its song, in milliseconds. */
     fun positionMs(): Long
+
+    /** T87. Gets the clip player and the stream lookup ready, once per app start, with no sound. */
+    fun warmUp(song: SongItem) = Unit
+}
+
+/**
+ * T87. The owner's queue, as far as a Full song needs it. Every call happens on the service's main thread. The host also
+ * watches the queue it made for the Full song and calls [WebSoundController.onQueueChanged] when the owner changes it.
+ */
+interface FullSongHost {
+    /** Does the owner have a queue to keep? */
+    val hasQueue: Boolean
+
+    /** Saves the queue, its index, position, modes and title in memory and in storage. [wasPlaying] is stored with it. */
+    fun keepQueue(wasPlaying: Boolean)
+
+    /** Plays this one song from the start through the normal player; no radio or autoplay extends it. */
+    fun playFullSong(song: SongItem)
+
+    /** Plays the song the normal way (casting or Listen Together). Keeps nothing. */
+    fun playNormally(song: SongItem)
+
+    /** Puts the kept queue back at its index and position, playing only if [play]; clears it from storage. */
+    fun returnKept(play: Boolean)
+
+    /** Forgets the kept queue, in memory and in storage. */
+    fun dropKept()
 }
 
 class WebSoundController(
@@ -84,13 +111,23 @@ class WebSoundController(
      * for music the owner paused, and never gets "paused" for music that was given back.
      */
     private val onHoldEnded: () -> Unit = {},
+    /** T87. Null with Home style Metrolist: a Full song then does nothing. */
+    private val full: FullSongHost? = null,
 ) : WebSound,
     ClipEngineEvents {
     private var model = ClipModel()
     private var timeout: Job? = null
     private var ownDepth = 0
+    private var fullModel = FullSongModel()
     private val _state = MutableStateFlow(model.state)
     override val state: StateFlow<WebSoundState> = _state.asStateFlow()
+
+    /** T87. True while a Full song is the owner's music: the one-song queue must not be saved as theirs or extended. */
+    val fullSongActive: Boolean get() = fullModel.active
+
+    /** T87. Counts the times a Full song has handed the owner's queue back. A late "resume after a move" checks it. */
+    var returnCount: Long = 0
+        private set
 
     init {
         engine.events = this
@@ -115,10 +152,80 @@ class WebSoundController(
     override fun fullSong(
         artistId: String,
         song: SongItem,
-    ) = Unit // T87
+    ) {
+        val host = full ?: return
+        // A clip holding the music still counts as playing: "playing" means as it was before the clip.
+        val playing = music.wantsToPlay || model.holdingMusic
+        runFull(FullSongEvent.Start(artistId, song, model.state.clipsAllowed, playing, host.hasQueue))
+    }
+
+    override fun warmUp(song: SongItem) = engine.warmUp(song)
+
+    /** T87. The song reached its end. True when the kept queue came back: the normal end-of-song handling must stop there. */
+    fun onSongEnded(stopAfterSong: Boolean): Boolean = runFull(FullSongEvent.SongEnded(stopAfterSong))
+
+    /** T87. The owner pressed next. True when the kept queue came back: the next is done and must not also skip. */
+    fun onOwnerNext(): Boolean = runFull(FullSongEvent.OwnerNext)
+
+    /** T87. The one-song queue was replaced or edited: the kept queue is dropped and the owner's choice wins. */
+    fun onQueueChanged() {
+        runFull(FullSongEvent.QueueChanged)
+    }
+
+    private fun runFull(event: FullSongEvent): Boolean {
+        val host = full ?: return false
+        val step = reduceFullSong(fullModel, event)
+        fullModel = step.model
+        var returned = false
+        for (effect in step.effects) {
+            when (effect) {
+                is FullSongEffect.KeepQueue -> {
+                    host.keepQueue(effect.wasPlaying)
+                }
+
+                is FullSongEffect.PlayFull -> {
+                    // The clip ends without giving the old music back: it is being replaced.
+                    dispatch(ClipEvent.MusicReplaced)
+                    publish()
+                    host.playFullSong(effect.song)
+                }
+
+                is FullSongEffect.PlayNormally -> {
+                    host.playNormally(effect.song)
+                }
+
+                is FullSongEffect.ReturnKept -> {
+                    dispatch(ClipEvent.MusicReplaced)
+                    returnCount++
+                    host.returnKept(effect.play)
+                    returned = true
+                }
+
+                FullSongEffect.DropKept -> {
+                    host.dropKept()
+                }
+            }
+        }
+        publish()
+        return returned
+    }
+
+    /** The clip's own state while a clip is on; otherwise FULL_SONG while a Full song is the owner's music. */
+    private fun publish() {
+        val clip = model.state
+        _state.value =
+            if (clip.phase == ClipPhase.IDLE && fullModel.active) {
+                WebSoundState(ClipPhase.FULL_SONG, fullModel.artistId, fullModel.song, clipsAllowed = clip.clipsAllowed)
+            } else {
+                clip
+            }
+    }
 
     /** False while casting or in Listen Together. */
-    fun setClipsAllowed(allowed: Boolean) = dispatch(ClipEvent.ClipsAllowed(allowed))
+    fun setClipsAllowed(allowed: Boolean) {
+        dispatch(ClipEvent.ClipsAllowed(allowed))
+        runFull(FullSongEvent.ClipsAllowed(allowed))
+    }
 
     /**
      * The owner's music started. Only counts when the music really wants to play now: a late report of our own resume
@@ -173,7 +280,7 @@ class WebSoundController(
             timeout = null
         }
         // The state is published before the effects run, so a tap is never drawn after the sound it caused.
-        _state.value = model.state
+        publish()
         for (effect in step.effects) {
             when (effect) {
                 ClipEffect.PauseMusic -> {

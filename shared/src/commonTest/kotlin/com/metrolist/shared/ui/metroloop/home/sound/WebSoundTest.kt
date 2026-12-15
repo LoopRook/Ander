@@ -280,11 +280,13 @@ class WebSoundTest {
     }
 
     @Test
-    fun theFullSongPhaseIsLeftAloneUntilT87() {
-        val model = ClipModel(state = WebSoundState(phase = ClipPhase.FULL_SONG, artistId = "UC1"))
-        val (after, effects) = run(model, ClipEvent.Play("UC2", sample("b"), musicPlaying = true), ClipEvent.Stop)
-        assertEquals(model, after)
-        assertTrue(effects.isEmpty())
+    fun theClipReducerNeverMakesFullSongAPhaseOfItsOwn() {
+        // T87: a clip may play over a Full song, so the clip reducer does not refuse it. FULL_SONG is the controller's.
+        val (after, effects) = run(ClipModel(), ClipEvent.Play("UC2", sample("b"), musicPlaying = true))
+        assertEquals(ClipPhase.LOADING, after.state.phase)
+        assertTrue(effects.any { it is ClipEffect.StartClip })
+        val (ended, _) = run(after, ClipEvent.MusicReplaced)
+        assertEquals(ClipPhase.IDLE, ended.state.phase)
     }
 
     @Test
