@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.android.LocalAppAccountButton
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlayerExpandedOrExpanding // MetroLoop: T89
 import com.metrolist.android.LocalOpenPlayer
 import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -68,6 +69,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeHolder
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder
+import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder // MetroLoop: T89
 import com.metrolist.shared.ui.metroloop.home.slateTintRule // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T84
@@ -161,6 +163,17 @@ fun HomeBRoute(
             }
         }
     }
+
+    // MetroLoop: T89 the web's session reaches the player through this host while Home is shown (same as Mural). A clip ends,
+    // and the music comes back, when the player opens, the podcast side shows, or the app is not in front.
+    val webHost = remember(playerConnection) { playerConnection?.let { PlayerWebSessionHost(it) } }
+    DisposableEffect(webHost) {
+        webHost?.let { WebSessionHolder.attach(it) }
+        onDispose { webHost?.let { WebSessionHolder.detach(it) } }
+    }
+    val playerOpen = LocalPlayerExpandedOrExpanding.current
+    val awayFromWeb = playerOpen || side == HomeSide.PODCASTS || !lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(awayFromWeb) { if (awayFromWeb) WebSessionHolder.session.onLeaveHome() }
 
     val animationsOn =
         remember(context) {

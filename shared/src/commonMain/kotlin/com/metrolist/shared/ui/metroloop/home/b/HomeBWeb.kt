@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -86,6 +87,12 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
+import com.metrolist.shared.ui.metroloop.home.sound.LineKind
+import com.metrolist.shared.ui.metroloop.home.sound.MiddleState
+import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
+import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
+import com.metrolist.shared.state.SongLikeState
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -179,15 +186,25 @@ fun HomeBWeb(
     sceneTop: Float,
     scroll: () -> Float,
     actions: HomeBActions,
-    /** T89: what the web shows of the sound (card, trail, line). Null until the page passes the session's state. */
-    ui: HomeBWebUi? = null,
-    /** T89: the taps for [ui]. Null keeps the old behaviour: a tap on the big panel opens the artist. */
-    taps: HomeBWebTaps? = null,
-    /** T89: how far the clip or Full song is, 0 to 1. Read only while drawing, so it never recomposes. */
-    progress: () -> Float = { 0f },
 ) {
     // A held slot may have no web (or no artists around the middle) to draw. Guard before any composable state.
     val stop = state.web?.takeIf { webNodes(it).size > 1 } ?: return
+    // T89: the shared session decides what a tap does and what the card and the line show; this file draws it.
+    val session = remember { WebSessionHolder.session }
+    val sessionState by session.state.collectAsState()
+    val host by WebSessionHolder.hostFlow.collectAsState()
+    val soundFlow = remember(host) { host?.sound?.state ?: MutableStateFlow(WebSoundState()) }
+    val soundState by soundFlow.collectAsState()
+    val fullPlayingFlow = remember(host) { host?.playing ?: MutableStateFlow(false) }
+    val fullPlaying by fullPlayingFlow.collectAsState()
+    val view = session.view(soundState, fullPlaying)
+    val likedIds by SongLikeState.likedSongIds.collectAsState()
+    LaunchedEffect(likedIds) { session.onLikedIds(likedIds) }
+    LaunchedEffect(stop.centre, state.sample) { session.onWeb(stop.centre, state.sample) }
+    DisposableEffect(Unit) { onDispose { session.onLeaveHome() } }
+    val progress: () -> Float = {
+        if (view.fullSongOn) host?.fullSongProgress() ?: 0f else host?.sound?.progress() ?: 0f
+    }
     val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
     // The cover just tapped, until the new web arrives (a new stop starts this over) or the move ends without moving.
     var tapped by remember(stop) { mutableStateOf<String?>(null) }
@@ -201,6 +218,25 @@ fun HomeBWeb(
     val similar = stringResource(Res.string.metroloop_homeb_web_similar, stop.centre.title)
     val like = stringResource(Res.string.metroloop_homeb_web_like, stop.centre.title)
     val side = metrics.dp(SIDE)
+    val ui =
+        HomeBWebUi(
+            phase =
+                when (view.line) {
+                    LineKind.NONE -> ClipPhase.IDLE
+                    LineKind.FAINT -> ClipPhase.LOADING
+                    LineKind.CLIP -> ClipPhase.PLAYING
+                    LineKind.FULL -> ClipPhase.FULL_SONG
+                },
+            fullSongPaused = view.middle == MiddleState.FULL_PAUSED,
+            clipsAllowed = view.clipsAllowed,
+            card =
+                if (view.hasCard && view.songTitle != null) {
+                    WebCardUi(view.songTitle, view.artistId, view.artistName.orEmpty(), view.liked)
+                } else {
+                    null
+                },
+            trail = sessionState.trail,
+        )
     val samplePlaying = stringResource(Res.string.metroloop_homeb_web_sample_playing)
     val wholeSong = stringResource(Res.string.metroloop_homeb_web_whole_song)
 
@@ -211,8 +247,8 @@ fun HomeBWeb(
             when {
                 centre ->
                     when {
-                        ui?.phase == ClipPhase.PLAYING -> samplePlaying
-                        ui?.phase == ClipPhase.FULL_SONG -> wholeSong
+                        ui.phase == ClipPhase.PLAYING -> samplePlaying
+                        ui.phase == ClipPhase.FULL_SONG -> wholeSong
                         stop.mostPlayed -> playMost
                         else -> null
                     }
@@ -239,15 +275,14 @@ fun HomeBWeb(
     val resumeFull = stringResource(Res.string.metroloop_homeb_web_middle_resume_full, middleName)
     val middleLabel: String? =
         when {
-            ui == null || taps == null -> null
             ui.fullSong -> if (ui.fullSongPaused) resumeFull else pauseFull
             !ui.clipsAllowed -> middleName
             ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.LOADING -> stopSample
             else -> hearAgain
         }
-    val middleEnabled = ui == null || taps == null || ui.fullSong || ui.clipsAllowed
+    val middleEnabled = ui.fullSong || ui.clipsAllowed
     val panelLine =
-        if (ui != null && tapped == null && ui.phase != ClipPhase.IDLE) {
+        if (tapped == null && ui.phase != ClipPhase.IDLE) {
             PanelLine(bar = ui.fullSong, progress = if (ui.phase == ClipPhase.LOADING) LoadingLine else progress)
         } else {
             null
@@ -263,8 +298,38 @@ fun HomeBWeb(
             webPartVisibleFraction(sceneTop, WEB_SECTION_HEIGHT, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
         }.distinctUntilChanged().collectLatest { visible ->
             if (visible) actions.prefetchWeb()
+            session.onViewFraction(if (visible) 1f else 0f)
         }
     }
+
+    fun tap(
+        artist: ArtistItem,
+        centre: Boolean,
+    ) {
+        if (centre) {
+            session.onMiddleTap()
+        } else if (tapped == null) {
+            tapped = artist.id
+            session.onOuterTap(artist)
+            // If the web has not moved when this ends, the panels go back; if the artist has no similar artists, open
+            // that artist's page instead of leaving a dead-end web.
+            actions.goTo(artist) { result ->
+                tapped = null
+                session.onMoveFinished(artist.id, result == WebMoveResult.MOVED)
+                if (active && result == WebMoveResult.NO_SIMILAR) {
+                    actions.openArtist(artist.id)
+                }
+            }
+        }
+    }
+    val taps =
+        HomeBWebTaps(
+            onMiddle = { tap(stop.centre, centre = true) },
+            onArtist = actions.openArtist,
+            onLike = session::onHeartTap,
+            onFullSong = session::onFullSongTap,
+            onTrail = { artist -> tap(ArtistItem(artist.id, artist.name, artist.pictureUrl), centre = false) },
+        )
 
     Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         Text(
@@ -315,26 +380,12 @@ fun HomeBWeb(
                             middleLabel = middleLabel,
                             middleEnabled = middleEnabled,
                             line = panelLine,
-                        ) { artist ->
-                            if (motion.artistId == centreId) {
-                                if (taps == null) actions.openArtist(artist.id) else taps.onMiddle()
-                            } else if (tapped == null) {
-                                tapped = artist.id
-                                // If the web has not moved when this ends, the panels go back; if the artist has no
-                                // similar artists, open that artist's page instead of leaving a dead-end web.
-                                actions.goTo(artist) { result ->
-                                    tapped = null
-                                    if (active && result == WebMoveResult.NO_SIMILAR) {
-                                        actions.openArtist(artist.id)
-                                    }
-                                }
-                            }
-                        }
+                        ) { artist -> tap(artist, motion.artistId == centreId) }
                     }
                 }
         }
         // The song card and the trail, under the scene (T89). They are drawn only when the page passes the sound's state.
-        if (ui != null && taps != null) {
+        run {
             ui.card?.let { card ->
                 Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true; traversalIndex = CARD_ORDER }) {
                     HomeBWebCard(card, ui.fullSong, look, metrics, pxPerDesign, fontScale, taps)
