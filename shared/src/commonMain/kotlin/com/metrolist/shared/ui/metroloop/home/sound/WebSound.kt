@@ -1,0 +1,212 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T85: the clip state machine for "Go somewhere new". Pure: no player, no clock, no Android.
+ */
+
+package com.metrolist.shared.ui.metroloop.home.sound
+
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.metroloop.home.picks.Sample
+import kotlinx.coroutines.flow.StateFlow
+
+enum class ClipPhase { IDLE, LOADING, PLAYING, FULL_SONG }
+
+data class WebSoundState(
+    val phase: ClipPhase = ClipPhase.IDLE,
+    val artistId: String? = null,
+    val song: SongItem? = null,
+    val startMs: Long = 0,
+    val lengthMs: Long = 0,
+    val clipsAllowed: Boolean = true,
+)
+
+/** What the web's two home styles see of the clip player. They draw [state] and send taps; nothing else. */
+interface WebSound {
+    val state: StateFlow<WebSoundState>
+
+    /** 0..1 of the clip played, read while drawing. */
+    fun progress(): Float
+
+    fun play(
+        artistId: String,
+        sample: Sample,
+    )
+
+    /** Ends the clip and gives the music back. */
+    fun stop()
+
+    /** T87. A no-op until then. */
+    fun fullSong(
+        artistId: String,
+        song: SongItem,
+    )
+}
+
+/** A clip that has not started making sound after this long ends quietly and the music comes back. */
+const val CLIP_LOAD_TIMEOUT_MS = 8_000L
+
+const val CLIP_SECONDS_DEFAULT = 15
+
+/** The values of the Clip length setting. They are stored as seconds, so they are never renumbered. */
+val CLIP_SECONDS_CHOICES: List<Int> = listOf(10, 15, 20, 30)
+
+/** The stored clip length, or the default when it is not one of the choices. */
+fun clipSecondsOf(stored: Int): Int = if (stored in CLIP_SECONDS_CHOICES) stored else CLIP_SECONDS_DEFAULT
+
+/** How much of the clip has played, 0..1. A clip with no length reads 0. */
+fun clipProgress(
+    positionMs: Long,
+    startMs: Long,
+    lengthMs: Long,
+): Float = if (lengthMs <= 0) 0f else ((positionMs - startMs).toFloat() / lengthMs).coerceIn(0f, 1f)
+
+/**
+ * The machine's whole memory. [token] names the clip that is current: every start and every end moves it on, and every
+ * event from the player carries the token it was started with, so an answer for an older clip changes nothing.
+ * [pausedByUs] is true only while the owner's music was playing when the first clip began and nobody has touched it since.
+ */
+data class ClipModel(
+    val state: WebSoundState = WebSoundState(),
+    val token: Long = 0,
+    val pausedByUs: Boolean = false,
+)
+
+sealed interface ClipEvent {
+    /** A tap. [musicPlaying] is whether the owner's music wants to play right now. */
+    data class Play(
+        val artistId: String,
+        val sample: Sample,
+        val musicPlaying: Boolean,
+    ) : ClipEvent
+
+    /** Leaving Home, locking the screen, a quarter of the web out of view, the middle tapped: end the clip, give the music back. */
+    data object Stop : ClipEvent
+
+    /** False while casting or in Listen Together. */
+    data class ClipsAllowed(
+        val allowed: Boolean,
+    ) : ClipEvent
+
+    /** The owner's music started playing while a clip was on (headset, notification, mini player). */
+    data object MusicStarted : ClipEvent
+
+    data class Ready(
+        val token: Long,
+    ) : ClipEvent
+
+    data class Ended(
+        val token: Long,
+    ) : ClipEvent
+
+    data class Failed(
+        val token: Long,
+    ) : ClipEvent
+
+    data class LoadTimedOut(
+        val token: Long,
+    ) : ClipEvent
+
+    /** A call, another app, or unplugged headphones took the sound. */
+    data class FocusLost(
+        val token: Long,
+    ) : ClipEvent
+}
+
+sealed interface ClipEffect {
+    data object PauseMusic : ClipEffect
+
+    data object ResumeMusic : ClipEffect
+
+    data class StartClip(
+        val token: Long,
+        val song: SongItem,
+        val startMs: Long,
+        val lengthMs: Long,
+    ) : ClipEffect
+
+    data object StopClip : ClipEffect
+}
+
+data class ClipStep(
+    val model: ClipModel,
+    val effects: List<ClipEffect> = emptyList(),
+)
+
+private fun ClipModel.active() = state.phase == ClipPhase.LOADING || state.phase == ClipPhase.PLAYING
+
+private fun ClipModel.idle(resume: Boolean): ClipStep =
+    ClipStep(
+        copy(
+            state = WebSoundState(clipsAllowed = state.clipsAllowed),
+            token = token + 1,
+            pausedByUs = false,
+        ),
+        buildList {
+            add(ClipEffect.StopClip)
+            if (resume && pausedByUs) add(ClipEffect.ResumeMusic)
+        },
+    )
+
+/** `(model, event) -> model + effects`. Effects run in order: the music is paused before the clip starts. */
+fun reduceClip(
+    model: ClipModel,
+    event: ClipEvent,
+): ClipStep =
+    when (event) {
+        is ClipEvent.Play -> play(model, event)
+        ClipEvent.Stop -> if (model.active()) model.idle(resume = true) else ClipStep(model)
+        is ClipEvent.ClipsAllowed -> {
+            val allowed = model.copy(state = model.state.copy(clipsAllowed = event.allowed))
+            // Casting or Listen Together began: the clip ends, and the music is not touched because it no longer plays here.
+            if (!event.allowed && model.active()) allowed.idle(resume = false) else ClipStep(allowed)
+        }
+        ClipEvent.MusicStarted -> if (model.active()) model.idle(resume = false) else ClipStep(model)
+        is ClipEvent.Ready ->
+            if (model.state.phase == ClipPhase.LOADING && event.token == model.token) {
+                ClipStep(model.copy(state = model.state.copy(phase = ClipPhase.PLAYING)))
+            } else {
+                ClipStep(model)
+            }
+        is ClipEvent.Ended -> ifCurrent(model, event.token) { it.idle(resume = true) }
+        is ClipEvent.Failed -> ifCurrent(model, event.token) { it.idle(resume = true) }
+        is ClipEvent.LoadTimedOut ->
+            if (model.state.phase == ClipPhase.LOADING) ifCurrent(model, event.token) { it.idle(resume = true) } else ClipStep(model)
+        is ClipEvent.FocusLost -> ifCurrent(model, event.token) { it.idle(resume = false) }
+    }
+
+private inline fun ifCurrent(
+    model: ClipModel,
+    token: Long,
+    end: (ClipModel) -> ClipStep,
+): ClipStep = if (model.active() && token == model.token) end(model) else ClipStep(model)
+
+private fun play(
+    model: ClipModel,
+    event: ClipEvent.Play,
+): ClipStep {
+    val state = model.state
+    if (!state.clipsAllowed || state.phase == ClipPhase.FULL_SONG || event.sample.lengthMs <= 0) return ClipStep(model)
+    val firstClip = !model.active()
+    val token = model.token + 1
+    val pausing = firstClip && event.musicPlaying
+    val sample = event.sample
+    return ClipStep(
+        ClipModel(
+            state =
+                state.copy(
+                    phase = ClipPhase.LOADING,
+                    artistId = event.artistId,
+                    song = sample.song,
+                    startMs = sample.startMs,
+                    lengthMs = sample.lengthMs,
+                ),
+            token = token,
+            // A second tap mid-clip keeps what the first one decided: the music stays paused and is given back once.
+            pausedByUs = if (firstClip) pausing else model.pausedByUs,
+        ),
+        buildList {
+            if (pausing) add(ClipEffect.PauseMusic)
+            add(ClipEffect.StartClip(token, sample.song, sample.startMs, sample.lengthMs))
+        },
+    )
+}
