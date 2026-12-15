@@ -157,6 +157,9 @@ import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipMusic // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundController // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.handoverPlaying // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.playbackRequestedCountingClip // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.savedPlayWhenReady // MetroLoop: T85
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
@@ -894,7 +897,7 @@ class MusicService :
     private suspend fun stopPlaybackService(stillUnneeded: () -> Boolean = { true }) {
         playingAtStop =
             queueCoordinator.buildPersistPlayerState()?.playWhenReady?.let {
-                it || Settings.shared.pendingContinuePlayback || clipHoldsMusic() // MetroLoop: T85
+                it || Settings.shared.pendingContinuePlayback || clipHoldsMusic() // MetroLoop: T85, held or being given back
             }
         saveFinalPlaybackState()?.join()
         if (!stillUnneeded()) {
@@ -1014,17 +1017,17 @@ class MusicService :
         sound.play("UCDEBUG", Sample(song, intent.getLongExtra("start", 60_000L), intent.getLongExtra("length", 15_000L)))
     }
 
-    /** MetroLoop: T85. Does the clip player hold the owner's music paused? Then everything that records "playing" says yes. */
-    private fun clipHoldsMusic(): Boolean = webSound?.holdingMusic == true
-
-    /** MetroLoop: T85. Does the owner's music want to play, counting music a clip is holding paused? */
-    fun wantsPlaybackOrHeld(): Boolean = player.wantsPlayback || clipHoldsMusic()
-
     /**
-     * MetroLoop: T85. The playing state a cast hand-off reads. With a clip player in the service it reads the play intent: a
-     * clip that has just given the music back has called play, but `isPlaying` only follows a moment later.
+     * MetroLoop: T85. Does a clip hold the owner's music paused, or has it just given it back and it is not playing yet? Then
+     * everything that records "playing" says yes. Without a clip this is false and nothing changes.
      */
-    private fun playingForHandover(): Boolean = player.isPlaying.value || (webSound != null && wantsPlaybackOrHeld())
+    private fun clipHoldsMusic(): Boolean = webSound?.keepsMusicOn == true
+
+    /** MetroLoop: T85. Does the owner's music want to play, counting music a clip keeps on? */
+    fun wantsPlaybackOrKept(): Boolean = playbackRequestedCountingClip(player.wantsPlayback, clipHoldsMusic())
+
+    /** MetroLoop: T85. The playing state a cast hand-off reads: `isPlaying`, plus music a clip holds or is giving back. */
+    private fun playingForHandover(): Boolean = handoverPlaying(player.isPlaying.value, clipHoldsMusic())
 
     private fun clipsAllowedNow(): Boolean =
         castManager.state.value.status == CastConnectionStatus.DISCONNECTED &&
@@ -1080,7 +1083,9 @@ class MusicService :
         samplePlayer = clips
         webSoundHolder.value = sound
         // The owner's music started some other way (a late report; the commands themselves arrive through onOwnerCommand).
-        serviceScope.launch { player.wantsPlaybackState.collect { if (it) sound.onMusicStarted() } }
+        serviceScope.launch { player.wantsPlaybackState.collect { if (it) sound.onMusicStarted() else sound.onMusicIdle() } }
+        // The music really plays: a give-back is over. (It also ends when the music gives up above, or by itself in 20 s.)
+        serviceScope.launch { player.isPlaying.collect { if (it) sound.onMusicPlaying() } }
         // Casting or Listen Together: clips are off and a tap only moves the web.
         serviceScope.launch {
             combine(
@@ -3203,8 +3208,9 @@ class MusicService :
             null
         } else {
             queueCoordinator.buildPersistPlayerState()?.let { state ->
+                // MetroLoop: T85. Says playing while a clip holds the music or is giving it back.
                 val preservedPlayWhenReady =
-                    playingAtStop ?: if (Settings.shared.pendingContinuePlayback || clipHoldsMusic()) true else null // MetroLoop: T85
+                    savedPlayWhenReady(playingAtStop, Settings.shared.pendingContinuePlayback, clipHoldsMusic())
                 preservedPlayWhenReady?.let { state.copy(playWhenReady = it, playbackState = if (it) 3 else 1) } ?: state
             }
         }

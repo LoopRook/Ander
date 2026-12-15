@@ -59,6 +59,9 @@ const val CLIP_FADE_OUT_MS = 300L
 /** The clip player is released after this long without a clip. */
 const val CLIP_IDLE_RELEASE_MS = 60_000L
 
+/** The longest a give-back may last without the music playing, failing or being stopped: then it is treated as over. */
+const val GIVE_BACK_TIMEOUT_MS = 20_000L
+
 /** The clip's volume share at [playedMs] of [lengthMs]: 150 ms in, 300 ms out, 1 between. */
 fun clipFade(
     playedMs: Long,
@@ -70,11 +73,20 @@ fun clipFade(
 }
 
 /**
- * Seeks that are the owner's own: the app's seek bar and lyrics ("other"), the notification, headset, car and TV
- * ("media_session"), and a connected device ("device_connect"). Everything else that seeks (queue restore, error recovery,
- * SponsorBlock, video mode, silence skipping, a Listen Together room) is the app acting on its own and never ends a clip.
+ * Seek sources that are the owner's own: the app's seek bar and skip buttons, lyrics taps, the notification / headset / car /
+ * TV, and a connected device. A name that is in neither this set nor [APP_SEEK_SOURCES] fails the source scan in
+ * `SeekSourceNamesTest`, so a new one cannot slip in unclassified.
  */
-fun isOwnerSeekSource(name: String): Boolean = name == "other" || name == "media_session" || name == "device_connect"
+val OWNER_SEEK_SOURCES: Set<String> = setOf("other", "seek_bar", "player_skip", "lyrics_tap", "media_session", "device_connect")
+
+/**
+ * Seek sources where the app moves on its own: queue restore, error recovery, SponsorBlock, video mode and crossfade
+ * replacement, silence skipping, and a Listen Together room. They never end a clip.
+ */
+val APP_SEEK_SOURCES: Set<String> =
+    setOf("queue_restore", "recovery", "sponsorblock", "replacement", "silence_skip", "listen_together")
+
+fun isOwnerSeekSource(name: String): Boolean = name in OWNER_SEEK_SOURCES
 
 /** How much of the clip has played, 0..1. A clip with no length reads 0. */
 fun clipProgress(

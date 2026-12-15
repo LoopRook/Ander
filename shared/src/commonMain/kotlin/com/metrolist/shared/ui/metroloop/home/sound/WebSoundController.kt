@@ -89,6 +89,8 @@ class WebSoundController(
     private var model = ClipModel()
     private var timeout: Job? = null
     private var ownDepth = 0
+    private var giveBackTimer: Job? = null
+    private var giveBack = false
     private val _state = MutableStateFlow(model.state)
     override val state: StateFlow<WebSoundState> = _state.asStateFlow()
 
@@ -98,6 +100,48 @@ class WebSoundController(
 
     /** True while a clip holds music it paused: whatever records "was it playing" must say yes. */
     val holdingMusic: Boolean get() = model.holdingMusic
+
+    /**
+     * True from the moment held music is given back (the resume, or the resume after a move) until it really plays. While the
+     * song loads the player's own "is playing" is still false, so whatever records or hands over the playing state must also
+     * say yes here. It clears when the music plays ([onMusicPlaying]), gives up ([onMusicIdle]), the owner pauses or stops
+     * it, a new clip takes the hold, the service shuts down, or [GIVE_BACK_TIMEOUT_MS] passes: it cannot stick on.
+     */
+    val givingBack: Boolean get() = giveBack
+
+    /** What the saved state and a cast hand-off must treat as "playing": held by a clip, or being given back. */
+    val keepsMusicOn: Boolean get() = model.holdingMusic || giveBack
+
+    /** The owner's music is really playing now (the player's own "is playing" turned true). */
+    fun onMusicPlaying() = endGiveBack(save = false)
+
+    /**
+     * The owner's music no longer wants to play (it failed for good, was offline, or focus was refused). Ignored while it still
+     * wants to play, so a late report cannot cut a give-back that is working.
+     */
+    fun onMusicIdle() {
+        if (!music.wantsToPlay) endGiveBack(save = true)
+    }
+
+    private fun startGiveBack() {
+        giveBack = true
+        giveBackTimer?.cancel()
+        giveBackTimer =
+            scope.launch {
+                delay(GIVE_BACK_TIMEOUT_MS)
+                giveBackTimer = null
+                endGiveBack(save = true)
+            }
+    }
+
+    private fun endGiveBack(save: Boolean) {
+        giveBackTimer?.cancel()
+        giveBackTimer = null
+        if (!giveBack) return
+        giveBack = false
+        // The saved state was written as "playing" for a give-back that did not end in playing: write the truth.
+        if (save) onHoldEnded()
+    }
 
     override fun progress(): Float {
         val current = model.state
@@ -168,6 +212,14 @@ class WebSoundController(
         val wasHolding = model.holdingMusic
         val step = reduceClip(model, event)
         model = step.model
+        val givesBack = step.effects.any { it == ClipEffect.ResumeMusic || it == ClipEffect.ResumeAfterMove }
+        if (givesBack) {
+            startGiveBack()
+        } else if (model.holdingMusic) {
+            endGiveBack(save = false) // a new clip took the hold
+        } else if (event == ClipEvent.OwnerPaused || event == ClipEvent.Shutdown) {
+            endGiveBack(save = event == ClipEvent.OwnerPaused)
+        }
         if (model.state.phase != ClipPhase.LOADING) {
             timeout?.cancel()
             timeout = null

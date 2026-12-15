@@ -52,6 +52,7 @@ import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.readThenReportMove // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.layout.withPlayedAudioFormat // MetroLoop: T15
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -900,7 +901,7 @@ class PlayerConnection(
                 keepPaused = Settings.shared.keepPausedOnSongChange,
                 hasCurrentSong = _currentSong.value != null,
                 // MetroLoop: T85. Music a clip is holding paused counts as playing.
-                playbackRequested = musicService?.wantsPlaybackOrHeld() == true,
+                playbackRequested = musicService?.wantsPlaybackOrKept() == true,
             )
 
     // MetroLoop: T85. The owner moved the music (next, previous, a queue pick, a radio): a clip on ends. Reported here, at the
@@ -1343,8 +1344,12 @@ class PlayerConnection(
         val player = musicService?.player ?: return
         if (expectedSongId != null && player.currentSong.value?.id != expectedSongId) return
         SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
-        ownerMoved() // MetroLoop: T85
-        val resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback
+        // MetroLoop: T85. Read the play value first: reporting the move ends the clip and its hold.
+        val resumePlayback =
+            readThenReportMove(
+                read = { if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback },
+                report = { ownerMoved() },
+            )
         if (musicService?.extendPlaylistBeforeSkip(resumePlayback) == true) return
         val mode = _repeatMode.value
         val index = player.currentMediaItemIndex.value
@@ -1366,10 +1371,14 @@ class PlayerConnection(
         if (deferUntilConnected { skipToPreviousInternal(local) }) return
         val player = musicService?.player ?: return
         SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
-        ownerMoved() // MetroLoop: T85
+        val resumePlayback = // MetroLoop: T85, read before the move is reported
+            readThenReportMove(
+                read = { if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback },
+                report = { ownerMoved() },
+            )
         player.skipToPrevious(
             repeatAll = _repeatMode.value == Player.REPEAT_MODE_ALL,
-            resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback,
+            resumePlayback = resumePlayback,
         )
     }
 
@@ -1394,8 +1403,8 @@ class PlayerConnection(
             return
         }
         if (toIndex >= 0 && toIndex != index) player.moveQueueItem(index, toIndex)
-        ownerMoved() // MetroLoop: T85
-        player.skipToQueueItem(if (toIndex >= 0) toIndex else index, resumePlayback = localSongChangeStartsPlayback())
+        val resumePlayback = readThenReportMove(read = { localSongChangeStartsPlayback() }, report = { ownerMoved() }) // MetroLoop: T85
+        player.skipToQueueItem(if (toIndex >= 0) toIndex else index, resumePlayback = resumePlayback)
     }
 
     override fun skipToQueueEntry(entryKey: Long) {
@@ -1422,8 +1431,8 @@ class PlayerConnection(
             return
         }
         if (targetIndex != index) player.moveQueueItem(index, targetIndex)
-        ownerMoved() // MetroLoop: T85
-        player.skipToQueueItem(targetIndex, resumePlayback = localSongChangeStartsPlayback())
+        val resumePlayback = readThenReportMove(read = { localSongChangeStartsPlayback() }, report = { ownerMoved() }) // MetroLoop: T85
+        player.skipToQueueItem(targetIndex, resumePlayback = resumePlayback)
     }
 
     fun setPlaybackPitch(pitch: Float) {
@@ -1507,8 +1516,8 @@ class PlayerConnection(
             return
         }
         // MetroLoop: T85. A radio for the song that is already playing sends no player command, so a clip is ended here.
-        ownerMoved()
-        musicService?.playMix(song, startPlaying = localSongChangeStartsPlayback())
+        val startPlaying = readThenReportMove(read = { localSongChangeStartsPlayback() }, report = { ownerMoved() })
+        musicService?.playMix(song, startPlaying = startPlaying)
     }
 
     override fun selectQueueChip(chipId: String) {
