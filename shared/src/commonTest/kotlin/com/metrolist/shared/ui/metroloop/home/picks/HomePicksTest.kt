@@ -2143,7 +2143,7 @@ class HomePicksTest {
             val gates = outer.associateWith { gate("artist:$it") }
             picks.prefetchWeb()
             runCurrent()
-            val started = outer.filter { source.calls.count { it == "artist:$it" } == 1 }
+            val started = outer.filter { id -> source.calls.count { it == "artist:$id" } == 1 }
             assertEquals(2, started.size, "two outer pages are asked at once")
 
             val result = picks.goTo(ArtistItem("UCdeep1", "Deep 1", null))
@@ -2151,7 +2151,7 @@ class HomePicksTest {
             runCurrent()
             repeat(4) { yield() }
 
-            val afterMove = outer.filter { source.calls.count { it == "artist:$it" } == 1 }
+            val afterMove = outer.filter { id -> source.calls.count { it == "artist:$id" } == 1 }
             assertEquals(started.toSet(), afterMove.toSet(), "the old prefetch starts no page after the move")
             assertEquals(0, source.inFlight, "the cancelled prefetch requests are gone")
             assertTrue(gates.values.none { it.isCompleted }, "the cancelled requests did not finish")
@@ -2201,12 +2201,12 @@ class HomePicksTest {
             val gates = outer.associateWith { gate("artist:$it") }
             picks.prefetchWeb()
             runCurrent()
-            assertEquals(2, outer.count { source.calls.count { it == "artist:$it" } == 1 })
-            val firstStarted = outer.filter { source.calls.count { it == "artist:$it" } == 1 }
+            assertEquals(2, outer.count { id -> source.calls.count { it == "artist:$id" } == 1 })
+            val firstStarted = outer.filter { id -> source.calls.count { it == "artist:$id" } == 1 }
             gates.getValue(firstStarted.first()).complete(Unit)
             runCurrent()
             repeat(3) { yield() }
-            assertEquals(3, outer.count { source.calls.count { it == "artist:$it" } == 1 }, "the next page starts when a slot frees")
+            assertEquals(3, outer.count { id -> source.calls.count { it == "artist:$id" } == 1 }, "the next page starts when a slot frees")
             assertTrue(source.inFlight <= 2, "at most two prefetches at once, saw ${source.inFlight}")
             outer.forEach { id -> gates.getValue(id).complete(Unit) }
             runCurrent()
@@ -2254,7 +2254,7 @@ class HomePicksTest {
             val gates = outer.associateWith { gate("artist:$it") }
             picks.prefetchWeb()
             runCurrent()
-            assertEquals(2, outer.count { source.calls.count { it == "artist:$it" } == 1 })
+            assertEquals(2, outer.count { id -> source.calls.count { it == "artist:$id" } == 1 })
 
             picks.lead("UCleader2")
             runCurrent()
