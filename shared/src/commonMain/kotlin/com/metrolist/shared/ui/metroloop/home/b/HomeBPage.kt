@@ -119,9 +119,13 @@ fun HomeBPage(
     scroll: ScrollState,
     bottomInset: Dp,
     accountButton: @Composable (Modifier) -> Unit,
-    // T90: the first refresh has returned, and the phone is online; with no part to show the page says so instead of staying blank.
+    // T90: [settled] is true once the first refresh has returned and [busy] while any refresh runs, quiet work included.
+    // With no part to show the page says why instead of staying blank; [failed] adds a Try again button ([onRetry]).
     settled: Boolean = false,
     online: Boolean = true,
+    busy: Boolean = false,
+    failed: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -143,7 +147,9 @@ fun HomeBPage(
         val drawnLayout = if (shownToday != null) withTodayHeight(layout, shownToday) else layout
         val placement = homeBPagePlacement(drawnLayout, state, top, realStatusBar.value, metrics.scale)
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
-        val notice = homeEmptyNotice(settled, state.loading, placement.sections.isNotEmpty(), online) // MetroLoop: T90
+        // MetroLoop: T90
+        val hasParts = placement.sections.isNotEmpty()
+        val notice = homeEmptyNotice(settled, state.loading || busy, hasParts, online && !state.offline, failed)
         val todayTop = placement.sections.firstOrNull { it.section.part == HomeBPart.TODAY }?.top ?: 0f
         val view by rememberUpdatedState(TodayView(wantedToday, todayTop, viewportHeight.value / metrics.scale))
         LaunchedEffect(pxPerUnit) {
@@ -189,12 +195,15 @@ fun HomeBPage(
                     .then(if (notice == null) Modifier.height(metrics.dp(placement.contentEnd) + bottomInset) else Modifier)
                     .homeBBackground(room, pxPerUnit),
             ) {
-                if (notice != null) { // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
+                // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
+                if (notice != null) {
                     HomeEmptyNoticeView(
                         notice,
                         look,
                         metrics.scale,
                         Modifier.padding(top = metrics.dp(placement.contentEnd + HOME_EMPTY_GAP), bottom = bottomInset),
+                        onRetry = onRetry,
+                        retryEnabled = !busy,
                     )
                 }
                 placement.sections.forEach { drawn ->

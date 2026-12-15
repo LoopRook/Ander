@@ -16,11 +16,14 @@ import kotlin.test.assertTrue
 
 class MetroLoopReleaseGuardTest {
     private val commonMain = File("src/commonMain/kotlin/com/metrolist/shared")
+    private val androidMain = File("../androidApp/src/main/kotlin/com/metrolist/android")
 
     @Test
     fun noHomeStyleCodeAsksWhichBuildItIsIn() {
         val home = File(commonMain, "ui/metroloop")
-        val settingsRows = listOf("MetroLoopHomeSettingsRegistration.kt", "MetroLoopSettingsRegistration.kt").map { File(commonMain, "ui/settings/$it") }
+        val settingsRows =
+            listOf("MetroLoopHomeSettingsRegistration.kt", "MetroLoopSettingsRegistration.kt")
+                .map { File(commonMain, "ui/settings/$it") }
         assertTrue(home.isDirectory && settingsRows.all { it.isFile }, "run from the shared module: ${File(".").absolutePath}")
         val files = home.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() + settingsRows
         val asking = files.filter { Regex("""\bBuildConfig\b""").containsMatchIn(it.readText()) }.map { it.name }
@@ -34,5 +37,24 @@ class MetroLoopReleaseGuardTest {
         assertTrue(homeSettingsShown(SettingsPlatform.ANDROID))
         assertFalse(homeSettingsShown(SettingsPlatform.DESKTOP))
         assertFalse(homeSettingsShown(SettingsPlatform.IOS))
+    }
+
+    @Test
+    fun theAndroidSideOfTheHomeStylesDoesNotAskWhichBuildItIsIn() {
+        val files =
+            listOf("viewmodels/PlaybackViewModel.kt", "ui/MetrolistApp.kt", "ui/metroloop/HomeARoute.kt", "ui/metroloop/HomeBRoute.kt")
+                .map { File(androidMain, it) }
+        assertTrue(files.all { it.isFile }, "run from the shared module: ${File(".").absolutePath}")
+        val asking = files.filter { Regex("""BuildConfig\.DEBUG""").containsMatchIn(it.readText()) }.map { it.name }
+        assertEquals(emptyList(), asking)
+    }
+
+    @Test
+    fun theListenTogetherLogUploadIsForTestBuildsOnly() {
+        val screen = File(androidMain, "ui/screens/settings/ListenTogetherScreen.kt")
+        assertTrue(screen.isFile, "run from the shared module: ${File(".").absolutePath}")
+        // the report holds device details and connection logs and goes to a paste site: the action is null unless a test build
+        val gated = Regex("""onDebugUpload\s*=\s*(//[^\n]*\s*)*manager\?\.takeIf \{ BuildConfig\.DEBUG \}""")
+        assertTrue(gated.containsMatchIn(screen.readText()))
     }
 }

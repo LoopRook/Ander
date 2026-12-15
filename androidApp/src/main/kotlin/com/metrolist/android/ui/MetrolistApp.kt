@@ -902,15 +902,17 @@ fun MetrolistApp(
         val homeCoverColor by playbackViewModel.homeCoverColor.collectAsState() // MetroLoop: T39
         val homeCover by playbackViewModel.homeCover.collectAsState() // MetroLoop: T83
         LaunchedEffect(homeCover) { HomeCoverTint.songCover = homeCover } // MetroLoop: T83 for the home routes
+        val homeUprightPhone = // MetroLoop: T90 the one rule for "a home style is drawn here", shared with the cover colour work
+            navigationSuiteType.isNavigationBar &&
+                adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
+                !useDesktopUi &&
+                !useDesktopLayout &&
+                !isLandscape &&
+                LocalConfiguration.current.smallestScreenWidthDp < 600
+        LaunchedEffect(homeUprightPhone) { playbackViewModel.setHomeLayoutDrawn(homeUprightPhone) }
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
-                uprightPhone =
-                    navigationSuiteType.isNavigationBar &&
-                        adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
-                        !useDesktopUi &&
-                        !useDesktopLayout &&
-                        !isLandscape &&
-                        LocalConfiguration.current.smallestScreenWidthDp < 600,
+                uprightPhone = homeUprightPhone,
                 // MetroLoop: T60 style A's page tint follows the colour of the cover that leads Your Mix, ahead of the playing song's
                 // MetroLoop: T83/T84 each style's route publishes its settled cover colour (HomeCoverTintDriver), no animation here
                 cover =

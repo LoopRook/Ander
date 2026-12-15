@@ -114,7 +114,10 @@ fun HomeARoute(
         online = PlaybackNetworkStateStore.current.connected
         picksSettled = true
     }
-    LaunchedEffect(state.loading) { if (!state.loading) online = PlaybackNetworkStateStore.current.connected }
+    // busy covers the whole refresh, including the quiet work after `loading` ends, so the line cannot flash before it is over.
+    val busy by picks.busy.collectAsState()
+    val loadFailed by picks.loadFailed.collectAsState()
+    LaunchedEffect(busy) { if (!busy) online = PlaybackNetworkStateStore.current.connected }
 
     // MetroLoop: T83 Mural's cover tint: which cover leads (the playing song, or the Your Mix cover in front) and when to take it.
     val tintSong = playerConnection?.currentSong?.collectAsState()?.value
@@ -282,6 +285,9 @@ fun HomeARoute(
                 animationsOn = animationsOn,
                 accountButton = accountButton,
                 settled = picksSettled, // MetroLoop: T90
+                busy = busy,
+                failed = loadFailed,
+                onRetry = { if (!busy) HomePicksHolder.launch { picks.refresh() } },
                 online = online,
             )
         }

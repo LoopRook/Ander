@@ -32,6 +32,17 @@ class HomeEmptyNoticeTest {
     }
 
     @Test
+    fun aFailedLoadIsAThirdLineAndOfflineStillWinsOverIt() {
+        val failed = homeEmptyNotice(settled = true, loading = false, hasParts = false, online = true, failed = true)
+        assertEquals(HomeEmptyNotice.FAILED, failed)
+        val offline = homeEmptyNotice(settled = true, loading = false, hasParts = false, online = false, failed = true)
+        assertEquals(HomeEmptyNotice.OFFLINE, offline)
+        // a failure with a part on the page, or while a retry runs, shows nothing
+        assertNull(homeEmptyNotice(settled = true, loading = false, hasParts = true, online = true, failed = true))
+        assertNull(homeEmptyNotice(settled = true, loading = true, hasParts = false, online = true, failed = true))
+    }
+
+    @Test
     fun anyPartWithDataTakesTheLineAway() {
         for (online in listOf(true, false)) {
             assertNull(homeEmptyNotice(settled = true, loading = false, hasParts = true, online = online))

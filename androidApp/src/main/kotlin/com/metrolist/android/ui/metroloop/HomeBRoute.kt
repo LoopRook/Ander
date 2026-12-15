@@ -113,7 +113,10 @@ fun HomeBRoute(
         online = PlaybackNetworkStateStore.current.connected
         picksSettled = true
     }
-    LaunchedEffect(state.loading) { if (!state.loading) online = PlaybackNetworkStateStore.current.connected }
+    // busy covers the whole refresh, including the quiet work after `loading` ends, so the line cannot flash before it is over.
+    val busy by picks.busy.collectAsState()
+    val loadFailed by picks.loadFailed.collectAsState()
+    LaunchedEffect(busy) { if (!busy) online = PlaybackNetworkStateStore.current.connected }
 
     // MetroLoop: T84 Slate's From cover: the playing (or paused) song's cover paints the room, with the same calm rules as Mural.
     // Any other theme starts no driver and no timer. The page draws the fade; the app theme takes the settled colour as it is.
@@ -271,6 +274,9 @@ fun HomeBRoute(
                     bottomInset = LocalMiniPlayerBottomInset.current,
                     accountButton = accountButton,
                     settled = picksSettled, // MetroLoop: T90
+                    busy = busy,
+                    failed = loadFailed,
+                    onRetry = { if (!busy) HomePicksHolder.launch { picks.refresh() } },
                     online = online,
                 )
             }

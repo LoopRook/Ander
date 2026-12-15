@@ -340,6 +340,9 @@ to you</item>
     <string name="metroloop_home_empty_offline_line">Connect once and Home fills up.</string>
     <string name="metroloop_home_empty_nothing_title">Nothing here yet</string>
     <string name="metroloop_home_empty_nothing_line">Play a few songs and Home fills up.</string>
+    <string name="metroloop_home_empty_failed_title">Home didn't load</string>
+    <string name="metroloop_home_empty_failed_line">Check your connection and try again.</string>
+    <string name="metroloop_home_empty_try_again">Try again</string>
     <string name="metroloop_app_icon_red_at_night">Red at night</string>
     <string name="metroloop_app_icon_red">Red</string>
     <string name="metroloop_app_icon_black_and_white">Black and white</string>

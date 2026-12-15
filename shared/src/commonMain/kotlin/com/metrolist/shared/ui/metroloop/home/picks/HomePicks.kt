@@ -116,6 +116,8 @@ data class HomePicksState(
     val loading: Boolean = false,
     /** The shown mix has its radio answer; until it does, the page shows the getting-ready panel and play stays off. */
     val mixSettled: Boolean = false,
+    /** T90: the page shows the offline view, so a mix with nothing playable is not a part (see homeAPartHasData). */
+    val offline: Boolean = false,
 )
 
 /**
@@ -196,6 +198,14 @@ class HomePicks(
 ) {
     private val _state = MutableStateFlow(HomePicksState())
     val state: StateFlow<HomePicksState> = _state.asStateFlow()
+
+    // T90: true from the start of a refresh until all of it has returned, including the quiet work after `loading` ends.
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    // T90: the last refresh could not read the phone's facts, or its home request failed.
+    private val _loadFailed = MutableStateFlow(false)
+    val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
 
     /** Short: read a saved record, change one part, write it and publish. Never held over a request. */
     private val stateLock = Mutex()
@@ -433,6 +443,7 @@ class HomePicks(
         ensurePageCache(live)
         setRefreshing(true)
         setQuiet(false)
+        _loadFailed.value = false
         try {
             var previous: SavedPicks? = null
             var record: SavedPicks? = null
@@ -471,6 +482,7 @@ class HomePicks(
 
             val facts =
                 answering { source.facts(now) }.getOrElse {
+                    _loadFailed.value = true
                     stateLock.withLock {
                         setOfflineShown(false)
                         publish(previous ?: start, loading = false)
@@ -504,6 +516,7 @@ class HomePicks(
 
             var home: Result<List<HomeSection>> = Result.success(emptyList())
             if (needsHome) home = homeSections(now)
+            if (needsHome && home.isFailure) _loadFailed.value = true
             var recaps = needed.recaps.mapValues { (_, songs) -> playable(songs) }
             var recapsFailed = false
             // An empty answer is asked again the next day: an empty week would hide recaps that arrive late.
@@ -1295,6 +1308,7 @@ class HomePicks(
 
     private fun setRefreshing(value: Boolean) {
         synchronized(memory) { refreshing = value }
+        _busy.value = value
     }
 
     /** True once the page has everything visible: later commits publish without turning the page back to loading. */
@@ -1849,6 +1863,7 @@ class HomePicks(
             loading = false,
             // Offline cannot be waited out: a mix with downloaded songs is playable, whatever the saved day says.
             mixSettled = mix?.songs?.isNotEmpty() == true,
+            offline = true,
         )
     }
 }
