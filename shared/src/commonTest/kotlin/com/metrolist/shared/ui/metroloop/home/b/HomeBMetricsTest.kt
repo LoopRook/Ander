@@ -80,10 +80,68 @@ class HomeBMetricsTest {
                 HomeBSection(HomeBPart.MIX, 0f, 692f),
                 HomeBSection(HomeBPart.TODAY, 692f, 590f),
                 HomeBSection(HomeBPart.NEW, 1292f, 480f),
-                HomeBSection(HomeBPart.WEB, 1738f, 904f),
+                HomeBSection(HomeBPart.WEB, 1738f, 686f),
             ),
             s,
         )
+    }
+
+    @Test
+    fun usedSectionsFollowTheWebWithOneToFourRows() {
+        for (rows in 1..4) {
+            val state = full.copy(used = List(rows) { song.copy(id = "u$it", title = "Used $it") })
+            val sections = homeBSections(state, HomeTopButtons.WITH_NAMES)
+            assertEquals(listOf(HomeBPart.MIX, HomeBPart.TODAY, HomeBPart.NEW, HomeBPart.WEB, HomeBPart.USED), sections.map { it.part })
+            val web = sections.first { it.part == HomeBPart.WEB }
+            val used = sections.last()
+            assertEquals(web.top + 686f, used.top, 0.001f)
+            assertEquals(78f + rows * 77f + 22f, used.height, 0.001f)
+            assertEquals(1738f + 686f, used.top, 0.001f)
+        }
+    }
+
+    @Test
+    fun usedIsAbsentWithoutSongsAndClosesUpWhenTheWebIsMissing() {
+        assertTrue(homeBPartHasData(HomeBPart.USED, full.copy(used = listOf(song))))
+        assertTrue(!homeBPartHasData(HomeBPart.USED, full.copy(used = emptyList())))
+        assertTrue(homeBSections(full, HomeTopButtons.WITH_NAMES).none { it.part == HomeBPart.USED })
+        val noWeb = full.copy(web = null, used = List(2) { song.copy(id = "u$it") })
+        val sections = homeBSections(noWeb, HomeTopButtons.WITH_NAMES)
+        assertEquals(listOf(HomeBPart.MIX, HomeBPart.TODAY, HomeBPart.NEW, HomeBPart.USED), sections.map { it.part })
+        val used = sections.last()
+        assertEquals(1292f + 480f, used.top, 0.001f)
+        assertEquals(254f, used.height, 0.001f)
+        val onlyUsed = HomePicksState(used = listOf(song))
+        val one = homeBSections(onlyUsed, HomeTopButtons.WITH_NAMES).single()
+        assertEquals(HomeBSection(HomeBPart.USED, 92f, 177f), one)
+    }
+
+    @Test
+    fun usedWaitsWhilePicksLoadAndMovesWithToday() {
+        val before = homeBSections(full, HomeTopButtons.WITH_NAMES)
+        val withUsed = full.copy(used = List(3) { song.copy(id = "u$it") })
+        val held = stableSections(before, withUsed, HomeTopButtons.WITH_NAMES, loading = true)
+        assertEquals(before, held)
+        assertTrue(held.none { it.part == HomeBPart.USED })
+        val after = stableSections(before, withUsed, HomeTopButtons.WITH_NAMES, loading = false)
+        assertEquals(homeBSections(withUsed, HomeTopButtons.WITH_NAMES), after)
+        assertTrue(drawnSections(held, withUsed).none { it.part == HomeBPart.USED })
+
+        val layout = homeBSections(withUsed, HomeTopButtons.WITH_NAMES)
+        val shorter = withTodayHeight(layout, 450.5f)
+        val delta = 590f - 450.5f
+        assertEquals(layout.last { it.part == HomeBPart.USED }.top - delta, shorter.last().top, 0.01f)
+        assertEquals(layout.last { it.part == HomeBPart.USED }.height, shorter.last().height, 0.001f)
+    }
+
+    @Test
+    fun usedHeldSlotWithNoSongsStaysEmptyAndWaitingDataHasNoSlot() {
+        val withUsed = full.copy(used = List(2) { song.copy(id = "u$it") })
+        val layout = homeBSections(withUsed, HomeTopButtons.WITH_NAMES)
+        assertTrue(drawnSections(layout, full.copy(used = emptyList())).none { it.part == HomeBPart.USED })
+        val withoutUsed = homeBSections(full, HomeTopButtons.WITH_NAMES)
+        assertTrue(drawnSections(withoutUsed, withUsed).none { it.part == HomeBPart.USED })
+        assertEquals(layout, drawnSections(layout, withUsed))
     }
 
     @Test
@@ -349,7 +407,7 @@ class HomeBMetricsTest {
         assertEquals(1262f, placed.sections.first { it.section.part == HomeBPart.NEW }.top, 0.001f)
         assertEquals(1708f, placed.sections.first { it.section.part == HomeBPart.WEB }.top, 0.001f)
         assertEquals(76f, placed.topRowTop, 0.001f)
-        assertEquals(2612f, placed.contentEnd, 0.001f)
+        assertEquals(2394f, placed.contentEnd, 0.001f)
         // Mix at top -30, scroll 0: o = (-30 + 346 - 380) / 420 = -64/420 -> tilt = +64/60 = +1.067 deg.
         assertEquals(1.067f, sceneTiltX(mix.top, mix.section.height, 0f, animationsOn = true), 0.01f)
     }
