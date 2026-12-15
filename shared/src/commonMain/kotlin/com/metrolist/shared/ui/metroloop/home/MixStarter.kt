@@ -1,7 +1,8 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * Your Mix for someone new: until an artist has been played or liked enough to lead, the mix is YouTube's own list. Both
- * styles then show covers from that list where the artists' covers go, and a tapped cover plays its song.
+ * styles then show covers from that list where the artists' covers go. A tapped cover takes the lead like an artist's does,
+ * and play starts the list at the leading cover's song.
  */
 
 package com.metrolist.shared.ui.metroloop.home
@@ -29,6 +30,12 @@ fun mixStarterSongs(
     val firstIds = firsts.mapTo(HashSet()) { it.id }
     return (firsts + pictured.filter { it.id !in firstIds } + plain).take(limit)
 }
+
+/** Where play starts in [songs]: at the leading cover's song, or at the top when an artist leads. */
+fun mixStartIndex(
+    songs: List<SongItem>,
+    leadId: String?,
+): Int = songs.indexOfFirst { it.id == leadId }.coerceAtLeast(0)
 
 /** The name shown for a song's cover: its artist, or its title when it has none. */
 fun SongItem.starterName(): String = artists.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: title

@@ -70,7 +70,6 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.metroloop_home_mix_play_song
 import com.metrolist.shared.generated.resources.metroloop_home_mix_starter
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_getting_ready
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_lead_this
@@ -84,6 +83,7 @@ import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
@@ -222,14 +222,9 @@ fun HomeBMix(
                     mixLook = mixLook,
                     cubeSides = cubeSides,
                     back = !front && !isLead,
-                    playTitle = starters.getOrNull(index)?.title,
                     onTap =
                         if (!slot.shown) {
                             null
-                        } else if (starter) {
-                            {
-                                mix?.let { actions.playSongs(it.songs, it.songs.indexOf(starters[index]).coerceAtLeast(0)) }
-                            }
                         } else if (isLead) {
                             null
                         } else if (mixLook == HomeMixLook.NAMES) {
@@ -250,7 +245,7 @@ fun HomeBMix(
     Box(rigModifier) {
         MixInfoPanel(look, metrics, counts, leader?.name.orEmpty(), onSeeSongs = { mix?.let(actions.seeSongs) })
         MixPlayButton(look, metrics, enabled = counts != null, leaderName = leader?.name.orEmpty()) {
-            mix?.let { actions.playSongs(it.songs, 0) }
+            mix?.let { actions.playSongs(it.songs, mixStartIndex(it.songs, leader?.id)) }
         }
     }
 }
@@ -440,7 +435,6 @@ private fun MixCover(
     mixLook: HomeMixLook,
     cubeSides: HomeCubeSides,
     back: Boolean,
-    playTitle: String?,
     onTap: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
@@ -458,12 +452,7 @@ private fun MixCover(
     var loadFailed by remember(artist.thumbnail) { mutableStateOf(false) }
     val noPicture = artist.thumbnail.isNullOrBlank() || loadFailed
     val half = MIX_LEAD_SIZE / 2f
-    val description =
-        if (playTitle != null) {
-            stringResource(Res.string.metroloop_home_mix_play_song, playTitle, artist.name)
-        } else {
-            stringResource(Res.string.metroloop_homeb_mix_lead_this, artist.name)
-        }
+    val description = stringResource(Res.string.metroloop_homeb_mix_lead_this, artist.name)
     val tapModifier =
         if (onTap != null && slot.shown) {
             Modifier

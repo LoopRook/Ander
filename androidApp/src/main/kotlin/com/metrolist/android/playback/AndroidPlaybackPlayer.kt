@@ -90,6 +90,12 @@ interface AndroidPlaybackPlayer {
 
     fun stop()
 
+    /**
+     * MetroLoop: T99. Stops like [stop] while another queue is put in place right after it: the song shown stays until the new
+     * one replaces it, so nothing that watches for "no song" (the app closes its player then) sees a gap.
+     */
+    fun stopForNewQueue() = stop()
+
     fun seekTo(position: Long)
 
     fun seekTo(

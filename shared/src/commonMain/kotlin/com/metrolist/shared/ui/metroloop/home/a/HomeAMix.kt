@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.metroloop_home_mix_play_song
 import com.metrolist.shared.generated.resources.metroloop_home_mix_starter
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known_one
@@ -94,6 +93,7 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.b.mixFollowTarget
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
 import com.metrolist.shared.ui.metroloop.home.starterCover
@@ -170,6 +170,7 @@ fun HomeAMix(
     val currentCovers by rememberUpdatedState(covers)
 
     fun lead(index: Int) {
+        if (starters.isNotEmpty()) return // a starter cover only comes to the front: there is no mix of its own to load
         val id = covers.getOrNull(index)?.id ?: return
         if (id != requested) {
             requested = id
@@ -204,10 +205,9 @@ fun HomeAMix(
             onSeeSongs = { mix?.let(actions.seeSongs) },
         )
         MixAPlay(look, area, enabled = counts != null, leaderName = leader.name) {
-            mix?.let { actions.playSongs(it.songs, 0) }
+            mix?.let { actions.playSongs(it.songs, mixStartIndex(it.songs, leader.id)) }
         }
         covers.forEachIndexed { index, artist ->
-            val starter = starters.firstOrNull { it.id == artist.id }
             key(artist.id) {
                 MixACover(
                     artist = artist,
@@ -216,16 +216,11 @@ fun HomeAMix(
                     look = look,
                     area = area,
                     ppu = ppu,
-                    canTap = starter != null || count > 1,
-                    playTitle = starter?.title,
+                    canTap = count > 1,
                     isLeader = index == order.first(),
                     onTap = {
-                        if (starter != null) {
-                            mix?.let { actions.playSongs(it.songs, it.songs.indexOf(starter).coerceAtLeast(0)) }
-                        } else {
-                            order = mixAOrder(order, index)
-                            lead(order.first())
-                        }
+                        order = mixAOrder(order, index)
+                        lead(order.first())
                     },
                 )
             }
@@ -259,7 +254,6 @@ private fun MixACover(
     ppu: Float,
     canTap: Boolean,
     isLeader: Boolean,
-    playTitle: String?,
     onTap: () -> Unit,
 ) {
     val animationsOn = area.animationsOn
@@ -286,7 +280,6 @@ private fun MixACover(
     val noPicture = artist.thumbnail.isNullOrBlank() || loadFailed
     val description =
         when {
-            playTitle != null -> stringResource(Res.string.metroloop_home_mix_play_song, playTitle, artist.name)
             isLeader -> artist.name
             else -> stringResource(Res.string.metroloop_homeb_mix_lead_this, artist.name)
         }
@@ -298,7 +291,7 @@ private fun MixACover(
                 .semantics(mergeDescendants = true) {
                     contentDescription = description
                     role = Role.Button
-                    if (isLeader && playTitle == null) stateDescription = leadingState
+                    if (isLeader) stateDescription = leadingState
                 }.clickable(interactionSource = source, indication = null, onClick = onTap)
         } else {
             Modifier.semantics {

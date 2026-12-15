@@ -207,7 +207,9 @@ import com.metrolist.android.ui.components.shouldUseDesktopMiniPlayer
 import com.metrolist.android.ui.metroloop.HomeARoute // MetroLoop: T59
 import com.metrolist.android.ui.metroloop.HomeBRoute // MetroLoop: T49
 import com.metrolist.android.ui.metroloop.HomeBSlots // MetroLoop: T49
+import com.metrolist.android.ui.metroloop.SheetMove // MetroLoop: T99
 import com.metrolist.android.ui.metroloop.rememberHomeBAccountExtras // MetroLoop: T49
+import com.metrolist.android.ui.metroloop.sheetMoveForSong // MetroLoop: T99
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.player.PictureInPictureHelper
@@ -1648,18 +1650,12 @@ fun MetrolistApp(
                     }
 
                     LaunchedEffect(currentSong?.id) {
-                        when {
-                            !hasMedia -> {
-                                playerBottomSheetState.dismiss()
-                            }
-
-                            else -> {
-                                if (hasMedia && !playerBottomSheetState.isExpanded &&
-                                    playerBottomSheetState.targetAnchor != EXPANDED_ANCHOR
-                                ) {
-                                    playerBottomSheetState.collapseSoft()
-                                }
-                            }
+                        // MetroLoop: T99
+                        when (sheetMoveForSong(hasMedia, playerBottomSheetState.isExpanded, playerBottomSheetState.targetAnchor)) {
+                            SheetMove.DISMISS -> playerBottomSheetState.dismiss()
+                            SheetMove.COLLAPSE -> playerBottomSheetState.collapseSoft()
+                            SheetMove.EXPAND -> playerBottomSheetState.expandSoft()
+                            SheetMove.STAY -> Unit
                         }
                     }
 

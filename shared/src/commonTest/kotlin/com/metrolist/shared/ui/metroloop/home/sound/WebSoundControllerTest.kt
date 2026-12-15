@@ -109,6 +109,22 @@ class WebSoundControllerTest {
         }
 
     @Test
+    fun playFromOutsideDuringAClipOnlyStopsTheClip() =
+        runTest {
+            for (loaded in listOf(false, true)) {
+                val rig = Rig(this, wants = true)
+                rig.sound.play("UC1", sample("a"))
+                if (loaded) rig.sound.onReady(rig.engine.starts.last())
+                assertTrue(rig.sound.onOutsidePlay())
+                assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+                assertFalse(rig.music.wants)
+                assertFalse(rig.sound.keepsMusicOn)
+                // The next press is an ordinary play.
+                assertFalse(rig.sound.onOutsidePlay())
+            }
+        }
+
+    @Test
     fun pausingWithNoClipOnDoesNotTouchMusicBeingGivenBack() =
         runTest {
             val rig = Rig(this, wants = true)

@@ -54,6 +54,14 @@ class MixStarterTest {
     fun aMixWithNothingToDrawIsNotAPart() = assertEquals(false, mixIsAPart(state()))
 
     @Test
+    fun playStartsAtTheLeadingCoversSong() {
+        val songs = listOf(song("1", "a"), song("2", "b"), song("3", "c"))
+        assertEquals(2, mixStartIndex(songs, "3"))
+        assertEquals(0, mixStartIndex(songs, "UCa"))
+        assertEquals(0, mixStartIndex(songs, null))
+    }
+
+    @Test
     fun songsWithoutAPictureComeLast() {
         val state = state(song("1", "a", picture = null), song("2", "b"), song("3", "b"))
         assertEquals(listOf("2", "3", "1"), mixStarterSongs(state, 5).map { it.id })
