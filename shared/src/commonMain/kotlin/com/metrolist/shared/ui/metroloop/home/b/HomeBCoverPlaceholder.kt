@@ -91,16 +91,19 @@ internal fun HomeBCoverImage(
     contentDescription: String? = null,
     shape: Shape? = null,
     saturation: Float = 1f,
+    /** The size to load for a picture whose box grows: the loader asks only once, at the first size it sees. */
+    loadSize: Dp? = null,
     onError: () -> Unit,
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
+    val loadPx = loadSize?.let { with(LocalDensity.current) { it.roundToPx().coerceAtLeast(1) } }
     val request =
-        remember(url, context, sizeResolver) {
+        remember(url, context, sizeResolver, loadPx) {
             ImageRequest
                 .Builder(context)
                 .data(url)
-                .size(sizeResolver)
+                .run { if (loadPx != null) size(loadPx) else size(sizeResolver) }
                 .scale(Scale.FILL)
                 .crossfade(true)
                 .build()

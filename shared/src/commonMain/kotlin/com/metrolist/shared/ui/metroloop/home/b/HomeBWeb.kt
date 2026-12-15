@@ -578,6 +578,7 @@ private fun FloatingPanelView(
                 look = look,
                 missing = noPicture,
                 size = coverSize,
+                loadSize = metrics.dp(HERO_COVER),
                 top = metrics.dp(content.cover.top),
                 left = metrics.dp(content.cover.left),
                 onError = { loadFailed = true },
@@ -619,13 +620,14 @@ private fun FloatingPanelView(
     }
 }
 
-/** The cover at the panel's bottom right; a picture is loaded at the size it is drawn. */
+/** The cover at the panel's bottom right; a picture is loaded at [loadSize], the big panel's, so it stays sharp as it grows. */
 @Composable
 private fun PanelCover(
     artist: ArtistItem,
     look: HomeLook,
     missing: Boolean,
     size: Dp,
+    loadSize: Dp,
     top: Dp,
     left: Dp,
     onError: () -> Unit,
@@ -649,6 +651,7 @@ private fun PanelCover(
                 modifier = Modifier.fillMaxSize(),
                 contentDescription = null,
                 shape = null,
+                loadSize = loadSize,
                 onError = onError,
             )
         }

@@ -170,7 +170,7 @@ fun floatingScreenText(
 private const val SMALL_PAD = 12f
 private const val HERO_PAD = 16f
 private const val SMALL_COVER = 64f
-private const val HERO_COVER = 150f
+internal const val HERO_COVER = 150f
 
 /** A cover is never drawn below this, so it stays a picture; the name beside it ellipsizes instead. */
 private const val SMALL_MIN_COVER = 40f
