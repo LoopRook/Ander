@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 private const val LEADER_LIMIT = 9
-private const val LEADER_DAYS = 5
+internal const val LEADER_DAYS = 5
 private const val MIX_SIZE = 30
 private const val GROUP_SIZE = 10
 

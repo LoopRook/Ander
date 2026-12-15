@@ -41,6 +41,7 @@ import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
 import com.metrolist.shared.generated.resources.credits_based_on_metrolist
 import com.metrolist.shared.generated.resources.credits_collaborators_section
+import com.metrolist.shared.generated.resources.credits_ander_creator
 import com.metrolist.shared.generated.resources.credits_creator
 import com.metrolist.shared.generated.resources.credits_creator_section
 import com.metrolist.shared.generated.resources.credits_desktop_developer
@@ -72,6 +73,7 @@ fun rememberAboutScreenText(): AboutScreenText =
         creatorSection = sharedStringResource(Res.string.credits_creator_section),
         leadsSection = sharedStringResource(Res.string.credits_leads_section),
         collaborators = sharedStringResource(Res.string.credits_collaborators_section),
+        anderCreatorRole = sharedStringResource(Res.string.credits_ander_creator),
         creatorRole = sharedStringResource(Res.string.credits_creator),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
         desktopLeadRole = sharedStringResource(Res.string.credits_desktop_lead),
@@ -91,6 +93,7 @@ fun rememberAboutScreenText(): AboutScreenText =
     )
 
 enum class AboutContributorRole {
+    ANDER_CREATOR,
     CREATOR,
     ANDROID_LEAD,
     DESKTOP_LEAD,
@@ -133,6 +136,15 @@ data class AboutContributor(
 }
 
 object AboutContributors {
+    /** Who makes Ander: the GitHub profile only. Everyone below made Metrolist, which Ander is built on. */
+    val anderCreator: AboutContributor =
+        AboutContributor(
+            name = "LoopRook",
+            role = AboutContributorRole.ANDER_CREATOR,
+            githubHandle = "LoopRook",
+            avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
+        )
+
     val lead: AboutContributor =
         AboutContributor(
             name = "Mo Agamy",
@@ -253,6 +265,7 @@ data class AboutScreenText(
     val creatorSection: String,
     val leadsSection: String,
     val collaborators: String,
+    val anderCreatorRole: String,
     val creatorRole: String,
     val androidLeadRole: String,
     val desktopLeadRole: String,
@@ -272,6 +285,7 @@ data class AboutScreenText(
 ) {
     fun roleLabel(role: AboutContributorRole): String =
         when (role) {
+            AboutContributorRole.ANDER_CREATOR -> anderCreatorRole
             AboutContributorRole.CREATOR -> creatorRole
             AboutContributorRole.ANDROID_LEAD -> androidLeadRole
             AboutContributorRole.DESKTOP_LEAD -> desktopLeadRole
@@ -326,6 +340,7 @@ fun AuthorInfoSheet(
 ) {
     val roleLabel =
         when (contributor.role) {
+            AboutContributorRole.ANDER_CREATOR -> sharedStringResource(Res.string.credits_ander_creator)
             AboutContributorRole.CREATOR -> sharedStringResource(Res.string.credits_creator)
             AboutContributorRole.ANDROID_LEAD -> sharedStringResource(Res.string.credits_android_lead)
             AboutContributorRole.DESKTOP_LEAD -> sharedStringResource(Res.string.credits_desktop_lead)

@@ -105,10 +105,14 @@ class MetroLoopStyleTest {
     }
 
     @Test
-    fun aFreshInstallIsTheMetrolistPresetWithNoAuto() {
-        val settings = Settings(MapSettings())
-        assertEquals(metrolist, settings.metroLoopStyleOptions())
+    fun aFreshInstallIsTheAnderPresetWithNoAuto() {
+        val map = MapSettings()
+        val settings = Settings(map)
+        assertEquals(metroLoop, settings.metroLoopStyleOptions())
         assertNoAuto(settings)
+        // Written down at the first start, and still the same at the second.
+        allKeys.forEach { assertEquals(expectedOn.getValue(it), map.getInt(it, -1), it) }
+        assertEquals(metroLoop, Settings(map).metroLoopStyleOptions())
     }
 
     private fun assertNoAuto(settings: Settings) {
@@ -241,7 +245,8 @@ class MetroLoopStyleTest {
     fun anOwnerWithTheMasterOffGetsTheMetrolistValues() {
         val map = storeWith(false, allKeys.associateWith { LEGACY_AUTO_ORDINAL })
         assertEquals(metrolist, Settings(map).metroLoopStyleOptions())
-        val noMaster = storeWith(null, emptyMap())
+        // One stored option is enough to show that this is not a fresh install.
+        val noMaster = storeWith(null, mapOf(MetroLoopPlayerLayoutKey to LEGACY_AUTO_ORDINAL))
         assertEquals(metrolist, Settings(noMaster).metroLoopStyleOptions())
     }
 
@@ -279,6 +284,7 @@ class MetroLoopStyleTest {
     @Test
     fun anOldBackupsAutoValuesAreMigratedOnMergeAndMissingKeysStay() {
         val settings = Settings(MapSettings())
+        settings.applyMetroLoopStyle(metrolist)
 
         fun entry(
             key: String,
