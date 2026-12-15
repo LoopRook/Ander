@@ -69,6 +69,9 @@ import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.decodePersistPlayerState
 import com.metrolist.android.playback.automix.AutomixAnalysisScheduler
 import com.metrolist.android.playback.automix.AutomixTracks
+import com.metrolist.android.playback.sample.SamplePlayer // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.ClipMusic // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.WebSoundController // MetroLoop: T85
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
@@ -352,6 +355,11 @@ class MusicService :
         private set
     lateinit var castManager: JvmCastManager
         private set
+
+    // MetroLoop: T85. The clip player for "Go somewhere new": its own small player, never the queue, history or reporters.
+    var webSound: WebSoundController? = null
+        private set
+    private var samplePlayer: SamplePlayer? = null
     private var castWakeLock: PowerManager.WakeLock? = null
     private var castWifiLock: WifiManager.WifiLock? = null
     var media3Player: Player? = null
@@ -664,6 +672,7 @@ class MusicService :
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
             )
         restorePlaybackParameters()
+        startWebSound() // MetroLoop: T85
         queueCoordinator =
             AndroidQueueCoordinator(
                 context = this,
@@ -985,6 +994,44 @@ class MusicService :
         Settings.shared.playbackSpeed = speed
         Settings.shared.playbackPitch = pitch
         player.setTempoPitch(speed, pitch)
+    }
+
+    // MetroLoop: T85. Clips pause and resume the owner's music through the player's own commands, so nothing else changes.
+    private fun startWebSound() {
+        val clips =
+            SamplePlayer(
+                context = this,
+                scope = serviceScope,
+                resolve = { song -> fetchPlaybackResource(song, wantVideo = false).resource },
+                ownerVolume = { player.volume.value },
+            )
+        val sound =
+            WebSoundController(
+                scope = serviceScope,
+                music =
+                    object : ClipMusic {
+                        override val wantsToPlay: Boolean get() = player.wantsPlayback
+
+                        override fun pause() = player.pause()
+
+                        override fun resume() = player.resume()
+                    },
+                engine = clips,
+            )
+        samplePlayer = clips
+        webSound = sound
+        // Someone else started the owner's music (headset, notification, mini player): the clip ends, nothing pauses it again.
+        serviceScope.launch { player.wantsPlaybackState.collect { if (it) sound.onMusicStarted() } }
+        // Casting or Listen Together: clips are off and a tap only moves the web.
+        serviceScope.launch {
+            combine(
+                castManager.state.map { it.status != CastConnectionStatus.DISCONNECTED }.distinctUntilChanged(),
+                AndroidListenTogetherManager.foregroundRequired,
+                AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
+            ) { casting, inRoom, guestLocked -> !casting && !inRoom && !guestLocked }
+                .distinctUntilChanged()
+                .collect { sound.setClipsAllowed(it) }
+        }
     }
 
     internal fun onPlaybackCommand() {
@@ -3576,6 +3623,7 @@ class MusicService :
             return
         }
         playbackBenchmark.cancel()
+        samplePlayer?.release() // MetroLoop: T85
         // A failure while saving state must not leak the session, or the next service fails with a duplicate session ID.
         try {
             releasePlaybackState()
