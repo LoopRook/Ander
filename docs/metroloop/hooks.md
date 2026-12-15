@@ -159,8 +159,8 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 
 | Hook | Purpose |
 |---|---|
-| Imports of `BuildConfig` and `HomeStyle` (`// MetroLoop: T39`) | Gate cover colour extraction to debug builds while a home style is active. |
-| `_homeCoverColor`, `homeCoverColor`, `homeCoverUrl`, `init` collector, `extractHomeCoverColor` (`// MetroLoop: T39`) | Second cover colour flow extracted like `seedColor`, only while `BuildConfig.DEBUG` and `metroLoopHomeStyle != METROLIST`; leaves `seedColor` untouched. |
+| Import of `HomeStyle` (`// MetroLoop: T39`) | Tells the cover colour collector whether a home style is active. |
+| `_homeCoverColor`, `homeCoverColor`, `homeCoverUrl`, `init` collector, `extractHomeCoverColor` (`// MetroLoop: T39`) | Second cover colour flow extracted like `seedColor`, only while `metroLoopHomeStyle != METROLIST` (T90: in release builds too); leaves `seedColor` untouched. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt` (MetroLoop style)
 
@@ -443,7 +443,7 @@ Merge notes:
 | Lines | Purpose |
 |---|---|
 | 363 | Calls `metroLoopStyleGroup(settings, host)` in the Appearance page, non-desktop block. Since T32 the lyrics style and its blur are not in it: they are on the Lyrics page (see `LyricsSettingsRegistration.kt`). |
-| 364 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the hidden "Home page" group only on Android debug builds. |
+| 364 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the "Home page" group on Android, release and test builds alike (T90); only its picks test row is test-only. |
 | `disableAnimatedArtworkOnMobileData` switch (T36) | The description points at `metroloop_animated_artwork_mobile_data_desc` in `metroloop_strings.xml` instead of upstream's `disable_animated_artwork_on_mobile_data_desc`, which does not mention Canvas videos. One tagged line (`// MetroLoop: Canvas wording`); the title is upstream's. If a merge conflicts here, take upstream's block and re-apply the one line. The upstream string stays in `strings.xml`, unused by this switch. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt` (T32, lyrics style)
