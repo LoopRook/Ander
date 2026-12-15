@@ -80,7 +80,7 @@ class HomeBMetricsTest {
                 HomeBSection(HomeBPart.MIX, 0f, 692f),
                 HomeBSection(HomeBPart.TODAY, 692f, 590f),
                 HomeBSection(HomeBPart.NEW, 1292f, 480f),
-                HomeBSection(HomeBPart.WEB, 1738f, 686f),
+                HomeBSection(HomeBPart.WEB, 1738f, 904f),
             ),
             s,
         )

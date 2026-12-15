@@ -15,10 +15,10 @@ import kotlin.math.ceil
 
 /**
  * The scene starts this far into the web part. The mockup's `#sc{top:104px}` left room for the hint line under the
- * heading; the hint is gone (owner, 2026-12-15), so the scene moves up 16 and the first panel starts about 20 under the
+ * heading; the hint is gone (owner, 2026-12-15), so the scene moves up 32 and the first panel starts about 20 under the
  * heading's bottom ([FLOATING_HEADING_BOTTOM]).
  */
-const val FLOATING_SCENE_TOP = 88f
+const val FLOATING_SCENE_TOP = 72f
 
 /** Where the heading's text ends in the web part: it starts at 54 and is 24 sp, about 30 units tall. */
 const val FLOATING_HEADING_BOTTOM = 84f
@@ -28,12 +28,12 @@ const val FLOATING_SIDE_MARGIN = 18f
 
 /** The scene's mockup height (used for its tilt and perspective), and the area the panels now need. */
 const val FLOATING_SCENE_HEIGHT = 540f
-const val FLOATING_DRAW_HEIGHT = 590f
+const val FLOATING_DRAW_HEIGHT = 602f
 const val FLOATING_PERSPECTIVE = 900f
 const val FLOATING_ORIGIN_X = 196f
 const val FLOATING_ORIGIN_Y = FLOATING_SCENE_HEIGHT * 0.42f
 
-/** The scene part ends here: the drawn scene's bottom, plus the 8 units before the song card (686). */
+/** The scene part ends here: the drawn scene's bottom, plus the 8 units before the song card (682). */
 const val FLOATING_PART_HEIGHT = FLOATING_SCENE_TOP + FLOATING_DRAW_HEIGHT + 8f
 
 /** Text sizes in the mockup's design units: the fact lines and the two line heights. */
@@ -72,18 +72,18 @@ val FLOATING_HERO = FloatingPlace(16f, 36f, 236f, 304f, 20f)
 
 /**
  * The five next stops, in the order the picks list them (the mockup's SL). The big panel keeps the mockup's size and
- * place. T89's fit (owner's screenshot, 2026-12-14): every panel on the right ends at least 18 units from the screen
- * edge once the depth is applied (the mockup's reached 14 and 9.8); the two upper right panels grow to fill the column
- * beside the big panel; the lower pair sit side by side right under it; and the last is one wide panel across the
- * bottom, so no empty place is left under the big panel or beside the last one. Every pair keeps the owner's gap.
+ * place. T89's fit (owner's screenshot, 2026-12-14): every panel on the right ends at least 18 units from the screen edge
+ * once the depth is applied (the mockup's reached 14 and 9.8), with the sizes as near the mockup's as that allows. The two
+ * upper right panels line up with the big panel's top and bottom, the lower pair sit side by side right under it, and the
+ * last sits below them between the two, so no big empty place is left. Every pair keeps the owner's gap.
  */
 val FLOATING_AROUND =
     listOf(
-        FloatingPlace(270f, 2f, 112f, 160f, -60f),
-        FloatingPlace(266f, 179f, 100f, 158f, 30f),
-        FloatingPlace(188f, 346f, 172f, 118f, 60f),
+        FloatingPlace(270f, 19f, 114f, 155f, -60f),
+        FloatingPlace(264f, 190f, 104f, 148f, 30f),
+        FloatingPlace(188f, 346f, 174f, 118f, 60f),
         FloatingPlace(22f, 347f, 154f, 118f, 50f),
-        FloatingPlace(14f, 490f, 356f, 84f, 10f),
+        FloatingPlace(108f, 490f, 188f, 96f, 10f),
     )
 
 /** The panel a cover at [index] takes: 0 is the big one, then the five around it. */
@@ -284,9 +284,6 @@ fun fitWholeWords(
     return FittedText(first, wrappedLineCount(first, width, measure).coerceIn(1, maxLines))
 }
 
-/** A small panel this wide or wider puts its cover beside the text at full size instead of shrinking it. */
-private const val WIDE_TEXT_ROOM = 140f
-
 /**
  * The cover and text of one panel. The name sits at the top left, the fact under it, and the cover at the bottom right.
  * The cover shrinks so the text never sits under it; when it is already at its smallest, the text narrows to the left of
@@ -325,9 +322,8 @@ fun floatingContent(
     var height = textHeight(textWidth)
     var cover = minOf(baseCover, place.height - pad - height - COVER_GAP)
     if (cover < minCover) {
-        // Keep the picture a picture and put the text beside it instead. A wide panel has room for the full cover.
-        val wide = !centre && place.width - pad - baseCover - COVER_GAP >= WIDE_TEXT_ROOM
-        cover = if (wide) minOf(baseCover, place.height) else minCover
+        // Keep the picture a picture and put the text beside it instead.
+        cover = minCover
         textWidth = (place.width - pad - cover - COVER_GAP).coerceAtLeast(1f)
         height = textHeight(textWidth)
     }

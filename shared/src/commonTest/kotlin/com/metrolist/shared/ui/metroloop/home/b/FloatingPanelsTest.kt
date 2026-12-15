@@ -75,18 +75,18 @@ class FloatingPanelsTest {
         assertEquals(241.364f, boxes[0].box.width, 0.01f)
         assertEquals(310.909f, boxes[0].box.height, 0.01f)
         assertEquals(265.375f, boxes[1].box.left, 0.01f)
-        assertEquals(16.050f, boxes[1].box.top, 0.01f)
-        assertEquals(105.000f, boxes[1].box.width, 0.01f)
-        assertEquals(150.000f, boxes[1].box.height, 0.01f)
-        assertEquals(268.414f, boxes[2].box.left, 0.01f)
-        assertEquals(177.352f, boxes[2].box.top, 0.01f)
+        assertEquals(31.988f, boxes[1].box.top, 0.01f)
+        assertEquals(106.875f, boxes[1].box.width, 0.01f)
+        assertEquals(145.312f, boxes[1].box.height, 0.01f)
+        assertEquals(266.345f, boxes[2].box.left, 0.01f)
+        assertEquals(188.731f, boxes[2].box.top, 0.01f)
         assertEquals(187.429f, boxes[3].box.left, 0.01f)
         assertEquals(354.514f, boxes[3].box.top, 0.01f)
         assertEquals(11.765f, boxes[4].box.left, 0.01f)
         assertEquals(354.071f, boxes[4].box.top, 0.01f)
-        assertEquals(11.955f, boxes[5].box.left, 0.01f)
+        assertEquals(107.011f, boxes[5].box.left, 0.01f)
         assertEquals(492.957f, boxes[5].box.top, 0.01f)
-        assertEquals(360.000f, boxes[5].box.width, 0.01f)
+        assertEquals(190.112f, boxes[5].box.width, 0.01f)
     }
 
     @Test
@@ -501,7 +501,7 @@ class FloatingPanelsTest {
         val room = top - FLOATING_HEADING_BOTTOM
         assertTrue(room in 12f..24f, "the first panel starts $room units under the heading")
         // The big panel starts below that, and nothing sits in the old hint line (the heading's bottom to 104).
-        assertEquals(88f, FLOATING_SCENE_TOP, 0.001f)
+        assertEquals(72f, FLOATING_SCENE_TOP, 0.001f)
         // Leaning the scene 9 degrees either way must not carry a panel up into the heading.
         for (tilt in listOf(-9f, 9f)) {
             val tilted = panels.minOf { corners(panelBoxes(it, names).box, tilt).minOf { p -> p.y } } + FLOATING_SCENE_TOP
@@ -518,8 +518,8 @@ class FloatingPanelsTest {
         val lowest = boxes.maxOf { it.bottom }
         assertTrue(FLOATING_DRAW_HEIGHT - lowest in 0f..20f, "the scene ends ${FLOATING_DRAW_HEIGHT - lowest} under the last panel")
         assertEquals(FLOATING_SCENE_TOP + FLOATING_DRAW_HEIGHT + 8f, FLOATING_PART_HEIGHT, 0.001f)
-        // Down every column of the scene the next panel starts within 20 units of the one above, so no gap is left
-        // under the big panel, beside it or below the small ones.
+        // Panels stacked in one column are never more than 20 units apart: the big panel, the two beside it and the lower
+        // rows leave no empty band between them.
         for (panel in boxes) {
             for (share in listOf(0.2f, 0.5f, 0.8f)) {
                 val x = panel.left + panel.width * share
@@ -528,9 +528,12 @@ class FloatingPanelsTest {
                     val gap = column[i].top - column[i - 1].bottom
                     assertTrue(gap <= 20f, "$gap units are empty under a panel at x=$x")
                 }
-                assertTrue(lowest - column.last().bottom <= 20f, "an empty band under the panels at x=$x")
             }
         }
+        // The last panel sits between the two above it: the empty corners beside it are narrower than 110 units.
+        val last = boxes.last()
+        assertTrue(last.left - boxes.minOf { it.left } < 110f, "the empty corner left of the last panel is too wide")
+        assertTrue(boxes.maxOf { it.right } - last.right < 110f, "the empty corner right of the last panel is too wide")
     }
 
     @Test
@@ -584,18 +587,6 @@ class FloatingPanelsTest {
                 assertTrue(boxes.factLines in 1..2)
             }
         }
-    }
-
-    @Test
-    fun theWidePanelKeepsItsFullCoverBesideItsText() {
-        val stop = web()
-        val names = names(stop)
-        val panels = floatingPanels(stop, factFor = facts())
-        val wide = panels.last()
-        val content = floatingContent(wide.place, names.getValue(wide.artistId), wide.factText, 1f, false)
-        assertEquals(64f, content.cover.width, 0.001f)
-        assertTrue(content.name.right <= content.cover.left, "the name runs under the cover")
-        assertTrue(content.fact == null || content.fact.right <= content.cover.left, "the fact runs under the cover")
     }
 
     private fun webWithLongNames() =

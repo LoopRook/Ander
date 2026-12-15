@@ -89,10 +89,10 @@ private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
 
 /**
- * The web part's height. T89 (fit): the scene starts at 88 (the hint line is gone) and runs 590, so the scene part is
- * 88 + 590 + 8 = 686. Part 6's song card and trail then follow below this, rather than at the mockup's 652.
+ * The web part's height. T89 (fit): the scene starts at 72 (the hint line is gone) and runs 602, so the scene part is
+ * 72 + 602 + 8 = 682. The song card (118) and the trail (96, 8 below the card) follow: the whole part is 904.
  */
-const val WEB_SECTION_HEIGHT = FLOATING_PART_HEIGHT
+const val WEB_SECTION_HEIGHT = WEB_PART_HEIGHT
 
 /**
  * The parts that have something to show, in order. A part with nothing is left out, and the parts below close up and

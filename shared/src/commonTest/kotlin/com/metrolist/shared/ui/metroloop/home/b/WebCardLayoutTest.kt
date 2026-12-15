@@ -16,10 +16,10 @@ class WebCardLayoutTest {
 
     @Test
     fun cardAndTrailFollowTheSceneInOrder() {
-        assertEquals(686f, WEB_CARD_TOP, 0.001f)
+        assertEquals(682f, WEB_CARD_TOP, 0.001f)
         assertEquals(WEB_CARD_TOP + WEB_CARD_HEIGHT + 8f, WEB_TRAIL_TOP, 0.001f)
         assertEquals(WEB_TRAIL_TOP + WEB_TRAIL_HEIGHT, WEB_PART_HEIGHT, 0.001f)
-        assertEquals(908f, WEB_PART_HEIGHT, 0.001f)
+        assertEquals(904f, WEB_PART_HEIGHT, 0.001f)
         assertTrue(WEB_CARD_SIDE >= 16f && WEB_CARD_SIDE + WEB_CARD_WIDTH <= 392f - 16f, "the card is too near the edge")
     }
 
