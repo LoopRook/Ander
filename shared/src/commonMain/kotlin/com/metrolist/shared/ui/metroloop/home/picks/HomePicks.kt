@@ -18,6 +18,7 @@ import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -55,6 +56,9 @@ import kotlin.time.TimeSource
 
 /** No more than three requests are in the air at once. */
 private const val MAX_REQUESTS = 3
+
+/** Debug log tag for one line per web move, with durations only. */
+private const val WEB_MOVE_TAG = "MetroLoopWeb"
 
 /** How long a sample plays. [SongItem.duration] is in seconds; a [Sample] is in milliseconds. */
 private const val SAMPLE_SECONDS = 15
@@ -407,23 +411,66 @@ class HomePicks(
     suspend fun goTo(artist: ArtistItem): WebMoveResult {
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return WebMoveResult.FAILED
         return withContext(dispatcher) {
-            val record = currentRecord() ?: return@withContext WebMoveResult.FAILED
-            if (record.day.toEpochDays() < localDay().toEpochDays()) return@withContext WebMoveResult.FAILED
-            val ask = askFor(record)
-            val epoch = bumpEpoch(EPOCH_WEB)
-            val facts =
-                answering { source.facts(clock.now().toEpochMilliseconds()) }.getOrNull()
-                    ?: return@withContext WebMoveResult.FAILED
-            val now = clock.now().toEpochMilliseconds()
-            val page = pageOrNull(artist.id, ask, now) ?: return@withContext WebMoveResult.FAILED
-            val shelf = page.toShelf(artist)
-            val visited = if (record.web?.centre?.id == artist.id) record.visited else record.visited + artist.id
-            val web = webStop(artist, shelf.similar, facts, visited)
-            if (web.around.isEmpty()) return@withContext WebMoveResult.NO_SIMILAR
-            val sample = sampleFor(shelf.songs, facts, now)
-            commitWeb(ask, epoch, web, sample.sample, sample.settled, visited, shelf.similar.associate { it.id to artist.title })
-            WebMoveResult.MOVED
+            val started = timeSource.markNow()
+            var factsTime: Duration? = null
+            var pageTime: Duration? = null
+            var detailsTime: Duration? = null
+            var pageCached = false
+            var result = WebMoveResult.FAILED
+            try {
+                val record = currentRecord() ?: return@withContext result
+                if (record.day.toEpochDays() < localDay().toEpochDays()) return@withContext result
+                val ask = askFor(record)
+                val epoch = bumpEpoch(EPOCH_WEB)
+                val factsMark = timeSource.markNow()
+                val facts =
+                    answering { source.facts(clock.now().toEpochMilliseconds()) }.getOrNull()
+                factsTime = factsMark.elapsedNow()
+                if (facts == null) return@withContext result
+                val now = clock.now().toEpochMilliseconds()
+                val pageMark = timeSource.markNow()
+                val page = pageOrNull(artist.id, ask, now, onCache = { pageCached = it })
+                pageTime = pageMark.elapsedNow()
+                if (page == null) return@withContext result
+                val shelf = page.toShelf(artist)
+                val visited = if (record.web?.centre?.id == artist.id) record.visited else record.visited + artist.id
+                val web = webStop(artist, shelf.similar, facts, visited)
+                if (web.around.isEmpty()) {
+                    result = WebMoveResult.NO_SIMILAR
+                    return@withContext result
+                }
+                val sample = sampleFor(shelf.songs, facts, now) { detailsTime = it }
+                commitWeb(ask, epoch, web, sample.sample, sample.settled, visited, shelf.similar.associate { it.id to artist.title })
+                result = WebMoveResult.MOVED
+                result
+            } finally {
+                logWebMove(result, started.elapsedNow(), factsTime, pageTime, detailsTime, pageCached)
+            }
         }
+    }
+
+    /** One line per web move: milliseconds only, plus whether the page came from the cache. No artist or song data. */
+    private fun logWebMove(
+        result: WebMoveResult,
+        total: Duration,
+        facts: Duration?,
+        page: Duration?,
+        details: Duration?,
+        pageCached: Boolean,
+    ) {
+        val outcome =
+            when (result) {
+                WebMoveResult.MOVED -> "moved"
+                WebMoveResult.NO_SIMILAR -> "no_similar"
+                WebMoveResult.FAILED -> "failed"
+            }
+        val line =
+            "move result=$outcome totalMs=${total.inWholeMilliseconds.coerceAtLeast(0)} " +
+                "factsMs=${facts?.inWholeMilliseconds?.coerceAtLeast(0) ?: "-"} " +
+                "pageMs=${page?.inWholeMilliseconds?.coerceAtLeast(0) ?: "-"} " +
+                "pageCached=$pageCached " +
+                "detailsMs=${details?.inWholeMilliseconds?.coerceAtLeast(0) ?: "-"}"
+        YtLogger.d(WEB_MOVE_TAG, line)
     }
 
     private suspend fun doRefresh() {
@@ -1106,18 +1153,24 @@ class HomePicks(
         songs: List<SongItem>,
         facts: ListeningFacts,
         now: Long,
+        onDetails: ((Duration) -> Unit)? = null,
     ): SampleAnswer {
         val base = sampleOf(songs, facts, SAMPLE_SECONDS) ?: return SampleAnswer(null, true)
         if (base.song.duration != null) return SampleAnswer(base, true)
         // Popular lists may carry no length: ask for the chosen song's details first. SongItem.duration is seconds.
         if (cooling("details:${base.song.id}", now)) return SampleAnswer(base, false)
-        val detailed = answering { request { source.songDetails(base.song.id) } }.getOrNull()
-        if (detailed == null || !songAllowed(detailed)) {
-            recordFailure("details:${base.song.id}", now)
-            return SampleAnswer(base, false)
+        val detailsMark = timeSource.markNow()
+        try {
+            val detailed = answering { request { source.songDetails(base.song.id) } }.getOrNull()
+            if (detailed == null || !songAllowed(detailed)) {
+                recordFailure("details:${base.song.id}", now)
+                return SampleAnswer(base, false)
+            }
+            clearFailure("details:${base.song.id}")
+            return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, SAMPLE_SECONDS), true)
+        } finally {
+            onDetails?.invoke(detailsMark.elapsedNow())
         }
-        clearFailure("details:${base.song.id}")
-        return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, SAMPLE_SECONDS), true)
     }
 
     // ---- Reads and writes. The state lock is short; nothing here waits for a request. ----
@@ -1610,11 +1663,12 @@ class HomePicks(
         ask: Ask,
         now: Long,
         requested: (() -> Unit)? = null,
+        onCache: ((Boolean) -> Unit)? = null,
     ): ArtistPageResult? {
         if (id.isBlank()) return null
         val key = "artist:$id"
         if (cooling(key, now)) return null
-        return answering { page(id, ask, requested) }
+        return answering { page(id, ask, requested, onCache) }
             .onSuccess { clearFailure(key) }
             .onFailure { recordFailure(key, now) }
             .getOrNull()
@@ -1624,13 +1678,21 @@ class HomePicks(
         id: String,
         ask: Ask,
         requested: (() -> Unit)? = null,
+        onCache: ((Boolean) -> Unit)? = null,
     ): ArtistPageResult {
         ensurePageCache(ask)
-        synchronized(memory) { pageCache[id] }?.let { return filterPage(it) }
+        synchronized(memory) { pageCache[id] }?.let {
+            onCache?.invoke(true)
+            return filterPage(it)
+        }
         val lock = synchronized(memory) { pageLocks.getOrPut(id) { Mutex() } }
         return lock.withLock {
-            synchronized(memory) { pageCache[id] }?.let { return@withLock filterPage(it) }
+            synchronized(memory) { pageCache[id] }?.let {
+                onCache?.invoke(true)
+                return@withLock filterPage(it)
+            }
             requested?.invoke()
+            onCache?.invoke(false)
             val page = request { source.artist(id) }
             synchronized(memory) { pageCache[id] = page }
             filterPage(page)
