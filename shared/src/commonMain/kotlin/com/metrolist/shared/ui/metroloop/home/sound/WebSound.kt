@@ -169,25 +169,47 @@ fun reduceClip(
     event: ClipEvent,
 ): ClipStep =
     when (event) {
-        is ClipEvent.Play -> play(model, event)
-        ClipEvent.Stop -> if (model.active()) model.idle(resume = true) else ClipStep(model)
+        is ClipEvent.Play -> {
+            play(model, event)
+        }
+
+        ClipEvent.Stop -> {
+            if (model.active()) model.idle(resume = true) else ClipStep(model)
+        }
+
         is ClipEvent.ClipsAllowed -> {
             val allowed = model.copy(state = model.state.copy(clipsAllowed = event.allowed))
             // Casting or Listen Together began: the clip ends, and the music is not touched because it no longer plays here.
             if (!event.allowed && model.active()) allowed.idle(resume = false) else ClipStep(allowed)
         }
-        ClipEvent.MusicStarted -> if (model.active()) model.idle(resume = false) else ClipStep(model)
-        is ClipEvent.Ready ->
+
+        ClipEvent.MusicStarted -> {
+            if (model.active()) model.idle(resume = false) else ClipStep(model)
+        }
+
+        is ClipEvent.Ready -> {
             if (model.state.phase == ClipPhase.LOADING && event.token == model.token) {
                 ClipStep(model.copy(state = model.state.copy(phase = ClipPhase.PLAYING)))
             } else {
                 ClipStep(model)
             }
-        is ClipEvent.Ended -> ifCurrent(model, event.token) { it.idle(resume = true) }
-        is ClipEvent.Failed -> ifCurrent(model, event.token) { it.idle(resume = true) }
-        is ClipEvent.LoadTimedOut ->
+        }
+
+        is ClipEvent.Ended -> {
+            ifCurrent(model, event.token) { it.idle(resume = true) }
+        }
+
+        is ClipEvent.Failed -> {
+            ifCurrent(model, event.token) { it.idle(resume = true) }
+        }
+
+        is ClipEvent.LoadTimedOut -> {
             if (model.state.phase == ClipPhase.LOADING) ifCurrent(model, event.token) { it.idle(resume = true) } else ClipStep(model)
-        is ClipEvent.FocusLost -> ifCurrent(model, event.token) { it.idle(resume = false) }
+        }
+
+        is ClipEvent.FocusLost -> {
+            ifCurrent(model, event.token) { it.idle(resume = false) }
+        }
     }
 
 private inline fun ifCurrent(

@@ -62,7 +62,8 @@ class WebSoundControllerTest {
         override fun positionMs() = position
     }
 
-    private fun sample(id: String) = Sample(SongItem(id, "Song $id", null, listOf(ArtistTiny("UCA", "A")), null, duration = 200), 60_000, 15_000)
+    private fun sample(id: String) =
+        Sample(SongItem(id, "Song $id", null, listOf(ArtistTiny("UCA", "A")), null, duration = 200), 60_000, 15_000)
 
     private class Rig(
         scope: TestScope,

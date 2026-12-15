@@ -118,9 +118,18 @@ class WebSoundController(
         _state.value = model.state
         for (effect in step.effects) {
             when (effect) {
-                ClipEffect.PauseMusic -> music.pause()
-                ClipEffect.ResumeMusic -> music.resume()
-                ClipEffect.StopClip -> engine.stop()
+                ClipEffect.PauseMusic -> {
+                    music.pause()
+                }
+
+                ClipEffect.ResumeMusic -> {
+                    music.resume()
+                }
+
+                ClipEffect.StopClip -> {
+                    engine.stop()
+                }
+
                 is ClipEffect.StartClip -> {
                     engine.start(effect.token, effect.song, effect.startMs, effect.lengthMs)
                     timeout?.cancel()
