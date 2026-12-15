@@ -350,6 +350,8 @@ class MediaSessionPlayer(
     private val onExplicitPlay: () -> Unit = {},
     private val onExplicitPause: () -> Unit = {},
     private val onOwnerMove: () -> Unit = {}, // MetroLoop: T85. Next, previous or a queue pick from the notification, headset, car, TV.
+    private val onOwnerNext: () -> Boolean = { false }, // MetroLoop: T87. True when a Full song took the next (it hands the owner's queue back).
+    private val fullSongOn: () -> Boolean = { false }, // MetroLoop: T87. A Full song plays: outside controllers are still offered "next".
     private val artworkUri: (String?) -> Uri? = { it?.let(::canonicalArtworkUrl)?.toUri() },
     private val mediaItemResolver: (MediaItem) -> SongItem? = { null },
     currentArtworkUri: (String?) -> Uri? = artworkUri,
@@ -938,7 +940,7 @@ class MediaSessionPlayer(
         }
     }
 
-    override fun hasNextMediaItem(): Boolean = getNextMediaItemIndex() != C.INDEX_UNSET
+    override fun hasNextMediaItem(): Boolean = getNextMediaItemIndex() != C.INDEX_UNSET || fullSongOn() // MetroLoop: T87
 
     override fun hasPreviousMediaItem(): Boolean = getPreviousMediaItemIndex() != C.INDEX_UNSET
 
@@ -946,6 +948,7 @@ class MediaSessionPlayer(
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.NEXT))) return
         onOwnerMove() // MetroLoop: T85
+        if (onOwnerNext()) return // MetroLoop: T87
         if (extendPlaylistBeforeSkip()) return
         val mode = repeatMode.value
         val index = musicPlayer.currentMediaItemIndex.value
@@ -988,6 +991,7 @@ class MediaSessionPlayer(
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.NEXT))) return
         onOwnerMove() // MetroLoop: T85
+        if (onOwnerNext()) return // MetroLoop: T87
         if (extendPlaylistBeforeSkip()) return
         getNextMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let {
             musicPlayer.skipToQueueItem(it, resumePlayback = musicPlayer.wantsPlayback)

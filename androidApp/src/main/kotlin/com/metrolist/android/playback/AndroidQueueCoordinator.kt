@@ -225,6 +225,14 @@ internal class AndroidQueueCoordinator(
         synchronized(queueSessionLock) { pendingRadioBootstrapSeedId = null }
     }
 
+    /** MetroLoop: T87. The parts of the live session a saved state cannot hold: the playlist's paging and the radio's continuation. */
+    data class LiveQueueSession(
+        val playlistPage: PlaylistPage?,
+        val radioQueueContinuation: String?,
+    )
+
+    fun liveQueueSession(): LiveQueueSession = synchronized(queueSessionLock) { LiveQueueSession(playlistPage, radioQueueContinuation) }
+
     fun saveShuffleMode() {
         val queue = player.queueSnapshots.value
         if (queue.displayedItems.isNotEmpty()) Settings.shared.shuffleEnabled = queue.isShuffled
@@ -283,6 +291,7 @@ internal class AndroidQueueCoordinator(
         expectedQueueSessionId: Long,
         restoreModes: Boolean,
         replaceExisting: Boolean = false, // MetroLoop: T87, the return from a Full song replaces the one-song queue
+        live: LiveQueueSession? = null, // MetroLoop: T87, the paging and radio continuation the owner's queue had
     ): Boolean =
         synchronized(queueSessionLock) {
             if (queueSessionId != expectedQueueSessionId || (!replaceExisting && player.songQueue.value.isNotEmpty())) {
@@ -332,6 +341,12 @@ internal class AndroidQueueCoordinator(
                     )
                 }
             queuedSongIds.addAll(restoredSongs.map(SongItem::id))
+            // MetroLoop: T87. A return in the same process puts back what was live (a half-loaded playlist keeps loading, a radio
+            // goes on from the same place). After a kill there is nothing live and the ordinary restart rules apply.
+            live?.let {
+                playlistPage = it.playlistPage
+                radioQueueContinuation = it.radioQueueContinuation
+            }
             player.setQueue(
                 songs = restoredSongs,
                 startIndex = restoredQueue.currentIndex,

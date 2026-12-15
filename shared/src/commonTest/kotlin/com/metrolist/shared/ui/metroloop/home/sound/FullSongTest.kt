@@ -161,7 +161,7 @@ class FullSongTest {
     @Test
     fun aFullSongThatCannotPlayReturnsTheKeptQueuePausedAndClearsTheState() {
         val (model, effects) = run(FullSongModel(), start(playing = true), FullSongEvent.Failed, FullSongEvent.Failed)
-        assertEquals(FullSongEffect.ReturnKept(play = false), effects.last())
+        assertEquals(FullSongEffect.ReturnKept(play = false, afterFailure = true), effects.last())
         assertEquals(1, effects.count { it is FullSongEffect.ReturnKept })
         assertEquals(FullSongModel(), model)
     }

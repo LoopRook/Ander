@@ -56,6 +56,9 @@ data class PersistPlayerState(
     val radioQueueExplicitFeed: Boolean? = null,
     val revision: String? = null,
     val recommendationLocked: Boolean = false,
+    // MetroLoop: T87. When this state was written (ms since 1970); 0 for older saves. A kept queue older than the normal saved
+    // queue is ignored at the next start, so a queue the owner dropped can never come back.
+    val savedAtMs: Long = 0L,
 ) : java.io.Serializable
 
 internal class PlaybackPersistenceWriter(
@@ -142,12 +145,13 @@ internal class PlaybackPersistenceWriter(
                         playbackState = previous.playbackState,
                         volume = previous.volume,
                         revision = previous.revision,
+                        savedAtMs = previous.savedAtMs, // MetroLoop: T87
                     ) == previous
             val committed =
                 if (structureUnchanged) {
                     checkNotNull(previous)
                 } else {
-                    val next = state.copy(revision = UUID.randomUUID().toString())
+                    val next = state.copy(revision = UUID.randomUUID().toString(), savedAtMs = System.currentTimeMillis()) // MetroLoop: T87
                     writeStoredValue(playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), next))
                     lastState = next
                     next

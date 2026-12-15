@@ -96,8 +96,14 @@ interface FullSongHost {
     /** Plays the song the normal way (casting or Listen Together). Keeps nothing. */
     fun playNormally(song: SongItem)
 
-    /** Puts the kept queue back at its index and position, playing only if [play]; clears it from storage. */
-    fun returnKept(play: Boolean)
+    /**
+     * Puts the kept queue back at its index and position, playing only if [play]; clears it from storage. [afterFailure]: the
+     * Full song could not play and the app's error message is still shown, so the player's error state must be left alone.
+     */
+    fun returnKept(
+        play: Boolean,
+        afterFailure: Boolean = false,
+    )
 
     /** Forgets the kept queue, in memory and in storage. */
     fun dropKept()
@@ -287,7 +293,7 @@ class WebSoundController(
                 is FullSongEffect.ReturnKept -> {
                     dispatch(ClipEvent.MusicReplaced)
                     returnCount++
-                    host.returnKept(effect.play)
+                    host.returnKept(effect.play, effect.afterFailure)
                     // A queue returned to playing is a give-back: until it really plays, the saved state and a cast hand-off
                     // must read it as playing, as for a clip's give-back.
                     if (effect.play) startGiveBack()

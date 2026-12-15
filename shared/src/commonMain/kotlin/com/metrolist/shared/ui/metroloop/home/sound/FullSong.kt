@@ -80,6 +80,8 @@ sealed interface FullSongEffect {
     /** Put the kept queue back where it was; clear it from storage. [play] only if it was playing. */
     data class ReturnKept(
         val play: Boolean,
+        /** The Full song could not play: the app's own error message is still shown, so the return must not clear it. */
+        val afterFailure: Boolean = false,
     ) : FullSongEffect
 
     /** Forget the kept queue, in memory and in storage. Only for the owner's own choice (another play or an edit). */
@@ -113,9 +115,12 @@ fun fullSongQueueChanged(
     keysNow: List<Long>,
 ): Boolean = expectedKeys != keysNow
 
-private fun FullSongModel.ends(play: Boolean): FullSongStep =
+private fun FullSongModel.ends(
+    play: Boolean,
+    afterFailure: Boolean = false,
+): FullSongStep =
     if (kept) {
-        FullSongStep(FullSongModel(), listOf(FullSongEffect.ReturnKept(play)))
+        FullSongStep(FullSongModel(), listOf(FullSongEffect.ReturnKept(play, afterFailure)))
     } else {
         // No queue before it: nothing returns, and the one-song queue that is left is never saved as the owner's.
         FullSongStep(FullSongModel(leftover = true))
@@ -156,7 +161,7 @@ fun reduceFullSong(
         }
 
         FullSongEvent.Failed -> {
-            if (model.active) model.ends(play = false) else FullSongStep(model)
+            if (model.active) model.ends(play = false, afterFailure = true) else FullSongStep(model)
         }
     }
 

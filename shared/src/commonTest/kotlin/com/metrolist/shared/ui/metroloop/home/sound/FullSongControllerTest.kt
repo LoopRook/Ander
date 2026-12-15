@@ -105,7 +105,13 @@ class FullSongControllerTest {
             log += "normal(${song.id})"
         }
 
-        override fun returnKept(play: Boolean) {
+        var lastAfterFailure = false
+
+        override fun returnKept(
+            play: Boolean,
+            afterFailure: Boolean,
+        ) {
+            lastAfterFailure = afterFailure
             queue = checkNotNull(kept)
             kept = null
             music.wants = play
@@ -519,6 +525,7 @@ class FullSongControllerTest {
             assertTrue(rig.sound.onFullSongFailed())
             assertFalse(rig.sound.onFullSongFailed())
             assertEquals("return(paused)", rig.host.log.last())
+            assertTrue(rig.host.lastAfterFailure)
             assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
             assertFalse(rig.music.wants)
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
