@@ -521,8 +521,8 @@
     <!-- Translators: Supporting text beneath the auto load more option in the settings. -->
     <string name="auto_load_more_desc">Automatically add similar songs to radio and mix queues when they near the end</string>
     <string name="classic_recommendations">Classic recommendations</string>
-    <string name="classic_recommendations_desc">Build Quick picks from your own listening history and play your personal YouTube up next in order, like Metrolist 13</string>
-    <string name="classic_recommendations_desc_desktop">Play your personal YouTube up next in order, like Metrolist 13</string>
+    <string name="classic_recommendations_desc">Build Quick picks from your own listening history and play your personal YouTube up next in order</string>
+    <string name="classic_recommendations_desc_desktop">Play your personal YouTube up next in order</string>
     <!-- Translators: Imperative action label for skip silence in the settings. -->
     <string name="skip_silence">Skip silence</string>
     <!-- Translators: Option or section label for audio normalization in the settings. -->
@@ -754,7 +754,9 @@
     <!-- Translators: Label for credits desktop lead in the About screen. -->
     <string name="credits_desktop_lead">Lead Desktop developer</string>
     <!-- Translators: Label for credits creator in the About screen. -->
+    <string name="credits_ander_creator">Creator of Ander</string>
     <string name="credits_creator">Creator of Metrolist</string>
+    <string name="credits_based_on_metrolist">Based on Metrolist</string>
     <!-- Translators: Heading for Rich Presence in the Discord integration. -->
     <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
     <!-- Translators: Label for credits android developer in the About screen. -->
@@ -823,7 +825,7 @@
     <!-- Translators: Label for button1 text default; retained for translation compatibility but not currently referenced by app code. -->
     <string name="discord_button1_text_default">Listen on YouTube Music</string>
     <!-- Translators: Label for button2 text default; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="discord_button2_text_default">Visit Metrolist</string>
+    <string name="discord_button2_text_default">Visit Ander</string>
     <!-- Translators: Progress or status message for authorizing in the Discord integration. -->
     <string name="discord_status_authorizing">Authorizing…</string>
     <!-- Translators: Label for not initialized in the Discord integration. -->
@@ -1008,8 +1010,6 @@
     <string name="appearance_style">Style</string>
     <!-- Translators: Option or section label for app icon in the Appearance settings. -->
     <string name="appearance_app_icon">App icon</string>
-    <!-- Translators: Credit line shown in the app icon selector for alternate icon designers. -->
-    <string name="appearance_app_icon_credit">Alternate icons by Kayé (@thy_k) and Tenzor (@tenzor_kaelith)</string>
     <!-- Translators: Option or section label for material you in the settings. -->
     <string name="material_you" translatable="false">Material You</string>
     <!-- Translators: Supporting text beneath the material you option in the settings. -->
@@ -1043,36 +1043,6 @@
     <string name="theme_palette_monochrome">Monochrome</string>
     <!-- Translators: Option or section label for palette neutral in the Appearance settings. -->
     <string name="theme_palette_neutral">Neutral</string>
-    <!-- Translators: Name of the app’s original icon in the icon picker. -->
-    <string name="app_icon_original">Original</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_aurum_dark">Aurum Dark</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_aurum_light">Aurum Light</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_haze_dark">Haze Dark</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_haze_light">Haze Light</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_leap_dark">Leap Dark</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_leap_light">Leap Light</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_metromallow">Metromallow</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_pride_aurora">Pride Aurora</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_pride_spectrum">Pride Spectrum</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_static">Static</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_zenith_dark">Zenith Dark</string>
-    <!-- Translators: Name of an alternate app icon in the icon picker. -->
-    <string name="app_icon_zenith_light">Zenith Light</string>
-    <string name="app_icon_gradient_dark">Gradient Dark</string>
-    <string name="app_icon_gradient_light">Gradient Light</string>
-    <string name="app_icon_train_black">Train Black</string>
-    <string name="app_icon_train_white">Train White</string>
     <!-- Translators: Imperative action label for choose in the font settings. -->
     <string name="app_font_choose">Choose font file</string>
     <!-- Translators: Supporting text beneath the picker option; retained for translation compatibility but not currently referenced by app code. -->
@@ -3624,7 +3594,7 @@
     <!-- Translators: Label for user icon in the account menu. -->
     <string name="account_user_icon">User</string>
     <!-- Translators: Heading for menu in the account menu. %1$s is the app version. -->
-    <string name="account_menu_title" translatable="false">Ander-KMP (%1$s)</string>
+    <string name="account_menu_title" translatable="false">Ander (%1$s)</string>
     <!-- Translators: Label for not signed in in the account menu. -->
     <!-- Translators: Progress or status message for logging out; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Confirmation prompt for logging out in the account menu and integration settings (Discord, Last.fm, and ListenBrainz). -->
@@ -4436,7 +4406,7 @@
     <!-- Translators: Imperative action label for sign in before spotify import; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Error message about unknown; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for filename in the Backup & Restore. -->
-    <string name="backup_filename_prefix" translatable="false">metrolist-backup</string>
+    <string name="backup_filename_prefix" translatable="false">ander-backup</string>
     <!-- Translators: Imperative action label for create backup countdown in the Backup & Restore. %1$d is the seconds remaining before backup creation. -->
     <string name="create_backup_countdown">Create backup (%1$d)</string>
 
@@ -5300,7 +5270,7 @@
     <string name="import_error_playlist_tracks_unavailable">Could not load the playlist's tracks from %1$s. Export the playlist and paste the track list.</string>
     <string name="import_error_album_tracks_unavailable">Could not load the album's tracks from %1$s. Export the album and paste the track list.</string>
 <string name="audio_boost">Preamp</string>
-<string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
+<string name="equalizer_usage_warning">The Ander team assumes no responsibility for your use of MetroEQ.</string>
 <string name="playlist_cover_updated">Playlist cover updated</string>
 <string name="playlist_cover_removed">Custom cover removed</string>
 <string name="login">Login</string>

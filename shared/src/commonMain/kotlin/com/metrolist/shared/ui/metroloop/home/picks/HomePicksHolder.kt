@@ -27,8 +27,14 @@ object HomePicksHolder {
         scope.launch { block() }
     }
 
-    /** The picks for [database]; a new one is made only if the database is not the one used before. */
-    fun get(database: MusicDatabase): HomePicks {
+    /**
+     * The picks for [database]; a new one is made only if the database is not the one used before. [prefetchAllowed]
+     * comes from the platform and is false when Data Saver is on while the network is metered.
+     */
+    fun get(
+        database: MusicDatabase,
+        prefetchAllowed: () -> Boolean,
+    ): HomePicks {
         val existing = picks
         if (existing != null && owner === database) return existing
         existing?.close()
@@ -37,6 +43,7 @@ object HomePicksHolder {
             clock = Clock.System,
             zone = { TimeZone.currentSystemDefault() },
             scope = scope,
+            prefetchAllowed = prefetchAllowed,
         ).also {
             picks = it
             owner = database

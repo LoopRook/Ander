@@ -1,6 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T39: hidden debug settings group for the home styles ("Home page"). Shown only on Android debug builds.
+ * T39: the settings group for the home styles ("Home page"). T90: shown in every Android build; only the picks test row
+ * is for test builds.
  */
 
 @file:Suppress("ktlint:standard:no-wildcard-imports")
@@ -19,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeAPodcasts // MetroLoop: T59
 import com.metrolist.shared.settings.HomeBarMaterial
@@ -44,6 +44,7 @@ import com.metrolist.shared.ui.metroloop.home.WALLS_B
 import com.metrolist.shared.ui.metroloop.home.colorAdjustment
 import com.metrolist.shared.ui.metroloop.home.colorToRgbLong
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksTestDialog // MetroLoop: T47
+import com.metrolist.shared.ui.metroloop.home.picks.homePicksTestAvailable // MetroLoop: T47
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.utils.supportsNativeBlur // MetroLoop: T41
 import org.jetbrains.compose.resources.StringResource
@@ -101,16 +102,19 @@ private val AccentBLabels: List<StringResource> =
         Res.string.metroloop_home_color_white,
     )
 
+/** The home styles are drawn on Android phones only, so desktop and iOS register no "Home page" group. Not a build question. */
+internal fun homeSettingsShown(platform: SettingsPlatform): Boolean = platform == SettingsPlatform.ANDROID
+
 /**
- * Hidden "Home page" settings group for the debug-only home styles. Shown only on Android debug builds; release builds
- * and other platforms register nothing.
+ * "Home page" settings group for the home styles (Mural, Slate, Metrolist). Shown on Android in release and test builds
+ * alike; a row added here appears in both. Other platforms register nothing.
  */
 @Composable
 internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
     settings: Settings,
     host: SharedSettingsHost,
 ) {
-    if (!BuildConfig.DEBUG || host.platform != SettingsPlatform.ANDROID) return
+    if (!homeSettingsShown(host.platform)) return
     val style = settings.metroLoopHomeStyle
     val styleChoices =
         listOf(
@@ -339,21 +343,24 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
                 )
             }
         }
-        var picksOpen by rememberSaveable("metroloopHomePicksTest") { mutableStateOf(false) }
-        custom(
-            id = "metroloopHomePicksTest",
-            title = stringResource(Res.string.metroloop_picks_test_title),
-        ) {
-            Text(
-                text = stringResource(Res.string.metroloop_picks_test_title),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { picksOpen = true }
-                        .padding(horizontal = 16.dp, vertical = 20.dp),
-            )
+        // MetroLoop: T47 the picks test page is for test builds only (the one row here that is)
+        if (homePicksTestAvailable()) {
+            var picksOpen by rememberSaveable("metroloopHomePicksTest") { mutableStateOf(false) }
+            custom(
+                id = "metroloopHomePicksTest",
+                title = stringResource(Res.string.metroloop_picks_test_title),
+            ) {
+                Text(
+                    text = stringResource(Res.string.metroloop_picks_test_title),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { picksOpen = true }
+                            .padding(horizontal = 16.dp, vertical = 20.dp),
+                )
+            }
+            if (picksOpen) HomePicksTestDialog(onDismiss = { picksOpen = false })
         }
-        if (picksOpen) HomePicksTestDialog(onDismiss = { picksOpen = false })
     }
 }
 

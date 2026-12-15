@@ -1,0 +1,112 @@
+{
+  "_comment": "The one list of Ander's launcher icon choices and their colours. scripts/metroloop/generate_logo.py reads it and the drawing in source/. See branding/logo/README.md.",
+  "defaultChoice": "RED_AT_NIGHT",
+  "sourcePalette": {
+    "background": "#141517",
+    "body": "#F2485C",
+    "detail": "#FFF6E9"
+  },
+  "choices": [
+    {
+      "id": "RED_AT_NIGHT",
+      "slug": "red_at_night",
+      "alias": "MainActivityOriginal",
+      "palette": {
+        "background": "#141517",
+        "body": "#F2485C",
+        "detail": "#FFF6E9"
+      }
+    },
+    {
+      "id": "RED",
+      "slug": "red",
+      "alias": "MainActivityRed",
+      "palette": {
+        "background": "#E4354A",
+        "body": "#141517",
+        "detail": "#FFF6E9"
+      }
+    },
+    {
+      "id": "BLACK_AND_WHITE",
+      "slug": "black_and_white",
+      "alias": "MainActivityBlackAndWhite",
+      "palette": {
+        "background": "#141517",
+        "body": "#F4F3EF",
+        "detail": "#141517"
+      }
+    },
+    {
+      "id": "PAPER",
+      "slug": "paper",
+      "alias": "MainActivityPaper",
+      "palette": {
+        "background": "#EFEAE0",
+        "body": "#1B1D22",
+        "detail": "#EFEAE0"
+      }
+    },
+    {
+      "id": "BLUE",
+      "slug": "blue",
+      "alias": "MainActivityBlue",
+      "palette": {
+        "background": "#2462D6",
+        "body": "#F7F6F4",
+        "detail": "#141416"
+      }
+    },
+    {
+      "id": "FOREST",
+      "slug": "forest",
+      "alias": "MainActivityForest",
+      "palette": {
+        "background": "#12483B",
+        "body": "#F2E6CF",
+        "detail": "#12483B"
+      }
+    },
+    {
+      "id": "CORAL_ON_NAVY",
+      "slug": "coral_on_navy",
+      "alias": "MainActivityCoralOnNavy",
+      "palette": {
+        "background": "#1D2A4D",
+        "body": "#FF8A6B",
+        "detail": "#1D2A4D"
+      }
+    },
+    {
+      "id": "LILAC",
+      "slug": "lilac",
+      "alias": "MainActivityLilac",
+      "palette": {
+        "background": "#CFC6F2",
+        "body": "#33245E",
+        "detail": "#F6F2FF"
+      }
+    }
+  ],
+  "legacyAliases": [
+    "MainActivityArcticHaze",
+    "MainActivityAurumDark",
+    "MainActivityAurumLight",
+    "MainActivityHazeDark",
+    "MainActivityLeapDark",
+    "MainActivityPrideSpectrum",
+    "MainActivityLavenderLeap",
+    "MainActivityMetromallow",
+    "MainActivityPrideSpecial",
+    "MainActivityDynamicBg",
+    "MainActivityKayeStatic",
+    "MainActivityZenithBlack",
+    "MainActivityZenithWhite",
+    "MainActivityGradient",
+    "MainActivityGradientLight",
+    "MainActivityTrainBlack",
+    "MainActivityTrainWhite",
+    "MainActivityDefault",
+    "MainActivityDynamic"
+  ]
+}

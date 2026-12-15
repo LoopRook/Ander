@@ -25,6 +25,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,6 +75,7 @@ import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T83
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -88,13 +90,18 @@ fun HomeARoute(
     scrollToTopEvents: Flow<Long>,
 ) {
     val database: MusicDatabase = koinInject()
-    val picks = remember(database) { HomePicksHolder.get(database) }
+    val context = LocalContext.current
+    val prefetchContext = remember(context) { context.applicationContext }
+    // MetroLoop: T86 metered data with Data Saver on skips the web prefetch.
+    val picks =
+        remember(database, prefetchContext) {
+            HomePicksHolder.get(database) { prefetchContext.webPrefetchAllowed() }
+        }
     val state by picks.state.collectAsState()
     val navigator = LocalNavigator.current
     val playerConnection = LocalPlayerConnection.current
     val openPlayer = LocalOpenPlayer.current
     val accountButton = LocalAppAccountButton.current
-    val context = LocalContext.current
     val settings = Settings.shared
     val mixTitle = stringResource(Res.string.metroloop_picks_mix)
 
@@ -102,7 +109,20 @@ fun HomeARoute(
     val startupPresentation = LocalStartupPresentation.current
     SideEffect { startupPresentation?.homeCacheReady = true }
 
-    LaunchedEffect(picks) { picks.refresh() }
+    // MetroLoop: T90 the page may say "nothing here" only after this first refresh has returned. A connection that comes back
+    // is picked up by HomePicks itself (reconnectKick, after 3 s steady), so the line goes away without a tap. The line's
+    // online/offline wording is read when a refresh ends, so it does not flip to "Nothing here yet" while that refresh waits.
+    var picksSettled by remember(picks) { mutableStateOf(false) }
+    var online by remember(picks) { mutableStateOf(true) }
+    LaunchedEffect(picks) {
+        picks.refresh()
+        online = PlaybackNetworkStateStore.current.connected
+        picksSettled = true
+    }
+    // busy covers the whole refresh, including the quiet work after `loading` ends, so the line cannot flash before it is over.
+    val busy by picks.busy.collectAsState()
+    val loadFailed by picks.loadFailed.collectAsState()
+    LaunchedEffect(busy) { if (!busy) online = PlaybackNetworkStateStore.current.connected }
 
     // MetroLoop: T83 Mural's cover tint: which cover leads (the playing song, or the Your Mix cover in front) and when to take it.
     val tintSong = playerConnection?.currentSong?.collectAsState()?.value
@@ -206,6 +226,8 @@ fun HomeARoute(
                         }
                     }
                 },
+                // MetroLoop: T86 the web prefetches its outer artists once it is a quarter in view.
+                prefetchWeb = { picks.prefetchWeb() },
             )
         }
     // MetroLoop: T80 marking an episode played (and Undo) goes through ONE queue that also tells the player's own checkpoint writer.
@@ -269,6 +291,11 @@ fun HomeARoute(
                 bottomInset = LocalMiniPlayerBottomInset.current,
                 animationsOn = animationsOn,
                 accountButton = accountButton,
+                settled = picksSettled, // MetroLoop: T90
+                busy = busy,
+                failed = loadFailed,
+                onRetry = { if (!busy) HomePicksHolder.launch { picks.tryAgain() } },
+                online = online,
             )
         }
         if (podcastAlpha > 0f) {

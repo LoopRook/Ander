@@ -216,7 +216,7 @@ fun AboutScreen(
             )
 
             CollaboratorsList(
-                contributors = listOf(AboutContributors.lead),
+                contributors = listOf(AboutContributors.anderCreator, AboutContributors.lead),
                 text = text,
                 title = text.creatorSection,
                 avatarSize = 64.dp,
@@ -321,7 +321,6 @@ private fun AppHeaderCard(
                 Image(
                     painter = logo,
                     contentDescription = stringResource(Res.string.app_name),
-                    colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
                     modifier = Modifier.padding(12.dp),
                 )
             }

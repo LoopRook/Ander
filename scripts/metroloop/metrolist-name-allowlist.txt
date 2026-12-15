@@ -1,0 +1,42 @@
+# Strings that may still say "Metrolist" in any language. Everything else says Ander.
+# One string key per line, then " # why". Read by rebrand_translations.py (it leaves these alone) and by the
+# MetroLoopBrandNameTest (it fails on any other string that says Metrolist or MetroLoop).
+# Keep this list short. The owner's rule: Metrolist stays only in the credits and licence notices, and as the
+# name of the style options for Home, the player and lyrics.
+
+# Credits and licence notices
+account_menu_license # licence line "GPL-3.0 MetrolistGroup"
+credits_creator # credit: "Creator of Metrolist"
+credits_based_on_metrolist # credit link on the About page
+credits_license_desc # licence notice: "Metrolist is licensed under GPL-3.0"
+support_prompt_message # asks the user to support the people who build Metrolist
+
+# The name of the style options (Home, player, lyrics) and the sentences that refer to that style
+metroloop_option_metrolist # the option itself
+metroloop_lyrics_style_desc # says Metrolist keeps its own lyrics view
+metroloop_lyrics_not_used_by # "Metrolist's own view"
+metroloop_lyrics_preview_full_screen # "Metrolist's view"
+metroloop_lyrics_preview_not_here # "Metrolist's view"
+
+# About Metrolist as a separate app
+onboarding_migration_description # the stand-alone Metrolist app's database, which Ander can bring over
+matugen_colors_description # the folder ~/.config/metrolist/ is where the app reads the file
+
+# One language only ("language:key"): a credit that the translator wrote and the script must not turn into Ander
+pl:credits_creator_section # "Twórca Metrolist": credit to the creator of Metrolist (English says only "Creator")
+
+# Kotlin string literals ("code: regex"): MetroLoopBrandNameTest reads the string literals of androidApp/src/main and
+# shared/src/{commonMain,androidMain,jvmSharedMain}; a literal that says Metrolist or MetroLoop in any case must match
+# one of these. None of them is shown to a user; changing them would break links, saved data or other devices.
+code: ^[Mm]etro[Ll]oop[A-Za-z]*$|^metroloop_ # settings row ids, saved-setting keys and animation or log labels built from a property name
+code: ^MetrolistStartup$|^Metrolist\.startup|^Metrolist:[A-Za-z]+$ # log tag, trace section, wake lock names
+code: ^Metrolist/(Cache|Downloads)$ # folders where the user's existing music and cache live
+code: com\.metrolist\. # package names, intent actions, widget commands
+code: metrolist(-auth|-approval|-widget)?://|^metrolist(-auth|-approval|-widget)?$|app\.metrolist|metrolist\.internal|metrolist\.cc # link schemes and hosts, Listen Together share links
+code: ^https://github\.com/MetrolistGroup/Metrolist(/blob/main/LICENSE)?$ # the credit and licence links, and the old Discord default address
+code: MetrolistGroup/faraday # the player configuration address the app needs to play music
+code: metrolist-(device-connect|cast-discovery|liked-order)|_metrolist-connect|^metrolist-\$deviceId # names used to find and talk to other devices, and signed labels
+code: ^metrolist-(sabr-|\$deviceId)|^metrolist-$|^#?METROLIST|^__METROLIST|^__metrolist|#metrolist-refresh|metrolist:(queue-source|route)|^x-metrolist-artwork-source$ # protocol ids, temp file and queue source names, in-page script names
+code: ^metrolist_|metrolist\.settings|metrolist_data_repairs|METROLIST_LOCAL # database, stored-setting and secret-store names
+code: github-releases-metrolist|metroloop-version-code # update cache marker and the release-note marker
+code: ^Visit Metrolist$ # the old Discord button text, kept only to recognise and replace it

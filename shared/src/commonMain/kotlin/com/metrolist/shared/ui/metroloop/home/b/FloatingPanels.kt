@@ -62,7 +62,7 @@ val FLOATING_HERO = FloatingPlace(16f, 36f, 236f, 304f, 20f)
 /**
  * The five next stops, in the order the picks list them (the mockup's SL). The big panel keeps the mockup's size, so the
  * lower panels move down to leave the owner's 8 dp gap: the third starts 54 lower and the last 57 lower. The first is 8
- * to the right and 2 lower, and the second 7 lower, to clear the big panel and the help line. The scene grows with them.
+ * to the right and 2 lower, and the second 7 lower, to clear the big panel and the (since removed) help line. The scene grows with them.
  */
 val FLOATING_AROUND =
     listOf(

@@ -63,16 +63,17 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homea_web_cover
-import com.metrolist.shared.generated.resources.metroloop_homea_web_help
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.b.HomeBCoverImage
 import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -162,18 +163,24 @@ internal fun HomeAWeb(
     val pxPerDesign = density.density * area.metrics.scale
     val fontScale = density.fontScale
     val heading = stringResource(Res.string.metroloop_homeb_web_heading)
-    val help = stringResource(Res.string.metroloop_homea_web_help)
     val side = area.metrics.dp(WEB_A_SIDE)
     val widthScale = area.metrics.scale
     val nameSize = petalsNameSp(centreName, fontScale, widthScale)
     val headingSp = PETALS_HEADING_FONT * widthScale
     val headingLineSp = PETALS_HEADING_LINE * widthScale
-    val helpSp = 15f * widthScale
-    val helpLineSp = 21f * widthScale
 
     // The nudge: 200 ms after the web comes into view, again 4 s later, and never after a cover was used.
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (area.metrics.scale > 0f) windowHeight / (density.density * area.metrics.scale) else 0f
+    // T86: the outer artists start loading once the web is a quarter in view, also when animations are off.
+    LaunchedEffect(area.top, area.height, viewportUnits, stop) {
+        if (viewportUnits <= 0f) return@LaunchedEffect
+        snapshotFlow {
+            webPartVisibleFraction(area.top, area.height, area.scrollUnits(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
+        }.distinctUntilChanged().collectLatest { visible ->
+            if (visible) actions.prefetchWeb()
+        }
+    }
     LaunchedEffect(area.top, area.height, area.animationsOn, viewportUnits) {
         if (!area.animationsOn) return@LaunchedEffect
         snapshotFlow {
@@ -245,20 +252,6 @@ internal fun HomeAWeb(
             letterSpacing = (-0.065).em,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = help,
-            modifier =
-                Modifier
-                    .offset(x = side, y = area.metrics.dp(PETALS_HELP_TOP))
-                    .width(area.metrics.dp(PETALS_BLOCK_WIDTH - WEB_A_SIDE * 2f)),
-            color = look.inkSoft,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Normal,
-            fontSize = helpSp.sp,
-            lineHeight = helpLineSp.sp,
-            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Box(

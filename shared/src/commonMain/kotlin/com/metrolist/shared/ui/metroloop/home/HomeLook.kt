@@ -90,14 +90,13 @@ data class HomeLookInput(
 )
 
 /**
- * The style that is actually drawn: a stored style only counts in a debug build, on an upright phone. Everything else
- * is Metrolist, so release builds and tablets, TVs, cars and landscape are untouched.
+ * The style that is actually drawn: the stored style counts on an upright phone, in every build. Everything else is
+ * Metrolist, so tablets, TVs, cars and landscape are untouched.
  */
 fun activeHomeStyle(
     stored: HomeStyle,
-    debugBuild: Boolean,
     uprightPhone: Boolean,
-): HomeStyle = if (debugBuild && uprightPhone) stored else HomeStyle.METROLIST
+): HomeStyle = if (uprightPhone) stored else HomeStyle.METROLIST
 
 /**
  * Resolves one style's colours. Pure: the same input always gives the same look. Metrolist never reads the result; it

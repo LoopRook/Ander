@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T61: the pure numbers and deck rules of style A's Three for today and You used to play these (measurements sections
+ * T61: the pure numbers and deck rules of style A's Three for today and It's been a while (measurements sections
  * 4 and 8). Card sizes are design units of the 392 wide phone; text sizes are sp and scale with the phone's text size.
  */
 
@@ -89,7 +89,7 @@ private fun clampCardPage(
     count: Int,
 ): Int = if (count <= 0) 0 else index.coerceIn(0, count - 1)
 
-// ---- You used to play these ----
+// ---- It's been a while ----
 
 /** One song row: the cover, then a title and the artist. */
 const val USED_A_ROW_HEIGHT = 66f
@@ -100,7 +100,7 @@ const val USED_ROW_GAP = 13f
 const val USED_TITLE_SP = 15f
 const val USED_SUBTITLE_SP = 13f
 
-/** "You used to play these" shows up to four songs; fewer when there are fewer, none hides the part. */
+/** "It's been a while" shows up to four songs; fewer when there are fewer, none hides the part. */
 fun usedRowCount(used: List<SongItem>): Int = used.size.coerceAtMost(HOME_A_USED_MAX)
 
 /** The first artist, or the album when the songs carry no artist, for the line under the title. */

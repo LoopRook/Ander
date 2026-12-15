@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -62,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_go_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_help
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_like
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_fact
@@ -70,20 +71,22 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_web_play_most
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_similar
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-// Design units, from the round 17 mockup: heading, help and the scene.
+// Design units, from the round 17 mockup: heading and scene.
 private const val SIDE = 24f
 private const val HEADING_TOP = 54f
-private const val HELP_TOP = 92f
 private const val HEADING_SP = 24f
-private const val HELP_SP = 15f
 
 /** Text on the panels: the mockup's fixed panel ink, because style B's panels are light in every theme. */
 private val PanelInk = Color(0xFF141517)
@@ -177,7 +180,6 @@ fun HomeBWeb(
     val pxPerDesign = density.density * metrics.scale
     val fontScale = density.fontScale
     val heading = stringResource(Res.string.metroloop_homeb_web_heading)
-    val help = stringResource(Res.string.metroloop_homeb_web_help)
     val playMost = stringResource(Res.string.metroloop_homeb_web_play_most)
     val similar = stringResource(Res.string.metroloop_homeb_web_similar, stop.centre.title)
     val like = stringResource(Res.string.metroloop_homeb_web_like, stop.centre.title)
@@ -203,6 +205,18 @@ fun HomeBWeb(
     val facts = panels.associate { it.artistId to it.factText }
     val shownFacts = tapped?.let { facts - it } ?: facts
 
+    // T86: the outer artists start loading once the web is a quarter in view.
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val viewportUnits = if (metrics.scale > 0f) windowHeight / (density.density * metrics.scale) else 0f
+    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop) {
+        if (viewportUnits <= 0f) return@LaunchedEffect
+        snapshotFlow {
+            webPartVisibleFraction(sceneTop, WEB_SECTION_HEIGHT, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
+        }.distinctUntilChanged().collectLatest { visible ->
+            if (visible) actions.prefetchWeb()
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Text(
             text = heading,
@@ -215,20 +229,6 @@ fun HomeBWeb(
             fontWeight = FontWeight.Bold,
             fontSize = (HEADING_SP * metrics.scale).sp,
             letterSpacing = (-0.04).em,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = help,
-            modifier =
-                Modifier
-                    .offset(x = side, y = metrics.dp(HELP_TOP))
-                    .width(metrics.dp(FLOATING_ORIGIN_X * 2f - SIDE * 2f)),
-            color = look.inkSoft,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Normal,
-            fontSize = (HELP_SP * metrics.scale).sp,
-            lineHeight = 1.3.em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

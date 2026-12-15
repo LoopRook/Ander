@@ -75,8 +75,11 @@ class AutomixFileLogTree(
     }
 
     companion object {
-        /** The Automix tags, and the T81 skip-latency lines (`SkipLatencyLog`), which are read from the same file after a drive. */
-        val COPIED_TAGS = setOf("Automix", "MetroLoopAutomix", "SkipLatency")
+        /**
+         * The Automix tags, the T81 skip-latency lines (`SkipLatencyLog`), which are read from the same file after a drive,
+         * and the T86 web-move timing lines (`MetroLoopWeb`).
+         */
+        val COPIED_TAGS = setOf("Automix", "MetroLoopAutomix", "SkipLatency", "MetroLoopWeb")
 
         /** The tree for [directory], or null when [debug] is false (release builds write nothing). */
         fun createOrNull(
