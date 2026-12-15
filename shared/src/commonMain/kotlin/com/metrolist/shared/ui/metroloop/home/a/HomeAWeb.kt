@@ -3,11 +3,11 @@
  * T71: style A's web, "Go somewhere new", drawn as round 17's Petals (research/ui-mockups/round17-web, Mural option 1).
  * The artist currently playing is a big shaped cover in the middle; up to five shaped covers of different sizes overlap
  * it, each with its name on a chip; the artist's name is set in giant type above them. Heard artists stay faded and the
- * two nudges are unchanged. Tapping an outer cover moves the web exactly as T62 did; the middle opens the artist.
- *
- * The function is still T62's: data, visited/seen, the nudge and the move. Samples, the sound button, the song card, the
- * trail, Like and Full song are not built (they belong to the web's sound part), so the sample line round the middle
- * cover is not drawn either.
+ * two nudges are unchanged.
+ * T88: the web has sound. The decisions live in the shared WebSession (home/sound); this file draws its state and sends
+ * taps: an outer cover moves the web and plays that artist's clip when its sample is known, the middle stops or replays
+ * the clip (or pauses the Full song), a line draws itself round the middle cover, and under the stage sit the song card and
+ * the trail (HomeAWebCard.kt).
  */
 
 package com.metrolist.shared.ui.metroloop.home.a
@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,9 +54,13 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -63,8 +68,13 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homea_web_cover
+import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_hear
+import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_loading
+import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_pause
+import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_plain
+import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_resume
+import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_stop
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
@@ -73,9 +83,14 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.sound.MiddleState
+import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
+import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
+import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -83,6 +98,9 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 private const val CHIP_SHADOW_DP = 8f
+
+/** A chip is this much wider than its measured text, so rounding never ellipsizes a name that fits. */
+private const val CHIP_TEXT_SLACK = 1.5f
 private const val COVER_PRESS_MS = 120
 private const val COVER_PRESS_SCALE = 0.95f
 
@@ -145,7 +163,19 @@ internal fun HomeAWeb(
 ) {
     // A held slot may have no web (or no artists around the middle) to draw. Guard before any composable state.
     val stop = state.web?.takeIf { petalsCovers(it).size > 1 } ?: return
-    val shown = remember(stop) { petalsCovers(stop) }
+    val session = remember { WebSessionHolder.session }
+    val sessionState by session.state.collectAsState()
+    val host by WebSessionHolder.hostFlow.collectAsState()
+    val soundFlow = remember(host) { host?.sound?.state ?: MutableStateFlow(WebSoundState()) }
+    val soundState by soundFlow.collectAsState()
+    val fullPlayingFlow = remember(host) { host?.playing ?: MutableStateFlow(false) }
+    val fullPlaying by fullPlayingFlow.collectAsState()
+    val view = session.view(soundState, fullPlaying)
+    val likedIds by SongLikeState.likedSongIds.collectAsState()
+    LaunchedEffect(likedIds) { session.onLikedIds(likedIds) }
+    LaunchedEffect(stop.centre, state.sample) { session.onWeb(stop.centre, state.sample) }
+    DisposableEffect(Unit) { onDispose { session.onLeaveHome() } }
+    val shown = remember(stop, view.fullSongOn) { petalsCovers(stop, view.fullSongOn) }
     val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
     // The cover just tapped, until the new web arrives (a new stop starts this over) or the move ends without moving.
     var tapped by remember(stop) { mutableStateOf<String?>(null) }
@@ -179,6 +209,7 @@ internal fun HomeAWeb(
             webPartVisibleFraction(area.top, area.height, area.scrollUnits(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
         }.distinctUntilChanged().collectLatest { visible ->
             if (visible) actions.prefetchWeb()
+            session.onViewFraction(if (visible) 1f else 0f)
         }
     }
     LaunchedEffect(area.top, area.height, area.animationsOn, viewportUnits) {
@@ -204,15 +235,17 @@ internal fun HomeAWeb(
         if (centre) {
             used = true
             WebANudgeSession.used = true
-            actions.openArtist(artist.id)
+            session.onMiddleTap()
         } else if (tapped == null) {
             tapped = artist.id
             used = true
             WebANudgeSession.used = true
+            session.onOuterTap(artist)
             // If the web has not moved when this ends, the covers go back; if the artist has no similar artists, open
             // that artist's page instead of leaving a dead-end web.
             actions.goTo(artist) { result ->
                 tapped = null
+                session.onMoveFinished(artist.id, result == WebMoveResult.MOVED)
                 if (active && result == WebMoveResult.NO_SIMILAR) {
                     actions.openArtist(artist.id)
                 }
@@ -258,7 +291,8 @@ internal fun HomeAWeb(
             Modifier
                 .offset(y = area.metrics.dp(PETALS_STAGE_TOP))
                 .fillMaxWidth()
-                .height(area.metrics.dp(PETALS_STAGE_HEIGHT)),
+                .height(area.metrics.dp(PETALS_STAGE_HEIGHT))
+                .semantics { isTraversalGroup = true },
         ) {
             // The outer covers first, then the middle cover over them.
             motions.sortedBy { if (it.artistId == centreId) 1 else 0 }.forEachIndexed { index, motion ->
@@ -267,6 +301,8 @@ internal fun HomeAWeb(
                         motion = motion,
                         centre = motion.artistId == centreId,
                         centreName = centreName,
+                        middle = view.middle,
+                        clipsAllowed = view.clipsAllowed,
                         heard = motion.artistId != centreId && motion.artistId in heard,
                         index = index,
                         nudgeTick = nudgeTick,
@@ -278,6 +314,25 @@ internal fun HomeAWeb(
                     )
                 }
             }
+            // The line round the middle cover: above the covers, under the chips, never touched.
+            motions.firstOrNull { it.artistId == centreId }?.let { motion ->
+                PetalsLine(
+                    shape = petalsShapeFor(motion.artistId),
+                    kind = view.line,
+                    coverSize = { motion.size.value },
+                    colour = look.ink,
+                    animationsOn = area.animationsOn,
+                    progress = { host?.sound?.progress() ?: 0f },
+                    modifier =
+                        Modifier
+                            .offset {
+                                IntOffset(
+                                    ((motion.x.value - PETALS_MAX_COVER / 2f) * pxPerDesign).roundToInt(),
+                                    ((motion.y.value - PETALS_MAX_COVER / 2f) * pxPerDesign).roundToInt(),
+                                )
+                            }.size(area.metrics.dp(PETALS_MAX_COVER)),
+                )
+            }
             // The name chips are their own layer above every cover, so no cover ever draws over one. A chip taps the
             // same artist as its cover, but it stays out of TalkBack: the cover already carries the label.
             motions.filter { it.chipShown }.forEach { motion ->
@@ -286,6 +341,27 @@ internal fun HomeAWeb(
                 }
             }
         }
+        HomeAWebCard(
+            view = view,
+            look = look,
+            area = area,
+            actions =
+                HomeAWebCardActions(
+                    openArtist = { view.artistId?.let(actions.openArtist) },
+                    heart = session::onHeartTap,
+                    fullSong = session::onFullSongTap,
+                    fullSongProgress = { host?.fullSongProgress() ?: 0f },
+                ),
+            modifier = Modifier.offset(x = area.metrics.dp(PETALS_CARD_SIDE), y = area.metrics.dp(PETALS_CARD_TOP)).width(area.metrics.dp(PETALS_BLOCK_WIDTH - PETALS_CARD_SIDE * 2f)),
+        )
+        HomeAWebTrail(
+            trail = sessionState.trail,
+            look = look,
+            area = area,
+            animationsOn = area.animationsOn,
+            onGoBack = { artist -> tap(ArtistItem(artist.id, artist.name, artist.pictureUrl), centre = false) },
+            modifier = Modifier.offset(x = area.metrics.dp(PETALS_CARD_SIDE), y = area.metrics.dp(PETALS_TRAIL_TOP)).width(area.metrics.dp(PETALS_BLOCK_WIDTH - PETALS_CARD_SIDE * 2f)),
+        )
     }
 }
 
@@ -295,6 +371,8 @@ private fun PetalsCoverView(
     motion: WebNodeMotion,
     centre: Boolean,
     centreName: String,
+    middle: MiddleState,
+    clipsAllowed: Boolean,
     heard: Boolean,
     index: Int,
     nudgeTick: Int,
@@ -307,7 +385,7 @@ private fun PetalsCoverView(
     val artist = motion.artist ?: return
     val label =
         if (centre) {
-            stringResource(Res.string.metroloop_homeb_web_open_artist, artist.title)
+            middleLabel(middle, clipsAllowed, artist.title)
         } else {
             stringResource(Res.string.metroloop_homea_web_cover, artist.title, centreName)
         }
@@ -352,6 +430,8 @@ private fun PetalsCoverView(
             ).semantics(mergeDescendants = true) {
                 contentDescription = label
                 role = Role.Button
+                // TalkBack reads the middle first, then the five artists.
+                traversalIndex = if (centre) -1f else 0f
             },
     ) {
         Box(
@@ -400,15 +480,23 @@ private fun PetalsChipView(
     val artist = motion.artist ?: return
     if (!motion.chipShown) return
     val name = artist.title
-    val width = petalsChipWidth(name, fontScale)
     val chipSp = petalsChipSp(area.metrics.scale)
+    // The text is measured, not guessed: a chip shows the whole name up to its maximum width, whatever the letters are.
+    val measurer = rememberTextMeasurer()
+    val fontFamily = homeFontFamily()
+    val textUnits =
+        remember(name, chipSp, fontScale, pxPerDesign, fontFamily) {
+            val style = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = chipSp.sp, lineHeight = (chipSp * 1.2f).sp)
+            measurer.measure(name, style, maxLines = 1, softWrap = false).size.width / pxPerDesign + CHIP_TEXT_SLACK
+        }
+    val width = petalsChipWidth(name, fontScale, textUnits)
     val shadow = if (look.isDark) ShadowDark else ShadowLight
     val corner = RoundedCornerShape(area.metrics.dp(PETALS_CHIP_HEIGHT / 2f))
     val source = remember { MutableInteractionSource() }
     Box(
         Modifier
             .offset {
-                val rect = petalsChipRect(name, motion.x.value, motion.y.value, motion.size.value, fontScale)
+                val rect = petalsChipRect(name, motion.x.value, motion.y.value, motion.size.value, fontScale, textUnits)
                 IntOffset((rect.left * pxPerDesign).roundToInt(), (rect.top * pxPerDesign).roundToInt())
             }.width(area.metrics.dp(width))
             .height(area.metrics.dp(PETALS_CHIP_HEIGHT))
@@ -529,3 +617,18 @@ private suspend fun WebNodeMotion.moveTo(
         launch { y.animateTo(target.y, tween(MOVE_MS, easing = MoveEasing)) }
     }
 }
+
+@Composable
+private fun middleLabel(
+    middle: MiddleState,
+    clipsAllowed: Boolean,
+    name: String,
+): String =
+    when {
+        middle == MiddleState.CLIP -> stringResource(Res.string.metroloop_homea_web_middle_stop, name)
+        middle == MiddleState.LOADING -> stringResource(Res.string.metroloop_homea_web_middle_loading, name)
+        middle == MiddleState.FULL_PLAYING -> stringResource(Res.string.metroloop_homea_web_middle_pause, name)
+        middle == MiddleState.FULL_PAUSED -> stringResource(Res.string.metroloop_homea_web_middle_resume, name)
+        !clipsAllowed -> stringResource(Res.string.metroloop_homea_web_middle_plain, name)
+        else -> stringResource(Res.string.metroloop_homea_web_middle_hear, name)
+    }

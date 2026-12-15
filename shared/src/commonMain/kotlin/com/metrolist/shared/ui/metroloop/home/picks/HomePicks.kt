@@ -18,6 +18,7 @@ import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.metroloop.home.sound.clipSecondsOf
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -70,9 +71,6 @@ private const val FACTS_MAX_AGE_MS = 10L * 60_000L
 
 /** Debug log tag for one line per web move, with durations only. */
 private const val WEB_MOVE_TAG = "MetroLoopWeb"
-
-/** How long a sample plays. [SongItem.duration] is in seconds; a [Sample] is in milliseconds. */
-private const val SAMPLE_SECONDS = 15
 
 /** How many of the favourite's neighbours are worth a page of their own. */
 private const val STRANGER_PAGES = 5
@@ -1376,6 +1374,9 @@ class HomePicks(
         return Parted(null, !failed, similarOut, asked = requested > 0)
     }
 
+    /** The Clip length setting, read each time so a change needs no new request. */
+    private fun sampleSeconds(): Int = clipSecondsOf(settings.metroLoopSampleSeconds)
+
     private suspend fun sampleFor(
         songs: List<SongItem>,
         facts: ListeningFacts,
@@ -1383,11 +1384,11 @@ class HomePicks(
         prefetch: Boolean = false,
         onDetails: ((Duration) -> Unit)? = null,
     ): SampleAnswer {
-        val base = sampleOf(songs, facts, SAMPLE_SECONDS) ?: return SampleAnswer(null, true)
+        val base = sampleOf(songs, facts, sampleSeconds()) ?: return SampleAnswer(null, true)
         if (base.song.duration != null) return SampleAnswer(base, true)
         val cached = synchronized(memory) { detailsCache[base.song.id] }
         if (cached != null) {
-            return SampleAnswer(sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, SAMPLE_SECONDS), true)
+            return SampleAnswer(sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, sampleSeconds()), true)
         }
         // Popular lists may carry no length: ask for the chosen song's details first. SongItem.duration is seconds.
         if (cooling("details:${base.song.id}", now)) return SampleAnswer(base, false)
@@ -1405,7 +1406,7 @@ class HomePicks(
             }
             synchronized(memory) { detailsCache[detailed.id] = detailed }
             clearFailure("details:${base.song.id}")
-            return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, SAMPLE_SECONDS), true)
+            return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, sampleSeconds()), true)
         } finally {
             onDetails?.invoke(detailsMark.elapsedNow())
         }

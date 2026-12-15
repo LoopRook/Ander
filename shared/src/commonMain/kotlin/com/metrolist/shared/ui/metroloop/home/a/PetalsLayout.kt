@@ -25,18 +25,35 @@ const val PETALS_NAME_WIDTH = 348f
 const val PETALS_NAME_MAX_SP = 78f
 const val PETALS_NAME_MIN_SP = 20f
 
-/** The giant name ends above 156; the collage starts at 196 (the mockup's help line between them was removed). */
+/**
+ * The giant name ends at 156 and the collage starts there: the mockup's help line sat between 156 and 196, was removed, and
+ * everything below moved up by those 40 units (T88).
+ */
 const val PETALS_NAME_BOTTOM = 156f
-const val PETALS_STAGE_TOP = 196f
+const val PETALS_STAGE_TOP = 156f
 
-/** The stage must hold the lowest chip: 196 + 412 = 608, and the lowest chip ends at 604. */
+/** The stage must hold the lowest chip: 156 + 412 = 568, and the lowest chip ends at 564. */
 const val PETALS_STAGE_HEIGHT = 412f
+
+/**
+ * The song card and the trail under the stage: the mockup's 612 and 722 less the 40 of the removed help line. The card is 118
+ * tall; the trail's box is 96 and starts 8 inside the card's foot as in the mockup. The block ends 8 under the trail.
+ */
+const val PETALS_CARD_SIDE = 16f
+const val PETALS_CARD_TOP = 572f
+const val PETALS_CARD_HEIGHT = 118f
+const val PETALS_TRAIL_TOP = 682f
+const val PETALS_TRAIL_HEIGHT = 96f
+const val PETALS_BLOCK_HEIGHT = 786f
 
 /** The stage is the whole phone width; covers and chips live inside it. */
 const val PETALS_BLOCK_WIDTH = 392f
 
-/** The box every cover is drawn in, the biggest one (the middle), so a picture is loaded once at its largest size. */
-const val PETALS_MAX_COVER = 236f
+/** The middle cover's size while a Full song plays (the mockup's 300). */
+const val PETALS_FULL_SIZE = 300f
+
+/** The box every cover is drawn in, the biggest one (the middle during a Full song), so a picture is loaded once at its largest size. */
+const val PETALS_MAX_COVER = PETALS_FULL_SIZE
 
 /** One cover's place: its middle and its drawn size, inside the stage. */
 data class PetalsSlot(
@@ -141,9 +158,17 @@ data class PetalsChip(
  * The covers drawn for [stop]: the middle one first, then the ones around it in the five places, with no artist twice
  * (the rules of [webNodes], which style B shares) and each artist's own shape.
  */
-fun petalsCovers(stop: WebStop): List<PetalsCover> =
+fun petalsCovers(
+    stop: WebStop,
+    full: Boolean = false,
+): List<PetalsCover> =
     webNodes(stop).mapIndexed { index, node ->
-        val slot = if (node.centre) PETALS_CENTRE_SLOT else PETALS_AROUND_SLOTS[index - 1]
+        val slot =
+            when {
+                node.centre && full -> PETALS_CENTRE_SLOT.copy(size = PETALS_FULL_SIZE)
+                node.centre -> PETALS_CENTRE_SLOT
+                else -> PETALS_AROUND_SLOTS[index - 1]
+            }
         PetalsCover(node.artistId, slot.x, slot.y, slot.size, node.centre, petalsShapeFor(node.artistId))
     }
 
@@ -193,9 +218,11 @@ private const val CHIP_LETTER_WIDTH = 8f
 fun petalsChipWidth(
     name: String,
     fontScale: Float = 1f,
+    /** The name's measured text width in design units, when the caller has measured it; then it is used, not a guess. */
+    textWidth: Float? = null,
 ): Float {
     val scale = fontScale.coerceAtLeast(0.1f)
-    val wanted = name.length * CHIP_LETTER_WIDTH * scale + PETALS_CHIP_PADDING * 2f
+    val wanted = (textWidth ?: (name.length * CHIP_LETTER_WIDTH * scale)) + PETALS_CHIP_PADDING * 2f
     return minOf(PETALS_CHIP_MAX_WIDTH * scale, PETALS_CHIP_CAP, wanted, PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN * 2f)
 }
 
@@ -210,8 +237,9 @@ fun petalsChipRect(
     y: Float,
     size: Float,
     fontScale: Float = 1f,
+    textWidth: Float? = null,
 ): PetalsRect {
-    val width = petalsChipWidth(name, fontScale)
+    val width = petalsChipWidth(name, fontScale, textWidth)
     val half = width / 2f
     val shift = maxOf(PETALS_CHIP_MARGIN + half - x, minOf(0f, PETALS_BLOCK_WIDTH - PETALS_CHIP_MARGIN - half - x))
     return PetalsRect(
