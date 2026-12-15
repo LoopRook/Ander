@@ -74,6 +74,13 @@ data class WebCardView(
     val line: LineKind,
     /** A Full song plays for the artist in the middle: the button says so and the state is shown. */
     val fullSongOn: Boolean,
+    /** That Full song is paused (headset, notification, the middle): the card's words and labels say paused. */
+    val fullSongPaused: Boolean,
+    /**
+     * The artist in the middle has no song to play: the card keeps the artist and says so, with no heart, no Full song and
+     * no clip. Both styles draw this one state.
+     */
+    val noSample: Boolean,
     /** A clip plays or loads for the artist in the middle. */
     val clipOn: Boolean,
     val clipsAllowed: Boolean,
@@ -119,6 +126,8 @@ fun webCardView(
         middle = middle,
         line = line,
         fullSongOn = fullOn,
+        fullSongPaused = fullOn && !fullSongPlaying,
+        noSample = centre != null && sample == null && !waiting,
         clipOn = clipLoading || clipPlaying,
         clipsAllowed = sound.clipsAllowed,
     )
@@ -136,6 +145,14 @@ class WebSession(
 ) {
     private val _state = MutableStateFlow(WebSessionState())
     val state: StateFlow<WebSessionState> = _state.asStateFlow()
+
+    private val _resync = MutableStateFlow(0)
+
+    /**
+     * Counts the times Home came back (player closed, screen unlocked, app in front). A style that sees it change sends the
+     * web's real fraction in view again with [onViewFraction], even if its own last value did not change.
+     */
+    val resync: StateFlow<Int> = _resync.asStateFlow()
 
     private var seq = 0L
     private var timer: Job? = null
@@ -165,6 +182,7 @@ class WebSession(
         val before = _state.value
         if (centre == null) {
             _state.value = before.copy(centre = null, sample = null)
+            if (before.pending == null) stopClipOfAnotherArtist()
             return
         }
         if (sample != null) songOf[centre.id] = sample.song.id
@@ -173,24 +191,26 @@ class WebSession(
         if (sample != null) trail = trail.withLiked(centre.id, liked)
         _state.value = before.copy(trail = trail, centre = centre, sample = sample)
         val pending = before.pending
+        var replaced = false
         if (pending != null && pending.artistId == centre.id) {
-            if (sample != null) {
-                // The tapped artist's sample is known: that tap, and only that tap, plays it.
-                finishPending()
-                val s = sound
-                if (s != null && s.state.value.clipsAllowed) s.play(centre.id, resampled(sample, sampleSeconds()))
-            } else {
-                // The web is here but the sample is not: a clip for the old artist ends. The tap keeps waiting.
-                stopClipOfAnotherArtist()
+            // The tapped artist's web has arrived, with its sample or without one (picks answers both at once): the wait ends.
+            finishPending()
+            val s = sound
+            if (sample != null && inView && s != null && s.state.value.clipsAllowed) {
+                // That tap, and only that tap, plays it. Out of view nothing starts.
+                s.play(centre.id, resampled(sample, sampleSeconds()))
+                replaced = true
             }
         }
+        // A clip for another artist ends unless the one just started replaced it, or a later tap is still waiting and will.
+        if (!replaced && _state.value.pending == null) stopClipOfAnotherArtist()
         warmUpIfNeeded()
     }
 
     /** An outer cover, or an artist on the trail, was tapped. The caller moves the web. */
     fun onOuterTap(artist: ArtistItem) {
         val s = sound
-        if (s == null || !s.state.value.clipsAllowed) {
+        if (s == null || !s.state.value.clipsAllowed || !inView) {
             finishPending()
             return
         }
@@ -217,29 +237,34 @@ class WebSession(
         stopClipOfAnotherArtist()
     }
 
-    /** The middle was tapped: stops or replays the clip, or pauses or resumes the Full song. */
+    /**
+     * The middle was tapped: stops or replays the clip, or pauses or resumes the Full song. During a move the screen already
+     * shows another artist in the middle, so the tap only cancels the waiting tap and stops any clip: it never acts on the
+     * artist the session still holds.
+     */
     fun onMiddleTap() {
         val s = sound ?: return
         val now = s.state.value
         val centre = _state.value.centre ?: return
         val sample = _state.value.sample
         when {
+            _state.value.pending != null -> {
+                finishPending()
+                s.stop()
+            }
+
             now.phase == ClipPhase.FULL_SONG && now.artistId == centre.id -> {
                 host()?.toggleFullSongPause()
             }
 
             !now.clipsAllowed -> {}
 
-            _state.value.pending != null -> {
-                finishPending()
-                s.stop()
-            }
-
             (now.phase == ClipPhase.LOADING || now.phase == ClipPhase.PLAYING) && now.artistId == centre.id -> {
                 s.stop()
             }
 
-            sample != null -> {
+            // A replay starts only while the web is in view, like every clip.
+            sample != null && inView -> {
                 s.play(centre.id, resampled(sample, sampleSeconds()))
             }
         }
@@ -250,6 +275,7 @@ class WebSession(
         val s = sound ?: return
         val centre = _state.value.centre ?: return
         val sample = _state.value.sample ?: return
+        if (waiting()) return
         val now = s.state.value
         if (now.phase == ClipPhase.FULL_SONG && now.artistId == centre.id) return
         finishPending()
@@ -261,6 +287,7 @@ class WebSession(
         val before = _state.value
         val centre = before.centre ?: return
         val song = before.sample?.song ?: return
+        if (waiting()) return
         val liked = toggleLike(song)
         val ids = if (liked) before.likedIds + song.id else before.likedIds - song.id
         _state.value = before.copy(likedIds = ids, trail = before.trail.withLiked(centre.id, liked))
@@ -298,6 +325,17 @@ class WebSession(
         inView = false
         warmedThisView = false
         endClip()
+    }
+
+    /** Home is in front again: the styles must tell the true view (see [resync]). */
+    fun onHomeBack() {
+        _resync.value = _resync.value + 1
+    }
+
+    /** True while the screen already shows another artist than the session holds: its card is calm and empty. */
+    private fun waiting(): Boolean {
+        val pending = _state.value.pending ?: return false
+        return pending.artistId != _state.value.centre?.id
     }
 
     private fun endClip() {

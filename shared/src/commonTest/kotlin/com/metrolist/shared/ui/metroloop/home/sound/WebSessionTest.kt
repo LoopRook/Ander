@@ -538,4 +538,189 @@ class WebSessionTest {
     fun clipsNotAllowedIsPassedToTheStyles() {
         assertFalse(view(WebSoundState(clipsAllowed = false)).clipsAllowed)
     }
+
+    // ---- the review's fixes (H1, H2, H3, M5, M6, L4) ----
+
+    @Test
+    fun noClipStartsWhileLessThanAQuarterIsInView() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onViewFraction(0.1f)
+            r.sound.calls.clear()
+            // An outer tap out of view only moves the web: nothing waits, nothing plays.
+            r.session.onOuterTap(artist(2))
+            assertNull(r.session.state.value.pending)
+            r.session.onWeb(artist(2), sample(2))
+            r.session.onMiddleTap()
+            assertTrue(r.plays().isEmpty())
+        }
+
+    @Test
+    fun aSampleThatArrivesAfterTheWebScrolledOutOfViewNeverPlays() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onOuterTap(artist(2))
+            r.session.onViewFraction(0.2f)
+            r.session.onWeb(artist(2), sample(2))
+            assertTrue(r.plays().isEmpty())
+            assertNull(r.session.state.value.pending)
+        }
+
+    @Test
+    fun theMiddleStillStopsAClipOutOfViewButNeverStartsOne() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onMiddleTap()
+            r.session.onViewFraction(0.1f)
+            assertEquals(ClipPhase.IDLE, r.sound.state.value.phase)
+            r.session.onMiddleTap()
+            assertEquals(1, r.plays().size)
+        }
+
+    @Test
+    fun aFullSongStartsOutOfView() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onViewFraction(0f)
+            r.session.onFullSongTap()
+            assertEquals(ClipPhase.FULL_SONG, r.sound.state.value.phase)
+        }
+
+    @Test
+    fun afterLeavingHomeTheSessionLearnsTheViewOnlyWhenTheStyleTellsIt() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onLeaveHome()
+            val before = r.session.resync.value
+            r.session.onHomeBack()
+            assertEquals(before + 1, r.session.resync.value)
+            // The style tells the true fraction again, even though its own last value did not change.
+            r.session.onOuterTap(artist(2))
+            assertNull(r.session.state.value.pending)
+            r.session.onViewFraction(1f)
+            r.session.onOuterTap(artist(2))
+            assertEquals("UC2", r.session.state.value.pending?.artistId)
+        }
+
+    @Test
+    fun aMoveThatLandsAfterTheWaitEndsStopsTheOldClipAndPlaysNothing() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onMiddleTap()
+            r.sound.calls.clear()
+            r.session.onOuterTap(artist(2))
+            advanceTimeBy(CLIP_LOAD_TIMEOUT_MS + 1)
+            runCurrent()
+            // The old clip still plays: the middle has not changed.
+            assertEquals(ClipPhase.PLAYING, r.sound.state.value.phase)
+            r.session.onWeb(artist(2), sample(2))
+            assertEquals(listOf("stop"), r.sound.calls)
+            assertEquals(ClipPhase.IDLE, r.sound.state.value.phase)
+        }
+
+    @Test
+    fun aMiddleThatChangesOnItsOwnEndsAClipOfAnotherArtist() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onMiddleTap()
+            r.session.onWeb(artist(5), sample(5))
+            assertEquals(ClipPhase.IDLE, r.sound.state.value.phase)
+        }
+
+    @Test
+    fun anOlderWebArrivingWhileALaterTapWaitsLeavesTheClipToTheLaterTap() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onMiddleTap()
+            r.sound.calls.clear()
+            r.session.onOuterTap(artist(2))
+            r.session.onOuterTap(artist(3))
+            r.session.onWeb(artist(2), sample(2))
+            assertTrue(r.sound.calls.isEmpty())
+            r.session.onWeb(artist(3), sample(3))
+            assertEquals(listOf("play:UC3:15000"), r.sound.calls)
+        }
+
+    @Test
+    fun theFinishOfAnOlderMoveNeverEndsALaterTapsWait() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onOuterTap(artist(2))
+            r.session.onOuterTap(artist(3))
+            r.session.onMoveFinished("UC2", moved = false)
+            assertEquals("UC3", r.session.state.value.pending?.artistId)
+        }
+
+    @Test
+    fun aMiddleTapDuringAMoveNeverTouchesTheOldArtistsSong() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onFullSongTap()
+            r.session.onOuterTap(artist(2))
+            r.session.onMiddleTap()
+            assertEquals(0, r.host.pauseToggles)
+            assertNull(r.session.state.value.pending)
+            r.session.onWeb(artist(2), sample(2))
+            assertTrue(r.plays().isEmpty())
+        }
+
+    @Test
+    fun anArtistWithNoSampleEndsTheWaitAtOnceAndHasItsOwnState() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onOuterTap(artist(2))
+            r.session.onWeb(artist(2), null)
+            assertNull(r.session.state.value.pending)
+            val v = r.session.view(WebSoundState(), false)
+            assertTrue(v.noSample)
+            assertTrue(v.hasCard)
+            assertEquals("Artist 2", v.artistName)
+            assertNull(v.songTitle)
+            // No dead buttons: the middle, the heart and Full song do nothing.
+            r.sound.calls.clear()
+            r.session.onMiddleTap()
+            r.session.onHeartTap()
+            r.session.onFullSongTap()
+            assertTrue(r.sound.calls.isEmpty())
+            assertTrue(r.likes.isEmpty())
+        }
+
+    @Test
+    fun aPausedFullSongReachesTheView() {
+        val v = view(WebSoundState(ClipPhase.FULL_SONG, "UC1"), fullPlaying = false)
+        assertTrue(v.fullSongOn)
+        assertTrue(v.fullSongPaused)
+        assertFalse(view(WebSoundState(ClipPhase.FULL_SONG, "UC1"), fullPlaying = true).fullSongPaused)
+        assertFalse(view(WebSoundState()).fullSongPaused)
+    }
+
+    @Test
+    fun theHeartAndFullSongDoNothingWhileTheCardIsWaiting() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onOuterTap(artist(2))
+            r.session.onHeartTap()
+            r.session.onFullSongTap()
+            assertTrue(r.likes.isEmpty())
+            assertTrue("full:UC1" !in r.sound.calls)
+        }
+
+    @Test
+    fun aCardWithASampleIsNotNoSample() {
+        assertFalse(view(WebSoundState()).noSample)
+        assertTrue(view(WebSoundState(), sample = null).noSample)
+        assertFalse(view(WebSoundState(), pending = PendingTap("UC2", 1), sample = null).noSample)
+    }
 }
