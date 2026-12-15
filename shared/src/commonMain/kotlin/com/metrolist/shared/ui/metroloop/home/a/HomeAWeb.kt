@@ -68,11 +68,13 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.b.HomeBCoverImage
 import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -174,6 +176,15 @@ internal fun HomeAWeb(
     // The nudge: 200 ms after the web comes into view, again 4 s later, and never after a cover was used.
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (area.metrics.scale > 0f) windowHeight / (density.density * area.metrics.scale) else 0f
+    // T86: the outer artists start loading once the web is a quarter in view, also when animations are off.
+    LaunchedEffect(area.top, area.height, viewportUnits, stop) {
+        if (viewportUnits <= 0f) return@LaunchedEffect
+        snapshotFlow {
+            webPartVisibleFraction(area.top, area.height, area.scrollUnits(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
+        }.distinctUntilChanged().collectLatest { visible ->
+            if (visible) actions.prefetchWeb()
+        }
+    }
     LaunchedEffect(area.top, area.height, area.animationsOn, viewportUnits) {
         if (!area.animationsOn) return@LaunchedEffect
         snapshotFlow {
