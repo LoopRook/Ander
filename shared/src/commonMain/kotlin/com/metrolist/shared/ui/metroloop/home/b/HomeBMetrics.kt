@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.metroloop.home.mixIsAPart
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
-import com.metrolist.shared.ui.metroloop.home.picks.YourMix
+import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
 
 /** The phone width the mockup was drawn for. */
 const val HOME_B_DESIGN_WIDTH = 392f
@@ -255,10 +255,8 @@ fun stableSections(
     val next = homeBSections(state, top)
     if (!previous.isNullOrEmpty()) return if (loading && !todayOutgrew(previous, next)) previous else next
     if (loading && next.none { it.part == HomeBPart.MIX }) {
-        return homeBSections(
-            state.copy(mix = YourMix(leaderId = "", songs = emptyList(), newIds = emptySet()), mixSettled = true),
-            top,
-        )
+        val anyone = KnownArtist(id = "", name = "", thumbnail = null, plays90 = 0, songsPlayed90 = 0, likedSongs = 0)
+        return homeBSections(state.copy(leaders = listOf(anyone)), top)
     }
     return next
 }

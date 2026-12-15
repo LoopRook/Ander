@@ -261,6 +261,9 @@
     <string name="metroloop_homeb_web_open_fact">Open %1$s. %2$s.</string>
     <string name="metroloop_homeb_web_go_similar">Go to %1$s. Similar to %2$s.</string>
     <string name="metroloop_homeb_mix_led_by">Led by %1$s</string>
+    <!-- Your Mix before any artist can lead it: YouTube's own list, with its songs' covers. -->
+    <string name="metroloop_home_mix_starter">To get you started</string>
+    <string name="metroloop_home_mix_play_song">Play %1$s by %2$s</string>
     <string name="metroloop_homeb_mix_new_to_you">%1$d new\nto you</string>
     <string name="metroloop_homeb_mix_see_songs">See songs</string>
     <string name="metroloop_homeb_mix_play">Play your mix</string>
