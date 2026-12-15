@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -69,10 +71,14 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_web_play_most
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_similar
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -198,6 +204,18 @@ fun HomeBWeb(
     // The fact of the tapped panel belongs to the old web while it moves to the middle, so it is left out.
     val facts = panels.associate { it.artistId to it.factText }
     val shownFacts = tapped?.let { facts - it } ?: facts
+
+    // T86: the outer artists start loading once the web is a quarter in view.
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val viewportUnits = if (metrics.scale > 0f) windowHeight / (density.density * metrics.scale) else 0f
+    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop) {
+        if (viewportUnits <= 0f) return@LaunchedEffect
+        snapshotFlow {
+            webPartVisibleFraction(sceneTop, WEB_SECTION_HEIGHT, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
+        }.distinctUntilChanged().collectLatest { visible ->
+            if (visible) actions.prefetchWeb()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Text(
