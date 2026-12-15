@@ -333,4 +333,9 @@ to you</item>
     <string name="metroloop_home_shows_look">Your shows look</string>
     <string name="metroloop_home_shows_look_list">List</string>
     <string name="metroloop_home_shows_look_row">Sideways row</string>
+    <!-- T90: the music page of Mural and Slate when a finished refresh left nothing to show. -->
+    <string name="metroloop_home_empty_offline_title">You're offline</string>
+    <string name="metroloop_home_empty_offline_line">Connect once and Home fills up.</string>
+    <string name="metroloop_home_empty_nothing_title">Nothing here yet</string>
+    <string name="metroloop_home_empty_nothing_line">Play a few songs and Home fills up.</string>
 </resources>
