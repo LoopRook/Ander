@@ -4,8 +4,11 @@
     python scripts/metroloop/generate_logo.py            write the files
     python scripts/metroloop/generate_logo.py --check    change nothing; exit 1 if a file is missing, differs or is stale
 
-To use a new drawing, replace the SVGs under branding/logo/icons/<folder>/ (same five names, same 1024 square, same
-colour folders) and run this script. Nothing else has to be touched. branding/logo/README.md says how.
+To use a new drawing, run it with the folder of the new SVGs (icon, foreground, background, one-colour, notification-24;
+1024 square; the colours of branding/logo/logo.json "sourcePalette"). It copies them into branding/logo/source/ and
+paints the eight choices from that one drawing:
+
+    python scripts/metroloop/generate_logo.py --source <folder> --rasters
 
 Written: Android vector drawables (adaptive icon layers, pre-26 fallback, themed monochrome, notification icon, TV
 banner), the mipmap icon files, the launcher colour, the activity-alias block in AndroidManifest.xml, and the shared
@@ -46,8 +49,25 @@ def load_config() -> dict:
     return json.loads((SRC / "logo.json").read_text(encoding="utf-8"))
 
 
-def read(folder: str, name: str) -> sv.Svg:
-    return sv.read_svg(SRC / "icons" / folder / f"{name}.svg")
+SOURCE_FILES = ("icon", "foreground", "background", "one-colour", "notification-24")
+
+
+def read(name: str, palette: dict | None = None, config: dict | None = None) -> sv.Svg:
+    """A source drawing, painted in a choice's colours when `palette` is given (the drawing is made once, in the source palette)."""
+    svg = sv.read_svg(SRC / "source" / f"{name}.svg")
+    if palette is None:
+        return svg
+    source = {v.upper(): k for k, v in (config or load_config())["sourcePalette"].items()}
+    return sv.recolor(svg, {colour: palette[role].upper() for colour, role in source.items()})
+
+
+def install_source(folder: Path) -> None:
+    missing = [n for n in SOURCE_FILES if not (folder / f"{n}.svg").is_file()]
+    if missing:
+        raise SystemExit(f"{folder}: missing {', '.join(n + '.svg' for n in missing)}")
+    for n in SOURCE_FILES:
+        (SRC / "source").mkdir(exist_ok=True)
+        (SRC / "source" / f"{n}.svg").write_bytes((folder / f"{n}.svg").read_bytes())
 
 
 def xml(body: str, comment: bool = True) -> str:
@@ -179,8 +199,9 @@ def build() -> tuple[dict[Path, str], list[str]]:
     default = next(c for c in config["choices"] if c["id"] == config["defaultChoice"])
 
     for choice in config["choices"]:
-        slug, folder = choice["slug"], choice["folder"]
-        fg, bg = read(folder, "foreground"), read(folder, "background")
+        slug = choice["slug"]
+        fg = read("foreground", choice["palette"], config)
+        bg = read("background", choice["palette"], config)
         farthest = check_safe_zone(choice["id"], fg)
         notes.append(f"{choice['id']:<16} mark reaches {farthest:.2f} dp of {SAFE_CIRCLE_DP / 2:.0f} dp from the middle")
         side = fg.viewbox[2]
@@ -198,15 +219,15 @@ def build() -> tuple[dict[Path, str], list[str]]:
     # The default icon is also the application icon (metroloop.properties: iconResource=mipmap/ic_launcher).
     files[RES / "mipmap-anydpi-v26" / "ic_launcher.xml"] = adaptive_icon(default["slug"])
     files[RES / "mipmap-anydpi" / "ic_launcher.xml"] = legacy_icon(default["slug"])
-    main_bg = read(default["folder"], "background")
+    main_bg = read("background", default["palette"], config)
     bg_color = sv.argb(next(s for s in main_bg.shapes).color)
     files[RES / "values" / "logo_colors.xml"] = xml(
         f'<resources>\n    <!-- The launcher and start-screen background: the default icon\'s background. -->\n'
         f'    <color name="ic_launcher_background">{bg_color}</color>\n</resources>'
     )
 
-    # Themed monochrome icon (the same drawing for every choice): body with the eyes as real holes.
-    mono = read(config["mainFolder"], "one-colour")
+    # Themed monochrome icon (the same drawing for every choice): body with its inner shapes as real holes.
+    mono = read("one-colour")
     mono_path = next(s for s in mono.shapes)
     subs = sv.holes_wound_opposite(mono_path.subpaths)
     side = mono.viewbox[2]
@@ -218,24 +239,25 @@ def build() -> tuple[dict[Path, str], list[str]]:
         96, 96, tside, tside, path_el("#000000", sv.path_data(subs, dx=tx, dy=ty))
     )
 
-    # Notification small icon: one flat colour (white; Android tints it), eyes are holes.
-    note = read(config["mainFolder"], "notification-24")
+    # Notification small icon: one flat colour (white; Android tints it), inner shapes are holes.
+    note = read("notification-24")
     nsubs = sv.holes_wound_opposite(next(s for s in note.shapes).subpaths)
     x0, y0, x1, y1 = sv.bounds(nsubs)
     if min(x0, y0) < 0 or max(x1, y1) > note.viewbox[2]:
         raise SystemExit("notification-24.svg draws outside its 24 x 24 box")
     files[RES / "drawable" / "ic_notification.xml"] = vector(24, 24, 24, 24, path_el("#FFFFFF", sv.path_data(nsubs)))
 
-    # TV banner: the lockup (mark and name) on the main background, 240 dp wide on a 320 x 180 dp banner.
-    lock = read(config["mainFolder"], "with-name-dark")
-    k = 240 / lock.viewbox[2]
-    ox, oy = (320 - 240) / 2, (180 - lock.viewbox[3] * k) / 2
+    # TV banner: the mark on the default background, centred, as tall as the banner (320 x 180 dp).
+    banner_fg = read("foreground", default["palette"], config)
+    k = 180 / banner_fg.viewbox[2]
     banner = path_el(bg_color, "M0,0h320v180h-320z")
-    banner += "".join(path_el(s.color, sv.path_data(s.subpaths, scale=k, ox=ox, oy=oy)) for s in lock.shapes)
+    banner += "".join(
+        path_el(s.color, sv.path_data(s.subpaths, scale=k, ox=(320 - 180) / 2, oy=0)) for s in banner_fg.shapes if isinstance(s, sv.SvgPath)
+    )
     files[RES / "drawable" / "logo_tv_banner.xml"] = vector(320, 180, 320, 180, banner)
 
     # The shared picture that the app screens, placeholders and recap cards show (replaces Metrolist's logo.png).
-    main_fg = read(config["mainFolder"], "foreground")
+    main_fg = read("foreground", default["palette"], config)
     tx, ty, tside = tight_view(main_fg)
     tight = "".join(path_el(s.color, sv.path_data(s.subpaths, dx=tx, dy=ty)) for s in main_fg.shapes)
     files[SHARED_DRAWABLE / "logo.xml"] = vector(512, 512, tside, tside, tight)
@@ -260,8 +282,13 @@ def generated_leftovers(files: dict[Path, str]) -> list[Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if any file would change")
+    parser.add_argument("--source", type=Path, help="folder with a new drawing (icon, foreground, background, one-colour, notification-24 .svg): copied into branding/logo/source first")
     parser.add_argument("--rasters", action="store_true", help="also write the PNGs (iOS icons, store icons); needs Pillow and numpy")
     args = parser.parse_args()
+    if args.source:
+        if args.check:
+            raise SystemExit("--source changes files; it cannot be combined with --check")
+        install_source(args.source)
     files, notes = build()
     stale = generated_leftovers(files)
     changed = [p for p, text in files.items() if not p.exists() or p.read_text(encoding="utf-8") != text]

@@ -21,8 +21,10 @@ SRC = ROOT / "branding" / "logo"
 SS = 4
 
 
-def render_icon(folder: str, size: int) -> Image.Image:
-    svg = sv.read_svg(SRC / "icons" / folder / "icon.svg")
+def render_icon(choice: dict, source_palette: dict, size: int) -> Image.Image:
+    svg = sv.read_svg(SRC / "source" / "icon.svg")
+    roles = {v.upper(): k for k, v in source_palette.items()}
+    svg = sv.recolor(svg, {colour: choice["palette"][role].upper() for colour, role in roles.items()})
     big = size * SS
     canvas = np.zeros((big, big, 4), dtype=np.float32)
     k = big / svg.viewbox[2]
@@ -43,7 +45,7 @@ def write_all() -> list[Path]:
         (ROOT / "assets" / "ic_launcher-playstore.png", 512),
         (ROOT / "fastlane" / "metadata" / "android" / "en-US" / "images" / "icon.png", 512),
     ):
-        render_icon(default["folder"], size).save(target)
+        render_icon(default, config["sourcePalette"], size).save(target)
         written.append(target)
 
     catalog = ROOT / "iosApp" / "Assets.xcassets"
@@ -57,7 +59,7 @@ def write_all() -> list[Path]:
         folder = catalog / name
         folder.mkdir(exist_ok=True)
         # iOS wants an opaque 1024 square.
-        render_icon(choice["folder"], 1024).convert("RGB").save(folder / "AppIcon.png")
+        render_icon(choice, config["sourcePalette"], 1024).convert("RGB").save(folder / "AppIcon.png")
         (folder / "Contents.json").write_text(contents, encoding="utf-8", newline="\n")
         written.append(folder / "AppIcon.png")
 

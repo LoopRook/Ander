@@ -192,3 +192,16 @@ def read_svg(path: Path) -> Svg:
 
 def argb(color: str) -> str:
     return "#FF" + color[1:].upper()
+
+
+def recolor(svg: Svg, mapping: dict[str, str]) -> Svg:
+    """Copy of `svg` with every fill replaced through `mapping` (source colour to new colour); an unknown colour stops the run."""
+    shapes = []
+    for shape in svg.shapes:
+        if shape.color not in mapping:
+            raise ValueError(f"colour {shape.color} is not one of the source palette colours {sorted(mapping)}")
+        if isinstance(shape, SvgRect):
+            shapes.append(SvgRect(mapping[shape.color], shape.width, shape.height))
+        else:
+            shapes.append(SvgPath(mapping[shape.color], shape.subpaths))
+    return Svg(svg.width, svg.height, svg.viewbox, shapes)

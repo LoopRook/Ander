@@ -1,16 +1,19 @@
 # The Ander logo (T95)
 
-The logo is "Side glance" in eight colourings. Everything the app shows comes from `branding/logo/`:
+The app's logo is drawn once and painted in eight colourings. Everything the app shows comes from `branding/logo/`:
 
-- `icons/<folder>/{icon,foreground,background,one-colour,notification-24,with-name-dark}.svg`, one folder per colouring
-- `logo.json`: the eight choices (id, folder, alias name), the default, and the names of the launcher entries of replaced icons
+- `source/{icon,foreground,background,one-colour,notification-24}.svg`: the drawing, 1024 square, in the colours of `sourcePalette`
+- `logo.json`: the source palette, the eight choices (id, alias name, palette), the default, and the names of the launcher entries of replaced icons
 
 `python scripts/metroloop/generate_logo.py` writes the Android vector drawables, the mipmap icon files, the
 launcher colour, the TV banner, the notification icon, the activity-alias block of `AndroidManifest.xml` and the shared
 `logo` picture. `--check` changes nothing and exits 1 if anything is out of date. `--rasters` also writes the iOS icon
 sets, the Play Store and F-Droid icons (needs Pillow and numpy). `scripts/metroloop/logo_proof.py` draws the finished
-drawables for review. To change the drawing, replace the SVGs (same names, 1024 square, mark inside the 66 dp circle: the
-script stops if it is not) and run the script. The names of the choices are in `metroloop_strings.xml`.
+drawables for review.
+
+To use a new drawing: `python scripts/metroloop/generate_logo.py --source <folder with the five SVGs> --rasters`. It copies
+them into `source/` and paints all eight choices. The mark must sit inside the 66 dp circle of the 108 dp grid (the script
+stops if not) and use only the three source palette colours. The names of the choices are in `metroloop_strings.xml`.
 
 ## Why old launcher entries stay
 
