@@ -12,11 +12,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.metrolist.shared.ui.metroloop.background.hslToColor
-import com.metrolist.shared.ui.metroloop.background.hueDistance
 import com.metrolist.shared.ui.metroloop.background.rgbToHsl
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** The colours of the Timeline stage. Fade between two palettes over [TimelinePaletteResolver.ANIMATION_MS]. */
 data class TimelinePalette(
@@ -58,19 +57,50 @@ object TimelinePaletteResolver {
             ambientWashBottom = Color(0xFF07090D),
         )
 
-    private const val FALLBACK_HUE_STEP = 84f
-    private const val TERTIARY_HUE_SEPARATION = 70f
     private const val GREY_SATURATION = 0.08f
-    private const val MIN_ACCENT_HUE_GAP = 34f
     private const val VIVID_MIN_SATURATION = 0.78f
     private const val VIVID_MAX_SATURATION = 0.97f
     private const val MESH_ACCENT_LIGHT_MIN = 0.62f
     private const val MESH_ACCENT_LIGHT_MAX = 0.80f
+    private const val THEME_END_LIGHT_MIN = 0.64f
+    private const val THEME_END_LIGHT_MAX = 0.78f
+    private const val THEME_START_LIGHT_MIN = 0.60f
+    private const val THEME_START_LIGHT_MAX = 0.76f
+    private const val THEME_TERTIARY_LIGHT_MIN = 0.62f
+    private const val THEME_TERTIARY_LIGHT_MAX = 0.78f
     private const val WASH_TOP_LIGHT_MIN = 0.09f
     private const val WASH_TOP_LIGHT_MAX = 0.14f
     private const val WASH_BOTTOM_LIGHT_MIN = 0.035f
     private const val WASH_BOTTOM_LIGHT_MAX = 0.055f
-    private val NodeCore = Color(0xFF090B0F)
+
+    /** The backdrop's base colour, which every accent is checked against. */
+    private val Backdrop = Color(TimelineBackdropSpec.BASE)
+
+    /** The least contrast an accent keeps against [Backdrop] (chosen; the WCAG figure for graphics). */
+    const val MIN_ACCENT_CONTRAST = 3.0f
+
+    /**
+     * Phrases use three accents; each pair must be at least this far apart in CIELAB Delta E so neighbouring
+     * tracks and words are easy to tell apart on the dark stage.
+     */
+    private const val ACCENT_SEPARATION_TARGET = 55.0
+
+    /** The ring is a brighter relative of the end accent, at least this Delta E away from it. */
+    private const val RING_SEPARATION_TARGET = 20.0
+
+    /** The halo is a softer relative of the end accent, at least this Delta E away from it and readable. */
+    private const val HALO_SEPARATION_TARGET = 8.0
+
+    /** The halo keeps at least the accent contrast target against the backdrop. */
+    private const val HALO_MIN_CONTRAST = MIN_ACCENT_CONTRAST
+
+    /**
+     * The unsung dot's core is a neutral near-black just lighter than the backdrop: this contrast ratio keeps the
+     * dark disk visible without lifting it out of the stage.
+     */
+    private const val CORE_BACKDROP_CONTRAST = 1.12f
+
+    private val NodeCore: Color = computedCore()
 
     private class Slot(
         val color: Color,
@@ -84,10 +114,24 @@ object TimelinePaletteResolver {
         return Slot(color, hsl[0], hsl[1], hsl[2])
     }
 
+    private fun computedCore(): Color {
+        val targetLum = ((Backdrop.luminance() + 0.05f) * CORE_BACKDROP_CONTRAST - 0.05f).coerceAtLeast(0f)
+        var lo = 0
+        var hi = 255
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            val lum = Color((0xFF000000L or (mid.toLong() shl 16) or (mid.toLong() shl 8) or mid.toLong())).luminance()
+            if (lum >= targetLum) hi = mid else lo = mid + 1
+        }
+        val v = lo.toLong()
+        return Color(0xFF000000L or (v shl 16) or (v shl 8) or v)
+    }
+
     /**
      * The palette of an artwork's four mesh colours. Three accents are chosen from boosted, readable versions of the
-     * cover colours by maximising their distance in a perceptual space (CIELAB), then spread apart if the cover only
-     * has close hues. Washes are very dark tints of the strongest cover colours. A grey cover stays neutral.
+     * colourful cover colours by maximising their distance in CIELAB, and missing or too-close accents are derived
+     * from those colourful colours until every pair reaches [ACCENT_SEPARATION_TARGET]. Washes are very dark tints
+     * of the strongest cover colours. A grey cover stays neutral.
      */
     fun fromMeshColors(mesh: List<Color>): TimelinePalette {
         if (mesh.isEmpty()) return Default
@@ -102,36 +146,60 @@ object TimelinePaletteResolver {
                 ambientWashBottom = deepTint(second, first, WASH_BOTTOM_LIGHT_MIN, WASH_BOTTOM_LIGHT_MAX),
             )
         }
-        val source = if (slots.size >= 3) slots.take(4) else List(3) { slots[it % slots.size] }
-        val candidates = source.map { legible(boostVibrant(it, MESH_ACCENT_LIGHT_MIN, MESH_ACCENT_LIGHT_MAX)) }
-        val picked = pickThree(candidates)
-        var endAccent = picked[1]
-        var startAccent = legible(ensureGradientContrast(picked[0], endAccent))
-        var tertiary = picked[2]
-        if (!distinct(startAccent, endAccent)) {
-            endAccent = legible(ensureGradientContrast(endAccent, startAccent))
-        }
-        if (!distinct(tertiary, endAccent) || !distinct(tertiary, startAccent)) {
-            val tertiaryHsl = rgbToHsl(tertiary.toArgb())
-            val endHue = rgbToHsl(endAccent.toArgb())[0]
-            val startHue = rgbToHsl(startAccent.toArgb())[0]
+        val boosted = colourful.take(4).map { legible(boostVibrant(it, MESH_ACCENT_LIGHT_MIN, MESH_ACCENT_LIGHT_MAX)) }
+        val endAccent: Color
+        val startAccent: Color
+        val tertiary: Color
+        if (boosted.size >= 3) {
+            val picked = pickThree(boosted)
+            endAccent = picked[1]
+            startAccent =
+                separatedAccent(
+                    picked[0],
+                    listOf(endAccent),
+                    MESH_ACCENT_LIGHT_MIN,
+                    MESH_ACCENT_LIGHT_MAX,
+                )
             tertiary =
-                legible(
-                    hslToColor(
-                        widestGapMiddle(endHue, startHue),
-                        tertiaryHsl[1].coerceIn(0.82f, 0.96f),
-                        tertiaryHsl[2].coerceIn(0.6f, 0.78f),
-                    ),
+                separatedAccent(
+                    picked[2],
+                    listOf(startAccent, endAccent),
+                    MESH_ACCENT_LIGHT_MIN,
+                    MESH_ACCENT_LIGHT_MAX,
+                )
+        } else if (boosted.size == 2) {
+            endAccent = boosted[1]
+            startAccent =
+                separatedAccent(
+                    boosted[0],
+                    listOf(endAccent),
+                    MESH_ACCENT_LIGHT_MIN,
+                    MESH_ACCENT_LIGHT_MAX,
+                )
+            tertiary =
+                separatedAccent(
+                    boosted[0],
+                    listOf(startAccent, endAccent),
+                    MESH_ACCENT_LIGHT_MIN,
+                    MESH_ACCENT_LIGHT_MAX,
+                )
+        } else {
+            endAccent = boosted[0]
+            startAccent =
+                separatedAccent(
+                    endAccent,
+                    listOf(endAccent),
+                    MESH_ACCENT_LIGHT_MIN,
+                    MESH_ACCENT_LIGHT_MAX,
+                )
+            tertiary =
+                separatedAccent(
+                    endAccent,
+                    listOf(startAccent, endAccent),
+                    MESH_ACCENT_LIGHT_MIN,
+                    MESH_ACCENT_LIGHT_MAX,
                 )
         }
-        if (!distinct(tertiary, startAccent) || !distinct(tertiary, endAccent)) {
-            val endHue = rgbToHsl(endAccent.toArgb())[0]
-            val startHue = rgbToHsl(startAccent.toArgb())[0]
-            tertiary = legible(hslToColor(widestGapMiddle(endHue, startHue), 0.9f, 0.7f))
-        }
-        val endHsl = rgbToHsl(endAccent.toArgb())
-        val ring = legible(hslToColor(endHsl[0], endHsl[1] * 0.94f, minOf(0.92f, endHsl[2] + 0.18f)))
-        val halo = legible(hslToColor(endHsl[0], endHsl[1] * 0.96f, 0.64f))
         val strongest = colourful.sortedWith(compareByDescending<Slot> { it.saturation }.thenByDescending { it.lightness })
         val topSlot = strongest.first()
         val bottomSlot = strongest.getOrElse(1) { topSlot }
@@ -139,26 +207,20 @@ object TimelinePaletteResolver {
             accentStart = startAccent,
             accentEnd = endAccent,
             accentTertiary = tertiary,
-            nodeRing = ring,
+            nodeRing = ringOf(endAccent),
             nodeCore = NodeCore,
-            haloGlow = halo,
+            haloGlow = haloOf(endAccent),
             ambientWashTop = deepTint(topSlot, slots[0], WASH_TOP_LIGHT_MIN, WASH_TOP_LIGHT_MAX),
             ambientWashBottom = deepTint(bottomSlot, topSlot, WASH_BOTTOM_LIGHT_MIN, WASH_BOTTOM_LIGHT_MAX),
         )
     }
 
-    /** The backdrop's base colour, which every accent is checked against. */
-    private val Backdrop = Color(TimelineBackdropSpec.BASE)
-
-    /** The least contrast an accent keeps against [Backdrop] (chosen; the WCAG figure for graphics). */
-    const val MIN_ACCENT_CONTRAST = 3.0f
-
     /**
      * The colours from the app's colour scheme: the ribbon, word-tint, ring and halo colours come from [primary],
-     * [secondary] and [tertiary], while the washes stay [base]'s (the artwork's), so the backdrop stays dark. Light and dark
-     * themes give the same result. Each colour is made vivid and light enough for the dark stage and kept at
-     * [MIN_ACCENT_CONTRAST] against the backdrop. Colours too close to tell apart are spread: the start accent turns 84 degrees
-     * from the end accent, and the tertiary takes the middle of the widest gap between the other two. An all-grey scheme gives
+     * [secondary] and [tertiary], while the washes stay [base]'s (the artwork's), so the backdrop stays dark. Light and
+     * dark themes give the same result. Each colourful colour is made vivid and light enough for the dark stage and
+     * kept at [MIN_ACCENT_CONTRAST] against the backdrop. Grey inputs never gain a hue; missing or too-close accents
+     * are derived from the colourful ones until every pair reaches [ACCENT_SEPARATION_TARGET]. An all-grey scheme gives
      * three light greys of different lightness.
      */
     fun fromThemeColors(
@@ -186,26 +248,46 @@ object TimelinePaletteResolver {
         val p = ordered[0]
         val s = ordered[1]
         val t = ordered[2]
-        val endAccent = legible(boostVibrant(p, 0.64f, 0.78f))
-        val startAccent = legible(ensureGradientContrast(boostVibrant(s, 0.6f, 0.76f), endAccent))
-        val endHsl = rgbToHsl(endAccent.toArgb())
-        val startHue = rgbToHsl(startAccent.toArgb())[0]
-        val tertiaryAccent =
-            if (t.saturation >= GREY_SATURATION &&
-                hueDistance(t.hue, endHsl[0]) >= TERTIARY_HUE_SEPARATION &&
-                hueDistance(t.hue, startHue) >= TERTIARY_HUE_SEPARATION
-            ) {
-                boostVibrant(t, 0.62f, 0.78f)
+        val endAccent = legible(boostVibrant(p, THEME_END_LIGHT_MIN, THEME_END_LIGHT_MAX))
+        val startAccent =
+            if (s.saturation >= GREY_SATURATION) {
+                separatedAccent(
+                    legible(boostVibrant(s, THEME_START_LIGHT_MIN, THEME_START_LIGHT_MAX)),
+                    listOf(endAccent),
+                    THEME_START_LIGHT_MIN,
+                    THEME_START_LIGHT_MAX,
+                )
             } else {
-                hslToColor(widestGapMiddle(endHsl[0], startHue), endHsl[1].coerceIn(0.82f, 0.96f), endHsl[2].coerceIn(0.6f, 0.76f))
+                separatedAccent(
+                    endAccent,
+                    listOf(endAccent),
+                    THEME_START_LIGHT_MIN,
+                    THEME_START_LIGHT_MAX,
+                )
+            }
+        val tertiaryAccent =
+            if (t.saturation >= GREY_SATURATION) {
+                separatedAccent(
+                    legible(boostVibrant(t, THEME_TERTIARY_LIGHT_MIN, THEME_TERTIARY_LIGHT_MAX)),
+                    listOf(startAccent, endAccent),
+                    THEME_TERTIARY_LIGHT_MIN,
+                    THEME_TERTIARY_LIGHT_MAX,
+                )
+            } else {
+                separatedAccent(
+                    endAccent,
+                    listOf(startAccent, endAccent),
+                    THEME_TERTIARY_LIGHT_MIN,
+                    THEME_TERTIARY_LIGHT_MAX,
+                )
             }
         return TimelinePalette(
             accentStart = startAccent,
             accentEnd = endAccent,
             accentTertiary = legible(tertiaryAccent),
-            nodeRing = hslToColor(endHsl[0], endHsl[1] * 0.94f, minOf(0.92f, endHsl[2] + 0.18f)),
+            nodeRing = ringOf(endAccent),
             nodeCore = NodeCore,
-            haloGlow = hslToColor(endHsl[0], endHsl[1] * 0.96f, 0.64f),
+            haloGlow = haloOf(endAccent),
             ambientWashTop = base.ambientWashTop,
             ambientWashBottom = base.ambientWashBottom,
         )
@@ -274,18 +356,41 @@ object TimelinePaletteResolver {
         return c
     }
 
-    /** The hue in the middle of the wider of the two arcs between hues [a] and [b] (at least 90 degrees from both). */
-    private fun widestGapMiddle(
-        a: Float,
-        b: Float,
-    ): Float {
-        val from = ((a % 360f) + 360f) % 360f
-        val arc = ((((b - a) % 360f) + 360f) % 360f)
-        // The arc from a to b going up is `arc`; the other way round is 360 - arc. Take the middle of the larger.
-        return if (arc >= 180f) (from + arc / 2f) % 360f else (from + arc + (360f - arc) / 2f) % 360f
+    /** A neutral ring moved toward white from [end] until it reaches the ring Delta E target and stays readable. */
+    private fun ringOf(end: Color): Color = shiftedLightness(end, RING_SEPARATION_TARGET, MIN_ACCENT_CONTRAST)
+
+    /** A softer halo along [end]'s hue, separated by the halo Delta E target and at least readable. */
+    private fun haloOf(end: Color): Color = shiftedLightness(end, HALO_SEPARATION_TARGET, HALO_MIN_CONTRAST)
+
+    private fun shiftedLightness(
+        base: Color,
+        targetDeltaE: Double,
+        minContrast: Float,
+    ): Color {
+        val hsl = rgbToHsl(base.toArgb())
+        val hue = hsl[0]
+        val saturation = hsl[1]
+        val baseLightness = hsl[2]
+        for (i in 1..100) {
+            val l = (baseLightness + i * 0.01f).coerceAtMost(0.99f)
+            if (l <= baseLightness) break
+            val candidate = legible(hslToColor(hue, saturation, l))
+            if (backdropContrast(candidate) >= minContrast && perceptualDistance(candidate, base) >= targetDeltaE) {
+                return candidate
+            }
+        }
+        for (i in 1..100) {
+            val l = (baseLightness - i * 0.01f).coerceAtLeast(0.02f)
+            if (l >= baseLightness) break
+            val candidate = hslToColor(hue, saturation, l)
+            if (backdropContrast(candidate) >= minContrast && perceptualDistance(candidate, base) >= targetDeltaE) {
+                return legible(candidate)
+            }
+        }
+        return legible(Color.White)
     }
 
-    /** Three neutral light greys of clearly different lightness, with a dark core and neutral halo. */
+    /** Three neutral light greys of clearly different lightness, with a computed dark core, ring and neutral halo. */
     private fun greyPalette(slots: List<Slot>): TimelinePalette {
         val baseHue = slots.firstOrNull()?.hue ?: 0f
         val bright = legible(hslToColor(baseHue, 0f, 0.86f))
@@ -295,23 +400,12 @@ object TimelinePaletteResolver {
             accentStart = bright,
             accentEnd = mid,
             accentTertiary = soft,
-            nodeRing = legible(hslToColor(baseHue, 0f, 0.92f)),
+            nodeRing = ringOf(mid),
             nodeCore = NodeCore,
-            haloGlow = legible(hslToColor(baseHue, 0f, 0.66f)),
+            haloGlow = haloOf(mid),
             ambientWashTop = hslToColor(baseHue, 0f, 0.09f),
             ambientWashBottom = hslToColor(baseHue, 0f, 0.04f),
         )
-    }
-
-    /** Whether two accents can be told apart by hue (for colours) or by lightness. */
-    private fun distinct(
-        a: Color,
-        b: Color,
-    ): Boolean {
-        val ah = rgbToHsl(a.toArgb())
-        val bh = rgbToHsl(b.toArgb())
-        val coloured = ah[1] >= GREY_SATURATION && bh[1] >= GREY_SATURATION
-        return (coloured && hueDistance(ah[0], bh[0]) >= MIN_ACCENT_HUE_GAP) || abs(a.luminance() - b.luminance()) >= 0.1f
     }
 
     /** Picks three of [candidates] (three or four) whose closest pair is as far apart as possible in CIELAB. */
@@ -324,8 +418,8 @@ object TimelinePaletteResolver {
         var bestA = 0
         var bestB = 1
         var bestC = 2
-        var bestMin = -1f
-        var bestSum = -1f
+        var bestMin = -1.0
+        var bestSum = -1.0
         for (a in 0 until candidates.size - 2) {
             for (b in a + 1 until candidates.size - 1) {
                 for (c in b + 1 until candidates.size) {
@@ -334,7 +428,7 @@ object TimelinePaletteResolver {
                     val bc = perceptualDistance(candidates[b], candidates[c])
                     val minD = minOf(ab, ac, bc)
                     val sum = ab + ac + bc
-                    if (minD > bestMin + 1e-4f || (abs(minD - bestMin) <= 1e-4f && sum > bestSum)) {
+                    if (minD > bestMin + 1e-4 || (abs(minD - bestMin) <= 1e-4 && sum > bestSum)) {
                         bestA = a
                         bestB = b
                         bestC = c
@@ -347,16 +441,16 @@ object TimelinePaletteResolver {
         return listOf(candidates[bestA], candidates[bestB], candidates[bestC])
     }
 
-    private fun perceptualDistance(
+    internal fun perceptualDistance(
         a: Color,
         b: Color,
-    ): Float {
+    ): Double {
         val la = labOf(a)
         val lb = labOf(b)
-        val dl = la[0] - lb[0]
-        val da = la[1] - lb[1]
-        val db = la[2] - lb[2]
-        return dl * dl + da * da + db * db
+        val dl = (la[0] - lb[0]).toDouble()
+        val da = (la[1] - lb[1]).toDouble()
+        val db = (la[2] - lb[2]).toDouble()
+        return sqrt(dl * dl + da * da + db * db)
     }
 
     private fun labOf(color: Color): FloatArray {
@@ -380,31 +474,70 @@ object TimelinePaletteResolver {
 
     private fun labCurve(t: Float): Float = if (t > 0.008856f) t.pow(1f / 3f) else 7.787f * t + 16f / 116f
 
-    /** Makes a cover or theme colour vivid and places its lightness in the given band. */
+    /** Makes a cover or theme colour vivid and places its lightness in the given band; a grey stays neutral. */
     private fun boostVibrant(
         slot: Slot,
         lightnessMin: Float,
         lightnessMax: Float,
     ): Color {
-        val saturation = slot.saturation.coerceIn(VIVID_MIN_SATURATION, VIVID_MAX_SATURATION)
+        val saturation = if (slot.saturation < GREY_SATURATION) 0f else slot.saturation.coerceIn(VIVID_MIN_SATURATION, VIVID_MAX_SATURATION)
         val t = ((slot.lightness - 0.25f) / 0.55f).coerceIn(0f, 1f)
         val lightness = lightnessMin + (lightnessMax - lightnessMin) * t
-        return hslToColor(slot.hue, saturation, lightness)
+        return hslToColor(if (saturation == 0f) 0f else slot.hue, saturation, lightness)
     }
 
-    /** Turns [start] away from [end] when their hues are too close to tell apart. */
-    private fun ensureGradientContrast(
-        start: Color,
-        end: Color,
+    /**
+     * Returns [candidate] when it already sits at least [ACCENT_SEPARATION_TARGET] CIELAB Delta E from every anchor.
+     * Otherwise it searches around the candidate's hue and lightness band for the smallest change that reaches the
+     * target, keeping the colour vivid and readable; this replaces any fixed hue shift.
+     */
+    private fun separatedAccent(
+        candidate: Color,
+        anchors: List<Color>,
+        lightnessMin: Float,
+        lightnessMax: Float,
     ): Color {
-        val s = rgbToHsl(start.toArgb())
-        val e = rgbToHsl(end.toArgb())
-        if (hueDistance(s[0], e[0]) >= MIN_ACCENT_HUE_GAP) return start
-        return hslToColor(
-            (e[0] + FALLBACK_HUE_STEP) % 360f,
-            max(s[1], VIVID_MIN_SATURATION).coerceAtMost(0.96f),
-            s[2].coerceIn(0.6f, 0.78f),
-        )
+        fun distance(color: Color): Double = anchors.minOf { perceptualDistance(color, it) }
+        if (distance(candidate) >= ACCENT_SEPARATION_TARGET) return candidate
+        val hsl = rgbToHsl(candidate.toArgb())
+        val hue = ((hsl[0] % 360f) + 360f) % 360f
+        val saturation = hsl[1].coerceIn(VIVID_MIN_SATURATION, VIVID_MAX_SATURATION)
+        val baseL = hsl[2].coerceIn(lightnessMin, lightnessMax)
+        var best = legible(hslToColor(hue, saturation, baseL))
+        var bestDistance = distance(best)
+        val lightnessChoices =
+            floatArrayOf(
+                baseL,
+                (baseL + 0.04f).coerceAtMost(lightnessMax),
+                (baseL - 0.04f).coerceAtLeast(lightnessMin),
+                (baseL + 0.08f).coerceAtMost(lightnessMax),
+                (baseL - 0.08f).coerceAtLeast(lightnessMin),
+            )
+        for (l in lightnessChoices) {
+            val c = legible(hslToColor(hue, saturation, l))
+            val d = distance(c)
+            if (d > bestDistance) {
+                best = c
+                bestDistance = d
+            }
+            if (d >= ACCENT_SEPARATION_TARGET) return c
+        }
+        for (step in 1..180) {
+            for (sign in intArrayOf(1, -1)) {
+                if (step == 180 && sign == -1) continue
+                val h = (hue + step * sign + 360f) % 360f
+                for (l in lightnessChoices) {
+                    val c = legible(hslToColor(h, saturation, l))
+                    val d = distance(c)
+                    if (d > bestDistance) {
+                        best = c
+                        bestDistance = d
+                    }
+                    if (d >= ACCENT_SEPARATION_TARGET) return c
+                }
+            }
+        }
+        return best
     }
 
     /** A very dark tint of [raw] (or [fallback] when [raw] is grey) with lightness inside the given band. */

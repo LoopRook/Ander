@@ -112,6 +112,47 @@ class TimelinePaletteTest {
     }
 
     @Test
+    fun aGreySwatchInAColourfulCoverNeverTurnsRed() {
+        val mesh = listOf(Color(0xFF101010), Color(0xFF202020), Color(0xFF303030), Color(0xFF2A4055))
+        val p = TimelinePaletteResolver.fromMeshColors(mesh)
+        assertReadableAccents(p, "grey swatch mesh")
+        assertTrue(distinct(p.accentStart, p.accentEnd), "start and end alike")
+        assertTrue(distinct(p.accentStart, p.accentTertiary), "start and tertiary alike")
+        assertTrue(distinct(p.accentEnd, p.accentTertiary), "end and tertiary alike")
+        for (c in listOf(p.accentStart, p.accentEnd, p.accentTertiary, p.nodeRing, p.haloGlow)) {
+            if (satOf(c) >= 0.08f) {
+                assertTrue(hueDistance(hueOf(c), 0f) > 20f, "grey swatch became red: hue ${hueOf(c)}")
+            }
+        }
+    }
+
+    @Test
+    fun greyThemeColoursDeriveMissingAccentsFromTheColourfulOne() {
+        val art = TimelinePaletteResolver.fromMeshColors(listOf(Color(0xFF3A1F5C), Color(0xFFE0457B), Color(0xFF1B2A4A), Color(0xFF7FD1C7)))
+        val primary = Color(0xFF0061A4)
+        val p = TimelinePaletteResolver.fromThemeColors(primary, Color(0xFF777777), Color(0xFF444444), art)
+        for (c in listOf(p.accentStart, p.accentEnd, p.accentTertiary, p.nodeRing, p.haloGlow)) {
+            assertTrue(TimelinePaletteResolver.backdropContrast(c) >= TimelinePaletteResolver.MIN_ACCENT_CONTRAST)
+            if (satOf(c) >= 0.08f) {
+                assertTrue(hueDistance(hueOf(c), 0f) > 20f, "grey theme colour became red: hue ${hueOf(c)}")
+            }
+        }
+        assertTrue(distinct(p.accentStart, p.accentEnd))
+        assertTrue(distinct(p.accentStart, p.accentTertiary))
+        assertTrue(distinct(p.accentEnd, p.accentTertiary))
+    }
+
+    @Test
+    fun ringHaloAndCoreStayReadableAndDistinct() {
+        val mesh = listOf(Color(0xFF3A1F5C), Color(0xFFE0457B), Color(0xFF1B2A4A), Color(0xFF7FD1C7))
+        val p = TimelinePaletteResolver.fromMeshColors(mesh)
+        assertTrue(TimelinePaletteResolver.backdropContrast(p.haloGlow) >= TimelinePaletteResolver.MIN_ACCENT_CONTRAST)
+        assertTrue(distinct(p.nodeRing, p.accentEnd), "ring should stand out from the end accent")
+        assertTrue(p.nodeCore.luminance() < 0.02f, "core stays dark")
+        assertTrue(satOf(p.nodeCore) < 0.05f, "core stays neutral")
+    }
+
+    @Test
     fun phraseColourCyclesThroughTheThreeAccentsAndMatchesTheWordAccent() {
         val p = TimelinePaletteResolver.fromMeshColors(listOf(Color(0xFF3A1F5C), Color(0xFFE0457B), Color(0xFF1B2A4A), Color(0xFF7FD1C7)))
         val first = listOf(p.phraseColor(0), p.phraseColor(1), p.phraseColor(2))
