@@ -36,6 +36,9 @@ enum class HomeStyle { METROLIST, HOME_A, HOME_B }
 // append only, never reorder. CUSTOM is the only one that reads the style's own background or wall colour.
 enum class HomeThemeChoice { LIGHT, DARK, FROM_COVER, SYSTEM, CUSTOM }
 
+// T84: Mural (style A) has no From cover theme; a stored one reads as Dark. Slate (style B) keeps it.
+fun muralTheme(stored: HomeThemeChoice): HomeThemeChoice = if (stored == HomeThemeChoice.FROM_COVER) HomeThemeChoice.DARK else stored
+
 // Style A's lettering colour, under metroloop_home_lettering_a: append only, never reorder.
 enum class HomeLettering { PLAIN, FROM_COVER, OWN }
 

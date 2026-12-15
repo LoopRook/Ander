@@ -44,6 +44,7 @@ import com.metrolist.shared.settings.HomeAPodcasts
 import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.state.PlayedProgressWriter
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -114,7 +115,7 @@ fun HomeAPodcastPage(
         val drawn = drawnHomeAPodcastSections(layout, page)
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
-        val top = animateColorAsState(look.backgroundTop, rememberTintSpec(animationsOn), label = "homeATint")
+        val top = animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, animationsOn), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val context =
             remember(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn, emptyLines) {
