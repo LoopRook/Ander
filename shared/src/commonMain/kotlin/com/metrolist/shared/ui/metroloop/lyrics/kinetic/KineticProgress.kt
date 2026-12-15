@@ -2,9 +2,7 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): word progress inputs of the Kinetic view.
- * Re-implemented from recorded parameters; no Obsidian source copied.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100): word progress inputs of the Kinetic view.
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.kinetic
@@ -19,10 +17,12 @@ package com.metrolist.shared.ui.metroloop.lyrics.kinetic
 object KineticProgress {
     /** Word progress starts this long before the word, so the highlight is already moving when the sound arrives. */
     const val LEAD_IN_MS = 95L
-    const val MIN_WORD_SPAN_MS = 160L
-    const val MAX_WORD_PROGRESS = 1.35f
-    const val MIN_FILL_MS = 140L
-    const val MAX_FILL_MS = 260L
+
+    // T100 word and box timing: every word gets a short lead-in and a minimum visible span; boxes fill over a
+    // bounded span and are always full by the word's end.
+    private const val WORD_MIN_LIT_SPAN_MS = 120L
+    private const val FILL_MIN_SPAN_MS = 150L
+    private const val FILL_MAX_SPAN_MS = 420L
 
     /** How long a whole estimated line takes to light up when it becomes active. */
     const val LINE_LIGHT_MS = 400L
@@ -54,22 +54,53 @@ object KineticProgress {
         fill: Float,
     ): Boolean = progress > OUTLINE_MIN_PROGRESS && fill > OUTLINE_MIN_FILL
 
-    // T100: own design goes here.
+    /**
+     * How lit [token] is at [positionMs], 0..1. A guessed block follows [lineLight] as one line; a real word starts
+     * lighting [LEAD_IN_MS] before it sounds, gets at least [WORD_MIN_LIT_SPAN_MS] of ramp, and is fully lit by its
+     * end.
+     */
     fun wordProgress(
         block: KineticBlock,
         token: KineticToken,
         positionMs: Long,
     ): Float {
-        TODO("T100")
+        if (block.isEstimated) return lineLight(block, positionMs)
+        val start = minOf(token.startMs - LEAD_IN_MS, token.endMs - WORD_MIN_LIT_SPAN_MS)
+        val span = token.endMs - start
+        if (span <= 0L) return if (positionMs >= token.endMs) 1f else 0f
+        if (positionMs <= start) return 0f
+        if (positionMs >= token.endMs) return 1f
+        return ((positionMs - start).toFloat() / span).coerceIn(0f, 1f)
     }
 
-    // T100: own design goes here.
+    /**
+     * How far [token]'s box is filled at [positionMs], 0..1. A guessed block follows [lineLight]. A real word fills
+     * from its start over at most [FILL_MAX_SPAN_MS], and a very short word fills over [FILL_MIN_SPAN_MS] ending at
+     * its own end, so it is always full by the end at the latest and never flashes past.
+     */
     fun fillProgress(
         block: KineticBlock,
         token: KineticToken,
         positionMs: Long,
     ): Float {
-        TODO("T100")
+        if (block.isEstimated) return lineLight(block, positionMs)
+        val start = token.startMs
+        val end = token.endMs.coerceAtLeast(start)
+        val duration = end - start
+        val fillStart: Long
+        val fillEnd: Long
+        if (duration >= FILL_MIN_SPAN_MS) {
+            fillStart = start
+            fillEnd = minOf(end, start + FILL_MAX_SPAN_MS)
+        } else {
+            fillEnd = end
+            fillStart = end - FILL_MIN_SPAN_MS
+        }
+        val span = fillEnd - fillStart
+        if (span <= 0L) return if (positionMs >= fillEnd) 1f else 0f
+        if (positionMs <= fillStart) return 0f
+        if (positionMs >= fillEnd) return 1f
+        return ((positionMs - fillStart).toFloat() / span).coerceIn(0f, 1f)
     }
 
     /** 0 before the block starts, then rises to 1 over [LINE_LIGHT_MS], so a whole estimated line fades its accents in together. */
