@@ -361,7 +361,7 @@ private fun MixATitle(
 
 /**
  * "Led by", the one line about the mix, and "See songs" with the numbers. 254 wide, its bottom edge fixed at 654. The numbers
- * line may take two lines; the block may then grow upward by 13 units (never over a cover), and "One mix, with ..." gives way
+ * line may take two lines; the block may then grow upward by 13 units (never over a cover), and "With ..." gives way
  * first (fewer lines, then none) so the counts are never cut.
  */
 @Composable

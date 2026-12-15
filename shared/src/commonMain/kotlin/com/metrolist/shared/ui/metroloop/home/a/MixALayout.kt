@@ -107,14 +107,14 @@ fun mixAMoving(
         target.shape,
     )
 
-/** The "One mix, with ..." names: the covers after the leader, in order, at most two. */
+/** The "With ..." names: the covers after the leader, in order, at most two. */
 fun mixAWithNames(
     names: List<String>,
     order: List<Int>,
 ): List<String> = order.drop(1).take(2).mapNotNull { names.getOrNull(it) }
 
 // The text block and the play button (measurements section 3). The block is 104 tall when it holds one line for "Led by",
-// two for "One mix, with ..." and one for the numbers; longer names end in an ellipsis rather than taking more lines.
+// two for "With ..." and one for the numbers; longer names end in an ellipsis rather than taking more lines.
 const val MIX_A_WHY_LEFT = 20f
 const val MIX_A_WHY_TOP = 550f
 const val MIX_A_WHY_WIDTH = 254f
@@ -130,7 +130,7 @@ const val MIX_A_WHY_LED_GAP = 1f
 const val MIX_A_WHY_NUMBERS_GAP = 5f
 
 /**
- * How many lines "One mix, with ..." may take (0 to [wanted]) so the block stays within [available] height. "Led by" and the
+ * How many lines "With ..." may take (0 to [wanted]) so the block stays within [available] height. "Led by" and the
  * numbers line keep their [fixed] height first (with the gaps); the one-mix line gives way before them. All in one unit.
  */
 fun mixAOneMixLines(

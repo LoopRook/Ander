@@ -158,7 +158,7 @@ fun homeASections(
         usedRows = state.used.size.coerceAtMost(HOME_A_USED_MAX),
     )
 
-/** "You used to play these" shows up to four songs. */
+/** "It's been a while" shows up to four songs. */
 const val HOME_A_USED_MAX = 4
 
 /**
