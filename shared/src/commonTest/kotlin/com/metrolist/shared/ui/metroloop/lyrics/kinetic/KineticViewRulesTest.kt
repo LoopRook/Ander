@@ -323,6 +323,35 @@ class KineticViewRulesTest {
     }
 
     @Test
+    fun kineticEdgeFadesShrinkSmoothlyAtSplitScreenHeightsAndKeepAReadableBand() {
+        var previous: FloatArray? = null
+        var maxJump = 0f
+        for (height in 300..400) {
+            val h = height.toFloat()
+            val stops = kineticEdgeFadeStops(h, 24f + 34f, 112f + 64f, 108f + 68f, 24f + 36f)
+            for (i in 0 until 3) assertTrue(stops[i] < stops[i + 1], "stops ${stops.toList()} at $h")
+            assertTrue(stops[2] - stops[1] >= 0.15f, "readable band ${stops[2] - stops[1]} at $h")
+            previous?.let { p -> for (i in 0 until 4) maxJump = maxOf(maxJump, abs(stops[i] - p[i])) }
+            previous = stops
+        }
+        assertTrue(maxJump < 0.02f, "edge fade jumped $maxJump per dp near split screen")
+    }
+
+    @Test
+    fun kineticBottomFadeMatchesTheTopFadeAtEveryClearanceAndHeight() {
+        for (height in listOf(200f, 350f, 600f, 1000f, 2000f)) {
+            for (top in listOf(0f, 112f, 160f)) {
+                for (bottom in listOf(0f, 108f, 160f)) {
+                    val stops = kineticEdgeFadeStopsForPane(height, 24f, top, bottom, 24f)
+                    val topLength = stops[1] - stops[0]
+                    val bottomLength = stops[3] - stops[2]
+                    assertEquals(topLength, bottomLength, 1e-4f, "height $height top $top bottom $bottom stops ${stops.toList()}")
+                }
+            }
+        }
+    }
+
+    @Test
     fun kineticEdgeFadeStopsUseTheBarAreasAndKeepTheFadeAtTheEdges() {
         val stops = kineticEdgeFadeStops(800f, 24f + 34f, 112f + 64f, 108f + 68f, 24f + 36f)
         assertTrue(stops[0] > 0.05f && stops[1] < 0.35f, "top ${stops[0]}, ${stops[1]}")
@@ -456,6 +485,12 @@ class KineticViewRulesTest {
         val more = kineticEdgeShadows(24f, 24f, 112f, 108f)
         val less = kineticEdgeShadows(0f, 0f, 112f, 108f)
         assertTrue(more.topHeightDp > less.topHeightDp && more.bottomHeightDp > less.bottomHeightDp)
+        // The opaque shadow covers the player's header and controls as well as the system bars.
+        assertTrue(more.topSolidEnd * more.topHeightDp >= 112f + 24f - 1e-3f, "top shadow does not cover the header")
+        assertTrue((1f - more.bottomSolidStart) * more.bottomHeightDp >= 108f + 24f - 1e-3f, "bottom shadow does not cover controls")
+        val noBars = kineticEdgeShadows(0f, 0f, 112f, 108f)
+        assertTrue(noBars.topSolidEnd * noBars.topHeightDp >= 112f - 1e-3f)
+        assertTrue((1f - noBars.bottomSolidStart) * noBars.bottomHeightDp >= 108f - 1e-3f)
         val nan = kineticEdgeShadows(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
         assertTrue(
             nan.topHeightDp.isFinite() && nan.topSolidEnd.isFinite() && nan.topSoftEnd.isFinite() &&

@@ -94,8 +94,10 @@ internal object KineticViewSpec {
 
     const val FADE_TOP_START_DP = 34f
     const val FADE_TOP_FULL_DP = 64f
-    const val FADE_BOTTOM_FULL_DP = 68f
-    const val FADE_BOTTOM_END_DP = 36f
+
+    /** The bottom fade mirrors the top fade's softness and length before the player's controls. */
+    const val FADE_BOTTOM_FULL_DP = FADE_TOP_FULL_DP
+    const val FADE_BOTTOM_END_DP = FADE_TOP_START_DP
 
     // Text size setting (MetroLoop's own addition: the recording has no text size setting).
 
@@ -204,11 +206,11 @@ internal fun kineticEdgeFadeStops(
     bottomEndPx: Float,
 ): FloatArray {
     val height = if (heightPx.isFinite() && heightPx > 0f) heightPx else 1f
-    val topStart = kineticFiniteOr(topStartPx, 0f) / height
-    val topFull = kineticFiniteOr(topFullPx, 0f) / height
-    val bottomFull = (height - kineticFiniteOr(bottomFullPx, 0f)) / height
-    val bottomEnd = (height - kineticFiniteOr(bottomEndPx, 0f)) / height
-    return kineticOrderedEdgeStops(topStart, topFull, bottomFull, bottomEnd)
+    val topStart = kineticFiniteOr(topStartPx, 0f).coerceAtLeast(0f)
+    val topFull = maxOf(topStart, kineticFiniteOr(topFullPx, 0f).coerceAtLeast(0f))
+    val bottomClear = kineticFiniteOr(bottomEndPx, 0f).coerceAtLeast(0f)
+    val bottomSolid = maxOf(bottomClear, kineticFiniteOr(bottomFullPx, 0f).coerceAtLeast(0f))
+    return kineticCompressedEdgeStops(height, topStart, topFull, bottomSolid, bottomClear)
 }
 
 private fun kineticFiniteOr(
@@ -216,23 +218,71 @@ private fun kineticFiniteOr(
     fallback: Float,
 ): Float = if (value.isFinite()) value else fallback
 
-private fun kineticOrderedEdgeStops(
-    r0: Float,
-    r1: Float,
-    r2: Float,
-    r3: Float,
+/**
+ * The edge fade stops for a Kinetic pane of [heightDp]: the top keeps its hold on the header and controls, and the
+ * bottom uses the same fade length before the bottom controls at every clearance and height.
+ */
+internal fun kineticEdgeFadeStopsForPane(
+    heightDp: Float,
+    statusTopDp: Float,
+    topClearanceDp: Float,
+    bottomClearanceDp: Float,
+    navBottomDp: Float,
 ): FloatArray {
+    val topStart = kineticFiniteOr(statusTopDp, 0f).coerceAtLeast(0f) + KineticViewSpec.FADE_TOP_START_DP
+    val topFull =
+        maxOf(topStart, kineticFiniteOr(topClearanceDp, 0f).coerceAtLeast(0f) + KineticViewSpec.FADE_TOP_FULL_DP)
+    val topFade = (topFull - topStart).coerceAtLeast(0f)
+    val desiredBottomFull =
+        kineticFiniteOr(bottomClearanceDp, 0f).coerceAtLeast(0f) + KineticViewSpec.FADE_BOTTOM_FULL_DP
+    val bottomClear = maxOf(0f, desiredBottomFull - topFade)
+    val bottomFull = maxOf(desiredBottomFull, bottomClear + topFade)
+    return kineticEdgeFadeStops(heightDp, topStart, topFull, bottomFull, bottomClear)
+}
+
+/** Keeps a fifth of the height as an unfaded readable band; fades compress smoothly into the rest. */
+private const val KINETIC_MIN_READABLE_BAND = 0.2f
+
+private fun kineticCompressedEdgeStops(
+    height: Float,
+    topStart: Float,
+    topFull: Float,
+    bottomSolid: Float,
+    bottomClear: Float,
+): FloatArray {
+    val minBand = height * KINETIC_MIN_READABLE_BAND
+    val maxEdge = (height - minBand).coerceAtLeast(0f)
+    val solidSum = topFull + bottomSolid
+    val scale = if (solidSum > maxEdge && solidSum > 0f) maxEdge / solidSum else 1f
+    val r0 = topStart * scale / height
+    val r1 = topFull * scale / height
+    val r2 = 1f - bottomSolid * scale / height
+    val r3 = 1f - bottomClear * scale / height
     val margin = 0.002f
     val gap = 0.001f
-    val fallback = floatArrayOf(0.1f, 0.2f, 0.8f, 0.9f)
-
-    fun clamp(v: Float): Float = if (v.isFinite()) v.coerceIn(margin, 1f - margin) else margin
-    val s = floatArrayOf(clamp(r0), clamp(r1), clamp(r2), clamp(r3))
-    if (s[1] < s[0] + gap) s[1] = s[0] + gap
-    if (s[2] > s[3] - gap) s[2] = s[3] - gap
-    if (s[1] > 1f - margin || s[2] < margin) return fallback
-    if (s[1] >= s[2] - gap * 0.5f) return fallback
-    return s
+    var s0 = r0
+    var s1 = r1
+    var s2 = r2
+    var s3 = r3
+    if (s0 < margin) {
+        val shift = margin - s0
+        s0 += shift
+        s1 += shift
+    }
+    if (s3 > 1f - margin) {
+        val shift = s3 - (1f - margin)
+        s3 -= shift
+        s2 -= shift
+    }
+    if (s1 < s0 + gap) s1 = s0 + gap
+    if (s3 < s2 + gap) s2 = s3 - gap
+    if (s1 > s2 - gap) {
+        s0 = minOf(s0, s1 - gap).coerceAtLeast(margin)
+        s2 = maxOf(s2, s1 + gap).coerceAtMost(1f - margin)
+        s3 = maxOf(s3, s2 + gap).coerceAtMost(1f - margin)
+        s1 = minOf(maxOf(s1, s0 + gap), s2 - gap)
+    }
+    return floatArrayOf(s0, s1, s2, s3)
 }
 
 /**
@@ -592,20 +642,25 @@ internal fun kineticEdgeShadows(
 ): KineticEdgeShadows {
     val status = kineticFiniteOr(statusTopDp, 0f).coerceAtLeast(0f)
     val nav = kineticFiniteOr(navBottomDp, 0f).coerceAtLeast(0f)
+    val topClearance = kineticFiniteOr(topClearanceDp, 0f).coerceAtLeast(0f)
+    val bottomClearance = kineticFiniteOr(bottomClearanceDp, 0f).coerceAtLeast(0f)
     val topExtra = KineticViewSpec.EDGE_SHADOW_TOP_DP
     val bottomExtra = KineticViewSpec.EDGE_SHADOW_BOTTOM_DP
-    val topHeight = status + topExtra
-    val bottomHeight = nav + bottomExtra
-    val topSolid = (status + topExtra * 0.18f) / topHeight
-    val topSoft = (status + topExtra * 0.62f) / topHeight
-    val bottomSolid = 1f - (nav + bottomExtra * 0.18f) / bottomHeight
-    val bottomSoft = 1f - (nav + bottomExtra * 0.62f) / bottomHeight
+    // Opaque black covers the system bar plus the player's header and controls, then the extra band fades into the stage.
+    val topCover = status + topClearance
+    val bottomCover = nav + bottomClearance
+    val topHeight = topCover + topExtra
+    val bottomHeight = bottomCover + bottomExtra
+    val topSolid = (topCover + topExtra * 0.18f) / topHeight
+    val topSoft = (topCover + topExtra * 0.62f) / topHeight
+    val bottomSolid = 1f - (bottomCover + bottomExtra * 0.18f) / bottomHeight
+    val bottomSoft = 1f - (bottomCover + bottomExtra * 0.62f) / bottomHeight
     return KineticEdgeShadows(
         topHeightDp = topHeight,
         topSolidEnd = topSolid.coerceIn(0.002f, 0.998f),
-        topSoftEnd = maxOf(topSoft, topSolid + 0.001f).coerceIn(0.003f, 0.999f),
+        topSoftEnd = maxOf(topSoft, topSolid + 0.001f).coerceIn(0.003f, 0.998f),
         bottomHeightDp = bottomHeight,
         bottomSoftStart = bottomSoft.coerceIn(0.002f, 0.998f),
-        bottomSolidStart = maxOf(bottomSolid, bottomSoft + 0.001f).coerceIn(0.003f, 0.998f),
+        bottomSolidStart = maxOf(bottomSolid, bottomSoft + 0.001f).coerceIn(0.003f, 0.999f),
     )
 }

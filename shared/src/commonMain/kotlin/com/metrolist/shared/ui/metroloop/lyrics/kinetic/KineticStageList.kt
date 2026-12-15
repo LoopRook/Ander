@@ -417,12 +417,12 @@ internal fun KineticStage(
             remember(areaTopDp, areaHeightDp, inputs.windowHeightDp, inputs.statusTopDp, inputs.navBottomDp, metrics) {
                 val windowH = inputs.windowHeightDp
                 val stops =
-                    kineticEdgeFadeStops(
+                    kineticEdgeFadeStopsForPane(
                         windowH,
-                        inputs.statusTopDp + KineticViewSpec.FADE_TOP_START_DP,
-                        metrics.topClearanceDp + KineticViewSpec.FADE_TOP_FULL_DP,
-                        metrics.bottomClearanceDp + KineticViewSpec.FADE_BOTTOM_FULL_DP,
-                        inputs.navBottomDp + KineticViewSpec.FADE_BOTTOM_END_DP,
+                        inputs.statusTopDp,
+                        metrics.topClearanceDp,
+                        metrics.bottomClearanceDp,
+                        inputs.navBottomDp,
                     )
                 val h = areaHeightDp.coerceAtLeast(1f)
                 var previous = 0f
