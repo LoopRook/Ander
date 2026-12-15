@@ -31,6 +31,7 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -114,6 +115,13 @@ class HomeAMetricsTest {
         assertTrue(homeAPartHasData(HomeAPart.MIX, unsettled), "the leader's panel stays while the radio answer is missing")
         assertNull(mixANumbers(leader.id, listOf(leader.id), "a", songs = 1, newToYou = 0, settled = false))
         assertEquals(1 to 0, mixANumbers(leader.id, listOf(leader.id), "a", songs = 1, newToYou = 0, settled = true))
+    }
+
+    @Test
+    fun aMixOnlyPromisesNewSongsWhenItIsReadyAndHasSome() {
+        assertFalse(mixPromisesNew(null))
+        assertFalse(mixPromisesNew(30 to 0))
+        assertTrue(mixPromisesNew(30 to 1))
     }
 
     @Test
