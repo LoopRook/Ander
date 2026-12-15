@@ -55,8 +55,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_on_desc
@@ -260,50 +260,54 @@ internal fun HomeBWebCard(
             )
         }
         // The heart: the same like as the player's. Not drawn when there is no song: no button that does nothing.
-        if (!card.noSample) Box(
-            Modifier
-                .offset(metrics.dp(layout.heart.left), metrics.dp(layout.heart.top))
-                .size(targetDp(layout.heart.width, metrics), targetDp(layout.heart.height, metrics))
-                .webTap(taps.onLike)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = likeLabel
-                    selected = card.liked
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (card.liked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = null,
-                tint = if (card.liked) look.heart else WebPanelInk,
-                modifier = Modifier.size(metrics.dp(HEART_ICON)),
-            )
-        }
-        // Full song: red while it is not playing, dark with "Whole song" while it is. It grows upwards if its label wraps.
-        if (!card.noSample) Box(
-            Modifier
-                .offset(metrics.dp(layout.fullSongRoom.left), metrics.dp(layout.fullSongRoom.top))
-                .size(metrics.dp(layout.fullSongRoom.width), metrics.dp(layout.fullSongRoom.height)),
-        ) {
+        if (!card.noSample) {
             Box(
                 Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .heightIn(min = targetDp(layout.fullSong.height, metrics))
-                    .homeBPanel(look, fill = if (fullSong) look.panelDark else look.accent, highlight = false)
-                    .clip(CardShape)
-                    .webTap(taps.onFullSong)
-                    .semantics(mergeDescendants = true) { contentDescription = fullDescription }
-                    .padding(horizontal = metrics.dp(BUTTON_PAD)),
+                    .offset(metrics.dp(layout.heart.left), metrics.dp(layout.heart.top))
+                    .size(targetDp(layout.heart.width, metrics), targetDp(layout.heart.height, metrics))
+                    .webTap(taps.onLike)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = likeLabel
+                        selected = card.liked
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = button.text,
-                    modifier = Modifier.clearAndSetSemantics { },
-                    style = buttonShrunk.style,
-                    color = if (fullSong) WebPanelDarkInk else look.onAccent,
-                    textAlign = TextAlign.Center,
-                    maxLines = button.lines.coerceAtLeast(1),
+                Icon(
+                    imageVector = if (card.liked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    contentDescription = null,
+                    tint = if (card.liked) look.heart else WebPanelInk,
+                    modifier = Modifier.size(metrics.dp(HEART_ICON)),
                 )
+            }
+        }
+        // Full song: red while it is not playing, dark with "Whole song" while it is. It grows upwards if its label wraps.
+        if (!card.noSample) {
+            Box(
+                Modifier
+                    .offset(metrics.dp(layout.fullSongRoom.left), metrics.dp(layout.fullSongRoom.top))
+                    .size(metrics.dp(layout.fullSongRoom.width), metrics.dp(layout.fullSongRoom.height)),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .heightIn(min = targetDp(layout.fullSong.height, metrics))
+                        .homeBPanel(look, fill = if (fullSong) look.panelDark else look.accent, highlight = false)
+                        .clip(CardShape)
+                        .webTap(taps.onFullSong)
+                        .semantics(mergeDescendants = true) { contentDescription = fullDescription }
+                        .padding(horizontal = metrics.dp(BUTTON_PAD)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = button.text,
+                        modifier = Modifier.clearAndSetSemantics { },
+                        style = buttonShrunk.style,
+                        color = if (fullSong) WebPanelDarkInk else look.onAccent,
+                        textAlign = TextAlign.Center,
+                        maxLines = button.lines.coerceAtLeast(1),
+                    )
+                }
             }
         }
     }
@@ -461,10 +465,13 @@ internal fun Modifier.webProgressLine(
     scale: Float,
     bar: Boolean,
     progress: () -> Float,
+    tick: () -> Long = { 0L },
 ): Modifier {
     val parts = FloatArray(LINE_PARTS * 4)
     return drawWithContent {
         drawContent()
+        // Reading the frame tick here, in the draw phase, redraws the line each frame without recomposing.
+        tick()
         val stroke = WEB_LINE_STROKE * scale * density
         val p = progress()
         if (bar) {

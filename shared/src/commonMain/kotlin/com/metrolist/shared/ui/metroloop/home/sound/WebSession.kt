@@ -170,7 +170,11 @@ class WebSession(
         fullSongPlaying: Boolean,
     ): WebCardView {
         val s = _state.value
-        val liked = s.sample?.song?.id?.let { it in s.likedIds } == true
+        val liked =
+            s.sample
+                ?.song
+                ?.id
+                ?.let { it in s.likedIds } == true
         return webCardView(s.centre, s.sample, sound, s.pending, liked, fullSongPlaying)
     }
 

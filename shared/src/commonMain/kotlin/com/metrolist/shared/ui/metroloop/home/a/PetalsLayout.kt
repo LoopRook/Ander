@@ -315,7 +315,9 @@ fun petalsTrailTop(
 fun petalsBlockHeight(
     fontScale: Float,
     widthScale: Float,
-): Float = petalsTrailTop(fontScale, widthScale) + petalsTrailHeight(fontScale, widthScale) + (PETALS_BLOCK_HEIGHT - PETALS_TRAIL_TOP - PETALS_TRAIL_HEIGHT)
+): Float =
+    petalsTrailTop(fontScale, widthScale) + petalsTrailHeight(fontScale, widthScale) +
+        (PETALS_BLOCK_HEIGHT - PETALS_TRAIL_TOP - PETALS_TRAIL_HEIGHT)
 
 /**
  * The largest text size, in sp, from [baseSp] down to [minShare] of it, for which [fits] is true; [minShare] of it when none

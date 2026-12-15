@@ -57,8 +57,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -78,6 +78,7 @@ import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_resum
 import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_stop
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.b.HomeBCoverImage
@@ -90,7 +91,6 @@ import com.metrolist.shared.ui.metroloop.home.sound.WebMoveTracker
 import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
-import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

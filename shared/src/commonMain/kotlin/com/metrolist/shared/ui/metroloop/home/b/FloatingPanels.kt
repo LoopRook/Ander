@@ -299,6 +299,7 @@ fun floatingContent(
     measureFact: TextWidth? = null,
 ): FloatingContent {
     val pad = if (centre) HERO_PAD else SMALL_PAD
+
     // A name is made smaller before a word is cut (M4): the longest word must fit the panel's text width.
     fun nameSpFor(width: Float): Float =
         if (centre) {

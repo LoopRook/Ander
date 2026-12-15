@@ -36,7 +36,12 @@ class WebTrailTest {
 
     @Test
     fun goingBackMovesNothingAndOnlyMarksTheCurrentArtist() {
-        val trail = WebTrail().visit(artist(1)).visit(artist(2)).visit(artist(3)).visit(artist(1))
+        val trail =
+            WebTrail()
+                .visit(artist(1))
+                .visit(artist(2))
+                .visit(artist(3))
+                .visit(artist(1))
         assertEquals(listOf("UC1", "UC2", "UC3"), trail.ids())
         assertEquals("UC1", trail.currentId)
     }
@@ -88,7 +93,12 @@ class WebTrailTest {
 
     @Test
     fun likingMarksOneArtistAndLeavesTheOrder() {
-        val trail = WebTrail().visit(artist(1)).visit(artist(2)).visit(artist(3)).withLiked("UC2", true)
+        val trail =
+            WebTrail()
+                .visit(artist(1))
+                .visit(artist(2))
+                .visit(artist(3))
+                .withLiked("UC2", true)
         assertEquals(listOf(false, true, false), trail.artists.map { it.liked })
         assertEquals(listOf("UC1", "UC2", "UC3"), trail.ids())
         assertEquals("UC3", trail.currentId)

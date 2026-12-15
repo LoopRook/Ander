@@ -261,7 +261,8 @@ class ScrobbleManager internal constructor(
         totalPlayedMs = 0L
         lastUpdateMs = monotonicClock()
         isScrobbled = false
-        carry.takeFor(song.id)?.let { // MetroLoop: T87
+        carry.takeFor(song.id)?.let {
+            // MetroLoop: T87
             totalPlayedMs = it.playedMs
             isScrobbled = it.counted
         }

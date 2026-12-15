@@ -53,7 +53,12 @@ class FullSongHostTest {
         assertEquals(42_000L, back.state.currentPosition)
         assertEquals(2, back.state.repeatMode)
         assertEquals("Invented queue", back.state.queueTitle)
-        assertEquals(listOf("a", "b", "c"), back.state.queueSnapshot!!.displayedItems.map { it.id })
+        assertEquals(
+            listOf("a", "b", "c"),
+            back.state.queueSnapshot!!
+                .displayedItems
+                .map { it.id },
+        )
         assertTrue(back.wasPlaying)
         assertEquals(777L, back.state.savedAtMs)
     }

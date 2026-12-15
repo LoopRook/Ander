@@ -84,8 +84,8 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_web_whole_song
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.metroloop.home.HomeLook
-import com.metrolist.shared.ui.metroloop.home.a.rememberFrameTick
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
+import com.metrolist.shared.ui.metroloop.home.a.rememberFrameTick
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
@@ -564,7 +564,13 @@ private fun FloatingPanelView(
                 }.homeBPanel(look, dark = dark)
                 .clip(PanelShape)
                 .then(
-                    if (centre && line != null) Modifier.webProgressLine(look.accent, metrics.scale, line.bar, line.progress, line.tick) else Modifier,
+                    if (centre &&
+                        line != null
+                    ) {
+                        Modifier.webProgressLine(look.accent, metrics.scale, line.bar, line.progress, line.tick)
+                    } else {
+                        Modifier
+                    },
                 ),
         ) {
             PanelCover(

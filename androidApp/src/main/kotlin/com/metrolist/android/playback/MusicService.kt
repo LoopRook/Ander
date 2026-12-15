@@ -74,7 +74,6 @@ import com.metrolist.android.playback.sample.KeptQueueRecord // MetroLoop: T87
 import com.metrolist.android.playback.sample.KeptQueueStorage // MetroLoop: T87
 import com.metrolist.android.playback.sample.SamplePlayer // MetroLoop: T85
 import com.metrolist.android.playback.sample.takeKeptQueue // MetroLoop: T87
-import com.metrolist.shared.ui.metroloop.home.sound.keptQueueIsFresh // MetroLoop: T87
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
@@ -165,6 +164,7 @@ import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoo
 import com.metrolist.shared.ui.metroloop.home.sound.WarmUpFacts // MetroLoop: T87
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundController // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.handoverPlaying // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.keptQueueIsFresh // MetroLoop: T87
 import com.metrolist.shared.ui.metroloop.home.sound.playbackRequestedCountingClip // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.savedPlayWhenReady // MetroLoop: T85
 import com.metrolist.shared.utils.normalizePlaybackTempo
@@ -1038,10 +1038,16 @@ class MusicService :
      * normal play, so it counts in history like any other.
      */
     private fun playFullSongQueue(song: SongItem) {
-        val before = player.queueState.value.entries.map { it.key }
+        val before =
+            player.queueState.value.entries
+                .map { it.key }
         playQueue(listOf(song), 0, queueTitle = null, finite = true, shuffleModeEnabled = false, songsOnly = true, startPlaying = true)
         // Repeat and the recommendation lock change only once the one-song queue is really in place (a blocked song replaces nothing).
-        if (player.queueState.value.entries.map { it.key } == before) return
+        if (player.queueState.value.entries
+                .map { it.key } == before
+        ) {
+            return
+        }
         _repeatMode.value = Player.REPEAT_MODE_OFF
         queueCoordinator.lockRecommendationsForSelectedSong()
     }
@@ -1060,7 +1066,7 @@ class MusicService :
         afterFailure: Boolean,
     ): Boolean {
         @Suppress("UNCHECKED_CAST")
-        val (restoredState, restoredQueue) = prepared as Pair<PersistPlayerState, MusicQueueSnapshot>
+            val (restoredState, restoredQueue) = prepared as Pair<PersistPlayerState, MusicQueueSnapshot>
         // Nothing is stopped before there is a queue to put back.
         if (restoredQueue.displayedItems.isEmpty()) return false
         if (!afterFailure) player.stop()
@@ -1163,7 +1169,10 @@ class MusicService :
                 scope = serviceScope,
                 snapshot = { queueCoordinator.buildPersistPlayerState(keepForFullSong = true) },
                 liveSession = { queueCoordinator.liveQueueSession() },
-                queueKeys = { player.queueState.value.entries.map { it.key } },
+                queueKeys = {
+                    player.queueState.value.entries
+                        .map { it.key }
+                },
                 playOne = ::playFullSongQueue,
                 playNormal = { playSongRadio(it, startPositionMs = 0L, startPlaying = true, startVideo = false) },
                 prepare = { state -> state.restoredPlaybackState(true, BlockedContent.snapshot()::isBlocked) },
@@ -1210,7 +1219,10 @@ class MusicService :
         // MetroLoop: T87. Any change to the one-song queue we made (another play, add, play next, remove, reorder) drops the
         // kept queue; and the repeat modes stay off while a Full song plays, so it cannot loop for ever.
         serviceScope.launch {
-            player.queueState.map { state -> state.entries.map { it.key } }.distinctUntilChanged().collect(fullSongHost::onQueueKeys)
+            player.queueState
+                .map { state -> state.entries.map { it.key } }
+                .distinctUntilChanged()
+                .collect(fullSongHost::onQueueKeys)
         }
         serviceScope.launch {
             _repeatMode.collect { if (it != Player.REPEAT_MODE_OFF && sound.fullSongActive) _repeatMode.value = Player.REPEAT_MODE_OFF }

@@ -120,7 +120,11 @@ class WebSessionTest {
             val r = rig()
             r.start()
             r.session.onOuterTap(artist(2))
-            assertEquals(artist(2).id, r.session.state.value.pending?.artistId)
+            assertEquals(
+                artist(2).id,
+                r.session.state.value.pending
+                    ?.artistId,
+            )
             assertTrue(r.plays().isEmpty())
             r.session.onWeb(artist(2), sample(2))
             assertEquals(listOf("play:UC2:15000"), r.plays())
@@ -217,7 +221,11 @@ class WebSessionTest {
             r.start()
             r.session.onOuterTap(artist(2))
             r.session.onMoveFinished("UC2", moved = true)
-            assertEquals("UC2", r.session.state.value.pending?.artistId)
+            assertEquals(
+                "UC2",
+                r.session.state.value.pending
+                    ?.artistId,
+            )
         }
 
     @Test
@@ -421,7 +429,11 @@ class WebSessionTest {
             r.session.onViewFraction(1f)
             r.session.onOuterTap(artist(1))
             r.session.onWeb(artist(1), sample(1))
-            assertEquals(listOf("UC1", "UC2"), r.session.state.value.trail.artists.map { it.id })
+            assertEquals(
+                listOf("UC1", "UC2"),
+                r.session.state.value.trail.artists
+                    .map { it.id },
+            )
             assertEquals("UC1", r.session.state.value.trail.currentId)
         }
 
@@ -445,10 +457,18 @@ class WebSessionTest {
             r.start()
             r.session.onHeartTap()
             assertEquals(listOf("song1"), r.likes)
-            assertTrue(r.session.state.value.trail.artists.single().liked)
+            assertTrue(
+                r.session.state.value.trail.artists
+                    .single()
+                    .liked,
+            )
             assertTrue(r.session.view(WebSoundState(), false).liked)
             r.session.onHeartTap()
-            assertFalse(r.session.state.value.trail.artists.single().liked)
+            assertFalse(
+                r.session.state.value.trail.artists
+                    .single()
+                    .liked,
+            )
         }
 
     @Test
@@ -459,10 +479,15 @@ class WebSessionTest {
             r.session.onOuterTap(artist(2))
             r.session.onWeb(artist(2), sample(2))
             r.session.onLikedIds(setOf("song1"))
-            val ring = r.session.state.value.trail.artists.associate { it.id to it.liked }
+            val ring =
+                r.session.state.value.trail.artists
+                    .associate { it.id to it.liked }
             assertEquals(mapOf("UC1" to true, "UC2" to false), ring)
             r.session.onLikedIds(emptySet())
-            assertTrue(r.session.state.value.trail.artists.none { it.liked })
+            assertTrue(
+                r.session.state.value.trail.artists
+                    .none { it.liked },
+            )
         }
 
     @Test
@@ -471,7 +496,11 @@ class WebSessionTest {
             val r = rig()
             r.session.onLikedIds(setOf("song1"))
             r.session.onWeb(artist(1), sample(1))
-            assertTrue(r.session.state.value.trail.artists.single().liked)
+            assertTrue(
+                r.session.state.value.trail.artists
+                    .single()
+                    .liked,
+            )
         }
 
     // ---- what the card and the line show ----
@@ -604,7 +633,11 @@ class WebSessionTest {
             assertNull(r.session.state.value.pending)
             r.session.onViewFraction(1f)
             r.session.onOuterTap(artist(2))
-            assertEquals("UC2", r.session.state.value.pending?.artistId)
+            assertEquals(
+                "UC2",
+                r.session.state.value.pending
+                    ?.artistId,
+            )
         }
 
     @Test
@@ -657,7 +690,11 @@ class WebSessionTest {
             r.session.onOuterTap(artist(2))
             r.session.onOuterTap(artist(3))
             r.session.onMoveFinished("UC2", moved = false)
-            assertEquals("UC3", r.session.state.value.pending?.artistId)
+            assertEquals(
+                "UC3",
+                r.session.state.value.pending
+                    ?.artistId,
+            )
         }
 
     @Test

@@ -77,7 +77,12 @@ class HomeAWebFitTest {
     @Test
     fun theLayoutPassesTheWebsHeightToThePage() {
         val tall = petalsBlockHeight(2f, scale(360f))
-        val sections = homeASections(com.metrolist.shared.ui.metroloop.home.picks.HomePicksState(), webHeight = tall)
+        val sections =
+            homeASections(
+                com.metrolist.shared.ui.metroloop.home.picks
+                    .HomePicksState(),
+                webHeight = tall,
+            )
         // With no web nothing is placed; the parameter exists and does not disturb the other parts.
         assertTrue(sections.none { it.part == HomeAPart.WEB })
     }
