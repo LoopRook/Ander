@@ -75,8 +75,8 @@ class AutomixFileLogTree(
     }
 
     companion object {
-        /** The Automix tags, and the T81 skip-latency lines (`SkipLatencyLog`), which are read from the same file after a drive. */
         // MetroLoop: T86 the web-move timing lines (`MetroLoopWeb`) land in the same debug file.
+        /** The Automix tags, and the T81 skip-latency lines (`SkipLatencyLog`), which are read from the same file after a drive. */
         val COPIED_TAGS = setOf("Automix", "MetroLoopAutomix", "SkipLatency", "MetroLoopWeb")
 
         /** The tree for [directory], or null when [debug] is false (release builds write nothing). */
