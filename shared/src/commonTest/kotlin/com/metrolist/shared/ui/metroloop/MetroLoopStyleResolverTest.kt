@@ -212,16 +212,16 @@ class MetroLoopStyleResolverTest {
     }
 
     @Test
-    fun persistedDefaultsAreExplicitMetrolistValues() {
+    fun persistedDefaultsAreExplicitAnderValues() {
         val settings = Settings(MapSettings())
         assertFalse(settings.metroLoopLegacyMaster)
-        assertEquals(MetroLoopPlayerLayout.METROLIST, settings.metroLoopPlayerLayout)
-        assertEquals(SongTransitionStyle.METROLIST, settings.metroLoopSongTransition)
-        assertEquals(ProgressBarStyle.METROLIST, settings.metroLoopProgressBar)
-        assertEquals(MetroLoopToggle.OFF, settings.metroLoopPlayerMorph)
-        assertEquals(MetroLoopToggle.OFF, settings.metroLoopPressSquish)
-        assertEquals(MetroLoopToggle.OFF, settings.metroLoopTextBlurIn)
-        assertEquals(MetroLoopToggle.OFF, settings.metroLoopLiveBackground)
-        assertEquals(MetroLoopToggle.OFF, settings.metroLoopImmersiveArtwork)
+        assertEquals(MetroLoopPlayerLayout.METROLOOP, settings.metroLoopPlayerLayout)
+        assertEquals(SongTransitionStyle.SKETCH_WAVE, settings.metroLoopSongTransition)
+        assertEquals(ProgressBarStyle.LINEAR_GLOW, settings.metroLoopProgressBar)
+        assertEquals(MetroLoopToggle.ON, settings.metroLoopPlayerMorph)
+        assertEquals(MetroLoopToggle.ON, settings.metroLoopPressSquish)
+        assertEquals(MetroLoopToggle.ON, settings.metroLoopTextBlurIn)
+        assertEquals(MetroLoopToggle.ON, settings.metroLoopLiveBackground)
+        assertEquals(MetroLoopToggle.ON, settings.metroLoopImmersiveArtwork)
     }
 }

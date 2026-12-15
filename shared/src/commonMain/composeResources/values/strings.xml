@@ -754,6 +754,7 @@
     <!-- Translators: Label for credits desktop lead in the About screen. -->
     <string name="credits_desktop_lead">Lead Desktop developer</string>
     <!-- Translators: Label for credits creator in the About screen. -->
+    <string name="credits_ander_creator">Creator of Ander</string>
     <string name="credits_creator">Creator of Metrolist</string>
     <string name="credits_based_on_metrolist">Based on Metrolist</string>
     <!-- Translators: Heading for Rich Presence in the Discord integration. -->
@@ -3593,7 +3594,7 @@
     <!-- Translators: Label for user icon in the account menu. -->
     <string name="account_user_icon">User</string>
     <!-- Translators: Heading for menu in the account menu. %1$s is the app version. -->
-    <string name="account_menu_title" translatable="false">Ander-KMP (%1$s)</string>
+    <string name="account_menu_title" translatable="false">Ander (%1$s)</string>
     <!-- Translators: Label for not signed in in the account menu. -->
     <!-- Translators: Progress or status message for logging out; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Confirmation prompt for logging out in the account menu and integration settings (Discord, Last.fm, and ListenBrainz). -->

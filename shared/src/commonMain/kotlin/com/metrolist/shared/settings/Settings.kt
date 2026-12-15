@@ -361,7 +361,6 @@ class Settings(
         }
     }
 
-    // MetroLoop: Auto followed the master switch; write what it resolved to, so owners with the master on see no change.
     // MetroLoop: T84 Mural's old From cover theme is now Dark with the colour switch on. Done here, not while a screen reads it.
     private fun migrateMuralFromCover() {
         if (settings.getIntOrNull(MetroLoopHomeThemeAKey) != HomeThemeChoice.FROM_COVER.ordinal) return
@@ -369,9 +368,15 @@ class Settings(
         settings.putBoolean(MetroLoopHomeTintFollowsAKey, true)
     }
 
+    // MetroLoop: Auto followed the master switch; write what it resolved to, so owners with the master on see no change.
+    // MetroLoop: T98 a store with no style option and no master switch never had a player style: it starts on the Ander one.
     private fun migrateMetroLoopStyle() {
-        val master = runCatching { settings.getBoolean(MetroLoopLegacyMasterKey, false) }.getOrDefault(false)
         val stored = METROLOOP_STYLE_KEYS.associateWith { key -> runCatching { settings.getIntOrNull(key) }.getOrNull() }
+        if (stored.values.all { it == null } && !settings.hasKey(MetroLoopLegacyMasterKey)) {
+            MetroLoopPresets.MetroLoop.toStoredOrdinals().forEach { (key, ordinal) -> settings.putInt(key, ordinal) }
+            return
+        }
+        val master = runCatching { settings.getBoolean(MetroLoopLegacyMasterKey, false) }.getOrDefault(false)
         migratedMetroLoopStyleValues(master, stored).forEach { (key, ordinal) -> settings.putInt(key, ordinal) }
     }
 
@@ -1128,17 +1133,17 @@ class Settings(
     var savedWidth by preference(1080)
     var savedHeight by preference(720)
 
-    // MetroLoop: style options, always explicit (the defaults are the Metrolist preset). The master key is kept only so old
+    // MetroLoop: style options, always explicit (T98: the defaults are the Ander preset). The master key is kept only so old
     // data can be migrated and old backups validate; nothing else reads it. Auto values are converted in migrateMetroLoopStyle().
     var metroLoopLegacyMaster by preference(MetroLoopLegacyMasterKey, false)
-    var metroLoopPlayerLayout by preference(MetroLoopPlayerLayoutKey, MetroLoopPlayerLayout.METROLIST)
-    var metroLoopSongTransition by preference(MetroLoopSongTransitionKey, SongTransitionStyle.METROLIST)
-    var metroLoopProgressBar by preference(MetroLoopProgressBarKey, ProgressBarStyle.METROLIST)
-    var metroLoopPlayerMorph by preference(MetroLoopPlayerMorphKey, MetroLoopToggle.OFF)
-    var metroLoopPressSquish by preference(MetroLoopPressSquishKey, MetroLoopToggle.OFF)
-    var metroLoopTextBlurIn by preference(MetroLoopTextBlurInKey, MetroLoopToggle.OFF)
-    var metroLoopLiveBackground by preference(MetroLoopLiveBackgroundKey, MetroLoopToggle.OFF)
-    var metroLoopImmersiveArtwork by preference(MetroLoopImmersiveArtworkKey, MetroLoopToggle.OFF)
+    var metroLoopPlayerLayout by preference(MetroLoopPlayerLayoutKey, MetroLoopPlayerLayout.METROLOOP)
+    var metroLoopSongTransition by preference(MetroLoopSongTransitionKey, SongTransitionStyle.SKETCH_WAVE)
+    var metroLoopProgressBar by preference(MetroLoopProgressBarKey, ProgressBarStyle.LINEAR_GLOW)
+    var metroLoopPlayerMorph by preference(MetroLoopPlayerMorphKey, MetroLoopToggle.ON)
+    var metroLoopPressSquish by preference(MetroLoopPressSquishKey, MetroLoopToggle.ON)
+    var metroLoopTextBlurIn by preference(MetroLoopTextBlurInKey, MetroLoopToggle.ON)
+    var metroLoopLiveBackground by preference(MetroLoopLiveBackgroundKey, MetroLoopToggle.ON)
+    var metroLoopImmersiveArtwork by preference(MetroLoopImmersiveArtworkKey, MetroLoopToggle.ON)
 
     // MetroLoop: lyrics style (standalone, outside the presets). Metrolist is the default; blur applies to the fork styles only.
     var metroLoopLyricsStyle by preference(MetroLoopLyricsStyleKey, MetroLoopLyricsStyle.METROLIST)

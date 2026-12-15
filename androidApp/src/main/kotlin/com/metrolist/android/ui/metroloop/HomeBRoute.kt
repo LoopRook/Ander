@@ -298,7 +298,7 @@ fun HomeBRoute(
                     settled = picksSettled, // MetroLoop: T90
                     busy = busy,
                     failed = loadFailed,
-                    onRetry = { if (!busy) HomePicksHolder.launch { picks.refresh() } },
+                    onRetry = { if (!busy) HomePicksHolder.launch { picks.tryAgain() } },
                     online = online,
                 )
             }

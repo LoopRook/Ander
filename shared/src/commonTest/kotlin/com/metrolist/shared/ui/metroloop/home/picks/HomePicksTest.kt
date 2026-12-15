@@ -653,7 +653,9 @@ class HomePicksTest {
 
             source.fail = { false }
             picks.refresh()
-            assertFalse(picks.loadFailed.value, "a good refresh clears it")
+            assertTrue(picks.loadFailed.value, "an ordinary refresh waits out the pause after a failure")
+            picks.tryAgain()
+            assertFalse(picks.loadFailed.value, "the Try again button asks at once, and a good answer clears it")
             assertFalse(picks.busy.value)
         }
 
@@ -1510,6 +1512,62 @@ class HomePicksTest {
             assertEquals(quick.map { it.id }, mix.songs.map { it.id })
             assertEquals(quick.size, mix.newToYou)
             assertTrue(source.calls.none { it.startsWith("radio:") })
+        }
+
+    @Test
+    fun aSignedOutPageWithoutQuickPicksUsesItsFirstLongSongList() =
+        runTest {
+            val popular = (1..20).map { song("pop-$it", "Popular $it", "UCpop$it", "Popular Artist $it") }
+            source.home =
+                listOf(
+                    HomeSection("Too short", (1..3).map { song("few-$it") }),
+                    HomeSection("Song mixes", popular),
+                )
+            picks.refresh()
+            val mix = assertNotNull(picks.state.value.mix)
+            assertEquals(popular.map { it.id }, mix.songs.map { it.id })
+        }
+
+    @Test
+    fun theFirstPlaysOfSomeoneNewFillHomeTheSameDay() =
+        runTest {
+            val popular = (1..20).map { song("pop-$it", "Popular $it", "UCpop$it", "Popular Artist $it") }
+            source.home = listOf(HomeSection("Song mixes", popular))
+            picks.refresh()
+            assertTrue(
+                picks.state.value.leaders
+                    .isEmpty(),
+            )
+            assertNull(picks.state.value.web)
+
+            // The same day, after playing: the mix, the web and the empty cards are asked for again.
+            configureRealistic()
+            picks.refresh()
+            val state = picks.state.value
+            assertTrue(state.leaders.isNotEmpty())
+            assertNotNull(state.web)
+            assertTrue(state.today.isNotEmpty())
+            val mix = assertNotNull(state.mix)
+            assertTrue(mix.songs.none { it.id.startsWith("pop-") }, "YouTube's own list is gone")
+            assertTrue(mix.leaderId in state.leaders.map { it.id })
+        }
+
+    @Test
+    fun aFewLeadersGrowWithoutChangingTheOnesAlreadyShown() =
+        runTest {
+            val facts = richFacts()
+            configureRealistic()
+            source.factsValue = ListeningFacts(facts.songs, facts.artists.take(1), facts.coveredSince)
+            picks.refresh()
+            val before = picks.state.value
+            assertEquals(1, before.leaders.size)
+
+            source.factsValue = facts
+            picks.refresh()
+            val after = picks.state.value
+            assertTrue(after.leaders.size > 1)
+            assertEquals(before.leaders.first().id, after.leaders.first().id)
+            assertEquals(before.mix, after.mix)
         }
 
     @Test

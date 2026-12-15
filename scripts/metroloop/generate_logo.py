@@ -246,6 +246,8 @@ def build() -> tuple[dict[Path, str], list[str]]:
     files[RES / "drawable" / "logo_mark_monochrome.xml"] = vector(
         96, 96, tside, tside, path_el("#000000", sv.path_data(subs, dx=tx, dy=ty))
     )
+    # The same for shared code, where a tint would fill the eyes of the coloured logo (the lyrics share picture).
+    files[SHARED_DRAWABLE / "logo_mark_monochrome.xml"] = files[RES / "drawable" / "logo_mark_monochrome.xml"]
 
     # Notification small icon: one flat colour (white; Android tints it), inner shapes are holes.
     note = read("notification-24")

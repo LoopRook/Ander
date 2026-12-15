@@ -15,6 +15,7 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.heardInShortsItemIds
+import com.metrolist.shared.model.isHeardInShortsSection
 import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
@@ -111,6 +112,9 @@ private const val TAP_FORCE_MS = 60_000L
 
 /** The release store is written every this many artist pages, and at the end. */
 private const val STORE_PAGES_PER_WRITE = 5
+
+/** How many songs a section needs before it can stand in for Quick picks. */
+private const val SONG_LIST_SIZE = 10
 
 private const val MADE_LEADERS = "leaders"
 private const val MADE_USED = "used"
@@ -416,6 +420,12 @@ class HomePicks(
         withContext(dispatcher) {
             refreshLock.withLock { doRefresh() }
         }
+    }
+
+    /** The Try again button: the owner asks, so the thirty-minute pause after a failed request does not hold it back. */
+    suspend fun tryAgain() {
+        synchronized(memory) { failedAt.clear() }
+        refresh()
     }
 
     /** Another leader; that leader's mix stays the same all day, and is asked for again when its radio failed. */
@@ -936,10 +946,45 @@ class HomePicks(
         facts: ListeningFacts,
         ask: Ask,
     ) {
+        var reopened = emptyList<PickKind>()
         commit { current ->
-            if (!askMatches(current, ask) || MADE_LEADERS in current.made) return@commit null
-            current.copy(leaders = mixLeaders(facts), made = current.made + MADE_LEADERS)
+            if (!askMatches(current, ask)) return@commit null
+            if (MADE_LEADERS !in current.made) {
+                return@commit current.copy(leaders = mixLeaders(facts), made = current.made + MADE_LEADERS)
+            }
+            val grown = grownLeaders(current, facts) ?: return@commit null
+            reopened = PickKind.entries.filter { kind -> current.today.none { it.kind == kind } }
+            val names = reopened.map { it.name }
+            var made = current.made - reopened.map(::madeKey).toSet()
+            if (current.web == null) made = made - MADE_WEB
+            if (current.used.isEmpty()) made = made - MADE_USED
+            // Without lead artists the mix was YouTube's own list; the first one who is really played replaces it.
+            val fromYouTube = current.leaders.isEmpty()
+            current.copy(
+                leaders = grown,
+                leaderId = if (fromYouTube) null else current.leaderId,
+                mixes = if (fromYouTube) emptyMap() else current.mixes,
+                mixSettled = if (fromYouTube) emptySet() else current.mixSettled,
+                todayTries = current.todayTries - names.toSet(),
+                made = made,
+            )
         }
+        if (reopened.isNotEmpty()) synchronized(memory) { reopened.forEach { todayAttempts.remove(it.name) } }
+    }
+
+    /**
+     * The day's lead artists with the ones played since, while there are still only a few: someone new starts the day
+     * with none, and Home fills up as they play. Null when the list is long enough or nobody new was played.
+     */
+    private fun grownLeaders(
+        current: SavedPicks,
+        facts: ListeningFacts,
+    ): List<KnownArtist>? {
+        if (current.leaders.size >= LEADER_DAYS) return null
+        val known = current.leaders.mapTo(HashSet()) { it.id }
+        val added = mixLeaders(facts).filter { it.id !in known && !isBlockedArtist(it.name, it.id) }
+        // The saved ones keep their place, so the chosen leader and the order on the page do not jump.
+        return (current.leaders + added).take(LEADER_LIMIT).takeIf { added.isNotEmpty() }
     }
 
     /** Fills missing thumbnails on today's saved leaders and web from [facts] without any network call. */
@@ -2487,12 +2532,22 @@ class HomePicks(
     }
 }
 
-/** Quick picks from YouTube Music's own list, blocked content already gone. */
+/**
+ * Quick picks from YouTube Music's own list, blocked content already gone. Someone signed out gets no Quick picks from
+ * YouTube, only a list of popular songs, so the first long list of songs on the page stands in for them.
+ */
 private fun quickPicks(sections: List<HomeSection>): List<SongItem> {
     val excluded = sections.heardInShortsItemIds()
+    val quick =
+        sections.filter(HomeSection::isQuickPicksSection).ifEmpty {
+            listOfNotNull(
+                sections.firstOrNull { section ->
+                    !section.isHeardInShortsSection() && section.items.count { it is SongItem } >= SONG_LIST_SIZE
+                },
+            )
+        }
     val songs =
-        sections
-            .filter(HomeSection::isQuickPicksSection)
+        quick
             .flatMap { section -> section.items.filterIsInstance<SongItem>() }
             .filterNot { it.id in excluded }
     return BlockedContent.filterPlayableSongs(songs).filterNot { it.isPodcastOrEpisode() }
