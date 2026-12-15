@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_home_liked_music
+import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
+import com.metrolist.shared.generated.resources.metroloop_picks_used
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
@@ -133,9 +135,12 @@ fun HomeBPage(
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeBMetrics(maxWidth.value) }
         val density = LocalDensity.current
+        val fontScale = density.fontScale
+        val webHeading = stringResource(Res.string.metroloop_homeb_web_heading)
+        val usedHeading = stringResource(Res.string.metroloop_picks_used)
         // The layout last used, so sections do not move while picks are still arriving.
-        val layoutHolder = remember(top) { arrayOfNulls<List<HomeBSection>>(1) }
-        val layout = stableSections(layoutHolder[0], state, top, state.loading)
+        val layoutHolder = remember(top, fontScale, webHeading, usedHeading) { arrayOfNulls<List<HomeBSection>>(1) }
+        val layout = stableSections(layoutHolder[0], state, top, state.loading, fontScale, webHeading, usedHeading)
         layoutHolder[0] = layout
         val iconsOnly = top == HomeTopButtons.ICONS_ONLY
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
@@ -221,7 +226,7 @@ fun HomeBPage(
                             HomeBPart.TODAY -> HomeBToday(state, look, metrics, sceneTop, drawn.section.height, scrollUnits, actions)
                             HomeBPart.NEW -> HomeBNew(state, look, metrics, sceneTop, scrollUnits, actions)
                             HomeBPart.WEB -> HomeBWeb(state, look, metrics, sceneTop, scrollUnits, actions)
-                            HomeBPart.USED -> HomeBUsed(state, look, metrics, actions)
+                            HomeBPart.USED -> HomeBUsed(state, look, metrics, actions, drawn.section.height)
                         }
                     }
                 }

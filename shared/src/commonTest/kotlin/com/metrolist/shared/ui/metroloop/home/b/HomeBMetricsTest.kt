@@ -145,6 +145,37 @@ class HomeBMetricsTest {
     }
 
     @Test
+    fun theWebAndUsedPartsGrowWithTheTextSizeAndStayApart() {
+        val state = full.copy(used = List(2) { song.copy(id = "u$it", title = "Used $it") })
+        val webHeading = "Try something new"
+        val usedHeading = "It's been a while"
+        val normal = homeBSections(state, HomeTopButtons.WITH_NAMES, 1f, webHeading, usedHeading)
+        val large = homeBSections(state, HomeTopButtons.WITH_NAMES, 2f, webHeading, usedHeading)
+        val normalWeb = normal.first { it.part == HomeBPart.WEB }
+        val largeWeb = large.first { it.part == HomeBPart.WEB }
+        val normalUsed = normal.first { it.part == HomeBPart.USED }
+        val largeUsed = large.first { it.part == HomeBPart.USED }
+        assertEquals(686f, normalWeb.height, 0.001f)
+        assertEquals(78f + 2 * 77f + 22f, normalUsed.height, 0.001f)
+        assertTrue(largeWeb.height > normalWeb.height, "the web part did not grow with text")
+        assertTrue(largeUsed.height > normalUsed.height, "the used part did not grow with text")
+        assertEquals(largeWeb.top + largeWeb.height, largeUsed.top, 0.001f)
+    }
+
+    @Test
+    fun heldUsedSlotDrawsOnlyTheRowsItHasRoomFor() {
+        val two = full.copy(used = List(2) { song.copy(id = "u$it", title = "Used $it") })
+        val four = full.copy(used = List(4) { song.copy(id = "u$it", title = "Used $it") })
+        val held = stableSections(homeBSections(two, HomeTopButtons.WITH_NAMES), four, HomeTopButtons.WITH_NAMES, loading = true)
+        val slot = held.first { it.part == HomeBPart.USED }
+        assertEquals(254f, slot.height, 0.001f)
+        assertEquals(2, homeBUsedRowsInSlot(slot.height, USED_SHEET_TOP))
+        val three = full.copy(used = List(3) { song.copy(id = "u$it", title = "Used $it") })
+        val heldThree = stableSections(homeBSections(three, HomeTopButtons.WITH_NAMES), four, HomeTopButtons.WITH_NAMES, loading = true)
+        assertEquals(3, homeBUsedRowsInSlot(heldThree.first { it.part == HomeBPart.USED }.height, USED_SHEET_TOP))
+    }
+
+    @Test
     fun iconsOnlyMovesThePageUp() {
         val with = homeBSections(full, HomeTopButtons.WITH_NAMES)
         val icons = homeBSections(full, HomeTopButtons.ICONS_ONLY)

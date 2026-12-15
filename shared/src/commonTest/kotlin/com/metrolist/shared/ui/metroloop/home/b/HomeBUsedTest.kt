@@ -8,8 +8,6 @@ package com.metrolist.shared.ui.metroloop.home.b
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeBUsedTest {
@@ -41,10 +39,8 @@ class HomeBUsedTest {
         assertEquals(331f, homeBUsedHeight(3))
         assertEquals(408f, homeBUsedHeight(4))
         assertEquals(408f, homeBUsedHeight(9))
-        assertEquals(WebBox(16f, 78f, 360f, 308f), homeBUsedSheetBox(4))
         for (rows in 1..4) {
-            val sheet = homeBUsedSheetBox(rows)
-            assertEquals(sheet.bottom + USED_BOTTOM_MARGIN, homeBUsedHeight(rows), 0.001f)
+            assertEquals(USED_SHEET_TOP + rows * USED_ROW_HEIGHT + USED_BOTTOM_MARGIN, homeBUsedHeight(rows), 0.001f)
         }
     }
 
@@ -55,7 +51,6 @@ class HomeBUsedTest {
                 val measure = estimatedWebMeasure(fontScale)
                 val layouts = homeBUsedRowLayouts(texts(rows), fontScale, measure, measure)
                 assertEquals(rows, layouts.size)
-                val sheet = homeBUsedSheetBox(rows)
                 layouts.forEachIndexed { index, row ->
                     assertEquals(index, row.index)
                     assertEquals(WebBox(0f, index * USED_ROW_HEIGHT, USED_SHEET_WIDTH, USED_ROW_HEIGHT), row.row)
@@ -75,7 +70,7 @@ class HomeBUsedTest {
                         assertTrue(measure(row.row.let { texts(rows)[index].title }, row.titleSp) <= USED_TITLE_FIT_WIDTH + 0.01f)
                     }
                 }
-                assertEquals(sheet.height, layouts.last().row.bottom)
+                assertEquals(rows * USED_ROW_HEIGHT, layouts.last().row.bottom)
                 layouts.forEach { row ->
                     assertEquals(USED_SHEET_TOP + row.row.top, USED_SHEET_TOP + row.index * USED_ROW_HEIGHT)
                 }
@@ -94,6 +89,7 @@ class HomeBUsedTest {
                 val rows = homeBUsedRowLayouts(listOf(normal, long), fontScale, measure, measure)
                 assertFalse(rows[0].titleEllipsized || rows[0].subtitleEllipsized)
                 assertTrue(rows[1].titleEllipsized, "the very long title should end in an ellipsis at $width and $fontScale")
+                assertFalse(rows[1].subtitleEllipsized, "the artist line is not a song title and is never cut")
                 for (row in rows) {
                     assertTrue(row.title.bottom <= row.subtitle.top + 0.01f)
                     assertTrue(row.subtitle.bottom <= row.row.bottom - USED_SUBTITLE_BOTTOM_PAD + 0.01f)
@@ -105,20 +101,29 @@ class HomeBUsedTest {
     }
 
     @Test
-    fun aTapInTheSheetFindsItsRow() {
-        assertEquals(0, homeBUsedRowAt(0f, 4))
-        assertEquals(0, homeBUsedRowAt(76.9f, 4))
-        assertEquals(1, homeBUsedRowAt(77f, 4))
-        assertEquals(3, homeBUsedRowAt(307.9f, 4))
-        assertNull(homeBUsedRowAt(308f, 4))
-        assertNull(homeBUsedRowAt(-1f, 4))
-        assertNull(homeBUsedRowAt(10f, 0))
+    fun theHeadingGrowsWithTextAndPushesTheSheetAndPartDown() {
+        val heading = "It's been a while"
+        assertEquals(USED_SHEET_TOP, homeBUsedSheetTop(heading, 1f), 0.001f)
         for (rows in 1..4) {
-            for (index in 0 until rows) {
-                assertNotNull(homeBUsedRowAt(index * 77f + 38f, rows))
-                assertEquals(index, homeBUsedRowAt(index * 77f + 38f, rows))
+            for (fontScale in fontScales) {
+                val line = homeBUsedHeadingLineHeight(heading, fontScale)
+                val sheetTop = homeBUsedSheetTop(heading, fontScale)
+                assertTrue(USED_HEADING_TOP + line <= sheetTop + 0.001f, "the heading touches the sheet at $fontScale")
+                assertEquals(sheetTop + rows * USED_ROW_HEIGHT + USED_BOTTOM_MARGIN, homeBUsedHeight(rows, sheetTop), 0.001f)
+                if (fontScale > 1f) assertTrue(sheetTop > USED_SHEET_TOP)
             }
-            assertNull(homeBUsedRowAt(rows * 77f, rows))
+        }
+    }
+
+    @Test
+    fun onlyAsManyRowsAsTheSlotHasRoomForAreDrawn() {
+        assertEquals(0, homeBUsedRowsInSlot(0f, USED_SHEET_TOP))
+        assertEquals(0, homeBUsedRowsInSlot(100f, USED_SHEET_TOP))
+        for (rows in 1..4) {
+            val height = homeBUsedHeight(rows)
+            assertEquals(rows, homeBUsedRowsInSlot(height, USED_SHEET_TOP))
+            val top = homeBUsedSheetTop("It's been a while", 2f)
+            assertEquals(rows, homeBUsedRowsInSlot(homeBUsedHeight(rows, top), top))
         }
     }
 }

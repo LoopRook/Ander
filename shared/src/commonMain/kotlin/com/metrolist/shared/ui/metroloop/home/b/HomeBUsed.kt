@@ -48,7 +48,6 @@ import com.metrolist.shared.generated.resources.metroloop_picks_used
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.metroloop.home.HomeLook
-import com.metrolist.shared.ui.metroloop.home.a.usedRowCount
 import com.metrolist.shared.ui.metroloop.home.a.usedSongLine
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
@@ -61,6 +60,7 @@ const val HOME_B_USED_MAX = 4
 const val USED_HEADING_LEFT = 24f
 const val USED_HEADING_TOP = 30f
 const val USED_HEADING_SP = 24f
+const val USED_HEADING_LINE = 1.25f
 const val USED_HEADING_WIDTH = 344f
 const val USED_SHEET_LEFT = 16f
 const val USED_SHEET_TOP = 78f
@@ -112,24 +112,41 @@ data class HomeBUsedRowLayout(
 /** How many rows the sheet shows for [used] songs. */
 fun homeBUsedRowCount(used: List<SongItem>): Int = used.size.coerceAtMost(HOME_B_USED_MAX)
 
-/** The part's height for [rows] rows: heading and sheet, then the mockup's 22 unit bottom margin. */
-fun homeBUsedHeight(rows: Int): Float {
+/** The gap between the heading's line box and the sheet at normal text, the mockup's 18. */
+private const val USED_HEADING_GAP = USED_SHEET_TOP - USED_HEADING_TOP - USED_HEADING_SP * USED_HEADING_LINE
+
+/** The drawn line height of the used heading in design units at [fontScale]. */
+fun homeBUsedHeadingLineHeight(
+    heading: String,
+    fontScale: Float,
+): Float = webHeadingLineHeight(heading, USED_HEADING_WIDTH, USED_HEADING_SP, USED_HEADING_LINE, fontScale)
+
+/** Where the sheet starts: the mockup's 78 at normal text, lower when a larger heading line box needs the room. */
+fun homeBUsedSheetTop(
+    heading: String,
+    fontScale: Float,
+): Float = maxOf(USED_SHEET_TOP, USED_HEADING_TOP + homeBUsedHeadingLineHeight(heading, fontScale) + USED_HEADING_GAP)
+
+/** The part's height for [rows] rows at the mockup's sheet top: heading and sheet, then the 22 unit bottom margin. */
+fun homeBUsedHeight(rows: Int): Float = homeBUsedHeight(rows, USED_SHEET_TOP)
+
+/** The part's height for [rows] rows, with the sheet starting at [sheetTop]. */
+fun homeBUsedHeight(
+    rows: Int,
+    sheetTop: Float,
+): Float {
     val count = rows.coerceIn(0, HOME_B_USED_MAX)
-    return if (count == 0) 0f else USED_SHEET_TOP + count * USED_ROW_HEIGHT + USED_BOTTOM_MARGIN
+    return if (count == 0) 0f else sheetTop + count * USED_ROW_HEIGHT + USED_BOTTOM_MARGIN
 }
 
-/** The sheet's full box in the web part's design units. */
-fun homeBUsedSheetBox(rows: Int): WebBox =
-    WebBox(USED_SHEET_LEFT, USED_SHEET_TOP, USED_SHEET_WIDTH, rows.coerceIn(0, HOME_B_USED_MAX) * USED_ROW_HEIGHT)
-
-/** The row under sheet-local [y], or null outside the rows. */
-fun homeBUsedRowAt(
-    y: Float,
-    rows: Int,
-): Int? {
-    val count = rows.coerceIn(0, HOME_B_USED_MAX)
-    if (count == 0 || y < 0f || y >= count * USED_ROW_HEIGHT) return null
-    return (y / USED_ROW_HEIGHT).toInt().coerceIn(0, count - 1)
+/** How many rows the sheet may draw inside a held slot of [slotHeight] design units that starts it at [sheetTop]. */
+fun homeBUsedRowsInSlot(
+    slotHeight: Float,
+    sheetTop: Float,
+): Int {
+    val room = slotHeight - sheetTop - USED_BOTTOM_MARGIN
+    if (room <= 0f) return 0
+    return ((room + 0.001f) / USED_ROW_HEIGHT).toInt().coerceIn(0, HOME_B_USED_MAX)
 }
 
 /**
@@ -178,7 +195,7 @@ fun homeBUsedRowLayouts(
                 lineFactor = USED_SUBTITLE_LINE,
                 fontScale = fs,
                 measure = measureSubtitle,
-                allowEllipsis = true,
+                allowEllipsis = false,
             )
         val subtitleLine = subtitleFit.sp * USED_SUBTITLE_LINE * fs
         HomeBUsedRowLayout(
@@ -209,14 +226,17 @@ fun HomeBUsed(
     look: HomeLook,
     metrics: HomeBMetrics,
     actions: HomeBActions,
+    slotHeight: Float = Float.MAX_VALUE,
 ) {
     val all = state.used
     if (all.isEmpty()) return
-    val count = homeBUsedRowCount(all)
-    val rows = remember(all, count) { all.take(count) }
     val heading = stringResource(Res.string.metroloop_picks_used)
     val density = LocalDensity.current
     val fontScale = density.fontScale
+    val sheetTop = homeBUsedSheetTop(heading, fontScale)
+    val count = minOf(homeBUsedRowCount(all), homeBUsedRowsInSlot(slotHeight, sheetTop))
+    if (count <= 0) return
+    val rows = remember(all, count) { all.take(count) }
     val pxPerDesign = density.density * metrics.scale
     val family = homeFontFamily()
     val titleStyle =
@@ -243,16 +263,18 @@ fun HomeBUsed(
             homeBUsedRowLayouts(texts, fontScale, measureTitle, measureSubtitle)
         }
 
-    val headingSp = webHeadingSp(heading, USED_HEADING_WIDTH, USED_HEADING_SP, fontScale) * metrics.scale
+    val headingSp = webHeadingSp(heading, USED_HEADING_WIDTH, USED_HEADING_SP, fontScale)
     Text(
         text = heading,
         color = look.ink,
         fontFamily = family,
         fontWeight = FontWeight.Bold,
-        fontSize = headingSp.sp,
+        fontSize = (headingSp * metrics.scale).sp,
         letterSpacing = (-0.04).em,
-        lineHeight = (USED_HEADING_SP * 1.25f * metrics.scale).sp,
+        lineHeight = (headingSp * USED_HEADING_LINE * metrics.scale).sp,
         maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
         modifier =
             Modifier
                 .offset(x = metrics.dp(USED_HEADING_LEFT), y = metrics.dp(USED_HEADING_TOP))
@@ -262,7 +284,7 @@ fun HomeBUsed(
     val sheetShape = RoundedCornerShape(2.dp)
     Box(
         Modifier
-            .offset(x = metrics.dp(USED_SHEET_LEFT), y = metrics.dp(USED_SHEET_TOP))
+            .offset(x = metrics.dp(USED_SHEET_LEFT), y = metrics.dp(sheetTop))
             .size(metrics.dp(USED_SHEET_WIDTH), metrics.dp(count * USED_ROW_HEIGHT))
             .homeBPanel(look)
             .clip(sheetShape)

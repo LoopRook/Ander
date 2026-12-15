@@ -102,6 +102,9 @@ const val WEB_SECTION_HEIGHT = WEB_PART_HEIGHT
 fun homeBSections(
     state: HomePicksState,
     top: HomeTopButtons,
+    fontScale: Float = 1f,
+    webHeading: String = "",
+    usedHeading: String = "",
 ): List<HomeBSection> {
     val shift = if (top == HomeTopButtons.ICONS_ONLY) HOME_B_ICONS_ONLY_SHIFT else 0f
     val out = ArrayList<HomeBSection>(5)
@@ -124,12 +127,14 @@ fun homeBSections(
     }
     if (homeBPartHasData(HomeBPart.WEB, state)) {
         val webTop = if (hasNew) y - WEB_OVERLAP else y
-        out += HomeBSection(HomeBPart.WEB, webTop, WEB_SECTION_HEIGHT)
-        y = webTop + WEB_SECTION_HEIGHT
+        val webHeight = webPartHeight(webHeading, fontScale)
+        out += HomeBSection(HomeBPart.WEB, webTop, webHeight)
+        y = webTop + webHeight
     }
     if (homeBPartHasData(HomeBPart.USED, state)) {
         val rows = homeBUsedRowCount(state.used)
-        out += HomeBSection(HomeBPart.USED, y, homeBUsedHeight(rows))
+        val sheetTop = homeBUsedSheetTop(usedHeading, fontScale)
+        out += HomeBSection(HomeBPart.USED, y, homeBUsedHeight(rows, sheetTop))
     }
     return out
 }
@@ -257,12 +262,15 @@ fun stableSections(
     state: HomePicksState,
     top: HomeTopButtons,
     loading: Boolean,
+    fontScale: Float = 1f,
+    webHeading: String = "",
+    usedHeading: String = "",
 ): List<HomeBSection> {
-    val next = homeBSections(state, top)
+    val next = homeBSections(state, top, fontScale, webHeading, usedHeading)
     if (!previous.isNullOrEmpty()) return if (loading && !todayOutgrew(previous, next)) previous else next
     if (loading && next.none { it.part == HomeBPart.MIX }) {
         val anyone = KnownArtist(id = "", name = "", thumbnail = null, plays90 = 0, songsPlayed90 = 0, likedSongs = 0)
-        return homeBSections(state.copy(leaders = listOf(anyone)), top)
+        return homeBSections(state.copy(leaders = listOf(anyone)), top, fontScale, webHeading, usedHeading)
     }
     return next
 }

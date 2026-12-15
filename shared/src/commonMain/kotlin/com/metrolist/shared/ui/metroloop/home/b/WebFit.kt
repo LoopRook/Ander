@@ -11,36 +11,6 @@ import kotlin.math.ceil
 /** A letter of the bold home font is this share of the size wide, with room for its tight spacing. */
 internal const val WORD_LETTER_SHARE = 0.58f
 
-/**
- * The share (between [minShare] and 1) of the text size at which the longest word of [text] still fits one line of [width]
- * units, when [wordWidth] says how wide a word is at the full size. 1 when it already fits; [minShare] when even that is
- * too big (the words then wrap and the rest is the caller's ellipsis).
- */
-fun wordFitShare(
-    text: String,
-    width: Float,
-    minShare: Float,
-    wordWidth: (String) -> Float,
-): Float {
-    val longest = text.split(' ').filter { it.isNotEmpty() }.maxOfOrNull(wordWidth) ?: return 1f
-    if (longest <= 0f || longest <= width) return 1f
-    return (width / longest).coerceIn(minShare, 1f)
-}
-
-/** The size for a name in a box [width] wide: [baseSp] down to [minSp] so that its longest word fits. */
-fun webWordFitSp(
-    text: String,
-    width: Float,
-    baseSp: Float,
-    minSp: Float,
-    fontScale: Float,
-): Float {
-    val letter = WORD_LETTER_SHARE * fontScale.coerceAtLeast(0.1f)
-    val share = wordFitShare(text, width, minSp / baseSp) { it.length * letter * baseSp }
-    // The floor itself, not its share of the base: 12 / 21 * 21 is a hair over 12 in floats.
-    return if (share <= minSp / baseSp) minSp else baseSp * share
-}
-
 private const val HEADING_MIN_SP = 14f
 
 /** The heading's size: [baseSp] down to 14 so the whole heading fits one line of [width] units. */
@@ -55,6 +25,40 @@ fun webHeadingSp(
     if (full <= width || full <= 0f) return baseSp
     return maxOf(HEADING_MIN_SP, baseSp * width / full)
 }
+
+/** The drawn line height of a heading in design units, counting [fontScale]. */
+fun webHeadingLineHeight(
+    text: String,
+    width: Float,
+    baseSp: Float,
+    lineFactor: Float,
+    fontScale: Float,
+): Float = webHeadingSp(text, width, baseSp, fontScale) * lineFactor * fontScale.coerceAtLeast(0.1f)
+
+/**
+ * How far everything under the web's heading moves down for [fontScale] so the bigger line box never touches the big
+ * panel. At normal text it is 0: the mockup's 30-unit heading line leaves its 8-unit gap above the panel's 92.
+ */
+fun webHeadingShift(
+    headingText: String,
+    fontScale: Float,
+): Float {
+    val baseGap = WEB_HERO_TOP - WEB_HEADING_TOP - WEB_HEADING_GAP
+    val line = webHeadingLineHeight(headingText, WEB_HEADING_WIDTH, WEB_HEADING_SP, WEB_HEADING_LINE, fontScale)
+    return (line - baseGap).coerceAtLeast(0f)
+}
+
+/** The big panel's top in web-part design units, under the heading at [fontScale]. */
+fun webHeroTop(
+    headingText: String,
+    fontScale: Float,
+): Float = WEB_HERO_TOP + webHeadingShift(headingText, fontScale)
+
+/** The web part's height in design units: 686 at normal text, taller when the heading needs more room. */
+fun webPartHeight(
+    headingText: String,
+    fontScale: Float,
+): Float = WEB_PART_HEIGHT + webHeadingShift(headingText, fontScale)
 
 /** How wide the drawing's own font sets a text, in design units; the pure layout uses [estimatedWebMeasure] instead. */
 typealias TextWidth = (String) -> Float
@@ -151,26 +155,20 @@ fun fitWebText(
     val words = text.split(' ').filter { it.isNotEmpty() }
     val low = if (allowEllipsis) minSp.coerceAtMost(maxSp) else minOf(minSp, 0.25f)
 
-    fun fittedAt(sp: Float): WebTextFit {
+    fun fittedAt(sp: Float): Pair<WebTextFit, Boolean> {
         val atSp: TextWidth = { s -> measure(s, sp) }
         val needed = wrappedLineCount(text, width, atSp)
         val lines = needed.coerceAtMost(maxLines)
         val heightOk = needed * sp * lineFactor * scale <= height + 0.001f
         val wordsOk = allowEllipsis || words.all { measure(it, sp) <= width + 0.001f }
         val fits = needed <= maxLines && heightOk && wordsOk
-        return WebTextFit(sp = sp, lines = lines, ellipsized = !fits && allowEllipsis)
+        return WebTextFit(sp = sp, lines = lines, ellipsized = !fits && allowEllipsis) to fits
     }
 
     var sp = maxSp
     while (sp >= low) {
-        val result = fittedAt(sp)
-        if (!result.ellipsized && result.lines <= maxLines) {
-            val atSp: TextWidth = { s -> measure(s, sp) }
-            val needed = wrappedLineCount(text, width, atSp)
-            val heightOk = needed * sp * lineFactor * scale <= height + 0.001f
-            val wordsOk = allowEllipsis || words.all { measure(it, sp) <= width + 0.001f }
-            if (needed <= maxLines && heightOk && wordsOk) return WebTextFit(sp, needed, false)
-        }
+        val (result, fits) = fittedAt(sp)
+        if (fits) return WebTextFit(sp, result.lines, false)
         sp -= 0.5f
     }
     if (!allowEllipsis) {
@@ -202,9 +200,10 @@ fun webFactLayout(
     factText: String,
     fontScale: Float,
     measure: WebMeasure,
+    topOffset: Float = 0f,
 ): WebFactLayout {
-    val top = WEB_FACT_TOP
-    val height = (WEB_SUGGESTION_TOP - top - 2f).coerceAtLeast(1f)
+    val top = WEB_FACT_TOP + topOffset
+    val height = (WEB_SUGGESTION_TOP - WEB_FACT_TOP - 2f).coerceAtLeast(1f)
     val fit =
         fitWebText(
             text = factText,
@@ -230,8 +229,9 @@ data class WebSuggestionContent(
 )
 
 /**
- * Fits a suggestion's name above or beside its cover. The cover stays at the panel's bottom right; the name uses the
- * full width when it fits above the cover, and the narrower column left of the cover when it would overlap it otherwise.
+ * Fits a suggestion's name above or beside its cover. The cover stays at the panel's bottom right. The name first
+ * tries the full width above the cover, shrinking as needed; it goes in the narrower column left of the cover only when
+ * that gives it a larger size (as the mockup's two top panels do for long names).
  */
 fun webSuggestionContent(
     panelWidth: Float,
@@ -247,20 +247,25 @@ fun webSuggestionContent(
     val fullWidth = (panelWidth - pad * 2f).coerceAtLeast(1f)
     val availableHeight = (panelHeight - top - 4f).coerceAtLeast(1f)
     val cover = WebBox(panelWidth - coverSize, panelHeight - coverSize - 1f, coverSize, coverSize)
+    val aboveCover = (cover.top - top).coerceAtLeast(1f)
 
-    fun fitFor(width: Float): Pair<WebTextFit, WebBox> {
-        val fit = fitWebText(name, width, availableHeight, WEB_SUGGESTION_NAME_MAX_SP, 4f, 2, WEB_SUGGESTION_NAME_LINE, scale, measure)
-        val height = fit.lines * fit.sp * WEB_SUGGESTION_NAME_LINE * scale
-        return fit to WebBox(pad, top, width, height)
+    fun fitFor(
+        width: Float,
+        height: Float,
+    ): Pair<WebTextFit, WebBox> {
+        val fit = fitWebText(name, width, height, WEB_SUGGESTION_NAME_MAX_SP, 4f, 2, WEB_SUGGESTION_NAME_LINE, scale, measure)
+        val boxHeight = fit.lines * fit.sp * WEB_SUGGESTION_NAME_LINE * scale
+        return fit to WebBox(pad, top, width, boxHeight)
     }
 
-    val full = fitFor(fullWidth)
+    val full = fitFor(fullWidth, aboveCover)
+    val narrowWidth = (cover.left - 6f - pad).coerceAtLeast(1f)
+    val narrow = fitFor(narrowWidth, availableHeight)
     val chosen =
-        if (!full.second.overlaps(cover)) {
-            full
+        if (narrow.first.sp > full.first.sp + 0.001f) {
+            narrow
         } else {
-            val narrow = (cover.left - 6f - pad).coerceAtLeast(1f)
-            fitFor(narrow)
+            full
         }
     return WebSuggestionContent(
         name = chosen.second,
@@ -270,11 +275,9 @@ fun webSuggestionContent(
     )
 }
 
-/** How many lines the Full song button's label may use at [buttonHeight] design units and [fontScale]. */
-fun webFullSongLines(
-    buttonHeight: Float,
-    fontScale: Float,
-): Int = (buttonHeight / (WEB_BUTTON_SP * WEB_BUTTON_LINE * fontScale.coerceAtLeast(0.1f))).toInt().coerceIn(1, 2)
+/** The width left for the Full song label inside a button [buttonWidth] wide, beside its sign for paused or playing. */
+fun webFullSongLabelWidth(buttonWidth: Float): Float =
+    (buttonWidth - WEB_BUTTON_PAD * 2f - WEB_BUTTON_ICON - WEB_BUTTON_ICON_GAP).coerceAtLeast(1f)
 
 /** Fits the Full song label inside its button, shrinking it before it wraps or is cut. */
 fun fitWebButtonLabel(
@@ -290,7 +293,7 @@ fun fitWebButtonLabel(
         height = height,
         maxSp = WEB_BUTTON_SP,
         minSp = WEB_BUTTON_SP * 0.7f,
-        maxLines = webFullSongLines(height, fontScale),
+        maxLines = 2,
         lineFactor = WEB_BUTTON_LINE,
         fontScale = fontScale,
         measure = measure,
@@ -323,9 +326,3 @@ fun webTrailCaptionShare(
     val room = (webTrailRowTop(fontScale, scale) - TRAIL_CAPTION_GAP).coerceAtLeast(0f)
     return (room / line).coerceIn(0.25f, 1f)
 }
-
-/** The height the trail needs at [fontScale] on a screen of [scale] times the design: caption, gap and the row's tiles. */
-fun webTrailNeededHeight(
-    fontScale: Float,
-    scale: Float,
-): Float = webTrailRowTop(fontScale, scale) + webTrailTileHeight(scale)

@@ -58,8 +58,10 @@ import com.metrolist.shared.ui.metroloop.home.a.rememberFrameTick
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.picks.WebStop
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.sound.LineKind
+import com.metrolist.shared.ui.metroloop.home.sound.TrailArtist
 import com.metrolist.shared.ui.metroloop.home.sound.WebMoveTracker
 import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
@@ -70,12 +72,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-
-// Design units, from the mockup: heading and content.
-private const val SIDE = 24f
-private const val HEADING_TOP = 54f
-private const val HEADING_SP = 24f
-private const val HEADING_WIDTH = WEB_DESIGN_WIDTH - SIDE * 2f
 
 /** The tilted scene: from the big panel's top to the suggestions' bottom. */
 private const val WEB_SCENE_HEIGHT = 490f
@@ -125,6 +121,10 @@ private class SuggestionMotion(
     var dark by mutableStateOf(dark)
     var targetIndex by mutableIntStateOf(index)
 
+    /** The box the text was fitted for; it changes only when a new target arrives, never on an animation frame. */
+    var contentWidth by mutableFloatStateOf(box.width)
+    var contentHeight by mutableFloatStateOf(box.height)
+
     /** True while the panel is leaving: it is drawn below the others and takes no taps. */
     var fading by mutableStateOf(false)
 
@@ -157,7 +157,8 @@ fun HomeBWeb(
     val progress: () -> Float = {
         if (view.fullSongOn) host?.fullSongProgress() ?: 0f else host?.sound?.progress() ?: 0f
     }
-    val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
+    val trailArtists = sessionState.trail.artists
+    val artists = remember(stop, trailArtists) { webKnownArtists(stop, trailArtists) }
     // The suggestion just tapped, until its web arrives or its move ends without moving.
     val moves = remember { WebMoveTracker() }
     val tapped by moves.tapped.collectAsState()
@@ -171,7 +172,10 @@ fun HomeBWeb(
     val fontScale = density.fontScale
     val animationsOn = LocalHomeBAnimations.current
     val headingText = stringResource(Res.string.metroloop_homeb_web_heading)
-    val side = metrics.dp(SIDE)
+    val side = metrics.dp(WEB_HEADING_LEFT)
+    val headingShift = remember(headingText, fontScale) { webHeadingShift(headingText, fontScale) }
+    val heroTop = WEB_HERO_TOP + headingShift
+    val partHeight = webPartHeight(headingText, fontScale)
     val ui =
         HomeBWebUi(
             phase =
@@ -198,16 +202,21 @@ fun HomeBWeb(
                 },
             trail = sessionState.trail,
         )
-    val presentation = remember(ui, tapped) { webHeroPresentation(ui, moving = tapped != null) }
+    val moving = tapped != null && tapped != stop.centre.id
     val heroId = tapped ?: stop.centre.id
-    val heroArtist = artists[heroId] ?: stop.centre
+    val heroArtist = artists[heroId] ?: stop.centre.takeIf { it.id == heroId } ?: ArtistItem(heroId, "", null)
+    val presentation = remember(ui, moving, heroId) { webHeroPresentation(ui, moving = moving, heroArtistId = heroId) }
     val centreName = heroArtist.title
 
     val clipLineOn = webVisible && (ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.FULL_SONG)
     val tick = rememberFrameTick(clipLineOn, animationsOn)
     val panelLine =
-        if (tapped == null && ui.phase != ClipPhase.IDLE) {
-            PanelLine(bar = ui.fullSong, progress = if (ui.phase == ClipPhase.LOADING) LoadingLine else progress, tick = { tick.longValue })
+        if (presentation.lineVisible) {
+            PanelLine(
+                bar = presentation.lineBar,
+                progress = if (presentation.lineLoading) LoadingLine else progress,
+                tick = { tick.longValue },
+            )
         } else {
             null
         }
@@ -217,24 +226,21 @@ fun HomeBWeb(
             val artistsById = (listOf(stop.centre) + stop.around).associateBy { it.id }
             webNodes(stop).drop(1).mapNotNull { artistsById[it.artistId] }
         }
-    val spots = remember(suggestionArtists) { webSuggestionSpots(suggestionArtists.map { it.id }) }
+    val spots = remember(suggestionArtists, headingShift) { webSuggestionSpots(suggestionArtists.map { it.id }, headingShift) }
+    // A tap keeps the suggestions that are there until the new web brings new ones.
     val targets =
-        remember(spots, tapped) {
-            if (tapped != null) {
-                emptyList()
-            } else {
-                spots.map { SuggestionTarget(it.artistId, it.box, it.coverSize, it.dark, it.index) }
-            }
+        remember(spots) {
+            spots.map { SuggestionTarget(it.artistId, it.box, it.coverSize, it.dark, it.index) }
         }
-    val motions = rememberSuggestionMotions(targets, artists, animationsOn)
+    val motions = rememberSuggestionMotions(targets, artists, animationsOn, heroTop)
 
     // T86: the outer artists start loading once the web is a quarter in view.
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (metrics.scale > 0f) windowHeight / (density.density * metrics.scale) else 0f
-    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop, resync) {
+    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop, resync, partHeight) {
         if (viewportUnits <= 0f) return@LaunchedEffect
         snapshotFlow {
-            webPartVisibleFraction(sceneTop, WEB_SECTION_HEIGHT, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
+            webPartVisibleFraction(sceneTop, partHeight, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
         }.distinctUntilChanged().collectLatest { visible ->
             webVisible = visible
             if (visible) actions.prefetchWeb()
@@ -279,15 +285,16 @@ fun HomeBWeb(
         )
     val factMeasure = rememberWebMeasure(factStyle, WEB_FACT_SP, pxPerDesign)
     val similar = stringResource(Res.string.metroloop_homeb_web_similar, centreName)
-    val factLayout = remember(similar, fontScale, factMeasure) { webFactLayout(similar, fontScale, factMeasure) }
+    val factLayout = remember(similar, fontScale, factMeasure, headingShift) { webFactLayout(similar, fontScale, factMeasure, headingShift) }
+    val headingSp = remember(headingText, fontScale) { webHeadingSp(headingText, WEB_HEADING_WIDTH, WEB_HEADING_SP, fontScale) }
 
     Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         Text(
             text = headingText,
             modifier =
                 Modifier
-                    .offset(x = side, y = metrics.dp(HEADING_TOP))
-                    .width(metrics.dp(HEADING_WIDTH))
+                    .offset(x = side, y = metrics.dp(WEB_HEADING_TOP))
+                    .width(metrics.dp(WEB_HEADING_WIDTH))
                     .semantics {
                         heading()
                         traversalIndex = HEADING_ORDER
@@ -295,16 +302,19 @@ fun HomeBWeb(
             color = look.ink,
             fontFamily = family,
             fontWeight = FontWeight.Bold,
-            fontSize = (webHeadingSp(headingText, HEADING_WIDTH, HEADING_SP, fontScale) * metrics.scale).sp,
+            fontSize = (headingSp * metrics.scale).sp,
+            lineHeight = (headingSp * WEB_HEADING_LINE * metrics.scale).sp,
             letterSpacing = (-0.04).em,
-            maxLines = 2,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
         Box(
             Modifier
-                .offset(y = metrics.dp(WEB_HERO_TOP))
+                .offset(y = metrics.dp(heroTop))
                 .fillMaxWidth()
                 .height(metrics.dp(WEB_SCENE_HEIGHT))
-                .webSceneTilt(sceneTop, scroll, animationsOn, metrics)
+                .webSceneTilt(sceneTop, heroTop, scroll, animationsOn, metrics)
                 .semantics {
                     isTraversalGroup = true
                     traversalIndex = SCENE_ORDER
@@ -327,10 +337,10 @@ fun HomeBWeb(
                 text = similar,
                 modifier =
                     Modifier
-                        .offset(x = metrics.dp(factLayout.box.left), y = metrics.dp(factLayout.box.top - WEB_HERO_TOP))
+                        .offset(x = metrics.dp(factLayout.box.left), y = metrics.dp(factLayout.box.top - heroTop))
                         .width(metrics.dp(factLayout.box.width))
                         .semantics { traversalIndex = 5f },
-                color = WebPanelInkSoft,
+                color = look.inkSoft,
                 fontFamily = family,
                 fontWeight = FontWeight.Medium,
                 fontSize = (factLayout.sp * metrics.scale).sp,
@@ -348,10 +358,13 @@ fun HomeBWeb(
                         HomeBWebSuggestionPanel(
                             artist = artist,
                             rect = motion.currentBox(),
+                            contentWidth = motion.contentWidth,
+                            contentHeight = motion.contentHeight,
                             coverSize = motion.coverSize,
                             dark = motion.dark,
                             alpha = motion.alpha.value,
                             fading = motion.fading,
+                            heroTop = heroTop,
                             centreName = centreName,
                             look = look,
                             metrics = metrics,
@@ -370,7 +383,7 @@ fun HomeBWeb(
                 traversalIndex = TRAIL_ORDER
             },
         ) {
-            HomeBWebTrail(ui.trail, look, metrics, animationsOn, fontScale, pxPerDesign, taps.onTrail)
+            HomeBWebTrail(ui.trail, look, metrics, animationsOn, fontScale, pxPerDesign, headingShift, taps.onTrail)
         }
     }
 }
@@ -378,12 +391,13 @@ fun HomeBWeb(
 /** The scene tilt of style B, around the scene's middle; zero when the phone's animations are off. */
 private fun Modifier.webSceneTilt(
     sceneTop: Float,
+    heroTop: Float,
     scroll: () -> Float,
     animationsOn: Boolean,
     metrics: HomeBMetrics,
 ): Modifier =
     graphicsLayer {
-        rotationX = sceneTiltX(sceneTop + WEB_HERO_TOP, WEB_SCENE_HEIGHT, scroll(), animationsOn)
+        rotationX = sceneTiltX(sceneTop + heroTop, WEB_SCENE_HEIGHT, scroll(), animationsOn)
         cameraDistance = (WEB_PERSPECTIVE / FLOATING_CAMERA_UNIT) * metrics.scale * density
         transformOrigin = TransformOrigin(0.5f, 0.5f)
     }
@@ -397,6 +411,7 @@ private fun rememberSuggestionMotions(
     targets: List<SuggestionTarget>,
     artists: Map<String, ArtistItem>,
     animationsOn: Boolean,
+    heroTop: Float,
 ): List<SuggestionMotion> {
     val motions =
         remember {
@@ -404,7 +419,7 @@ private fun rememberSuggestionMotions(
                 SuggestionMotion(target.artistId, artists[target.artistId], target.box, target.coverSize, target.dark, 1f, target.index)
             }
         }
-    LaunchedEffect(targets, animationsOn) {
+    LaunchedEffect(targets, animationsOn, heroTop) {
         val wanted = targets.associateBy { it.artistId }
         for (motion in motions.toList()) {
             if (motion.artistId in wanted) continue
@@ -420,7 +435,7 @@ private fun rememberSuggestionMotions(
                 known ?: SuggestionMotion(
                     target.artistId,
                     artists[target.artistId],
-                    enterBox(target.box),
+                    enterBox(target.box, heroTop),
                     target.coverSize,
                     target.dark,
                     0f,
@@ -429,6 +444,8 @@ private fun rememberSuggestionMotions(
             motion.coverSize = target.coverSize
             motion.dark = target.dark
             motion.targetIndex = target.index
+            motion.contentWidth = target.box.width
+            motion.contentHeight = target.box.height
             motion.fading = false
             launch { motion.moveTo(target.box, animationsOn) }
         }
@@ -437,16 +454,31 @@ private fun rememberSuggestionMotions(
 }
 
 /** Where a panel that is new to the web starts: small, at the big panel's middle. */
-private fun enterBox(target: WebBox): WebBox {
+private fun enterBox(
+    target: WebBox,
+    heroTop: Float,
+): WebBox {
     val width = target.width * ENTER_SCALE
     val height = target.height * ENTER_SCALE
-    val hero = WebHeroBox
+    val hero = WebBox(WEB_HERO_LEFT, heroTop, WEB_HERO_WIDTH, WEB_HERO_HEIGHT)
     return WebBox(
         left = hero.left + (hero.width - width) / 2f,
         top = hero.top + (hero.height - height) / 2f,
         width = width,
         height = height,
     )
+}
+
+/** Every artist the web can put in its middle: the current web and everyone on the trail. */
+internal fun webKnownArtists(
+    stop: WebStop,
+    trail: List<TrailArtist>,
+): Map<String, ArtistItem> {
+    val out = HashMap<String, ArtistItem>()
+    out[stop.centre.id] = stop.centre
+    stop.around.forEach { out.putIfAbsent(it.id, it) }
+    trail.forEach { artist -> out.putIfAbsent(artist.id, ArtistItem(artist.id, artist.name, artist.pictureUrl)) }
+    return out
 }
 
 /** Moves and fades [this] to [target]; with animations off it is simply there. */

@@ -151,7 +151,15 @@ const val WEB_SUGGESTION_BOTTOM_COVER = 56f
 const val WEB_SUGGESTION_NAME_TOP = 11f
 const val WEB_SUGGESTION_NAME_PAD = 12f
 const val WEB_SUGGESTION_NAME_MAX_SP = 21f
-const val WEB_SUGGESTION_NAME_LINE = 0.94f
+const val WEB_SUGGESTION_NAME_LINE = 1.04f
+
+/** The heading: 24 sp at line height 30, over the 344 content width, with 8 below it before the big panel. */
+const val WEB_HEADING_LEFT = 24f
+const val WEB_HEADING_TOP = 54f
+const val WEB_HEADING_SP = 24f
+const val WEB_HEADING_WIDTH = 344f
+const val WEB_HEADING_LINE = 1.25f
+const val WEB_HEADING_GAP = 8f
 
 /** The trail follows the suggestions: its top is the mockup's 594 and its band is 84 tall. */
 const val WEB_TRAIL_TOP = 594f
@@ -176,6 +184,7 @@ const val WEB_SONG_LEFT = 16f
 const val WEB_SONG_TOP = 74f
 const val WEB_SONG_WIDTH = 160f
 const val WEB_SONG_SP = 20f
+const val WEB_SONG_MIN_SP = 12f
 const val WEB_SONG_LINE = 1.1f
 const val WEB_SONG_MAX_LINES = 3
 const val WEB_HERO_COVER_LEFT = 188f
@@ -184,7 +193,6 @@ const val WEB_HERO_COVER_SIZE = 172f
 const val WEB_HEART_CENTRE_X = 32f
 const val WEB_HEART_CENTRE_Y = 200f
 const val WEB_HEART_BOX = 48f
-const val WEB_HEART_ICON = 28f
 const val WEB_FULL_LEFT = 60f
 const val WEB_FULL_BOTTOM = 224f
 const val WEB_FULL_WIDTH = 116f
@@ -192,6 +200,8 @@ const val WEB_FULL_HEIGHT = 48f
 const val WEB_BUTTON_SP = 13f
 const val WEB_BUTTON_LINE = 1f
 const val WEB_BUTTON_PAD = 8f
+const val WEB_BUTTON_ICON = 16f
+const val WEB_BUTTON_ICON_GAP = 4f
 
 /** The big panel's laid-out boxes, relative to the panel top left corner. */
 data class WebHeroLayout(
@@ -209,8 +219,9 @@ data class WebHeroLayout(
 
 /**
  * Lays out the big panel's name, song, cover and three touch areas at [fontScale] on a screen of [scale] times the
- * design. The name shrinks until it fits one line above the cover; the song keeps its 20 sp and loses lines, ending in
- * an ellipsis, when the text setting leaves no room for all three. Like and Full song keep their own 48 dp touch areas
+ * design. The name shrinks until it fits one line above the cover; the song starts at 20 sp and shrinks or wraps until
+ * it fits its room, only a very long song title ending in an ellipsis. The no-song message is never cut and has the
+ * whole panel under the song, since Like and Full song are hidden. Like and Full song keep their own 48 dp touch areas
  * inside the panel, apart from each other and from the cover.
  */
 fun webHeroLayout(
@@ -220,6 +231,7 @@ fun webHeroLayout(
     scale: Float,
     measureName: WebMeasure,
     measureSong: WebMeasure,
+    noSample: Boolean = false,
 ): WebHeroLayout {
     val fs = fontScale.coerceAtLeast(0.1f)
     val cover = WebBox(WEB_HERO_COVER_LEFT, WEB_HERO_COVER_TOP, WEB_HERO_COVER_SIZE, WEB_HERO_COVER_SIZE)
@@ -259,23 +271,45 @@ fun webHeroLayout(
     val artistWidth = minOf(maxOf(nameWidth, minTouch), WEB_HERO_NAME_WIDTH)
     val artistTouch = WebBox(WEB_HERO_NAME_LEFT, artistTop, artistWidth, artistHeight)
 
-    val songLimit = minOf(like.top, full.top) - 4f
+    val songLimit = if (noSample) WEB_HERO_HEIGHT - 16f else minOf(like.top, full.top) - 4f
     val songRoom = (songLimit - WEB_SONG_TOP).coerceAtLeast(0f)
-    val songLine = WEB_SONG_SP * WEB_SONG_LINE * fs
+    val songFit =
+        if (songText.isNullOrEmpty() || songRoom <= 0f) {
+            null
+        } else {
+            fitWebText(
+                text = songText,
+                width = WEB_SONG_WIDTH,
+                height = songRoom,
+                maxSp = WEB_SONG_SP,
+                minSp = WEB_SONG_MIN_SP,
+                maxLines = WEB_SONG_MAX_LINES,
+                lineFactor = WEB_SONG_LINE,
+                fontScale = fs,
+                measure = measureSong,
+                allowEllipsis = !noSample,
+            )
+        }
+    val songSp = songFit?.sp ?: WEB_SONG_SP
+    val songLine = songSp * WEB_SONG_LINE * fs
     val maxLines =
         if (songText.isNullOrEmpty() || songRoom < songLine) {
             0
         } else {
             (songRoom / songLine).toInt().coerceIn(1, WEB_SONG_MAX_LINES)
         }
-    val songAt20: TextWidth = { s -> measureSong(s, WEB_SONG_SP) }
-    val needed = if (songText.isNullOrEmpty() || maxLines == 0) 0 else wrappedLineCount(songText, WEB_SONG_WIDTH, songAt20)
+    val needed =
+        if (songText.isNullOrEmpty() || maxLines == 0) {
+            0
+        } else {
+            wrappedLineCount(songText, WEB_SONG_WIDTH) { s -> measureSong(s, songSp) }
+        }
     val songBox = WebBox(WEB_SONG_LEFT, WEB_SONG_TOP, WEB_SONG_WIDTH, maxLines * songLine)
     return WebHeroLayout(
         name = name,
         nameSp = nameFit.sp,
         song = songBox,
-        songSp = WEB_SONG_SP,
+        songSp = songSp,
         songMaxLines = maxLines,
         songEllipsized = needed > maxLines,
         cover = cover,
@@ -307,12 +341,15 @@ data class WebSuggestionSpot(
  * two; three, two and one fill one row each. Every row spans the full content width with equal columns and 10 unit gaps,
  * so a missing suggestion leaves no hole.
  */
-fun webSuggestionSpots(artistIds: List<String>): List<WebSuggestionSpot> {
+fun webSuggestionSpots(
+    artistIds: List<String>,
+    topOffset: Float = 0f,
+): List<WebSuggestionSpot> {
     val ids = artistIds.take(5)
     if (ids.isEmpty()) return emptyList()
     val rows = if (ids.size <= 3) listOf(ids.size) else listOf(2, ids.size - 2)
     val out = ArrayList<WebSuggestionSpot>(ids.size)
-    var y = WEB_SUGGESTION_TOP
+    var y = WEB_SUGGESTION_TOP + topOffset
     var index = 0
     rows.forEachIndexed { rowIndex, count ->
         val topStyle = (rows.size == 1 && count <= 2) || (rows.size > 1 && rowIndex == 0)
@@ -339,37 +376,6 @@ fun webSuggestionSpots(artistIds: List<String>): List<WebSuggestionSpot> {
     }
     return out
 }
-
-/** The suggestion artist whose panel contains ([x], [y]), or null. */
-fun webSuggestionAt(
-    spots: List<WebSuggestionSpot>,
-    x: Float,
-    y: Float,
-): String? = spots.firstOrNull { it.box.contains(x, y) }?.artistId
-
-/** What a tap in the big panel asks for. */
-enum class WebHeroTarget { NONE, PANEL, ARTIST, LIKE, FULL_SONG }
-
-/**
- * What a tap at panel-local ([x], [y]) does. The cover, the song, the name and the empty panel all fall through to the
- * panel's own play/pause action, except the artist name, Like and Full song which have their own areas on top.
- */
-fun webHeroTargetAt(
-    layout: WebHeroLayout,
-    x: Float,
-    y: Float,
-    showControls: Boolean,
-    panelEnabled: Boolean,
-    artistEnabled: Boolean = true,
-): WebHeroTarget =
-    when {
-        x < 0f || y < 0f || x > WEB_HERO_WIDTH || y > WEB_HERO_HEIGHT -> WebHeroTarget.NONE
-        showControls && layout.likeTouch.contains(x, y) -> WebHeroTarget.LIKE
-        showControls && layout.fullSongTouch.contains(x, y) -> WebHeroTarget.FULL_SONG
-        artistEnabled && layout.artistTouch.contains(x, y) -> WebHeroTarget.ARTIST
-        panelEnabled -> WebHeroTarget.PANEL
-        else -> WebHeroTarget.NONE
-    }
 
 /** The trail's tiles, from the mockup: a row of tiles 48 x 52 with a 42 picture, 2 apart. */
 const val WEB_TRAIL_CAPTION_SP = 14f

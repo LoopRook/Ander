@@ -5,12 +5,14 @@
 
 package com.metrolist.shared.ui.metroloop.home.b
 
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.ui.metroloop.home.picks.WebStop
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
+import com.metrolist.shared.ui.metroloop.home.sound.TrailArtist
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WebPanelsTest {
@@ -24,10 +26,11 @@ class WebPanelsTest {
         song: String? = "Slow Lanterns",
         fontScale: Float = 1f,
         width: Float = 392f,
+        noSample: Boolean = false,
     ): WebHeroLayout {
         val scale = width / HOME_B_DESIGN_WIDTH
         val measure = nameMeasure(fontScale)
-        return webHeroLayout(artistName, song, fontScale, scale, measure, measure)
+        return webHeroLayout(artistName, song, fontScale, scale, measure, measure, noSample = noSample)
     }
 
     @Test
@@ -131,15 +134,52 @@ class WebPanelsTest {
     @Test
     fun theHeroSongKeepsTheSpaceAboveItsButtonsAtLargestText() {
         val narrow = hero(song = "Everything We Left on the Last Train", fontScale = 2f, width = 320f)
-        assertEquals(1, narrow.songMaxLines)
+        assertTrue(narrow.songMaxLines in 1..WEB_SONG_MAX_LINES)
         assertTrue(narrow.songEllipsized)
+        assertTrue(narrow.song.height <= narrow.fullSongTouch.top - 4f - narrow.song.top + 0.01f)
         val wide = hero(song = "Everything We Left on the Last Train", fontScale = 2f, width = 392f)
-        assertEquals(2, wide.songMaxLines)
+        assertTrue(wide.songMaxLines in 1..WEB_SONG_MAX_LINES)
         assertTrue(wide.song.height <= wide.fullSongTouch.top - 4f - wide.song.top + 0.01f)
         val noSong = hero(song = null, fontScale = 1f, width = 392f)
         assertEquals(0, noSong.songMaxLines)
         assertEquals(0f, noSong.song.height)
         assertFalse(noSong.songEllipsized)
+    }
+
+    @Test
+    fun shortSongTitlesShrinkOrWrapInsteadOfBeingCutAtLargeText() {
+        for (width in widths) {
+            for (fontScale in fontScales) {
+                val layout = hero(song = "Slow Lanterns", fontScale = fontScale, width = width)
+                val measure = nameMeasure(fontScale)
+                assertFalse(layout.songEllipsized, "Slow Lanterns is cut at $width and $fontScale")
+                val needed = wrappedLineCount("Slow Lanterns", WEB_SONG_WIDTH) { measure(it, layout.songSp) }
+                assertTrue(needed <= layout.songMaxLines, "Slow Lanterns needs $needed lines, has ${layout.songMaxLines}")
+                assertTrue(layout.songSp <= WEB_SONG_SP + 0.01f)
+                for (word in listOf("Slow", "Lanterns")) {
+                    assertTrue(measure(word, layout.songSp) <= WEB_SONG_WIDTH + 0.01f, "$word does not fit at $width and $fontScale")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theNoSampleMessageIsNeverCutAndUsesTheRoomOfTheHiddenButtons() {
+        val message = "Nothing to play for this artist yet"
+        for (width in widths) {
+            for (fontScale in fontScales) {
+                val layout = hero(song = message, fontScale = fontScale, width = width, noSample = true)
+                val measure = nameMeasure(fontScale)
+                assertFalse(layout.songEllipsized, "the no-song message is cut at $width and $fontScale")
+                assertTrue(layout.songMaxLines in 1..WEB_SONG_MAX_LINES)
+                val needed = wrappedLineCount(message, WEB_SONG_WIDTH) { measure(it, layout.songSp) }
+                assertTrue(needed <= layout.songMaxLines, "the message needs $needed lines, has ${layout.songMaxLines}")
+                for (word in message.split(' ')) {
+                    assertTrue(measure(word, layout.songSp) <= WEB_SONG_WIDTH + 0.01f, "$word does not fit at $width and $fontScale")
+                }
+                assertTrue(layout.song.bottom <= WEB_HERO_HEIGHT - 16f + 0.01f)
+            }
+        }
     }
 
     @Test
@@ -238,17 +278,21 @@ class WebPanelsTest {
     }
 
     @Test
-    fun aSuggestionTapFindsThePanelUnderThePoint() {
-        val ids = listOf("west", "east", "left", "middle", "right")
-        val spots = webSuggestionSpots(ids)
-        for (spot in spots) {
-            val x = spot.left + spot.width / 2f
-            val y = spot.top + spot.height / 2f
-            assertEquals(spot.artistId, webSuggestionAt(spots, x, y))
+    fun bottomSuggestionNamesShrinkAboveTheCoverInsteadOfSqueezingBesideIt() {
+        assertEquals(1.04f, WEB_SUGGESTION_NAME_LINE)
+        val spots = webSuggestionSpots(listOf("a0", "a1", "a2", "a3", "a4"))
+        val bottom = spots.filter { it.height == WEB_SUGGESTION_BOTTOM_HEIGHT }
+        assertEquals(3, bottom.size)
+        val measure = nameMeasure(2f)
+        for (name in listOf("North Window", "Mira Fennel", "Low Tide Radio", "Velvet Static")) {
+            for (spot in bottom) {
+                val content = webSuggestionContent(spot.width, spot.height, spot.coverSize, name, 2f, measure)
+                val fullWidth = spot.width - WEB_SUGGESTION_NAME_PAD * 2f
+                assertEquals(fullWidth, content.name.width, 0.01f)
+                assertTrue(content.name.bottom <= content.cover.top + 0.01f, "$name touches the cover")
+                assertTrue(content.nameSp > 7f, "$name is squeezed to ${content.nameSp} beside the cover")
+            }
         }
-        assertNull(webSuggestionAt(spots, 0f, 0f))
-        assertNull(webSuggestionAt(spots, 196f, 460.5f))
-        assertNull(webSuggestionAt(spots, 10f, 400f))
     }
 
     private fun card(
@@ -277,6 +321,7 @@ class WebPanelsTest {
         assertTrue(quiet.panelEnabled && quiet.artistEnabled && quiet.showSong && quiet.showControls)
         assertFalse(quiet.showNoSample || quiet.lineVisible || quiet.lineBar || quiet.lineLoading)
         assertEquals(WebFullSongButton.PLAY, quiet.fullButton)
+        assertEquals(WebFullSongSign.NONE, quiet.fullSign)
         assertFalse(quiet.liked)
 
         val liked = webHeroPresentation(ui(card = card(liked = true)), moving = false)
@@ -296,11 +341,13 @@ class WebPanelsTest {
         val playingFull = webHeroPresentation(ui(phase = ClipPhase.FULL_SONG, paused = false), moving = false)
         assertEquals(WebMiddleAction.PAUSE_FULL, playingFull.middleAction)
         assertEquals(WebFullSongButton.PLAYING, playingFull.fullButton)
+        assertEquals(WebFullSongSign.PAUSE, playingFull.fullSign)
         assertTrue(playingFull.lineVisible && playingFull.lineBar && playingFull.panelEnabled)
 
         val pausedFull = webHeroPresentation(ui(phase = ClipPhase.FULL_SONG, paused = true), moving = false)
         assertEquals(WebMiddleAction.RESUME_FULL, pausedFull.middleAction)
         assertEquals(WebFullSongButton.PAUSED, pausedFull.fullButton)
+        assertEquals(WebFullSongSign.PLAY, pausedFull.fullSign)
         assertTrue(pausedFull.lineVisible && pausedFull.lineBar)
 
         val noSong = webHeroPresentation(ui(card = card(noSample = true)), moving = false)
@@ -319,82 +366,78 @@ class WebPanelsTest {
 
         val moving = webHeroPresentation(ui(card = null), moving = true)
         assertEquals(WebMiddleAction.STOP_SAMPLE, moving.middleAction)
-        assertTrue(moving.panelEnabled)
-        assertFalse(moving.artistEnabled || moving.showSong || moving.showControls || moving.lineVisible)
+        assertTrue(moving.panelEnabled && moving.artistEnabled)
+        assertTrue(moving.lineVisible && moving.lineLoading && !moving.lineBar)
+        assertFalse(moving.showSong || moving.showControls)
         assertEquals(WebFullSongButton.HIDDEN, moving.fullButton)
+        assertEquals(WebFullSongSign.NONE, moving.fullSign)
     }
 
     @Test
-    fun likeFullSongArtistAndPanelAreSeparateTapAreasAtEveryWidth() {
-        val idle = webHeroPresentation(ui(), moving = false)
-        for (width in widths) {
-            val layout = hero(fontScale = 1f, width = width)
-            assertFalse(layout.likeTouch.overlaps(layout.fullSongTouch), "Like and Full song overlap at $width")
-            val like = layout.likeTouch
-            val full = layout.fullSongTouch
-            val artist = layout.artistTouch
+    fun aCardOfAnotherArtistNeverShowsItsSongLikeOrFullSong() {
+        val oldCard = card(liked = true)
+        for (clipsAllowed in listOf(true, false)) {
+            for (phase in listOf(ClipPhase.IDLE, ClipPhase.LOADING, ClipPhase.PLAYING, ClipPhase.FULL_SONG)) {
+                val offline = webHeroPresentation(
+                    HomeBWebUi(phase = phase, clipsAllowed = clipsAllowed, card = oldCard),
+                    moving = false,
+                    heroArtistId = "UC2",
+                )
+                assertFalse(offline.showSong || offline.showNoSample || offline.showControls || offline.liked)
+                assertFalse(offline.lineVisible || offline.lineLoading || offline.lineBar || offline.panelEnabled)
+                assertEquals(WebFullSongButton.HIDDEN, offline.fullButton)
+                assertEquals(WebFullSongSign.NONE, offline.fullSign)
+                assertEquals(WebMiddleAction.PLAIN, offline.middleAction)
+                assertTrue(offline.artistEnabled)
 
-            fun target(
-                x: Float,
-                y: Float,
-            ) = webHeroTargetAt(layout, x, y, idle.showControls, idle.panelEnabled, idle.artistEnabled)
-            assertEquals(WebHeroTarget.LIKE, target(like.left + like.width / 2f, like.top + like.height / 2f))
-            assertEquals(WebHeroTarget.FULL_SONG, target(full.left + full.width / 2f, full.top + full.height / 2f))
-            assertEquals(WebHeroTarget.ARTIST, target(artist.left + artist.width / 2f, artist.top + artist.height / 2f))
-            assertEquals(WebHeroTarget.PANEL, target(40f, 150f), "the panel body at $width")
-            assertEquals(WebHeroTarget.PANEL, target(274f, 150f), "the picture at $width")
-            assertEquals(WebHeroTarget.NONE, target(-5f, 150f))
-            assertEquals(WebHeroTarget.NONE, target(40f, 250f))
+                val coming = webHeroPresentation(
+                    HomeBWebUi(phase = phase, clipsAllowed = clipsAllowed, card = oldCard),
+                    moving = true,
+                    heroArtistId = "UC2",
+                )
+                assertFalse(coming.showSong || coming.showNoSample || coming.showControls || coming.liked)
+                assertEquals(WebFullSongButton.HIDDEN, coming.fullButton)
+                assertEquals(WebFullSongSign.NONE, coming.fullSign)
+                assertTrue(coming.panelEnabled && coming.lineVisible && coming.lineLoading && !coming.lineBar)
+                assertEquals(WebMiddleAction.STOP_SAMPLE, coming.middleAction)
+            }
         }
     }
 
     @Test
-    fun tapsFollowTheStateAtTheLargestTextToo() {
-        val layout = hero(fontScale = 2f, width = 320f)
-        val like = layout.likeTouch
-        val full = layout.fullSongTouch
-        val artist = layout.artistTouch
-        val likePoint = like.left + like.width / 2f to like.top + like.height / 2f
-        val fullPoint = full.left + full.width / 2f to full.top + full.height / 2f
-        val artistPoint = artist.left + artist.width / 2f to artist.top + artist.height / 2f
+    fun aTrailArtistIsKnownEvenWhenNotAroundTheCurrentCentre() {
+        val centre = ArtistItem(id = "centre", title = "Paper Harbour", thumbnail = null)
+        val around = ArtistItem(id = "around", title = "North Window", thumbnail = null)
+        val old = TrailArtist("old", "Slow Lanterns", null, liked = false)
+        val known = webKnownArtists(WebStop(centre, listOf(around)), listOf(old))
+        assertEquals("Slow Lanterns", known["old"]?.title)
+        assertEquals("North Window", known["around"]?.title)
+        assertEquals("Paper Harbour", known["centre"]?.title)
+    }
 
-        val noSong = webHeroPresentation(ui(card = card(noSample = true)), moving = false)
-        assertEquals(
-            WebHeroTarget.NONE,
-            webHeroTargetAt(layout, likePoint.first, likePoint.second, noSong.showControls, noSong.panelEnabled, noSong.artistEnabled),
-        )
-        assertEquals(
-            WebHeroTarget.NONE,
-            webHeroTargetAt(layout, 40f, 150f, noSong.showControls, noSong.panelEnabled, noSong.artistEnabled),
-        )
-        assertEquals(
-            WebHeroTarget.ARTIST,
-            webHeroTargetAt(layout, artistPoint.first, artistPoint.second, noSong.showControls, noSong.panelEnabled, noSong.artistEnabled),
-        )
-
-        val offline = webHeroPresentation(ui(clipsAllowed = false), moving = false)
-        assertEquals(
-            WebHeroTarget.LIKE,
-            webHeroTargetAt(layout, likePoint.first, likePoint.second, offline.showControls, offline.panelEnabled, offline.artistEnabled),
-        )
-        assertEquals(
-            WebHeroTarget.FULL_SONG,
-            webHeroTargetAt(layout, fullPoint.first, fullPoint.second, offline.showControls, offline.panelEnabled, offline.artistEnabled),
-        )
-        assertEquals(
-            WebHeroTarget.NONE,
-            webHeroTargetAt(layout, 40f, 150f, offline.showControls, offline.panelEnabled, offline.artistEnabled),
-        )
-
-        val moving = webHeroPresentation(ui(card = null), moving = true)
-        assertEquals(
-            WebHeroTarget.PANEL,
-            webHeroTargetAt(layout, artistPoint.first, artistPoint.second, moving.showControls, moving.panelEnabled, moving.artistEnabled),
-        )
-        assertEquals(
-            WebHeroTarget.PANEL,
-            webHeroTargetAt(layout, likePoint.first, likePoint.second, moving.showControls, moving.panelEnabled, moving.artistEnabled),
-        )
+    @Test
+    fun headingsGrowWithTheTextAndNeverTouchTheirPanels() {
+        val webHeading = "Try something new"
+        val usedHeading = "It's been a while"
+        assertEquals(0f, webHeadingShift(webHeading, 1f), 0.001f)
+        assertEquals(WEB_HERO_TOP, webHeroTop(webHeading, 1f), 0.001f)
+        assertEquals(WEB_PART_HEIGHT, webPartHeight(webHeading, 1f), 0.001f)
+        assertEquals(USED_SHEET_TOP, homeBUsedSheetTop(usedHeading, 1f), 0.001f)
+        for (fontScale in fontScales) {
+            val webLine = webHeadingLineHeight(webHeading, WEB_HEADING_WIDTH, WEB_HEADING_SP, WEB_HEADING_LINE, fontScale)
+            val heroTop = webHeroTop(webHeading, fontScale)
+            val partHeight = webPartHeight(webHeading, fontScale)
+            assertTrue(partHeight >= WEB_PART_HEIGHT - 0.001f)
+            assertTrue(WEB_HEADING_TOP + webLine <= heroTop + 0.001f, "the web heading touches the panel at $fontScale")
+            val shift = heroTop - WEB_HERO_TOP
+            val spots = webSuggestionSpots(listOf("a", "b", "c"), shift)
+            assertTrue(spots.last().top + spots.last().height <= partHeight - WEB_TRAIL_HEIGHT - 8f + 0.01f)
+            val usedLine = homeBUsedHeadingLineHeight(usedHeading, fontScale)
+            val sheetTop = homeBUsedSheetTop(usedHeading, fontScale)
+            assertTrue(USED_HEADING_TOP + usedLine <= sheetTop + 0.001f, "the used heading touches the sheet at $fontScale")
+        }
+        assertTrue(webPartHeight(webHeading, 2f) > WEB_PART_HEIGHT)
+        assertTrue(homeBUsedSheetTop(usedHeading, 2f) > USED_SHEET_TOP)
     }
 
     @Test

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -133,6 +135,9 @@ enum class WebMiddleAction { HEAR_AGAIN, STOP_SAMPLE, PAUSE_FULL, RESUME_FULL, P
 /** What the Full song button shows. */
 enum class WebFullSongButton { HIDDEN, PLAY, PLAYING, PAUSED }
 
+/** The sign on the Full song button: play while paused, pause while it plays. */
+enum class WebFullSongSign { NONE, PLAY, PAUSE }
+
 /** The big panel's whole state, pure so every case can be checked without drawing. */
 data class WebHeroPresentation(
     val middleAction: WebMiddleAction,
@@ -142,26 +147,49 @@ data class WebHeroPresentation(
     val showNoSample: Boolean,
     val showControls: Boolean,
     val fullButton: WebFullSongButton,
+    val fullSign: WebFullSongSign,
     val liked: Boolean,
     val lineVisible: Boolean,
     val lineLoading: Boolean,
     val lineBar: Boolean,
 )
 
-/** The state the big panel draws for [ui]; [moving] is true while a tapped suggestion waits for its new web. */
+/**
+ * The state the big panel draws for [ui] on the artist [heroArtistId]. While a tap moves to another artist ([moving])
+ * the panel shows only the loading look; when the card belongs to another artist it shows no song, Like or Full song at
+ * all, so nothing of the previous artist can leak through, even for one frame.
+ */
 fun webHeroPresentation(
     ui: HomeBWebUi,
     moving: Boolean,
+    heroArtistId: String? = ui.card?.artistId,
 ): WebHeroPresentation {
-    val card = ui.card
-    val noSample = card?.noSample == true
+    val belongs = ui.card != null && heroArtistId != null && ui.card.artistId == heroArtistId
+    if (!belongs || moving) {
+        val loading = moving
+        return WebHeroPresentation(
+            middleAction = if (loading) WebMiddleAction.STOP_SAMPLE else WebMiddleAction.PLAIN,
+            panelEnabled = loading,
+            artistEnabled = true,
+            showSong = false,
+            showNoSample = false,
+            showControls = false,
+            fullButton = WebFullSongButton.HIDDEN,
+            fullSign = WebFullSongSign.NONE,
+            liked = false,
+            lineVisible = loading,
+            lineLoading = loading,
+            lineBar = false,
+        )
+    }
+    val card = ui.card!!
+    val noSample = card.noSample
     val fullSong = ui.phase == ClipPhase.FULL_SONG
-    val controls = card != null && !noSample
-    val panelEnabled = moving || fullSong || (ui.clipsAllowed && !noSample)
+    val controls = !noSample
+    val panelEnabled = fullSong || (ui.clipsAllowed && !noSample)
     val middleAction =
         when {
-            fullSong && !moving -> if (ui.fullSongPaused) WebMiddleAction.RESUME_FULL else WebMiddleAction.PAUSE_FULL
-            moving -> WebMiddleAction.STOP_SAMPLE
+            fullSong -> if (ui.fullSongPaused) WebMiddleAction.RESUME_FULL else WebMiddleAction.PAUSE_FULL
             !ui.clipsAllowed || noSample -> WebMiddleAction.PLAIN
             ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.LOADING -> WebMiddleAction.STOP_SAMPLE
             else -> WebMiddleAction.HEAR_AGAIN
@@ -172,16 +200,23 @@ fun webHeroPresentation(
             fullSong -> if (ui.fullSongPaused) WebFullSongButton.PAUSED else WebFullSongButton.PLAYING
             else -> WebFullSongButton.PLAY
         }
+    val fullSign =
+        when (fullButton) {
+            WebFullSongButton.PAUSED -> WebFullSongSign.PLAY
+            WebFullSongButton.PLAYING -> WebFullSongSign.PAUSE
+            else -> WebFullSongSign.NONE
+        }
     return WebHeroPresentation(
         middleAction = middleAction,
         panelEnabled = panelEnabled,
-        artistEnabled = card != null,
-        showSong = card != null && !noSample,
+        artistEnabled = true,
+        showSong = !noSample,
         showNoSample = noSample,
         showControls = controls,
         fullButton = fullButton,
-        liked = card?.liked == true && controls,
-        lineVisible = !moving && ui.phase != ClipPhase.IDLE,
+        fullSign = fullSign,
+        liked = card.liked && controls,
+        lineVisible = ui.phase != ClipPhase.IDLE,
         lineLoading = ui.phase == ClipPhase.LOADING,
         lineBar = fullSong,
     )
@@ -191,7 +226,6 @@ fun webHeroPresentation(
 internal val WebPanelInk = Color(0xFF141517)
 internal val WebPanelInkSoft = Color(0xA3141517)
 internal val WebPanelDarkInk = Color(0xFFF1F1EF)
-internal val WebPanelDarkInkSoft = Color(0xB0F1F1EF)
 
 private val PanelShape = RoundedCornerShape(2.dp)
 private val TileShape = RoundedCornerShape(2.dp)
@@ -270,7 +304,7 @@ internal fun HomeBWebHero(
             fontSize = (WEB_HERO_NAME_MAX_SP * metrics.scale).sp,
             letterSpacing = (-0.05).em,
         )
-    val songStyle =
+    val songBaseStyle =
         TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Bold,
@@ -284,11 +318,11 @@ internal fun HomeBWebHero(
             fontWeight = FontWeight.Bold,
             fontSize = (WEB_BUTTON_SP * metrics.scale).sp,
             lineHeight = (WEB_BUTTON_SP * WEB_BUTTON_LINE * metrics.scale).sp,
+            letterSpacing = 0.sp,
         )
     val nameMeasure = rememberWebMeasure(nameStyle, WEB_HERO_NAME_MAX_SP, pxPerDesign)
-    val songMeasure = rememberWebMeasure(songStyle, WEB_SONG_SP, pxPerDesign)
+    val songMeasure = rememberWebMeasure(songBaseStyle, WEB_SONG_SP, pxPerDesign)
     val buttonMeasure = rememberWebMeasure(buttonStyle, WEB_BUTTON_SP, pxPerDesign)
-    val songAt20: TextWidth = remember(songMeasure) { { text -> songMeasure(text, WEB_SONG_SP) } }
     val noSampleText = stringResource(Res.string.metroloop_homea_web_no_sample)
     val titleText =
         when {
@@ -297,15 +331,32 @@ internal fun HomeBWebHero(
             else -> null
         }
     val layout =
-        remember(artist.title, titleText, fontScale, metrics.scale, nameMeasure, songMeasure) {
-            webHeroLayout(artist.title, titleText, fontScale, metrics.scale, nameMeasure, songMeasure)
+        remember(artist.title, titleText, fontScale, metrics.scale, nameMeasure, songMeasure, presentation.showNoSample) {
+            webHeroLayout(
+                artist.title,
+                titleText,
+                fontScale,
+                metrics.scale,
+                nameMeasure,
+                songMeasure,
+                noSample = presentation.showNoSample,
+            )
         }
+    val songStyle =
+        TextStyle(
+            fontFamily = family,
+            fontWeight = FontWeight.Bold,
+            fontSize = (layout.songSp * metrics.scale).sp,
+            lineHeight = (layout.songSp * WEB_SONG_LINE * metrics.scale).sp,
+            letterSpacing = (-0.03).em,
+        )
+    val songAtSp: TextWidth = remember(songMeasure, layout.songSp) { { text -> songMeasure(text, layout.songSp) } }
     val titleFit =
-        remember(titleText, layout.songMaxLines, songAt20) {
+        remember(titleText, layout.songMaxLines, songAtSp) {
             if (titleText.isNullOrEmpty() || layout.songMaxLines <= 0) {
                 null
             } else {
-                fitWholeWords(titleText, WEB_SONG_WIDTH, layout.songMaxLines, songAt20)
+                fitWholeWords(titleText, WEB_SONG_WIDTH, layout.songMaxLines, songAtSp)
             }
         }
     val panelLabel =
@@ -322,7 +373,8 @@ internal fun HomeBWebHero(
     val fullLabel =
         when (presentation.fullButton) {
             WebFullSongButton.PLAY -> stringResource(Res.string.metroloop_homeb_web_full_song)
-            WebFullSongButton.PLAYING, WebFullSongButton.PAUSED -> stringResource(Res.string.metroloop_homeb_web_whole_song)
+            WebFullSongButton.PLAYING -> stringResource(Res.string.metroloop_homeb_web_whole_song)
+            WebFullSongButton.PAUSED -> stringResource(Res.string.metroloop_homea_web_full_song_paused)
             WebFullSongButton.HIDDEN -> ""
         }
     val fullDescription =
@@ -474,10 +526,10 @@ internal fun HomeBWebHero(
                 )
             }
             val fullTouch = layout.fullSongTouch
-            val innerWidth = (fullTouch.width - WEB_BUTTON_PAD * 2f).coerceAtLeast(1f)
+            val labelWidth = webFullSongLabelWidth(fullTouch.width)
             val buttonFit =
-                remember(fullLabel, innerWidth, fullTouch.height, fontScale, buttonMeasure) {
-                    fitWebButtonLabel(fullLabel, innerWidth, fullTouch.height, fontScale, buttonMeasure)
+                remember(fullLabel, labelWidth, fullTouch.height, fontScale, buttonMeasure) {
+                    fitWebButtonLabel(fullLabel, labelWidth, fullTouch.height, fontScale, buttonMeasure)
                 }
             val on = presentation.fullButton != WebFullSongButton.PLAY
             val fullSource = remember { MutableInteractionSource() }
@@ -499,18 +551,32 @@ internal fun HomeBWebHero(
                     }.padding(horizontal = metrics.dp(WEB_BUTTON_PAD)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = fullLabel,
-                    modifier = Modifier.clearAndSetSemantics { },
-                    color = if (on) WebPanelDarkInk else look.onAccent,
-                    fontFamily = family,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = (buttonFit.sp * metrics.scale).sp,
-                    lineHeight = (buttonFit.sp * WEB_BUTTON_LINE * metrics.scale).sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = buttonFit.lines.coerceAtLeast(1),
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(metrics.dp(WEB_BUTTON_ICON_GAP)),
+                ) {
+                    if (presentation.fullSign != WebFullSongSign.NONE) {
+                        Icon(
+                            imageVector = if (presentation.fullSign == WebFullSongSign.PLAY) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
+                            contentDescription = null,
+                            tint = WebPanelDarkInk,
+                            modifier = Modifier.size(metrics.dp(WEB_BUTTON_ICON)),
+                        )
+                    }
+                    Text(
+                        text = fullLabel,
+                        modifier = Modifier.clearAndSetSemantics { },
+                        color = if (on) WebPanelDarkInk else look.onAccent,
+                        fontFamily = family,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = (buttonFit.sp * metrics.scale).sp,
+                        lineHeight = (buttonFit.sp * WEB_BUTTON_LINE * metrics.scale).sp,
+                        letterSpacing = 0.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = buttonFit.lines.coerceAtLeast(1),
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -521,10 +587,13 @@ internal fun HomeBWebHero(
 internal fun HomeBWebSuggestionPanel(
     artist: ArtistItem,
     rect: WebBox,
+    contentWidth: Float,
+    contentHeight: Float,
     coverSize: Float,
     dark: Boolean,
     alpha: Float,
     fading: Boolean,
+    heroTop: Float,
     centreName: String,
     look: HomeLook,
     metrics: HomeBMetrics,
@@ -543,9 +612,10 @@ internal fun HomeBWebSuggestionPanel(
             letterSpacing = (-0.05).em,
         )
     val nameMeasure = rememberWebMeasure(nameStyle, WEB_SUGGESTION_NAME_MAX_SP, pxPerDesign)
+    // Fitted to the panel's target box once; while the box animates to it, the drawn content is simply scaled.
     val content =
-        remember(rect.width, rect.height, coverSize, artist.title, fontScale, nameMeasure) {
-            webSuggestionContent(rect.width, rect.height, coverSize, artist.title, fontScale, nameMeasure)
+        remember(contentWidth, contentHeight, coverSize, artist.title, fontScale, nameMeasure) {
+            webSuggestionContent(contentWidth, contentHeight, coverSize, artist.title, fontScale, nameMeasure)
         }
     val label = stringResource(Res.string.metroloop_homeb_web_go_similar, artist.title, centreName)
     val source = remember { MutableInteractionSource() }
@@ -559,7 +629,7 @@ internal fun HomeBWebSuggestionPanel(
     val missingCover = artist.thumbnail.isNullOrBlank() || coverFailed
     val base =
         Modifier
-            .offset(x = metrics.dp(rect.left), y = metrics.dp(rect.top - WEB_HERO_TOP))
+            .offset(x = metrics.dp(rect.left), y = metrics.dp(rect.top - heroTop))
             .size(metrics.dp(rect.width), metrics.dp(rect.height))
             .graphicsLayer {
                 scaleX = press
@@ -586,44 +656,54 @@ internal fun HomeBWebSuggestionPanel(
     Box(modifier) {
         Box(
             Modifier
-                .offset(x = metrics.dp(content.cover.left), y = metrics.dp(content.cover.top))
-                .size(metrics.dp(content.cover.width), metrics.dp(content.cover.height)),
+                .requiredSize(metrics.dp(contentWidth), metrics.dp(contentHeight))
+                .graphicsLayer {
+                    scaleX = if (contentWidth > 0f) rect.width / contentWidth else 1f
+                    scaleY = if (contentHeight > 0f) rect.height / contentHeight else 1f
+                    transformOrigin = TransformOrigin(0f, 0f)
+                },
         ) {
-            if (missingCover) {
-                HomeBMissingCover(
-                    name = artist.title,
-                    look = look,
-                    shape = RectangleShape,
-                    boxSize = metrics.dp(content.cover.width),
-                    modifier = Modifier.fillMaxSize().clearAndSetSemantics { },
-                )
-            } else {
-                HomeBCoverImage(
-                    url = artist.thumbnail.orEmpty(),
-                    modifier = Modifier.fillMaxSize(),
-                    contentDescription = null,
-                    shape = null,
-                    loadSize = metrics.dp(maxOf(coverSize, 64f)),
-                    onError = { coverFailed = true },
-                )
-            }
-        }
-        Text(
-            text = artist.title,
-            color = if (dark) WebPanelDarkInk else WebPanelInk,
-            fontFamily = family,
-            fontWeight = FontWeight.Bold,
-            fontSize = (content.nameSp * metrics.scale).sp,
-            lineHeight = (content.nameSp * WEB_SUGGESTION_NAME_LINE * metrics.scale).sp,
-            letterSpacing = (-0.05).em,
-            maxLines = content.nameLines.coerceAtLeast(1),
-            overflow = TextOverflow.Ellipsis,
-            modifier =
+            Box(
                 Modifier
-                    .offset(x = metrics.dp(content.name.left), y = metrics.dp(content.name.top))
-                    .width(metrics.dp(content.name.width))
-                    .clearAndSetSemantics { },
-        )
+                    .offset(x = metrics.dp(content.cover.left), y = metrics.dp(content.cover.top))
+                    .size(metrics.dp(content.cover.width), metrics.dp(content.cover.height)),
+            ) {
+                if (missingCover) {
+                    HomeBMissingCover(
+                        name = artist.title,
+                        look = look,
+                        shape = RectangleShape,
+                        boxSize = metrics.dp(content.cover.width),
+                        modifier = Modifier.fillMaxSize().clearAndSetSemantics { },
+                    )
+                } else {
+                    HomeBCoverImage(
+                        url = artist.thumbnail.orEmpty(),
+                        modifier = Modifier.fillMaxSize(),
+                        contentDescription = null,
+                        shape = null,
+                        loadSize = metrics.dp(maxOf(coverSize, 64f)),
+                        onError = { coverFailed = true },
+                    )
+                }
+            }
+            Text(
+                text = artist.title,
+                color = if (dark) WebPanelDarkInk else WebPanelInk,
+                fontFamily = family,
+                fontWeight = FontWeight.Bold,
+                fontSize = (content.nameSp * metrics.scale).sp,
+                lineHeight = (content.nameSp * WEB_SUGGESTION_NAME_LINE * metrics.scale).sp,
+                letterSpacing = (-0.05).em,
+                maxLines = content.nameLines.coerceAtLeast(1),
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .offset(x = metrics.dp(content.name.left), y = metrics.dp(content.name.top))
+                        .width(metrics.dp(content.name.width))
+                        .clearAndSetSemantics { },
+            )
+        }
     }
 }
 
@@ -639,6 +719,7 @@ internal fun HomeBWebTrail(
     animationsOn: Boolean,
     fontScale: Float,
     pxPerDesign: Float,
+    topOffset: Float = 0f,
     onTrail: (TrailArtist) -> Unit,
 ) {
     val count = trail.artists.size
@@ -655,6 +736,7 @@ internal fun HomeBWebTrail(
             fontWeight = FontWeight.Normal,
             fontSize = (WEB_TRAIL_CAPTION_SP * metrics.scale).sp,
             lineHeight = (WEB_TRAIL_CAPTION_SP * 1.4f * metrics.scale).sp,
+            letterSpacing = 0.sp,
         )
     val captionMeasure = rememberWebMeasure(captionBaseStyle, WEB_TRAIL_CAPTION_SP, pxPerDesign)
     val rowTop = webTrailRowTop(fontScale, metrics.scale)
@@ -684,18 +766,22 @@ internal fun HomeBWebTrail(
     }
     Box(
         Modifier
-            .offset(y = metrics.dp(WEB_TRAIL_TOP))
+            .offset(y = metrics.dp(WEB_TRAIL_TOP + topOffset))
             .fillMaxWidth()
             .height(metrics.dp(WEB_TRAIL_HEIGHT)),
     ) {
         Text(
             text = caption,
-            modifier = Modifier.offset(x = metrics.dp(WEB_SIDE)),
+            modifier =
+                Modifier
+                    .offset(x = metrics.dp(WEB_SIDE))
+                    .width(metrics.dp(WEB_WIDTH)),
             color = look.inkSoft,
             fontFamily = family,
             fontWeight = FontWeight.Normal,
             fontSize = (captionFit.sp * metrics.scale).sp,
             lineHeight = (captionFit.sp * 1.4f * metrics.scale).sp,
+            letterSpacing = 0.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,
