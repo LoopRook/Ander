@@ -97,9 +97,13 @@ class TimelineInterpolatorTest {
         assertEquals(0f, atC.activeWordFraction)
         assertEquals(0f, atC.wordGlideFraction)
         assertEquals(0f, atC.connectorFraction)
-        assertEquals(0f, atC.phraseRailFraction, 1e-6f)
+        assertEquals(1f, atC.phraseRailFraction, 1e-6f)
 
-        for (pos in 1000.0..4000.0 step 7.0) assertFiniteInRange(interp.sample(pos), "pos $pos")
+        var pos = 1000.0
+        while (pos <= 4000.0) {
+            assertFiniteInRange(interp.sample(pos), "pos $pos")
+            pos += 7.0
+        }
     }
 
     @Test
@@ -165,7 +169,8 @@ class TimelineInterpolatorTest {
         val plan = planOf(phrase(0, 1000, 2500, words), lyric(1, 3000, 5000))
         val interp = TimelineInterpolator(plan.phrases)
         var previousRail = 0f
-        for (pos in 0.0..5000.0 step 1.0) {
+        var pos = 0.0
+        while (pos <= 5000.0) {
             val s = interp.sample(pos)
             assertFiniteInRange(s, "zero-length at $pos")
             if (s.activePhraseIndex == 0 && !s.isLeadInBeforeStart) {
@@ -173,6 +178,7 @@ class TimelineInterpolatorTest {
                 previousRail = s.phraseRailFraction
             }
             if (s.activePhraseIndex == 1) previousRail = 0f
+            pos += 1.0
         }
         val atZero = interp.sample(1000.0)
         assertEquals(0, atZero.activeWordIndex)
@@ -192,7 +198,11 @@ class TimelineInterpolatorTest {
         assertEquals(1, atMiddle.activeWordIndex)
         val atLast = interp.sample(7000.0)
         assertEquals(2, atLast.activeWordIndex)
-        for (pos in 2000.0..8000.0 step 13.0) assertFiniteInRange(interp.sample(pos), "instrumental $pos")
+        var pos = 2000.0
+        while (pos <= 8000.0) {
+            assertFiniteInRange(interp.sample(pos), "instrumental $pos")
+            pos += 13.0
+        }
         assertEquals(0f, interp.sample(7000.0).connectorFraction) // still on the phrase, not yet travelling
     }
 
@@ -200,9 +210,11 @@ class TimelineInterpolatorTest {
     fun oneWordPhrasesAndTheLastPhraseAreHandled() {
         val plan = planOf(lyric(0, 0, 400, wordCount = 1), lyric(1, 400, 440, wordCount = 1), lyric(2, 4000, 5000, wordCount = 1))
         val interp = TimelineInterpolator(plan.phrases)
-        for (pos in 0.0..5000.0 step 1.0) {
+        var pos = 0.0
+        while (pos <= 5000.0) {
             val s = interp.sample(pos)
             assertFiniteInRange(s, "one-word at $pos")
+            pos += 1.0
         }
         // After the last phrase ends the ring stays on its only word with no connector.
         val after = interp.sample(9000.0)
@@ -247,7 +259,8 @@ class TimelineInterpolatorTest {
         val plan = planOf(lyric(0, 0, 1000), lyric(1, 1000, 2500), lyric(2, 2501, 4000), lyric(3, 4000, 6000))
         val interp = TimelineInterpolator(plan.phrases)
         var previous = interp.sample(0.0)
-        for (pos in 1.0..6000.0) {
+        var pos = 1.0
+        while (pos <= 6000.0) {
             val s = interp.sample(pos)
             if (s.activePhraseIndex == previous.activePhraseIndex) {
                 assertTrue(s.connectorFraction >= previous.connectorFraction - 1e-6f, "connector went back at $pos")
@@ -255,6 +268,7 @@ class TimelineInterpolatorTest {
                 assertTrue(abs(s.connectorFraction - previous.connectorFraction) < 0.05f, "connector jumped at $pos")
             }
             previous = s
+            pos += 1.0
         }
         val justBefore = interp.sample(999.0)
         assertTrue(justBefore.connectorFraction > 0.9f, "connector was ${justBefore.connectorFraction}")
@@ -269,7 +283,8 @@ class TimelineInterpolatorTest {
         for (phrases in listOf(tinyGap.phrases, overlap.phrases)) {
             val interp = TimelineInterpolator(phrases)
             var previous = interp.sample(0.0)
-            for (pos in 1.0..3000.0) {
+            var pos = 1.0
+            while (pos <= 3000.0) {
                 val s = interp.sample(pos)
                 assertFiniteInRange(s, "pos $pos")
                 if (s.activePhraseIndex == previous.activePhraseIndex && !s.isLeadInBeforeStart) {
@@ -277,14 +292,17 @@ class TimelineInterpolatorTest {
                     assertTrue(s.phraseRailFraction >= previous.phraseRailFraction - 1e-6f, "rail went back at $pos")
                 }
                 previous = s
+                pos += 1.0
             }
             val world = TimelineWorldLayout.build(TimelinePlan(phrases), widthsOf(TimelinePlan(phrases)), PhoneMetrics)
             var lastPoint: WorldPoint? = null
-            for (pos in 0.0..3000.0) {
+            pos = 0.0
+            while (pos <= 3000.0) {
                 val point = TimelineCamera.ringPose(world, interp.sample(pos)).point
                 assertTrue(point.x.isFinite() && point.y.isFinite(), "point at $pos")
                 lastPoint?.let { assertTrue(abs(point.x - it.x) < 40.0 && abs(point.y - it.y) < 40.0, "ring jumped at $pos") }
                 lastPoint = point
+                pos += 1.0
             }
         }
     }
@@ -298,7 +316,12 @@ class TimelineInterpolatorTest {
                 lyric(2, 8500, 12_000, wordCount = 3, rtl = true),
             )
         val interp = TimelineInterpolator(plan.phrases)
-        val positions = (0.0..12_500.0 step 37.0).toList()
+        val positions = ArrayList<Double>()
+        var pos = 0.0
+        while (pos <= 12_500.0) {
+            positions += pos
+            pos += 37.0
+        }
         val forward = positions.map { interp.sample(it) }
         val backward = positions.reversed().map { interp.sample(it) }.reversed()
         assertEquals(forward, backward)

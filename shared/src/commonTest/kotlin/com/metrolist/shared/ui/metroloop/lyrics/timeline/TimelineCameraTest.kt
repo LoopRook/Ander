@@ -462,13 +462,15 @@ class TimelineCameraTest {
         val plan = planOf(lyric(0, 0, 4000, wordCount = 2), lyric(1, 4200, 8000, wordCount = 2))
         val w = world(plan)
         val interp = TimelineInterpolator(plan.phrases)
-        for (pos in 0.0..3200.0 step 100.0) {
+        var pos = 0.0
+        while (pos <= 3200.0) {
             assertEquals(0.0, TimelineCamera.ringPose(w, interp.sample(pos)).curveT)
+            pos += 100.0
         }
         // Walk through the transition: curveT is nondecreasing and visits between 0 and 1.
         var sawMiddle = false
         var previous = -1.0
-        var pos = 3800.0
+        pos = 3800.0
         while (pos < 4200.0) {
             val t = TimelineCamera.ringPose(w, interp.sample(pos)).curveT
             assertTrue(t >= previous - 1e-9, "curveT went back at $pos ($t < $previous)")
@@ -488,13 +490,15 @@ class TimelineCameraTest {
         val w = world(plan)
         val curve = w.connectorOf(0)!!
         val interp = TimelineInterpolator(plan.phrases)
-        for (pos in 0.0..4000.0 step 0.25) {
+        var pos = 0.0
+        while (pos <= 4000.0) {
             val pose = TimelineCamera.ringPose(w, interp.sample(pos))
             if (pose.curveT > 0.0 && pose.curveT < 1.0) {
                 val onCurve = curve.pointAt(pose.curveT)
                 assertEquals(onCurve.x, pose.point.x, 1e-6)
                 assertEquals(onCurve.y, pose.point.y, 1e-6)
             }
+            pos += 0.25
         }
     }
 
@@ -505,10 +509,12 @@ class TimelineCameraTest {
         val interp = TimelineInterpolator(plan.phrases)
         var previous: WorldPoint? = null
         var maxMove = 0.0
-        for (pos in 0.0..3000.0) {
+        var pos = 0.0
+        while (pos <= 3000.0) {
             val p = TimelineCamera.ringPose(w, interp.sample(pos)).point
             previous?.let { maxMove = maxOf(maxMove, dist(it, p)) }
             previous = p
+            pos += 1.0
         }
         assertTrue(maxMove < 20.0, "ring moved $maxMove dp in one millisecond on overlapping phrases")
     }
