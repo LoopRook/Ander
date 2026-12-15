@@ -32,7 +32,8 @@ class MetroLoopBrandNameTest {
 
     private fun allowedKeys(): Set<String> = allowListEntries().filterNot { it.startsWith("code:") }.toSet()
 
-    private fun allowedCode(): List<Regex> = allowListEntries().filter { it.startsWith("code:") }.map { Regex(it.removePrefix("code:").trim()) }
+    private fun allowedCode(): List<Regex> =
+        allowListEntries().filter { it.startsWith("code:") }.map { Regex(it.removePrefix("code:").trim()) }
 
     /** Every string with its key and text, comments left out. Items of plurals and arrays use the parent's key. */
     private fun stringsIn(file: File): List<Pair<String, String>> {
@@ -105,7 +106,8 @@ class MetroLoopBrandNameTest {
         assertEquals(emptyList(), stale, "these language entries no longer say Metrolist; remove them")
     }
 
-    private val literal = Regex("\"((?:\\\\.|[^\"\\\\\\n])*)\"")
+    // Possessive (*+): the plain form recurses once per character and overflows the stack on very long literals.
+    private val literal = Regex("\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"")
 
     private fun kotlinFiles(): List<File> =
         listOf(
@@ -126,7 +128,7 @@ class MetroLoopBrandNameTest {
         for (file in files) {
             file.readLines().forEachIndexed { index, line ->
                 val code = line.trim()
-                if (code.startsWith("import ") || code.startsWith("package ") || code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")) {
+                if (listOf("import ", "package ", "//", "*", "/*").any { code.startsWith(it) }) {
                     return@forEachIndexed
                 }
                 for (match in literal.findAll(line)) {
