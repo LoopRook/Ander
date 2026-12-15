@@ -128,7 +128,7 @@ class WebALayoutTest {
     }
 
     @Test
-    fun theGiantNameClearsTheHelpAndTheHeadingAtEveryWidth() {
+    fun theGiantNameKeepsItsPlaceUnderTheHeadingAtEveryWidth() {
         assertEquals(PETALS_HEADING_TOP, petalsHeadingTop(1f), 0.01f)
         assertEquals(78f, petalsNameDesignSp("Vela"))
         assertEquals(58f, petalsNameDesignSp("Lowfield Q"), 0.01f)
@@ -138,8 +138,8 @@ class WebALayoutTest {
                 val nameSp = petalsNameSp("Vela", text, metrics.scale)
                 val nameTop = metrics.dp(PETALS_NAME_TOP).value
                 val nameLine = nameSp * 0.95f * text
-                val helpTop = metrics.dp(PETALS_HELP_TOP).value
-                assertTrue(nameTop + nameLine <= helpTop + 0.01f, "the name reaches the help at $width / $text")
+                val nameBottom = metrics.dp(PETALS_NAME_BOTTOM).value
+                assertTrue(nameTop + nameLine <= nameBottom + 0.01f, "the name leaves its place at $width / $text")
                 val headingTop = metrics.dp(petalsHeadingTop(text)).value
                 val headingLine = PETALS_HEADING_LINE * metrics.scale * text
                 assertTrue(headingTop + headingLine <= nameTop + 0.01f, "the heading reaches the name at $width / $text")

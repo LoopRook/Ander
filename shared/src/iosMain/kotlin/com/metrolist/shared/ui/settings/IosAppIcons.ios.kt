@@ -5,23 +5,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.app_icon_aurum_dark
-import com.metrolist.shared.generated.resources.app_icon_aurum_light
-import com.metrolist.shared.generated.resources.app_icon_gradient_dark
-import com.metrolist.shared.generated.resources.app_icon_gradient_light
-import com.metrolist.shared.generated.resources.app_icon_haze_dark
-import com.metrolist.shared.generated.resources.app_icon_haze_light
-import com.metrolist.shared.generated.resources.app_icon_leap_dark
-import com.metrolist.shared.generated.resources.app_icon_leap_light
-import com.metrolist.shared.generated.resources.app_icon_metromallow
-import com.metrolist.shared.generated.resources.app_icon_original
-import com.metrolist.shared.generated.resources.app_icon_pride_aurora
-import com.metrolist.shared.generated.resources.app_icon_pride_spectrum
-import com.metrolist.shared.generated.resources.app_icon_static
-import com.metrolist.shared.generated.resources.app_icon_train_black
-import com.metrolist.shared.generated.resources.app_icon_train_white
-import com.metrolist.shared.generated.resources.app_icon_zenith_dark
-import com.metrolist.shared.generated.resources.app_icon_zenith_light
+import com.metrolist.shared.generated.resources.metroloop_app_icon_black_and_white
+import com.metrolist.shared.generated.resources.metroloop_app_icon_blue
+import com.metrolist.shared.generated.resources.metroloop_app_icon_coral_on_navy
+import com.metrolist.shared.generated.resources.metroloop_app_icon_forest
+import com.metrolist.shared.generated.resources.metroloop_app_icon_lilac
+import com.metrolist.shared.generated.resources.metroloop_app_icon_paper
+import com.metrolist.shared.generated.resources.metroloop_app_icon_red
+import com.metrolist.shared.generated.resources.metroloop_app_icon_red_at_night
 import com.metrolist.shared.settings.Settings
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -36,26 +27,17 @@ import platform.UIKit.supportsAlternateIcons
 private enum class IosAppIcon(
     val label: StringResource,
 ) {
-    ORIGINAL(Res.string.app_icon_original),
-    AURUM_DARK(Res.string.app_icon_aurum_dark),
-    AURUM_LIGHT(Res.string.app_icon_aurum_light),
-    HAZE_DARK(Res.string.app_icon_haze_dark),
-    ARCTIC_HAZE(Res.string.app_icon_haze_light),
-    LEAP_DARK(Res.string.app_icon_leap_dark),
-    LAVENDER_LEAP(Res.string.app_icon_leap_light),
-    METROMALLOW(Res.string.app_icon_metromallow),
-    PRIDE_SPECIAL(Res.string.app_icon_pride_aurora),
-    PRIDE_SPECTRUM(Res.string.app_icon_pride_spectrum),
-    STATIC(Res.string.app_icon_static),
-    ZENITH_WHITE(Res.string.app_icon_zenith_dark),
-    ZENITH_BLACK(Res.string.app_icon_zenith_light),
-    GRADIENT(Res.string.app_icon_gradient_dark),
-    GRADIENT_LIGHT(Res.string.app_icon_gradient_light),
-    TRAIN_BLACK(Res.string.app_icon_train_black),
-    TRAIN_WHITE(Res.string.app_icon_train_white),
+    RED_AT_NIGHT(Res.string.metroloop_app_icon_red_at_night),
+    RED(Res.string.metroloop_app_icon_red),
+    BLACK_AND_WHITE(Res.string.metroloop_app_icon_black_and_white),
+    PAPER(Res.string.metroloop_app_icon_paper),
+    BLUE(Res.string.metroloop_app_icon_blue),
+    FOREST(Res.string.metroloop_app_icon_forest),
+    CORAL_ON_NAVY(Res.string.metroloop_app_icon_coral_on_navy),
+    LILAC(Res.string.metroloop_app_icon_lilac),
     ;
 
-    val assetName: String? get() = name.takeUnless { this == ORIGINAL }
+    val assetName: String? get() = name.takeUnless { this == RED_AT_NIGHT }
 }
 
 private object IosAppIconSelection {
@@ -63,9 +45,9 @@ private object IosAppIconSelection {
 
     fun sync() {
         val actualName = UIApplication.sharedApplication.alternateIconName
-        IosAppIcon.entries.firstOrNull { it.assetName == actualName }?.let {
-            Settings.shared.appIcon = it.name
-        }
+        // An icon name that no longer exists (a replaced Metrolist icon) shows the default icon, so the setting says so.
+        val icon = IosAppIcon.entries.firstOrNull { it.assetName == actualName } ?: IosAppIcon.RED_AT_NIGHT
+        Settings.shared.appIcon = icon.name
     }
 
     fun select(

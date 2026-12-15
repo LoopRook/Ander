@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T59: the Three for today, New this week and You used to play these slots of style A's music page. T61 owns this file
+ * T59: the Three for today, New this week and It's been a while slots of style A's music page. T61 owns this file
  * and draws the real parts; each slot is the page width by its [HomeASlotArea.height], starting at the part's heading.
  */
 

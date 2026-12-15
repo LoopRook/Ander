@@ -22,7 +22,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.contrastRatio
@@ -138,7 +137,7 @@ val LocalHomeLook: ProvidableCompositionLocal<HomeLook?> = compositionLocalOf { 
 
 /**
  * Resolves the active [HomeLook] from [Settings.shared], or returns null when Metrolist is active, on non-phone
- * layouts, or in release builds.
+ * layouts.
  */
 @Composable
 fun rememberHomeLook(
@@ -147,7 +146,7 @@ fun rememberHomeLook(
     systemDark: Boolean = isSystemInDarkTheme(),
 ): HomeLook? {
     val settings = Settings.shared
-    val style = activeHomeStyle(settings.metroLoopHomeStyle, BuildConfig.DEBUG, uprightPhone)
+    val style = activeHomeStyle(settings.metroLoopHomeStyle, uprightPhone)
     if (style == HomeStyle.METROLIST) return null
     val input =
         HomeLookInput(
@@ -161,7 +160,6 @@ fun rememberHomeLook(
             accentB = parseThemeSeedColor(settings.metroLoopHomeAccentB),
             systemDark = systemDark,
             cover = cover,
-            darkTintShareA = normalizeDarkTintPercent(settings.metroLoopHomeDarkTintA) / 100f, // MetroLoop: T83 temporary slider
         )
     return remember(input) { resolveHomeLook(input) }
 }

@@ -16,7 +16,6 @@ import coil3.toBitmap
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.extractThemeColor
 import com.metrolist.android.utils.artworkUiVisible
-import com.metrolist.shared.BuildConfig // MetroLoop: T39
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeStyle // MetroLoop: T39
 import com.metrolist.shared.settings.Settings
@@ -76,6 +75,13 @@ class PlaybackViewModel(
     val homeCover: StateFlow<SongCover?> = _homeCover.asStateFlow() // MetroLoop: T83
     private var homeCoverUrl: String? = null // MetroLoop: T39
 
+    // MetroLoop: T90 true only on a layout that draws a home style (an upright phone); elsewhere no cover is decoded for it.
+    private val _homeLayoutDrawn = MutableStateFlow(false)
+
+    fun setHomeLayoutDrawn(drawn: Boolean) {
+        _homeLayoutDrawn.value = drawn
+    }
+
     val hasMedia: StateFlow<Boolean> =
         currentSong
             .map { it != null }
@@ -98,23 +104,22 @@ class PlaybackViewModel(
                 }
         }
         // MetroLoop: T39: extract cover colour for the home styles while active, leaving seedColor untouched.
-        if (BuildConfig.DEBUG) {
-            viewModelScope.launch {
-                combine(
-                    currentSong.map { it?.thumbnail }.distinctUntilChanged(),
-                    snapshotFlow { Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST },
-                ) { thumbnail, enabled -> thumbnail.takeIf { enabled } }
-                    .distinctUntilChanged()
-                    .collectLatestWhileVisible(artworkUiVisible(application)) { url ->
-                        if (url != null) {
-                            extractHomeCoverColor(url)
-                        } else {
-                            homeCoverUrl = null
-                            _homeCoverColor.value = null
-                            _homeCover.value = null // MetroLoop: T83
-                        }
+        viewModelScope.launch {
+            combine(
+                currentSong.map { it?.thumbnail }.distinctUntilChanged(),
+                snapshotFlow { Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST },
+                _homeLayoutDrawn,
+            ) { thumbnail, styleOn, drawn -> thumbnail.takeIf { styleOn && drawn } }
+                .distinctUntilChanged()
+                .collectLatestWhileVisible(artworkUiVisible(application)) { url ->
+                    if (url != null) {
+                        extractHomeCoverColor(url)
+                    } else {
+                        homeCoverUrl = null
+                        _homeCoverColor.value = null
+                        _homeCover.value = null // MetroLoop: T83
                     }
-            }
+                }
         }
     }
 
@@ -157,8 +162,8 @@ class PlaybackViewModel(
             val result = imageLoader.execute(request)
             _homeCoverColor.value =
                 if (result is SuccessResult) {
-                    val bitmap = result.image.toBitmap()
-                    withContext(Dispatchers.Default) { bitmap.extractThemeColor() }
+                    // MetroLoop: T90 the copy to a bitmap and the colour work both run off the main thread
+                    withContext(Dispatchers.Default) { result.image.toBitmap().extractThemeColor() }
                 } else {
                     null
                 }

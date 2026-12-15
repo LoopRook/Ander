@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T39: the home styles' stored values. New keys, so a fresh install reads Metrolist and Light and nothing is written; the
- * ordinals and key strings are frozen for existing installs and backups; none of it joins the presets.
+ * T39: the home styles' stored values. New keys, so a fresh install reads Mural (T90: the default style) and Light and
+ * nothing is written; the ordinals and key strings are frozen for existing installs and backups; none of it joins the presets.
  */
 
 package com.metrolist.shared.settings
@@ -15,10 +15,10 @@ import kotlin.test.assertTrue
 
 class MetroLoopHomeStoredValuesTest {
     @Test
-    fun defaultsAreMetrolistAndLight() {
+    fun defaultsAreMuralAndLight() {
         val map = MapSettings()
         val settings = Settings(map)
-        assertEquals(HomeStyle.METROLIST, settings.metroLoopHomeStyle)
+        assertEquals(HomeStyle.HOME_A, settings.metroLoopHomeStyle)
         assertEquals(HomeThemeChoice.LIGHT, settings.metroLoopHomeThemeA)
         assertEquals(HomeThemeChoice.LIGHT, settings.metroLoopHomeThemeB)
         assertEquals(HomeLettering.PLAIN, settings.metroLoopHomeLetteringA)
@@ -42,11 +42,98 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals(7, settings.metroLoopHomeNewDays.days)
         assertFalse(settings.metroLoopHomePlayButtonsA)
         assertFalse(settings.metroLoopHomeChipTintA)
-        assertEquals(15, settings.metroLoopHomeDarkTintA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
             assertNull(map.getLongOrNull(key), key)
         }
+    }
+
+    @Test
+    fun aStoredMuralFromCoverReadsAsDarkWithTheSwitchOn() {
+        val map =
+            MapSettings().apply {
+                putInt("metroloop_home_theme_a", 2)
+                putBoolean("metroloop_home_tint_follows_a", false)
+            }
+        val settings = Settings(map)
+        // rewritten at startup, before anything reads it, so an export shows what the app uses
+        assertEquals(1, map.getInt("metroloop_home_theme_a", -1))
+        assertEquals(true, map.getBooleanOrNull("metroloop_home_tint_follows_a"))
+        assertEquals(HomeThemeChoice.DARK, settings.metroLoopHomeThemeA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
+        // Slate keeps its From cover
+        map.putInt("metroloop_home_theme_b", 2)
+        assertEquals(HomeThemeChoice.FROM_COVER, Settings(map).metroLoopHomeThemeB)
+        // choosing another theme afterwards sticks
+        settings.metroLoopHomeThemeA = HomeThemeChoice.LIGHT
+        assertEquals(HomeThemeChoice.LIGHT, settings.metroLoopHomeThemeA)
+        settings.metroLoopHomeTintFollowsA = false
+        assertFalse(Settings(map).metroLoopHomeTintFollowsA)
+    }
+
+    private fun olderBackup() =
+        PortableSettings(
+            entries =
+                listOf(
+                    PortableSetting("metroloop_home_theme_a", SettingType.INT, "2"),
+                    PortableSetting("metroloop_home_theme_b", SettingType.INT, "2"),
+                    PortableSetting("metroloop_home_dark_tint_a", SettingType.INT, "25"),
+                ),
+        )
+
+    private fun assertOlderBackupRestored(restore: (Settings) -> Unit) {
+        val map = MapSettings()
+        val settings = Settings(map)
+        settings.metroLoopHomeTintFollowsA = false
+        restore(settings)
+        assertEquals(1, map.getInt("metroloop_home_theme_a", -1))
+        assertEquals(HomeThemeChoice.DARK, settings.metroLoopHomeThemeA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
+        assertEquals(HomeThemeChoice.FROM_COVER, settings.metroLoopHomeThemeB)
+        assertFalse(map.hasKey("metroloop_home_dark_tint_a"))
+        // turning the switch off afterwards survives a restart
+        settings.metroLoopHomeTintFollowsA = false
+        assertFalse(Settings(map).metroLoopHomeTintFollowsA)
+    }
+
+    @Test
+    fun importingAnOlderBackupConvertsMuralFromCover() = assertOlderBackupRestored { it.importBackupSettings(olderBackup()) }
+
+    @Test
+    fun restoringAnOlderSnapshotConvertsMuralFromCover() = assertOlderBackupRestored { it.restoreBackupSettingsSnapshot(olderBackup()) }
+
+    // T90: Mural is the default only for a key that was never written; a stored choice, Metrolist included, is never replaced.
+    @Test
+    fun aStoredChoiceBeatsTheMuralDefault() {
+        for (style in HomeStyle.entries) {
+            val map = MapSettings().apply { putInt("metroloop_home_style", style.ordinal) }
+            assertEquals(style, Settings(map).metroLoopHomeStyle)
+        }
+        // an unknown ordinal (a newer build's) falls back to the default, not to a crash
+        assertEquals(HomeStyle.HOME_A, Settings(MapSettings().apply { putInt("metroloop_home_style", 9) }).metroLoopHomeStyle)
+    }
+
+    @Test
+    fun backupsKeepOrGiveTheRightStyle() {
+        val metrolistChoice = PortableSettings(entries = listOf(PortableSetting("metroloop_home_style", SettingType.INT, "0")))
+        val noChoice = PortableSettings(entries = listOf(PortableSetting("metroloop_home_bar_shape", SettingType.INT, "1")))
+        // a backup that names Metrolist keeps it, merged or restored whole
+        val merged = Settings(MapSettings()).apply { importBackupSettings(metrolistChoice) }
+        assertEquals(HomeStyle.METROLIST, merged.metroLoopHomeStyle)
+        val restored =
+            Settings(
+                MapSettings().apply { putInt("metroloop_home_style", 2) },
+            ).apply { restoreBackupSettingsSnapshot(metrolistChoice) }
+        assertEquals(HomeStyle.METROLIST, restored.metroLoopHomeStyle)
+        // a backup without the key (upstream Metrolist, or ours from before the styles) merged: the phone keeps what it has
+        val keeps = Settings(MapSettings().apply { putInt("metroloop_home_style", 2) }).apply { importBackupSettings(noChoice) }
+        assertEquals(HomeStyle.HOME_B, keeps.metroLoopHomeStyle)
+        val fresh = Settings(MapSettings()).apply { importBackupSettings(noChoice) }
+        assertEquals(HomeStyle.HOME_A, fresh.metroLoopHomeStyle)
+        // restored whole, the key is removed and the default shows
+        val whole = Settings(MapSettings().apply { putInt("metroloop_home_style", 2) }).apply { restoreBackupSettingsSnapshot(noChoice) }
+        assertEquals(HomeStyle.HOME_A, whole.metroLoopHomeStyle)
     }
 
     @Test
@@ -168,13 +255,14 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_new_days", com.metrolist.shared.constants.MetroLoopHomeNewDaysKey)
         assertEquals("metroloop_home_play_buttons_a", com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey)
         assertEquals("metroloop_home_chip_tint_a", com.metrolist.shared.constants.MetroLoopHomeChipTintAKey)
-        assertEquals("metroloop_home_dark_tint_a", com.metrolist.shared.constants.MetroLoopHomeDarkTintAKey)
+        assertEquals("metroloop_home_tint_follows_a", com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey)
     }
 
     private companion object {
         val HOME_KEYS =
             listOf(
                 "metroloop_home_style",
+                "metroloop_home_tint_follows_a",
                 "metroloop_home_theme_a",
                 "metroloop_home_theme_b",
                 "metroloop_home_background_a",

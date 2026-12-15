@@ -1195,9 +1195,14 @@ private fun HeroHeader(
                     .size(if (compact) 64.dp else 80.dp)
                     .clip(cookie)
                     .background(MaterialTheme.colorScheme.primaryContainer)
-                    .pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = { currentDoubleTap?.invoke() })
-                    },
+                    // T90: with no upload action (release builds) the icon takes no gesture at all
+                    .then(
+                        if (onIconDoubleTap != null) {
+                            Modifier.pointerInput(Unit) { detectTapGestures(onDoubleTap = { currentDoubleTap?.invoke() }) }
+                        } else {
+                            Modifier
+                        },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

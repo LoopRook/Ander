@@ -323,6 +323,7 @@ import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.HomeStyle // MetroLoop: T40
+import com.metrolist.shared.settings.HomeThemeChoice // MetroLoop: T84
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.OpenedPageTabs // MetroLoop: T42
 import com.metrolist.shared.settings.ResumeOnOpenMode
@@ -360,7 +361,7 @@ import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.menu.settingsPage
-import com.metrolist.shared.ui.metroloop.home.HomeACoverTint // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
@@ -417,7 +418,6 @@ import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.player.LocalPlayerPlatformOrNull // MetroLoop: T15
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
-import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
@@ -729,7 +729,7 @@ fun MetrolistApp(
             }
         }
 
-        SupportPrompt()
+        // MetroLoop: T92: the Android app never shows Metrolist's support prompt or counts its launches.
 
         PopupContent(updatePrompt) { release ->
             AlertDialog(
@@ -901,23 +901,38 @@ fun MetrolistApp(
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
         val homeCoverColor by playbackViewModel.homeCoverColor.collectAsState() // MetroLoop: T39
         val homeCover by playbackViewModel.homeCover.collectAsState() // MetroLoop: T83
-        LaunchedEffect(homeCover) { HomeACoverTint.songCover = homeCover } // MetroLoop: T83 for Mural's route
+        LaunchedEffect(homeCover) { HomeCoverTint.songCover = homeCover } // MetroLoop: T83 for the home routes
+        val homeUprightPhone = // MetroLoop: T90 the one rule for "a home style is drawn here", shared with the cover colour work
+            navigationSuiteType.isNavigationBar &&
+                adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
+                !useDesktopUi &&
+                !useDesktopLayout &&
+                !isLandscape &&
+                LocalConfiguration.current.smallestScreenWidthDp < 600
+        LaunchedEffect(homeUprightPhone) { playbackViewModel.setHomeLayoutDrawn(homeUprightPhone) }
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
-                uprightPhone =
-                    navigationSuiteType.isNavigationBar &&
-                        adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
-                        !useDesktopUi &&
-                        !useDesktopLayout &&
-                        !isLandscape &&
-                        LocalConfiguration.current.smallestScreenWidthDp < 600,
+                uprightPhone = homeUprightPhone,
                 // MetroLoop: T60 style A's page tint follows the colour of the cover that leads Your Mix, ahead of the playing song's
-                // MetroLoop: T83 Mural's route publishes the settled cover colour (HomeACoverTintDriver); other styles pass it straight
+                // MetroLoop: T83/T84 each style's route publishes its settled cover colour (HomeCoverTintDriver), no animation here
                 cover =
-                    if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_A) {
-                        HomeACoverTint.color ?: homeCoverColor
-                    } else {
-                        homeCoverColor
+                    when (Settings.shared.metroLoopHomeStyle) {
+                        HomeStyle.HOME_A -> {
+                            HomeCoverTint.mural.color ?: homeCoverColor
+                        }
+
+                        HomeStyle.HOME_B -> {
+                            // only while something is loaded: the colour is cleared by Slate's route, which may not be on screen
+                            if (Settings.shared.metroLoopHomeThemeB == HomeThemeChoice.FROM_COVER && hasMedia) {
+                                HomeCoverTint.slate.color ?: homeCoverColor
+                            } else {
+                                homeCoverColor
+                            }
+                        }
+
+                        else -> {
+                            homeCoverColor
+                        }
                     },
             )
         val homeBarActive = homeLook != null // MetroLoop: T40

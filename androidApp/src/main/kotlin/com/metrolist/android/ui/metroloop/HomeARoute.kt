@@ -25,6 +25,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,8 +53,8 @@ import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T83
-import com.metrolist.shared.ui.metroloop.home.HomeACoverTint // MetroLoop: T83
-import com.metrolist.shared.ui.metroloop.home.HomeACoverTintDriver // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTintDriver // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.HomeAActions
 import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T83
@@ -63,6 +64,7 @@ import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastPage
 import com.metrolist.shared.ui.metroloop.home.a.HomeATopRowActions
 import com.metrolist.shared.ui.metroloop.home.a.homeATopRow
 import com.metrolist.shared.ui.metroloop.home.coverPlayState // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.muralTintRule // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksHolder
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
@@ -73,6 +75,7 @@ import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T83
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -106,7 +109,20 @@ fun HomeARoute(
     val startupPresentation = LocalStartupPresentation.current
     SideEffect { startupPresentation?.homeCacheReady = true }
 
-    LaunchedEffect(picks) { picks.refresh() }
+    // MetroLoop: T90 the page may say "nothing here" only after this first refresh has returned. A connection that comes back
+    // is picked up by HomePicks itself (reconnectKick, after 3 s steady), so the line goes away without a tap. The line's
+    // online/offline wording is read when a refresh ends, so it does not flip to "Nothing here yet" while that refresh waits.
+    var picksSettled by remember(picks) { mutableStateOf(false) }
+    var online by remember(picks) { mutableStateOf(true) }
+    LaunchedEffect(picks) {
+        picks.refresh()
+        online = PlaybackNetworkStateStore.current.connected
+        picksSettled = true
+    }
+    // busy covers the whole refresh, including the quiet work after `loading` ends, so the line cannot flash before it is over.
+    val busy by picks.busy.collectAsState()
+    val loadFailed by picks.loadFailed.collectAsState()
+    LaunchedEffect(busy) { if (!busy) online = PlaybackNetworkStateStore.current.connected }
 
     // MetroLoop: T83 Mural's cover tint: which cover leads (the playing song, or the Your Mix cover in front) and when to take it.
     val tintSong = playerConnection?.currentSong?.collectAsState()?.value
@@ -115,15 +131,16 @@ fun HomeARoute(
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     // Only while the app is in front: a stopped app runs no timer, and coming back starts the driver afresh (adopts at once).
     if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) {
-        HomeACoverTintDriver(
+        HomeCoverTintDriver(
+            HomeCoverTint.mural,
             CoverTintInput(
-                theme = settings.metroLoopHomeThemeA,
+                rule = muralTintRule(settings.metroLoopHomeThemeA, settings.metroLoopHomeTintFollowsA), // MetroLoop: T84
                 playState = coverPlayState(tintSong != null, tintWants, tintPlaying),
                 songId = tintSong?.id,
                 // a colour that still belongs to the previous song's cover counts as missing
-                songColor = songTintColor(tintSong?.thumbnail, HomeACoverTint.songCover),
+                songColor = songTintColor(tintSong?.thumbnail, HomeCoverTint.songCover),
                 mixColor = HomeAMixLeaderColor.color,
-                songPending = songTintPending(tintSong?.thumbnail, HomeACoverTint.songCover),
+                songPending = songTintPending(tintSong?.thumbnail, HomeCoverTint.songCover),
             ),
         )
     }
@@ -274,6 +291,11 @@ fun HomeARoute(
                 bottomInset = LocalMiniPlayerBottomInset.current,
                 animationsOn = animationsOn,
                 accountButton = accountButton,
+                settled = picksSettled, // MetroLoop: T90
+                busy = busy,
+                failed = loadFailed,
+                onRetry = { if (!busy) HomePicksHolder.launch { picks.refresh() } },
+                online = online,
             )
         }
         if (podcastAlpha > 0f) {

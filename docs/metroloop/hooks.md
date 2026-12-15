@@ -159,8 +159,8 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 
 | Hook | Purpose |
 |---|---|
-| Imports of `BuildConfig` and `HomeStyle` (`// MetroLoop: T39`) | Gate cover colour extraction to debug builds while a home style is active. |
-| `_homeCoverColor`, `homeCoverColor`, `homeCoverUrl`, `init` collector, `extractHomeCoverColor` (`// MetroLoop: T39`) | Second cover colour flow extracted like `seedColor`, only while `BuildConfig.DEBUG` and `metroLoopHomeStyle != METROLIST`; leaves `seedColor` untouched. |
+| Import of `HomeStyle` (`// MetroLoop: T39`) | Tells the cover colour collector whether a home style is active. |
+| `_homeCoverColor`, `homeCoverColor`, `homeCoverUrl`, `init` collector, `extractHomeCoverColor` (`// MetroLoop: T39`) | Second cover colour flow extracted like `seedColor`, only while `metroLoopHomeStyle != METROLIST` (T90: in release builds too); leaves `seedColor` untouched. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt` (MetroLoop style)
 
@@ -225,18 +225,21 @@ Style A's pages are MetroLoop's own (`shared/.../ui/metroloop/home/a/`, `android
 | `shared/.../ui/metroloop/home/side/HomeSide.kt` | New `HomeSideUse` and `homeSideUse(style, placementA, podcastsHidden)`: which styles get the bar button and side back | MetroLoop's own file; MetrolistApp reads it (T59 lines above). |
 | `shared/.../ui/metroloop/home/HomeLook.kt` (`// MetroLoop: T59`) | Style A's From the cover lettering uses `fromCoverInk` (the mockup's OKLab rule, then moved until it reads 4.5:1) instead of the cover moved towards black or white | MetroLoop's own file. Only the hidden style A Custom look changes. |
 
-### T83: Mural's cover tint (upstream hooks)
+### T83 and T84: the cover tint (upstream hooks)
 
-The logic is MetroLoop's own (`shared/.../ui/metroloop/home/HomeCoverTint.kt`). Search the files for `// MetroLoop: T83`.
+The logic is MetroLoop's own (`shared/.../ui/metroloop/home/HomeCoverTint.kt`), one state machine and driver for both styles with a source rule each (`CoverTintRule`). Search the files for `// MetroLoop: T83` and `// MetroLoop: T84`.
 
 | File | Change | Why |
 |---|---|---|
-| `androidApp/.../ui/MetrolistApp.kt` | One import (`HomeACoverTint`), the style A branch of the `cover =` argument is now `HomeACoverTint.color ?: homeCoverColor` (was `HomeAMixLeaderColor.color ?: homeCoverColor`), and `HomeARoute(...)` also gets `homeCoverColor` | From cover follows the playing song while playing, the Your Mix cover otherwise; changes settle (5 s song, 1 s mix). Style B and Metrolist still pass `homeCoverColor` straight through |
-| `androidApp/.../ui/metroloop/HomeARoute.kt` | Runs `HomeACoverTintDriver` (the settle state machine, only while Mural's route is composed and the lifecycle is RESUMED) from the player's song, play intent (`wantsPlaybackState`) and `isPlaying`; the song colour comes from `songTintColor(thumbnail, HomeACoverTint.songCover)` | Timers run only while Mural is shown and the app is in front; a colour that belongs to another song's cover counts as missing |
-| `androidApp/.../viewmodels/PlaybackViewModel.kt` | New `homeCover` flow (`SongCover(url, colour)`), set beside `homeCoverColor` in `extractHomeCoverColor` and cleared with it | The root hands it to `HomeACoverTint.songCover` |
-| `shared/.../ui/metroloop/home/a/HomeAPage.kt`, `HomeAPodcastPage.kt` | The top tint animates with `rememberTintSpec` (2 s, no fade in the first 0.6 s after the page appears); `HOME_A_TINT_MS` removed | The fade is drawn where the tint is, so only the page background redraws per frame, not the app theme |
-| `shared/.../settings/Settings.kt`, `constants/MetroLoopPreferenceKeys.kt` | Key `metroloop_home_dark_tint_a` (`metroLoopHomeDarkTintA`, Int percent, default 15) | TEMPORARY Dark tint slider. When the owner picks a value it becomes `COVER_SHARE_TOP_A_DARK` and the key, slider and strings go |
-| `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt`, `composeResources/values/metroloop_strings.xml` | The "Dark tint" slider (0 to 40 in steps of 5), Mural rows, debug builds only | Same |
+| `androidApp/.../ui/MetrolistApp.kt` | Imports (`HomeCoverTint`, `HomeThemeChoice`); the `cover =` argument is `HomeCoverTint.mural.color ?: homeCoverColor` in Mural, `HomeCoverTint.slate.color ?: homeCoverColor` in Slate's From cover theme, `homeCoverColor` otherwise; `HomeCoverTint.songCover` is set from `homeCover` | Each route publishes its settled colour with no animation; the app theme never animates |
+| `androidApp/.../ui/metroloop/HomeARoute.kt` | Runs `HomeCoverTintDriver(HomeCoverTint.mural, ...)` while the route is composed and the app is RESUMED; rule from `muralTintRule(theme, settings.metroLoopHomeTintFollowsA)` | Timers only while Mural is shown and in front |
+| `androidApp/.../ui/metroloop/HomeBRoute.kt` | Runs `HomeCoverTintDriver(HomeCoverTint.slate, ...)` only when `slateTintRule(themeB)` is not null (From cover) and the app is RESUMED | Slate's other themes start no timer |
+| `androidApp/.../viewmodels/PlaybackViewModel.kt` | `homeCover` flow (`SongCover(url, colour)`), set beside `homeCoverColor` | Colour travels with its cover |
+| `shared/.../ui/metroloop/home/a/HomeAPage.kt`, `HomeAPodcastPage.kt` | The top tint animates with `rememberTintSpec(HomeCoverTint.mural, ...)` | Fade drawn in the page only |
+| `shared/.../ui/metroloop/home/b/HomeBPage.kt`, `HomeBPodcastPage.kt`, `HomeBBackground.kt`, new `HomeBRoomFade.kt` | The four background colours come from `rememberHomeBRoom` (the shared 2 s fade, read while drawing) | Slate's fade is drawn in the page only |
+| `shared/.../settings/Settings.kt`, `MetroLoopSettingEnums.kt`, `constants/MetroLoopPreferenceKeys.kt` | New key `metroloop_home_tint_follows_a` (`metroLoopHomeTintFollowsA`, default on); `metroLoopHomeThemeA` reads a stored From cover as Dark (`muralTheme`); the T83 Dark tint key is gone | T84 owner decision: Mural has no From cover theme; the switch replaces it |
+| `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt`, `composeResources/values/metroloop_strings.xml` | Mural's theme list has no From cover; the "Colour follows what's playing" switch (not shown for Custom); the Dark tint slider and strings removed | Same |
+| `shared/.../ui/metroloop/home/HomeLook.kt` | `COVER_SHARE_TOP_A_DARK = 0.25`; `darkTintShareA` removed; Mural's From cover look removed | Fixed Dark tint of 25% |
 
 ### T60: style A's Your Mix (upstream hook)
 
@@ -440,7 +443,7 @@ Merge notes:
 | Lines | Purpose |
 |---|---|
 | 363 | Calls `metroLoopStyleGroup(settings, host)` in the Appearance page, non-desktop block. Since T32 the lyrics style and its blur are not in it: they are on the Lyrics page (see `LyricsSettingsRegistration.kt`). |
-| 364 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the hidden "Home page" group only on Android debug builds. |
+| 364 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the "Home page" group on Android, release and test builds alike (T90); only its picks test row is test-only. |
 | `disableAnimatedArtworkOnMobileData` switch (T36) | The description points at `metroloop_animated_artwork_mobile_data_desc` in `metroloop_strings.xml` instead of upstream's `disable_animated_artwork_on_mobile_data_desc`, which does not mention Canvas videos. One tagged line (`// MetroLoop: Canvas wording`); the title is upstream's. If a merge conflicts here, take upstream's block and re-apply the one line. The upstream string stays in `strings.xml`, unused by this switch. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt` (T32, lyrics style)
@@ -539,6 +542,25 @@ New fork-owned files: `androidApp/.../playback/SkipLatencyLog.kt` and the tests 
 One line per item change, tag `SkipLatency`: `item=<n> cause=<ui|car|notification|external|remote|auto-advance|automix|crossfade|other> path=<promote|request> preloaded=<ready|in-flight|none> net=<cellular|wifi-or-other|offline> reqPosMs= resolveStartMs= resolveEndMs= prepareStartMs= preparedMs= firstAudioMs= firstAudioPosMs= end=<playing|superseded|ended>`. Times are milliseconds after the command (a skip's own button press, or the change itself when nothing asked for it); `-` means the step did not happen. `item` is a per-process counter: no titles, artists or video IDs. `net=wifi-or-other` because the app only knows cellular or not. A `warm-up` line (`next stream warm-up outcome=<SKIPPED_ON_DEVICE|SKIPPED_COUNTERPART_ON_DEVICE|LOOKED_UP_FOUND|LOOKED_UP_NOT_FOUND> ms=`) is written when the cellular look-ahead finishes.
 
 Cellular warm-up: 1.5 s into a track, on cellular only, `warmNextStream` does nothing when the track plays from a download or the audio cache (`getCachedPlaybackResource(touch = false)`); otherwise it picks the same song the preload will (`resolveAndroidAudioTrackSelection`, so a video's audio twin) and calls the same `fetchPlaybackResource` the preload and a skip use, and drops the result. `DefaultStreamResolver` keeps it (cache and one lookup in flight at a time), so a skip before the full preload (5 s in, then resolve and prepare) finds the address ready. It loads no audio.
+
+### T92: no Metrolist crash reporting or support prompt on Android
+
+Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
+`isCrashReportingAvailable()` is false on Android, which hides onboarding's crash-report page (its step count is
+`pages.size`, so it stays right) and Settings > Privacy's crash-report row. The stored `sentryEnabled` key is kept so
+old backups still restore; a stored `true` has no effect. Desktop and iOS are untouched and still send when opted in.
+
+| File | Change | Why |
+|---|---|---|
+| `shared/.../utils/CrashReporting.kt` | `// MetroLoop: T92`: `platformCrashReportingAvailable` expect property ANDed into `isCrashReportingAvailable()` | Lets the shared UI hide crash reporting on Android only. |
+| `shared/src/androidMain/.../utils/CrashReporting.android.kt` | New: `platformCrashReportingAvailable = false` | Android never offers or starts crash reporting. Debug builds previously showed the page even though their reporter was a no-op. |
+| `shared/src/desktopMain/.../utils/CrashReporting.desktop.kt`, `shared/src/iosMain/.../utils/CrashReporting.ios.kt` | New actuals returning `true` | Keep upstream's `'+' !in appVersion` rule unchanged off Android. |
+| `androidApp/src/release/.../utils/SentryManager.kt` | Replaced Sentry initialisation with the debug-style no-op (keeps the stored `sentryEnabled` write and calls `PlaybackClientStats.takeReportOnLaunch()` so counters stay bounded); removed the Metrolist DSN and SDK imports | Release Android must not contain the address or start Sentry. |
+| `androidApp/src/release/.../playback/PlaybackErrorReporter.kt` | Replaced Sentry forwarding with the debug-style no-op | Release Android never reports playback errors or logs. |
+| `androidApp/src/release/AndroidManifest.xml`, `androidApp/src/benchmark/AndroidManifest.xml` | Removed `io.sentry.auto-init`/tombstone metadata; `tools:node="remove"` on `SentryInitProvider` and `SentryPerformanceProvider` | No manifest metadata or content provider can start Sentry. |
+| `androidApp/build.gradle.kts` | Removed the `io.sentry.android.gradle` plugin, `sentryAuthToken`, the `sentry { }` upload block and `releaseImplementation(libs.sentry.android.ndk)` | Builds upload no source context, mapping or native symbols to Sentry; release has no Sentry NDK. |
+| `androidApp/src/main/.../ui/MetrolistApp.kt` | `// MetroLoop: T92`: removed the `SupportPrompt()` call and its import | Android never shows Metrolist's support pop-up or counts launches for it. The shared `SupportPrompt.kt` and its stored keys are untouched, and About's credits stay. |
+| `shared/src/desktopTest/.../ui/metroloop/MetroLoopTelemetryGuardTest.kt` | New source guard | Fails if an Android production source regains a Sentry address/SDK call, plugin/upload settings, manifest auto-init, or a `SupportPrompt` call/count. |
 
 ## Untagged changes (found by diff)
 

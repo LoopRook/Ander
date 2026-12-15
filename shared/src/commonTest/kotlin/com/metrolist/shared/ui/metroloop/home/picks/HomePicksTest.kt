@@ -17,6 +17,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.metroloop.home.mixIsAPart
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -590,8 +591,10 @@ class HomePicksTest {
                     ?.size,
             )
 
+            assertFalse(picks.state.value.offline)
             source.offline = true
             picks.refresh()
+            assertTrue(picks.state.value.offline, "the offline view says so")
             assertTrue(picks.state.value.mixSettled, "an offline mix with downloaded songs is playable")
             assertEquals(
                 3,
@@ -633,6 +636,39 @@ class HomePicksTest {
             assertEquals(2, source.calls.count { it == "radio:${target.id}" }, "the chain went on after the facts read failed")
             assertTrue(target.id in savedPicks().mixSettled)
         }
+
+    // T90: the page's "Home didn't load" line and its Try again button read these two flows.
+    @Test
+    fun aFailedFactsReadOrHomeRequestIsReportedUntilTheNextGoodRefresh() =
+        runTest {
+            assertFalse(picks.busy.value)
+            source.fail = { it == "facts" }
+            picks.refresh()
+            assertTrue(picks.loadFailed.value, "the phone's facts could not be read")
+            assertFalse(picks.busy.value, "the whole refresh has returned")
+
+            source.fail = { it == "home" }
+            picks.refresh()
+            assertTrue(picks.loadFailed.value, "no history, and the home request failed")
+
+            source.fail = { false }
+            picks.refresh()
+            assertFalse(picks.loadFailed.value, "a good refresh clears it")
+            assertFalse(picks.busy.value)
+        }
+
+    @Test
+    fun offlineMixIsAPartOnlyWhenItHasSongsThatCanPlay() {
+        val leader = KnownArtist("UCLeader", "Leader", null, 5, 3, 0)
+        val playable = YourMix("UCLeader", listOf(song("m1", "Mix 1", "UCLeader", "Leader", downloaded = true)), emptySet())
+        val empty = YourMix("UCLeader", emptyList(), emptySet())
+        // online: a leader is enough, the songs may still be on the way ("Getting ready")
+        assertTrue(mixIsAPart(HomePicksState(leaders = listOf(leader), mix = empty)))
+        // offline: nothing playable, so no mix part, whatever the leaders say
+        assertFalse(mixIsAPart(HomePicksState(leaders = listOf(leader), mix = empty, offline = true)))
+        assertFalse(mixIsAPart(HomePicksState(leaders = listOf(leader), mix = null, offline = true)))
+        assertTrue(mixIsAPart(HomePicksState(leaders = listOf(leader), mix = playable, mixSettled = true, offline = true)))
+    }
 
     @Test
     fun rapidTapsDoNotSpendExtraAttempts() =

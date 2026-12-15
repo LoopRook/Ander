@@ -12,8 +12,12 @@ object DiscordDefaults {
     const val BUTTON1_LABEL = "Listen on YouTube Music"
     const val BUTTON1_URL_TEMPLATE = "{song.url}"
 
-    const val BUTTON2_LABEL = "Visit Metrolist"
-    const val BUTTON2_URL = "https://github.com/MetrolistGroup/Metrolist"
+    const val BUTTON2_LABEL = "Visit Ander"
+    const val BUTTON2_URL = "https://github.com/LoopRook/Ander"
+
+    // What earlier builds stored as the default; see currentDiscordButton2Text.
+    const val LEGACY_BUTTON2_LABEL = "Visit Metrolist"
+    const val LEGACY_BUTTON2_URL = "https://github.com/MetrolistGroup/Metrolist"
 
     const val STATE_TEMPLATE = "{artist.name}"
     const val DETAILS_TEMPLATE = "{song.name}"
@@ -25,3 +29,23 @@ object DiscordDefaults {
 
     const val DISCORD_SCOPES = "openid sdk.social_layer_presence"
 }
+
+/** The Discord button's old default text becomes Ander's; a text the owner wrote stays. */
+fun currentDiscordButton2Text(stored: String): String =
+    if (stored ==
+        DiscordDefaults.LEGACY_BUTTON2_LABEL
+    ) {
+        DiscordDefaults.BUTTON2_LABEL
+    } else {
+        stored
+    }
+
+/** The Discord button's old default address becomes Ander's; an address the owner wrote stays. */
+fun currentDiscordButton2Url(stored: String): String =
+    if (stored ==
+        DiscordDefaults.LEGACY_BUTTON2_URL
+    ) {
+        DiscordDefaults.BUTTON2_URL
+    } else {
+        stored
+    }

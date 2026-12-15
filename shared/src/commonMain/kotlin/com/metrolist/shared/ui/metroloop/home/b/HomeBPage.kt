@@ -62,7 +62,10 @@ import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
+import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
@@ -118,6 +121,13 @@ fun HomeBPage(
     scroll: ScrollState,
     bottomInset: Dp,
     accountButton: @Composable (Modifier) -> Unit,
+    // T90: [settled] is true once the first refresh has returned and [busy] while any refresh runs, quiet work included.
+    // With no part to show the page says why instead of staying blank; [failed] adds a Try again button ([onRetry]).
+    settled: Boolean = false,
+    online: Boolean = true,
+    busy: Boolean = false,
+    failed: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -131,6 +141,7 @@ fun HomeBPage(
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
         val realStatusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val pxPerUnit = density.density * metrics.scale
+        val room = rememberHomeBRoom(look, LocalHomeBAnimations.current)
         // The Today part's height follows its cards but never moves what the reader is looking at (see planTodayHeight).
         val wantedToday = layout.firstOrNull { it.part == HomeBPart.TODAY }?.height
         var todayShown by remember { mutableFloatStateOf(-1f) }
@@ -138,6 +149,9 @@ fun HomeBPage(
         val drawnLayout = if (shownToday != null) withTodayHeight(layout, shownToday) else layout
         val placement = homeBPagePlacement(drawnLayout, state, top, realStatusBar.value, metrics.scale)
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
+        // MetroLoop: T90
+        val hasParts = placement.sections.isNotEmpty()
+        val notice = homeEmptyNotice(settled, state.loading || busy, hasParts, online && !state.offline, failed)
         val todayTop = placement.sections.firstOrNull { it.section.part == HomeBPart.TODAY }?.top ?: 0f
         val view by rememberUpdatedState(TodayView(wantedToday, todayTop, viewportHeight.value / metrics.scale))
         LaunchedEffect(pxPerUnit) {
@@ -180,9 +194,20 @@ fun HomeBPage(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
-                    .height(metrics.dp(placement.contentEnd) + bottomInset)
-                    .homeBBackground(look, pxPerUnit),
+                    .then(if (notice == null) Modifier.height(metrics.dp(placement.contentEnd) + bottomInset) else Modifier)
+                    .homeBBackground(room, pxPerUnit),
             ) {
+                // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
+                if (notice != null) {
+                    HomeEmptyNoticeView(
+                        notice,
+                        look,
+                        metrics.scale,
+                        Modifier.padding(top = metrics.dp(placement.contentEnd + HOME_EMPTY_GAP), bottom = bottomInset),
+                        onRetry = onRetry,
+                        retryEnabled = !busy,
+                    )
+                }
                 placement.sections.forEach { drawn ->
                     val sceneTop = drawn.top
                     Box(

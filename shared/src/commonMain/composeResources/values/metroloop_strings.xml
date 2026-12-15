@@ -55,7 +55,7 @@
     <string name="metroloop_lyrics_kinetic">Kinetic</string>
     <string name="metroloop_lyrics_timeline">Timeline</string>
     <string name="metroloop_lyrics_instrumental_break">Instrumental break</string>
-    <!-- T39: Home styles (debug builds only). Names: Mural and Slate, one entry each. -->
+    <!-- T39: Home styles. Names: Mural and Slate, one entry each. -->
     <string name="metroloop_group_home">Home page</string>
     <string name="metroloop_home_style">Home style</string>
     <string name="metroloop_home_style_desc">Outside the player, these colours replace the app theme. The player keeps the app theme.</string>
@@ -101,7 +101,7 @@
     <string name="metroloop_home_color_wine">Wine</string>
     <string name="metroloop_home_color_charcoal">Charcoal</string>
     <string name="metroloop_home_color_yellow">Yellow</string>
-    <!-- T40: Home bottom bar settings (debug builds only). -->
+    <!-- T40: Home bottom bar settings. -->
     <string name="metroloop_home_bar_shape">Bar shape</string>
     <string name="metroloop_home_bar_shape_floating">Floating</string>
     <string name="metroloop_home_bar_shape_edge">Edge to edge</string>
@@ -111,14 +111,14 @@
     <string name="metroloop_home_bar_material_mica">Mica</string>
     <string name="metroloop_home_bar_material_solid">Solid</string>
     <string name="metroloop_home_bar_no_blur">This phone can't blur what's behind the bar, so Frosted and Acrylic look like Solid.</string>
-    <!-- T42: what the home tabs do on an opened page (debug builds only). -->
+    <!-- T42: what the home tabs do on an opened page. -->
     <string name="metroloop_home_opened_tabs">Tabs on opened pages</string>
     <string name="metroloop_home_opened_tabs_desc">What the tabs do when you open an album, a playlist or Settings.</string>
     <string name="metroloop_home_opened_tabs_shrink_now">Shrink right away</string>
     <string name="metroloop_home_opened_tabs_stay">Stay</string>
     <string name="metroloop_home_opened_tabs_shrink_on_scroll">Shrink on scroll</string>
     <string name="metroloop_home_opened_tabs_hide">Hide</string>
-    <!-- T48: icons only in the bottom bar (debug builds only). -->
+    <!-- T48: icons only in the bottom bar. -->
     <string name="metroloop_home_bar_names">Tab names</string>
     <string name="metroloop_home_bar_names_desc">Shows each name under its icon and makes the bar a little higher.</string>
     <!-- T44: reasons for the three picks under "Three for today". -->
@@ -137,7 +137,7 @@
     <string name="metroloop_release_reason_liked_songs">By %1$s. You've liked their songs</string>
     <string name="metroloop_release_reason_similar">%1$s fans like %2$s</string>
     <string name="metroloop_release_reason_on_youtube">New on YouTube Music</string>
-    <!-- T47: the plain test page for today's picks (debug builds only). -->
+    <!-- T47: the plain test page for today's picks (test builds only). -->
     <string name="metroloop_picks_test_title">Today's picks (test)</string>
     <string name="metroloop_picks_leaders">Leaders</string>
     <!-- T58: the Podcasts/Music button in the bottom bar, and the plain podcast side until its page is built. -->
@@ -149,7 +149,6 @@
     <string name="metroloop_podcast_saved">Saved episodes</string>
     <string name="metroloop_podcast_dial_label">minutes left</string>
     <string name="metroloop_podcast_dial_desc">%1$s minutes left</string>
-    <string name="metroloop_podcast_tip">Tap a cube to switch to another unfinished episode</string>
     <string name="metroloop_podcast_play">Play %1$s</string>
     <string name="metroloop_podcast_swap">Switch to %1$s</string>
     <string name="metroloop_podcast_time_heading">How long have you got?</string>
@@ -192,7 +191,7 @@
     <string name="metroloop_picks_somewhere_near">Somewhere near</string>
     <string name="metroloop_picks_come_back">Come back</string>
     <string name="metroloop_picks_not_today">Not today</string>
-    <string name="metroloop_picks_used">You used to play these</string>
+    <string name="metroloop_picks_used">It's been a while</string>
     <string name="metroloop_picks_releases">New this week</string>
     <string name="metroloop_picks_web">The web</string>
     <string name="metroloop_picks_sample">Sample starts at %1$d s</string>
@@ -202,7 +201,7 @@
     <string name="metroloop_picks_day">Day: %1$s</string>
     <string name="metroloop_picks_mix_settled">Mix: settled</string>
     <string name="metroloop_picks_mix_waiting">Mix: waiting for radio</string>
-    <!-- T49: style B's Home page, its top buttons and settings (debug builds only). -->
+    <!-- T49: style B's Home page, its top buttons and settings. -->
     <string name="metroloop_home_liked_music">Liked music</string>
     <string name="metroloop_home_podcasts_sits">Podcasts sits</string>
     <string name="metroloop_home_podcasts_switch">Switch at the top</string>
@@ -210,9 +209,8 @@
     <!-- T59: style A's frame, until its parts are built. -->
     <string name="metroloop_homea_carry_on">Carry on</string>
     <string name="metroloop_homea_also_unfinished">Also unfinished</string>
-    <!-- T62: style A's web, without sound until part 6 (debug builds only). -->
-    <string name="metroloop_homea_web_help">Tap a cover to go there.</string>
-    <!-- T61: style A's Three for today, New this week and You used to play these (debug builds only). -->
+    <!-- T62: style A's web, without sound until part 6. -->
+    <!-- T61: style A's Three for today, New this week and It's been a while. -->
     <string name="metroloop_homea_today_counter">%1$d of %2$d</string>
     <string name="metroloop_homea_open">Open</string>
     <string name="metroloop_homea_today_date">%1$s %2$d %3$s</string>
@@ -248,15 +246,14 @@
     <string name="metroloop_home_cube_sides_acrylic">Acrylic</string>
     <string name="metroloop_home_cube_sides_plain">Plain</string>
     <string name="metroloop_home_cube_sides_cover_art">Cover art</string>
-    <!-- T51: style B "Three for today" and "New this week" (debug builds only). -->
+    <!-- T51: style B "Three for today" and "New this week". -->
     <string name="metroloop_homeb_today_panel_desc">%1$s. %2$s</string>
     <string name="metroloop_homeb_new_heading">new this week</string>
     <string name="metroloop_homeb_new_play_album">Play %1$s</string>
     <string name="metroloop_homeb_new_open_album">Open album</string>
     <string name="metroloop_homeb_new_caption_desc">%1$s. %2$s</string>
-    <!-- T52: the web of style B's page (debug builds only). -->
+    <!-- T52: the web of style B's page. -->
     <string name="metroloop_homeb_web_heading">Try something new</string>
-    <string name="metroloop_homeb_web_help">Tap an artist to go there.</string>
     <string name="metroloop_homeb_web_open_artist">Open %1$s</string>
     <string name="metroloop_homeb_web_play_most">You play them most</string>
     <string name="metroloop_homeb_web_similar">Similar to %1$s</string>
@@ -269,9 +266,13 @@
     <string name="metroloop_homeb_mix_play">Play your mix</string>
     <string name="metroloop_homeb_mix_getting_ready">Getting %1$s's mix ready…</string>
     <string name="metroloop_homeb_mix_lead_this">Lead with %1$s</string>
-    <string name="metroloop_homea_mix_one_mix">One mix, with %1$s, %2$s and songs you haven't heard.</string>
-    <string name="metroloop_homea_mix_one_mix_two">One mix, with %1$s and songs you haven't heard.</string>
-    <string name="metroloop_homea_mix_one_mix_one">One mix of songs you know and songs you haven't heard.</string>
+    <string name="metroloop_homea_mix_one_mix">With %1$s, %2$s and songs you haven't heard.</string>
+    <string name="metroloop_homea_mix_one_mix_two">With %1$s and songs you haven't heard.</string>
+    <string name="metroloop_homea_mix_one_mix_one">Songs you know and songs you haven't heard.</string>
+    <!-- T93: used while a mix has no songs that are new to the owner, or is not ready yet, so nothing is promised. -->
+    <string name="metroloop_homea_mix_known">With %1$s, %2$s and more of your music.</string>
+    <string name="metroloop_homea_mix_known_two">With %1$s and more of your music.</string>
+    <string name="metroloop_homea_mix_known_one">A mix of your music.</string>
     <string name="metroloop_homea_mix_title">Your
 Mix</string>
     <string name="metroloop_homea_mix_numbers">%1$s · %2$s, %3$s</string>
@@ -328,10 +329,26 @@ to you</item>
     <string name="metroloop_home_play_buttons">Play buttons on Your shows</string>
     <string name="metroloop_home_play_buttons_desc">Off: tapping a row plays its newest episode. On: rows get a play button and tapping a row opens the show.</string>
     <string name="metroloop_home_chip_tint">Tint show chips by cover</string>
-    <string name="metroloop_home_dark_tint">Dark tint</string>
-    <string name="metroloop_home_dark_tint_desc">Temporary, for choosing a value. How much of the Your Mix cover colours the top of the Dark page.</string>
+    <string name="metroloop_home_tint_follows">Colour follows what's playing</string>
+    <string name="metroloop_home_tint_follows_desc">On: the top of the page takes the colour of the song that is playing, and the Your Mix cover in front when nothing plays. Off: always the Your Mix cover in front.</string>
     <string name="metroloop_home_chip_tint_desc">The chips under Library take a wash of the show cover colour.</string>
     <string name="metroloop_home_shows_look">Your shows look</string>
     <string name="metroloop_home_shows_look_list">List</string>
     <string name="metroloop_home_shows_look_row">Sideways row</string>
+    <!-- T90: the music page of Mural and Slate when a finished refresh left nothing to show. -->
+    <string name="metroloop_home_empty_offline_title">You're offline</string>
+    <string name="metroloop_home_empty_offline_line">Connect once and Home fills up.</string>
+    <string name="metroloop_home_empty_nothing_title">Nothing here yet</string>
+    <string name="metroloop_home_empty_nothing_line">Play a few songs and Home fills up.</string>
+    <string name="metroloop_home_empty_failed_title">Home didn't load</string>
+    <string name="metroloop_home_empty_failed_line">Check your connection and try again.</string>
+    <string name="metroloop_home_empty_try_again">Try again</string>
+    <string name="metroloop_app_icon_red_at_night">Red at night</string>
+    <string name="metroloop_app_icon_red">Red</string>
+    <string name="metroloop_app_icon_black_and_white">Black and white</string>
+    <string name="metroloop_app_icon_paper">Paper</string>
+    <string name="metroloop_app_icon_blue">Blue</string>
+    <string name="metroloop_app_icon_forest">Forest</string>
+    <string name="metroloop_app_icon_coral_on_navy">Coral on navy</string>
+    <string name="metroloop_app_icon_lilac">Lilac</string>
 </resources>

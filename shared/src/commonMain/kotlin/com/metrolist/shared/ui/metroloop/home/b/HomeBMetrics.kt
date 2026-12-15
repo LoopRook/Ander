@@ -11,6 +11,7 @@ package com.metrolist.shared.ui.metroloop.home.b
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeTopButtons
+import com.metrolist.shared.ui.metroloop.home.mixIsAPart
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.YourMix
 
@@ -135,7 +136,7 @@ fun homeBPartHasData(
     state: HomePicksState,
 ): Boolean =
     when (part) {
-        HomeBPart.MIX -> state.leaders.isNotEmpty() || (state.mix != null && state.mixSettled)
+        HomeBPart.MIX -> mixIsAPart(state)
         HomeBPart.TODAY -> state.today.isNotEmpty()
         HomeBPart.NEW -> state.releases.isNotEmpty()
         HomeBPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
