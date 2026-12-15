@@ -90,7 +90,13 @@ class MetroLoopLogoGuardTest {
                 removed.findAll(text).map { "${file.path}: ${it.value}" }.toList()
             }
         assertTrue(offenders.isEmpty(), "Metrolist icon names are back:\n" + offenders.distinct().joinToString("\n"))
-        val names = File(repo, "androidApp/src").walkTopDown().filter(File::isFile).filterNot(::isBuildOutput).map { it.name }.toList()
+        val names =
+            File(repo, "androidApp/src")
+                .walkTopDown()
+                .filter(File::isFile)
+                .filterNot(::isBuildOutput)
+                .map { it.name }
+                .toList()
         val back = names.filter { removed.containsMatchIn(it) }
         assertTrue(back.isEmpty(), "a Metrolist icon file is back: $back")
     }
@@ -100,15 +106,20 @@ class MetroLoopLogoGuardTest {
         // A colour with ten digits, say, makes aapt2 stop the whole build. Only 3, 4, 6 or 8 hex digits are valid.
         val literal = Regex("(?<=[\"'>])#([0-9A-Za-z]*)(?=[\"'<])")
         val bad =
-            File(repo, "androidApp/src").listFiles { f -> f.isDirectory }.orEmpty().flatMap { set ->
-                File(set, "res").walkTopDown().filter { it.isFile && it.extension == "xml" }.toList()
-            }.flatMap { file ->
-                literal.findAll(file.readText()).filter {
-                    val digits = it.groupValues[1]
-                    digits.length !in setOf(3, 4, 6, 8) || !digits.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' }
+            File(repo, "androidApp/src")
+                .listFiles { f -> f.isDirectory }
+                .orEmpty()
+                .flatMap { set ->
+                    File(set, "res").walkTopDown().filter { it.isFile && it.extension == "xml" }.toList()
+                }.flatMap { file ->
+                    literal
+                        .findAll(file.readText())
+                        .filter {
+                            val digits = it.groupValues[1]
+                            digits.length !in setOf(3, 4, 6, 8) || !digits.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' }
+                        }.map { "${file.path}: ${it.value}" }
+                        .toList()
                 }
-                    .map { "${file.path}: ${it.value}" }.toList()
-            }
         assertTrue(bad.isEmpty(), "unreadable colour literals:\n" + bad.joinToString("\n"))
     }
 
@@ -192,10 +203,12 @@ class MetroLoopLogoGuardTest {
                     result += mutableListOf(cur)
                     cmd = "L"
                 }
+
                 "L" -> {
                     cur = doubleArrayOf(tokens[i++].toDouble(), tokens[i++].toDouble())
                     result.last() += cur
                 }
+
                 "C" -> {
                     val v = DoubleArray(6) { tokens[i++].toDouble() }
                     for (k in 1..8) {
@@ -209,7 +222,10 @@ class MetroLoopLogoGuardTest {
                     }
                     cur = doubleArrayOf(v[4], v[5])
                 }
-                else -> error("unsupported path command $cmd")
+
+                else -> {
+                    error("unsupported path command $cmd")
+                }
             }
         }
         return result
@@ -243,7 +259,9 @@ class MetroLoopLogoGuardTest {
         val manifestText = manifest.readText()
         val inManifest =
             Regex("<activity-alias[^>]*?android:name=\"\\.(\\w+)\"[^>]*?android:enabled=\"(true|false)\"[^>]*?android:icon=\"([^\"]+)\"")
-                .findAll(manifestText).map { Triple(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }.toList()
+                .findAll(manifestText)
+                .map { Triple(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }
+                .toList()
         val expected = choices.map { it.alias } + legacyAliases
         assertEquals(expected.sorted(), inManifest.map { it.first }.sorted())
         for ((name, enabled, icon) in inManifest.filter { it.first in legacyAliases }) {
@@ -259,9 +277,23 @@ class MetroLoopLogoGuardTest {
     fun storedIconNamesFromMetrolistResolveToTheDefault() {
         val oldNames =
             listOf(
-                "ORIGINAL", "AURUM_DARK", "AURUM_LIGHT", "HAZE_DARK", "ARCTIC_HAZE", "LEAP_DARK", "LAVENDER_LEAP", "METROMALLOW",
-                "PRIDE_SPECIAL", "PRIDE_SPECTRUM", "STATIC", "ZENITH_WHITE", "ZENITH_BLACK", "GRADIENT", "GRADIENT_LIGHT",
-                "TRAIN_BLACK", "TRAIN_WHITE",
+                "ORIGINAL",
+                "AURUM_DARK",
+                "AURUM_LIGHT",
+                "HAZE_DARK",
+                "ARCTIC_HAZE",
+                "LEAP_DARK",
+                "LAVENDER_LEAP",
+                "METROMALLOW",
+                "PRIDE_SPECIAL",
+                "PRIDE_SPECTRUM",
+                "STATIC",
+                "ZENITH_WHITE",
+                "ZENITH_BLACK",
+                "GRADIENT",
+                "GRADIENT_LIGHT",
+                "TRAIN_BLACK",
+                "TRAIN_WHITE",
             )
         for (name in oldNames) assertEquals(AppIconChoices.DEFAULT, AppIconChoices.resolve(name), name)
         assertEquals(AppIconChoices.DEFAULT, AppIconChoices.resolve(null))

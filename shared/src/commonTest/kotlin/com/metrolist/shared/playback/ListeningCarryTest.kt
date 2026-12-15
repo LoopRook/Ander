@@ -19,7 +19,7 @@ class ListeningCarryTest {
         carry.finished("a", 40_000L, counted = true)
         carry.carryOver("a")
         assertEquals(ListeningCarry.Finished(40_000L, true), carry.takeFor("a"))
-        assertNull("used once", carry.takeFor("a"))
+        assertNull(carry.takeFor("a"), "used once")
     }
 
     @Test

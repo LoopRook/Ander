@@ -66,7 +66,10 @@ class MetroLoopBrandNameTest {
         assertTrue(files.size > 50, "expected the string files of every language, found ${files.size}")
         val offenders =
             files.flatMap { file ->
-                val language = file.parentFile.name.removePrefix("values").removePrefix("-")
+                val language =
+                    file.parentFile.name
+                        .removePrefix("values")
+                        .removePrefix("-")
                 stringsIn(file)
                     .filter { (key, text) -> key !in allowed && "$language:$key" !in allowed && name.containsMatchIn(text) }
                     .map { (key, text) -> "${file.parentFile.name}/${file.name}: $key = ${text.trim().take(80)}" }
