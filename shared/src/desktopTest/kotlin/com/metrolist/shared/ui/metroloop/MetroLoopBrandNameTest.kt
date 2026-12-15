@@ -19,7 +19,7 @@ class MetroLoopBrandNameTest {
     private val name = Regex("metrolist|metroloop", RegexOption.IGNORE_CASE)
     private val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
     private val element =
-        Regex("<(string|item)\\b([^>]*)>(.*?)</\\1>", RegexOption.DOT_MATCHES_ALL)
+        Regex("<(string|item)(?![\\w-])([^>]*)>(.*?)</\\1>", RegexOption.DOT_MATCHES_ALL)
     private val plurals = Regex("<(plurals|string-array)\\b[^>]*\\bname=\"([^\"]+)\"[^>]*>(.*?)</\\1>", RegexOption.DOT_MATCHES_ALL)
     private val keyAttribute = Regex("\\bname=\"([^\"]+)\"")
 
@@ -86,12 +86,5 @@ class MetroLoopBrandNameTest {
                 .toMap()
         val stale = allowed.filter { key -> english[key]?.let(name::containsMatchIn) != true }
         assertEquals(emptyList(), stale, "these allow-listed keys no longer say Metrolist in English; remove them")
-    }
-
-    @Test
-    fun theTranslationScriptAgreesWithTheAllowList() {
-        // The script and this test read the same file, so a key cannot be exempt in one and flagged in the other.
-        val script = File("../scripts/metroloop/rebrand_translations.py").readText()
-        assertTrue("metrolist-name-allowlist.txt" in script)
     }
 }

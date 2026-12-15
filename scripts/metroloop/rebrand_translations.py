@@ -26,7 +26,7 @@ RESOURCES = REPO / "shared" / "src" / "commonMain" / "composeResources"
 ALLOWLIST = HERE / "metrolist-name-allowlist.txt"
 
 NAME = re.compile(r"metrolist|metroloop", re.IGNORECASE)
-ELEMENT = re.compile(r"(<(?P<tag>string|item)\b(?P<attrs>[^>]*)>)(?P<text>.*?)(</(?P=tag)>)", re.DOTALL)
+ELEMENT = re.compile(r"(<(?P<tag>string|item)(?![\w-])(?P<attrs>[^>]*)>)(?P<text>.*?)(</(?P=tag)>)", re.DOTALL)
 KEY = re.compile(r'\bname="([^"]+)"')
 # Scripts other than Latin that spell the name out in their own letters (found by searching every translation).
 TRANSLITERATIONS = re.compile("مترولیست|मेट्रोलिस्ट")
