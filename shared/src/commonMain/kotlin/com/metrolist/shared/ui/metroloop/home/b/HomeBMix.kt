@@ -222,16 +222,18 @@ fun HomeBMix(
                     mixLook = mixLook,
                     cubeSides = cubeSides,
                     back = !front && !isLead,
-                    playTitle = starters.getOrNull(index)?.title?.takeIf { mixLook != HomeMixLook.NAMES },
+                    playTitle = starters.getOrNull(index)?.title,
                     onTap =
-                        if (!slot.shown || isLead) {
+                        if (!slot.shown) {
                             null
-                        } else if (mixLook == HomeMixLook.NAMES) {
-                            { wheelScope.launch { wheelState.animateScrollToItem(index) } }
                         } else if (starter) {
                             {
                                 mix?.let { actions.playSongs(it.songs, it.songs.indexOf(starters[index]).coerceAtLeast(0)) }
                             }
+                        } else if (isLead) {
+                            null
+                        } else if (mixLook == HomeMixLook.NAMES) {
+                            { wheelScope.launch { wheelState.animateScrollToItem(index) } }
                         } else {
                             {
                                 order = nextOrder(order, index)
