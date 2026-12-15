@@ -65,12 +65,12 @@ import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
-import com.metrolist.shared.playback.MusicQueueSnapshot // MetroLoop: T87
 import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.decodePersistPlayerState
 import com.metrolist.android.playback.automix.AutomixAnalysisScheduler
 import com.metrolist.android.playback.automix.AutomixTracks
 import com.metrolist.android.playback.sample.AndroidFullSongHost // MetroLoop: T87
+import com.metrolist.android.playback.sample.KeptQueueRecord // MetroLoop: T87
 import com.metrolist.android.playback.sample.KeptQueueStorage // MetroLoop: T87
 import com.metrolist.android.playback.sample.SamplePlayer // MetroLoop: T85
 import com.metrolist.android.playback.sample.takeKeptQueue // MetroLoop: T87
@@ -123,6 +123,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.playlistOccurrenceIdentity
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.playback.MusicQueueSnapshot // MetroLoop: T87
 import com.metrolist.shared.playback.PauseOnMuteController
 import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailure
@@ -1037,15 +1038,18 @@ class MusicService :
      * normal play, so it counts in history like any other.
      */
     private fun playFullSongQueue(song: SongItem) {
-        _repeatMode.value = Player.REPEAT_MODE_OFF
+        val before = player.queueState.value.entries.map { it.key }
         playQueue(listOf(song), 0, queueTitle = null, finite = true, shuffleModeEnabled = false, songsOnly = true, startPlaying = true)
+        // Repeat and the recommendation lock change only once the one-song queue is really in place (a blocked song replaces nothing).
+        if (player.queueState.value.entries.map { it.key } == before) return
+        _repeatMode.value = Player.REPEAT_MODE_OFF
         queueCoordinator.lockRecommendationsForSelectedSong()
     }
 
     /**
      * MetroLoop: T87. Puts the owner's kept queue back at its index and position, with its shuffle and repeat, playing only if
-     * it was playing. Decoding a long queue is done off the main thread by the host; this is the quick part, on the main
-     * thread. After a failed load the failed song's error stays (no stop), and a return in this process also puts back the
+     * it was playing. The host prepared the queue off the main thread while the Full song played; this is the quick part, on
+     * the main thread, with no gap. False (nothing stopped) when there is no queue to put back. After a failed load the failed song's error stays (no stop), and a return in this process also puts back the
      * playlist paging and radio continuation the queue had.
      */
     private fun commitKeptQueue(
@@ -1053,11 +1057,12 @@ class MusicService :
         play: Boolean,
         live: Any?,
         afterFailure: Boolean,
-    ) {
+    ): Boolean {
         @Suppress("UNCHECKED_CAST")
         val (restoredState, restoredQueue) = prepared as Pair<PersistPlayerState, MusicQueueSnapshot>
+        // Nothing is stopped before there is a queue to put back.
+        if (restoredQueue.displayedItems.isEmpty()) return false
         if (!afterFailure) player.stop()
-        if (restoredQueue.displayedItems.isEmpty()) return
         // The owner's song continues its earlier history and scrobble session and is not counted twice.
         restoredQueue.displayedItems.getOrNull(restoredQueue.currentIndex)?.id?.let { id ->
             listeningHistory.carryOver(id)
@@ -1072,7 +1077,9 @@ class MusicService :
                 replaceExisting = true,
                 live = live as? AndroidQueueCoordinator.LiveQueueSession,
             )
-        if (restored && play) player.resume()
+        if (!restored) return false
+        if (play) player.resume()
+        return true
     }
 
     /** MetroLoop: T87. Whether a warm-up may use the network now: not on metered data with Data Saver on. */
@@ -1155,7 +1162,8 @@ class MusicService :
                 playOne = ::playFullSongQueue,
                 playNormal = { playSongRadio(it, startPositionMs = 0L, startPlaying = true, startVideo = false) },
                 prepare = { state -> state.restoredPlaybackState(true, BlockedContent.snapshot()::isBlocked) },
-                commit = { prepared, _, play, live, afterFailure -> commitKeptQueue(prepared, play, live, afterFailure) },
+                rawPrepared = { state -> state.queueSnapshot?.takeIf { it.displayedItems.isNotEmpty() }?.let { state to it } },
+                commit = ::commitKeptQueue,
                 appendToLive = { songs -> player.addToQueue(songs, playNext = false) },
                 queueEdited = { sound.onQueueChanged() },
             )
@@ -3343,6 +3351,7 @@ class MusicService :
         }
 
     internal fun savePlaybackState() {
+        KeptQueueStorage.shared.retryFailed() // MetroLoop: T87, a kept-queue clear that failed is tried again
         if (!playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
         val decision =
             decidePlaybackCheckpoint(
@@ -3402,18 +3411,28 @@ class MusicService :
 
     internal suspend fun awaitPlaybackRestore() = playbackRestoreJob.join()
 
+    /** MetroLoop: T87. Reads and clears the kept queue off the main thread; any failure but a cancel means "none". */
+    private suspend fun takeKept(): KeptQueueRecord? =
+        try {
+            withContext(Dispatchers.IO) { takeKeptQueue() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+
     private suspend fun restorePersistedPlayback() {
         queueCoordinator.restoreShuffleMode()
         if (!Settings.shared.persistentQueue) {
             Settings.shared.pendingContinuePlayback = false
-            runCatching { takeKeptQueue() } // MetroLoop: T87, nothing is brought back when queues are not remembered
+            takeKept() // MetroLoop: T87, nothing is brought back when queues are not remembered
             return
         }
         val expectedQueueSessionId = queueCoordinator.queueSessionId
         try {
             finalPlaybackPersistence?.join()
             // MetroLoop: T87. A queue kept aside for a Full song when the app died comes back instead of the one-song queue.
-            val keptRecord = runCatching { takeKeptQueue() }.getOrNull() // never throws for a bad record; the normal queue then loads
+            val keptRecord = takeKept() // never throws for a bad record; the normal queue then loads
             val raw = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackState }
             val restoreModes = Settings.shared.rememberShuffleAndRepeat
             val blocked = BlockedContent.snapshot()
@@ -3423,7 +3442,7 @@ class MusicService :
                     if (raw.isBlank()) null else runCatching { decodePersistPlayerState(raw, position) }.getOrNull()
                 }
             // A kept queue older than the normal saved queue is not the owner's latest: the normal one wins.
-            val kept = keptRecord?.takeIf { keptQueueIsFresh(it.savedAtMs, normal?.savedAtMs ?: 0L) }
+            val kept = keptRecord?.takeIf { keptQueueIsFresh(it.state.savedAtMs, normal?.savedAtMs ?: 0L) }
             if (normal == null && kept == null) {
                 Settings.shared.pendingContinuePlayback = false
                 return

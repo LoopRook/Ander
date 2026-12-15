@@ -117,9 +117,6 @@ interface FullSongHost {
     /** True when the queue is not the one-song queue the host made (an edit or another play the host has not been told of yet). */
     fun queueChangedSinceMade(): Boolean
 
-    /** True while a return is being prepared: the one-song queue must still not be saved as the owner's. */
-    val returning: Boolean get() = false
-
     /** The service is going away. The kept queue stays in storage: it comes back at the next start. */
     fun shutdown() = Unit
 }
@@ -151,8 +148,8 @@ class WebSoundController(
     /** T87. True while a Full song is the owner's music: the one-song queue must not be extended. */
     val fullSongActive: Boolean get() = fullModel.active
 
-    /** T87. The live queue is a Full song's one-song queue that is not the owner's (also after it ended, and during a return). */
-    val keepsOneSongQueue: Boolean get() = fullModel.active || fullModel.leftover || full?.returning == true
+    /** T87. The live queue is a Full song's one-song queue that is not the owner's (also after it ended, until the owner changes the queue). */
+    val keepsOneSongQueue: Boolean get() = fullModel.active || fullModel.leftover
 
     /** T87. Counts the times a Full song has handed the owner's queue back. A late "resume after a move" checks it. */
     var returnCount: Long = 0

@@ -151,7 +151,7 @@ internal class PlaybackPersistenceWriter(
                 if (structureUnchanged) {
                     checkNotNull(previous)
                 } else {
-                    val next = state.copy(revision = UUID.randomUUID().toString(), savedAtMs = System.currentTimeMillis()) // MetroLoop: T87
+                    val next = state.copy(revision = UUID.randomUUID().toString())
                     writeStoredValue(playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), next))
                     lastState = next
                     next

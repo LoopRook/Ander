@@ -41,7 +41,7 @@ class FullSongHostTest {
     private fun record(
         wasPlaying: Boolean = true,
         savedAtMs: Long = 0L,
-    ) = KeptQueueRecord(wasPlaying = wasPlaying, state = state(), savedAtMs = savedAtMs)
+    ) = KeptQueueRecord(wasPlaying = wasPlaying, state = state().copy(savedAtMs = savedAtMs))
 
     // ---- format ----
 
@@ -55,7 +55,7 @@ class FullSongHostTest {
         assertEquals("Invented queue", back.state.queueTitle)
         assertEquals(listOf("a", "b", "c"), back.state.queueSnapshot!!.displayedItems.map { it.id })
         assertTrue(back.wasPlaying)
-        assertEquals(777L, back.savedAtMs)
+        assertEquals(777L, back.state.savedAtMs)
     }
 
     @Test
@@ -131,27 +131,33 @@ class FullSongHostTest {
                     maxTries = 5,
                 )
             storage.clear()
-            assertTrue(storage.lastFailed)
             advanceTimeBy(50)
             storage.awaitIdle()
             assertEquals(listOf(""), written)
-            assertFalse(storage.lastFailed)
+            assertNull(storage.failed)
         }
 
     @Test
-    fun aClearThatNeverSucceedsIsReportedNotSwallowed() =
+    fun aClearThatNeverSucceedsIsRememberedAndTriedAgainAtTheNextNormalSave() =
         runTest {
+            var diskWorks = false
+            val written = ArrayList<String>()
             val storage =
                 KeptQueueStorage(
                     CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-                    sink = { throw IllegalStateException("disk") },
+                    sink = { if (diskWorks) written += it else throw IllegalStateException("disk") },
                     retryDelayMs = 10,
                     maxTries = 3,
                 )
             storage.clear()
             advanceTimeBy(100)
             storage.awaitIdle()
-            assertTrue(storage.lastFailed)
+            assertEquals("", storage.failed)
+            diskWorks = true
+            storage.retryFailed()
+            storage.awaitIdle()
+            assertEquals(listOf(""), written)
+            assertNull(storage.failed)
         }
 
     @Test
@@ -175,7 +181,7 @@ class FullSongHostTest {
             val storage = KeptQueueStorage(CoroutineScope(UnconfinedTestDispatcher(testScheduler)), sink = {})
             var stored = encodeKeptQueue(record(savedAtMs = 5))
             val first = takeKeptQueue(storage, read = { stored }, clear = { stored = "" })
-            assertEquals(5L, first!!.savedAtMs)
+            assertEquals(5L, first!!.state.savedAtMs)
             assertEquals("", stored)
             assertNull(takeKeptQueue(storage, read = { stored }, clear = { stored = "" }))
             stored = "{broken"
@@ -199,12 +205,14 @@ class FullSongHostTest {
         var keys: List<Long> = listOf(1L, 2L, 3L),
         persist: Boolean = true,
         var playTakes: Boolean = true,
-        var nowMs: Long = 1_000L,
-        val onPrepare: () -> Unit = {},
+        val prepareFails: Int = 0,
+        val rawOk: Boolean = true,
+        val commitOk: Boolean = true,
     ) {
         val written = ArrayList<String>()
         val calls = ArrayList<String>()
         var edited = 0
+        var prepares = 0
         val dispatcher = UnconfinedTestDispatcher(scope.testScheduler)
         val storage = KeptQueueStorage(CoroutineScope(dispatcher), sink = { written += it })
         val host =
@@ -221,22 +229,26 @@ class FullSongHostTest {
                 },
                 playNormal = { calls += "normal(${it.id})" },
                 prepare = {
-                    onPrepare()
+                    prepares++
+                    if (prepares <= prepareFails) throw IllegalStateException("decode failed")
                     "prepared"
                 },
-                commit = { prepared, st, play, live, afterFailure ->
-                    calls += "commit($prepared,${st.currentMediaItemIndex},$play,$live,$afterFailure)"
-                    keys = listOf(1L, 2L, 3L)
+                rawPrepared = { if (rawOk) "raw" else null },
+                commit = { prepared, play, live, afterFailure ->
+                    if (prepared != "raw" || commitOk) {
+                        calls += "commit($prepared,$play,$live,$afterFailure)"
+                        keys = listOf(1L, 2L, 3L)
+                    }
+                    commitOk
                 },
                 appendToLive = { songs -> calls += "append(${songs.joinToString(",") { it.id }})" },
                 queueEdited = { edited++ },
                 persistQueue = { persist },
-                clockMs = { nowMs },
             )
     }
 
     @Test
-    fun keepingWritesTheQueueWithItsTimeAndTheReturnClearsItAfterItIsBack() =
+    fun keepingWritesTheQueueWithItsTimeAndTheReturnClearsItOnlyAfterItIsBack() =
         runTest {
             val rig = Rig(this)
             rig.host.keepQueue(wasPlaying = false)
@@ -244,42 +256,79 @@ class FullSongHostTest {
             val stored = decodeKeptQueue(rig.written.single())!!
             assertFalse(stored.wasPlaying)
             assertFalse(stored.state.playWhenReady)
-            assertEquals(1_000L, stored.savedAtMs)
             assertTrue(rig.host.playFullSong(song("x")))
             rig.host.returnKept(play = false)
-            assertEquals(listOf("one(x)", "commit(prepared,1,false,live-session,false)"), rig.calls)
+            assertEquals(listOf("one(x)", "commit(prepared,false,live-session,false)"), rig.calls)
             assertEquals("", rig.written.last())
-            assertFalse(rig.host.returning)
         }
 
     @Test
-    fun theReturnPlaysOnlyWhenAskedAndPassesTheFailureFlag() =
+    fun theReturnUsesTheResultPreparedWhileTheFullSongPlayedAndPreparesNothingAgain() =
         runTest {
             val rig = Rig(this)
             rig.host.keepQueue(true)
-            rig.host.returnKept(play = false, afterFailure = true)
-            assertEquals(listOf("commit(prepared,1,false,live-session,true)"), rig.calls)
+            assertEquals(1, rig.prepares)
+            rig.host.returnKept(play = true, afterFailure = true)
+            assertEquals(1, rig.prepares)
+            assertEquals(listOf("commit(prepared,true,live-session,true)"), rig.calls)
         }
 
     @Test
-    fun theKeptQueueStaysInStorageUntilItIsReallyBack() =
+    fun aReturnPressedBeforeThePreparedResultIsReadyPreparesRightThere() =
         runTest {
-            val rig = Rig(this, onPrepare = { throw IllegalStateException("decode failed") })
+            val rig = Rig(this, prepareFails = 1) // the background attempt fails, so nothing is held
             rig.host.keepQueue(true)
             rig.host.returnKept(true)
-            assertTrue("nothing was committed", rig.calls.none { it.startsWith("commit") })
-            assertTrue("the kept copy stays for the next start", rig.written.none { it.isEmpty() })
-            assertFalse(rig.host.returning)
+            assertEquals(2, rig.prepares)
+            assertEquals(listOf("commit(prepared,true,live-session,false)"), rig.calls)
         }
 
     @Test
-    fun anEditWhileTheReturnIsPreparedWinsAndTheOwnersChoiceIsNotOverwritten() =
+    fun whenPreparingFailsTwiceTheSavedSongsAsTheyAreComeBack() =
         runTest {
-            lateinit var rig: Rig
-            rig = Rig(this, onPrepare = { rig.keys = listOf(77L) })
+            val rig = Rig(this, prepareFails = 3)
             rig.host.keepQueue(true)
             rig.host.returnKept(true)
-            assertTrue(rig.calls.none { it.startsWith("commit") })
+            assertEquals(listOf("commit(raw,true,live-session,false)"), rig.calls)
+            assertEquals("", rig.written.last())
+        }
+
+    @Test
+    fun aReturnThatCannotBeCommittedKeepsTheRecordInMemoryAndInStorage() =
+        runTest {
+            val rig = Rig(this, prepareFails = 3, commitOk = false)
+            rig.host.keepQueue(true)
+            rig.host.returnKept(true)
+            assertTrue("nothing was cleared", rig.written.none { it.isEmpty() })
+            // It can still be returned later (or merged), because it was not forgotten.
+            rig.host.mergeKept()
+            assertEquals(listOf("append(b,c)"), rig.calls)
+        }
+
+    @Test
+    fun aSecondFullSongStraightAfterTheEndKeepsTheOwnersQueueAndStillReturnsToIt() =
+        runTest {
+            val rig = Rig(this)
+            rig.host.keepQueue(true)
+            rig.host.playFullSong(song("f1"))
+            rig.host.returnKept(true)
+            assertEquals(listOf(1L, 2L, 3L), rig.keys)
+            rig.host.keepQueue(true) // the second Full song keeps what is live now: the owner's queue
+            rig.host.playFullSong(song("f2"))
+            rig.host.returnKept(true)
+            assertEquals(2, rig.calls.count { it.startsWith("commit") })
+            assertEquals("", rig.written.last())
+        }
+
+    @Test
+    fun castStraightAfterTheReturnHasNothingToMergeAndTheOwnersQueueIsLive() =
+        runTest {
+            val rig = Rig(this)
+            rig.host.keepQueue(true)
+            rig.host.playFullSong(song("f1"))
+            rig.host.returnKept(true)
+            rig.host.mergeKept()
+            assertEquals(listOf("one(f1)", "commit(prepared,true,live-session,false)"), rig.calls)
         }
 
     @Test
@@ -313,7 +362,7 @@ class FullSongHostTest {
             rig.host.keepQueue(true)
             assertTrue(rig.written.isEmpty())
             rig.host.returnKept(true)
-            assertEquals(listOf("commit(prepared,1,true,live-session,false)"), rig.calls)
+            assertEquals(listOf("commit(prepared,true,live-session,false)"), rig.calls)
         }
 
     @Test
@@ -330,6 +379,20 @@ class FullSongHostTest {
             assertTrue("the synchronous check sees an add before any event", rig.host.queueChangedSinceMade())
             rig.host.onQueueKeys(made + 7L)
             rig.host.onQueueKeys(emptyList())
+            assertEquals(1, rig.edited)
+        }
+
+    @Test
+    fun aFailedSecondFullSongKeepsWatchingTheFirstOnesQueue() =
+        runTest {
+            val rig = Rig(this)
+            rig.host.keepQueue(true)
+            rig.host.playFullSong(song("f1"))
+            rig.playTakes = false
+            assertFalse(rig.host.playFullSong(song("blocked")))
+            rig.keys = listOf(900L) // the owner plays something else
+            assertTrue(rig.host.queueChangedSinceMade())
+            rig.host.onQueueKeys(rig.keys)
             assertEquals(1, rig.edited)
         }
 

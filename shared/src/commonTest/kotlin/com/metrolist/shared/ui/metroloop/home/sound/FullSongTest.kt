@@ -198,7 +198,7 @@ class FullSongTest {
     @Test
     fun aKeptQueueOlderThanTheNormalSavedQueueIsIgnored() {
         assertTrue(keptQueueIsFresh(keptSavedAtMs = 2_000, normalSavedAtMs = 1_000))
-        assertTrue(keptQueueIsFresh(keptSavedAtMs = 1_000, normalSavedAtMs = 1_000))
+        assertFalse("a tie goes to the normal queue", keptQueueIsFresh(keptSavedAtMs = 1_000, normalSavedAtMs = 1_000))
         assertFalse(keptQueueIsFresh(keptSavedAtMs = 999, normalSavedAtMs = 1_000))
         assertTrue(keptQueueIsFresh(keptSavedAtMs = 5, normalSavedAtMs = 0))
         assertFalse(keptQueueIsFresh(keptSavedAtMs = 0, normalSavedAtMs = 1))

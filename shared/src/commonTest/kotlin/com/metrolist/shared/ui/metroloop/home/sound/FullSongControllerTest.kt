@@ -124,8 +124,6 @@ class FullSongControllerTest {
         }
 
         var changedSinceMade = false
-        var returningNow = false
-        override val returning: Boolean get() = returningNow
 
         override fun queueChangedSinceMade() = changedSinceMade
 
@@ -577,15 +575,42 @@ class FullSongControllerTest {
             assertEquals(null, rig.host.kept)
         }
 
+    // The return is synchronous: when the end or next call comes back the owner's queue is already live, so nothing that
+    // follows can land in the middle of it.
+
     @Test
-    fun theOneSongQueueStaysUnsavedWhileAReturnIsStillBeingPrepared() =
+    fun aSecondFullSongStraightAfterTheEndKeepsTheOwnersQueueNotTheOneSongQueue() =
         runTest {
             val rig = Rig(this, wants = true)
             rig.sound.fullSong("UC1", song("a"))
-            rig.host.returningNow = true
             rig.sound.onSongEnded(false)
-            assertTrue(rig.sound.keepsOneSongQueue)
-            rig.host.returningNow = false
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+            rig.sound.fullSong("UC2", song("b"))
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.kept)
+            rig.sound.onOwnerNext()
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+        }
+
+    @Test
+    fun castStraightAfterTheEndSeesTheOwnersQueueAndMergesNothing() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.onOwnerNext()
+            rig.sound.setClipsAllowed(false)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
+            assertFalse(rig.host.log.contains("merge"))
+        }
+
+    @Test
+    fun aPauseStraightAfterTheEndLeavesTheReturnedQueuePaused() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.onSongEnded(false)
+            rig.music.pause()
+            assertFalse(rig.music.wants)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.queue)
             assertFalse(rig.sound.keepsOneSongQueue)
         }
 

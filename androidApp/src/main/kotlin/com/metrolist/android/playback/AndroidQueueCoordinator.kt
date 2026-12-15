@@ -282,6 +282,7 @@ internal class AndroidQueueCoordinator(
             radioQueueParams = radioQueueParams,
             radioQueueExplicitFeed = radioQueueExplicitFeed,
             recommendationLocked = recommendationsLocked,
+            savedAtMs = System.currentTimeMillis(), // MetroLoop: T87, stamped when the state is built, not when it is written
         )
     }
 

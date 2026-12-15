@@ -15,23 +15,21 @@ import com.metrolist.shared.ui.metroloop.home.sound.FullSongHost
 import com.metrolist.shared.ui.metroloop.home.sound.fullSongQueueChanged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.CoroutineContext
 
-/** The owner's queue as it was when a Full song began. [wasPlaying] is also in [state] (`playWhenReady`). */
+/** The owner's queue as it was when a Full song began. [wasPlaying] is also in [state] (`playWhenReady`). Its time is `state.savedAtMs`. */
 @Serializable
 internal data class KeptQueueRecord(
     val version: Int = 1,
     val wasPlaying: Boolean,
     val state: PersistPlayerState,
-    /** When it was kept (ms since 1970). Older than the normal saved queue at the next start means it is ignored. */
-    val savedAtMs: Long = 0L,
 )
 
 internal fun encodeKeptQueue(record: KeptQueueRecord): String = playbackPersistenceJson.encodeToString(KeptQueueRecord.serializer(), record)
@@ -67,8 +65,8 @@ internal suspend fun takeKeptQueue(
 
 /**
  * Writes the kept queue, latest request wins: only the newest request is written, so a clear can never wait behind an older
- * write, and nothing writes after it. A failed write is tried again a few times; a newer request ends the retries. One
- * instance serves the whole process ([shared]), so a recreated service sees the same pending writes.
+ * write. A failed request is tried again a few times (a newer request ends the retries) and then remembered in [failed];
+ * [retryFailed] (called at the next normal save) tries it once more. One instance serves the whole process ([shared]).
  */
 internal class KeptQueueStorage(
     private val io: CoroutineScope,
@@ -76,84 +74,73 @@ internal class KeptQueueStorage(
     private val retryDelayMs: Long = 500L,
     private val maxTries: Int = 5,
 ) {
-    private sealed interface Op {
-        data class Write(
-            val record: KeptQueueRecord,
-        ) : Op
-
-        data object Clear : Op
-    }
-
     private val lock = Any()
-    private var pending: Op? = null
+    private var pending: String? = null // the text to write; "" clears
     private var running = false
     private var worker: Job? = null
 
-    /** True when the last request could not be written after all tries. Restore then relies on the saved times. */
     @Volatile
-    var lastFailed = false
+    var failed: String? = null
         private set
 
-    fun write(record: KeptQueueRecord) = submit(Op.Write(record))
+    fun write(record: KeptQueueRecord) {
+        submit(runCatching { encodeKeptQueue(record) }.getOrNull() ?: return)
+    }
 
-    fun clear() = submit(Op.Clear)
+    fun clear() = submit("")
 
-    private fun submit(op: Op) {
-        val start =
+    fun retryFailed() {
+        failed?.let { text -> if (synchronized(lock) { pending == null }) submit(text) }
+    }
+
+    private fun submit(text: String) {
+        val job =
             synchronized(lock) {
-                pending = op
+                pending = text
                 if (running) {
-                    false
+                    null
                 } else {
                     running = true
-                    true
+                    io.launch(start = CoroutineStart.LAZY) { drain() }.also { worker = it }
                 }
             }
-        if (start) {
-            val job = io.launch { drain() }
-            synchronized(lock) { if (running) worker = job }
-        }
+        job?.start()
     }
 
     private suspend fun drain() {
         while (true) {
-            val op =
+            val text =
                 synchronized(lock) {
                     val next = pending
                     pending = null
                     if (next == null) running = false
                     next
                 } ?: return
-            apply(op)
-        }
-    }
-
-    private suspend fun apply(op: Op) {
-        val text =
-            runCatching { if (op is Op.Write) encodeKeptQueue(op.record) else "" }
-                .getOrElse {
-                    lastFailed = true
-                    return
+            var tries = 0
+            while (tries < maxTries) {
+                if (tries > 0 && synchronized(lock) { pending != null }) break // a newer request has come
+                try {
+                    sink(text)
+                    failed = null
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed = text
+                    tries++
+                    delay(retryDelayMs)
                 }
-        repeat(maxTries) {
-            if (synchronized(lock) { pending != null }) return // a newer request has come: this one is out of date
-            try {
-                sink(text)
-                lastFailed = false
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                lastFailed = true
-                delay(retryDelayMs)
             }
         }
     }
 
     /** Returns when nothing is waiting or being written. */
     suspend fun awaitIdle() {
-        val job = synchronized(lock) { if (running) worker else null }
-        job?.join()
+        while (true) {
+            val job = synchronized(lock) { if (running) worker else return }
+            if (job == null || job.isCompleted) return
+            job.join()
+        }
     }
 
     companion object {
@@ -163,12 +150,18 @@ internal class KeptQueueStorage(
     }
 }
 
+/**
+ * The Android side of Full song. The owner's queue cannot change during a Full song, so it is prepared (decoded, filtered)
+ * off the main thread as soon as it is kept, and the return is one synchronous step on the main thread with no gap: nothing
+ * (a second Full song, a cast, a clip, a pause) can land in the middle. If the result is not ready yet it is prepared right
+ * there; a rare short hitch is better than a lost queue. The kept copy is forgotten, and storage cleared, only after the
+ * queue is really back.
+ */
 internal class AndroidFullSongHost(
     private val storage: KeptQueueStorage,
-    /** Runs the heavy preparation of a return and the main-thread commit. */
     private val scope: CoroutineScope,
     private val prepareContext: CoroutineContext = Dispatchers.Default,
-    /** The owner's queue as saved state, whatever the "Remember queue" setting says; null when there is none. */
+    /** The owner's queue as saved state (stamped with its time), whatever the "Remember queue" setting says; null when there is none. */
     private val snapshot: () -> PersistPlayerState?,
     /** What the coordinator holds live that a saved state cannot (paging, radio continuation); kept for a return in this process. */
     private val liveSession: () -> Any?,
@@ -177,48 +170,54 @@ internal class AndroidFullSongHost(
     private val playOne: (SongItem) -> Unit,
     /** The ordinary song play, as a tap on a song does it. */
     private val playNormal: (SongItem) -> Unit,
-    /** Off the main thread: turns the kept state into what [commit] needs. */
+    /** Turns the kept state into what [commit] needs (decodes and filters thousands of songs). */
     private val prepare: (PersistPlayerState) -> Any,
-    /** On the main thread: puts the kept queue back at its index and position; plays only when asked. */
-    private val commit: (prepared: Any, state: PersistPlayerState, play: Boolean, live: Any?, afterFailure: Boolean) -> Unit,
+    /** The saved songs as they are, when [prepare] fails twice; null when there are none. */
+    private val rawPrepared: (PersistPlayerState) -> Any?,
+    /**
+     * Main thread. Puts the kept queue back at its index and position, plays only when asked. False, with nothing touched (the
+     * player is not stopped), when the prepared queue is empty or could not be put back.
+     */
+    private val commit: (prepared: Any, play: Boolean, live: Any?, afterFailure: Boolean) -> Boolean,
     /** Adds songs behind the live queue without interrupting what plays. */
     private val appendToLive: (List<SongItem>) -> Unit,
     /** The one-song queue changed under us. */
     private val queueEdited: () -> Unit,
     private val persistQueue: () -> Boolean = { Settings.shared.persistentQueue },
-    private val clockMs: () -> Long = System::currentTimeMillis,
 ) : FullSongHost {
-    private var kept: KeptQueueRecord? = null
-    private var keptLive: Any? = null
+    private class Kept(
+        val record: KeptQueueRecord,
+        val live: Any?,
+    ) {
+        @Volatile
+        var prepared: Any? = null
+    }
 
-    @Volatile
-    private var returningNow = false
+    private var kept: Kept? = null
 
-    // The keys of the one-song queue this host made. Null while we are changing the queue ourselves, and when no Full song is on.
+    // The keys of the one-song queue this host made. Replaced only when a play has really replaced the queue.
     private var expected: List<Long>? = null
+    private var changing = false
 
     override val hasQueue: Boolean get() = queueKeys().isNotEmpty()
 
-    override val returning: Boolean get() = returningNow
-
     override fun keepQueue(wasPlaying: Boolean) {
         val state = snapshot() ?: return
-        val record =
-            KeptQueueRecord(
-                wasPlaying = wasPlaying,
-                state = state.copy(playWhenReady = wasPlaying, playbackState = if (wasPlaying) 3 else 1),
-                savedAtMs = clockMs(),
-            )
-        kept = record
-        keptLive = liveSession()
+        val record = KeptQueueRecord(wasPlaying = wasPlaying, state = state.copy(playWhenReady = wasPlaying, playbackState = if (wasPlaying) 3 else 1))
+        val held = Kept(record, liveSession()).also { kept = it }
+        scope.launch(prepareContext) { held.prepared = runCatching { prepare(record.state) }.getOrNull() }
         // The owner turned the saved queue off: nothing of theirs is written, so a killed app does not bring it back.
         if (persistQueue()) storage.write(record)
     }
 
     override fun playFullSong(song: SongItem): Boolean {
-        expected = null
         val before = queueKeys()
-        playOne(song)
+        changing = true
+        try {
+            playOne(song)
+        } finally {
+            changing = false
+        }
         val after = queueKeys()
         if (after.isEmpty() || after == before) return false
         expected = after
@@ -235,57 +234,50 @@ internal class AndroidFullSongHost(
         afterFailure: Boolean,
     ) {
         expected = null
-        val record = kept
-        val live = keptLive
-        kept = null
-        keptLive = null
-        if (record == null) {
+        val held = kept
+        if (held == null) {
             storage.clear()
             return
         }
-        returningNow = true
-        val keysAtStart = queueKeys()
-        scope.launch {
-            try {
-                val prepared = withContext(prepareContext) { prepare(record.state) }
-                // The owner changed the queue while it was prepared: their choice wins, and the kept copy is done with.
-                if (queueKeys() == keysAtStart) commit(prepared, record.state, play, live, afterFailure)
-                storage.clear()
-            } catch (e: CancellationException) {
-                throw e // the service is going away: the kept queue stays in storage and comes back at the next start
-            } catch (e: Exception) {
-                // Could not put it back now: it stays in storage for the next start.
-            } finally {
-                returningNow = false
-            }
-        }
+        val state = held.record.state
+        // The held result, else prepared here (twice if it throws), else the saved songs as they are. The first that is a
+        // non-empty queue wins; until then nothing is stopped.
+        val candidates =
+            sequenceOf(
+                { held.prepared },
+                { runCatching { prepare(state) }.getOrNull() },
+                { runCatching { prepare(state) }.getOrNull() },
+                { runCatching { rawPrepared(state) }.getOrNull() },
+            )
+        val back = candidates.mapNotNull { it() }.any { commit(it, play, held.live, afterFailure) }
+        if (!back) return // the record stays, in memory and in storage
+        kept = null
+        storage.clear()
     }
 
     override fun dropKept() {
         expected = null
         kept = null
-        keptLive = null
         storage.clear()
     }
 
     override fun mergeKept() {
         expected = null
-        val record = kept
+        val held = kept
         kept = null
-        keptLive = null
-        if (record != null) appendToLive(songsFromCurrentOnward(record.state))
+        if (held != null) appendToLive(songsFromCurrentOnward(held.record.state))
         storage.clear()
     }
 
     override fun queueChangedSinceMade(): Boolean {
         val watching = expected ?: return false
-        return fullSongQueueChanged(watching, queueKeys())
+        return !changing && fullSongQueueChanged(watching, queueKeys())
     }
 
     /** Every change of the queue's entries comes here; any change we did not make drops the kept queue. */
     fun onQueueKeys(keys: List<Long>) {
         val watching = expected ?: return
-        if (!fullSongQueueChanged(watching, keys)) return
+        if (changing || !fullSongQueueChanged(watching, keys)) return
         expected = null
         queueEdited()
     }
