@@ -264,7 +264,8 @@ internal fun WholeWordText(
     lineRatio: Float,
     modifier: Modifier = Modifier,
     fontFamily: FontFamily = homeFontFamily(),
-    letterSpacing: TextUnit = TextUnit.Unspecified,
+    // Never left unspecified: the app theme's own spacing would then be drawn but not measured.
+    letterSpacing: TextUnit = 0.sp,
 ) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {

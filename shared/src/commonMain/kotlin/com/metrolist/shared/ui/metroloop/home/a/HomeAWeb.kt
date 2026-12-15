@@ -513,7 +513,14 @@ private fun PetalsChipView(
     val fitted =
         remember(name, baseSp, fontScale, pxPerDesign, fontFamily) {
             fun textPx(sp: Float): Int {
-                val style = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = sp.sp, lineHeight = (sp * 1.2f).sp)
+                val style =
+                    TextStyle(
+                        fontFamily = fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = sp.sp,
+                        lineHeight = (sp * 1.2f).sp,
+                        letterSpacing = 0.sp,
+                    )
                 return measurer.measure(name, style, maxLines = 1, softWrap = false).size.width
             }
             val maxPx = (petalsChipWidth(name, fontScale, CHIP_UNBOUNDED) - PETALS_CHIP_PADDING * 2f) * pxPerDesign - CHIP_TEXT_SLACK
@@ -569,6 +576,8 @@ private fun PetalsChipView(
                 fontWeight = FontWeight.Bold,
                 fontSize = chipSp.sp,
                 lineHeight = (chipSp * 1.2f).sp,
+                // Said out loud: left out, the app theme's wider spacing is drawn but not measured, and every name is cut.
+                letterSpacing = 0.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
