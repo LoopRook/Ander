@@ -49,7 +49,6 @@ import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
-import com.metrolist.shared.ui.metroloop.home.sound.CLIP_LOAD_TIMEOUT_MS // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState // MetroLoop: T85
@@ -197,13 +196,17 @@ internal data class QueueUndo(
         }
 }
 
+/** MetroLoop: T85. How long a web tap may wait for the player right after the app opens, before its own load time starts. */
+private const val CLIP_CONNECT_WAIT_MS = 4_000L
+private const val FULL_SONG_CONNECT_WAIT_MS = 10_000L
+
 class PlayerConnection(
     private val context: Context,
     private val scope: CoroutineScope,
 ) : PlayerSession {
     internal fun playFromSearch(request: VoiceSearchRequest) {
         Settings.shared.pendingContinuePlayback = false
-        if (deferUntilConnected { playFromSearch(request) }) return
+        if (deferOwnerMusic { playFromSearch(request) }) return // MetroLoop: T85
         cancelPlaylistRequest()
         musicService?.playFromSearch(request)
     }
@@ -436,6 +439,12 @@ class PlayerConnection(
         return true
     }
 
+    // MetroLoop: T85. The owner chose what the music does: a web tap that still waits for the player gives way to it.
+    private fun deferOwnerMusic(command: () -> Unit): Boolean {
+        pendingWebSound.clear()
+        return deferUntilConnected(command)
+    }
+
     suspend fun awaitConnected() {
         ensureConnected()
         withTimeout(5_000L) { isConnected.first { it } }
@@ -489,7 +498,7 @@ class PlayerConnection(
             ) {
                 // With Home style Metrolist a clip never starts, even if the clip player is still there from before.
                 if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
-                val service = musicService ?: return deferWebSound(CLIP_LOAD_TIMEOUT_MS) { play(artistId, sample) }
+                val service = musicService ?: return deferWebSound(CLIP_CONNECT_WAIT_MS) { play(artistId, sample) }
                 if (!service.clipsAllowedNow()) return
                 service.ensureWebSound().play(artistId, sample)
             }
@@ -505,7 +514,7 @@ class PlayerConnection(
                 song: SongItem,
             ) {
                 if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
-                val service = musicService ?: return deferWebSound(Long.MAX_VALUE) { fullSong(artistId, song) }
+                val service = musicService ?: return deferWebSound(FULL_SONG_CONNECT_WAIT_MS) { fullSong(artistId, song) }
                 // Casting, Listen Together or a locked guest: the button is an ordinary song tap, with the same checks and the
                 // same request a tap makes (a locked guest sends the song to the room). Nothing is kept.
                 if (!service.clipsAllowedNow()) return playSong(song, "")
@@ -521,6 +530,7 @@ class PlayerConnection(
     private fun disconnect() {
         connectionJob?.cancel()
         webSoundState.value = WebSoundState() // MetroLoop: T85
+        pendingWebSound.clear() // MetroLoop: T85
         observationScope?.cancel()
         observationScope = null
         musicService?.player?.removePlayerListener(readinessListener)
@@ -945,7 +955,7 @@ class PlayerConnection(
         startPositionMs: Long = 0L,
         startVideo: Boolean = false,
     ) {
-        if (deferUntilConnected { playSongInternal(song, url, startPositionMs, startVideo) }) return
+        if (deferOwnerMusic { playSongInternal(song, url, startPositionMs, startVideo) }) return // MetroLoop: T85
         if (url.isBlank() && song.startsRadio) {
             musicService?.playSongRadio(
                 song,
@@ -1147,7 +1157,7 @@ class PlayerConnection(
             }
             return
         }
-        if (deferUntilConnected {
+        if (deferOwnerMusic {
                 playQueue(songs, startIndex, queueTitle, finite, shuffleModeEnabled, playlistPage, songsOnly, startVideo)
             }
         ) {
@@ -1260,7 +1270,7 @@ class PlayerConnection(
     fun play() {
         pendingDismissContinuePlayback = false
         Settings.shared.pendingContinuePlayback = false
-        if (deferUntilConnected { play() }) return
+        if (deferOwnerMusic { play() }) return // MetroLoop: T85
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY), expectedQueue = _queueSnapshot.value)) return
         val service = musicService ?: return
@@ -1274,7 +1284,7 @@ class PlayerConnection(
     override fun togglePlayPause() {
         pendingDismissContinuePlayback = false
         Settings.shared.pendingContinuePlayback = false
-        if (deferUntilConnected { togglePlayPause() }) return
+        if (deferOwnerMusic { togglePlayPause() }) return // MetroLoop: T85
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val action =
             if (_castState.value.takeIf { it.isConnected }?.isPlaying
@@ -1369,7 +1379,7 @@ class PlayerConnection(
         local: Boolean = false,
         expectedSongId: String? = null,
     ) {
-        if (deferUntilConnected { skipToNextInternal(local, expectedSongId) }) return
+        if (deferOwnerMusic { skipToNextInternal(local, expectedSongId) }) return // MetroLoop: T85
         val player = musicService?.player ?: return
         if (expectedSongId != null && player.currentSong.value?.id != expectedSongId) return
         SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
@@ -1399,7 +1409,7 @@ class PlayerConnection(
     }
 
     private fun skipToPreviousInternal(local: Boolean = false) {
-        if (deferUntilConnected { skipToPreviousInternal(local) }) return
+        if (deferOwnerMusic { skipToPreviousInternal(local) }) return // MetroLoop: T85
         val player = musicService?.player ?: return
         SkipLatencyLog.noteCommand(if (local) ItemChangeCause.UI else ItemChangeCause.REMOTE) // MetroLoop: T81
         val resumePlayback = // MetroLoop: T85, read before the move is reported
@@ -1422,7 +1432,7 @@ class PlayerConnection(
         expectedQueue: MusicQueueSnapshot = _queueSnapshot.value,
         toIndex: Int = -1,
     ) {
-        if (deferUntilConnected { skipToQueueItem(index, expectedQueue, toIndex) }) return
+        if (deferOwnerMusic { skipToQueueItem(index, expectedQueue, toIndex) }) return // MetroLoop: T85
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val player = musicService?.player ?: return
         if (player.queueSnapshot() != expectedQueue) return
@@ -1439,7 +1449,7 @@ class PlayerConnection(
     }
 
     override fun skipToQueueEntry(entryKey: Long) {
-        if (deferUntilConnected { skipToQueueEntry(entryKey) }) return
+        if (deferOwnerMusic { skipToQueueEntry(entryKey) }) return // MetroLoop: T85
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val player = musicService?.player ?: return
         val state = player.queueState.value
@@ -1539,7 +1549,7 @@ class PlayerConnection(
     }
 
     override fun startRadio(song: SongItem) {
-        if (deferUntilConnected { startRadio(song) }) return
+        if (deferOwnerMusic { startRadio(song) }) return // MetroLoop: T85
         if (song.isUnavailable) return
         cancelPlaylistRequest()
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
@@ -1861,7 +1871,7 @@ class PlayerConnection(
             updateProgress()
             return
         }
-        if (deferUntilConnected { stop() }) return
+        if (deferOwnerMusic { stop() }) return // MetroLoop: T85
         musicService?.player?.stop()
     }
 
