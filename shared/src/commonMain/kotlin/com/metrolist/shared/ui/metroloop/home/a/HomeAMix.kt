@@ -69,12 +69,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.metroloop_homea_mix_leading
-import com.metrolist.shared.generated.resources.metroloop_homea_mix_new_to_you
-import com.metrolist.shared.generated.resources.metroloop_homea_mix_numbers
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known_one
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_known_two
+import com.metrolist.shared.generated.resources.metroloop_homea_mix_leading
+import com.metrolist.shared.generated.resources.metroloop_homea_mix_new_to_you
+import com.metrolist.shared.generated.resources.metroloop_homea_mix_numbers
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_one_mix
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_one_mix_one
 import com.metrolist.shared.generated.resources.metroloop_homea_mix_one_mix_two
@@ -93,10 +93,10 @@ import com.metrolist.shared.ui.metroloop.home.b.mixFollowTarget
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 /** The box every cover is drawn in: the biggest a cover gets (the open leader), so a picture is loaded once at its largest drawn size. */
 private const val COVER_BOX = 236f
