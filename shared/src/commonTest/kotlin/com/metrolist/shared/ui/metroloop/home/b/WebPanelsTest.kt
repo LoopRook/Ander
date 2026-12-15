@@ -377,11 +377,12 @@ class WebPanelsTest {
         val oldCard = card(liked = true)
         for (clipsAllowed in listOf(true, false)) {
             for (phase in listOf(ClipPhase.IDLE, ClipPhase.LOADING, ClipPhase.PLAYING, ClipPhase.FULL_SONG)) {
-                val offline = webHeroPresentation(
-                    HomeBWebUi(phase = phase, clipsAllowed = clipsAllowed, card = oldCard),
-                    moving = false,
-                    heroArtistId = "UC2",
-                )
+                val offline =
+                    webHeroPresentation(
+                        HomeBWebUi(phase = phase, clipsAllowed = clipsAllowed, card = oldCard),
+                        moving = false,
+                        heroArtistId = "UC2",
+                    )
                 assertFalse(offline.showSong || offline.showNoSample || offline.showControls || offline.liked)
                 assertFalse(offline.lineVisible || offline.lineLoading || offline.lineBar || offline.panelEnabled)
                 assertEquals(WebFullSongButton.HIDDEN, offline.fullButton)
@@ -389,11 +390,12 @@ class WebPanelsTest {
                 assertEquals(WebMiddleAction.PLAIN, offline.middleAction)
                 assertTrue(offline.artistEnabled)
 
-                val coming = webHeroPresentation(
-                    HomeBWebUi(phase = phase, clipsAllowed = clipsAllowed, card = oldCard),
-                    moving = true,
-                    heroArtistId = "UC2",
-                )
+                val coming =
+                    webHeroPresentation(
+                        HomeBWebUi(phase = phase, clipsAllowed = clipsAllowed, card = oldCard),
+                        moving = true,
+                        heroArtistId = "UC2",
+                    )
                 assertFalse(coming.showSong || coming.showNoSample || coming.showControls || coming.liked)
                 assertEquals(WebFullSongButton.HIDDEN, coming.fullButton)
                 assertEquals(WebFullSongSign.NONE, coming.fullSign)

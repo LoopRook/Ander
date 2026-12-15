@@ -558,7 +558,14 @@ internal fun HomeBWebHero(
                 ) {
                     if (presentation.fullSign != WebFullSongSign.NONE) {
                         Icon(
-                            imageVector = if (presentation.fullSign == WebFullSongSign.PLAY) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
+                            imageVector =
+                                if (presentation.fullSign ==
+                                    WebFullSongSign.PLAY
+                                ) {
+                                    MetrolistIcons.Filled.PlayArrow
+                                } else {
+                                    MetrolistIcons.Filled.Pause
+                                },
                             contentDescription = null,
                             tint = WebPanelDarkInk,
                             modifier = Modifier.size(metrics.dp(WEB_BUTTON_ICON)),

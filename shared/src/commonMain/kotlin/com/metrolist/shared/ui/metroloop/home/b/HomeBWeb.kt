@@ -285,7 +285,8 @@ fun HomeBWeb(
         )
     val factMeasure = rememberWebMeasure(factStyle, WEB_FACT_SP, pxPerDesign)
     val similar = stringResource(Res.string.metroloop_homeb_web_similar, centreName)
-    val factLayout = remember(similar, fontScale, factMeasure, headingShift) { webFactLayout(similar, fontScale, factMeasure, headingShift) }
+    val factLayout =
+        remember(similar, fontScale, factMeasure, headingShift) { webFactLayout(similar, fontScale, factMeasure, headingShift) }
     val headingSp = remember(headingText, fontScale) { webHeadingSp(headingText, WEB_HEADING_WIDTH, WEB_HEADING_SP, fontScale) }
 
     Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
