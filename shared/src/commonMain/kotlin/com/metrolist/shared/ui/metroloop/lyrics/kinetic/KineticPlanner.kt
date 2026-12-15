@@ -85,14 +85,17 @@ object KineticPlanner {
     private const val CONNECTOR_WIDTH_FACTOR = 0.65f
     private const val CONNECTOR_MIN_WIDTH = 2
 
-    // T100 role rules: accent a content word of a comfortable length, and outline another one only in a long enough
-    // block, rotating the boxed word through the block's eligible words by the block seed.
-    private const val BOX_MIN_LETTERS = 2
-    private const val BOX_MAX_LETTERS = 11
-    private const val OUTLINE_MIN_LETTERS = 4
-    private const val OUTLINE_MAX_LETTERS = 10
-    private const val CONNECTOR_MIN_BLOCK_WORDS = 3
-    private const val OUTLINE_MIN_CONTENT_WORDS = 4
+    // A boxed word gets horizontal padding on both sides and must still fit on one row at the default 15-cell capacity,
+    // so words past 12 graphemes are left out (the box would otherwise wrap or shrink).
+    private const val MAX_BOXED_GRAPHEMES = 12
+
+    // Only the lightest function words shrink to small italics: at most 3 letters, so longer ones such as "into" or
+    // "your" stay full size and the small text remains a light accent rather than a second body size.
+    private const val MAX_SHRUNK_CONNECTOR_GRAPHEMES = 3
+
+    // A line with a box, an outline and at least one more word keeps a solid anchor. Two content words can carry an
+    // outline on a repeated line, but then they keep the other word solid instead of boxing it.
+    private const val MIN_CONTENT_FOR_BOX_AND_OUTLINE = 3
 
     /**
      * English function words that can become small italic connectors inside a longer Latin block. Written by
@@ -170,8 +173,9 @@ object KineticPlanner {
      * - A backing vocal becomes its own background block right after its line.
      * - A line with no word times is split into guessed words ([KineticToken.estimated]) so the layout works.
      * - [maxCharsPerRow] is limited to 10..28.
-     * - Roles are seeded by the lyric block's position among the lyric blocks (instrumental breaks do not count),
-     *   so the look of a line does not change when the gap threshold does.
+     * - Roles follow the singing when word times exist: the boxed word is held longest per letter and the outlined word
+     *   follows the longest breath (or is the first word of a repeated line). Without word times the boxed position moves
+     *   from line to line by the lyric block's ordinal among lyric blocks, not by instrumental breaks.
      */
     fun plan(
         rows: List<StyledRow>,
@@ -181,6 +185,7 @@ object KineticPlanner {
         val out = ArrayList<KineticBlock>()
         var seed = 0
         val nextStarts = nextLineStarts(rows)
+        val seenLines = HashSet<String>()
         for ((rowIndex, row) in rows.withIndex()) {
             when (row) {
                 is StyledRow.Gap -> {
@@ -188,12 +193,27 @@ object KineticPlanner {
                 }
 
                 is StyledRow.Line -> {
-                    val main = buildBlock(row.line, seed, maxChars, isBackground = row.line.isBackground, ceilingMs = nextStarts[rowIndex])
+                    val mainRepeated = rememberLine(seenLines, row.line.text)
+                    val main =
+                        buildBlock(
+                            row.line,
+                            seed,
+                            maxChars,
+                            isBackground = row.line.isBackground,
+                            ceilingMs = nextStarts[rowIndex],
+                            repeatedLine = mainRepeated,
+                        )
                     if (main != null) {
                         out += main
                         seed++
                     }
-                    val backing = row.line.backing?.let { buildBlock(it, seed, maxChars, isBackground = true, ceilingMs = null) }
+                    val backingLine = row.line.backing
+                    val backingRepeated = backingLine != null && isRepeatedLine(seenLines, backingLine.text)
+                    if (backingLine != null) rememberLine(seenLines, backingLine.text)
+                    val backing =
+                        backingLine?.let {
+                            buildBlock(it, seed, maxChars, isBackground = true, ceilingMs = null, repeatedLine = backingRepeated)
+                        }
                     if (backing != null) {
                         out += backing.copy(parentBlockIndex = if (main != null) out.lastIndex else KineticBlock.NO_PARENT)
                         seed++
@@ -204,6 +224,35 @@ object KineticPlanner {
         while (out.isNotEmpty() && out.last().isInstrumental) out.removeAt(out.lastIndex)
         if (out.none { !it.isInstrumental }) return emptyList()
         return out.mapIndexed { index, block -> block.copy(index = index) }
+    }
+
+    private fun normalizeLine(text: String): String {
+        val words =
+            text
+                .trim()
+                .lowercase()
+                .split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
+        return words.joinToString(" ")
+    }
+
+    private fun isRepeatedLine(
+        seen: Set<String>,
+        text: String,
+    ): Boolean {
+        val key = normalizeLine(text)
+        return key.isNotEmpty() && key in seen
+    }
+
+    private fun rememberLine(
+        seen: MutableSet<String>,
+        text: String,
+    ): Boolean {
+        val key = normalizeLine(text)
+        if (key.isEmpty()) return false
+        val repeated = key in seen
+        seen += key
+        return repeated
     }
 
     /** For each row, the start of the next main line after it (null when none, or when it starts earlier; equal is kept). */
@@ -242,6 +291,7 @@ object KineticPlanner {
         maxChars: Int,
         isBackground: Boolean,
         ceilingMs: Long?,
+        repeatedLine: Boolean,
     ): KineticBlock? {
         val words = wordsOf(line, ceilingMs)
         if (words.isEmpty()) return null
@@ -250,7 +300,9 @@ object KineticPlanner {
         val text = line.text.trim().ifBlank { spaced }
         val script = classifyScript(text)
         val raw = words.map { it.text.trim() }
-        val roles = assignRoles(raw, script, seed)
+        val starts = LongArray(words.size) { words[it].startMs }
+        val ends = LongArray(words.size) { words[it].endMs.coerceAtLeast(words[it].startMs) }
+        val roles = assignRoles(raw, script, seed, starts, ends, repeatedLine, estimated)
         val latinBlock = script == ScriptProfile.LATIN
         val idPrefix = "${line.index}${if (isBackground) "b" else ""}"
         val tokens =
@@ -429,54 +481,99 @@ object KineticPlanner {
 
     private fun isConnectorWord(word: String): Boolean = trimmedOf(word).lowercase().replace('’', '\'') in ConnectorWords
 
+    private fun isShrunkConnector(word: String): Boolean =
+        isConnectorWord(word) && graphemeCount(trimmedOf(word)) <= MAX_SHRUNK_CONNECTOR_GRAPHEMES
+
     /**
-     * Assigns a role to every word of a block, deterministically from [words], [script] and [seed].
+     * Assigns a role to every word of a block, deterministically from [words], [script], [seed], the word spans and
+     * whether the line repeats an earlier one.
      *
-     * Latin blocks first turn interior English function words into small connectors, greedily left to right and
-     * never next to another connector (so the first and last words stay big and a block never becomes all small).
-     * Then one comfortable-length content word (2..11 graphemes) becomes boxed, rotating through the eligible words
-     * with [seed]; in a Latin block with at least four content words one other content word (never the first) becomes
-     * outlined. Every other word is solid, so a block always has at least one solid word.
+     * Small connectors are short interior English function words, never adjacent to another connector and never first or
+     * last, so a block always keeps a big word. When real word spans are present the boxed word is the one with the
+     * longest held time per grapheme, and the outlined word starts after the longest breath; with no breath, a repeated
+     * line outlines its first word. Without word spans the boxed position simply moves with [seed], the line ordinal.
+     * The outlined word is Latin only and never shares a word with the box; with three or more content words the block
+     * keeps a solid word too.
      */
     internal fun assignRoles(
         words: List<String>,
         script: ScriptProfile,
         seed: Int,
+        startsMs: LongArray? = null,
+        endsMs: LongArray? = null,
+        repeatedLine: Boolean = false,
+        estimatedWords: Boolean = false,
     ): Array<KineticRole> {
         val n = words.size
         val roles = Array(n) { KineticRole.DISPLAY_SOLID }
         if (n == 0) return roles
-        if (script == ScriptProfile.LATIN && n >= CONNECTOR_MIN_BLOCK_WORDS) {
+        if (script == ScriptProfile.LATIN) {
             var previousWasConnector = false
             for (i in 1 until n - 1) {
-                val connector = !previousWasConnector && isConnectorWord(words[i])
+                val connector = !previousWasConnector && isShrunkConnector(words[i])
                 if (connector) roles[i] = KineticRole.CONNECTOR_ITALIC
                 previousWasConnector = connector
             }
         }
         val content = ArrayList<Int>(n)
         for (i in 0 until n) if (roles[i] != KineticRole.CONNECTOR_ITALIC) content += i
-        if (n < 2 || content.size < 2) return roles
+        if (content.size < 2) return roles
+
+        val hasTiming =
+            !estimatedWords && startsMs != null && endsMs != null && startsMs.size == n && endsMs.size == n &&
+                (0 until n).any { endsMs[it] > startsMs[it] }
+
+        var outlined = -1
+        if (script == ScriptProfile.LATIN) {
+            var longestBreath = 0.0
+            var breathWord = -1
+            if (hasTiming) {
+                for (i in 1 until n) {
+                    if (roles[i] == KineticRole.CONNECTOR_ITALIC) continue
+                    val gap = (startsMs!![i] - endsMs!![i - 1]).coerceAtLeast(0L).toDouble()
+                    if (gap > longestBreath + 1e-6) {
+                        longestBreath = gap
+                        breathWord = i
+                    }
+                }
+            }
+            outlined =
+                when {
+                    breathWord >= 0 -> breathWord
+                    repeatedLine && roles[0] != KineticRole.CONNECTOR_ITALIC -> 0
+                    else -> -1
+                }
+            if (outlined >= 0 && content.size < 2) outlined = -1
+        }
+
         val boxCandidates =
             content.filter { i ->
-                val letters = graphemeCount(trimmedOf(words[i]))
-                letters in BOX_MIN_LETTERS..BOX_MAX_LETTERS
+                i != outlined && graphemeCount(trimmedOf(words[i])) in 1..MAX_BOXED_GRAPHEMES
             }
-        if (boxCandidates.isEmpty()) return roles
-        val pick = boxCandidates[positiveMod(seed, boxCandidates.size)]
-        roles[pick] = KineticRole.DISPLAY_BOXED
-        if (script == ScriptProfile.LATIN && content.size >= OUTLINE_MIN_CONTENT_WORDS) {
-            var afterPick = -1
-            var wrap = -1
-            for (i in content) {
-                if (i == pick || i == 0) continue
-                val letters = graphemeCount(trimmedOf(words[i]))
-                if (letters !in OUTLINE_MIN_LETTERS..OUTLINE_MAX_LETTERS) continue
-                if (i > pick && afterPick < 0) afterPick = i
-                if (wrap < 0) wrap = i
-            }
-            val outlined = if (afterPick >= 0) afterPick else wrap
-            if (outlined >= 0) roles[outlined] = KineticRole.DISPLAY_OUTLINED
+        val needsSolidForBox =
+            outlined < 0 || content.size >= MIN_CONTENT_FOR_BOX_AND_OUTLINE
+        if (boxCandidates.isNotEmpty() && needsSolidForBox) {
+            val pick =
+                if (hasTiming) {
+                    var best = boxCandidates.first()
+                    var bestScore = -1.0
+                    for (i in boxCandidates) {
+                        val duration = (endsMs!![i] - startsMs!![i]).coerceAtLeast(0L).toDouble()
+                        val letters = graphemeCount(trimmedOf(words[i])).coerceAtLeast(1)
+                        val score = duration / letters
+                        if (score > bestScore + 1e-6) {
+                            bestScore = score
+                            best = i
+                        }
+                    }
+                    best
+                } else {
+                    boxCandidates[positiveMod(seed, boxCandidates.size)]
+                }
+            roles[pick] = KineticRole.DISPLAY_BOXED
+        }
+        if (outlined >= 0 && roles[outlined] != KineticRole.DISPLAY_BOXED) {
+            roles[outlined] = KineticRole.DISPLAY_OUTLINED
         }
         return roles
     }

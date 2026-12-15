@@ -63,6 +63,32 @@ class KineticPlannerTest {
         text: String,
     ) = StyledLine(index, start, end, text, emptyList(), LineTiming.LINE, null, LineAlign.START, false, null, null, null)
 
+    private fun timedLine(
+        index: Int,
+        text: String,
+        spans: List<Pair<Long, Long>>,
+    ): StyledLine {
+        val parts = text.split(" ").filter { it.isNotEmpty() }
+        val w =
+            parts.mapIndexed { i, part ->
+                StyledWord(part, spans[i].first, spans[i].second, trailingSpace = i < parts.lastIndex, estimated = false)
+            }
+        return StyledLine(
+            index = index,
+            startMs = spans.first().first,
+            endMs = w.maxOf { it.endMs },
+            text = text,
+            words = w,
+            timing = LineTiming.WORD,
+            agent = null,
+            align = LineAlign.START,
+            isBackground = false,
+            backing = null,
+            translation = null,
+            romanized = null,
+        )
+    }
+
     private fun row(line: StyledLine) = StyledRow.Line(line)
 
     private fun plan(
@@ -134,32 +160,72 @@ class KineticPlannerTest {
     }
 
     @Test
-    fun boxedWordRotatesThroughTheBlocksEligibleWords() {
-        val text = "alpha bravo charlie delta echo"
-        val seen =
-            (0..4).map { seed ->
-                val block = planOne(text, seed)
-                val boxed = block.tokens.filter { it.role == KineticRole.DISPLAY_BOXED }
-                assertEquals(1, boxed.size, "seed $seed")
-                boxed.single().rawText
+    fun boxedWordIsHeldLongestForItsLength() {
+        val line =
+            timedLine(
+                0,
+                "short tiny held",
+                listOf(0L to 500L, 500L to 900L, 900L to 4000L),
+            )
+        val block = KineticPlanner.plan(listOf(row(line))).single()
+        assertEquals("held", block.tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText)
+    }
+
+    @Test
+    fun outlinedWordFollowsTheLongestBreath() {
+        val line =
+            timedLine(
+                0,
+                "alpha beta gamma delta",
+                listOf(0L to 2000L, 3000L to 3100L, 3500L to 3700L, 3800L to 4000L),
+            )
+        val block = KineticPlanner.plan(listOf(row(line))).single()
+        assertEquals("alpha", block.tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText)
+        assertEquals("beta", block.tokens.single { it.role == KineticRole.DISPLAY_OUTLINED }.rawText)
+    }
+
+    @Test
+    fun repeatedLineWithoutBreathOutlinesItsFirstWord() {
+        val first =
+            timedLine(
+                0,
+                "hello there world",
+                listOf(0L to 100L, 100L to 200L, 200L to 1200L),
+            )
+        val second =
+            timedLine(
+                1,
+                "hello there world",
+                listOf(5000L to 5100L, 5100L to 5200L, 5200L to 6200L),
+            )
+        val blocks = KineticPlanner.plan(listOf(row(first), row(second)))
+        assertTrue(blocks[0].tokens.none { it.role == KineticRole.DISPLAY_OUTLINED })
+        assertEquals(KineticRole.DISPLAY_OUTLINED, blocks[1].tokens.first().role)
+        assertEquals("world", blocks[1].tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText)
+        assertTrue(blocks[1].tokens.any { it.role == KineticRole.DISPLAY_SOLID })
+    }
+
+    @Test
+    fun withoutWordTimesEmphasisVariesByLineAndIsDeterministic() {
+        val lines =
+            (0 until 4).map { i ->
+                row(lineOnly(i, i * 5000L, i * 5000L + 4000L, "one two three four"))
             }
-        assertEquals(5, seen.toSet().size, "every eligible word gets a turn: $seen")
-        assertEquals(seen[0], planOne(text, 5).tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText)
-        assertEquals(seen[1], planOne(text, 6).tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText)
+        val first = KineticPlanner.plan(lines)
+        val second = KineticPlanner.plan(lines)
+        assertEquals(first, second)
+        val boxedPositions =
+            first.map { block ->
+                block.tokens.single { it.role == KineticRole.DISPLAY_BOXED }.indexInBlock
+            }
+        assertTrue(boxedPositions.toSet().size > 1, "boxed position should vary by line: $boxedPositions")
     }
 
     @Test
     fun aTwoWordBlockBoxesOneWordAndLeavesTheOtherSolid() {
-        val even = planOne("alpha bravo", seed = 0)
-        val odd = planOne("alpha bravo", seed = 1)
-        assertEquals(1, even.tokens.count { it.role == KineticRole.DISPLAY_BOXED })
-        assertEquals(1, odd.tokens.count { it.role == KineticRole.DISPLAY_BOXED })
-        assertEquals(1, even.tokens.count { it.role == KineticRole.DISPLAY_SOLID })
-        assertEquals(1, odd.tokens.count { it.role == KineticRole.DISPLAY_SOLID })
-        assertNotEquals(
-            even.tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText,
-            odd.tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText,
-        )
+        val block = planOne("alpha bravo", seed = 0)
+        assertEquals(1, block.tokens.count { it.role == KineticRole.DISPLAY_BOXED })
+        assertEquals(1, block.tokens.count { it.role == KineticRole.DISPLAY_SOLID })
     }
 
     @Test
@@ -199,22 +265,28 @@ class KineticPlannerTest {
     }
 
     @Test
-    fun outlinedWordIsNeverFirstAndNeverTheBoxedOne() {
-        val text = "alpha bravo charlie delta echo"
-        for (seed in 0..7) {
-            val block = planOne(text, seed)
-            val boxed = block.tokens.indexOfFirst { it.role == KineticRole.DISPLAY_BOXED }
-            val outlined = block.tokens.map { it.role }.indexOf(KineticRole.DISPLAY_OUTLINED)
-            assertTrue(outlined >= 0, "seed $seed has an outlined word")
-            assertTrue(outlined != 0, "seed $seed outlined the first word")
-            assertNotEquals(boxed, outlined, "seed $seed boxed and outlined the same word")
-            assertNotEquals(KineticRole.CONNECTOR_ITALIC, block.tokens[outlined].role)
-        }
+    fun outlinedWordIsNeverTheBoxedOneOrAConnector() {
+        val line =
+            timedLine(
+                0,
+                "alpha beta gamma delta",
+                listOf(0L to 2000L, 3000L to 3100L, 3500L to 3700L, 3800L to 4000L),
+            )
+        val block = KineticPlanner.plan(listOf(row(line))).single()
+        val boxed = block.tokens.indexOfFirst { it.role == KineticRole.DISPLAY_BOXED }
+        val outlined = block.tokens.indexOfFirst { it.role == KineticRole.DISPLAY_OUTLINED }
+        assertTrue(boxed >= 0 && outlined >= 0)
+        assertNotEquals(boxed, outlined)
+        assertTrue(block.tokens[outlined].role != KineticRole.CONNECTOR_ITALIC)
     }
 
     @Test
-    fun outlinedNeedsThreeOtherSolidWords() {
-        assertTrue(planOne("alpha bravo charlie", 0).tokens.none { it.role == KineticRole.DISPLAY_OUTLINED })
+    fun twoWordRepeatedLineOutlinesTheFirstWordWithoutLosingSolidText() {
+        val first = timedLine(0, "hello world", listOf(0L to 100L, 100L to 500L))
+        val second = timedLine(1, "hello world", listOf(5000L to 5100L, 5100L to 5500L))
+        val blocks = KineticPlanner.plan(listOf(row(first), row(second)))
+        assertEquals(KineticRole.DISPLAY_OUTLINED, blocks[1].tokens.first().role)
+        assertEquals(KineticRole.DISPLAY_SOLID, blocks[1].tokens.last().role)
     }
 
     @Test
@@ -725,10 +797,10 @@ class KineticPlannerTest {
     }
 
     @Test
-    fun wordsTooShortOrTooLongAreNeverBoxed() {
-        val block = planOne("a xxxxxxxxxxxx yyyyyyyyyyyy")
-        assertTrue(block.tokens.none { it.role == KineticRole.DISPLAY_BOXED })
-        assertTrue(block.tokens.all { it.role == KineticRole.DISPLAY_SOLID })
+    fun shortConnectorWordsShrinkWhileLongFunctionWordsStayFullSize() {
+        val block = planOne("love into the way")
+        assertEquals(KineticRole.DISPLAY_SOLID, block.tokens[1].role)
+        assertEquals(KineticRole.CONNECTOR_ITALIC, block.tokens[2].role)
     }
 
     @Test
