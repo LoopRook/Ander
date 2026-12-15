@@ -26,6 +26,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,6 +74,7 @@ import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T84
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -106,7 +108,20 @@ fun HomeBRoute(
     val startupPresentation = LocalStartupPresentation.current
     SideEffect { startupPresentation?.homeCacheReady = true }
 
-    LaunchedEffect(picks) { picks.refresh() }
+    // MetroLoop: T90 the page may say "nothing here" only after this first refresh has returned. A connection that comes back
+    // is picked up by HomePicks itself (reconnectKick, after 3 s steady), so the line goes away without a tap. The line's
+    // online/offline wording is read when a refresh ends, so it does not flip to "Nothing here yet" while that refresh waits.
+    var picksSettled by remember(picks) { mutableStateOf(false) }
+    var online by remember(picks) { mutableStateOf(true) }
+    LaunchedEffect(picks) {
+        picks.refresh()
+        online = PlaybackNetworkStateStore.current.connected
+        picksSettled = true
+    }
+    // busy covers the whole refresh, including the quiet work after `loading` ends, so the line cannot flash before it is over.
+    val busy by picks.busy.collectAsState()
+    val loadFailed by picks.loadFailed.collectAsState()
+    LaunchedEffect(busy) { if (!busy) online = PlaybackNetworkStateStore.current.connected }
 
     // MetroLoop: T84 Slate's From cover: the playing (or paused) song's cover paints the room, with the same calm rules as Mural.
     // Any other theme starts no driver and no timer. The page draws the fade; the app theme takes the settled colour as it is.
@@ -265,6 +280,11 @@ fun HomeBRoute(
                     scroll = scroll,
                     bottomInset = LocalMiniPlayerBottomInset.current,
                     accountButton = accountButton,
+                    settled = picksSettled, // MetroLoop: T90
+                    busy = busy,
+                    failed = loadFailed,
+                    onRetry = { if (!busy) HomePicksHolder.launch { picks.refresh() } },
+                    online = online,
                 )
             }
             if (podcastAlpha > 0f) {

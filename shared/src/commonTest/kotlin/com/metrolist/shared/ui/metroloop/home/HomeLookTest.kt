@@ -13,8 +13,10 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.contrastRatio
 import com.metrolist.shared.ui.theme.isLegible
+import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -161,10 +163,19 @@ class HomeLookTest {
     }
 
     @Test
-    fun releaseBuildsAndWideScreensStayMetrolist() {
-        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.HOME_A, debugBuild = false, uprightPhone = true))
-        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.HOME_A, debugBuild = true, uprightPhone = false))
-        assertEquals(HomeStyle.HOME_A, activeHomeStyle(HomeStyle.HOME_A, debugBuild = true, uprightPhone = true))
+    fun theStoredStyleShowsOnAnUprightPhoneAndWideScreensStayMetrolist() {
+        // no build flag: a release build draws the style exactly as a test build does
+        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.HOME_A, uprightPhone = false))
+        assertEquals(HomeStyle.HOME_A, activeHomeStyle(HomeStyle.HOME_A, uprightPhone = true))
+        assertEquals(HomeStyle.HOME_B, activeHomeStyle(HomeStyle.HOME_B, uprightPhone = true))
+        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.METROLIST, uprightPhone = true))
+    }
+
+    @Test
+    fun anUprightPhoneThatNeverChoseGetsMural() {
+        val settings = Settings(MapSettings())
+        assertEquals(HomeStyle.HOME_A, activeHomeStyle(settings.metroLoopHomeStyle, uprightPhone = true))
+        assertEquals(HomeStyle.METROLIST, activeHomeStyle(settings.metroLoopHomeStyle, uprightPhone = false))
     }
 
     @Test

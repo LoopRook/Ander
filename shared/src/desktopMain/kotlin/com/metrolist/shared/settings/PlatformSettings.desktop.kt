@@ -678,7 +678,7 @@ internal class UnavailableSecretStore(
 
     init {
         System.err.println(
-            "Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.javaClass.simpleName}",
+            "Ander secure credential storage is unavailable; using an owner-only local fallback: ${cause.javaClass.simpleName}",
         )
     }
 
@@ -709,7 +709,7 @@ internal class UnavailableSecretStore(
                 runCatching { MacOsKeychainSecretStore(legacyFile) }
                     .getOrElse {
                         throw IllegalStateException(
-                            "Metrolist could not persist credentials while macOS Keychain is unavailable",
+                            "Ander could not persist credentials while macOS Keychain is unavailable",
                             it,
                         )
                     }
@@ -817,7 +817,7 @@ internal class LinuxSecretServiceStore(
                 val tool =
                     secretToolPath ?: findSecretTool() ?: run {
                         credentialWarning(
-                            "Metrolist cannot read the Linux keyring: install secret-tool; recovery will retry automatically",
+                            "Ander cannot read the Linux keyring: install secret-tool; recovery will retry automatically",
                         )
                         return false
                     }
@@ -1474,7 +1474,7 @@ private fun atomicWrite(
             try {
                 replace(staged, file.toPath())
             } catch (e: AccessDeniedException) {
-                System.err.println("Metrolist desktop settings replacement deferred: ${e.message}")
+                System.err.println("Ander desktop settings replacement deferred: ${e.message}")
             }
         } else {
             Files.deleteIfExists(pendingFile(file).toPath())

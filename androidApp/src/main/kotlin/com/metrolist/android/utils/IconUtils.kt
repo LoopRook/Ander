@@ -11,145 +11,121 @@ import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import com.metrolist.android.R
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.app_icon_aurum_dark
-import com.metrolist.shared.generated.resources.app_icon_aurum_light
-import com.metrolist.shared.generated.resources.app_icon_gradient_dark
-import com.metrolist.shared.generated.resources.app_icon_gradient_light
-import com.metrolist.shared.generated.resources.app_icon_haze_dark
-import com.metrolist.shared.generated.resources.app_icon_haze_light
-import com.metrolist.shared.generated.resources.app_icon_leap_dark
-import com.metrolist.shared.generated.resources.app_icon_leap_light
-import com.metrolist.shared.generated.resources.app_icon_metromallow
-import com.metrolist.shared.generated.resources.app_icon_original
-import com.metrolist.shared.generated.resources.app_icon_pride_aurora
-import com.metrolist.shared.generated.resources.app_icon_pride_spectrum
-import com.metrolist.shared.generated.resources.app_icon_static
-import com.metrolist.shared.generated.resources.app_icon_train_black
-import com.metrolist.shared.generated.resources.app_icon_train_white
-import com.metrolist.shared.generated.resources.app_icon_zenith_dark
-import com.metrolist.shared.generated.resources.app_icon_zenith_light
+import com.metrolist.shared.generated.resources.metroloop_app_icon_black_and_white
+import com.metrolist.shared.generated.resources.metroloop_app_icon_blue
+import com.metrolist.shared.generated.resources.metroloop_app_icon_coral_on_navy
+import com.metrolist.shared.generated.resources.metroloop_app_icon_forest
+import com.metrolist.shared.generated.resources.metroloop_app_icon_lilac
+import com.metrolist.shared.generated.resources.metroloop_app_icon_paper
+import com.metrolist.shared.generated.resources.metroloop_app_icon_red
+import com.metrolist.shared.generated.resources.metroloop_app_icon_red_at_night
+import com.metrolist.shared.settings.AppIconChoices
 import com.metrolist.shared.settings.Settings
 import org.jetbrains.compose.resources.StringResource
 
 private const val MANIFEST_PACKAGE = "com.metrolist.android"
-private val LEGACY_ALIAS_NAMES = listOf("MainActivityDefault", "MainActivityDynamic", "MainActivityDynamicBg")
 
+/**
+ * Launcher entries of the icons that were replaced. They stay in the manifest, switched off, so a phone that had one
+ * of them on when the app updated still has a launcher entry; [IconUtils.setIcon] switches them off again. The list
+ * is branding/logo/logo.json "legacyAliases"; a test compares the two. Never remove a name.
+ */
+private val LEGACY_ALIAS_NAMES =
+    listOf(
+        "MainActivityArcticHaze",
+        "MainActivityAurumDark",
+        "MainActivityAurumLight",
+        "MainActivityHazeDark",
+        "MainActivityLeapDark",
+        "MainActivityPrideSpectrum",
+        "MainActivityLavenderLeap",
+        "MainActivityMetromallow",
+        "MainActivityPrideSpecial",
+        "MainActivityDynamicBg",
+        "MainActivityKayeStatic",
+        "MainActivityZenithBlack",
+        "MainActivityZenithWhite",
+        "MainActivityGradient",
+        "MainActivityGradientLight",
+        "MainActivityTrainBlack",
+        "MainActivityTrainWhite",
+        "MainActivityDefault",
+        "MainActivityDynamic",
+    )
+
+/** The choices are generated from branding/logo/logo.json; the ids match [AppIconChoices.ids]. */
 enum class AppIcon(
     val aliasName: String,
     val labelRes: StringResource,
     @DrawableRes val previewRes: Int,
-    @DrawableRes val previewBackgroundRes: Int? = null,
+    @DrawableRes val previewBackgroundRes: Int,
     val enabledByDefault: Boolean = false,
 ) {
-    ORIGINAL(
+    RED_AT_NIGHT(
         aliasName = "MainActivityOriginal",
-        labelRes = Res.string.app_icon_original,
-        previewRes = R.drawable.ic_launcher_foreground,
-        previewBackgroundRes = R.drawable.app_icon_original_background,
+        labelRes = Res.string.metroloop_app_icon_red_at_night,
+        previewRes = R.drawable.logo_red_at_night_foreground,
+        previewBackgroundRes = R.drawable.logo_red_at_night_background,
         enabledByDefault = true,
     ),
-    AURUM_DARK(
-        aliasName = "MainActivityAurumDark",
-        labelRes = Res.string.app_icon_aurum_dark,
-        previewRes = R.drawable.app_icon_aurum_dark_foreground,
-        previewBackgroundRes = R.drawable.app_icon_aurum_dark_background,
+    RED(
+        aliasName = "MainActivityRed",
+        labelRes = Res.string.metroloop_app_icon_red,
+        previewRes = R.drawable.logo_red_foreground,
+        previewBackgroundRes = R.drawable.logo_red_background,
     ),
-    AURUM_LIGHT(
-        aliasName = "MainActivityAurumLight",
-        labelRes = Res.string.app_icon_aurum_light,
-        previewRes = R.drawable.app_icon_aurum_light_foreground,
-        previewBackgroundRes = R.drawable.app_icon_aurum_light_background,
+    BLACK_AND_WHITE(
+        aliasName = "MainActivityBlackAndWhite",
+        labelRes = Res.string.metroloop_app_icon_black_and_white,
+        previewRes = R.drawable.logo_black_and_white_foreground,
+        previewBackgroundRes = R.drawable.logo_black_and_white_background,
     ),
-    HAZE_DARK(
-        aliasName = "MainActivityHazeDark",
-        labelRes = Res.string.app_icon_haze_dark,
-        previewRes = R.drawable.app_icon_haze_dark_foreground,
-        previewBackgroundRes = R.drawable.app_icon_haze_dark_background,
+    PAPER(
+        aliasName = "MainActivityPaper",
+        labelRes = Res.string.metroloop_app_icon_paper,
+        previewRes = R.drawable.logo_paper_foreground,
+        previewBackgroundRes = R.drawable.logo_paper_background,
     ),
-    ARCTIC_HAZE(
-        aliasName = "MainActivityArcticHaze",
-        labelRes = Res.string.app_icon_haze_light,
-        previewRes = R.drawable.app_icon_arctic_haze_foreground,
-        previewBackgroundRes = R.drawable.app_icon_arctic_haze_background,
+    BLUE(
+        aliasName = "MainActivityBlue",
+        labelRes = Res.string.metroloop_app_icon_blue,
+        previewRes = R.drawable.logo_blue_foreground,
+        previewBackgroundRes = R.drawable.logo_blue_background,
     ),
-    LEAP_DARK(
-        aliasName = "MainActivityLeapDark",
-        labelRes = Res.string.app_icon_leap_dark,
-        previewRes = R.drawable.app_icon_leap_dark_foreground,
-        previewBackgroundRes = R.drawable.app_icon_leap_dark_background,
+    FOREST(
+        aliasName = "MainActivityForest",
+        labelRes = Res.string.metroloop_app_icon_forest,
+        previewRes = R.drawable.logo_forest_foreground,
+        previewBackgroundRes = R.drawable.logo_forest_background,
     ),
-    LAVENDER_LEAP(
-        aliasName = "MainActivityLavenderLeap",
-        labelRes = Res.string.app_icon_leap_light,
-        previewRes = R.drawable.app_icon_lavender_leap_foreground,
-        previewBackgroundRes = R.drawable.app_icon_lavender_leap_background,
+    CORAL_ON_NAVY(
+        aliasName = "MainActivityCoralOnNavy",
+        labelRes = Res.string.metroloop_app_icon_coral_on_navy,
+        previewRes = R.drawable.logo_coral_on_navy_foreground,
+        previewBackgroundRes = R.drawable.logo_coral_on_navy_background,
     ),
-    METROMALLOW(
-        aliasName = "MainActivityMetromallow",
-        labelRes = Res.string.app_icon_metromallow,
-        previewRes = R.drawable.app_icon_metromallow_foreground,
-        previewBackgroundRes = R.drawable.app_icon_metromallow_background,
-    ),
-    PRIDE_SPECIAL(
-        aliasName = "MainActivityPrideSpecial",
-        labelRes = Res.string.app_icon_pride_aurora,
-        previewRes = R.drawable.app_icon_pride_special_foreground,
-        previewBackgroundRes = R.drawable.app_icon_pride_special_background,
-    ),
-    PRIDE_SPECTRUM(
-        aliasName = "MainActivityPrideSpectrum",
-        labelRes = Res.string.app_icon_pride_spectrum,
-        previewRes = R.drawable.app_icon_pride_spectrum_foreground,
-        previewBackgroundRes = R.drawable.app_icon_pride_spectrum_background,
-    ),
-    STATIC(
-        aliasName = "MainActivityKayeStatic",
-        labelRes = Res.string.app_icon_static,
-        previewRes = R.drawable.app_icon_static_foreground,
-        previewBackgroundRes = R.drawable.app_icon_static_background,
-    ),
-    ZENITH_WHITE(
-        aliasName = "MainActivityZenithWhite",
-        labelRes = Res.string.app_icon_zenith_dark,
-        previewRes = R.drawable.app_icon_zenith_white_foreground,
-        previewBackgroundRes = R.drawable.app_icon_zenith_white_background,
-    ),
-    ZENITH_BLACK(
-        aliasName = "MainActivityZenithBlack",
-        labelRes = Res.string.app_icon_zenith_light,
-        previewRes = R.drawable.app_icon_zenith_black_foreground,
-        previewBackgroundRes = R.drawable.app_icon_zenith_black_background,
-    ),
-    GRADIENT(
-        aliasName = "MainActivityGradient",
-        labelRes = Res.string.app_icon_gradient_dark,
-        previewRes = R.drawable.app_icon_gradient_full,
-    ),
-    GRADIENT_LIGHT(
-        aliasName = "MainActivityGradientLight",
-        labelRes = Res.string.app_icon_gradient_light,
-        previewRes = R.drawable.app_icon_gradient_light_full,
-    ),
-    TRAIN_BLACK(
-        aliasName = "MainActivityTrainBlack",
-        labelRes = Res.string.app_icon_train_black,
-        previewRes = R.drawable.app_icon_train_black_full,
-    ),
-    TRAIN_WHITE(
-        aliasName = "MainActivityTrainWhite",
-        labelRes = Res.string.app_icon_train_white,
-        previewRes = R.drawable.app_icon_train_white_full,
+    LILAC(
+        aliasName = "MainActivityLilac",
+        labelRes = Res.string.metroloop_app_icon_lilac,
+        previewRes = R.drawable.logo_lilac_foreground,
+        previewBackgroundRes = R.drawable.logo_lilac_background,
     ),
     ;
 
     companion object {
-        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: ORIGINAL
+        /** Any stored value that is not one of the choices (an old Metrolist icon name too) gives the default icon. */
+        fun fromPreference(value: String?): AppIcon = valueOf(AppIconChoices.resolve(value))
     }
 }
 
 object IconUtils {
     @Synchronized
-    fun syncWithPreference(context: Context) = setIcon(context, AppIcon.fromPreference(Settings.shared.appIcon))
+    fun syncWithPreference(context: Context) {
+        val icon = AppIcon.fromPreference(Settings.shared.appIcon)
+        setIcon(context, icon)
+        // A setting or restored backup that names a replaced icon is rewritten, so Settings shows what is on.
+        if (Settings.shared.appIcon != icon.name) Settings.shared.appIcon = icon.name
+    }
 
     @Synchronized
     fun setIcon(
@@ -178,14 +154,17 @@ object IconUtils {
             }
         }
 
+        // The selected entry is already on, so a name that this install does not know can only skip its own step.
         LEGACY_ALIAS_NAMES.forEach { aliasName ->
-            val component = ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
-            if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                pm.setComponentEnabledSetting(
-                    component,
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP,
-                )
+            runCatching {
+                val component = ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
+                if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                    pm.setComponentEnabledSetting(
+                        component,
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP,
+                    )
+                }
             }
         }
     }

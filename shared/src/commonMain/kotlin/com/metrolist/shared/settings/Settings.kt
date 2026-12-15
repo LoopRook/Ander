@@ -275,6 +275,9 @@ import com.metrolist.shared.constants.WrappedCardDismissedYearKey
 import com.metrolist.shared.constants.WrappedCardV141ResetKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
+import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.currentDiscordButton2Text
+import com.metrolist.shared.discord.currentDiscordButton2Url
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.PlaylistPickerSort
@@ -319,6 +322,7 @@ class Settings(
         migrateLegacySettings(settings)
         migrateMetroLoopStyle() // MetroLoop: Auto style options become explicit values
         migrateMuralFromCover() // MetroLoop: T84
+        migrateDiscordButton2Defaults() // MetroLoop: T91
         migrateAnimatedArtworkCacheSettings(settings)
         if (!settings.getBoolean(WrappedCardV141ResetKey, false) &&
             ReleaseVersion.parse(BuildConfig.APP_VERSION)?.let { it >= ReleaseVersion(14, 1, 0, emptyList()) } == true
@@ -343,6 +347,18 @@ class Settings(
             "deviceConnectRequireApproval",
             "deviceConnectLastUsedDeviceId",
         )
+    }
+
+    // MetroLoop: T91 the Discord button's old default text and address become Ander's; anything the owner wrote stays.
+    private fun migrateDiscordButton2Defaults() {
+        settings.getStringOrNull("discordButton2Text")?.let { stored ->
+            val current = currentDiscordButton2Text(stored)
+            if (current != stored) settings.putString("discordButton2Text", current)
+        }
+        settings.getStringOrNull("discordButton2Url")?.let { stored ->
+            val current = currentDiscordButton2Url(stored)
+            if (current != stored) settings.putString("discordButton2Url", current)
+        }
     }
 
     // MetroLoop: Auto followed the master switch; write what it resolved to, so owners with the master on see no change.
@@ -453,7 +469,7 @@ class Settings(
     var iosCustomFontName by preference(IosCustomFontNameKey, "")
     var iosCustomFontRevision by preference(IosCustomFontRevisionKey, 0L)
     var animatedGradient by preference(true)
-    var appIcon by preference(AppIconKey, "ORIGINAL")
+    var appIcon by preference(AppIconKey, AppIconChoices.DEFAULT)
     var enableHapticFeedback by preference(EnableHapticFeedbackKey, true)
 
     var appLayout by preference(AppLayout.EXPRESS)
@@ -770,8 +786,8 @@ class Settings(
     var discordButton1Text by preference("Listen on YouTube Music")
     var discordButton1Url by preference("{song.url}")
     var discordButton2Enabled by preference(true)
-    var discordButton2Text by preference("Visit Metrolist")
-    var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
+    var discordButton2Text by preference(DiscordDefaults.BUTTON2_LABEL)
+    var discordButton2Url by preference(DiscordDefaults.BUTTON2_URL)
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")
@@ -1132,7 +1148,8 @@ class Settings(
 
     // MetroLoop: home styles (T39), standalone and outside the presets. Colours are Longs in the same format as
     // selectedThemeColor (24-bit RGB); the defaults are the plan's ready colours.
-    var metroLoopHomeStyle by preference(MetroLoopHomeStyleKey, HomeStyle.METROLIST) // MetroLoop: T39
+    // MetroLoop: T39, T90 Mural is the default for anyone who never chose
+    var metroLoopHomeStyle by preference(MetroLoopHomeStyleKey, HomeStyle.HOME_A)
     private var metroLoopHomeThemeAStored by preference(MetroLoopHomeThemeAKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
 
     // MetroLoop: T84 Mural has no From cover theme any more: an older stored one is rewritten to Dark, switch on, at startup.
@@ -1393,6 +1410,13 @@ class Settings(
             entries["themeMode"] = PortableSetting("themeMode", SettingType.INT, ThemeMode.PURE_BLACK.ordinal.toString())
         }
         migrateMetroLoopStyleEntries(entries, fullRestore) // MetroLoop: an older backup may carry Auto values or none
+        // MetroLoop: T91 an older backup may carry the Discord button's old default text or address
+        entries["discordButton2Text"]?.let { entry ->
+            entries["discordButton2Text"] = entry.copy(value = currentDiscordButton2Text(entry.value))
+        }
+        entries["discordButton2Url"]?.let { entry ->
+            entries["discordButton2Url"] = entry.copy(value = currentDiscordButton2Url(entry.value))
+        }
         // MetroLoop: T84 an older backup may carry Mural's old From cover theme: the same change as migrateMuralFromCover()
         if (entries[MetroLoopHomeThemeAKey]?.value == HomeThemeChoice.FROM_COVER.ordinal.toString()) {
             entries[MetroLoopHomeThemeAKey] =

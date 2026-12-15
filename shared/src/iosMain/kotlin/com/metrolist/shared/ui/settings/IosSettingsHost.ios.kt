@@ -211,7 +211,7 @@ actual fun rememberIosLogExportAction(
             val applicationLog = IosApplicationLog.exportText()
             val playbackLog = PlaybackEventLog.exportText()
             val content = if (applicationLog.isBlank()) playbackLog else "$playbackLog\n\n$applicationLog"
-            IosNativeFiles.shareTextFile(controller, "metrolist-diagnostics.txt", content)
+            IosNativeFiles.shareTextFile(controller, "ander-diagnostics.txt", content)
         },
     )
 }
