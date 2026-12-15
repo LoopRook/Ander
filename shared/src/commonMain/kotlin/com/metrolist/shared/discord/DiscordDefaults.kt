@@ -31,7 +31,21 @@ object DiscordDefaults {
 }
 
 /** The Discord button's old default text becomes Ander's; a text the owner wrote stays. */
-fun currentDiscordButton2Text(stored: String): String = if (stored == DiscordDefaults.LEGACY_BUTTON2_LABEL) DiscordDefaults.BUTTON2_LABEL else stored
+fun currentDiscordButton2Text(stored: String): String =
+    if (stored ==
+        DiscordDefaults.LEGACY_BUTTON2_LABEL
+    ) {
+        DiscordDefaults.BUTTON2_LABEL
+    } else {
+        stored
+    }
 
 /** The Discord button's old default address becomes Ander's; an address the owner wrote stays. */
-fun currentDiscordButton2Url(stored: String): String = if (stored == DiscordDefaults.LEGACY_BUTTON2_URL) DiscordDefaults.BUTTON2_URL else stored
+fun currentDiscordButton2Url(stored: String): String =
+    if (stored ==
+        DiscordDefaults.LEGACY_BUTTON2_URL
+    ) {
+        DiscordDefaults.BUTTON2_URL
+    } else {
+        stored
+    }
