@@ -27,6 +27,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
@@ -380,25 +382,32 @@ private class SongChangeController(
             current = null
         }
         if (current != null) {
-            val ready = incomingReady()
-            if (skipRestartMode(progressState.floatValue, ready) == SkipRestart.RETARGET_WAITING) {
-                // Still waiting for the picture: keep the old cover whole and point the wait at the newest art.
+            val outSlot =
+                skipOutgoingSlot(
+                    runningIncoming = current.inSlot,
+                    runningOutgoing = current.outSlot,
+                    shown = shown,
+                    progress = progressState.floatValue,
+                    incomingReady = incomingReady(),
+                )
+            if (outSlot == current.outSlot) {
+                // Before halfway, or while the new art is not ready: keep the old cover as the outgoing one and aim at
+                // the newest artwork, so a second skip never jumps to the full new cover.
                 session = current.copy(direction = direction, driver = driver)
                 setUrl(current.inSlot, latestUrl)
                 progressState.floatValue = 0f
                 startRunLog()
-                run(planDriverSteps(driver, effect, fromProgress = 0f, waitForArt = true))
+                run(planDriverSteps(driver, effect))
                 return
             }
-            // The incoming pane was already showing: restart cleanly from it as the new outgoing cover.
+            // Past halfway with the incoming art ready: restart cleanly from that pane as the outgoing cover.
             finishNow(keepSession = true)
-            val outSlot = current.inSlot
-            val inSlot = current.outSlot
+            val inSlot = 1 - outSlot
             setUrl(inSlot, latestUrl)
             session = SongChangeSession(outSlot, inSlot, direction, driver)
             progressState.floatValue = 0f
             startRunLog()
-            run(planDriverSteps(driver, effect, fromProgress = 0f, waitForArt = true))
+            run(planDriverSteps(driver, effect))
             return
         }
         finishNow(keepSession = true)
@@ -408,7 +417,7 @@ private class SongChangeController(
         session = SongChangeSession(outSlot, inSlot, direction, driver)
         progressState.floatValue = 0f
         startRunLog()
-        run(planDriverSteps(driver, effect, fromProgress = 0f, waitForArt = true))
+        run(planDriverSteps(driver, effect))
     }
 
     private fun run(steps: List<DriverStep>) {
@@ -565,8 +574,6 @@ private fun AnderFxArtwork(
             selectSongChangeRenderer(
                 sdkInt = if (shader != null) ANDER_FX_SHADER_MIN_SDK else 0,
                 shaderCompiled = shader != null,
-                motionEnabled = true,
-                softwareRendering = false,
             )
         }
 
@@ -592,7 +599,15 @@ private fun AnderFxArtwork(
         remember(controller, shader, renderer, effectOnCover) {
             Array(2) { slot -> Modifier.graphicsLayer { applySongChangeFrame(controller, shader, renderer, slot, effectOnCover) } }
         }
-    Box(modifier = modifier) {
+    val sessionRunning = controller.session != null
+    Box(
+        modifier =
+            if (sessionRunning) {
+                modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            } else {
+                modifier
+            },
+    ) {
         for (slot in 0..1) {
             key(slot) {
                 val current = controller.session
@@ -600,13 +615,17 @@ private fun AnderFxArtwork(
                     val isOutgoing = current?.outSlot == slot
                     val slotModifier =
                         Modifier.fillMaxSize().zIndex(if (isOutgoing) 0f else 1f).graphicsLayer {
+                            blendMode = if (current != null) BlendMode.Plus else BlendMode.SrcOver
                             if (controller.warmVersion < 0) return@graphicsLayer
                             if (current != null) {
                                 alpha = controller.slotAlpha(slot, renderer)
                                 if (!effectOnCover) applySongChangeFrame(controller, shader, renderer, slot, effectOnCover)
                                 if (slot == current.inSlot) controller.recordDrawnFrame()
-                            } else if (!effectOnCover) {
-                                renderEffect = null
+                            } else {
+                                // A finished session leaves the shown pane whole again, even when a mix ended early
+                                // with that pane at a partial crossfade weight.
+                                alpha = 1f
+                                if (!effectOnCover) renderEffect = null
                             }
                         }
                     CompositionLocalProvider(

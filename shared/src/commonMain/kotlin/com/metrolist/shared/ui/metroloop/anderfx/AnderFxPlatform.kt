@@ -54,8 +54,3 @@ expect fun Modifier.metroLoopBloomOverlay(
     accent: Color,
     enabled: Boolean,
 ): Modifier
-
-internal fun bloomOverlayEnabled(
-    enabled: Boolean,
-    shaderAvailable: Boolean,
-): Boolean = enabled && shaderAvailable

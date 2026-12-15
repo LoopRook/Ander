@@ -13,7 +13,6 @@ import com.metrolist.shared.ui.metroloop.transition.SwipeArtworkMode
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionEnabled
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionSlotAvailable
 import com.metrolist.shared.ui.metroloop.transition.incomingPaneWasShown
-import com.metrolist.shared.ui.metroloop.transition.restartOutgoingSlot
 import com.metrolist.shared.ui.metroloop.transition.selectArtworkDriver
 import com.metrolist.shared.ui.metroloop.transition.swipeArtworkMode
 import kotlin.test.Test
@@ -379,15 +378,6 @@ class FullBleedTransitionGateTest {
     }
 
     @Test
-    fun aSkipWhileTheIncomingArtIsStillLoadingKeepsThePaneThatWasOnScreenAsOutgoing() {
-        // Running session: out 0, in 1. The incoming art has not arrived, so slot 1 was never shown with a picture.
-        assertEquals(0, restartOutgoingSlot(runningIncoming = 1, runningOutgoing = 0, shown = 0, incomingShown = false))
-        assertEquals(1, restartOutgoingSlot(runningIncoming = 1, runningOutgoing = 0, shown = 0, incomingShown = true))
-        assertEquals(1, restartOutgoingSlot(runningIncoming = 0, runningOutgoing = 1, shown = 1, incomingShown = false))
-        assertEquals(0, restartOutgoingSlot(runningIncoming = null, runningOutgoing = null, shown = 0, incomingShown = true))
-    }
-
-    @Test
     fun aPaneCountsAsShownOnlyAfterTheRevealEvenIfItsArtLoadedEarly() {
         // A cached cover is ready at the change frame, but the reveal is at 1220 ms: before it the pane was never seen.
         assertFalse(incomingPaneWasShown(progress = 0.1f, incomingReady = true))
@@ -478,7 +468,7 @@ class FullBleedTransitionGateTest {
     }
 
     @Test
-    fun anAnimatedCoverNeverRunsASketchEvenWhenItIsNotACanvasThumbnail() {
+    fun anAnimatedCoverNeverRunsTheTransitionEvenWhenItIsNotACanvasThumbnail() {
         // Apple animated cover: usesCanvasThumbnail is false, but it is a moving cover, so the slot is closed.
         val steady = settled("a", video = true)
         assertFalse(immersiveRuns(steady, displayedMoving = true))

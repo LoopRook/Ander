@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.ui.metroloop.transition.ANDER_FX_SHADER_MIN_SDK
@@ -148,8 +149,10 @@ actual fun Modifier.metroLoopBloomOverlay(
             shader.setFloatUniform("uSize", size.width, size.height)
             shader.setFloatUniform("uOrigin", o.x * size.width, o.y * size.height)
             shader.setFloatUniform("uProgress", p)
-            shader.setColorUniform("uColorA", argb(primary))
-            shader.setColorUniform("uColorB", argb(accent))
+            val srgbPrimary = primary.convert(ColorSpaces.Srgb)
+            val srgbAccent = accent.convert(ColorSpaces.Srgb)
+            shader.setColorUniform("uColorA", argb(srgbPrimary))
+            shader.setColorUniform("uColorB", argb(srgbAccent))
             drawRect(brush = brush)
         } else {
             runLog.finish()

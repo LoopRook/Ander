@@ -7,20 +7,14 @@ import com.metrolist.shared.ui.metroloop.anderfx.SongChangeEffect
 /** Lowest Android API level with `RuntimeShader` (AGSL). */
 internal const val ANDER_FX_SHADER_MIN_SDK = 33
 
-/** Which renderer draws a song-change effect: the AGSL shader, a plain crossfade, or the instant swap. */
-internal enum class SongChangeRenderer { SHADER, CROSSFADE, NONE }
+/** Which renderer draws a song-change effect: the AGSL shader or the plain crossfade fallback. */
+internal enum class SongChangeRenderer { SHADER, CROSSFADE }
 
 internal fun selectSongChangeRenderer(
     sdkInt: Int,
     shaderCompiled: Boolean,
-    motionEnabled: Boolean,
-    softwareRendering: Boolean,
 ): SongChangeRenderer =
-    when {
-        !motionEnabled -> SongChangeRenderer.NONE
-        sdkInt >= ANDER_FX_SHADER_MIN_SDK && shaderCompiled && !softwareRendering -> SongChangeRenderer.SHADER
-        else -> SongChangeRenderer.CROSSFADE
-    }
+    if (sdkInt >= ANDER_FX_SHADER_MIN_SDK && shaderCompiled) SongChangeRenderer.SHADER else SongChangeRenderer.CROSSFADE
 
 /** The effect a resolved transition kind draws, or null for Metrolist, Classic and motion off. */
 internal fun SongTransitionKind.songChangeEffect(): SongChangeEffect? =

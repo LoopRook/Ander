@@ -445,10 +445,10 @@ Hook calls in the body (find them with `git grep -nE "mlScene|mlStyle|ml\." -- s
 | Call | Purpose |
 |---|---|
 | `mlStyle.immersiveCapable` in `shouldHideSystemBars`, `usesFullscreenThumbnail`, `prefersTallCover` | Immersive sets Metrolist's `immersivePlayer` rule and FULLSCREEN style aside. One edited token per line. |
-| `ml.backgroundStyle(...)` | The `playerBackground` stand-in (BLURRED_ARTWORK) while the mesh or Immersive shows. |
+| `ml.backgroundStyle(...)` | The `playerBackground` stand-in (BLURRED_ARTWORK) while Live Background or Immersive shows. |
 | `hideStatusBars = mlStyle.hidesStatusBarOnly(...)` | Immersive hides the status bar alone. |
 | `mlStyle.artworkShape ?: ...` | MetroLoop artwork corner radius. |
-| `ml.liveBackgroundVisible` + `mlScene.background(...)` | Live Background draws instead of the background style chain. T31 adds `\|\| ml.lyricsBackdropCovers` to the same tagged line: while a lyrics style's backdrop covers the player, this branch is taken with Live Background on or off and draws nothing, so neither the mesh nor Metrolist's background style is composed under it. |
+| `ml.liveBackgroundVisible` + `mlScene.background(...)` | Live Background draws instead of the background style chain. T31 adds `\|\| ml.lyricsBackdropCovers` to the same tagged line: while a lyrics style's backdrop covers the player, this branch is taken with Live Background on or off and draws nothing, so neither Live Background nor Metrolist's background style is composed under it. |
 | `&& !ml.lyricsBackdropCovers` on the `LyricsContrastScrim` condition (T31, `// MetroLoop: T31 no scrim`) | No contrast scrim under a lyrics style's own backdrop. |
 | `mlScene.lyricsBackdrop(currentSong?.displayThumbnail)` (T31, after the scrim, before the Immersive art) | The full-screen backdrop of the drawing lyrics style (Kinetic, Timeline): `MetroLoopLyricsBackdropLayer` in `ui/metroloop/lyrics/LyricsBackdrop.kt`. Draws nothing for any other style or case. |
 | `ml.lyricsBackdropLight \|\|` as the first term of the `textBackgroundColor` condition (T31) | Light text, controls and status bar icons over the dark backdrop, whatever the background style; animated by the existing spring. It follows what is drawn, not the target: true while the backdrop is at least half opaque (`LyricsBackdrop.lightContent`), so on a light theme the content stays light while the backdrop fades out and turns dark only once the backdrop is mostly gone. |

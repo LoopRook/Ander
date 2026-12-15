@@ -44,12 +44,4 @@ class MetroLoopMeshPaletteTest {
         assertEquals(0.2f, out[0], 1e-6f)
     }
 
-    @Test
-    fun scrimDarkensByTheSameFractionAsABlackOverlay() {
-        val from = FloatArray(12) { 0.5f }
-        val out = FloatArray(12)
-        blendMeshComponents(from, from, 1f, out, brightness = 1f - MESH_SCRIM_ALPHA)
-        assertEquals(0.5f * 0.7f, out[0], 1e-6f)
-        assertEquals(0.3f, MESH_SCRIM_ALPHA)
-    }
 }

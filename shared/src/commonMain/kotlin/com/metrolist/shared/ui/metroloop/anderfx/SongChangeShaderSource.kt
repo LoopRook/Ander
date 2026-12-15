@@ -21,12 +21,13 @@ internal val ANDER_FX_WET_INK_SOURCE: String =
                     + (noise(q * 46.0) - 0.5) * 0.05;
           float d = mix(-0.50, 1.78, travel(uProgress)) - s - rag;
           float2 back = float2(uDirection, 0.0);
+          float newA = smoothstep(0.0, 0.022, d);
 
           if (uRole < 0.5) {
             // Old cover: water runs ahead of the ink, drags the picture a little and darkens the paper.
             float damp = smoothstep(-0.15, 0.0, d);
             float3 c = cover(px + (back * 0.035 + w * 0.10) * damp * uSize);
-            return float4(mix(c, c * c * 0.86, damp * 0.6), 1.0);
+            return paneColor(mix(c, c * c * 0.86, damp * 0.6), newA, px);
           }
 
           // New cover: at the edge its colours are still running, further in they have settled into the picture.
@@ -44,8 +45,7 @@ internal val ANDER_FX_WET_INK_SOURCE: String =
           c = mix(c, c * c * 0.72, rim * 0.85);
           c = mix(c, float3(1.0) - (float3(1.0) - c) * 0.72, thin * 0.45);
 
-          float a = smoothstep(0.0, 0.022, d);
-          return float4(c * a, a);
+          return paneColor(c, newA, px);
         }
         half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
         """.trimIndent()
@@ -81,8 +81,8 @@ internal val ANDER_FX_PRINT_DOTS_SOURCE: String =
           float3 paper = mix(float3(0.965, 0.955, 0.93), pic, 0.42);
           float3 print = paper * (1.0 - ink * float3(0.95, 0.92, 0.90));
           float3 c = mix(print, pic, smoothstep(0.14, 0.36, abs(d)));
-          float a = uRole > 0.5 ? smoothstep(-0.03, 0.03, d) : 1.0;
-          return float4(c * a, a);
+          float newA = smoothstep(-0.03, 0.03, d);
+          return paneColor(c, newA, px);
         }
         half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
         """.trimIndent()
@@ -132,8 +132,8 @@ internal val ANDER_FX_THICK_GLASS_SOURCE: String =
           c += (float3(1.0) - c) * streak * inside;
 
           // The covers trade places inside the glass.
-          float a = uRole > 0.5 ? smoothstep(0.22, -0.22, x) : 1.0;
-          return float4(c * a, a);
+          float newA = smoothstep(0.22, -0.22, x);
+          return paneColor(c, newA, px);
         }
         half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
         """.trimIndent()
@@ -146,12 +146,12 @@ internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
           float s = along(u);
           float wx = noise(u * 2.6 + 3.0) - 0.5;
           float d = mix(-0.75, 1.75, travel(uProgress)) - s - wx * 0.44;
-          float a = uRole > 0.5 ? smoothstep(-0.17, 0.17, d) : 1.0;
+          float newA = smoothstep(-0.17, 0.17, d);
           // Only the pixels around the moving wave need the pools; the plain old and new covers skip the rest.
-          if (uRole > 0.5 && a <= 0.0) return float4(0.0);
-          if (uRole < 0.5 && d >= 0.17) return float4(0.0);
+          if (uRole > 0.5 && newA <= 0.0) return float4(0.0);
+          if (uRole < 0.5 && newA >= 1.0) return float4(0.0);
           float near = 1.0 - smoothstep(0.0, 0.52, abs(d));
-          if (near <= 0.001) return float4(cover(px) * a, a);
+          if (near <= 0.001) return paneColor(cover(px), newA, px);
 
           float wy = noise(u * 2.6 + 19.0) - 0.5;
           float2 w = float2(wx, wy);
@@ -183,7 +183,7 @@ internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
           // Fine dither against bands in the soft colour pools.
           float dither = (hash(floor(px)) - 0.5) / 255.0;
           col = clamp(col + float3(dither), float3(0.0), float3(1.0));
-          return float4(col * a, a);
+          return paneColor(col, newA, px);
         }
         half4 main(float2 fragCoord) { return half4(effect(fragCoord)); }
         """.trimIndent()

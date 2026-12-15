@@ -12,13 +12,6 @@ import androidx.compose.ui.graphics.Color
 /** Number of colour slots the mesh blends. */
 internal const val MESH_SLOT_COUNT = 4
 
-/**
- * Black scrim over the mesh, as a fraction. The Metrolist blurred-artwork background this replaces draws a 0.3
- * black scrim, and the white title, time labels and status bar icons sit directly on the mesh. A black scrim over
- * an opaque colour is that colour times (1 - scrim), so it is applied to the colours and costs no extra draw.
- */
-internal const val MESH_SCRIM_ALPHA = 0.3f
-
 /** The four colours of one mesh, in the order the shader weights them. All opaque. */
 @Immutable
 internal data class MeshPalette(

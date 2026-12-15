@@ -174,14 +174,6 @@ class ArtworkDriverSelectionTest {
         }
     }
 
-    @Test
-    fun plansResumeFromAMidSessionPosition() {
-        val effect = SongChangeEffect.WET_INK
-        assertEquals(
-            listOf(DriverStep.Tween(1f, (effect.durationMs * 0.5f).toInt())),
-            planDriverSteps(ArtworkDriver.MANUAL_SKIP, effect, fromProgress = 0.5f, waitForArt = false),
-        )
-    }
 }
 
 class ManualSkipSignalTest {
