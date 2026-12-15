@@ -253,6 +253,21 @@ The state machine and controller are MetroLoop's own (`shared/.../ui/metroloop/h
 
 Phone proof without UI (debug build, app open): `adb shell am startservice -n com.ander.music.debug/com.metrolist.android.playback.MusicService -a com.ander.music.debug.DEBUG_CLIP --es id <videoId> --el start 60000 --el length 15000`; add `--ez stop true` to end it.
 
+### T87: Full song and return (upstream hooks)
+
+The decisions are MetroLoop's own (`shared/.../ui/metroloop/home/sound/FullSong.kt`, `WebSoundController.kt`, `WebTrail.kt`, `WarmUp.kt`) and so is `androidApp/.../playback/sample/FullSongHost.kt` (the kept queue, its storage, the edit watch). Search the files for `// MetroLoop: T87`. With Home style = Metrolist none of it runs, except reading a kept queue left by a killed app at the start (`takeKeptQueue`).
+
+| File | Change | Why |
+|---|---|---|
+| `androidApp/.../playback/ExoPlaybackPlayer.kt` | Constructor parameter `onOwnerNext` (default false) and its first line in `skipToNext`: when it returns true a Full song has handed the kept queue back and the skip is done | Every next (app, notification, headset, car, widget) ends in `skipToNext`; a one-song queue has no next |
+| `androidApp/.../playback/AndroidQueueCoordinator.kt` | `buildPersistPlayerState(keepForFullSong)` skips the "remember queue" check; `restorePersistedQueue(replaceExisting)` may replace a queue that is not empty | The kept queue is built from the live queue; the return replaces the one-song queue with the restore code the app start already uses |
+| `androidApp/.../playback/MusicService.kt` | Imports; `onOwnerNext` passed to the player; `ensureWebSound` builds `AndroidFullSongHost` and passes it to the controller, watches the queue's entry keys and keeps repeat off while a Full song is on; `playFullSongQueue`, `returnKeptQueue`, `warmUpFacts`, `warmClipLookup`; `buildPersistPlayerState` returns null while a Full song is on; `handlePlaybackCompletion` hands the kept queue back before the normal end-of-song steps; `startPreloadedNextAtEof` is skipped while a Full song is on; `resumeAfterOwnerMove` checks `returnCount`; `restorePersistedPlayback` reads the kept queue first (and clears it when queues are not remembered); the debug trigger `--ez full true` | The service owns the player and the queue |
+| `androidApp/.../playback/PlayerConnection.kt` | `webSound.fullSong` and `warmUp` (nothing with Home style Metrolist; otherwise make the clip player on first use) | The UI's view of the controller |
+| `shared/.../settings/Settings.kt`, `settings/PlatformSettings.kt` | Blob `metroloopKeptQueueJson` (large-setting file, never a style key) | The kept queue, so a killed app can bring it back |
+| `androidApp/.../playback/sample/SamplePlayer.kt` | `warmUp` (makes the player, runs the warm-up lookup once per app start) | MetroLoop's own file |
+
+Phone proof without UI (debug build): `adb shell am startservice -n com.ander.music.debug/com.metrolist.android.playback.MusicService -a com.ander.music.debug.DEBUG_CLIP --ez full true --es id <videoId>`. Remove the trigger before release (with T85's).
+
 ### T60: style A's Your Mix (upstream hook)
 
 Your Mix is MetroLoop's own (`shared/.../ui/metroloop/home/a/HomeAMix.kt`). Search the files for `// MetroLoop: T60`.
