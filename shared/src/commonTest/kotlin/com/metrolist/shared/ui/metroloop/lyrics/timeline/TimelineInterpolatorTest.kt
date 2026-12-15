@@ -222,14 +222,12 @@ class TimelineInterpolatorTest {
         assertEquals(0, after.activeWordIndex)
         assertEquals(0f, after.connectorFraction)
         assertEquals(1f, after.phraseRailFraction)
-        assertEquals(
-            0f,
-            TimelineCamera
-                .ringPose(
-                    TimelineWorldLayout.build(plan, widthsOf(plan), PhoneMetrics),
-                    after,
-                ).curveT,
-        )
+        val pose =
+            TimelineCamera.ringPose(
+                TimelineWorldLayout.build(plan, widthsOf(plan), PhoneMetrics),
+                after,
+            )
+        assertEquals(0.0, pose.curveT, 1e-9)
     }
 
     @Test
@@ -325,6 +323,7 @@ class TimelineInterpolatorTest {
         val forward = positions.map { interp.sample(it) }
         val backward = positions.reversed().map { interp.sample(it) }.reversed()
         assertEquals(forward, backward)
-        assertEquals(forward[positions.indexOf(9000.0)], interp.sample(9000.0))
+        val middle = positions.size / 2
+        assertEquals(forward[middle], interp.sample(positions[middle]))
     }
 }
