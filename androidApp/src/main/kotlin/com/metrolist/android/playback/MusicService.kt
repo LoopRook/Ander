@@ -1050,7 +1050,8 @@ class MusicService :
      * MetroLoop: T87. Puts the owner's kept queue back at its index and position, with its shuffle and repeat, playing only if
      * it was playing. The host prepared the queue off the main thread while the Full song played; this is the quick part, on
      * the main thread, with no gap. False (nothing stopped) when there is no queue to put back. After a failed load the
-     * failed song's error stays (no stop), and a return in this process also puts back the playlist paging and radio continuation the queue had.
+     * failed song's error stays (no stop), and a return in this process also puts back the
+     * playlist paging and radio continuation the queue had.
      */
     private fun commitKeptQueue(
         prepared: Any,
