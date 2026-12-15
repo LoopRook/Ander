@@ -350,6 +350,8 @@ class MediaSessionPlayer(
     private val onExplicitPlay: () -> Unit = {},
     private val onExplicitPause: () -> Unit = {},
     private val onOwnerMove: () -> Unit = {}, // MetroLoop: T85. Next, previous or a queue pick from the notification, headset, car, TV.
+    // MetroLoop: T99. True when play only stopped a web clip: the music the clip had paused stays paused.
+    private val onOutsidePlay: () -> Boolean = { false },
     // MetroLoop: T87. True when a Full song took the next (it hands the owner's queue back).
     private val onOwnerNext: () -> Boolean = { false },
     private val fullSongOn: () -> Boolean = { false }, // MetroLoop: T87. A Full song plays: outside controllers are still offered "next".
@@ -602,9 +604,20 @@ class MediaSessionPlayer(
 
     override fun prepare() { }
 
-    override fun play() {
+    override fun play() = play(outside = true)
+
+    /** MetroLoop: T99. The app itself starts the music (headphones were just connected): nobody pressed a button to stop a clip. */
+    fun playByApp() = play(outside = false)
+
+    private fun play(outside: Boolean) {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PLAY), expectedQueue = musicPlayer.queueSnapshot())) return
+        // MetroLoop: T99. A clip holds the music paused, so the one button on a headset or in the notification sends play. What
+        // the owner means is "stop what I hear"; the next press plays their music.
+        if (outside && onOutsidePlay()) {
+            onExplicitPause()
+            return
+        }
         onExplicitPlay()
         setTerminalError(null)
         if (remotePlaybackState?.value?.isConnected == true) {
@@ -1140,6 +1153,8 @@ class MediaSessionPlayer(
         val mediaId = mediaItems.singleOrNull()?.mediaId ?: return false
         val queueState = musicPlayer.queueState.value
         val selectedIndex = automotiveQueueIndex(mediaId, queueState.entries) ?: return false
+        // MetroLoop: T99. Picking a song ends a clip. A live song ignores the seek below, so the pick is reported here.
+        onOwnerMove()
         if (selectForAutomotivePlayback || selectedIndex != queueState.currentIndex) {
             seekTo(selectedIndex, positionMs)
             return true

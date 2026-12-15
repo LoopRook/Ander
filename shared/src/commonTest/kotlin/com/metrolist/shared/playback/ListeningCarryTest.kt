@@ -41,6 +41,30 @@ class ListeningCarryTest {
     }
 
     @Test
+    fun aFullSongOfTheSameSongDoesNotReplaceTheOwnersSession() {
+        val carry = ListeningCarry()
+        carry.setAside("a")
+        carry.finished("a", 90_000L, counted = true)
+        assertNull(carry.takeFor("a"), "the Full song starts fresh")
+        carry.finished("a", 20_000L, counted = false)
+        carry.carryOver("a")
+        assertEquals(ListeningCarry.Finished(90_000L, true), carry.takeFor("a"))
+    }
+
+    @Test
+    fun aNewFullSongForgetsTheSessionSetAsideBefore() {
+        val carry = ListeningCarry()
+        carry.setAside("a")
+        carry.finished("a", 90_000L, counted = true)
+        carry.setAside("b")
+        carry.finished("b", 10_000L, counted = false)
+        carry.carryOver("b")
+        assertEquals(10_000L, carry.takeFor("b")!!.playedMs)
+        carry.carryOver("a")
+        assertNull(carry.takeFor("a"))
+    }
+
+    @Test
     fun onlyTheLatestFewSongsAreRemembered() {
         val carry = ListeningCarry(keep = 2)
         carry.finished("a", 1L, true)

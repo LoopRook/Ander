@@ -1199,7 +1199,11 @@ class ExoPlaybackPlayer(
         maybeRecoverAudioOutput(userAction = AudioOutputUserAction.RESUME)
     }
 
-    override fun stop() {
+    override fun stop() = stop(keepSong = false)
+
+    override fun stopForNewQueue() = stop(keepSong = true) // MetroLoop: T99
+
+    private fun stop(keepSong: Boolean) {
         onPlaybackCommand()
         onOwnerCommand(ClipOwnerCommand.PAUSE) // MetroLoop: T85
         outputRecoveryState = outputRecoveryState.cancelUserRecovery()
@@ -1235,7 +1239,7 @@ class ExoPlaybackPlayer(
         liveSessionAccumulatedMs = 0L
         recoveryReportingFloor = null
         eofInstance = 0L
-        _currentSong.value = null
+        if (!keepSong) _currentSong.value = null // MetroLoop: T99
         _isPlaying.value = false
         minimumPositionMs = 0L
         _currentPosition.value = 0L

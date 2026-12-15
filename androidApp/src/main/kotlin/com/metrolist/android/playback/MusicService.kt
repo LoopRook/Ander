@@ -604,7 +604,7 @@ class MusicService :
                 }
                 return@launch
             }
-            if (resume.isCurrent()) media3Player?.play() else triggerNotificationUpdate()
+            if (resume.isCurrent()) (media3Player as? MediaSessionPlayer)?.playByApp() else triggerNotificationUpdate()
         }
     }
 
@@ -765,6 +765,7 @@ class MusicService :
                     playingAtStop = null
                 },
                 onOwnerMove = { webSound?.onOwnerCommand(ClipOwnerCommand.MOVE) }, // MetroLoop: T85
+                onOutsidePlay = { webSound?.onOutsidePlay() == true }, // MetroLoop: T99
                 onOwnerNext = ::fullSongNext, // MetroLoop: T87
                 fullSongOn = { webSound?.fullSongActive == true }, // MetroLoop: T87
                 onExplicitPause = {
@@ -1070,7 +1071,7 @@ class MusicService :
         // Nothing is stopped before there is a queue to put back.
         if (restoredQueue.displayedItems.isEmpty()) return false
         if (!afterFailure) {
-            player.stop()
+            player.stopForNewQueue() // MetroLoop: T99, the player on screen stays open for the owner's queue
         } else if (!play) {
             // The failed request still meant to play: without this the returned queue would start by itself.
             webSound?.asClip { player.pause() } ?: player.pause()
@@ -1089,7 +1090,10 @@ class MusicService :
                 replaceExisting = true,
                 live = live as? AndroidQueueCoordinator.LiveQueueSession,
             )
-        if (!restored) return false
+        if (!restored) {
+            if (!afterFailure) player.stop() // MetroLoop: T99, nothing followed: no stale song is left showing
+            return false
+        }
         if (play) player.resume()
         return true
     }
@@ -1173,7 +1177,14 @@ class MusicService :
             AndroidFullSongHost(
                 storage = KeptQueueStorage.shared,
                 scope = serviceScope,
-                snapshot = { queueCoordinator.buildPersistPlayerState(keepForFullSong = true) },
+                snapshot = {
+                    // MetroLoop: T99. The Full song can be the very song the owner was playing: its session is set aside by name.
+                    player.currentSong.value?.id?.let { id ->
+                        listeningHistory.setAside(id)
+                        scrobbleManager.setAside(id)
+                    }
+                    queueCoordinator.buildPersistPlayerState(keepForFullSong = true)
+                },
                 liveSession = { queueCoordinator.liveQueueSession() },
                 queueKeys = {
                     player.queueState.value.entries

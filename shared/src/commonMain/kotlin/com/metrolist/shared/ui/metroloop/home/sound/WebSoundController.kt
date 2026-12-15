@@ -225,6 +225,16 @@ class WebSoundController(
         if (model.active()) dispatch(ClipEvent.OwnerPaused)
     }
 
+    /**
+     * T99. Play arrived from outside the app (headphones, the notification, the car). True when a clip was on: the press only
+     * stopped the clip and the music stays paused, as with a tap on the middle.
+     */
+    fun onOutsidePlay(): Boolean {
+        if (!model.active()) return false
+        dispatch(ClipEvent.OwnerPaused)
+        return true
+    }
+
     override fun fullSong(
         artistId: String,
         song: SongItem,
