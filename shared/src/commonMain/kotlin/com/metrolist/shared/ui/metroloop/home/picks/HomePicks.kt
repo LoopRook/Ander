@@ -20,6 +20,7 @@ import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.metroloop.home.sound.AnderClipLog
 import com.metrolist.shared.ui.metroloop.home.sound.clipSecondsOf
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.atomicfu.locks.synchronized
@@ -533,8 +534,10 @@ class HomePicks(
                         result = WebMoveResult.NO_SIMILAR
                         return@withContext result
                     }
-                    val sample = sampleFor(shelf.songs, facts, now) { detailsTime = it }
+                    val sample =
+                        sampleFor(shelf.songs, facts, now, avoidSongIds = setOfNotNull(record.sample?.song?.id)) { detailsTime = it }
                     cancelPrefetch()
+                    AnderClipLog.webMove("candidates ready")
                     commitWeb(ask, epoch, web, sample.sample, sample.settled, visited, shelf.similar.associate { it.id to artist.title })
                     result = WebMoveResult.MOVED
                     result
@@ -1498,17 +1501,21 @@ class HomePicks(
         songs: List<SongItem>,
         facts: ListeningFacts,
         now: Long,
+        avoidSongIds: Set<String> = emptySet(),
         prefetch: Boolean = false,
         onDetails: ((Duration) -> Unit)? = null,
     ): SampleAnswer {
-        val base = sampleOf(songs, facts, sampleSeconds()) ?: return SampleAnswer(null, true)
+        val base = sampleOf(songs, facts, sampleSeconds(), avoidSongIds) ?: return SampleAnswer(null, true)
         if (base.song.duration != null) return SampleAnswer(base, true)
         val key = "details:${base.song.id}"
         val cached = synchronized(memory) { cachedDetailsLocked(base.song.id) }
         if (cached != null) {
             if (songAllowed(cached)) {
                 if (prefetch) clearPrefetchFailure(key) else clearFailure(key)
-                return SampleAnswer(sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, sampleSeconds()), true)
+                return SampleAnswer(
+                    sampleOf(songs.map { if (it.id == cached.id) cached else it }, facts, sampleSeconds(), avoidSongIds),
+                    true,
+                )
             }
             synchronized(memory) { dropDetailsLocked(cached.id) }
         }
@@ -1532,7 +1539,10 @@ class HomePicks(
             }
             synchronized(memory) { storeDetailsLocked(detailed) }
             if (prefetch) clearPrefetchFailure(key) else clearFailure(key)
-            return SampleAnswer(sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, sampleSeconds()), true)
+            return SampleAnswer(
+                sampleOf(songs.map { if (it.id == detailed.id) detailed else it }, facts, sampleSeconds(), avoidSongIds),
+                true,
+            )
         } finally {
             onDetails?.invoke(detailsMark.elapsedNow())
         }

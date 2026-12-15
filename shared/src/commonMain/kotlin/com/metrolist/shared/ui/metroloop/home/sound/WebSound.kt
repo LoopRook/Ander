@@ -165,6 +165,7 @@ sealed interface ClipEvent {
 
     data class Failed(
         val token: Long,
+        val errorType: String? = null,
     ) : ClipEvent
 
     data class LoadTimedOut(

@@ -89,6 +89,7 @@ import com.metrolist.shared.ui.metroloop.home.a.rememberFrameTick
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.sound.AnderClipLog
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.sound.LineKind
 import com.metrolist.shared.ui.metroloop.home.sound.WebMoveTracker
@@ -343,6 +344,7 @@ fun HomeBWeb(
             // that artist's page instead of leaving a dead-end web.
             actions.goTo(artist) { result ->
                 if (!moves.finish(mine)) return@goTo
+                if (result != WebMoveResult.MOVED) AnderClipLog.webMove("failed")
                 session.onMoveFinished(artist.id, result == WebMoveResult.MOVED)
                 if (active && result == WebMoveResult.NO_SIMILAR) {
                     actions.openArtist(artist.id)

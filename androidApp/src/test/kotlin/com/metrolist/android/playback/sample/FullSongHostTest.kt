@@ -1,6 +1,7 @@
 package com.metrolist.android.playback.sample
 
 import com.metrolist.android.models.PersistPlayerState
+import com.metrolist.android.playback.canSkipToNext
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
@@ -442,4 +443,16 @@ class FullSongHostTest {
             assertTrue(Rig(this).host.hasQueue)
             assertFalse(Rig(this, keys = emptyList()).host.hasQueue)
         }
+
+    @Test
+    fun aFullSongMakesNextPossibleOnItsOneSongQueueButNotForALockedGuest() {
+        val one = listOf(song("only"))
+        val queue = MusicQueueSnapshot(one, one, 0, false, listOf(0))
+        assertFalse("outside a Full song, a one-song queue has no next", canSkipToNext(true, false, queue, 0, false))
+        assertTrue("a Full song's next returns the kept queue", canSkipToNext(true, false, queue, 0, false, fullSongActive = true))
+        assertFalse("a guest in Listen Together stays locked", canSkipToNext(true, false, queue, 0, true, fullSongActive = true))
+        val two = listOf(song("a"), song("b"))
+        val pair = MusicQueueSnapshot(two, two, 0, false, listOf(0, 1))
+        assertTrue("outside a Full song a multi-song queue still has next", canSkipToNext(true, false, pair, 0, false))
+    }
 }
