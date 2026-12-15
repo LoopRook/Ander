@@ -359,4 +359,7 @@ to you</item>
     <string name="metroloop_homea_web_trail_back">Go back to %1$s</string>
     <string name="metroloop_homea_web_trail_here">You are here: %1$s</string>
     <string name="metroloop_homea_web_trail_liked">%1$s, liked</string>
+    <string name="metroloop_homea_web_no_sample">Nothing to play for this artist yet</string>
+    <string name="metroloop_homea_web_full_song_paused">The whole song is paused</string>
+    <string name="metroloop_homea_web_full_song_paused_desc">The whole song by %1$s is paused</string>
 </resources>
