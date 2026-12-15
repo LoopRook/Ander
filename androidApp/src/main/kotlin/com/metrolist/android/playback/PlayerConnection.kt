@@ -474,7 +474,9 @@ class PlayerConnection(
             ) {
                 // With Home style Metrolist a clip never starts, even if the clip player is still there from before.
                 if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) return
-                musicService?.ensureWebSound()?.play(artistId, sample)
+                val service = musicService ?: return
+                if (!service.clipsAllowedNow()) return
+                service.ensureWebSound().play(artistId, sample)
             }
 
             override fun stop() {

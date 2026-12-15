@@ -102,7 +102,11 @@ class WebSessionTest {
         n: Int,
         seconds: Int = 200,
         lengthMs: Long = 15_000,
-    ) = Sample(SongItem("song$n", "Song $n", null, listOf(ArtistTiny("UC$n", "Artist $n")), null, duration = seconds.toLong()), 60_000, lengthMs)
+    ) = Sample(
+        SongItem("song$n", "Song $n", null, listOf(ArtistTiny("UC$n", "Artist $n")), null, duration = seconds.toLong()),
+        60_000,
+        lengthMs,
+    )
 
     private fun TestScope.rig() = Rig(this)
 

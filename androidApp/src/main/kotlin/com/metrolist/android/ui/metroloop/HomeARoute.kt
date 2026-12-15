@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -36,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.android.LocalAppAccountButton
@@ -203,6 +205,22 @@ fun HomeARoute(
     LaunchedEffect(awayFromWeb) {
         // Back in front: the web tells the session its real view again (the screen's last value may not have changed).
         if (awayFromWeb) WebSessionHolder.session.onLeaveHome() else WebSessionHolder.session.onHomeBack()
+    }
+
+    // With the screen off no frame is drawn, so the effect above would not run: the lifecycle itself ends the clip.
+    val webCovered = rememberUpdatedState(playerOpen || side == HomeSide.PODCASTS)
+    val webLifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(webLifecycle) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> WebSessionHolder.session.onLeaveHome()
+                    Lifecycle.Event.ON_START -> if (!webCovered.value) WebSessionHolder.session.onHomeBack()
+                    else -> Unit
+                }
+            }
+        webLifecycle.addObserver(observer)
+        onDispose { webLifecycle.removeObserver(observer) }
     }
 
     val animationsOn =

@@ -1069,7 +1069,12 @@ class MusicService :
             val (restoredState, restoredQueue) = prepared as Pair<PersistPlayerState, MusicQueueSnapshot>
         // Nothing is stopped before there is a queue to put back.
         if (restoredQueue.displayedItems.isEmpty()) return false
-        if (!afterFailure) player.stop()
+        if (!afterFailure) {
+            player.stop()
+        } else if (!play) {
+            // The failed request still meant to play: without this the returned queue would start by itself.
+            webSound?.asClip { player.pause() } ?: player.pause()
+        }
         // The owner's song continues its earlier history and scrobble session and is not counted twice.
         restoredQueue.displayedItems.getOrNull(restoredQueue.currentIndex)?.id?.let { id ->
             listeningHistory.carryOver(id)
@@ -1144,7 +1149,8 @@ class MusicService :
     fun clipsAllowedNow(): Boolean =
         castManager.state.value.status == CastConnectionStatus.DISCONNECTED &&
             !AndroidListenTogetherManager.foregroundRequired.value &&
-            !AndroidListenTogetherManager.isGuestPlaybackLocked
+            !AndroidListenTogetherManager.isGuestPlaybackLocked &&
+            !AndroidDeviceConnect.manager.remote.isActive // the music plays on another device: a clip here would be a second sound
 
     /**
      * MetroLoop: T85. The clip player, made on first use (or when a Mural or Slate home style is on, see PlayerConnection) and
