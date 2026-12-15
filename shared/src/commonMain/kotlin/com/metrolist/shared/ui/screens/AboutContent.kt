@@ -36,12 +36,12 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.brand_github
+import com.metrolist.shared.generated.resources.credits_ander_creator
 import com.metrolist.shared.generated.resources.credits_android_designer
 import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
 import com.metrolist.shared.generated.resources.credits_based_on_metrolist
 import com.metrolist.shared.generated.resources.credits_collaborators_section
-import com.metrolist.shared.generated.resources.credits_ander_creator
 import com.metrolist.shared.generated.resources.credits_creator
 import com.metrolist.shared.generated.resources.credits_creator_section
 import com.metrolist.shared.generated.resources.credits_desktop_developer
