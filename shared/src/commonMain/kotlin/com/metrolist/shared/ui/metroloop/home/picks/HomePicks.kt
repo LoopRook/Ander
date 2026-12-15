@@ -980,7 +980,7 @@ class HomePicks(
         val known = current.leaders.mapTo(HashSet()) { it.id }
         val added = mixLeaders(facts).filter { it.id !in known && !isBlockedArtist(it.name, it.id) }
         // The saved ones keep their place, so the chosen leader and the order on the page do not jump.
-        return (current.leaders + added).takeIf { added.isNotEmpty() }
+        return (current.leaders + added).take(LEADER_LIMIT).takeIf { added.isNotEmpty() }
     }
 
     /** Fills missing thumbnails on today's saved leaders and web from [facts] without any network call. */
