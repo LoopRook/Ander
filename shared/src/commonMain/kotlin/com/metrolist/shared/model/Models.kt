@@ -349,6 +349,8 @@ data class HomePageData(
     val chips: List<Chip> = emptyList(),
     val sections: List<HomeSection> = emptyList(),
     val continuation: String? = null,
+    /** The visitor YouTube made this page for. [continuation] answers with nothing when it is asked as someone else. */
+    val visitorData: String? = null,
 )
 
 @Serializable

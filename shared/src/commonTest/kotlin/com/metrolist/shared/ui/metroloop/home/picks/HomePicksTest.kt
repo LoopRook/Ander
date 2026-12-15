@@ -1529,6 +1529,34 @@ class HomePicksTest {
         }
 
     @Test
+    fun aFirstPageWithoutASongListIsAskedAgainAtTheNextVisit() =
+        runTest {
+            source.home = listOf(HomeSection("Too short", (1..3).map { song("few-$it") }))
+            picks.refresh()
+            assertNull(picks.state.value.mix)
+
+            val popular = (1..20).map { song("pop-$it", "Popular $it", "UCpop$it", "Popular Artist $it") }
+            source.home = listOf(HomeSection("Song mixes", popular))
+            picks.refresh()
+            assertEquals(
+                popular.map { it.id },
+                picks.state.value.mix
+                    ?.songs
+                    ?.map { it.id },
+            )
+
+            // Once there is a list it stays for the day, whatever the page shows next.
+            source.home = listOf(HomeSection("Song mixes", popular.reversed()))
+            picks.refresh()
+            assertEquals(
+                popular.map { it.id },
+                picks.state.value.mix
+                    ?.songs
+                    ?.map { it.id },
+            )
+        }
+
+    @Test
     fun theFirstPlaysOfSomeoneNewFillHomeTheSameDay() =
         runTest {
             val popular = (1..20).map { song("pop-$it", "Popular $it", "UCpop$it", "Popular Artist $it") }

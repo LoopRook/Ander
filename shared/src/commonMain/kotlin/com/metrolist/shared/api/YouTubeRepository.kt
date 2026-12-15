@@ -588,7 +588,8 @@ class YouTubeRepository(
         token: String,
         isPersonal: Boolean = false,
         loadAllPages: Boolean = true,
-    ): Pair<List<HomeSection>, String?> = browseOperations.getHomeSectionsContinuation(token, isPersonal, loadAllPages)
+        visitorData: String? = null,
+    ): Pair<List<HomeSection>, String?> = browseOperations.getHomeSectionsContinuation(token, isPersonal, loadAllPages, visitorData)
 
     suspend fun getBrowseShelfContinuation(
         token: String,
