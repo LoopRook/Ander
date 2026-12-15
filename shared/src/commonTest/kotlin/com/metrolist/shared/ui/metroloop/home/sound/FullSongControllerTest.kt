@@ -386,6 +386,106 @@ class FullSongControllerTest {
             assertEquals(listOf("q1", "q2", "q3"), rig.host.kept)
         }
 
+    // Joints with T85's give-back ("keepsMusicOn": what the saved state and a cast hand-off read as playing).
+
+    @Test
+    fun aQueueReturnedPlayingCountsAsGivingBackUntilItReallyPlays() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.onSongEnded(false)
+            assertTrue(rig.sound.givingBack)
+            assertTrue(rig.sound.keepsMusicOn)
+            rig.sound.onMusicPlaying()
+            assertFalse(rig.sound.keepsMusicOn)
+        }
+
+    @Test
+    fun aQueueReturnedPausedIsNeverGivingBack() =
+        runTest {
+            val rig = Rig(this, wants = false)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.music.wants = false
+            rig.sound.onSongEnded(false)
+            assertFalse(rig.sound.givingBack)
+            assertFalse(rig.sound.keepsMusicOn)
+        }
+
+    @Test
+    fun aClipsGiveBackStillOnWhenAFullSongReturnsPausedDoesNotMakeThePausedQueueLookPlaying() =
+        runTest {
+            val rig = Rig(this, wants = false)
+            rig.sound.fullSong("UC1", song("a")) // kept paused; the full song itself plays
+            rig.sound.play("UC2", sample("c"))
+            rig.sound.onEnded(rig.engine.starts.last()) // the clip gives the full song back: giving back
+            assertTrue(rig.sound.givingBack)
+            assertTrue(rig.sound.onOwnerNext())
+            assertEquals("return(paused)", rig.host.log.last())
+            assertFalse(rig.sound.givingBack)
+            assertFalse(rig.sound.keepsMusicOn)
+        }
+
+    @Test
+    fun aMoveThatGaveMusicBackDuringAClipOverAFullSongIsEndedByTheReturn() =
+        runTest {
+            val rig = Rig(this, wants = false)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.play("UC2", sample("c"))
+            rig.sound.onOwnerCommand(ClipOwnerCommand.MOVE) // clip ends, give-back starts (resume after move)
+            assertTrue(rig.sound.givingBack)
+            assertTrue(rig.sound.onOwnerNext())
+            assertFalse(rig.sound.keepsMusicOn)
+        }
+
+    @Test
+    fun startingAFullSongEndsAnEarlierClipsGiveBack() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("c"))
+            rig.sound.onEnded(rig.engine.starts.last())
+            assertTrue(rig.sound.givingBack)
+            rig.sound.fullSong("UC2", song("a"))
+            assertEquals("keep(playing)", rig.host.log.first())
+            assertFalse(rig.sound.givingBack)
+        }
+
+    @Test
+    fun aClipHoldingAFullSongCountsAsKeepingTheMusicOnForTheSavedStateAndAHandover() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            assertFalse(rig.sound.keepsMusicOn) // nothing to add: the full song plays by itself
+            rig.sound.play("UC2", sample("c"))
+            assertTrue(rig.sound.holdingMusic)
+            assertTrue(rig.sound.keepsMusicOn)
+            assertTrue(rig.sound.fullSongActive) // so the service writes nothing to the saved state either way
+        }
+
+    @Test
+    fun castStartingDuringAClipOverAFullSongDropsTheKeptQueueAndGivesTheSongBackForTheHandover() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.play("UC2", sample("c"))
+            rig.sound.setClipsAllowed(false)
+            assertEquals("drop", rig.host.log.last())
+            assertFalse(rig.sound.fullSongActive)
+            assertTrue(rig.music.wants) // the clip gave the song back
+            assertTrue(rig.sound.keepsMusicOn) // the hand-off reads it as playing
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+        }
+
+    @Test
+    fun withTheMusicPausedBeforeTheFullSongACastStartingGivesNothingBack() =
+        runTest {
+            val rig = Rig(this, wants = false)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.music.wants = false // the owner paused the full song
+            rig.sound.setClipsAllowed(false)
+            assertEquals("drop", rig.host.log.last())
+            assertFalse(rig.sound.keepsMusicOn)
+        }
+
     @Test
     fun withoutAHostFullSongDoesNothing() =
         runTest {

@@ -399,4 +399,149 @@ class WebSoundControllerTest {
             rig.sound.stop()
             assertEquals(emptyList(), rig.music.log)
         }
+
+    private fun givenBack(rig: Rig) {
+        rig.sound.play("UC1", sample("a"))
+        rig.sound.onReady(rig.engine.starts.last())
+        rig.sound.onEnded(rig.engine.starts.last())
+    }
+
+    @Test
+    fun givingBackLastsFromTheGiveBackUntilTheMusicReallyPlays() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            assertTrue(rig.sound.holdingMusic)
+            assertFalse(rig.sound.givingBack)
+            assertTrue(rig.sound.keepsMusicOn)
+            rig.sound.onReady(rig.engine.starts.last())
+            rig.sound.onEnded(rig.engine.starts.last())
+            assertFalse(rig.sound.holdingMusic)
+            assertTrue(rig.sound.givingBack) // the music has been told to play but is still loading
+            assertTrue(rig.sound.keepsMusicOn)
+            rig.sound.onMusicPlaying()
+            assertFalse(rig.sound.givingBack)
+            assertFalse(rig.sound.keepsMusicOn)
+            // Playing for real needs no extra save: the one after the hold already said "playing".
+            assertEquals(listOf("pause", "resume", "saved"), rig.music.log)
+        }
+
+    @Test
+    fun givingBackAlsoStartsWhenAMoveGivesTheMusicBack() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onOwnerCommand(ClipOwnerCommand.MOVE)
+            assertTrue(rig.sound.givingBack)
+            assertTrue(rig.sound.keepsMusicOn)
+            rig.sound.onMusicPlaying()
+            assertFalse(rig.sound.givingBack)
+        }
+
+    @Test
+    fun givingBackStartsWhenACastTakesTheClipAway() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.setClipsAllowed(false)
+            assertTrue(rig.sound.givingBack)
+        }
+
+    @Test
+    fun givingBackNeverStartsForMusicThatWasPausedBeforeTheClip() =
+        runTest {
+            val rig = Rig(this, wants = false)
+            givenBack(rig)
+            assertFalse(rig.sound.givingBack)
+            assertFalse(rig.sound.keepsMusicOn)
+        }
+
+    @Test
+    fun givingBackEndsWhenTheOwnerPausesAndTheStateIsSavedAgain() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            givenBack(rig)
+            rig.music.log.clear()
+            rig.sound.onOwnerCommand(ClipOwnerCommand.PAUSE)
+            assertFalse(rig.sound.givingBack)
+            assertEquals(listOf("saved"), rig.music.log) // the save that said "playing" is now wrong
+        }
+
+    @Test
+    fun givingBackEndsWhenTheMusicGivesUpAndTheStateIsSavedAgain() =
+        runTest {
+            // A song that will not load, no network, focus refused: the player stops wanting to play.
+            val rig = Rig(this, wants = true)
+            givenBack(rig)
+            rig.music.log.clear()
+            rig.music.wants = false
+            rig.sound.onMusicIdle()
+            assertFalse(rig.sound.givingBack)
+            assertEquals(listOf("saved"), rig.music.log)
+        }
+
+    @Test
+    fun aLateIdleReportWhileTheMusicStillWantsToPlayChangesNothing() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            givenBack(rig)
+            rig.sound.onMusicIdle()
+            assertTrue(rig.sound.givingBack)
+        }
+
+    @Test
+    fun givingBackEndsWhenANewClipTakesTheHold() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            givenBack(rig)
+            rig.sound.play("UC2", sample("b"))
+            assertTrue(rig.sound.holdingMusic)
+            assertFalse(rig.sound.givingBack)
+            assertTrue(rig.sound.keepsMusicOn) // still counts, now because it is held
+            rig.sound.stop()
+            assertTrue(rig.sound.givingBack) // and given back again
+        }
+
+    @Test
+    fun givingBackEndsOnShutdown() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            givenBack(rig)
+            rig.sound.shutdown()
+            assertFalse(rig.sound.givingBack)
+        }
+
+    @Test
+    fun givingBackNeverSticksEvenIfNothingEverReportsBack() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            givenBack(rig)
+            rig.music.log.clear()
+            advanceTimeBy(GIVE_BACK_TIMEOUT_MS - 1)
+            runCurrent()
+            assertTrue(rig.sound.givingBack)
+            advanceTimeBy(2)
+            runCurrent()
+            assertFalse(rig.sound.givingBack)
+            assertEquals(listOf("saved"), rig.music.log)
+        }
+
+    @Test
+    fun theGiveBackTimeoutOfAnOlderGiveBackDoesNotCutANewOne() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            givenBack(rig)
+            advanceTimeBy(GIVE_BACK_TIMEOUT_MS - 1_000)
+            runCurrent()
+            rig.sound.play("UC2", sample("b"))
+            rig.sound.onReady(rig.engine.starts.last())
+            rig.sound.onEnded(rig.engine.starts.last())
+            assertTrue(rig.sound.givingBack)
+            advanceTimeBy(2_000) // the first give-back's timer would have fired now
+            runCurrent()
+            assertTrue(rig.sound.givingBack)
+            advanceTimeBy(GIVE_BACK_TIMEOUT_MS)
+            runCurrent()
+            assertFalse(rig.sound.givingBack)
+        }
 }

@@ -312,6 +312,9 @@ class WebSoundTest {
         assertTrue(isOwnerSeekSource("other"))
         assertTrue(isOwnerSeekSource("media_session"))
         assertTrue(isOwnerSeekSource("device_connect"))
+        assertTrue(isOwnerSeekSource("seek_bar")) // dragging the seek bar
+        assertTrue(isOwnerSeekSource("player_skip")) // the skip-back / skip-forward buttons
+        assertTrue(isOwnerSeekSource("lyrics_tap")) // tapping a lyrics line
         for (internal in listOf("queue_restore", "recovery", "sponsorblock", "replacement", "silence_skip", "listen_together", "")) {
             assertEquals(false, isOwnerSeekSource(internal), internal)
         }
