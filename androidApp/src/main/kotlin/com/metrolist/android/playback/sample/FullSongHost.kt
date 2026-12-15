@@ -49,14 +49,14 @@ internal fun takeKeptQueue(): KeptQueueRecord? {
 /** Writes in the order asked, off the main thread. A null record clears the stored queue. */
 internal class KeptQueueStorage(
     io: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val write: (String) -> Unit = { Settings.shared.metroloopKeptQueueJson = it },
+    private val sink: (String) -> Unit = { Settings.shared.metroloopKeptQueueJson = it },
 ) {
     private val writes = Channel<KeptQueueRecord?>(Channel.UNLIMITED)
 
     init {
         io.launch {
             for (record in writes) {
-                runCatching { write(record?.let(::encodeKeptQueue).orEmpty()) }
+                runCatching { sink(record?.let(::encodeKeptQueue).orEmpty()) }
             }
         }
     }
