@@ -200,7 +200,7 @@ class BackupRestoreManager(
                 Settings.shared.flush()
                 database.useReaderConnection { }
                 val databasePath = context.getDatabasePath(BACKUP_DATABASE_ENTRY).path
-                val staging = File(context.cacheDir, "metrolist-backup-${UUID.randomUUID()}")
+                val staging = File(context.cacheDir, "ander-backup-${UUID.randomUUID()}")
                 check(staging.mkdir()) { "Could not create backup directory" }
                 try {
                     val snapshot = File(staging, BACKUP_DATABASE_ENTRY)
