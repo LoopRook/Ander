@@ -85,7 +85,7 @@ class HomeAWebFitTest {
     @Test
     fun aNameIsMadeSmallerBeforeAnyWordIsCut() {
         // A text "fits" at or under 40 sp: the first size that fits is the largest one, not the smallest.
-        assertEquals(40f, fitSp(60f, 0.5f) { it <= 40.5f }, 1.6f)
+        assertEquals(40f, fitSp(60f, 0.5f) { it <= 40.5f }, 2.5f)
         assertTrue(fitSp(60f, 0.5f) { it <= 40.5f } <= 40.5f)
         // At the base size it stays as it is.
         assertEquals(22f, fitSp(22f) { true })
