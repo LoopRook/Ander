@@ -71,7 +71,7 @@ fun fitTextSize(
     return minSp
 }
 
-enum class HomeBPart { MIX, TODAY, NEW, WEB }
+enum class HomeBPart { MIX, TODAY, NEW, WEB, USED }
 
 /** One part's place on the page, in design units. */
 data class HomeBSection(
@@ -90,8 +90,8 @@ private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
 
 /**
- * The web part's height. T89 (fit): the scene starts at 72 (the hint line is gone) and runs 602, so the scene part is
- * 72 + 602 + 8 = 682. The song card (118) and the trail (96, 8 below the card) follow: the whole part is 904.
+ * The web part's height: T102 "All in the big panel" draws the whole part, heading, big panel, suggestions and trail,
+ * in 686 design units.
  */
 const val WEB_SECTION_HEIGHT = WEB_PART_HEIGHT
 
@@ -104,7 +104,7 @@ fun homeBSections(
     top: HomeTopButtons,
 ): List<HomeBSection> {
     val shift = if (top == HomeTopButtons.ICONS_ONLY) HOME_B_ICONS_ONLY_SHIFT else 0f
-    val out = ArrayList<HomeBSection>(4)
+    val out = ArrayList<HomeBSection>(5)
     // Your Mix holds the top row inside its own 692; any other first part gets the row's 92 reserved in front of it.
     var y = 0f - shift + (if (!homeBPartHasData(HomeBPart.MIX, state)) HOME_B_TOP_ROW_HEIGHT else 0f)
     if (homeBPartHasData(HomeBPart.MIX, state)) {
@@ -125,6 +125,11 @@ fun homeBSections(
     if (homeBPartHasData(HomeBPart.WEB, state)) {
         val webTop = if (hasNew) y - WEB_OVERLAP else y
         out += HomeBSection(HomeBPart.WEB, webTop, WEB_SECTION_HEIGHT)
+        y = webTop + WEB_SECTION_HEIGHT
+    }
+    if (homeBPartHasData(HomeBPart.USED, state)) {
+        val rows = homeBUsedRowCount(state.used)
+        out += HomeBSection(HomeBPart.USED, y, homeBUsedHeight(rows))
     }
     return out
 }
@@ -139,6 +144,7 @@ fun homeBPartHasData(
         HomeBPart.TODAY -> state.today.isNotEmpty()
         HomeBPart.NEW -> state.releases.isNotEmpty()
         HomeBPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
+        HomeBPart.USED -> state.used.isNotEmpty()
     }
 
 /** Where the Today part is against the visible part of the page. */
