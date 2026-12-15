@@ -28,7 +28,8 @@ class MetroLoopTelemetryGuardTest {
         val roots = listOf(File(sourceRoot, "main"), File(sourceRoot, "release"), File(sourceRoot, "benchmark"))
         val files =
             roots.flatMap { root ->
-                root.walkTopDown()
+                root
+                    .walkTopDown()
                     .filter(File::isFile)
                     .filter { it.extension in setOf("kt", "xml", "java") }
                     .toList()
@@ -61,7 +62,8 @@ class MetroLoopTelemetryGuardTest {
         assertEquals(emptyList(), kotlinRefs, "Android production Kotlin must not link or start Sentry")
 
         val releaseRefs =
-            File(sourceRoot, "release/kotlin").walkTopDown()
+            File(sourceRoot, "release/kotlin")
+                .walkTopDown()
                 .filter { it.isFile && it.extension == "kt" }
                 .filter { file ->
                     val text = file.readText()
