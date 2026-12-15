@@ -113,13 +113,13 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 
 | Lines | Purpose |
 |---|---|
-| 369–371 | Imports for the sheet motion, the prism overlay and the style resolver. |
+| 369–371 | Imports for the sheet motion, the bloom overlay and the style resolver. |
 | 1127 | Reads the resolved MetroLoop style for the player sheet. |
-| 1935 | Adds `.metroLoopPrismOverlay(...)` to the player sheet, starting at the mini player's centre and only while `0 < progress < 1`. |
+| 1935 | Adds `.metroLoopBloomOverlay(...)` to the player sheet, starting at the mini player's centre and only while `0 < progress < 1`. |
 | T39 (`// MetroLoop: T39`) | Imports `SystemBarAppearance`, `HomeLookTheme`, `rememberHomeLook`; resolves `homeLook` once from `homeCoverColor` and upright-phone checks, publishes `homeLook` and `isPlayerExpandedOrExpanding` into `SystemBarAppearance`, wraps `MetrolistNavigationScaffold` via `HomeLookTheme(homeLook, ...)` with `containerColor = homeLook?.background ?: ...`, and wraps `BottomSheetMenu` in `HomeLookTheme(if (isPlayerExpandedOrExpanding) null else homeLook)`. The two pure black top bar colours apply only while `homeLook == null`. |
 | T40 (`// MetroLoop: T40`) | Imports `previewThumbnailUrl`, `HomeStyle`, and the `home.bar` API; computes `homeBarLayout` from the settled tab target (`if (shouldShowNavigationBar) 1f else 0f`), and `homeBarPaint` (`liveBlur = false`), and `homeBarMiniPlayerStyle` when `homeLook != null`; derives `miniPlayerHeight` (MODERN), `miniPlayerCollapsedBound`, `floatingActionsMinInset`, and snackbar bottom padding from that settled layout, while `miniPlayerContentInset` and the collapsed clip compute their own moving layout inside the layout/draw lambdas; passes `HomeBar` through `MetrolistNavigationScaffold`'s `customBottomBar` slot with `tabsShown = { navigationVisibilityProgress.value }` (read only in layout/draw); and provides `LocalInHomeBar` and `LocalHomeBarMiniPlayerStyle` around `MiniPlayer` inside `collapsedContent` without wrapping the player sheet in `HomeLookTheme`. `homeBarSheetOffsetNow` gives the sheet and `HomeBar` the distance the folding tabs still have to travel, so the mini player and tabs move as one. |
-| T41 (`// MetroLoop: T41`) | Imports `rememberLiveBackdrop` and `supportsNativeBlur`; computes `homeBarPaint` with `liveBlur = supportsNativeBlur()` (Solid's paint below Android 12), creates `homeBarBackdrop` with `rememberLiveBackdrop(material, blurSupported, barVisible, playerOpen)` beside the sheet state so `playerBottomSheetState.progress` is read in draw only, and passes it to `MetrolistNavigationScaffold` as `pageBackdrop` and to `HomeBar` as `backdrop`. Also passes `fadeInEnd = HOME_BAR_WAVE_FADE_IN_END` to `metroLoopPrismOverlay` while the home bar is on, so the opening wave fades in as the card lifts off the tabs. |
-| T42 (`// MetroLoop: T42`) | Renames the old `shouldShowNavigationBar` expression to `topLevelPageShowsTabs` and makes `shouldShowNavigationBar` its own answer (`tabsFolding.tabsShown`) while a home style is on, so the tabs fold on opened pages and the bar still shows the mini player. Owns one `TabsFolding`, calls `onPage` from a `SideEffect` (same page is a no-op) and drives it from one `NestedScrollConnection` added to the Scaffold modifier's `nestedScroll` chain (post-scroll, signs flipped so pulling down is positive; reads only, no state write unless the answer changes). Gives `animateFloatAsState` the plan's 300 ms tween and easing while the home bar is on (Metrolist keeps its spring), passes `homeButton = homeButtonInBar` to `homeBarLayout`, passes `homeItem` (the Home tab) to `HomeBar`, provides `LocalHomeBarHomeRoom` around `MiniPlayer`, adds `homeButtonInBar` to the backdrop's `barVisible`, and shifts the prism origin by half the Home button's room so the wave still starts at the mini player's centre. Draws `FloatingHomeButton` for `HomeButtonPlace.BESIDE_BACK` after the scaffold, inside `HomeLookTheme`. |
+| T41 (`// MetroLoop: T41`) | Imports `rememberLiveBackdrop` and `supportsNativeBlur`; computes `homeBarPaint` with `liveBlur = supportsNativeBlur()` (Solid's paint below Android 12), creates `homeBarBackdrop` with `rememberLiveBackdrop(material, blurSupported, barVisible, playerOpen)` beside the sheet state so `playerBottomSheetState.progress` is read in draw only, and passes it to `MetrolistNavigationScaffold` as `pageBackdrop` and to `HomeBar` as `backdrop`. The opening bloom is drawn by `metroLoopBloomOverlay` while the card lifts off the tabs. |
+| T42 (`// MetroLoop: T42`) | Renames the old `shouldShowNavigationBar` expression to `topLevelPageShowsTabs` and makes `shouldShowNavigationBar` its own answer (`tabsFolding.tabsShown`) while a home style is on, so the tabs fold on opened pages and the bar still shows the mini player. Owns one `TabsFolding`, calls `onPage` from a `SideEffect` (same page is a no-op) and drives it from one `NestedScrollConnection` added to the Scaffold modifier's `nestedScroll` chain (post-scroll, signs flipped so pulling down is positive; reads only, no state write unless the answer changes). Gives `animateFloatAsState` the plan's 300 ms tween and easing while the home bar is on (Metrolist keeps its spring), passes `homeButton = homeButtonInBar` to `homeBarLayout`, passes `homeItem` (the Home tab) to `HomeBar`, provides `LocalHomeBarHomeRoom` around `MiniPlayer`, adds `homeButtonInBar` to the backdrop's `barVisible`, and shifts the bloom origin by half the Home button's room so the bloom still starts at the mini player's centre. Draws `FloatingHomeButton` for `HomeButtonPlace.BESIDE_BACK` after the scaffold, inside `HomeLookTheme`. |
 | T48 (`// MetroLoop: T48`) | Reads `metroLoopHomeBarNames`; passes it to `homeBarTabsHeight` and to `HomeBar` as `showNames`, so without names the tabs are icons only and the bar is lower. |
 | T49 (`// MetroLoop: T49`) | Style B's Home page. Imports (`LocalAppAccountButton`, `LocalOpenPlayer`, `HomeBRoute`, `HomeBSlots`, `rememberHomeBAccountExtras`, `LocalHomeLook`); `shouldShowTopBar` is false on Home while B is on (about line 962); `val homeBSlots` and `val homeBOn` (about 1132) and the two providers `LocalOpenPlayer` and `LocalAppAccountButton` beside `LocalPlaylistAdder` (about 1157); the account menu gets History and the extra rows while B is on (about 1190); `SideEffect`, only while B is on, that hands `appAccountButton` to the slots (about 1218); `homeBSlots.openPlayerAction` next to `pendingOpenPlayer` (about 1337); `entry<Screen.Home>` shows `HomeBRoute` instead of `HomeScreen` while B is on (about 2907). |
 
@@ -371,11 +371,11 @@ The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloo
 
 | Lines | Purpose |
 |---|---|
-| 245–247 | Imports for the sheet motion, prism overlay and style resolver. |
+| 245–247 | Imports for the sheet motion, bloom overlay and style resolver. |
 | 253 | Imports `LocalPlayerPlatformOrNull`. |
 | 2059 | Reads the resolved MetroLoop style for the iOS player sheet. |
 | 2122 | Provides the player platform (with its mix window) into the composition. |
-| 2142 | Adds the prism overlay; a no-op on iOS and desktop. |
+| 2142 | Adds the bloom overlay; a no-op on iOS and desktop. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerArtworkBackground.kt` (T14a)
 
@@ -384,7 +384,7 @@ The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloo
 | 88–89 | Imports of the full-bleed transition host and source. |
 | 276 | `artworkTransition` parameter that lets the transition take over the static cover. |
 | 382, 395 | Body extracted so the normal path and the transition path draw the same background. |
-| 466 | Classic / Sketch Wave take over the static cover; everything else keeps Metrolist's cross-fade. |
+| 466 | Classic and the Ander effects take over the static cover; everything else keeps Metrolist's cross-fade. |
 | 825 | Made `internal` so the transition panes can load their own cover. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt` (T22, lyrics style)
@@ -414,7 +414,7 @@ Merge note: the hook passes the parameters of `LyricsViewWithPosition` by positi
 | Lines | Purpose |
 |---|---|
 | 13–14, 18 | Imports for the mix-window types and `StateFlow`. |
-| 23 | Exposes the crossfade engine's own progress for the Sketch Wave transition. |
+| 23 | Exposes the crossfade engine's own progress for the song-change effect transition. |
 | 37 | Declares the mix window of the current song for the progress marker; null when none is planned. |
 | 66 | Adds the `hideStatusBars` flag (status bar alone) next to `hideSystemBars`. |
 | 178 | `LocalPlayerPlatformOrNull`, so optional readers (the mix marker) never crash. |
@@ -453,10 +453,10 @@ Hook calls in the body (find them with `git grep -nE "mlScene|mlStyle|ml\." -- s
 | `mlScene.lyricsBackdrop(currentSong?.displayThumbnail)` (T31, after the scrim, before the Immersive art) | The full-screen backdrop of the drawing lyrics style (Kinetic, Timeline): `MetroLoopLyricsBackdropLayer` in `ui/metroloop/lyrics/LyricsBackdrop.kt`. Draws nothing for any other style or case. |
 | `ml.lyricsBackdropLight \|\|` as the first term of the `textBackgroundColor` condition (T31) | Light text, controls and status bar icons over the dark backdrop, whatever the background style; animated by the existing spring. It follows what is drawn, not the target: true while the backdrop is at least half opaque (`LyricsBackdrop.lightContent`), so on a light theme the content stays light while the backdrop fades out and turns dark only once the backdrop is mostly gone. |
 | `mlScene.immersiveArtwork(...)` | The expanded Immersive artwork layer, above the background and behind the controls. |
-| `artworkTransition = mlScene.fullBleedSource(...)` | Classic / Sketch Wave on the FULLSCREEN cover. |
+| `artworkTransition = mlScene.fullBleedSource(...)` | Classic and the Ander effects on the FULLSCREEN cover. |
 | `mlScene.deckInsets(...)` | Immersive keeps the room of the hidden status bar. |
 | `MetroLoopTopBar(...)` and `&& !mlScene.portrait` | MetroLoop top bar; Metrolist's is hidden in the MetroLoop layout. |
-| `mlScene.swipe(...)` plus `slideEnabled`, `onSwipeNavigate`, `fill` | Classic / Sketch Wave replace the pane slide. See the note below. |
+| `mlScene.swipe(...)` plus `slideEnabled`, `onSwipeNavigate`, `fill` | Classic and the Ander effects replace the pane slide. See the note below. |
 | `.then(mlScene.cardModifier)`, `mlScene.artworkCard(...)`, `mlScene.cardPlaysCover` | Compact artwork card: bottom fade, song-change transition, hidden with Immersive. |
 | `metroLoopTitleTransition(mlScene)` | H5 title slide and fade. |
 | `ml.immersiveCapable` in the title `modifier`, `mlScene.titleBlurIn`, `titleStyle`, `titleWeight` | Title measurement for Immersive, blur-in, MetroLoop text styles. |
@@ -469,7 +469,7 @@ Hook calls in the body (find them with `git grep -nE "mlScene|mlStyle|ml\." -- s
 Merge notes:
 
 - `MetroLoopScene.swipe(...)` mirrors the condition of Metrolist's compact artwork card (`!usesFullscreenThumbnail && !usesCanvasThumbnail && !artworkBesideTitle && …`) through `artworkTransitionSlotAvailable`. The card's `else if` is upstream's own text, so a change to it upstream merges silently. When that condition changes, change `artworkTransitionSlotAvailable` to match.
-- If upstream changes the arguments of a call that a hook wraps (`CrossfadeArtwork` on the card, the `MetroLoopMeshBackground` inputs, `MetroLoopPlayerControls`), the fix is in the hook file, not in PlayerScreen.
+- If upstream changes the arguments of a call that a hook wraps (`CrossfadeArtwork` on the card, the `MetroLoopLiveBackground` inputs, `MetroLoopPlayerControls`), the fix is in the hook file, not in PlayerScreen.
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt` (MetroLoop style, T39)
 
@@ -615,7 +615,7 @@ Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify
 | `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/update/DesktopUpdateManager.kt` | 42 | `API_BASE` points at `LoopRook/Ander`. |
 | `shared/src/commonMain/kotlin/com/metrolist/shared/update/LatestRelease.kt` | 8 | `LATEST_RELEASE_URL` points at `LoopRook/Ander`. |
 | `shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt` | 111 | Adds the no-op `hideStatusBars` parameter (T14b). |
-| `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/FullscreenArtworkBleed.kt` | 155–156, 212–213, 330–345 | `sharpLayer` and `measureContrast` parameters, so the Sketch Wave effect moves the sharp cover only (T14a). |
+| `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/FullscreenArtworkBleed.kt` | 155–156, 212–213, 330–345 | `sharpLayer` and `measureContrast` parameters, so the song-change effect moves the sharp cover only (T14a). |
 
 Fork-only files (no tags needed, take ours on conflict): everything under `shared/src/*/kotlin/com/metrolist/shared/ui/metroloop/`, `settings/MetroLoopSettingEnums.kt`, `constants/MetroLoopPreferenceKeys.kt`, `ui/settings/MetroLoopSettingsRegistration.kt`, `ui/settings/MetroLoopHomeSettingsRegistration.kt`, `playback/automix/PlannedMixWindow.kt`, and `composeResources/values/metroloop_strings.xml`, `metroloop.properties` (the branding config) and `update/MetroLoopUpdatePolicy.kt`.
 
@@ -647,7 +647,7 @@ Known Windows-only failures, unrelated to MetroLoop code: `CredentialPersistence
 
 The `Obsidian*` identifiers were renamed to `MetroLoop*` or plain names (`ResolvedStyle`, `PlayerTopBar`, `SQUIGGLY`, `LINEAR_GLOW`). Stored data did not move:
 
-- The style options are stored as **enum ordinals** (`putInt`) under fixed key strings (`metroloop_player_layout` and the rest in `MetroLoopPreferenceKeys.kt`). Backups carry the key, the type and the ordinal as text, never a name. So renaming a constant changes nothing on disk, and the enums must keep their order: `MetroLoopPlayerLayout` AUTO, METROLIST, METROLOOP; `ProgressBarStyle` AUTO, METROLIST, SQUIGGLY, LINEAR_GLOW; `MetroLoopToggle` AUTO, ON, OFF.
+- The style options are stored as **enum ordinals** (`putInt`) under fixed key strings (`metroloop_player_layout` and the rest in `MetroLoopPreferenceKeys.kt`). Backups carry the key, the type and the ordinal as text, never a name. So renaming a constant changes nothing on disk, and the enums must keep their order: `MetroLoopPlayerLayout` AUTO, METROLIST, METROLOOP; `SongTransitionStyle` AUTO, METROLIST, CLASSIC, WET_INK, PRINT_DOTS, THICK_GLASS, SOFT_COLOURS; `LiveBackgroundLook` FLOW, CREAM, TWIN_WHIRL; `ProgressBarStyle` AUTO, METROLIST, SQUIGGLY, LINEAR_GLOW; `MetroLoopToggle` AUTO, ON, OFF.
 - The old master switch key keeps its string, `metroloop_obsidian_master`, because installs and backups made before T19 carry it. Only the Kotlin names changed (`MetroLoopLegacyMasterKey`, `metroLoopLegacyMaster`).
 - `MetroLoopStoredValuesTest` pins the stored values the T19 brief described (layout 2, transition 3, progress 3, toggles 1), covers progress 2 (the value the phone's DataStore actually had) and the order above.
 - Provenance comments ("Effect design after Obsidian Music v3.5.1 by Varun…") and `NOTICE.md` still name Obsidian on purpose.
