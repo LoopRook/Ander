@@ -167,8 +167,6 @@ import com.metrolist.shared.constants.MetroLoopHomeBarNamesKey // MetroLoop: T48
 import com.metrolist.shared.constants.MetroLoopHomeBarShapeKey // MetroLoop: T40 home bar keys
 import com.metrolist.shared.constants.MetroLoopHomeChipTintAKey // MetroLoop: T80
 import com.metrolist.shared.constants.MetroLoopHomeCubeSidesBKey // MetroLoop: T49 style B page keys
-import com.metrolist.shared.constants.MetroLoopHomeDarkTintAKey // MetroLoop: T83
-import com.metrolist.shared.constants.MetroLoopHomeDarkTintDefaultPercent // MetroLoop: T83
 import com.metrolist.shared.constants.MetroLoopHomeLetteringAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeLetteringColorAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeMixLookBKey // MetroLoop: T49 style B page keys
@@ -182,6 +180,7 @@ import com.metrolist.shared.constants.MetroLoopHomeShowsOrderBKey // MetroLoop: 
 import com.metrolist.shared.constants.MetroLoopHomeStyleKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeThemeAKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopHomeThemeBKey // MetroLoop: T39 home style keys
+import com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey // MetroLoop: T84
 import com.metrolist.shared.constants.MetroLoopHomeTopButtonsBKey // MetroLoop: T49 style B page keys
 import com.metrolist.shared.constants.MetroLoopHomeWallBKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopImmersiveArtworkKey // MetroLoop: style key
@@ -318,6 +317,7 @@ class Settings(
     private fun migrateInitialSettings() {
         migrateLegacySettings(settings)
         migrateMetroLoopStyle() // MetroLoop: Auto style options become explicit values
+        migrateMuralFromCover() // MetroLoop: T84
         migrateAnimatedArtworkCacheSettings(settings)
         if (!settings.getBoolean(WrappedCardV141ResetKey, false) &&
             ReleaseVersion.parse(BuildConfig.APP_VERSION)?.let { it >= ReleaseVersion(14, 1, 0, emptyList()) } == true
@@ -345,6 +345,13 @@ class Settings(
     }
 
     // MetroLoop: Auto followed the master switch; write what it resolved to, so owners with the master on see no change.
+    // MetroLoop: T84 Mural's old From cover theme is now Dark with the colour switch on. Done here, not while a screen reads it.
+    private fun migrateMuralFromCover() {
+        if (settings.getIntOrNull(MetroLoopHomeThemeAKey) != HomeThemeChoice.FROM_COVER.ordinal) return
+        settings.putInt(MetroLoopHomeThemeAKey, HomeThemeChoice.DARK.ordinal)
+        settings.putBoolean(MetroLoopHomeTintFollowsAKey, true)
+    }
+
     private fun migrateMetroLoopStyle() {
         val master = runCatching { settings.getBoolean(MetroLoopLegacyMasterKey, false) }.getOrDefault(false)
         val stored = METROLOOP_STYLE_KEYS.associateWith { key -> runCatching { settings.getIntOrNull(key) }.getOrNull() }
@@ -1122,7 +1129,14 @@ class Settings(
     // MetroLoop: home styles (T39), standalone and outside the presets. Colours are Longs in the same format as
     // selectedThemeColor (24-bit RGB); the defaults are the plan's ready colours.
     var metroLoopHomeStyle by preference(MetroLoopHomeStyleKey, HomeStyle.METROLIST) // MetroLoop: T39
-    var metroLoopHomeThemeA by preference(MetroLoopHomeThemeAKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
+    private var metroLoopHomeThemeAStored by preference(MetroLoopHomeThemeAKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
+
+    // MetroLoop: T84 Mural has no From cover theme any more: an older stored one is rewritten to Dark, switch on, at startup.
+    var metroLoopHomeThemeA: HomeThemeChoice
+        get() = muralTheme(metroLoopHomeThemeAStored)
+        set(value) {
+            metroLoopHomeThemeAStored = value
+        }
     var metroLoopHomeThemeB by preference(MetroLoopHomeThemeBKey, HomeThemeChoice.LIGHT) // MetroLoop: T39
     var metroLoopHomeBackgroundA by preference(MetroLoopHomeBackgroundAKey, 0xF6EFE2L) // MetroLoop: T39
     var metroLoopHomeLetteringA by preference(MetroLoopHomeLetteringAKey, HomeLettering.PLAIN) // MetroLoop: T39
@@ -1145,9 +1159,9 @@ class Settings(
     var metroLoopHomePlayButtonsA by preference(MetroLoopHomePlayButtonsAKey, false) // MetroLoop: T80
     var metroLoopHomeChipTintA by preference(MetroLoopHomeChipTintAKey, false) // MetroLoop: T80
 
-    // MetroLoop: T83 TEMPORARY: Mural's Dark tint in percent (0 to 40, default 15). Once the owner picks a value it becomes
-    // COVER_SHARE_TOP_A_DARK again and this key goes.
-    var metroLoopHomeDarkTintA by preference(MetroLoopHomeDarkTintAKey, MetroLoopHomeDarkTintDefaultPercent)
+    // MetroLoop: T84 "Colour follows what's playing": on = the playing song's cover tints Mural while it plays (the Your Mix
+    // cover in front otherwise); off = always the Your Mix cover. Not read for Custom.
+    var metroLoopHomeTintFollowsA by preference(MetroLoopHomeTintFollowsAKey, true)
 
     // MetroLoop: Automix (track analysis for smart transitions), off by default
     var metroLoopAutomix by preference(MetroLoopAutomixKey, false)
@@ -1374,6 +1388,12 @@ class Settings(
             entries["themeMode"] = PortableSetting("themeMode", SettingType.INT, ThemeMode.PURE_BLACK.ordinal.toString())
         }
         migrateMetroLoopStyleEntries(entries, fullRestore) // MetroLoop: an older backup may carry Auto values or none
+        // MetroLoop: T84 an older backup may carry Mural's old From cover theme: the same change as migrateMuralFromCover()
+        if (entries[MetroLoopHomeThemeAKey]?.value == HomeThemeChoice.FROM_COVER.ordinal.toString()) {
+            entries[MetroLoopHomeThemeAKey] =
+                PortableSetting(MetroLoopHomeThemeAKey, SettingType.INT, HomeThemeChoice.DARK.ordinal.toString())
+            entries[MetroLoopHomeTintFollowsAKey] = PortableSetting(MetroLoopHomeTintFollowsAKey, SettingType.BOOLEAN, "true")
+        }
         settings.applyBatch(entries.values.toList(), removedKeys)
         flush()
         preferenceRefreshers.values.forEach { it() }
@@ -1718,6 +1738,7 @@ internal val retiredPortableSettingTypes =
         "sideMenuWelcomeSeen" to SettingType.BOOLEAN,
         "androidMiniPlayerVisible" to SettingType.BOOLEAN,
         "enableGoogleCast" to SettingType.BOOLEAN,
+        "metroloop_home_dark_tint_a" to SettingType.INT, // MetroLoop: T84 the temporary Dark tint slider of T83
     )
 
 private fun PortableSetting.isValidValue(): Boolean =

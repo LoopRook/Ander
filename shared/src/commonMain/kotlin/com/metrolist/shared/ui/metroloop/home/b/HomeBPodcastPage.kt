@@ -173,6 +173,7 @@ fun HomeBPodcastPage(
                 rowEnd,
             )
         val pxPerUnit = density.density * metrics.scale
+        val room = rememberHomeBRoom(look, LocalHomeBAnimations.current)
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         Box(
             Modifier
@@ -184,7 +185,7 @@ fun HomeBPodcastPage(
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
                     .height(statusInset + metrics.dp(contentEnd) + bottomInset)
-                    .podcastBackground(look, pxPerUnit),
+                    .podcastBackground(room, pxPerUnit),
             ) {
                 Box(Modifier.fillMaxWidth().offset(y = statusInset)) {
                     // First in the tree, so TalkBack reads it first; drawn over the parts by its depth.
@@ -247,10 +248,11 @@ private const val TOP_ROW_Z = 5f
 
 /** The one background of the side (measurements section 1): wall, floor, deep, and one glow behind Carry on. */
 internal fun Modifier.podcastBackground(
-    look: HomeLook,
+    room: () -> HomeBRoom,
     scale: Float,
 ): Modifier =
     drawBehind {
+        val look = room()
         drawRect(look.deep)
         val gradientEnd = 780f * scale
         drawRect(

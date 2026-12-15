@@ -55,7 +55,6 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_dial_desc
 import com.metrolist.shared.generated.resources.metroloop_podcast_dial_label
 import com.metrolist.shared.generated.resources.metroloop_podcast_play
 import com.metrolist.shared.generated.resources.metroloop_podcast_swap
-import com.metrolist.shared.generated.resources.metroloop_podcast_tip
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -114,6 +113,10 @@ private const val CUBE_AREA_HEIGHT = 170f
 private const val CUBE_TAP_SIZE = 100f
 private const val CUBE_FLOOR_Y = 652.5f
 private const val CUBE_FLOOR_RADIUS = 51f
+
+/** Where the cube's touch area ends, and where its floor shadow ends (the shadow is an ellipse 0.16 as tall as wide); Carry on must be at least this tall. */
+internal const val CARRY_CUBES_END = CUBE_CENTRE_Y + CUBE_AREA_HEIGHT / 2f
+internal const val CARRY_SHADOW_END = CUBE_FLOOR_Y + CUBE_FLOOR_RADIUS * 0.16f
 
 @Composable
 fun PodcastCarryOn(
@@ -174,21 +177,6 @@ fun PodcastCarryOn(
                     onPlayed = if (swipes != null && canMarkPlayed(episode)) ({ swipes.markPlayed(episode) }) else null,
                 )
             }
-        }
-        if (cubes.isNotEmpty()) {
-            Text(
-                text = stringResource(Res.string.metroloop_podcast_tip),
-                color = look.inkSoft,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier =
-                    Modifier
-                        .offset(y = metrics.dp(CARRY_TIP_TOP))
-                        .fillMaxWidth()
-                        .padding(horizontal = metrics.dp(20f)),
-            )
         }
     }
 }

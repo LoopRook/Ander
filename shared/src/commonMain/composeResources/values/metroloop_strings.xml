@@ -149,7 +149,6 @@
     <string name="metroloop_podcast_saved">Saved episodes</string>
     <string name="metroloop_podcast_dial_label">minutes left</string>
     <string name="metroloop_podcast_dial_desc">%1$s minutes left</string>
-    <string name="metroloop_podcast_tip">Tap a cube to switch to another unfinished episode</string>
     <string name="metroloop_podcast_play">Play %1$s</string>
     <string name="metroloop_podcast_swap">Switch to %1$s</string>
     <string name="metroloop_podcast_time_heading">How long have you got?</string>
@@ -328,8 +327,8 @@ to you</item>
     <string name="metroloop_home_play_buttons">Play buttons on Your shows</string>
     <string name="metroloop_home_play_buttons_desc">Off: tapping a row plays its newest episode. On: rows get a play button and tapping a row opens the show.</string>
     <string name="metroloop_home_chip_tint">Tint show chips by cover</string>
-    <string name="metroloop_home_dark_tint">Dark tint</string>
-    <string name="metroloop_home_dark_tint_desc">Temporary, for choosing a value. How much of the Your Mix cover colours the top of the Dark page.</string>
+    <string name="metroloop_home_tint_follows">Colour follows what's playing</string>
+    <string name="metroloop_home_tint_follows_desc">On: the top of the page takes the colour of the song that is playing, and the Your Mix cover in front when nothing plays. Off: always the Your Mix cover in front.</string>
     <string name="metroloop_home_chip_tint_desc">The chips under Library take a wash of the show cover colour.</string>
     <string name="metroloop_home_shows_look">Your shows look</string>
     <string name="metroloop_home_shows_look_list">List</string>

@@ -52,8 +52,8 @@ import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T83
-import com.metrolist.shared.ui.metroloop.home.HomeACoverTint // MetroLoop: T83
-import com.metrolist.shared.ui.metroloop.home.HomeACoverTintDriver // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.HomeCoverTintDriver // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.HomeAActions
 import com.metrolist.shared.ui.metroloop.home.a.HomeAMixLeaderColor // MetroLoop: T83
@@ -63,6 +63,7 @@ import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastPage
 import com.metrolist.shared.ui.metroloop.home.a.HomeATopRowActions
 import com.metrolist.shared.ui.metroloop.home.a.homeATopRow
 import com.metrolist.shared.ui.metroloop.home.coverPlayState // MetroLoop: T83
+import com.metrolist.shared.ui.metroloop.home.muralTintRule // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksHolder
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastFollower
@@ -110,15 +111,16 @@ fun HomeARoute(
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     // Only while the app is in front: a stopped app runs no timer, and coming back starts the driver afresh (adopts at once).
     if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) {
-        HomeACoverTintDriver(
+        HomeCoverTintDriver(
+            HomeCoverTint.mural,
             CoverTintInput(
-                theme = settings.metroLoopHomeThemeA,
+                rule = muralTintRule(settings.metroLoopHomeThemeA, settings.metroLoopHomeTintFollowsA), // MetroLoop: T84
                 playState = coverPlayState(tintSong != null, tintWants, tintPlaying),
                 songId = tintSong?.id,
                 // a colour that still belongs to the previous song's cover counts as missing
-                songColor = songTintColor(tintSong?.thumbnail, HomeACoverTint.songCover),
+                songColor = songTintColor(tintSong?.thumbnail, HomeCoverTint.songCover),
                 mixColor = HomeAMixLeaderColor.color,
-                songPending = songTintPending(tintSong?.thumbnail, HomeACoverTint.songCover),
+                songPending = songTintPending(tintSong?.thumbnail, HomeCoverTint.songCover),
             ),
         )
     }

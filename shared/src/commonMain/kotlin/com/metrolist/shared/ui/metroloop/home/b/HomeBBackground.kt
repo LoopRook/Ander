@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import com.metrolist.shared.ui.metroloop.home.HomeLook
 
 // Design units, from measurements section 1.
 private const val WALL_END = 456f
@@ -33,10 +32,11 @@ private const val SIDE_STOP = 0.76f
 
 /** Draws the page background behind everything that follows; [scale] is [HomeBMetrics.scale] times the density. */
 fun Modifier.homeBBackground(
-    look: HomeLook,
+    room: () -> HomeBRoom,
     scale: Float,
 ): Modifier =
     drawBehind {
+        val look = room()
         drawRect(look.deep)
         val gradientEnd = DEEP_AT * scale
         drawRect(
