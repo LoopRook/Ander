@@ -132,6 +132,8 @@ class YouTubeHomePicksSource(
                         throw IllegalStateException("YouTube session changed", again)
                     }
                 }
+            // Someone else may have signed in while the page loaded: their page must never count as this account's.
+            check(account() == key.account) { "Account changed" }
             sections.also { homeCache = Triple(key, now, it) }
         }
 
