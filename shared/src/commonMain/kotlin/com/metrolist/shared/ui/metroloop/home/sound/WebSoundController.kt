@@ -220,6 +220,11 @@ class WebSoundController(
 
     override fun stop() = dispatch(ClipEvent.Stop)
 
+    // Only a clip that is on: music already being given back must not be recorded as paused.
+    override fun pause() {
+        if (model.active()) dispatch(ClipEvent.OwnerPaused)
+    }
+
     override fun fullSong(
         artistId: String,
         song: SongItem,

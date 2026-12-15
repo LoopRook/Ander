@@ -40,8 +40,17 @@ class WebSessionTest {
                 mutable.value.copy(phase = ClipPhase.PLAYING, artistId = artistId, song = sample.song, lengthMs = sample.lengthMs)
         }
 
+        override fun pause() {
+            calls += "pause"
+            endClip()
+        }
+
         override fun stop() {
             calls += "stop"
+            endClip()
+        }
+
+        private fun endClip() {
             if (mutable.value.phase == ClipPhase.LOADING || mutable.value.phase == ClipPhase.PLAYING) {
                 mutable.value = WebSoundState(clipsAllowed = mutable.value.clipsAllowed)
             }
@@ -258,13 +267,13 @@ class WebSessionTest {
         }
 
     @Test
-    fun theMiddleStopsAClipThatPlays() =
+    fun theMiddlePausesAClipThatPlays() =
         runTest {
             val r = rig()
             r.start()
             r.session.onMiddleTap()
             r.session.onMiddleTap()
-            assertEquals(listOf("play:UC1:15000", "stop"), r.sound.calls)
+            assertEquals(listOf("play:UC1:15000", "pause"), r.sound.calls)
         }
 
     @Test

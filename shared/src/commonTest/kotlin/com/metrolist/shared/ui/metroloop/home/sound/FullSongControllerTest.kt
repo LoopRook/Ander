@@ -283,6 +283,23 @@ class FullSongControllerTest {
             assertEquals(listOf("q1", "q2", "q3"), rig.host.kept)
         }
 
+    /** The owner's report: after a Full song, pausing the next artist's clip started the old Full song again. */
+    @Test
+    fun pausingAClipOverAFullSongDoesNotStartTheFullSongAgain() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.fullSong("UC1", song("a"))
+            rig.sound.play("UC2", sample("b"))
+            rig.sound.pause()
+            assertFalse(rig.music.wants)
+            assertFalse("resume" in rig.music.log)
+            // The Full song is still the owner's music, paused, and the queue is still kept.
+            assertEquals(ClipPhase.FULL_SONG, rig.sound.state.value.phase)
+            assertEquals(listOf("q1", "q2", "q3"), rig.host.kept)
+            assertTrue(rig.sound.onOwnerNext())
+            assertEquals("return(play)", rig.host.log.last())
+        }
+
     @Test
     fun aClipDuringAPausedFullSongLeavesItPaused() =
         runTest {

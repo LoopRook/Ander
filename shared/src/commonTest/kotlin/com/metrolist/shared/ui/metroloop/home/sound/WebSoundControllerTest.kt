@@ -93,6 +93,35 @@ class WebSoundControllerTest {
     }
 
     @Test
+    fun pausingAClipLeavesTheMusicPaused() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onReady(rig.engine.starts.last())
+            rig.sound.pause()
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertEquals(listOf("pause", "saved"), rig.music.log)
+            assertFalse(rig.sound.keepsMusicOn)
+            // The clip again, to its end: the music was paused by hand, so it stays quiet.
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onEnded(rig.engine.starts.last())
+            assertEquals(listOf("pause"), rig.music.moves)
+        }
+
+    @Test
+    fun pausingWithNoClipOnDoesNotTouchMusicBeingGivenBack() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onEnded(rig.engine.starts.last())
+            assertTrue(rig.sound.givingBack)
+            rig.sound.pause()
+            assertTrue(rig.sound.givingBack)
+            assertTrue(rig.music.wants)
+            rig.sound.onMusicPlaying()
+        }
+
+    @Test
     fun theMusicIsPausedBeforeTheClipStarts() =
         runTest {
             val rig = Rig(this, wants = true)

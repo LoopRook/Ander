@@ -242,7 +242,8 @@ class WebSession(
     }
 
     /**
-     * The middle was tapped: stops or replays the clip, or pauses or resumes the Full song. During a move the screen already
+     * The middle was tapped: pauses or replays the clip, or pauses or resumes the Full song. A pause is quiet: it never
+     * starts the music the clip held. During a move the screen already
      * shows another artist in the middle, so the tap only cancels the waiting tap and stops any clip: it never acts on the
      * artist the session still holds.
      */
@@ -254,7 +255,7 @@ class WebSession(
         when {
             _state.value.pending != null -> {
                 finishPending()
-                s.stop()
+                s.pause()
             }
 
             now.phase == ClipPhase.FULL_SONG && now.artistId == centre.id -> {
@@ -264,7 +265,7 @@ class WebSession(
             !now.clipsAllowed -> {}
 
             (now.phase == ClipPhase.LOADING || now.phase == ClipPhase.PLAYING) && now.artistId == centre.id -> {
-                s.stop()
+                s.pause()
             }
 
             // A replay starts only while the web is in view, like every clip.

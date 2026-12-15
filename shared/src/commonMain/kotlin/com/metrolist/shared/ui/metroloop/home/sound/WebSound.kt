@@ -38,6 +38,9 @@ interface WebSound {
     /** Ends the clip and gives the music back. */
     fun stop()
 
+    /** The listener paused the clip: it ends and nothing else starts. The music it held stays paused where it was. */
+    fun pause()
+
     /**
      * T87. Ends the clip, keeps the owner's queue, and plays this one song from the start as a normal play. When it ends,
      * or the owner presses next, the kept queue returns. `state.phase` is FULL_SONG until then.
@@ -126,7 +129,7 @@ sealed interface ClipEvent {
         val musicPlaying: Boolean,
     ) : ClipEvent
 
-    /** Leaving Home, locking the screen, a quarter of the web out of view, the middle tapped: end the clip, give the music back. */
+    /** Leaving Home, locking the screen, a quarter of the web out of view: end the clip, give the music back. */
     data object Stop : ClipEvent
 
     /** False while casting or in Listen Together. */
@@ -138,8 +141,8 @@ sealed interface ClipEvent {
     data object MusicStarted : ClipEvent
 
     /**
-     * The owner paused or stopped the music while a clip was on: a headset pause key, the sleep timer, pause on mute, the
-     * car, the TV leaving the app. The music was already paused by the clip, so only the command itself tells.
+     * The owner paused or stopped the music while a clip was on: the middle tapped, a headset pause key, the sleep timer,
+     * pause on mute, the car, the TV leaving the app. The music was already paused by the clip, so only the command itself tells.
      */
     data object OwnerPaused : ClipEvent
 

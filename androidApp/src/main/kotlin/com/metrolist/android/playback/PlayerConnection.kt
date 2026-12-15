@@ -508,6 +508,11 @@ class PlayerConnection(
                 musicService?.webSoundOrNull?.value?.stop()
             }
 
+            override fun pause() {
+                pendingWebSound.clear()
+                musicService?.webSoundOrNull?.value?.pause()
+            }
+
             // MetroLoop: T87. With Home style Metrolist nothing happens; otherwise the clip player is made on first use.
             override fun fullSong(
                 artistId: String,
