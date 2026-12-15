@@ -35,7 +35,11 @@ class MetroLoopLogoGuardTest {
     private val choices =
         config.getValue("choices").jsonArray.map {
             val o = it.jsonObject
-            Choice(o.getValue("id").jsonPrimitive.content, o.getValue("slug").jsonPrimitive.content, o.getValue("alias").jsonPrimitive.content)
+            Choice(
+                o.getValue("id").jsonPrimitive.content,
+                o.getValue("slug").jsonPrimitive.content,
+                o.getValue("alias").jsonPrimitive.content,
+            )
         }
     private val defaultId = config.getValue("defaultChoice").jsonPrimitive.content
     private val legacyAliases = (config.getValue("legacyAliases") as JsonArray).map { it.jsonPrimitive.content }
@@ -87,7 +91,8 @@ class MetroLoopLogoGuardTest {
             }
         assertTrue(offenders.isEmpty(), "Metrolist icon names are back:\n" + offenders.distinct().joinToString("\n"))
         val names = File(repo, "androidApp/src").walkTopDown().filter(File::isFile).filterNot(::isBuildOutput).map { it.name }.toList()
-        assertTrue(names.none { removed.containsMatchIn(it) }, "a Metrolist icon file is back: " + names.filter { removed.containsMatchIn(it) })
+        val back = names.filter { removed.containsMatchIn(it) }
+        assertTrue(back.isEmpty(), "a Metrolist icon file is back: $back")
     }
 
     @Test
@@ -98,7 +103,10 @@ class MetroLoopLogoGuardTest {
             File(repo, "androidApp/src").listFiles { f -> f.isDirectory }.orEmpty().flatMap { set ->
                 File(set, "res").walkTopDown().filter { it.isFile && it.extension == "xml" }.toList()
             }.flatMap { file ->
-                literal.findAll(file.readText()).filter { it.groupValues[1].length !in setOf(3, 4, 6, 8) || !it.groupValues[1].all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' } }
+                literal.findAll(file.readText()).filter {
+                    val digits = it.groupValues[1]
+                    digits.length !in setOf(3, 4, 6, 8) || !digits.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' }
+                }
                     .map { "${file.path}: ${it.value}" }.toList()
             }
         assertTrue(bad.isEmpty(), "unreadable colour literals:\n" + bad.joinToString("\n"))
@@ -113,7 +121,8 @@ class MetroLoopLogoGuardTest {
             assertTrue(file.readText().contains("logo_${default.slug}_"), "$dir/ic_launcher.xml does not use the default choice")
         }
         assertTrue(File(repo, "metroloop.properties").readText().contains("iconResource=mipmap/ic_launcher"))
-        val launcherFiles = res.listFiles { f -> f.isDirectory && f.name.startsWith("mipmap-anydpi") }.orEmpty().flatMap { it.listFiles().orEmpty().toList() }
+        val launcherDirs = res.listFiles { f -> f.isDirectory && f.name.startsWith("mipmap-anydpi") }.orEmpty()
+        val launcherFiles = launcherDirs.flatMap { it.listFiles().orEmpty().toList() }
         for (file in launcherFiles) {
             for (m in Regex("@(drawable|mipmap)/(\\w+)").findAll(file.readText())) {
                 assertTrue(drawableExists(m.groupValues[1], m.groupValues[2]), "${file.name} points at ${m.value}, which does not exist")
@@ -134,7 +143,8 @@ class MetroLoopLogoGuardTest {
             val expectedIcon = if (isDefault) "\${appIcon}" else "@mipmap/ic_launcher_${choice.slug}"
             assertTrue(attrs.contains("android:icon=\"$expectedIcon\""), "${choice.id}: android:icon should be $expectedIcon")
             val v26 = File(res, "mipmap-anydpi-v26/ic_launcher_${choice.slug}.xml")
-            assertTrue(v26.isFile && File(res, "mipmap-anydpi/ic_launcher_${choice.slug}.xml").isFile, "${choice.id} lacks its mipmap files")
+            val legacy = File(res, "mipmap-anydpi/ic_launcher_${choice.slug}.xml")
+            assertTrue(v26.isFile && legacy.isFile, "${choice.id} lacks its mipmap files")
             for (layer in listOf("background", "foreground", "monochrome")) {
                 val ref = Regex("<$layer android:drawable=\"@drawable/(\\w+)\"").find(v26.readText())?.groupValues?.get(1)
                 assertTrue(ref != null && drawableExists("drawable", ref), "${choice.id} has no $layer drawable")
@@ -158,7 +168,8 @@ class MetroLoopLogoGuardTest {
             for (hole in subpaths.drop(1)) {
                 val b = bounds(hole)
                 assertTrue(b[0] >= body[0] && b[1] >= body[1] && b[2] <= body[2] && b[3] <= body[3], "$name: a hole lies outside the body")
-                assertTrue(evenOdd || signedArea(hole) * bodyArea < 0, "$name: a hole is wound like the body and fills in under the non-zero rule")
+                val open = evenOdd || signedArea(hole) * bodyArea < 0
+                assertTrue(open, "$name: a hole is wound like the body and fills in under the non-zero rule")
             }
         }
     }
