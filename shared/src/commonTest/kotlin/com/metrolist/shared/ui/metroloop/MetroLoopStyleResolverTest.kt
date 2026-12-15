@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.ui.metroloop
 
+import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.settings.MetroLoopLyricsStyle
 import com.metrolist.shared.settings.MetroLoopPlayerLayout
 import com.metrolist.shared.settings.MetroLoopPresets
@@ -25,7 +26,7 @@ class MetroLoopStyleResolverTest {
     private val metroLoopPrefs =
         StylePrefs(
             layout = MetroLoopPlayerLayout.METROLOOP,
-            transition = SongTransitionStyle.SKETCH_WAVE,
+            transition = SongTransitionStyle.SOFT_COLOURS,
             progress = ProgressBarStyle.LINEAR_GLOW,
             morph = MetroLoopToggle.ON,
             squish = MetroLoopToggle.ON,
@@ -52,7 +53,7 @@ class MetroLoopStyleResolverTest {
         // The owner's resolved values before T16 (master on, every option on Auto): the update must not change them.
         val style = resolveStyle(metroLoopPrefs, motionEnabled = true, caps = caps)
         assertTrue(style.metroLoopLayout)
-        assertEquals(SongTransitionKind.SKETCH_WAVE, style.transition)
+        assertEquals(SongTransitionKind.SOFT_COLOURS, style.transition)
         assertEquals(ProgressBarStyle.LINEAR_GLOW, style.progress)
         assertTrue(style.morph)
         assertTrue(style.pressSquish)
@@ -216,12 +217,36 @@ class MetroLoopStyleResolverTest {
         val settings = Settings(MapSettings())
         assertFalse(settings.metroLoopLegacyMaster)
         assertEquals(MetroLoopPlayerLayout.METROLOOP, settings.metroLoopPlayerLayout)
-        assertEquals(SongTransitionStyle.SKETCH_WAVE, settings.metroLoopSongTransition)
+        assertEquals(SongTransitionStyle.SOFT_COLOURS, settings.metroLoopSongTransition)
+        assertEquals(LiveBackgroundLook.FLOW, settings.metroLoopLiveBackgroundLook)
         assertEquals(ProgressBarStyle.LINEAR_GLOW, settings.metroLoopProgressBar)
         assertEquals(MetroLoopToggle.ON, settings.metroLoopPlayerMorph)
         assertEquals(MetroLoopToggle.ON, settings.metroLoopPressSquish)
         assertEquals(MetroLoopToggle.ON, settings.metroLoopTextBlurIn)
         assertEquals(MetroLoopToggle.ON, settings.metroLoopLiveBackground)
         assertEquals(MetroLoopToggle.ON, settings.metroLoopImmersiveArtwork)
+    }
+
+    @Test
+    fun everyTransitionStyleResolvesToItsKindAndBackgroundLookPassesThrough() {
+        val expected =
+            mapOf(
+                SongTransitionStyle.AUTO to SongTransitionKind.METROLIST,
+                SongTransitionStyle.METROLIST to SongTransitionKind.METROLIST,
+                SongTransitionStyle.CLASSIC to SongTransitionKind.CLASSIC,
+                SongTransitionStyle.WET_INK to SongTransitionKind.WET_INK,
+                SongTransitionStyle.PRINT_DOTS to SongTransitionKind.PRINT_DOTS,
+                SongTransitionStyle.THICK_GLASS to SongTransitionKind.THICK_GLASS,
+                SongTransitionStyle.SOFT_COLOURS to SongTransitionKind.SOFT_COLOURS,
+            )
+        for ((style, kind) in expected) {
+            val resolved = resolveStyle(StylePrefs(transition = style), motionEnabled = true, caps = caps)
+            assertEquals(kind, resolved.transition, "$style")
+        }
+        for (look in LiveBackgroundLook.entries) {
+            val resolved =
+                resolveStyle(StylePrefs(liveBackground = MetroLoopToggle.ON, backgroundLook = look), motionEnabled = true, caps = caps)
+            assertEquals(look, resolved.backgroundLook, "$look")
+        }
     }
 }

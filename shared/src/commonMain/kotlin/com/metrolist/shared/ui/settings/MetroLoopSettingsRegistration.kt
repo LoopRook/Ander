@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.BetweenSongs
+import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.settings.MetroLoopDevice
 import com.metrolist.shared.settings.MetroLoopLyricsStyle
 import com.metrolist.shared.settings.MetroLoopOverriddenRow
@@ -28,6 +29,7 @@ import com.metrolist.shared.settings.applyMetroLoopStyle
 import com.metrolist.shared.settings.isLyricsRowOverridden
 import com.metrolist.shared.settings.isOverriddenByMetroLoop
 import com.metrolist.shared.settings.metroLoopBetweenSongs
+import com.metrolist.shared.settings.metroLoopShowsBackgroundLook
 import com.metrolist.shared.settings.metroLoopShowsMatchTempo
 import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.settings.setMetroLoopCrossfadeSwitch
@@ -66,7 +68,31 @@ internal fun SettingsPageRegistryBuilder.metroLoopStyleGroup(
         listOf(
             SettingsChoice(SongTransitionStyle.METROLIST.name, metrolist),
             SettingsChoice(SongTransitionStyle.CLASSIC.name, stringResource(Res.string.metroloop_option_classic)),
-            SettingsChoice(SongTransitionStyle.SKETCH_WAVE.name, stringResource(Res.string.metroloop_option_sketch_wave)),
+            SettingsChoice(SongTransitionStyle.WET_INK.name, stringResource(Res.string.metroloop_option_wet_ink)),
+            SettingsChoice(SongTransitionStyle.PRINT_DOTS.name, stringResource(Res.string.metroloop_option_print_dots)),
+            SettingsChoice(SongTransitionStyle.THICK_GLASS.name, stringResource(Res.string.metroloop_option_thick_glass)),
+            SettingsChoice(SongTransitionStyle.SOFT_COLOURS.name, stringResource(Res.string.metroloop_option_soft_colours)),
+        )
+    val transitionDescriptions =
+        mapOf(
+            SongTransitionStyle.METROLIST to Res.string.metroloop_option_metrolist_desc,
+            SongTransitionStyle.CLASSIC to Res.string.metroloop_option_classic_desc,
+            SongTransitionStyle.WET_INK to Res.string.metroloop_option_wet_ink_desc,
+            SongTransitionStyle.PRINT_DOTS to Res.string.metroloop_option_print_dots_desc,
+            SongTransitionStyle.THICK_GLASS to Res.string.metroloop_option_thick_glass_desc,
+            SongTransitionStyle.SOFT_COLOURS to Res.string.metroloop_option_soft_colours_desc,
+        )
+    val backgroundLookChoices =
+        listOf(
+            SettingsChoice(LiveBackgroundLook.FLOW.name, stringResource(Res.string.metroloop_look_flow)),
+            SettingsChoice(LiveBackgroundLook.CREAM.name, stringResource(Res.string.metroloop_look_cream)),
+            SettingsChoice(LiveBackgroundLook.TWIN_WHIRL.name, stringResource(Res.string.metroloop_look_twin_whirl)),
+        )
+    val backgroundLookDescriptions =
+        mapOf(
+            LiveBackgroundLook.FLOW to Res.string.metroloop_look_flow_desc,
+            LiveBackgroundLook.CREAM to Res.string.metroloop_look_cream_desc,
+            LiveBackgroundLook.TWIN_WHIRL to Res.string.metroloop_look_twin_whirl_desc,
         )
     val progressChoices =
         listOf(
@@ -101,11 +127,25 @@ internal fun SettingsPageRegistryBuilder.metroLoopStyleGroup(
         toggle("metroloopLiveBackground", Res.string.metroloop_live_background, options.liveBackground) {
             settings.metroLoopLiveBackground = it
         }
+        if (metroLoopShowsBackgroundLook(options.liveBackground)) {
+            choice(
+                id = "metroloopLiveBackgroundLook",
+                title = stringResource(Res.string.metroloop_live_background_look),
+                description =
+                    stringResource(
+                        Res.string.metroloop_live_background_look_desc,
+                    ) + " " + stringResource(backgroundLookDescriptions.getValue(options.backgroundLook)),
+                valueLabel = backgroundLookChoices.first { it.id == options.backgroundLook.name }.label,
+                choices = backgroundLookChoices,
+                selectedChoiceId = options.backgroundLook.name,
+            ) { settings.metroLoopLiveBackgroundLook = LiveBackgroundLook.valueOf(it) }
+        }
     }
     group("metroloopMotion", stringResource(Res.string.metroloop_group_motion)) {
         choice(
             id = "metroloopSongTransition",
             title = stringResource(Res.string.metroloop_song_transition),
+            description = stringResource(transitionDescriptions.getValue(options.transition)),
             valueLabel = transitionChoices.first { it.id == options.transition.name }.label,
             choices = transitionChoices,
             selectedChoiceId = options.transition.name,

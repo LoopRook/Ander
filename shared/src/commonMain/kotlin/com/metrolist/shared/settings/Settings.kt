@@ -186,6 +186,7 @@ import com.metrolist.shared.constants.MetroLoopHomeWallBKey // MetroLoop: T39 ho
 import com.metrolist.shared.constants.MetroLoopImmersiveArtworkKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopLegacyMasterKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopLiveBackgroundKey // MetroLoop: style key
+import com.metrolist.shared.constants.MetroLoopLiveBackgroundLookKey // MetroLoop: T101 background look key
 import com.metrolist.shared.constants.MetroLoopLyricsBlurKey // MetroLoop: lyrics style key
 import com.metrolist.shared.constants.MetroLoopLyricsStyleKey // MetroLoop: lyrics style key
 import com.metrolist.shared.constants.MetroLoopMatchTempoKey // MetroLoop: Automix phase B key
@@ -195,6 +196,7 @@ import com.metrolist.shared.constants.MetroLoopPressSquishKey // MetroLoop: styl
 import com.metrolist.shared.constants.MetroLoopProgressBarKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopSampleSecondsKey // MetroLoop: T85
 import com.metrolist.shared.constants.MetroLoopSongTransitionKey // MetroLoop: style key
+import com.metrolist.shared.constants.MetroLoopSongTransitionV2Key // MetroLoop: T101 transition migration marker
 import com.metrolist.shared.constants.MetroLoopTextBlurInKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopTimelineColorsKey // MetroLoop: T33 Timeline colour source key
 import com.metrolist.shared.constants.MetroLoopTimelineOneColorKey // MetroLoop: T38 Timeline picked colour key
@@ -374,10 +376,15 @@ class Settings(
         val stored = METROLOOP_STYLE_KEYS.associateWith { key -> runCatching { settings.getIntOrNull(key) }.getOrNull() }
         if (stored.values.all { it == null } && !settings.hasKey(MetroLoopLegacyMasterKey)) {
             MetroLoopPresets.MetroLoop.toStoredOrdinals().forEach { (key, ordinal) -> settings.putInt(key, ordinal) }
+            settings.putBoolean(MetroLoopSongTransitionV2Key, true)
             return
         }
         val master = runCatching { settings.getBoolean(MetroLoopLegacyMasterKey, false) }.getOrDefault(false)
         migratedMetroLoopStyleValues(master, stored).forEach { (key, ordinal) -> settings.putInt(key, ordinal) }
+        if (!runCatching { settings.getBoolean(MetroLoopSongTransitionV2Key, false) }.getOrDefault(false)) {
+            migratedLegacySongTransitionOrdinal(stored[MetroLoopSongTransitionKey])?.let { settings.putInt(MetroLoopSongTransitionKey, it) }
+            settings.putBoolean(MetroLoopSongTransitionV2Key, true)
+        }
     }
 
     fun migrateLegacyV13AccountSettings() {
@@ -1137,13 +1144,15 @@ class Settings(
     // data can be migrated and old backups validate; nothing else reads it. Auto values are converted in migrateMetroLoopStyle().
     var metroLoopLegacyMaster by preference(MetroLoopLegacyMasterKey, false)
     var metroLoopPlayerLayout by preference(MetroLoopPlayerLayoutKey, MetroLoopPlayerLayout.METROLOOP)
-    var metroLoopSongTransition by preference(MetroLoopSongTransitionKey, SongTransitionStyle.SKETCH_WAVE)
+    var metroLoopSongTransition by preference(MetroLoopSongTransitionKey, SongTransitionStyle.SOFT_COLOURS)
     var metroLoopProgressBar by preference(MetroLoopProgressBarKey, ProgressBarStyle.LINEAR_GLOW)
     var metroLoopPlayerMorph by preference(MetroLoopPlayerMorphKey, MetroLoopToggle.ON)
     var metroLoopPressSquish by preference(MetroLoopPressSquishKey, MetroLoopToggle.ON)
     var metroLoopTextBlurIn by preference(MetroLoopTextBlurInKey, MetroLoopToggle.ON)
     var metroLoopLiveBackground by preference(MetroLoopLiveBackgroundKey, MetroLoopToggle.ON)
+    var metroLoopLiveBackgroundLook by preference(MetroLoopLiveBackgroundLookKey, LiveBackgroundLook.FLOW)
     var metroLoopImmersiveArtwork by preference(MetroLoopImmersiveArtworkKey, MetroLoopToggle.ON)
+    private var metroLoopSongTransitionV2 by preference(MetroLoopSongTransitionV2Key, false)
 
     // MetroLoop: lyrics style (standalone, outside the presets). Metrolist is the default; blur applies to the fork styles only.
     var metroLoopLyricsStyle by preference(MetroLoopLyricsStyleKey, MetroLoopLyricsStyle.METROLIST)
@@ -1442,11 +1451,26 @@ class Settings(
     ) {
         val importedMaster = entries[MetroLoopLegacyMasterKey]?.value?.toBooleanStrictOrNull()
         val stored = METROLOOP_STYLE_KEYS.associateWith { entries[it]?.value?.toIntOrNull() }
-        if (importedMaster == null && stored.values.none { it == LEGACY_AUTO_ORDINAL }) return
+        val importedV2 = entries[MetroLoopSongTransitionV2Key]?.value?.toBooleanStrictOrNull()
+        val legacyTransition = importedV2 != true
+        if (legacyTransition) {
+            val migrated = migratedLegacySongTransitionOrdinal(stored[MetroLoopSongTransitionKey])
+            if (migrated != null && migrated != stored[MetroLoopSongTransitionKey]) {
+                entries[MetroLoopSongTransitionKey] = PortableSetting(MetroLoopSongTransitionKey, SettingType.INT, migrated.toString())
+            }
+        }
+        if (importedMaster == null && stored.values.none { it == LEGACY_AUTO_ORDINAL }) {
+            if (legacyTransition) {
+                entries[MetroLoopSongTransitionV2Key] =
+                    PortableSetting(MetroLoopSongTransitionV2Key, SettingType.BOOLEAN, "true")
+            }
+            return
+        }
         val master = importedMaster ?: runCatching { settings.getBoolean(MetroLoopLegacyMasterKey, false) }.getOrDefault(false)
         migratedMetroLoopStyleValues(master, stored, missingIsAuto = fullRestore).forEach { (key, ordinal) ->
             entries[key] = PortableSetting(key, SettingType.INT, ordinal.toString())
         }
+        entries[MetroLoopSongTransitionV2Key] = PortableSetting(MetroLoopSongTransitionV2Key, SettingType.BOOLEAN, "true")
     }
 
     internal fun applyStringBatch(values: Map<String, String>) {

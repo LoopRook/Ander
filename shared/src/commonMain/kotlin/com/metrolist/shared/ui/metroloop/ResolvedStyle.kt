@@ -12,6 +12,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.MotionDurationScale
+import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.settings.MetroLoopLyricsStyle
 import com.metrolist.shared.settings.MetroLoopPlayerLayout
 import com.metrolist.shared.settings.MetroLoopToggle
@@ -34,6 +35,7 @@ data class StylePrefs(
     val squish: MetroLoopToggle = MetroLoopToggle.OFF,
     val blurIn: MetroLoopToggle = MetroLoopToggle.OFF,
     val liveBackground: MetroLoopToggle = MetroLoopToggle.OFF,
+    val backgroundLook: LiveBackgroundLook = LiveBackgroundLook.FLOW,
     val immersiveArtwork: MetroLoopToggle = MetroLoopToggle.OFF,
     // T22: standalone lyrics options, outside the presets. Blur defaults on; it only matters for the fork styles.
     val lyricsStyle: MetroLoopLyricsStyle = MetroLoopLyricsStyle.METROLIST,
@@ -47,7 +49,7 @@ data class StyleCaps(
 )
 
 /** Effective song-change transition. NONE is an instant swap (motion disabled). */
-enum class SongTransitionKind { METROLIST, CLASSIC, SKETCH_WAVE, NONE }
+enum class SongTransitionKind { METROLIST, CLASSIC, WET_INK, PRINT_DOTS, THICK_GLASS, SOFT_COLOURS, NONE }
 
 @Immutable
 data class ResolvedStyle(
@@ -60,6 +62,7 @@ data class ResolvedStyle(
     // True only when text blur-in is on and the device supports native blur.
     val nativeBlur: Boolean,
     val liveBackground: Boolean,
+    val backgroundLook: LiveBackgroundLook,
     val immersiveArtwork: Boolean,
     // T22: the lyrics style is a look, not a motion effect, so reduced motion does not change it.
     val lyricsStyle: MetroLoopLyricsStyle,
@@ -77,6 +80,7 @@ data class ResolvedStyle(
                 textBlurIn = false,
                 nativeBlur = false,
                 liveBackground = false,
+                backgroundLook = LiveBackgroundLook.FLOW,
                 immersiveArtwork = false,
                 lyricsStyle = MetroLoopLyricsStyle.METROLIST,
                 // The stored default is on (it only matters under a fork lyrics style), so the baseline is what defaults resolve to.
@@ -100,7 +104,10 @@ fun resolveStyle(
         when (prefs.transition) {
             SongTransitionStyle.AUTO, SongTransitionStyle.METROLIST -> SongTransitionKind.METROLIST
             SongTransitionStyle.CLASSIC -> SongTransitionKind.CLASSIC
-            SongTransitionStyle.SKETCH_WAVE -> SongTransitionKind.SKETCH_WAVE
+            SongTransitionStyle.WET_INK -> SongTransitionKind.WET_INK
+            SongTransitionStyle.PRINT_DOTS -> SongTransitionKind.PRINT_DOTS
+            SongTransitionStyle.THICK_GLASS -> SongTransitionKind.THICK_GLASS
+            SongTransitionStyle.SOFT_COLOURS -> SongTransitionKind.SOFT_COLOURS
         }
     val progress = if (prefs.progress == ProgressBarStyle.AUTO) ProgressBarStyle.METROLIST else prefs.progress
     val textBlurIn = motionEnabled && prefs.blurIn.isOn()
@@ -114,6 +121,7 @@ fun resolveStyle(
         nativeBlur = textBlurIn && caps.nativeBlur,
         // Layout/state flags are not motion effects: they stay as chosen with motion off.
         liveBackground = prefs.liveBackground.isOn(),
+        backgroundLook = prefs.backgroundLook,
         immersiveArtwork = prefs.immersiveArtwork.isOn(),
         lyricsStyle = prefs.lyricsStyle,
         lyricsBlur = prefs.lyricsBlur != MetroLoopToggle.OFF && caps.nativeBlur,
@@ -138,6 +146,7 @@ fun rememberResolvedStyle(): ResolvedStyle {
                 squish = settings.metroLoopPressSquish,
                 blurIn = settings.metroLoopTextBlurIn,
                 liveBackground = settings.metroLoopLiveBackground,
+                backgroundLook = settings.metroLoopLiveBackgroundLook,
                 immersiveArtwork = settings.metroLoopImmersiveArtwork,
                 lyricsStyle = settings.metroLoopLyricsStyle,
                 lyricsBlur = settings.metroLoopLyricsBlur,
