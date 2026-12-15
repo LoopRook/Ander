@@ -2121,7 +2121,12 @@ class HomePicksTest {
             val result = picks.goTo(ArtistItem(outer.first(), "Outer ${outer.first()}", null))
 
             assertEquals(WebMoveResult.MOVED, result)
-            assertEquals(outer.first(), picks.state.value.web?.centre?.id)
+            assertEquals(
+                outer.first(),
+                picks.state.value.web
+                    ?.centre
+                    ?.id,
+            )
             assertEquals(pagesBefore, source.calls.count { it.startsWith("artist:") }, "the prefetched page was reused")
             assertEquals(detailsBefore, source.calls.count { it.startsWith("details:") }, "the prefetched details were reused")
         }
@@ -2254,8 +2259,16 @@ class HomePicksTest {
             picks.lead("UCleader2")
             runCurrent()
 
-            assertEquals(1, source.calls.count { it == "radio:UCleader2" }, "the day's own request ran while prefetch requests were blocked")
-            assertEquals("UCleader2", picks.state.value.mix?.leaderId)
+            assertEquals(
+                1,
+                source.calls.count { it == "radio:UCleader2" },
+                "the day's own request ran while prefetch requests were blocked",
+            )
+            assertEquals(
+                "UCleader2",
+                picks.state.value.mix
+                    ?.leaderId,
+            )
             assertTrue("UCleader2" in savedPicks().mixSettled)
             assertTrue(gates.values.none { it.isCompleted }, "the prefetch requests are still blocked")
         }

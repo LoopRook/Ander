@@ -592,7 +592,11 @@ class HomePicks(
             clearPrefetchKey(task, job)
             return
         }
-        val artists = task.web.around.filter { it.id.isNotBlank() }.distinctBy { it.id }.take(WEB_PREFETCH_LIMIT)
+        val artists =
+            task.web.around
+                .filter { it.id.isNotBlank() }
+                .distinctBy { it.id }
+                .take(WEB_PREFETCH_LIMIT)
         val slots = Semaphore(MAX_PREFETCH)
         coroutineScope {
             for (artist in artists) {
@@ -609,8 +613,7 @@ class HomePicks(
         }
     }
 
-    private fun canPrefetchNow(): Boolean =
-        settings.metroLoopHomeStyle != HomeStyle.METROLIST && prefetchAllowed() && source.online()
+    private fun canPrefetchNow(): Boolean = settings.metroLoopHomeStyle != HomeStyle.METROLIST && prefetchAllowed() && source.online()
 
     /** Cancels prefetch work and any waiting restart; used when the web moves on or the picks service resets. */
     private fun cancelPrefetch() {

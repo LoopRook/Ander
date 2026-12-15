@@ -83,9 +83,10 @@ fun HomeBRoute(
     val context = LocalContext.current
     val prefetchContext = remember(context) { context.applicationContext }
     // MetroLoop: T86 metered data with Data Saver on skips the web prefetch.
-    val picks = remember(database, prefetchContext) {
-        HomePicksHolder.get(database) { prefetchContext.webPrefetchAllowed() }
-    }
+    val picks =
+        remember(database, prefetchContext) {
+            HomePicksHolder.get(database) { prefetchContext.webPrefetchAllowed() }
+        }
     val state by picks.state.collectAsState()
     val navigator = LocalNavigator.current
     val playerConnection = LocalPlayerConnection.current
