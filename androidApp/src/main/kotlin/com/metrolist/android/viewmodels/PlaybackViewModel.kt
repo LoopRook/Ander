@@ -76,10 +76,10 @@ class PlaybackViewModel(
     private var homeCoverUrl: String? = null // MetroLoop: T39
 
     // MetroLoop: T90 true only on a layout that draws a home style (an upright phone); elsewhere no cover is decoded for it.
-    private val _homeLayoutDrawn = MutableStateFlow(false)
+    private val homeLayoutDrawn = MutableStateFlow(false)
 
     fun setHomeLayoutDrawn(drawn: Boolean) {
-        _homeLayoutDrawn.value = drawn
+        homeLayoutDrawn.value = drawn
     }
 
     val hasMedia: StateFlow<Boolean> =
@@ -108,7 +108,7 @@ class PlaybackViewModel(
             combine(
                 currentSong.map { it?.thumbnail }.distinctUntilChanged(),
                 snapshotFlow { Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST },
-                _homeLayoutDrawn,
+                homeLayoutDrawn,
             ) { thumbnail, styleOn, drawn -> thumbnail.takeIf { styleOn && drawn } }
                 .distinctUntilChanged()
                 .collectLatestWhileVisible(artworkUiVisible(application)) { url ->
