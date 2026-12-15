@@ -127,6 +127,24 @@ class PetalsCoverShape(
     ): Outline = Outline.Generic(lobedCoverPath(shape.lobes, shape.depth, size.width))
 }
 
+/**
+ * The pieces of a cover's outline, [length] long, that are drawn when [reached] (0..1) of it is done. The outline starts at
+ * the right and runs clockwise; the line starts at the top, three quarters along, so it wraps past the outline's own start.
+ * The outline itself is never turned: its waves must stay on the cover's waves.
+ */
+fun petalsLineParts(
+    length: Float,
+    reached: Float,
+): List<Pair<Float, Float>> {
+    val start = length * 0.75f
+    val end = start + length * reached.coerceIn(0f, 1f)
+    return when {
+        end <= start -> emptyList()
+        end <= length -> listOf(start to end)
+        else -> listOf(start to length, 0f to end - length)
+    }
+}
+
 /** One cover of the web. */
 data class PetalsCover(
     val artistId: String,

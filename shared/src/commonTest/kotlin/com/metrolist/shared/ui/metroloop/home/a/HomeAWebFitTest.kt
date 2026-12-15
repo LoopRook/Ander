@@ -88,6 +88,14 @@ class HomeAWebFitTest {
     }
 
     @Test
+    fun theLineStartsAtTheTopAndWrapsPastTheOutlinesStart() {
+        assertEquals(emptyList(), petalsLineParts(100f, 0f))
+        assertEquals(listOf(75f to 85f), petalsLineParts(100f, 0.1f))
+        assertEquals(listOf(75f to 100f, 0f to 25f), petalsLineParts(100f, 0.5f))
+        assertEquals(listOf(75f to 100f, 0f to 75f), petalsLineParts(100f, 1f))
+    }
+
+    @Test
     fun aNameIsMadeSmallerBeforeAnyWordIsCut() {
         // A text "fits" at or under 40 sp: the first size that fits is the largest one, not the smallest.
         assertEquals(40f, fitSp(60f, 0.5f) { it <= 40.5f }, 2.5f)

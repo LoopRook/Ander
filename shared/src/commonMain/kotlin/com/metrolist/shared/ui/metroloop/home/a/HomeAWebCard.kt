@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -51,7 +50,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -604,17 +602,15 @@ internal fun PetalsLine(
             val reached = if (clip) progress().coerceIn(0f, 1f) else LINE_FAINT_START
             val measure = PathMeasure().apply { setPath(outline, true) }
             val part = Path()
-            measure.getSegment(0f, measure.length * reached, part, true)
+            for ((from, to) in petalsLineParts(measure.length, reached)) measure.getSegment(from, to, part, true)
             val corner = (size.width - ringSize) / 2f
             translate(corner, corner) {
-                rotate(-90f, pivot = Offset(ringSize / 2f, ringSize / 2f)) {
-                    if (clip) drawPath(outline, colour.copy(alpha = LINE_FAINT_ALPHA), style = Stroke(stroke, join = StrokeJoin.Round))
-                    drawPath(
-                        part,
-                        if (clip) colour else colour.copy(alpha = LINE_FAINT_ALPHA * 2f),
-                        style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
-                }
+                if (clip) drawPath(outline, colour.copy(alpha = LINE_FAINT_ALPHA), style = Stroke(stroke, join = StrokeJoin.Round))
+                drawPath(
+                    part,
+                    if (clip) colour else colour.copy(alpha = LINE_FAINT_ALPHA * 2f),
+                    style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
             }
         },
     )
