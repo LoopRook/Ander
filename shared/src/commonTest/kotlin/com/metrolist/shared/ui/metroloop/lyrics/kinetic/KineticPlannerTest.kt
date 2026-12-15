@@ -1,5 +1,5 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
-// Behaviour after Obsidian Music v3.5.1 by Varun (github.com/Varun7009): the Kinetic planner.
+// Design by MetroLoop (T100): the Kinetic planner.
 package com.metrolist.shared.ui.metroloop.lyrics.kinetic
 
 import com.metrolist.shared.model.LyricsEntry
@@ -134,22 +134,32 @@ class KineticPlannerTest {
     }
 
     @Test
-    fun boxedWordRotatesWithTheBlockIndex() {
-        // No connectors; candidates are every word but the first: bravo, charlie, delta, echo.
+    fun boxedWordRotatesThroughTheBlocksEligibleWords() {
         val text = "alpha bravo charlie delta echo"
-        val expected = listOf("BRAVO", "CHARLIE", "DELTA", "ECHO", "BRAVO", "CHARLIE")
-        expected.forEachIndexed { seed, boxed ->
-            val block = planOne(text, seed)
-            val boxedWords = block.tokens.filter { it.role == KineticRole.DISPLAY_BOXED }.map { it.displayText }
-            assertEquals(listOf(boxed), boxedWords, "seed $seed")
-        }
+        val seen =
+            (0..4).map { seed ->
+                val block = planOne(text, seed)
+                val boxed = block.tokens.filter { it.role == KineticRole.DISPLAY_BOXED }
+                assertEquals(1, boxed.size, "seed $seed")
+                boxed.single().rawText
+            }
+        assertEquals(5, seen.toSet().size, "every eligible word gets a turn: $seen")
+        assertEquals(seen[0], planOne(text, 5).tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText)
+        assertEquals(seen[1], planOne(text, 6).tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText)
     }
 
     @Test
-    fun twoWordBlockBoxesTheSecondWhenEvenAndTheFirstWhenOdd() {
-        assertEquals(KineticRole.DISPLAY_BOXED, planOne("alpha bravo", seed = 0).tokens[1].role)
-        assertEquals(KineticRole.DISPLAY_BOXED, planOne("alpha bravo", seed = 1).tokens[0].role)
-        assertEquals(KineticRole.DISPLAY_SOLID, planOne("alpha bravo", seed = 1).tokens[1].role)
+    fun aTwoWordBlockBoxesOneWordAndLeavesTheOtherSolid() {
+        val even = planOne("alpha bravo", seed = 0)
+        val odd = planOne("alpha bravo", seed = 1)
+        assertEquals(1, even.tokens.count { it.role == KineticRole.DISPLAY_BOXED })
+        assertEquals(1, odd.tokens.count { it.role == KineticRole.DISPLAY_BOXED })
+        assertEquals(1, even.tokens.count { it.role == KineticRole.DISPLAY_SOLID })
+        assertEquals(1, odd.tokens.count { it.role == KineticRole.DISPLAY_SOLID })
+        assertNotEquals(
+            even.tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText,
+            odd.tokens.single { it.role == KineticRole.DISPLAY_BOXED }.rawText,
+        )
     }
 
     @Test
@@ -189,15 +199,17 @@ class KineticPlannerTest {
     }
 
     @Test
-    fun outlinedWordComesAfterTheBoxedOneAndNeverFirst() {
-        // seed 0 boxes "bravo" (index 1); the first later word of 4..10 letters is "charlie".
-        val block = planOne("alpha bravo charlie delta echo", 0)
-        assertEquals(KineticRole.DISPLAY_OUTLINED, block.tokens[2].role)
+    fun outlinedWordIsNeverFirstAndNeverTheBoxedOne() {
+        val text = "alpha bravo charlie delta echo"
         for (seed in 0..7) {
-            assertNotEquals(KineticRole.DISPLAY_OUTLINED, planOne("alpha bravo charlie delta echo", seed).tokens[0].role)
+            val block = planOne(text, seed)
+            val boxed = block.tokens.indexOfFirst { it.role == KineticRole.DISPLAY_BOXED }
+            val outlined = block.tokens.map { it.role }.indexOf(KineticRole.DISPLAY_OUTLINED)
+            assertTrue(outlined >= 0, "seed $seed has an outlined word")
+            assertTrue(outlined != 0, "seed $seed outlined the first word")
+            assertNotEquals(boxed, outlined, "seed $seed boxed and outlined the same word")
+            assertNotEquals(KineticRole.CONNECTOR_ITALIC, block.tokens[outlined].role)
         }
-        // seed 3 boxes the last word, so nothing is later: the last other word of 4+ letters is used.
-        assertEquals(KineticRole.DISPLAY_OUTLINED, planOne("alpha bravo charlie delta echo", 3).tokens[3].role)
     }
 
     @Test
@@ -713,9 +725,91 @@ class KineticPlannerTest {
     }
 
     @Test
-    fun noWordIsBoxedWhenNoLaterWordQualifies() {
-        val block = planOne("hello xxxxxxxxxxxx yyyyyyyyyyyy")
+    fun wordsTooShortOrTooLongAreNeverBoxed() {
+        val block = planOne("a xxxxxxxxxxxx yyyyyyyyyyyy")
         assertTrue(block.tokens.none { it.role == KineticRole.DISPLAY_BOXED })
+        assertTrue(block.tokens.all { it.role == KineticRole.DISPLAY_SOLID })
+    }
+
+    @Test
+    fun theConnectorListCoversEnglishFunctionWordsByKind() {
+        val expected =
+            listOf(
+                "a",
+                "an",
+                "the",
+                "in",
+                "of",
+                "to",
+                "for",
+                "with",
+                "from",
+                "and",
+                "but",
+                "or",
+                "nor",
+                "so",
+                "yet",
+                "my",
+                "your",
+                "his",
+                "her",
+                "its",
+                "our",
+                "their",
+                "am",
+                "is",
+                "are",
+                "was",
+                "were",
+                "be",
+                "been",
+                "being",
+            )
+        for (word in expected) assertTrue(word in KineticPlanner.ConnectorWords, "missing $word")
+    }
+
+    @Test
+    fun connectorSmallWordsNeverTakeOverABlock() {
+        val texts = listOf("to be or not to be", "the of and in a", "I am the one who is here", "is it in the way")
+        for (text in texts) {
+            for (seed in 0..4) {
+                val block = planOne(text, seed)
+                val roles = roles(block)
+                val connectors = roles.count { it == KineticRole.CONNECTOR_ITALIC }
+                assertTrue(connectors <= roles.size / 2, "$text seed $seed: $roles")
+                assertTrue(
+                    roles.any {
+                        it == KineticRole.DISPLAY_SOLID || it == KineticRole.DISPLAY_BOXED || it == KineticRole.DISPLAY_OUTLINED
+                    },
+                )
+                assertTrue(roles.any { it != KineticRole.CONNECTOR_ITALIC }, "every word small: $text seed $seed")
+                assertNotEquals(KineticRole.CONNECTOR_ITALIC, roles.first())
+                assertNotEquals(KineticRole.CONNECTOR_ITALIC, roles.last())
+            }
+        }
+    }
+
+    @Test
+    fun otherScriptsGetNoEnglishConnectorsOrOutlinesButStillGetVariety() {
+        val samples =
+            listOf(
+                "こんにちは 世界 ありがとう 今日は",
+                "너는 나를 사랑해 영원히",
+                "مرحبا بالعالم الجميل",
+                "मेरा दिल तेरे पास है",
+            )
+        for (text in samples) {
+            val block = planOne(text, seed = 2)
+            val roles = roles(block)
+            assertTrue(roles.none { it == KineticRole.CONNECTOR_ITALIC }, "$text: $roles")
+            assertTrue(roles.none { it == KineticRole.DISPLAY_OUTLINED }, "$text: $roles")
+            assertTrue(roles.any { it == KineticRole.DISPLAY_BOXED }, "$text: $roles")
+            assertTrue(roles.any { it == KineticRole.DISPLAY_SOLID }, "$text: $roles")
+            assertEquals(roles.count { it == KineticRole.DISPLAY_BOXED }, 1)
+            // Display text stays as written.
+            assertEquals(block.tokens.map { it.rawText }, block.tokens.map { it.displayText })
+        }
     }
 
     @Test

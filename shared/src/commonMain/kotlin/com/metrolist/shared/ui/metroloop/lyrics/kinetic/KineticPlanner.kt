@@ -2,10 +2,7 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): the Kinetic planner (row breaking, word roles, casing).
- * Re-implemented from recorded rules; no Obsidian source copied. Where a recorded rule looked odd
- * it was changed to read well; each such place says so.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100): the Kinetic planner (row breaking, word roles, casing).
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.kinetic
@@ -87,17 +84,82 @@ object KineticPlanner {
 
     private const val CONNECTOR_WIDTH_FACTOR = 0.65f
     private const val CONNECTOR_MIN_WIDTH = 2
-    private const val BOXED_MIN_GRAPHEMES = 2
-    private const val BOXED_MAX_GRAPHEMES = 11
-    private const val OUTLINED_MIN_GRAPHEMES = 4
-    private const val OUTLINED_MAX_GRAPHEMES = 10
-    private const val MIN_SOLIDS_FOR_PICK = 3
-    private const val MIN_SOLIDS_FOR_OUTLINE = 3
-    private const val MIN_WORDS_FOR_CONNECTORS = 3
 
-    /** Words that become small italic connectors when they sit inside a block of three or more words. */
+    // T100 role rules: accent a content word of a comfortable length, and outline another one only in a long enough
+    // block, rotating the boxed word through the block's eligible words by the block seed.
+    private const val BOX_MIN_LETTERS = 2
+    private const val BOX_MAX_LETTERS = 11
+    private const val OUTLINE_MIN_LETTERS = 4
+    private const val OUTLINE_MAX_LETTERS = 10
+    private const val CONNECTOR_MIN_BLOCK_WORDS = 3
+    private const val OUTLINE_MIN_CONTENT_WORDS = 4
+
+    /**
+     * English function words that can become small italic connectors inside a longer Latin block. Written by
+     * MetroLoop (T100), grouped by kind. Matching ignores case, surrounding punctuation and curly apostrophes.
+     */
     val ConnectorWords: Set<String> =
-        setOf()
+        setOf(
+            // Articles.
+            "a",
+            "an",
+            "the",
+            // Short prepositions.
+            "as",
+            "at",
+            "by",
+            "for",
+            "from",
+            "in",
+            "into",
+            "of",
+            "off",
+            "on",
+            "onto",
+            "out",
+            "over",
+            "per",
+            "to",
+            "up",
+            "via",
+            "with",
+            // Conjunctions and short joining words.
+            "and",
+            "but",
+            "or",
+            "nor",
+            "so",
+            "yet",
+            "if",
+            "than",
+            // Possessives.
+            "my",
+            "your",
+            "his",
+            "her",
+            "its",
+            "our",
+            "their",
+            "whose",
+            // Forms of "be", including the common contractions.
+            "am",
+            "is",
+            "are",
+            "was",
+            "were",
+            "be",
+            "been",
+            "being",
+            "i'm",
+            "you're",
+            "we're",
+            "they're",
+            "he's",
+            "she's",
+            "it's",
+            "that's",
+            "there's",
+        )
 
     /**
      * Plans [rows] (from `buildStyledRows`, ideally with `estimateWords = true` and `trailingGap = false`; use
@@ -367,13 +429,64 @@ object KineticPlanner {
 
     private fun isConnectorWord(word: String): Boolean = trimmedOf(word).lowercase().replace('’', '\'') in ConnectorWords
 
-    // T100: own design goes here.
+    /**
+     * Assigns a role to every word of a block, deterministically from [words], [script] and [seed].
+     *
+     * Latin blocks first turn interior English function words into small connectors, greedily left to right and
+     * never next to another connector (so the first and last words stay big and a block never becomes all small).
+     * Then one comfortable-length content word (2..11 graphemes) becomes boxed, rotating through the eligible words
+     * with [seed]; in a Latin block with at least four content words one other content word (never the first) becomes
+     * outlined. Every other word is solid, so a block always has at least one solid word.
+     */
     internal fun assignRoles(
         words: List<String>,
         script: ScriptProfile,
         seed: Int,
     ): Array<KineticRole> {
-        TODO("T100")
+        val n = words.size
+        val roles = Array(n) { KineticRole.DISPLAY_SOLID }
+        if (n == 0) return roles
+        if (script == ScriptProfile.LATIN && n >= CONNECTOR_MIN_BLOCK_WORDS) {
+            var previousWasConnector = false
+            for (i in 1 until n - 1) {
+                val connector = !previousWasConnector && isConnectorWord(words[i])
+                if (connector) roles[i] = KineticRole.CONNECTOR_ITALIC
+                previousWasConnector = connector
+            }
+        }
+        val content = ArrayList<Int>(n)
+        for (i in 0 until n) if (roles[i] != KineticRole.CONNECTOR_ITALIC) content += i
+        if (n < 2 || content.size < 2) return roles
+        val boxCandidates =
+            content.filter { i ->
+                val letters = graphemeCount(trimmedOf(words[i]))
+                letters in BOX_MIN_LETTERS..BOX_MAX_LETTERS
+            }
+        if (boxCandidates.isEmpty()) return roles
+        val pick = boxCandidates[positiveMod(seed, boxCandidates.size)]
+        roles[pick] = KineticRole.DISPLAY_BOXED
+        if (script == ScriptProfile.LATIN && content.size >= OUTLINE_MIN_CONTENT_WORDS) {
+            var afterPick = -1
+            var wrap = -1
+            for (i in content) {
+                if (i == pick || i == 0) continue
+                val letters = graphemeCount(trimmedOf(words[i]))
+                if (letters !in OUTLINE_MIN_LETTERS..OUTLINE_MAX_LETTERS) continue
+                if (i > pick && afterPick < 0) afterPick = i
+                if (wrap < 0) wrap = i
+            }
+            val outlined = if (afterPick >= 0) afterPick else wrap
+            if (outlined >= 0) roles[outlined] = KineticRole.DISPLAY_OUTLINED
+        }
+        return roles
+    }
+
+    private fun positiveMod(
+        value: Int,
+        modulus: Int,
+    ): Int {
+        val m = value % modulus
+        return if (m < 0) m + modulus else m
     }
 
     /** Latin blocks are shown in capitals, connectors in lower case. Other scripts are drawn as sung. */
