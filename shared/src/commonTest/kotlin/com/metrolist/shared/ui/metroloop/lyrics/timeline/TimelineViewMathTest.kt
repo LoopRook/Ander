@@ -1,3 +1,5 @@
+// MetroLoop (Metrolist fork), GPL-3.0.
+// Design by MetroLoop (T100): Timeline view maths.
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
 
 import com.metrolist.shared.ui.metroloop.lyrics.core.LineTiming
@@ -476,5 +478,196 @@ class TimelineViewMathTest {
         val x = stage.screenXDp(slot.centerX)
         val y = stage.screenYDp(node.y + PhoneMetrics.railOffsetDp + 8.0)
         assertEquals(timelineHit(0, 1), stage.hitTest(x, y, 30.0))
+    }
+
+    // ---- T100: edge fade, reveals, pulse and stepping ------------------------------------------------------------------
+
+    @Test
+    fun edgeFadeStopsAreStrictlyIncreasingForEveryHeightAndBarSize() {
+        val bars = listOf(0f to 0f, 24f to 24f, 40f to 32f, 500f to 500f, 5000f to 9000f)
+        for (heightDp in listOf(200f, 300f, 600f, 1000f, 2000f)) {
+            for ((status, nav) in bars) {
+                for (clearance in listOf(0f, 50f, heightDp * 0.45f)) {
+                    val stops =
+                        timelineEdgeFadeStops(
+                            widthPx = 390f * 3f,
+                            heightPx = heightDp * 3f,
+                            density = 3f,
+                            edgePaddingDp = 18f,
+                            statusTopDp = status,
+                            topClearanceDp = clearance,
+                            bottomClearanceDp = clearance,
+                            navBottomDp = nav,
+                        )
+                    assertEquals(5, stops.size)
+                    val x = stops[0]
+                    assertTrue(x.isFinite() && x > 0f && x < 0.5f, "horizontal fade $x")
+                    for (i in 1..4) assertTrue(stops[i].isFinite() && stops[i] > 0f && stops[i] < 1f, "stop $i ${stops[i]}")
+                    assertTrue(stops[1] < stops[2], "stops ${stops.toList()}")
+                    assertTrue(stops[2] < stops[3], "stops ${stops.toList()}")
+                    assertTrue(stops[3] < stops[4], "stops ${stops.toList()}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun edgeFadeStopsKeepTheFadeNearTheEdgesOnATallStage() {
+        val stops = timelineEdgeFadeStops(1170f, 2532f, 3f, 18f, 24f, 0f, 0f, 24f)
+        assertTrue(stops[1] < 0.2f && stops[2] < 0.25f, "top fade ${stops[1]}, ${stops[2]}")
+        assertTrue(stops[3] > 0.8f && stops[4] > 0.85f, "bottom fade ${stops[3]}, ${stops[4]}")
+    }
+
+    @Test
+    fun revealsGoFromHiddenToFullAndAreMonotonic() {
+        for (count in 1..6) {
+            for (k in 0 until count) {
+                assertEquals(0f, timelineWordReveal(0f, k, count))
+                assertEquals(1f, timelineWordReveal(1f, k, count))
+                assertEquals(0f, timelineDotReveal(0f, k, count))
+                assertEquals(1f, timelineDotReveal(1f, k, count))
+                var previousW = -1f
+                var previousD = -1f
+                for (step in 0..20) {
+                    val r = step / 20f
+                    val w = timelineWordReveal(r, k, count)
+                    val d = timelineDotReveal(r, k, count)
+                    assertTrue(w in 0f..1f && d in 0f..1f, "range at $r")
+                    assertTrue(w >= previousW - 1e-6f, "word reveal went back at $r")
+                    assertTrue(d >= previousD - 1e-6f, "dot reveal went back at $r")
+                    previousW = w
+                    previousD = d
+                }
+            }
+            // Later words never start before earlier ones, and there is a stagger early in the reveal.
+            if (count >= 2) {
+                val early = 0.25f
+                val first = timelineWordReveal(early, 0, count)
+                val last = timelineWordReveal(early, count - 1, count)
+                assertTrue(first >= last - 1e-6f, "word stagger first $first last $last")
+            }
+        }
+        // Bad inputs are safe.
+        assertEquals(0f, timelineWordReveal(Float.NaN, 0, 0))
+        assertEquals(1f, timelineWordReveal(2f, 3, 3))
+    }
+
+    @Test
+    fun connectorTrackAlphaAndCometAreInRangeAndContinuous() {
+        assertEquals(0f, timelineConnectorReveal(0f))
+        assertEquals(1f, timelineConnectorReveal(1f))
+        assertEquals(0f, timelineTrackReveal(0f))
+        assertEquals(1f, timelineTrackReveal(1f))
+        assertEquals(0f, timelineRevealAlpha(0f))
+        assertEquals(1f, timelineRevealAlpha(1f))
+        assertEquals(0f, timelineCometStrength(0f))
+        var prevC = -1f
+        var prevT = -1f
+        var prevA = -1f
+        var prevComet = -1f
+        var cometRose = false
+        var cometFell = false
+        for (step in 0..100) {
+            val r = step / 100f
+            val c = timelineConnectorReveal(r)
+            val t = timelineTrackReveal(r)
+            val a = timelineRevealAlpha(r)
+            val comet = timelineCometStrength(r)
+            for (v in listOf(c, t, a, comet)) assertTrue(v.isFinite() && v in 0f..1f, "range at $r")
+            assertTrue(c >= prevC - 1e-6f && t >= prevT - 1e-6f && a >= prevA - 1e-6f, "monotonic at $r")
+            if (comet > prevComet + 1e-4f) cometRose = true
+            if (comet < prevComet - 1e-4f) cometFell = true
+            prevC = c
+            prevT = t
+            prevA = a
+            prevComet = comet
+        }
+        assertTrue(cometRose && cometFell, "comet should rise and fade")
+        assertEquals(0f, timelineCometStrength(1f))
+        assertEquals(0f, timelineConnectorReveal(Float.NaN))
+    }
+
+    @Test
+    fun pulseIsBoundedPeriodicAndDiffersPerDot() {
+        for (t in listOf(0.0, 0.1, 0.37, 1.0, 5.5)) {
+            for (k in 0..4) {
+                val v = timelinePulse(t, k)
+                assertTrue(v.isFinite() && v in -1f..1f, "pulse $v")
+            }
+        }
+        // Find the period without pinning the constant (compare several times so a half period does not count).
+        var period = 0.0
+        var candidate = 0.1
+        while (candidate <= 6.0 && period == 0.0) {
+            val matches =
+                listOf(0.0, 0.13, 0.41).all { t ->
+                    abs(timelinePulse(t + candidate, 0) - timelinePulse(t, 0)) < 1e-3f
+                }
+            if (matches) period = candidate
+            candidate += 0.01
+        }
+        assertTrue(period > 0.0, "pulse is periodic")
+        for (t in listOf(0.0, 0.1, 0.37, 1.0, 5.5)) {
+            for (k in 0..4) {
+                assertEquals(timelinePulse(t, k), timelinePulse(t + period, k), 1e-3f)
+            }
+        }
+        assertTrue(abs(timelinePulse(0.2, 0) - timelinePulse(0.2, 1)) > 1e-3f)
+        assertEquals(0f, timelinePulse(Double.NaN, 0))
+        assertTrue(timelinePulse(Double.POSITIVE_INFINITY, 0).isFinite())
+    }
+
+    @Test
+    fun revealEasingHasExactEndsAndNoOvershoot() {
+        assertEquals(0f, timelineRevealEased(-1f))
+        assertEquals(0f, timelineRevealEased(0f))
+        assertEquals(1f, timelineRevealEased(1f))
+        assertEquals(1f, timelineRevealEased(4f))
+        var prev = 0f
+        for (step in 1..100) {
+            val v = timelineRevealEased(step / 100f)
+            assertTrue(v in 0f..1f, "range $v")
+            assertTrue(v >= prev - 1e-6f, "monotonic")
+            assertTrue(v - prev < 0.04f, "smooth")
+            prev = v
+        }
+        assertEquals(0f, timelineRevealEased(Float.NaN))
+    }
+
+    @Test
+    fun revealStepMovesToTargetIndependentOfFrameRate() {
+        val seconds = 1.0
+        val dt = 1.0 / 60.0
+        var stepped = 0f
+        repeat(60) { stepped = timelineRevealStep(stepped, 2, 1, browsing = false, dtSeconds = dt) }
+        var coarse = 0f
+        repeat(6) { coarse = timelineRevealStep(coarse, 2, 1, browsing = false, dtSeconds = dt * 10.0) }
+        assertEquals(stepped, coarse, 1e-4f)
+        // Active and earlier phrases reveal; the next phrase comes in more slowly; far ones stay hidden.
+        var shown = 0f
+        var upcoming = 0f
+        var hidden = 0f
+        repeat(120) {
+            shown = timelineRevealStep(shown, 1, 2, browsing = false, dtSeconds = dt)
+            upcoming = timelineRevealStep(upcoming, 3, 2, browsing = false, dtSeconds = dt)
+            hidden = timelineRevealStep(hidden, 6, 2, browsing = false, dtSeconds = dt)
+        }
+        assertEquals(1f, shown)
+        assertTrue(upcoming > 0f && upcoming <= 1f, "upcoming $upcoming")
+        assertEquals(0f, hidden)
+        // Browsing reveals everything.
+        var browse = 0f
+        repeat(240) { browse = timelineRevealStep(browse, 9, 2, browsing = true, dtSeconds = dt) }
+        assertEquals(1f, browse)
+        // Hidden phrases slide down when they are after the active one again.
+        var leaving = 1f
+        repeat(240) { leaving = timelineRevealStep(leaving, 6, 2, browsing = false, dtSeconds = dt) }
+        assertEquals(0f, leaving)
+        // Zero or negative time does nothing; large time clamps; bad input is safe.
+        assertEquals(0.3f, timelineRevealStep(0.3f, 0, 0, browsing = false, dtSeconds = 0.0), 1e-6f)
+        assertEquals(0.3f, timelineRevealStep(0.3f, 0, 0, browsing = false, dtSeconds = -1.0), 1e-6f)
+        assertEquals(1f, timelineRevealStep(0.5f, 0, 0, browsing = false, dtSeconds = 100.0))
+        assertEquals(0f, timelineRevealStep(0.5f, 9, 0, browsing = false, dtSeconds = 100.0))
+        assertEquals(0f, timelineRevealStep(Float.NaN, 9, 0, browsing = false, dtSeconds = 1.0))
     }
 }

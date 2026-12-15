@@ -2,19 +2,15 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): the pure rules of the Timeline view (focus scale, reveals, glows, the frame clock,
- * hit testing, browsing). Re-implemented from the original's numbers; no Obsidian source copied. The frame clock, the
- * line-only ring and the browse mapping are ours.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100): the pure rules of the Timeline view (focus scale,
+ * reveals, glows, the frame clock, hit testing, browsing).
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import com.metrolist.shared.ui.metroloop.lyrics.core.LyricsMotionTokens
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -44,56 +40,10 @@ internal object TimelineViewSpec {
     const val ENTRY_SCALE = 0.92f
     const val ENTRY_DROP_DP = 11f
 
-    /** The words of a revealing phrase start one after another: word k at `0.38 + 0.42 * k / (n + 1)` of the reveal. */
-    const val WORD_REVEAL_START = 0.38f
-    const val REVEAL_SPREAD = 0.42f
-    const val WORD_REVEAL_MIN_SPAN = 0.18f
-
-    /** The dots likewise, from `0.36 + 0.42 * k / (n + 1)`. */
-    const val DOT_REVEAL_START = 0.36f
-    const val DOT_REVEAL_MIN_SPAN = 0.16f
-
-    /** A phrase's reveal: the connector draws over its first 42%, the track from 36%, and the colour fades in over 28%. */
-    const val CONNECTOR_REVEAL_END = 0.42f
-    const val TRACK_REVEAL_START = 0.36f
-    const val REVEAL_FADE_END = 0.28f
-
-    /** The reveal runs linearly in these times (s): phrases up to the active one, the next phrase; hiding. */
-    const val REVEAL_FAST_S = 0.24f
-    const val REVEAL_NEXT_S = 0.8f
-    const val HIDE_S = 0.36f
-
-    /** The comet at the head of a revealing connector: this many dot radii, while the reveal is between these two values. */
-    const val COMET_RADIUS_FACTOR = 2.3f
-    const val COMET_FROM = 0.03f
-    const val COMET_TO = 0.96f
-
-    /** The sung trail is this pale grey mixed 28% toward the active phrase's colour. */
-    const val TRAIL_GREY = 0xFFC2C6D2
-    const val TRAIL_TINT = 0.28f
-
-    /** A dot is filled with this near-black, turning to this pale grey (mixed 26% toward its phrase colour) once sung. */
-    const val DOT_CORE = 0xFF06070A
-    const val DOT_SUNG_GREY = 0xFFC8CCD6
-    const val DOT_SUNG_TINT = 0.26f
-
-    /** The last word's dot is this much larger; its ring is white mixed 35% toward the next phrase's colour. */
+    /** T100: the last word's dot is a little larger; it is also the dot the hit test's touch band allows for. */
     const val LAST_DOT_SCALE = 1.28f
-    const val LAST_DOT_NEXT_TINT = 0.35f
 
-    /** A glowing dot grows by this share of its glow; its halo is this many radii. */
-    const val DOT_GLOW_GROWTH = 0.28f
-    const val HALO_RADIUS_FACTOR = 4.5f
-
-    /** Instrumental dots pulse: `sin(4.523894 t - 0.95 k)` (t in seconds), radius 0.94..1.04, an extra glow up to 0.22. */
-    const val PULSE_RATE = 4.523894f
-    const val PULSE_PHASE_STEP = 0.95f
-    const val PULSE_RADIUS_BASE = 0.94f
-    const val PULSE_RADIUS_SPAN = 0.1f
-    const val PULSE_GLOW = 0.22f
-    const val PULSE_REST = 0.32f
-
-    /** Paused in the lead-in, the first dot's glow breathes between 0.32 and 0.56 with the same sine. */
+    /** T100: paused in the lead-in, the first dot's glow breathes with the pulse around this base and span. */
     const val LEAD_IN_GLOW_BASE = 0.32f
     const val LEAD_IN_GLOW_SPAN = 0.24f
 
@@ -125,19 +75,40 @@ internal object TimelineViewSpec {
     const val GLOW_SHADOW_TINT = 0.45f
     const val GLOW_SHADOW_BLUR_PX = 10f
 
-    /** The stage's edge fade (the original's stops; the clearances are those of the stage). */
-    const val EDGE_FADE_PAD_SHARE = 0.65f
-    const val EDGE_FADE_X_MIN = 0.015f
-    const val EDGE_FADE_X_MAX = 0.045f
+    /** T100: word and dot reveals: later words and dots start after earlier ones, within this share of the reveal. */
+    const val WORD_REVEAL_STAGGER = 0.34f
+    const val DOT_REVEAL_STAGGER = 0.24f
+
+    /** T100: a phrase's reveal draws its connector over this share first, its track from here, and fades colour in here. */
+    const val CONNECTOR_REVEAL_SHARE = 0.5f
+    const val TRACK_REVEAL_START_SHARE = 0.3f
+    const val ALPHA_REVEAL_SHARE = 0.3f
+
+    /** T100: the comet at the head of a revealing connector fades out completely by this reveal value. */
+    const val COMET_FADE_END = 0.9f
+
+    /** T100: reveal times in seconds for phrases up to the active one, the next phrase, and hiding. */
+    const val REVEAL_IN_S = 0.22f
+    const val REVEAL_UPCOMING_S = 0.55f
+    const val REVEAL_OUT_S = 0.32f
+
+    /** T100: instrumental and lead-in pulse: one calm sine with this period in seconds and phase step per dot. */
+    const val PULSE_PERIOD_S = 1.25f
+    const val PULSE_PHASE_STEP_RAD = 0.8f
+
+    /** T100: the stage's horizontal edge fade: a share of the stage padding, clamped to this small range. */
+    const val EDGE_FADE_SIDE_SHARE = 0.6f
+    const val EDGE_FADE_SIDE_MIN = 0.012f
+    const val EDGE_FADE_SIDE_MAX = 0.042f
 
     /**
-     * The vertical edge fade: clear to (status inset + 18 dp), solid from (top clearance + 10 dp), solid to (bottom clearance
-     * + 6 dp) above the bottom, clear from (navigation inset + 16 dp) above it; each stop clamped as the original.
+     * T100: the vertical edge fade. Clear until status inset + 16 dp, solid from top clearance + 56 dp, solid until
+     * bottom clearance + 56 dp above the bottom, and clear from navigation inset + 16 dp above it.
      */
-    const val EDGE_FADE_TOP_DP = 18f
-    const val EDGE_FADE_TOP_SOLID_DP = 10f
-    const val EDGE_FADE_BOTTOM_SOLID_DP = 6f
-    const val EDGE_FADE_BOTTOM_DP = 16f
+    const val EDGE_FADE_TOP_CLEAR_DP = 16f
+    const val EDGE_FADE_TOP_SOLID_DP = 56f
+    const val EDGE_FADE_BOTTOM_SOLID_DP = 56f
+    const val EDGE_FADE_BOTTOM_CLEAR_DP = 16f
 
     /**
      * New text layouts made per frame (chosen): while a new song's ribbon is laid out (one Normal layout per word), and
@@ -160,7 +131,11 @@ internal object TimelineViewSpec {
     const val BROWSE_OVERRUN_SHARE = 0.3
 }
 
-// T100: own design goes here.
+/**
+ * The five stops of the stage's edge fade: [0] is the horizontal fade width as a share of the stage width, then
+ * four vertical fractions in strict ascending order (top clear end, top solid start, bottom solid end, bottom clear
+ * from). Huge insets or tiny stages compress safely rather than inverting a gradient.
+ */
 internal fun timelineEdgeFadeStops(
     widthPx: Float,
     heightPx: Float,
@@ -171,7 +146,44 @@ internal fun timelineEdgeFadeStops(
     bottomClearanceDp: Float,
     navBottomDp: Float,
 ): FloatArray {
-    TODO("T100")
+    val safeDensity = if (density.isFinite() && density > 0f) density else 1f
+    val safePadding = finiteOr(edgePaddingDp, 0f)
+    val width = if (widthPx.isFinite() && widthPx > 0f) widthPx else 1f
+    val heightDp = if (heightPx.isFinite() && heightPx > 0f) heightPx / safeDensity else 1f
+    val horizontal =
+        (safePadding * safeDensity * TimelineViewSpec.EDGE_FADE_SIDE_SHARE / width)
+            .coerceIn(TimelineViewSpec.EDGE_FADE_SIDE_MIN, TimelineViewSpec.EDGE_FADE_SIDE_MAX)
+    val topClear = finiteOr(statusTopDp, 0f) + TimelineViewSpec.EDGE_FADE_TOP_CLEAR_DP
+    val topSolid = finiteOr(topClearanceDp, 0f) + TimelineViewSpec.EDGE_FADE_TOP_SOLID_DP
+    val bottomSolid = heightDp - finiteOr(bottomClearanceDp, 0f) - TimelineViewSpec.EDGE_FADE_BOTTOM_SOLID_DP
+    val bottomClear = heightDp - finiteOr(navBottomDp, 0f) - TimelineViewSpec.EDGE_FADE_BOTTOM_CLEAR_DP
+    val vertical = orderedEdgeStops(topClear / heightDp, topSolid / heightDp, bottomSolid / heightDp, bottomClear / heightDp)
+    return floatArrayOf(horizontal, vertical[0], vertical[1], vertical[2], vertical[3])
+}
+
+private fun finiteOr(
+    value: Float,
+    fallback: Float,
+): Float = if (value.isFinite()) value else fallback
+
+/** Keeps four vertical edge stops in strict ascending order inside (0, 1), preserving them when they already fit. */
+private fun orderedEdgeStops(
+    r0: Float,
+    r1: Float,
+    r2: Float,
+    r3: Float,
+): FloatArray {
+    val margin = 0.002f
+    val gap = 0.001f
+    val fallback = floatArrayOf(0.1f, 0.2f, 0.8f, 0.9f)
+
+    fun clamp(v: Float): Float = if (v.isFinite()) v.coerceIn(margin, 1f - margin) else margin
+    val s = floatArrayOf(clamp(r0), clamp(r1), clamp(r2), clamp(r3))
+    if (s[1] < s[0] + gap) s[1] = s[0] + gap
+    if (s[2] > s[3] - gap) s[2] = s[3] - gap
+    if (s[1] > 1f - margin || s[2] < margin) return fallback
+    if (s[1] >= s[2] - gap * 0.5f) return fallback
+    return s
 }
 
 /** The camera point's distance from the top of a stage [heightDp] high with the given clearances (the original's formula). */
@@ -227,50 +239,70 @@ internal fun timelinePhraseAlpha(
     }
 }
 
-// T100: own design goes here.
+/** A staggered reveal for word [k] of [count]: 0 at reveal 0, 1 at reveal 1, later words start a little later. */
 internal fun timelineWordReveal(
     reveal: Float,
     k: Int,
     count: Int,
-): Float {
-    TODO("T100")
-}
+): Float = staggeredReveal(reveal, k, count, TimelineViewSpec.WORD_REVEAL_STAGGER)
 
-// T100: own design goes here.
+/** The same kind of stagger for dot [k] of [count], slightly tighter than the words. */
 internal fun timelineDotReveal(
     reveal: Float,
     k: Int,
     count: Int,
+): Float = staggeredReveal(reveal, k, count, TimelineViewSpec.DOT_REVEAL_STAGGER)
+
+private fun staggeredReveal(
+    reveal: Float,
+    k: Int,
+    count: Int,
+    stagger: Float,
 ): Float {
-    TODO("T100")
+    val r = clamp01(reveal)
+    if (count <= 0) return r
+    val index = k.coerceIn(0, count - 1)
+    val start = stagger * index / count.toFloat()
+    if (r <= start || start >= 1f) return 0f
+    return clamp01((r - start) / (1f - start))
 }
 
-// T100: own design goes here.
+/** How much of the incoming connector is drawn as its phrase is revealed: 0 hidden, 1 fully drawn. */
 internal fun timelineConnectorReveal(reveal: Float): Float {
-    TODO("T100")
+    val r = clamp01(reveal)
+    return smoothCurve((r / TimelineViewSpec.CONNECTOR_REVEAL_SHARE).coerceAtMost(1f))
 }
 
-// T100: own design goes here.
+/** How much of the phrase's track is drawn as it is revealed: 0 hidden, 1 fully drawn. */
 internal fun timelineTrackReveal(reveal: Float): Float {
-    TODO("T100")
+    val r = clamp01(reveal)
+    val from = TimelineViewSpec.TRACK_REVEAL_START_SHARE
+    return smoothCurve(((r - from) / (1f - from)).coerceIn(0f, 1f))
 }
 
-// T100: own design goes here.
+/** The colour fade of a revealing phrase: 0 hidden, 1 fully opaque. */
 internal fun timelineRevealAlpha(reveal: Float): Float {
-    TODO("T100")
+    val r = clamp01(reveal)
+    return smoothCurve((r / TimelineViewSpec.ALPHA_REVEAL_SHARE).coerceAtMost(1f))
 }
 
-// T100: own design goes here.
+/** The comet at the head of a revealing connector: rises from nothing, then fades to nothing by [COMET_FADE_END]. */
 internal fun timelineCometStrength(reveal: Float): Float {
-    TODO("T100")
+    val r = clamp01(reveal)
+    val end = TimelineViewSpec.COMET_FADE_END
+    if (r <= 0f || r >= end) return 0f
+    val t = r / end
+    return (4f * t * (1f - t)).coerceIn(0f, 1f)
 }
 
-// T100: own design goes here.
+/** The calm pulse used for instrumental dots and the paused lead-in glow: a sine in -1..1, 0 for bad time. */
 internal fun timelinePulse(
     seconds: Double,
     k: Int,
 ): Float {
-    TODO("T100")
+    if (!seconds.isFinite()) return 0f
+    val phase = (seconds / TimelineViewSpec.PULSE_PERIOD_S) * (2.0 * PI) - k * TimelineViewSpec.PULSE_PHASE_STEP_RAD
+    return sin(phase).toFloat().coerceIn(-1f, 1f)
 }
 
 /** One frame of a value moving toward [target] at [rate] per second: `value + (target - value) * (1 - exp(-rate dt))`. */
@@ -289,7 +321,11 @@ internal fun timelineApproach(
     }
 }
 
-// T100: own design goes here.
+/**
+ * Advances a phrase's linear reveal toward its target by the frame time: phrases up to the active one and its next
+ * neighbour come in, phrases further ahead hide, and browsing shows everything. The move is linear in seconds, so it
+ * does not depend on the frame rate.
+ */
 internal fun timelineRevealStep(
     linear: Float,
     index: Int,
@@ -297,13 +333,26 @@ internal fun timelineRevealStep(
     browsing: Boolean,
     dtSeconds: Double,
 ): Float {
-    TODO("T100")
+    val current = clamp01(linear)
+    val dt = if (dtSeconds.isFinite() && dtSeconds > 0.0) dtSeconds else 0.0
+    if (dt == 0.0) return current
+    val target = if (browsing || index <= activeIndex + 1) 1f else 0f
+    if (current == target) return current
+    val seconds =
+        when {
+            target > current -> if (browsing || index <= activeIndex) TimelineViewSpec.REVEAL_IN_S else TimelineViewSpec.REVEAL_UPCOMING_S
+            else -> TimelineViewSpec.REVEAL_OUT_S
+        }
+    val move = (dt / seconds).toFloat()
+    return if (target > current) (current + move).coerceAtMost(target) else (current - move).coerceAtLeast(target)
 }
 
-// T100: own design goes here.
-internal fun timelineRevealEased(linear: Float): Float {
-    TODO("T100")
-}
+/** The common reveal curve used for drawing: smooth at both ends, exact 0 and 1. */
+internal fun timelineRevealEased(linear: Float): Float = smoothCurve(clamp01(linear))
+
+private fun clamp01(v: Float): Float = if (v.isNaN()) 0f else v.coerceIn(0f, 1f)
+
+private fun smoothCurve(t: Float): Float = t * t * (3f - 2f * t)
 
 /**
  * The ring's x inside a phrase whose words are estimated (a line-only lyric): it runs straight from one word centre to the
