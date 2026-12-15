@@ -1,6 +1,6 @@
 # MetroLoop CI and releases
 
-T69 renamed the fork's own name (app, app ID, release asset, repo). The RENAME-ON-REBRAND table below was applied to the base English strings on 2026-12-12; the translations in `values-*` are pending. `backup_filename_prefix` was left as `metrolist-backup` on purpose.
+T69 renamed the fork's own name (app, app ID, release asset, repo). The RENAME-ON-REBRAND table below was applied to the base English strings on 2026-12-12; the translations in `values-*` were done in T91 (see [rebranding.md](rebranding.md)). `backup_filename_prefix` is now `ander-backup` (T91).
 
 The fork inherits Metrolist's workflows and adds two of its own. Inherited workflows keep
 upstream behaviour; fork-only workflows are named `metroloop-*.yml` and run on GitHub-hosted

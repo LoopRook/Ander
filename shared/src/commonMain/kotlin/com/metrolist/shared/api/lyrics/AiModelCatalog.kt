@@ -173,8 +173,8 @@ class AiModelCatalog(
                     .prepareGet(url) {
                         timeout { requestTimeoutMillis = 20_000 }
                         if (preset.id == "OpenRouter" || url.contains("openrouter.ai")) {
-                            header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
-                            header("X-Title", "Metrolist")
+                            header("HTTP-Referer", "https://github.com/LoopRook/Ander")
+                            header("X-Title", "Ander")
                         }
                         if (apiKey.isNotBlank()) {
                             when (preset.protocol) {

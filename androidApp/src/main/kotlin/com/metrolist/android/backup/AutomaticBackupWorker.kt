@@ -61,26 +61,27 @@ class AutomaticBackupWorker(
         return Result.success()
     }
 
-    private fun pruneBackups(directory: File) {
-        directory
-            .listFiles { file -> file.isFile && (file.extension == "tmp" || file.name.endsWith(".tmp")) }
-            ?.forEach { it.delete() }
-        directory
-            .listFiles { file -> file.isFile && file.extension == "zip" }
-            .orEmpty()
-            .sortedByDescending(File::lastModified)
-            .drop(MAX_RETAINED_BACKUPS)
-            .forEach { check(it.delete()) { "Could not remove expired automatic backup" } }
-    }
-
     companion object {
         private val backupMutex = Mutex()
         private const val BACKUP_DIRECTORY = "automatic-backups"
-        private const val BACKUP_FILENAME_PREFIX = "metrolist-backup"
+        private const val BACKUP_FILENAME_PREFIX = "ander-backup"
         private const val MAX_RETAINED_BACKUPS = 10
         private const val WORK_NAME = "automatic-backup"
         private const val PRUNE_WORK_NAME = "automatic-backup-prune"
         private const val PRUNE_ONLY_KEY = "pruneOnly"
+
+        // Matches on the .zip extension, not the name: older metrolist-backup-* files count as much as ander-backup-* ones.
+        internal fun pruneBackups(directory: File) {
+            directory
+                .listFiles { file -> file.isFile && (file.extension == "tmp" || file.name.endsWith(".tmp")) }
+                ?.forEach { it.delete() }
+            directory
+                .listFiles { file -> file.isFile && file.extension == "zip" }
+                .orEmpty()
+                .sortedByDescending(File::lastModified)
+                .drop(MAX_RETAINED_BACKUPS)
+                .forEach { check(it.delete()) { "Could not remove expired automatic backup" } }
+        }
 
         fun schedule(
             context: Context,

@@ -543,6 +543,25 @@ One line per item change, tag `SkipLatency`: `item=<n> cause=<ui|car|notificatio
 
 Cellular warm-up: 1.5 s into a track, on cellular only, `warmNextStream` does nothing when the track plays from a download or the audio cache (`getCachedPlaybackResource(touch = false)`); otherwise it picks the same song the preload will (`resolveAndroidAudioTrackSelection`, so a video's audio twin) and calls the same `fetchPlaybackResource` the preload and a skip use, and drops the result. `DefaultStreamResolver` keeps it (cache and one lookup in flight at a time), so a skip before the full preload (5 s in, then resolve and prepare) finds the address ready. It loads no audio.
 
+### T92: no Metrolist crash reporting or support prompt on Android
+
+Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
+`isCrashReportingAvailable()` is false on Android, which hides onboarding's crash-report page (its step count is
+`pages.size`, so it stays right) and Settings > Privacy's crash-report row. The stored `sentryEnabled` key is kept so
+old backups still restore; a stored `true` has no effect. Desktop and iOS are untouched and still send when opted in.
+
+| File | Change | Why |
+|---|---|---|
+| `shared/.../utils/CrashReporting.kt` | `// MetroLoop: T92`: `platformCrashReportingAvailable` expect property ANDed into `isCrashReportingAvailable()` | Lets the shared UI hide crash reporting on Android only. |
+| `shared/src/androidMain/.../utils/CrashReporting.android.kt` | New: `platformCrashReportingAvailable = false` | Android never offers or starts crash reporting. Debug builds previously showed the page even though their reporter was a no-op. |
+| `shared/src/desktopMain/.../utils/CrashReporting.desktop.kt`, `shared/src/iosMain/.../utils/CrashReporting.ios.kt` | New actuals returning `true` | Keep upstream's `'+' !in appVersion` rule unchanged off Android. |
+| `androidApp/src/release/.../utils/SentryManager.kt` | Replaced Sentry initialisation with the debug-style no-op (keeps the stored `sentryEnabled` write and calls `PlaybackClientStats.takeReportOnLaunch()` so counters stay bounded); removed the Metrolist DSN and SDK imports | Release Android must not contain the address or start Sentry. |
+| `androidApp/src/release/.../playback/PlaybackErrorReporter.kt` | Replaced Sentry forwarding with the debug-style no-op | Release Android never reports playback errors or logs. |
+| `androidApp/src/release/AndroidManifest.xml`, `androidApp/src/benchmark/AndroidManifest.xml` | Removed `io.sentry.auto-init`/tombstone metadata; `tools:node="remove"` on `SentryInitProvider` and `SentryPerformanceProvider` | No manifest metadata or content provider can start Sentry. |
+| `androidApp/build.gradle.kts` | Removed the `io.sentry.android.gradle` plugin, `sentryAuthToken`, the `sentry { }` upload block and `releaseImplementation(libs.sentry.android.ndk)` | Builds upload no source context, mapping or native symbols to Sentry; release has no Sentry NDK. |
+| `androidApp/src/main/.../ui/MetrolistApp.kt` | `// MetroLoop: T92`: removed the `SupportPrompt()` call and its import | Android never shows Metrolist's support pop-up or counts launches for it. The shared `SupportPrompt.kt` and its stored keys are untouched, and About's credits stay. |
+| `shared/src/desktopTest/.../ui/metroloop/MetroLoopTelemetryGuardTest.kt` | New source guard | Fails if an Android production source regains a Sentry address/SDK call, plugin/upload settings, manifest auto-init, or a `SupportPrompt` call/count. |
+
 ## Untagged changes (found by diff)
 
 Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify them with `git diff upstream/main...HEAD --stat`.
