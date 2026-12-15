@@ -23,7 +23,9 @@ import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.metroloop.home.sound.ClipEngine
+import com.metrolist.shared.ui.metroloop.home.sound.CLIP_IDLE_RELEASE_MS
 import com.metrolist.shared.ui.metroloop.home.sound.ClipEngineEvents
+import com.metrolist.shared.ui.metroloop.home.sound.clipFade
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,19 +33,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** How the clip's volume follows its position: 150 ms in, 300 ms out. */
-internal fun clipFade(
-    playedMs: Long,
-    lengthMs: Long,
-): Float {
-    val fadeIn = (playedMs.toFloat() / CLIP_FADE_IN_MS).coerceIn(0f, 1f)
-    val fadeOut = ((lengthMs - playedMs).toFloat() / CLIP_FADE_OUT_MS).coerceIn(0f, 1f)
-    return minOf(fadeIn, fadeOut)
-}
-
-internal const val CLIP_FADE_IN_MS = 150L
-internal const val CLIP_FADE_OUT_MS = 300L
-internal const val CLIP_IDLE_RELEASE_MS = 60_000L
 private const val CLIP_TICK_MS = 40L
 
 /**

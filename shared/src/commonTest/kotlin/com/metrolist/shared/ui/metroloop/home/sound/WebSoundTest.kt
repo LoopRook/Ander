@@ -240,4 +240,18 @@ class WebSoundTest {
         assertEquals(1f, clipProgress(positionMs = 90_000, startMs = 60_000, lengthMs = 15_000))
         assertEquals(0f, clipProgress(positionMs = 10, startMs = 0, lengthMs = 0))
     }
+
+    @Test
+    fun theClipFadesInOver150MsAndOutOver300Ms() {
+        assertEquals(0f, clipFade(0, 15_000))
+        assertEquals(0.5f, clipFade(75, 15_000))
+        assertEquals(1f, clipFade(150, 15_000))
+        assertEquals(1f, clipFade(7_000, 15_000))
+        assertEquals(1f, clipFade(14_700, 15_000))
+        assertEquals(0.5f, clipFade(14_850, 15_000))
+        assertEquals(0f, clipFade(15_000, 15_000))
+        // A clip shorter than both fades never reaches full volume and never goes below zero.
+        assertEquals(0f, clipFade(-10, 15_000))
+        assertEquals(0f, clipFade(20_000, 15_000))
+    }
 }

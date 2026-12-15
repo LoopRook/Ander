@@ -53,6 +53,22 @@ val CLIP_SECONDS_CHOICES: List<Int> = listOf(10, 15, 20, 30)
 /** The stored clip length, or the default when it is not one of the choices. */
 fun clipSecondsOf(stored: Int): Int = if (stored in CLIP_SECONDS_CHOICES) stored else CLIP_SECONDS_DEFAULT
 
+const val CLIP_FADE_IN_MS = 150L
+const val CLIP_FADE_OUT_MS = 300L
+
+/** The clip player is released after this long without a clip. */
+const val CLIP_IDLE_RELEASE_MS = 60_000L
+
+/** The clip's volume share at [playedMs] of [lengthMs]: 150 ms in, 300 ms out, 1 between. */
+fun clipFade(
+    playedMs: Long,
+    lengthMs: Long,
+): Float {
+    val fadeIn = (playedMs.toFloat() / CLIP_FADE_IN_MS).coerceIn(0f, 1f)
+    val fadeOut = ((lengthMs - playedMs).toFloat() / CLIP_FADE_OUT_MS).coerceIn(0f, 1f)
+    return minOf(fadeIn, fadeOut)
+}
+
 /** How much of the clip has played, 0..1. A clip with no length reads 0. */
 fun clipProgress(
     positionMs: Long,

@@ -238,6 +238,19 @@ The logic is MetroLoop's own (`shared/.../ui/metroloop/home/HomeCoverTint.kt`). 
 | `shared/.../settings/Settings.kt`, `constants/MetroLoopPreferenceKeys.kt` | Key `metroloop_home_dark_tint_a` (`metroLoopHomeDarkTintA`, Int percent, default 15) | TEMPORARY Dark tint slider. When the owner picks a value it becomes `COVER_SHARE_TOP_A_DARK` and the key, slider and strings go |
 | `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt`, `composeResources/values/metroloop_strings.xml` | The "Dark tint" slider (0 to 40 in steps of 5), Mural rows, debug builds only | Same |
 
+### T85: the clip player (upstream hooks)
+
+The state machine and controller are MetroLoop's own (`shared/.../ui/metroloop/home/sound/`), and so is `androidApp/.../playback/sample/SamplePlayer.kt` (its own ExoPlayer; it never goes through `ExoPlaybackPlayer.request`, the queue coordinator or the playback reporter). Search the files for `// MetroLoop: T85`.
+
+| File | Change | Why |
+|---|---|---|
+| `androidApp/.../playback/MusicService.kt` | Three imports and `ACTION_DEBUG_CLIP`; fields `webSound`, `samplePlayer`; `startWebSound()` (called right after `restorePlaybackParameters()`; builds the player and controller, watches `player.wantsPlaybackState` for the owner starting the music, and turns clips off while casting or in a Listen Together room); `playDebugClip` and one line in `onStartCommand`, debug builds only; `samplePlayer?.release()` in `onDestroy` | The service owns the clip player. It pauses and resumes the owner's music with the player's own `pause()` and `resume()`, and finds the clip's resource with `fetchPlaybackResource` (saved file first, then the stream resolver, nothing reported). |
+| `androidApp/.../playback/PlayerConnection.kt` | Three imports, `webSoundState` and `val webSound: WebSound` (forwards to the service; not connected means no clip), a reset in `disconnect()` and one collector in `observeService` | The UI's view of the clip player. |
+| `shared/.../settings/Settings.kt`, `constants/MetroLoopPreferenceKeys.kt` | Key `metroloop_sample_seconds`, property `metroLoopSampleSeconds` (Int seconds, default 15; the choices are 10, 15, 20, 30) | New key, no migration, outside the presets. `MetroLoopHomeStoredValuesTest` pins it. |
+| `shared/.../ui/settings/MetroLoopHomeSettingsRegistration.kt`, `composeResources/values/metroloop_strings.xml` | The "Clip length" row (`clipLengthRow`, both styles, after "New episodes count for"); three strings | MetroLoop's own files. |
+
+Phone proof without UI (debug build, app open): `adb shell am startservice -n com.ander.music.debug/com.metrolist.android.playback.MusicService -a com.ander.music.debug.DEBUG_CLIP --es id <videoId> --el start 60000 --el length 15000`; add `--ez stop true` to end it.
+
 ### T60: style A's Your Mix (upstream hook)
 
 Your Mix is MetroLoop's own (`shared/.../ui/metroloop/home/a/HomeAMix.kt`). Search the files for `// MetroLoop: T60`.
