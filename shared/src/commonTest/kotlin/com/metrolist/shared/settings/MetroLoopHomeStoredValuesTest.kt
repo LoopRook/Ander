@@ -72,6 +72,37 @@ class MetroLoopHomeStoredValuesTest {
         assertFalse(Settings(map).metroLoopHomeTintFollowsA)
     }
 
+    private fun olderBackup() =
+        PortableSettings(
+            entries =
+                listOf(
+                    PortableSetting("metroloop_home_theme_a", SettingType.INT, "2"),
+                    PortableSetting("metroloop_home_theme_b", SettingType.INT, "2"),
+                    PortableSetting("metroloop_home_dark_tint_a", SettingType.INT, "25"),
+                ),
+        )
+
+    private fun assertOlderBackupRestored(restore: (Settings) -> Unit) {
+        val map = MapSettings()
+        val settings = Settings(map)
+        settings.metroLoopHomeTintFollowsA = false
+        restore(settings)
+        assertEquals(1, map.getInt("metroloop_home_theme_a", -1))
+        assertEquals(HomeThemeChoice.DARK, settings.metroLoopHomeThemeA)
+        assertTrue(settings.metroLoopHomeTintFollowsA)
+        assertEquals(HomeThemeChoice.FROM_COVER, settings.metroLoopHomeThemeB)
+        assertFalse(map.hasKey("metroloop_home_dark_tint_a"))
+        // turning the switch off afterwards survives a restart
+        settings.metroLoopHomeTintFollowsA = false
+        assertFalse(Settings(map).metroLoopHomeTintFollowsA)
+    }
+
+    @Test
+    fun importingAnOlderBackupConvertsMuralFromCover() = assertOlderBackupRestored { it.importBackupSettings(olderBackup()) }
+
+    @Test
+    fun restoringAnOlderSnapshotConvertsMuralFromCover() = assertOlderBackupRestored { it.restoreBackupSettingsSnapshot(olderBackup()) }
+
     @Test
     fun ordinalsNeverMove() {
         val map =

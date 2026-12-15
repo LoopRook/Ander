@@ -1388,6 +1388,12 @@ class Settings(
             entries["themeMode"] = PortableSetting("themeMode", SettingType.INT, ThemeMode.PURE_BLACK.ordinal.toString())
         }
         migrateMetroLoopStyleEntries(entries, fullRestore) // MetroLoop: an older backup may carry Auto values or none
+        // MetroLoop: T84 an older backup may carry Mural's old From cover theme: the same change as migrateMuralFromCover()
+        if (entries[MetroLoopHomeThemeAKey]?.value == HomeThemeChoice.FROM_COVER.ordinal.toString()) {
+            entries[MetroLoopHomeThemeAKey] =
+                PortableSetting(MetroLoopHomeThemeAKey, SettingType.INT, HomeThemeChoice.DARK.ordinal.toString())
+            entries[MetroLoopHomeTintFollowsAKey] = PortableSetting(MetroLoopHomeTintFollowsAKey, SettingType.BOOLEAN, "true")
+        }
         settings.applyBatch(entries.values.toList(), removedKeys)
         flush()
         preferenceRefreshers.values.forEach { it() }
@@ -1732,6 +1738,7 @@ internal val retiredPortableSettingTypes =
         "sideMenuWelcomeSeen" to SettingType.BOOLEAN,
         "androidMiniPlayerVisible" to SettingType.BOOLEAN,
         "enableGoogleCast" to SettingType.BOOLEAN,
+        "metroloop_home_dark_tint_a" to SettingType.INT, // MetroLoop: T84 the temporary Dark tint slider of T83
     )
 
 private fun PortableSetting.isValidValue(): Boolean =
