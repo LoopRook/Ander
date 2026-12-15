@@ -63,6 +63,9 @@ import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
+import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
+import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
@@ -116,6 +119,9 @@ fun HomeBPage(
     scroll: ScrollState,
     bottomInset: Dp,
     accountButton: @Composable (Modifier) -> Unit,
+    // T90: the first refresh has returned, and the phone is online; with no part to show the page says so instead of staying blank.
+    settled: Boolean = false,
+    online: Boolean = true,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -137,6 +143,7 @@ fun HomeBPage(
         val drawnLayout = if (shownToday != null) withTodayHeight(layout, shownToday) else layout
         val placement = homeBPagePlacement(drawnLayout, state, top, realStatusBar.value, metrics.scale)
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
+        val notice = homeEmptyNotice(settled, state.loading, placement.sections.isNotEmpty(), online) // MetroLoop: T90
         val todayTop = placement.sections.firstOrNull { it.section.part == HomeBPart.TODAY }?.top ?: 0f
         val view by rememberUpdatedState(TodayView(wantedToday, todayTop, viewportHeight.value / metrics.scale))
         LaunchedEffect(pxPerUnit) {
@@ -179,9 +186,17 @@ fun HomeBPage(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
-                    .height(metrics.dp(placement.contentEnd) + bottomInset)
+                    .then(if (notice == null) Modifier.height(metrics.dp(placement.contentEnd) + bottomInset) else Modifier)
                     .homeBBackground(room, pxPerUnit),
             ) {
+                if (notice != null) { // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
+                    HomeEmptyNoticeView(
+                        notice,
+                        look,
+                        metrics.scale,
+                        Modifier.padding(top = metrics.dp(placement.contentEnd + HOME_EMPTY_GAP), bottom = bottomInset),
+                    )
+                }
                 placement.sections.forEach { drawn ->
                     val sceneTop = drawn.top
                     Box(

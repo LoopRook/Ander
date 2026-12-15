@@ -25,6 +25,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,6 +75,7 @@ import com.metrolist.shared.ui.metroloop.home.songTintColor // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.songTintPending // MetroLoop: T83
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -102,7 +104,17 @@ fun HomeARoute(
     val startupPresentation = LocalStartupPresentation.current
     SideEffect { startupPresentation?.homeCacheReady = true }
 
-    LaunchedEffect(picks) { picks.refresh() }
+    // MetroLoop: T90 the page may say "nothing here" only after this first refresh has returned. A connection that comes back
+    // is picked up by HomePicks itself (reconnectKick, after 3 s steady), so the line goes away without a tap. The line's
+    // online/offline wording is read when a refresh ends, so it does not flip to "Nothing here yet" while that refresh waits.
+    var picksSettled by remember(picks) { mutableStateOf(false) }
+    var online by remember(picks) { mutableStateOf(true) }
+    LaunchedEffect(picks) {
+        picks.refresh()
+        online = PlaybackNetworkStateStore.current.connected
+        picksSettled = true
+    }
+    LaunchedEffect(state.loading) { if (!state.loading) online = PlaybackNetworkStateStore.current.connected }
 
     // MetroLoop: T83 Mural's cover tint: which cover leads (the playing song, or the Your Mix cover in front) and when to take it.
     val tintSong = playerConnection?.currentSong?.collectAsState()?.value
@@ -269,6 +281,8 @@ fun HomeARoute(
                 bottomInset = LocalMiniPlayerBottomInset.current,
                 animationsOn = animationsOn,
                 accountButton = accountButton,
+                settled = picksSettled, // MetroLoop: T90
+                online = online,
             )
         }
         if (podcastAlpha > 0f) {

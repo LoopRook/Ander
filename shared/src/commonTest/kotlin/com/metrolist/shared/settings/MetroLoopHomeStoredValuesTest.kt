@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T39: the home styles' stored values. New keys, so a fresh install reads Metrolist and Light and nothing is written; the
- * ordinals and key strings are frozen for existing installs and backups; none of it joins the presets.
+ * T39: the home styles' stored values. New keys, so a fresh install reads Mural (T90: the default style) and Light and
+ * nothing is written; the ordinals and key strings are frozen for existing installs and backups; none of it joins the presets.
  */
 
 package com.metrolist.shared.settings
@@ -15,10 +15,10 @@ import kotlin.test.assertTrue
 
 class MetroLoopHomeStoredValuesTest {
     @Test
-    fun defaultsAreMetrolistAndLight() {
+    fun defaultsAreMuralAndLight() {
         val map = MapSettings()
         val settings = Settings(map)
-        assertEquals(HomeStyle.METROLIST, settings.metroLoopHomeStyle)
+        assertEquals(HomeStyle.HOME_A, settings.metroLoopHomeStyle)
         assertEquals(HomeThemeChoice.LIGHT, settings.metroLoopHomeThemeA)
         assertEquals(HomeThemeChoice.LIGHT, settings.metroLoopHomeThemeB)
         assertEquals(HomeLettering.PLAIN, settings.metroLoopHomeLetteringA)
@@ -102,6 +102,36 @@ class MetroLoopHomeStoredValuesTest {
 
     @Test
     fun restoringAnOlderSnapshotConvertsMuralFromCover() = assertOlderBackupRestored { it.restoreBackupSettingsSnapshot(olderBackup()) }
+
+    // T90: Mural is the default only for a key that was never written; a stored choice, Metrolist included, is never replaced.
+    @Test
+    fun aStoredChoiceBeatsTheMuralDefault() {
+        for (style in HomeStyle.entries) {
+            val map = MapSettings().apply { putInt("metroloop_home_style", style.ordinal) }
+            assertEquals(style, Settings(map).metroLoopHomeStyle)
+        }
+        // an unknown ordinal (a newer build's) falls back to the default, not to a crash
+        assertEquals(HomeStyle.HOME_A, Settings(MapSettings().apply { putInt("metroloop_home_style", 9) }).metroLoopHomeStyle)
+    }
+
+    @Test
+    fun backupsKeepOrGiveTheRightStyle() {
+        val metrolistChoice = PortableSettings(entries = listOf(PortableSetting("metroloop_home_style", SettingType.INT, "0")))
+        val noChoice = PortableSettings(entries = listOf(PortableSetting("metroloop_home_bar_shape", SettingType.INT, "1")))
+        // a backup that names Metrolist keeps it, merged or restored whole
+        val merged = Settings(MapSettings()).apply { importBackupSettings(metrolistChoice) }
+        assertEquals(HomeStyle.METROLIST, merged.metroLoopHomeStyle)
+        val restored = Settings(MapSettings().apply { putInt("metroloop_home_style", 2) }).apply { restoreBackupSettingsSnapshot(metrolistChoice) }
+        assertEquals(HomeStyle.METROLIST, restored.metroLoopHomeStyle)
+        // a backup without the key (upstream Metrolist, or ours from before the styles) merged: the phone keeps what it has
+        val keeps = Settings(MapSettings().apply { putInt("metroloop_home_style", 2) }).apply { importBackupSettings(noChoice) }
+        assertEquals(HomeStyle.HOME_B, keeps.metroLoopHomeStyle)
+        val fresh = Settings(MapSettings()).apply { importBackupSettings(noChoice) }
+        assertEquals(HomeStyle.HOME_A, fresh.metroLoopHomeStyle)
+        // restored whole, the key is removed and the default shows
+        val whole = Settings(MapSettings().apply { putInt("metroloop_home_style", 2) }).apply { restoreBackupSettingsSnapshot(noChoice) }
+        assertEquals(HomeStyle.HOME_A, whole.metroLoopHomeStyle)
+    }
 
     @Test
     fun ordinalsNeverMove() {
