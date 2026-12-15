@@ -193,6 +193,7 @@ private class KeptFacts(
     val account: String,
     val language: String,
     val fetchedAt: Long,
+    val blockedVersion: Int,
 )
 
 private class FactsForWeb(
@@ -1613,10 +1614,11 @@ class HomePicks(
         account: String,
         language: String,
         at: Long,
+        blockedVersion: Int,
     ) {
         synchronized(memory) {
             if (token != factsGeneration) return
-            keptFacts = KeptFacts(facts, account, language, at)
+            keptFacts = KeptFacts(facts, account, language, at, blockedVersion)
         }
     }
 
@@ -1639,7 +1641,7 @@ class HomePicks(
     ): ListeningFacts? =
         synchronized(memory) {
             val kept = keptFacts ?: return@synchronized null
-            if (kept.account != account || kept.language != language) {
+            if (kept.account != account || kept.language != language || kept.blockedVersion != BlockedContent.version.value) {
                 invalidateFactsLocked()
                 return@synchronized null
             }
@@ -1653,8 +1655,9 @@ class HomePicks(
         now: Long,
     ): ListeningFacts? {
         val token = beginFactsRead()
+        val blockedVersion = BlockedContent.version.value
         val facts = answering { source.facts(now) }.getOrNull() ?: return null
-        storeFactsIfLatest(token, facts, account, language, clock.now().toEpochMilliseconds())
+        storeFactsIfLatest(token, facts, account, language, clock.now().toEpochMilliseconds(), blockedVersion)
         return facts
     }
 
@@ -1699,10 +1702,11 @@ class HomePicks(
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
         if (contentLanguage(settings) != language) return
         val token = beginFactsRead()
+        val blockedVersion = BlockedContent.version.value
         val now = clock.now().toEpochMilliseconds()
         val facts = answering { source.facts(now) }.getOrNull() ?: return
         if (contentLanguage(settings) != language) return
-        storeFactsIfLatest(token, facts, account, language, clock.now().toEpochMilliseconds())
+        storeFactsIfLatest(token, facts, account, language, clock.now().toEpochMilliseconds(), blockedVersion)
     }
 
     private fun resetMemory() {
