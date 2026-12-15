@@ -15,24 +15,37 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WebSoundControllerTest {
+    /**
+     * Like the real player, it tells the controller about every command it receives, including the controller's own
+     * (the real player's pause() and resume() both call back before they act).
+     */
     private class FakeMusic(
         var wants: Boolean,
     ) : ClipMusic {
         val log = ArrayList<String>()
+        var onCommand: ((ClipOwnerCommand) -> Unit)? = null
         override val wantsToPlay: Boolean get() = wants
 
         override fun pause() {
+            onCommand?.invoke(ClipOwnerCommand.PAUSE)
             wants = false
             log += "pause"
         }
 
         override fun resume() {
+            onCommand?.invoke(ClipOwnerCommand.PLAY)
             wants = true
             log += "resume"
+        }
+
+        override fun resumeAfterOwnerMove() {
+            onCommand?.invoke(ClipOwnerCommand.PLAY)
+            log += "resumeAfterMove"
         }
     }
 
@@ -71,7 +84,7 @@ class WebSoundControllerTest {
     ) {
         val music = FakeMusic(wants)
         val engine = FakeEngine(music)
-        val sound = WebSoundController(scope, music, engine)
+        val sound = WebSoundController(scope, music, engine).also { controller -> music.onCommand = controller::onOwnerCommand }
     }
 
     @Test
@@ -144,18 +157,89 @@ class WebSoundControllerTest {
         }
 
     @Test
+    fun theClipsOwnPauseAndResumeAreNotTheOwnersCommands() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            // The fake player reports the controller's own pause() back as a command, as the real one does.
+            rig.sound.play("UC1", sample("a"))
+            assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
+            assertTrue(rig.sound.holdingMusic)
+            rig.sound.onReady(rig.engine.starts.last())
+            rig.sound.onEnded(rig.engine.starts.last())
+            // Its own resume() came back as a command too, and did not start anything.
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertEquals(listOf("pause", "resume"), rig.music.log)
+            rig.sound.play("UC2", sample("b"))
+            assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
+            rig.sound.stop()
+        }
+
+    @Test
     fun theOwnerPressingPlayEndsTheClipAndNothingPausesItAgain() =
         runTest {
             val rig = Rig(this, wants = true)
             rig.sound.play("UC1", sample("a"))
             rig.sound.onReady(rig.engine.starts.last())
-            rig.music.wants = true // the headset started the music
-            rig.sound.onMusicStarted()
+            // The command arrives before the player acts on it, so the music still reads as paused here.
+            rig.sound.onOwnerCommand(ClipOwnerCommand.PLAY)
+            rig.music.wants = true
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
             assertEquals(listOf("pause"), rig.music.log)
-            assertTrue(rig.music.wants)
+            assertFalse(rig.sound.holdingMusic)
             rig.sound.stop()
             assertEquals(listOf("pause"), rig.music.log)
+        }
+
+    @Test
+    fun anExplicitPauseOrTheSleepTimerEndsTheClipAndTheMusicStaysPaused() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onReady(rig.engine.starts.last())
+            val before = rig.engine.stops
+            // A headset pause key, the sleep timer expiring and pause on mute all call the player's pause() while it is
+            // already paused by the clip.
+            rig.sound.onOwnerCommand(ClipOwnerCommand.PAUSE)
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertTrue(rig.engine.stops > before)
+            assertEquals(listOf("pause"), rig.music.log)
+            assertFalse(rig.sound.holdingMusic)
+            rig.sound.onEnded(rig.engine.starts.last()) // the engine's late report changes nothing
+            rig.sound.stop()
+            assertEquals(listOf("pause"), rig.music.log)
+        }
+
+    @Test
+    fun nextPreviousOrSeekEndsTheClipAndTheMusicCarriesOnFromTheNewPlace() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onReady(rig.engine.starts.last())
+            rig.sound.onOwnerCommand(ClipOwnerCommand.MOVE)
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertEquals(listOf("pause", "resumeAfterMove"), rig.music.log)
+            // A second move after the clip has ended is an ordinary command.
+            rig.sound.onOwnerCommand(ClipOwnerCommand.MOVE)
+            assertEquals(listOf("pause", "resumeAfterMove"), rig.music.log)
+        }
+
+    @Test
+    fun nextPreviousOrSeekOnMusicThatWasPausedLeavesItPaused() =
+        runTest {
+            val rig = Rig(this, wants = false)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onOwnerCommand(ClipOwnerCommand.MOVE)
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertTrue(rig.music.log.isEmpty())
+        }
+
+    @Test
+    fun anOwnerCommandWithNoClipOnChangesNothing() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            ClipOwnerCommand.values().forEach { rig.sound.onOwnerCommand(it) }
+            assertTrue(rig.music.log.isEmpty())
+            assertEquals(0, rig.engine.stops)
         }
 
     @Test
@@ -168,6 +252,7 @@ class WebSoundControllerTest {
             rig.sound.onMusicStarted() // the state flow only now reports the resume
             assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
             assertEquals("UC2", rig.sound.state.value.artistId)
+            rig.sound.stop()
         }
 
     @Test
@@ -190,5 +275,51 @@ class WebSoundControllerTest {
             assertTrue(rig.engine.starts.isEmpty())
             assertTrue(rig.music.log.isEmpty())
             assertEquals(false, rig.sound.state.value.clipsAllowed)
+        }
+
+    @Test
+    fun castingStartingMidClipGivesTheMusicBackAsItWasBeforeTheClip() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onReady(rig.engine.starts.last())
+            rig.sound.setClipsAllowed(false)
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertEquals(listOf("pause", "resume"), rig.music.log)
+            assertTrue(rig.music.wants)
+            assertEquals(false, rig.sound.state.value.clipsAllowed)
+        }
+
+    @Test
+    fun theClipHoldsTheMusicOnlyWhileItPausedPlayingMusic() =
+        runTest {
+            val playing = Rig(this, wants = true)
+            assertFalse(playing.sound.holdingMusic)
+            playing.sound.play("UC1", sample("a"))
+            assertTrue(playing.sound.holdingMusic)
+            playing.sound.stop()
+            assertFalse(playing.sound.holdingMusic)
+
+            val paused = Rig(this, wants = false)
+            paused.sound.play("UC1", sample("a"))
+            assertFalse(paused.sound.holdingMusic)
+            paused.sound.stop()
+        }
+
+    @Test
+    fun shuttingDownEndsTheClipAndDoesNotMakeABurstOfMusic() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.sound.play("UC1", sample("a"))
+            rig.sound.onReady(rig.engine.starts.last())
+            val before = rig.engine.stops
+            rig.sound.shutdown()
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertTrue(rig.engine.stops > before)
+            assertEquals(listOf("pause"), rig.music.log)
+            assertFalse(rig.sound.holdingMusic)
+            advanceTimeBy(CLIP_LOAD_TIMEOUT_MS * 2)
+            runCurrent()
+            assertEquals(listOf("pause"), rig.music.log)
         }
 }

@@ -24,6 +24,25 @@ interface ClipMusic {
     fun pause()
 
     fun resume()
+
+    /**
+     * The owner's next, previous, seek or queue pick has just been issued, and the music was playing before the clip: make
+     * it play from the new place. The player applies such a command after this call returns, so an implementation must act
+     * after it (post to the main thread), then check whether the music already plays.
+     */
+    fun resumeAfterOwnerMove()
+}
+
+/** What the owner did to the music. The player reports each command before it acts on it. */
+enum class ClipOwnerCommand {
+    /** Play, resume, or start a song. */
+    PLAY,
+
+    /** Pause or stop: a headset key, the sleep timer, pause on mute, the car, a stop. */
+    PAUSE,
+
+    /** Next, previous, seek, or another queue. */
+    MOVE,
 }
 
 /** What the clip engine tells the controller. Every call carries the token the clip was started with. */
@@ -63,12 +82,16 @@ class WebSoundController(
     ClipEngineEvents {
     private var model = ClipModel()
     private var timeout: Job? = null
+    private var ownDepth = 0
     private val _state = MutableStateFlow(model.state)
     override val state: StateFlow<WebSoundState> = _state.asStateFlow()
 
     init {
         engine.events = this
     }
+
+    /** True while a clip holds music it paused: whatever records "was it playing" must say yes. */
+    val holdingMusic: Boolean get() = model.holdingMusic
 
     override fun progress(): Float {
         val current = model.state
@@ -99,6 +122,34 @@ class WebSoundController(
         if (music.wantsToPlay) dispatch(ClipEvent.MusicStarted)
     }
 
+    /**
+     * The player received a command from the owner (or from the app on the owner's behalf: sleep timer, pause on mute,
+     * the car). The clip's own pause and resume are not the owner's and are ignored.
+     */
+    fun onOwnerCommand(command: ClipOwnerCommand) {
+        if (ownDepth > 0) return
+        dispatch(
+            when (command) {
+                ClipOwnerCommand.PLAY -> ClipEvent.MusicStarted
+                ClipOwnerCommand.PAUSE -> ClipEvent.OwnerPaused
+                ClipOwnerCommand.MOVE -> ClipEvent.OwnerMoved
+            },
+        )
+    }
+
+    /** Runs a command the clip itself sends to the player, so [onOwnerCommand] does not count it. */
+    fun <T> asClip(block: () -> T): T {
+        ownDepth++
+        try {
+            return block()
+        } finally {
+            ownDepth--
+        }
+    }
+
+    /** The service is going away: end the clip and leave the music exactly as it is (no burst of sound on the way out). */
+    fun shutdown() = dispatch(ClipEvent.Shutdown)
+
     override fun onReady(token: Long) = dispatch(ClipEvent.Ready(token))
 
     override fun onEnded(token: Long) = dispatch(ClipEvent.Ended(token))
@@ -119,11 +170,15 @@ class WebSoundController(
         for (effect in step.effects) {
             when (effect) {
                 ClipEffect.PauseMusic -> {
-                    music.pause()
+                    asClip { music.pause() }
                 }
 
                 ClipEffect.ResumeMusic -> {
-                    music.resume()
+                    asClip { music.resume() }
+                }
+
+                ClipEffect.ResumeAfterMove -> {
+                    asClip { music.resumeAfterOwnerMove() }
                 }
 
                 ClipEffect.StopClip -> {

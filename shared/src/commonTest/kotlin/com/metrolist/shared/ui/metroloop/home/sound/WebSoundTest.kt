@@ -200,12 +200,76 @@ class WebSoundTest {
     }
 
     @Test
-    fun castingStartingMidClipEndsTheClipWithoutTouchingTheMusic() {
+    fun castingOrListenTogetherStartingMidClipEndsTheClipAndGivesTheMusicBackAsItWas() {
         val a = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = true))
         val (model, effects) = run(a.model, ClipEvent.ClipsAllowed(false))
         assertEquals(ClipPhase.IDLE, model.state.phase)
         assertEquals(false, model.state.clipsAllowed)
+        assertEquals(listOf(ClipEffect.StopClip, ClipEffect.ResumeMusic), effects)
+    }
+
+    @Test
+    fun castingStartingMidClipWhenTheMusicWasPausedLeavesItPaused() {
+        val a = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = false))
+        val (model, effects) = run(a.model, ClipEvent.ClipsAllowed(false))
+        assertEquals(ClipPhase.IDLE, model.state.phase)
         assertEquals(listOf<ClipEffect>(ClipEffect.StopClip), effects)
+    }
+
+    @Test
+    fun anExplicitPauseByTheOwnerEndsTheClipAndTheMusicStaysPaused() {
+        // A headset pause key, the sleep timer, pause on mute: all arrive as the owner pausing a music that is already paused.
+        val a = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = true))
+        val token = starts(a.effects).single().token
+        val (model, effects) = run(a.model, ClipEvent.Ready(token), ClipEvent.OwnerPaused, ClipEvent.Ended(token), ClipEvent.Stop)
+        assertEquals(ClipPhase.IDLE, model.state.phase)
+        assertEquals(listOf<ClipEffect>(ClipEffect.StopClip), effects)
+        assertEquals(false, model.holdingMusic)
+    }
+
+    @Test
+    fun anOwnerPauseWhileNoClipPlaysChangesNothing() {
+        val (model, effects) = run(ClipModel(), ClipEvent.OwnerPaused, ClipEvent.OwnerMoved)
+        assertEquals(ClipModel(), model)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun theOwnerMovingTheMusicEndsTheClipAndTheMusicCarriesOnIfItWasPlaying() {
+        // Next, previous, seek, or another queue: the music was playing before the clip, so it plays from the new place.
+        val a = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = true))
+        val (model, effects) = run(a.model, ClipEvent.OwnerMoved, ClipEvent.OwnerMoved)
+        assertEquals(ClipPhase.IDLE, model.state.phase)
+        assertEquals(listOf(ClipEffect.StopClip, ClipEffect.ResumeAfterMove), effects)
+    }
+
+    @Test
+    fun theOwnerMovingPausedMusicLeavesItPaused() {
+        val a = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = false))
+        val (_, effects) = run(a.model, ClipEvent.OwnerMoved)
+        assertEquals(listOf<ClipEffect>(ClipEffect.StopClip), effects)
+    }
+
+    @Test
+    fun theClipHoldsTheMusicOnlyWhileItPausedPlayingMusic() {
+        assertEquals(false, ClipModel().holdingMusic)
+        val playing = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = true))
+        assertEquals(true, playing.model.holdingMusic)
+        val second = reduceClip(playing.model, ClipEvent.Play("UC2", sample("b"), musicPlaying = false))
+        assertEquals(true, second.model.holdingMusic)
+        val paused = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = false))
+        assertEquals(false, paused.model.holdingMusic)
+        val ended = reduceClip(playing.model, ClipEvent.Stop)
+        assertEquals(false, ended.model.holdingMusic)
+    }
+
+    @Test
+    fun shuttingDownEndsTheClipWithoutGivingTheMusicBack() {
+        val a = reduceClip(ClipModel(), ClipEvent.Play("UC1", sample("a"), musicPlaying = true))
+        val (model, effects) = run(a.model, ClipEvent.Shutdown, ClipEvent.Shutdown)
+        assertEquals(ClipPhase.IDLE, model.state.phase)
+        assertEquals(listOf<ClipEffect>(ClipEffect.StopClip), effects)
+        assertEquals(false, model.holdingMusic)
     }
 
     @Test

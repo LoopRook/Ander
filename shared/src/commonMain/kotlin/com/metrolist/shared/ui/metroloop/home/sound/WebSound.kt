@@ -103,8 +103,20 @@ sealed interface ClipEvent {
         val allowed: Boolean,
     ) : ClipEvent
 
-    /** The owner's music started playing while a clip was on (headset, notification, mini player). */
+    /** The owner's music started playing while a clip was on (headset, notification, mini player, another song picked). */
     data object MusicStarted : ClipEvent
+
+    /**
+     * The owner paused or stopped the music while a clip was on: a headset pause key, the sleep timer, pause on mute, the
+     * car, the TV leaving the app. The music was already paused by the clip, so only the command itself tells.
+     */
+    data object OwnerPaused : ClipEvent
+
+    /** The owner moved the music while a clip was on: next, previous, seek, or another queue. */
+    data object OwnerMoved : ClipEvent
+
+    /** The service is going away: the clip ends and the music is not touched. */
+    data object Shutdown : ClipEvent
 
     data class Ready(
         val token: Long,
@@ -133,6 +145,9 @@ sealed interface ClipEffect {
 
     data object ResumeMusic : ClipEffect
 
+    /** Carry on playing after the owner's own next, previous or seek has taken effect (the player does this after it). */
+    data object ResumeAfterMove : ClipEffect
+
     data class StartClip(
         val token: Long,
         val song: SongItem,
@@ -143,14 +158,20 @@ sealed interface ClipEffect {
     data object StopClip : ClipEffect
 }
 
+/** True while a clip has paused music that was playing: everything that records "was it playing" must say yes. */
+val ClipModel.holdingMusic: Boolean get() = pausedByUs && active()
+
 data class ClipStep(
     val model: ClipModel,
     val effects: List<ClipEffect> = emptyList(),
 )
 
-private fun ClipModel.active() = state.phase == ClipPhase.LOADING || state.phase == ClipPhase.PLAYING
+internal fun ClipModel.active() = state.phase == ClipPhase.LOADING || state.phase == ClipPhase.PLAYING
 
-private fun ClipModel.idle(resume: Boolean): ClipStep =
+private fun ClipModel.idle(
+    resume: Boolean,
+    afterMove: Boolean = false,
+): ClipStep =
     ClipStep(
         copy(
             state = WebSoundState(clipsAllowed = state.clipsAllowed),
@@ -159,7 +180,7 @@ private fun ClipModel.idle(resume: Boolean): ClipStep =
         ),
         buildList {
             add(ClipEffect.StopClip)
-            if (resume && pausedByUs) add(ClipEffect.ResumeMusic)
+            if (resume && pausedByUs) add(if (afterMove) ClipEffect.ResumeAfterMove else ClipEffect.ResumeMusic)
         },
     )
 
@@ -179,12 +200,17 @@ fun reduceClip(
 
         is ClipEvent.ClipsAllowed -> {
             val allowed = model.copy(state = model.state.copy(clipsAllowed = event.allowed))
-            // Casting or Listen Together began: the clip ends, and the music is not touched because it no longer plays here.
-            if (!event.allowed && model.active()) allowed.idle(resume = false) else ClipStep(allowed)
+            // Casting or Listen Together began: the clip ends and the music is given back as it was before the clip, so the
+            // handover sees it playing.
+            if (!event.allowed && model.active()) allowed.idle(resume = true) else ClipStep(allowed)
         }
 
-        ClipEvent.MusicStarted -> {
+        ClipEvent.MusicStarted, ClipEvent.OwnerPaused, ClipEvent.Shutdown -> {
             if (model.active()) model.idle(resume = false) else ClipStep(model)
+        }
+
+        ClipEvent.OwnerMoved -> {
+            if (model.active()) model.idle(resume = true, afterMove = true) else ClipStep(model)
         }
 
         is ClipEvent.Ready -> {
