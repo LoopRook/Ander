@@ -2194,7 +2194,7 @@ class HomePicksTest {
         }
 
     @Test
-    fun prefetchFailuresCoolOff() =
+    fun aPrefetchFailureNeverCoolsTheTap() =
         runTest {
             configureRealistic()
             picks.refresh()
@@ -2211,18 +2211,89 @@ class HomePicksTest {
             assertEquals(1, source.calls.count { it == "details:UCpref2-pop" })
 
             source.fail = { false }
-            val failedPage = picks.goTo(ArtistItem("UCpref1", "Outer UCpref1", null))
-            assertEquals(WebMoveResult.FAILED, failedPage)
-            assertEquals(1, source.calls.count { it == "artist:UCpref1" }, "a failed page is cooling off")
+            assertEquals(
+                WebMoveResult.MOVED,
+                picks.goTo(ArtistItem("UCpref1", "Outer UCpref1", null)),
+                "the owner's tap retries the page the prefetch failed",
+            )
+            assertEquals(2, source.calls.count { it == "artist:UCpref1" })
 
-            val cachedPage = picks.goTo(ArtistItem("UCpref2", "Outer UCpref2", null))
-            assertEquals(WebMoveResult.MOVED, cachedPage)
-            assertEquals(1, source.calls.count { it == "details:UCpref2-pop" }, "failed details cool off; the page is cached")
+            assertEquals(
+                WebMoveResult.MOVED,
+                picks.goTo(ArtistItem("UCpref2", "Outer UCpref2", null)),
+                "the owner's tap retries the details the prefetch failed",
+            )
+            assertEquals(2, source.calls.count { it == "details:UCpref2-pop" })
+        }
 
-            now += 31.minutes
-            val retried = picks.goTo(ArtistItem("UCpref1", "Outer UCpref1", null))
-            assertEquals(WebMoveResult.MOVED, retried)
-            assertEquals(2, source.calls.count { it == "artist:UCpref1" }, "the page is tried again after the cool-off")
+    @Test
+    fun aTapStartedBeforeAPrefetchFailureStillSucceeds() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val outer = (1..5).map { "UCpref$it" }
+            installPrefetchWeb(outer)
+            picks.refresh()
+            source.calls.clear()
+            val gate = gate("artist:UCpref1")
+            var attempts = 0
+            source.fail = { name -> name == "artist:UCpref1" && attempts++ == 0 }
+
+            picks.prefetchWeb()
+            runCurrent()
+            var result: WebMoveResult? = null
+            val tap = launch { result = picks.goTo(ArtistItem("UCpref1", "Outer UCpref1", null)) }
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+            tap.join()
+
+            assertEquals(WebMoveResult.MOVED, result)
+            assertEquals(2, source.calls.count { it == "artist:UCpref1" }, "the tap asks again after the prefetch failure")
+        }
+
+    @Test
+    fun aTapDuringARunningPrefetchMakesOneRequest() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val outer = (1..5).map { "UCpref$it" }
+            installPrefetchWeb(outer)
+            picks.refresh()
+            source.calls.clear()
+            val gate = gate("artist:UCpref1")
+
+            picks.prefetchWeb()
+            runCurrent()
+            var result: WebMoveResult? = null
+            val tap = launch { result = picks.goTo(ArtistItem("UCpref1", "Outer UCpref1", null)) }
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+            tap.join()
+
+            assertEquals(WebMoveResult.MOVED, result)
+            assertEquals(1, source.calls.count { it == "artist:UCpref1" }, "the tap shares the prefetch's request")
+            assertEquals(1, source.calls.count { it == "details:UCpref1-pop" }, "the tap shares the prefetch's details")
+        }
+
+    @Test
+    fun aRefreshDuringPrefetchDoesNotWaitForIt() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val outer = (1..5).map { "UCpref$it" }
+            installPrefetchWeb(outer)
+            picks.refresh()
+            source.calls.clear()
+            val gates = outer.associateWith { gate("artist:$it") }
+            picks.prefetchWeb()
+            runCurrent()
+
+            picks.refresh()
+
+            assertNotNull(picks.state.value.day)
+            assertTrue(gates.values.none { it.isCompleted }, "the refresh did not wait for the blocked prefetch")
         }
 
     @Test
@@ -2410,6 +2481,19 @@ class HomePicksTest {
         }
 
     @Test
+    fun aLanguageChangeForcesAFreshFactsRead() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            source.calls.clear()
+            settings.lastResolvedContentLanguage = "fr-FR"
+
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+
+            assertEquals(1, source.calls.count { it == "facts" }, "the new language reads fresh facts")
+        }
+
+    @Test
     fun factsOlderThanTenMinutesAreNotUsed() =
         timedTest { timed, _ ->
             configureRealistic()
@@ -2424,6 +2508,65 @@ class HomePicksTest {
             assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader3", "Leader Three", null)))
             assertEquals(0, source.calls.count { it == "facts" }, "the fresh read is kept for the next move")
             runCurrent()
+        }
+
+    @Test
+    fun keptFactsAreFreedWhenTheyExpire() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            source.calls.clear()
+
+            advanceTimeBy(10.minutes)
+            runCurrent()
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+
+            assertEquals(1, source.calls.count { it == "facts" }, "the expired copy is gone before the move")
+        }
+
+    @Test
+    fun aFactsReadThatStartsBeforeAResetCannotFillTheKeptCopyAfterIt() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            timed.refresh()
+            source.calls.clear()
+            val gate = gate("facts")
+            val refresh = launch { timed.refresh() }
+            runCurrent()
+            assertEquals(1, source.calls.count { it == "facts" })
+
+            BlockedContent.contentFiltersChanged()
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+            refresh.join()
+            source.calls.clear()
+
+            assertEquals(WebMoveResult.MOVED, timed.goTo(ArtistItem("UCleader2", "Leader Two", null)))
+
+            assertEquals(1, source.calls.count { it == "facts" }, "the read from before the reset was not kept")
+        }
+
+    @Test
+    fun aPrefetchStoppedByOfflineRunsAgainWhenTheConnectionReturns() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val outer = (1..5).map { "UCpref$it" }
+            installPrefetchWeb(outer)
+            picks.refresh()
+            source.calls.clear()
+            source.offline = true
+            picks.prefetchWeb()
+            assertTrue(source.calls.none { it.startsWith("artist:") }, "offline prefetch asks nothing")
+
+            source.offline = false
+            source.connection.value = false
+            yield()
+            source.connection.value = true
+            yield()
+
+            outer.forEach { id -> assertEquals(1, source.calls.count { it == "artist:$id" }) }
         }
 
     private fun installPrefetchWeb(outerIds: List<String>) {
