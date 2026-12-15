@@ -1662,8 +1662,8 @@ class HomePicks(
         id: String,
         ask: Ask,
         now: Long,
-        requested: (() -> Unit)? = null,
         onCache: ((Boolean) -> Unit)? = null,
+        requested: (() -> Unit)? = null,
     ): ArtistPageResult? {
         if (id.isBlank()) return null
         val key = "artist:$id"
