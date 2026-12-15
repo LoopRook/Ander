@@ -26,7 +26,15 @@ class MetroLoopReleaseGuardTest {
                 .map { File(commonMain, "ui/settings/$it") }
         assertTrue(home.isDirectory && settingsRows.all { it.isFile }, "run from the shared module: ${File(".").absolutePath}")
         val files = home.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() + settingsRows
-        val asking = files.filter { Regex("""\bBuildConfig\b""").containsMatchIn(it.readText()) }.map { it.name }
+        // a debug log line hides nothing from a user, so exactly that form may ask (T86's timing line); so may the import it needs
+        val logLine = Regex("""^if \(BuildConfig\.DEBUG\) YtLogger\.d\(.*\)$""")
+        val asking =
+            files
+                .filter { file ->
+                    file.readLines().map(String::trim).any { line ->
+                        "BuildConfig" in line && !line.startsWith("import ") && !logLine.matches(line)
+                    }
+                }.map { it.name }
         // the test page of today's picks is the one thing that stays in test builds
         assertEquals(listOf("HomePicksTestPage.kt"), asking)
     }

@@ -6,6 +6,7 @@
 
 package com.metrolist.shared.ui.metroloop.home.picks
 
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
@@ -14,7 +15,6 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.heardInShortsItemIds
-import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HomeStyle
