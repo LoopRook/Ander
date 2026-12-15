@@ -9,7 +9,8 @@ colour folders) and run this script. Nothing else has to be touched. branding/lo
 
 Written: Android vector drawables (adaptive icon layers, pre-26 fallback, themed monochrome, notification icon, TV
 banner), the mipmap icon files, the launcher colour, the activity-alias block in AndroidManifest.xml, and the shared
-`logo` drawable that Android, desktop and iOS show in the app. Standard library only.
+`logo` drawable that Android, desktop and iOS show in the app. Standard library only; `--rasters` also writes the iOS
+icon sets and store icons and needs Pillow and numpy.
 """
 
 from __future__ import annotations
@@ -259,6 +260,7 @@ def generated_leftovers(files: dict[Path, str]) -> list[Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if any file would change")
+    parser.add_argument("--rasters", action="store_true", help="also write the PNGs (iOS icons, store icons); needs Pillow and numpy")
     args = parser.parse_args()
     files, notes = build()
     stale = generated_leftovers(files)
@@ -277,6 +279,10 @@ def main() -> int:
     for p in stale:
         p.unlink()
     print(f"wrote {len(changed)} files, removed {len(stale)} stale files")
+    if args.rasters:
+        import logo_rasters
+
+        print(f"wrote {len(logo_rasters.write_all())} PNG files")
     return 0
 
 
