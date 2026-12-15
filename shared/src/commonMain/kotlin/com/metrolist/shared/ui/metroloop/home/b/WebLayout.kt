@@ -227,10 +227,33 @@ fun fillEdgeLine(
         val dx: Float
         val dy: Float
         when (side) {
-            0 -> { x1 = inset; y1 = inset; dx = w; dy = 0f }
-            1 -> { x1 = inset + w; y1 = inset; dx = 0f; dy = h }
-            2 -> { x1 = inset + w; y1 = inset + h; dx = -w; dy = 0f }
-            else -> { x1 = inset; y1 = inset + h; dx = 0f; dy = -h }
+            0 -> {
+                x1 = inset
+                y1 = inset
+                dx = w
+                dy = 0f
+            }
+
+            1 -> {
+                x1 = inset + w
+                y1 = inset
+                dx = 0f
+                dy = h
+            }
+
+            2 -> {
+                x1 = inset + w
+                y1 = inset + h
+                dx = -w
+                dy = 0f
+            }
+
+            else -> {
+                x1 = inset
+                y1 = inset + h
+                dx = 0f
+                dy = -h
+            }
         }
         out[count * 4] = x1
         out[count * 4 + 1] = y1

@@ -10,8 +10,8 @@ package com.metrolist.shared.ui.metroloop.home.b
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -174,7 +174,12 @@ internal fun HomeBWebCard(
     val buttonMeasure = rememberWordMeasure(buttonStyle, pxPerDesign)
     val fullLabel =
         stringResource(if (fullSong) Res.string.metroloop_homeb_web_whole_song else Res.string.metroloop_homeb_web_full_song)
-    val title = remember(card.title, titleMeasure, fontScale) { fitWholeWords(card.title, layout.title.width, webCardTitleLines(fontScale), titleMeasure) }
+    val title =
+        remember(
+            card.title,
+            titleMeasure,
+            fontScale,
+        ) { fitWholeWords(card.title, layout.title.width, webCardTitleLines(fontScale), titleMeasure) }
     val artist = remember(card.artistName, artistMeasure) { fitWholeWords(card.artistName, layout.artist.width, 1, artistMeasure) }
     val button = remember(fullLabel, buttonMeasure) { fitWholeWords(fullLabel, layout.fullSong.width - BUTTON_PAD * 2f, 2, buttonMeasure) }
     val openArtist = stringResource(Res.string.metroloop_homeb_web_open_artist, card.artistName)
@@ -196,7 +201,7 @@ internal fun HomeBWebCard(
                     .offset(metrics.dp(layout.title.left), metrics.dp(layout.title.top))
                     .width(metrics.dp(layout.title.width)),
             style = titleStyle,
-            color = PanelInk,
+            color = WebPanelInk,
             maxLines = title.lines.coerceAtLeast(1),
         )
         // The artist's name opens the artist's page; its box is at least 48 dp tall.
@@ -212,7 +217,7 @@ internal fun HomeBWebCard(
                 text = artist.text,
                 modifier = Modifier.clearAndSetSemantics { },
                 style = artistStyle,
-                color = PanelInkSoft,
+                color = WebPanelInkSoft,
                 maxLines = 1,
             )
         }
@@ -228,7 +233,7 @@ internal fun HomeBWebCard(
             Icon(
                 imageVector = if (card.liked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                 contentDescription = null,
-                tint = if (card.liked) look.heart else PanelInk,
+                tint = if (card.liked) look.heart else WebPanelInk,
                 modifier = Modifier.size(metrics.dp(HEART_ICON)),
             )
         }
@@ -254,7 +259,7 @@ internal fun HomeBWebCard(
                     text = button.text,
                     modifier = Modifier.clearAndSetSemantics { },
                     style = buttonStyle,
-                    color = if (fullSong) PanelDarkInk else look.onAccent,
+                    color = if (fullSong) WebPanelDarkInk else look.onAccent,
                     textAlign = TextAlign.Center,
                     maxLines = button.lines.coerceAtLeast(1),
                 )

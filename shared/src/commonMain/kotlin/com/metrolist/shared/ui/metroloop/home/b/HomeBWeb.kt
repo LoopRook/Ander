@@ -81,6 +81,7 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_web_sample_playi
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_whole_song
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -91,10 +92,9 @@ import com.metrolist.shared.ui.metroloop.home.sound.LineKind
 import com.metrolist.shared.ui.metroloop.home.sound.MiddleState
 import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
-import com.metrolist.shared.state.SongLikeState
-import kotlinx.coroutines.flow.MutableStateFlow
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -107,10 +107,10 @@ private const val HEADING_TOP = 54f
 private const val HEADING_SP = 24f
 
 /** Text on the panels: the mockup's fixed panel ink, because style B's panels are light in every theme. */
-internal val PanelInk = Color(0xFF141517)
-internal val PanelInkSoft = Color(0xA3141517)
-internal val PanelDarkInk = Color(0xFFF1F1EF)
-private val PanelDarkInkSoft = Color(0xB0F1F1EF)
+internal val WebPanelInk = Color(0xFF141517)
+internal val WebPanelInkSoft = Color(0xA3141517)
+internal val WebPanelDarkInk = Color(0xFFF1F1EF)
+private val WebPanelDarkInkSoft = Color(0xB0F1F1EF)
 
 /** A panel that is new to the web grows from the big panel's middle at this size. */
 private const val ENTER_SCALE = 0.2f
@@ -245,15 +245,22 @@ fun HomeBWeb(
     val panels =
         floatingPanels(stop) { place, centre, _ ->
             when {
-                centre ->
+                centre -> {
                     when {
                         ui.phase == ClipPhase.PLAYING -> samplePlaying
                         ui.phase == ClipPhase.FULL_SONG -> wholeSong
                         stop.mostPlayed -> playMost
                         else -> null
                     }
-                place.width < SHORT_FACT_WIDTH -> like
-                else -> similar
+                }
+
+                place.width < SHORT_FACT_WIDTH -> {
+                    like
+                }
+
+                else -> {
+                    similar
+                }
             }
         }
     val shown = floatingTargets(panels)
@@ -387,11 +394,21 @@ fun HomeBWeb(
         // The song card and the trail, under the scene (T89). They are drawn only when the page passes the sound's state.
         run {
             ui.card?.let { card ->
-                Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true; traversalIndex = CARD_ORDER }) {
+                Box(
+                    Modifier.fillMaxSize().semantics {
+                        isTraversalGroup = true
+                        traversalIndex = CARD_ORDER
+                    },
+                ) {
                     HomeBWebCard(card, ui.fullSong, look, metrics, pxPerDesign, fontScale, taps)
                 }
             }
-            Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true; traversalIndex = TRAIL_ORDER }) {
+            Box(
+                Modifier.fillMaxSize().semantics {
+                    isTraversalGroup = true
+                    traversalIndex = TRAIL_ORDER
+                },
+            ) {
                 HomeBWebTrail(ui.trail, look, metrics, animationsOn, taps.onTrail)
             }
         }
@@ -488,14 +505,19 @@ private fun FloatingPanelView(
     // A fading panel is only a picture on its way out: it takes no taps and is not read by TalkBack.
     val modifier =
         when {
-            motion.fading -> base
+            motion.fading -> {
+                base
+            }
+
             // Clips are off: the big panel only says who it is, and takes no tap.
-            centre && !middleEnabled ->
+            centre && !middleEnabled -> {
                 base.semantics(mergeDescendants = true) {
                     contentDescription = label
                     traversalIndex = readingIndex.toFloat()
                 }
-            else ->
+            }
+
+            else -> {
                 base
                     .clickable(
                         interactionSource = source,
@@ -507,6 +529,7 @@ private fun FloatingPanelView(
                         role = Role.Button
                         traversalIndex = readingIndex.toFloat()
                     }
+            }
         }
 
     Box(modifier) {
@@ -538,7 +561,7 @@ private fun FloatingPanelView(
                         .offset(x = metrics.dp(content.name.left), y = metrics.dp(content.name.top))
                         .width(metrics.dp(content.name.width))
                         .clearAndSetSemantics { },
-                color = if (dark) PanelDarkInk else PanelInk,
+                color = if (dark) WebPanelDarkInk else WebPanelInk,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Bold,
                 fontSize = text.nameSp.sp,
@@ -555,7 +578,7 @@ private fun FloatingPanelView(
                             .offset(x = metrics.dp(content.fact.left), y = metrics.dp(content.fact.top))
                             .width(metrics.dp(content.fact.width))
                             .clearAndSetSemantics { },
-                    color = if (dark) PanelDarkInkSoft else PanelInkSoft,
+                    color = if (dark) WebPanelDarkInkSoft else WebPanelInkSoft,
                     fontFamily = homeFontFamily(),
                     fontWeight = FontWeight.Medium,
                     fontSize = text.factSp.sp,
