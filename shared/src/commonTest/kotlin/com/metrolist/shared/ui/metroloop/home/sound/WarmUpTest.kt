@@ -43,10 +43,12 @@ class WarmUpTest {
     }
 
     @Test
-    fun aFailedWarmUpGivesTheTurnBack() {
+    fun aFailedWarmUpGivesTheTurnBackOnlyAfterTheWait() {
         val gate = WarmUpGate()
-        assertTrue(gate.tryStart(wifi))
-        gate.failed()
-        assertTrue(gate.tryStart(wifi))
+        assertTrue(gate.tryStart(wifi, nowMs = 1_000))
+        gate.failed(nowMs = 2_000)
+        assertFalse(gate.tryStart(wifi, nowMs = 2_000 + WARM_UP_RETRY_AFTER_MS - 1))
+        assertTrue(gate.tryStart(wifi, nowMs = 2_000 + WARM_UP_RETRY_AFTER_MS))
+        assertFalse(gate.tryStart(wifi, nowMs = 999_999_999))
     }
 }

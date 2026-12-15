@@ -230,17 +230,18 @@ class SamplePlayer(
      * delayed by it: it asks for its own lookup, which shares whatever the warm-up already finished.
      */
     override fun warmUp(song: SongItem) {
-        if (!clipWarmGate.tryStart(warmFacts())) return
+        if (!clipWarmGate.tryStart(warmFacts(), SystemClock.elapsedRealtime())) return
         if (player == null) player = createPlayer()
         scheduleIdleRelease()
         scope.launch {
             try {
                 warm(song)
             } catch (e: CancellationException) {
-                clipWarmGate.failed()
+                clipWarmGate.failed(SystemClock.elapsedRealtime())
                 throw e
             } catch (e: Exception) {
-                // One try per app start: a failure is not retried on every call.
+                // A failure gives the turn back, but only after the wait (WARM_UP_RETRY_AFTER_MS).
+                clipWarmGate.failed(SystemClock.elapsedRealtime())
             }
         }
     }
