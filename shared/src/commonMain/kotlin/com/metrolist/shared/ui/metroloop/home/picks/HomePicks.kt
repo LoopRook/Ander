@@ -1051,7 +1051,8 @@ class HomePicks(
                 picks.takeIf { it.isNotEmpty() }?.let {
                     YourMix(leaderId, it, it.filter { song -> facts.song(song) == null }.mapTo(LinkedHashSet()) { song -> song.id })
                 }
-            commitMix(ask, epoch, leaderId, mix, settled = true, requireLeader = false)
+            // A page without songs settles nothing: it must not stop the next answer from filling the mix.
+            commitMix(ask, epoch, leaderId, mix, settled = mix != null, requireLeader = false)
             return
         }
         fetchMix(ask, leader, leaders, facts, now, force = false)
@@ -1068,7 +1069,8 @@ class HomePicks(
         commit { current ->
             if (!askMatches(current, ask) || epoch != epoch(EPOCH_MIX)) return@commit null
             if (requireLeader && current.leaderId != leaderId) return@commit null
-            if (leaderId in current.mixSettled) return@commit null
+            val ownListMissing = !requireLeader && current.mixOf(leaderId)?.songs.isNullOrEmpty()
+            if (leaderId in current.mixSettled && !ownListMissing) return@commit null
             val mixes = if (mix == null) current.mixes else current.mixes + (leaderId to mix)
             val mixSettled = if (settled) current.mixSettled + leaderId else current.mixSettled
             current.copy(

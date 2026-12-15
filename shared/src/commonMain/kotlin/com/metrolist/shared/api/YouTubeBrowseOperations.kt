@@ -141,7 +141,10 @@ internal class YouTubeBrowseOperations(
                 chips = (chips + categoryChips).distinctBy { it.title to it.params },
                 sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
                 continuation = continuationToken,
-                visitorData = (response.responseContext?.get("visitorData") as? JsonPrimitive)?.contentOrNull,
+                // The visitor this page was made for: the session's, or on a new install the one YouTube just gave.
+                visitorData =
+                    session.visitorData?.takeIf { it.isNotBlank() }
+                        ?: (response.responseContext?.get("visitorData") as? JsonPrimitive)?.contentOrNull,
             )
         }
 
@@ -322,8 +325,9 @@ internal class YouTubeBrowseOperations(
                 YouTubeClient.WEB_REMIX,
                 continuation = token,
                 setLogin = setLogin,
-                // A new install has no visitor of its own yet, and the pages after the first belong to the first one's.
-                requestVisitorData = visitorData.takeIf { session.visitorData.isNullOrBlank() },
+                // The pages after the first belong to the first one's visitor. On a new install the app gets its own visitor
+                // meanwhile, and YouTube answers an empty page when the two differ.
+                requestVisitorData = visitorData?.takeIf { it.isNotBlank() && it != session.visitorData },
             )
         check(response.status.isSuccess()) { "Browse continuation failed with HTTP ${response.status.value}" }
         return response.browseResponseWithVotes(

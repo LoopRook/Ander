@@ -1528,12 +1528,32 @@ class HomePicksTest {
             assertEquals(popular.map { it.id }, mix.songs.map { it.id })
         }
 
+    /** A record from an older build may say "settled" for a mix that never had songs, under no artist at all. */
+    @Test
+    fun aListWhoseFirstSongHasNoArtistPageStillFillsAMixSettledEmpty() =
+        runTest {
+            picks.refresh()
+            settings.metroloopHomePicksJson =
+                homePicksJson.encodeToString(savedPicks().copy(leaderId = "", mixSettled = setOf("")))
+            val popular = (1..20).map { song("pop-$it", "Popular $it", "", "Popular Artist $it") }
+            source.home = listOf(HomeSection("Song mixes", popular))
+            newPicks().also { it.refresh() }.let { fresh ->
+                assertEquals(
+                    popular.map { it.id },
+                    fresh.state.value.mix
+                        ?.songs
+                        ?.map { it.id },
+                )
+            }
+        }
+
     @Test
     fun aFirstPageWithoutASongListIsAskedAgainAtTheNextVisit() =
         runTest {
             source.home = listOf(HomeSection("Too short", (1..3).map { song("few-$it") }))
             picks.refresh()
             assertNull(picks.state.value.mix)
+            assertTrue(savedPicks().mixSettled.isEmpty(), "a page without a list settles nothing")
 
             val popular = (1..20).map { song("pop-$it", "Popular $it", "UCpop$it", "Popular Artist $it") }
             source.home = listOf(HomeSection("Song mixes", popular))

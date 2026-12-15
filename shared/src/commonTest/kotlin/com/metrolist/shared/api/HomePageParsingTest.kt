@@ -311,9 +311,16 @@ class HomePageParsingTest {
         }
 
     @Test
-    fun homeContinuationIsAskedAsTheVisitorOfItsFirstPageOnlyWithoutOneOfItsOwn() =
+    fun homeContinuationIsAskedAsTheVisitorOfItsFirstPage() =
         runBlocking {
-            for ((own, expected) in listOf(null to "first-page-visitor", "own-visitor" to "own-visitor")) {
+            // The visitor at page 1, the visitor at page 2 (a new install gets its own in between), and the one page 2 needs.
+            for (
+            (own, later, expected) in listOf(
+                Triple(null, null, "first-page-visitor"),
+                Triple(null, "late-visitor", "first-page-visitor"),
+                Triple("own-visitor", "own-visitor", "own-visitor"),
+            )
+            ) {
                 val bodies = mutableListOf<String>()
                 val client =
                     HttpClient(
@@ -329,7 +336,8 @@ class HomePageParsingTest {
                 try {
                     val repository = YouTubeRepository(innerTube)
                     val page = repository.getHomePageData()
-                    assertEquals("first-page-visitor", page.visitorData)
+                    assertEquals(expected, page.visitorData)
+                    innerTube.replaceSession(null, later, null, "0", false)
                     val _ = repository.getHomeSectionsContinuation("page-2", visitorData = page.visitorData)
                     val sent =
                         Json
