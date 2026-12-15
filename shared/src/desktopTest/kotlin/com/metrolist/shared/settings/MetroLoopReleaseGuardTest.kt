@@ -1,0 +1,38 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T90: the home styles and their settings are in release builds. A build-type check slipped back into them would hide
+ * them from every release user and from nobody who tests, so this fails on it. Only the picks test page may ask.
+ */
+
+package com.metrolist.shared.settings
+
+import com.metrolist.shared.ui.settings.SettingsPlatform
+import com.metrolist.shared.ui.settings.homeSettingsShown
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class MetroLoopReleaseGuardTest {
+    private val commonMain = File("src/commonMain/kotlin/com/metrolist/shared")
+
+    @Test
+    fun noHomeStyleCodeAsksWhichBuildItIsIn() {
+        val home = File(commonMain, "ui/metroloop")
+        val settingsRows = listOf("MetroLoopHomeSettingsRegistration.kt", "MetroLoopSettingsRegistration.kt").map { File(commonMain, "ui/settings/$it") }
+        assertTrue(home.isDirectory && settingsRows.all { it.isFile }, "run from the shared module: ${File(".").absolutePath}")
+        val files = home.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() + settingsRows
+        val asking = files.filter { Regex("""\bBuildConfig\b""").containsMatchIn(it.readText()) }.map { it.name }
+        // the test page of today's picks is the one thing that stays in test builds
+        assertEquals(listOf("HomePicksTestPage.kt"), asking)
+    }
+
+    @Test
+    fun homeSettingsAreShownOnAndroidAndNowhereElse() {
+        // the rows are registered for this platform whatever the build, so a row added later (a clip length, say) shows in release too
+        assertTrue(homeSettingsShown(SettingsPlatform.ANDROID))
+        assertFalse(homeSettingsShown(SettingsPlatform.DESKTOP))
+        assertFalse(homeSettingsShown(SettingsPlatform.IOS))
+    }
+}
