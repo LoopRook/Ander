@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.metroloop.transition
 import com.metrolist.shared.ui.metroloop.anderfx.ANDER_FX_SONG_CHANGE_HEAD
 import com.metrolist.shared.ui.metroloop.anderfx.SongChangeEffect
 import com.metrolist.shared.ui.metroloop.anderfx.shaderSource
+import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterTileMode
@@ -118,6 +119,7 @@ class AnderFxAlphaPixelTest {
         image: Image,
         progress: Float,
         role: Int,
+        stacked: Boolean = false,
     ): ByteArray {
         val runtime = RuntimeEffect.makeForShader(source)
         val builder =
@@ -126,6 +128,7 @@ class AnderFxAlphaPixelTest {
                 uniform("uProgress", progress)
                 uniform("uDirection", 1f)
                 uniform("uRole", role.toFloat())
+                if (source.contains("uStacked")) uniform("uStacked", if (stacked) 1f else 0f)
             }
         image.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR).use { coverShader ->
             builder.child("uCover", coverShader)
@@ -137,23 +140,7 @@ class AnderFxAlphaPixelTest {
                         Rect.makeWH(width.toFloat(), height.toFloat()),
                         Paint().apply { this.shader = shader },
                     )
-                    val snapshot = surface.makeImageSnapshot()
-                    try {
-                        val pixmap = snapshot.peekPixels() ?: error("no pixels")
-                        try {
-                            val raw = pixmap.buffer.bytes
-                            val rowBytes = pixmap.rowBytes
-                            val out = ByteArray(width * height * 4)
-                            for (y in 0 until height) {
-                                System.arraycopy(raw, y * rowBytes, out, y * width * 4, width * 4)
-                            }
-                            return out
-                        } finally {
-                            pixmap.close()
-                        }
-                    } finally {
-                        snapshot.close()
-                    }
+                    return pixelsOf(surface)
                 } finally {
                     surface.close()
                 }
@@ -161,10 +148,46 @@ class AnderFxAlphaPixelTest {
         }
     }
 
+    private fun pixelsOf(surface: Surface): ByteArray {
+        val snapshot = surface.makeImageSnapshot()
+        try {
+            val pixmap = snapshot.peekPixels() ?: error("no pixels")
+            try {
+                val raw = pixmap.buffer.bytes
+                val rowBytes = pixmap.rowBytes
+                val out = ByteArray(width * height * 4)
+                for (y in 0 until height) {
+                    System.arraycopy(raw, y * rowBytes, out, y * width * 4, width * 4)
+                }
+                return out
+            } finally {
+                pixmap.close()
+            }
+        } finally {
+            snapshot.close()
+        }
+    }
+
     // Bright warm background a black or empty pane would be obvious against.
     private val bgR = 250
     private val bgG = 240
     private val bgB = 80
+    private val bgArgb = (0xFF shl 24) or (bgR shl 16) or (bgG shl 8) or bgB
+
+    private fun backgroundSurface(): Surface = Surface.makeRasterN32Premul(width, height).also { surface -> surface.canvas.clear(bgArgb) }
+
+    private fun drawPane(
+        surface: Surface,
+        pane: ByteArray,
+        blend: BlendMode,
+    ) {
+        Image.makeRaster(info, pane, width * 4).use { image ->
+            Paint().use { paint ->
+                paint.blendMode = blend
+                surface.canvas.drawImage(image, 0f, 0f, paint)
+            }
+        }
+    }
 
     private fun overBackground(premultiplied: ByteArray): ByteArray {
         val out = ByteArray(width * height * 4)
@@ -179,7 +202,11 @@ class AnderFxAlphaPixelTest {
         return out
     }
 
-    /** The fixed pipeline: both panes output their own coverage and are summed inside an offscreen layer. */
+    /**
+     * The fixed pipeline as Compose draws it: both pane layers output their own coverage, are summed with
+     * BlendMode.Plus in an offscreen layer, and the layer is drawn over the background. Skia does the blending so
+     * the comparison uses the same rounding as the real graphics layer, not a second hand-written blend formula.
+     */
     private fun composeNew(
         effect: SongChangeEffect,
         oldImage: Image,
@@ -188,20 +215,25 @@ class AnderFxAlphaPixelTest {
     ): ByteArray {
         val oldPane = renderEffect(effect.shaderSource, oldImage, progress, role = 0)
         val newPane = renderEffect(effect.shaderSource, newImage, progress, role = 1)
-        val plus = ByteArray(width * height * 4)
-        for (i in 0 until width * height) {
-            val o = unpackRgba(oldPane, i * 4)
-            val n = unpackRgba(newPane, i * 4)
-            val a = min(255, o[3] + n[3])
-            val r = min(a, o[0] + n[0])
-            val g = min(a, o[1] + n[1])
-            val b = min(a, o[2] + n[2])
-            packRgba(plus, i * 4, r, g, b, a)
+        val layer = Surface.makeRasterN32Premul(width, height)
+        try {
+            layer.canvas.clear(0)
+            drawPane(layer, oldPane, BlendMode.PLUS)
+            drawPane(layer, newPane, BlendMode.PLUS)
+            val combined = pixelsOf(layer)
+            val shown = backgroundSurface()
+            try {
+                drawPane(shown, combined, BlendMode.SRC_OVER)
+                return pixelsOf(shown)
+            } finally {
+                shown.close()
+            }
+        } finally {
+            layer.close()
         }
-        return overBackground(plus)
     }
 
-    /** The pre-fix pipeline: the outgoing pane is opaque, the incoming one is stacked over it. */
+    /** The pre-fix pipeline: the opaque outgoing pane is drawn, then the incoming one over it with SrcOver. */
     private fun composeOld(
         effect: SongChangeEffect,
         oldImage: Image,
@@ -211,33 +243,42 @@ class AnderFxAlphaPixelTest {
         val source = oldSource(effect)
         val oldPane = renderEffect(source, oldImage, progress, role = 0)
         val newPane = renderEffect(source, newImage, progress, role = 1)
-        val out = ByteArray(width * height * 4)
-        for (i in 0 until width * height) {
-            val o = unpackRgba(oldPane, i * 4)
-            val n = unpackRgba(newPane, i * 4)
-            val nInv = 255 - n[3]
-            val oldInv = 255 - o[3]
-            val baseR = o[0] + bgR * oldInv / 255
-            val baseG = o[1] + bgG * oldInv / 255
-            val baseB = o[2] + bgB * oldInv / 255
-            val r = min(255, n[0] + baseR * nInv / 255)
-            val g = min(255, n[1] + baseG * nInv / 255)
-            val b = min(255, n[2] + baseB * nInv / 255)
-            packRgba(out, i * 4, r, g, b, 255)
+        val shown = backgroundSurface()
+        try {
+            drawPane(shown, oldPane, BlendMode.SRC_OVER)
+            drawPane(shown, newPane, BlendMode.SRC_OVER)
+            return pixelsOf(shown)
+        } finally {
+            shown.close()
         }
-        return out
+    }
+
+    /** The stacked pipeline used by the full-bleed host, where each pane carries its own opaque bleed background. */
+    private fun composeStacked(
+        effect: SongChangeEffect,
+        oldImage: Image,
+        newImage: Image,
+        progress: Float,
+    ): ByteArray {
+        val oldPane = renderEffect(effect.shaderSource, oldImage, progress, role = 0, stacked = true)
+        val newPane = renderEffect(effect.shaderSource, newImage, progress, role = 1, stacked = true)
+        val shown = backgroundSurface()
+        try {
+            drawPane(shown, oldPane, BlendMode.SRC_OVER)
+            drawPane(shown, newPane, BlendMode.SRC_OVER)
+            return pixelsOf(shown)
+        } finally {
+            shown.close()
+        }
     }
 
     private fun plainPane(image: Image): ByteArray {
-        val pixmap = image.peekPixels() ?: error("no source pixels")
+        val shown = backgroundSurface()
         try {
-            val raw = pixmap.buffer.bytes
-            val rowBytes = pixmap.rowBytes
-            val out = ByteArray(width * height * 4)
-            for (y in 0 until height) System.arraycopy(raw, y * rowBytes, out, y * width * 4, width * 4)
-            return overBackground(out)
+            shown.canvas.drawImage(image, 0f, 0f)
+            return pixelsOf(shown)
         } finally {
-            pixmap.close()
+            shown.close()
         }
     }
 
@@ -253,7 +294,10 @@ class AnderFxAlphaPixelTest {
         return worst
     }
 
-    private fun isBrightBackground(pixelOffset: Int, bytes: ByteArray): Boolean {
+    private fun isBrightBackground(
+        pixelOffset: Int,
+        bytes: ByteArray,
+    ): Boolean {
         val p = unpackRgba(bytes, pixelOffset)
         return abs(p[0] - bgR) <= 2 && abs(p[1] - bgG) <= 2 && abs(p[2] - bgB) <= 2
     }
@@ -268,6 +312,9 @@ class AnderFxAlphaPixelTest {
                 val after = composeNew(effect, oldImage, newImage, p)
                 val diff = maxDiff(before, after)
                 assertTrue(diff <= 1, "$effect p=$p opaque output changed by $diff/255")
+                val stacked = composeStacked(effect, oldImage, newImage, p)
+                val stackedDiff = maxDiff(before, stacked)
+                assertTrue(stackedDiff <= 1, "$effect p=$p stacked opaque output changed by $stackedDiff/255")
             }
         }
     }
@@ -333,18 +380,34 @@ class AnderFxAlphaPixelTest {
         for (effect in SongChangeEffect.entries) {
             val start = composeNew(effect, oldImage, missing, 0f)
             assertTrue(maxDiff(start, oldPlain) <= 1, "$effect missing new starts plain old")
+            val quarter = composeNew(effect, oldImage, missing, 0.25f)
             val mid = composeNew(effect, oldImage, missing, 0.5f)
-            var black = 0
-            var stillOld = 0
-            for (i in 0 until width * height) {
-                val px = unpackRgba(mid, i * 4)
-                if (px[0] < 8 && px[1] < 8 && px[2] < 8) black++
-                // With no new cover, every pixel is either the old cover or the bright background.
-                if (!isBrightBackground(i * 4, mid)) stillOld++
-            }
-            assertTrue(black == 0, "$effect missing new has $black black pixels")
-            assertTrue(stillOld > width * height / 4, "$effect missing new old cover vanished early: $stillOld pixels")
+            assertTrue(countOldPixels(quarter) > width * height / 2, "$effect missing new old cover vanished at quarter")
+            assertTrue(countBlack(quarter) == 0, "$effect missing new has black pixels at quarter")
+            assertTrue(countBlack(mid) == 0, "$effect missing new has black pixels at mid")
+            // With no new cover, every pixel is either the old cover or the bright background. Thick Glass has
+            // already swept about three quarters of the frame by progress 0.5, so the old cover still has to
+            // cover at least a fifth there rather than vanishing away from the wave.
+            val stillOld = countOldPixels(mid)
+            assertTrue(stillOld > width * height / 5, "$effect missing new old cover vanished early: $stillOld pixels")
         }
+    }
+
+    private fun countOldPixels(frame: ByteArray): Int {
+        var old = 0
+        for (i in 0 until width * height) {
+            if (!isBrightBackground(i * 4, frame)) old++
+        }
+        return old
+    }
+
+    private fun countBlack(frame: ByteArray): Int {
+        var black = 0
+        for (i in 0 until width * height) {
+            val px = unpackRgba(frame, i * 4)
+            if (px[0] < 8 && px[1] < 8 && px[2] < 8) black++
+        }
+        return black
     }
 
     @Test
@@ -382,45 +445,150 @@ class AnderFxAlphaPixelTest {
         val dir = System.getenv("T101_ALPHA_SHEET_DIR") ?: return
         val folder = File(dir)
         folder.mkdirs()
-        for (before in listOf(true, false)) {
-            val sheet = renderSheet(before)
-            File(folder, if (before) "alpha-sheet-before.png" else "alpha-sheet-after.png").writeBytes(sheet)
+        val beforeSheet = renderSheet(true)
+        val afterSheet = renderSheet(false)
+        try {
+            File(folder, "alpha-sheet-before.png").writeBytes(png(beforeSheet))
+            File(folder, "alpha-sheet-after.png").writeBytes(png(afterSheet))
+            val combined = Surface.makeRasterN32Premul(width * 5 * 2, height * 8)
+            try {
+                combined.canvas.clear(0xFF202020.toInt())
+                val beforeImage = beforeSheet.makeImageSnapshot()
+                val afterImage = afterSheet.makeImageSnapshot()
+                try {
+                    combined.canvas.drawImage(beforeImage, 0f, 0f)
+                    combined.canvas.drawImage(afterImage, (width * 5).toFloat(), 0f)
+                } finally {
+                    beforeImage.close()
+                    afterImage.close()
+                }
+                val divider =
+                    Paint().apply {
+                        color = 0xFFFFFFFF.toInt()
+                    }
+                combined.canvas.drawRect(Rect.makeXYWH((width * 5 - 1).toFloat(), 0f, 2f, (height * 8).toFloat()), divider)
+                File(folder, "alpha-sheet.png").writeBytes(png(combined))
+            } finally {
+                combined.close()
+            }
+        } finally {
+            beforeSheet.close()
+            afterSheet.close()
         }
+        File(folder, "alpha-metrics.txt").writeText(metrics())
     }
 
-    private fun renderSheet(before: Boolean): ByteArray {
+    private fun renderSheet(before: Boolean): Surface {
         val cols = 5
         val rows = 8
         val progressValues = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
         val sheet = Surface.makeRasterN32Premul(width * cols, height * rows)
-        try {
-            sheet.canvas.clear(0xFF202020.toInt())
-            var row = 0
-            for (transparent in listOf(false, true)) {
-                val oldImage = makeImage(coverBytes(variant = 0, transparentBottom = transparent))
-                val newImage = makeImage(coverBytes(variant = 1, transparentBottom = transparent))
-                for (effect in SongChangeEffect.entries) {
-                    for ((col, p) in progressValues.withIndex()) {
-                        val frame =
-                            if (before) {
-                                composeOld(effect, oldImage, newImage, p)
-                            } else {
-                                composeNew(effect, oldImage, newImage, p)
-                            }
-                        Image.makeRaster(info, frame, width * 4).use { img ->
-                            sheet.canvas.drawImageRect(
-                                img,
-                                Rect.makeXYWH((col * width).toFloat(), (row * height).toFloat(), width.toFloat(), height.toFloat()),
-                            )
+        sheet.canvas.clear(0xFF202020.toInt())
+        var row = 0
+        for (transparent in listOf(false, true)) {
+            val oldImage = makeImage(coverBytes(variant = 0, transparentBottom = transparent))
+            val newImage = makeImage(coverBytes(variant = 1, transparentBottom = transparent))
+            for (effect in SongChangeEffect.entries) {
+                for ((col, p) in progressValues.withIndex()) {
+                    val frame =
+                        if (before) {
+                            composeOld(effect, oldImage, newImage, p)
+                        } else {
+                            composeNew(effect, oldImage, newImage, p)
                         }
+                    Image.makeRaster(info, frame, width * 4).use { img ->
+                        sheet.canvas.drawImageRect(
+                            img,
+                            Rect.makeXYWH((col * width).toFloat(), (row * height).toFloat(), width.toFloat(), height.toFloat()),
+                        )
                     }
-                    row++
                 }
+                row++
             }
-            val png = sheet.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG, 100) ?: error("png encode failed")
-            return png.bytes
-        } finally {
-            sheet.close()
         }
+        return sheet
+    }
+
+    private fun png(surface: Surface): ByteArray {
+        val image = surface.makeImageSnapshot()
+        try {
+            val data = image.encodeToData(EncodedImageFormat.PNG, 100) ?: error("png encode failed")
+            return data.bytes
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun metrics(): String {
+        val progressValues = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+        val out = StringBuilder()
+        val opaqueOld = makeImage(coverBytes(variant = 0, transparentBottom = false))
+        val opaqueNew = makeImage(coverBytes(variant = 1, transparentBottom = false))
+        var worstOpaque = 0
+        var worstStacked = 0
+        for (effect in SongChangeEffect.entries) {
+            var effectWorst = 0
+            var effectStacked = 0
+            for (p in progressValues) {
+                val before = composeOld(effect, opaqueOld, opaqueNew, p)
+                val diff = maxDiff(before, composeNew(effect, opaqueOld, opaqueNew, p))
+                val stackedDiff = maxDiff(before, composeStacked(effect, opaqueOld, opaqueNew, p))
+                effectWorst = max(effectWorst, diff)
+                worstOpaque = max(worstOpaque, diff)
+                effectStacked = max(effectStacked, stackedDiff)
+                worstStacked = max(worstStacked, stackedDiff)
+            }
+            out.appendLine("opaque $effect max_diff=$effectWorst/255 stacked_max_diff=$effectStacked/255")
+        }
+        out.appendLine("opaque max_diff=$worstOpaque/255 stacked_max_diff=$worstStacked/255")
+        val transparentOld = makeImage(coverBytes(variant = 0, transparentBottom = true))
+        val transparentNew = makeImage(coverBytes(variant = 1, transparentBottom = true))
+        val oldPlain = plainPane(transparentOld)
+        val newPlain = plainPane(transparentNew)
+        for (effect in SongChangeEffect.entries) {
+            val start = maxDiff(composeNew(effect, transparentOld, transparentNew, 0f), oldPlain)
+            val end = maxDiff(composeNew(effect, transparentOld, transparentNew, 1f), newPlain)
+            val pop = maxDiff(composeNew(effect, transparentOld, transparentNew, 0.999f), newPlain)
+            out.appendLine("transparent $effect start_diff=$start end_diff=$end pop_diff=$pop/255")
+        }
+        val oldOpaque = makeImage(coverBytes(variant = 0, transparentBottom = false))
+        val missing = makeImage(coverBytes(variant = 1, transparentBottom = true, empty = true))
+        for (effect in SongChangeEffect.entries) {
+            val quarter = composeNew(effect, oldOpaque, missing, 0.25f)
+            val mid = composeNew(effect, oldOpaque, missing, 0.5f)
+            out.appendLine(
+                "missing_new $effect quarter_old_px=${countOldPixels(
+                    quarter,
+                )} mid_old_px=${countOldPixels(mid)} black_px=${countBlack(quarter) + countBlack(mid)}",
+            )
+        }
+        val oldT = coverBytes(variant = 0, transparentBottom = true)
+        val newT = coverBytes(variant = 1, transparentBottom = true)
+        var crossBlack = 0
+        var crossWorstStart = 0
+        var crossWorstEnd = 0
+        val cfOldPlain = plainPane(makeImage(oldT))
+        val cfNewPlain = plainPane(makeImage(newT))
+        for (step in 0..20) {
+            val p = step / 20f
+            val frame = ByteArray(width * height * 4)
+            for (i in 0 until width * height) {
+                val o = unpackRgba(oldT, i * 4)
+                val n = unpackRgba(newT, i * 4)
+                val wOld = ((1f - p) * 255f).roundToInt()
+                val wNew = (p * 255f).roundToInt()
+                val a = min(255, o[3] * wOld / 255 + n[3] * wNew / 255)
+                val r = min(a, o[0] * wOld / 255 + n[0] * wNew / 255)
+                val g = min(a, o[1] * wOld / 255 + n[1] * wNew / 255)
+                val b = min(a, o[2] * wOld / 255 + n[2] * wNew / 255)
+                packRgba(frame, i * 4, r, g, b, a)
+            }
+            val shown = overBackground(frame)
+            crossBlack += countBlack(shown)
+            if (step == 0) crossWorstStart = maxDiff(shown, cfOldPlain)
+            if (step == 20) crossWorstEnd = maxDiff(shown, cfNewPlain)
+        }
+        out.appendLine("crossfade start_diff=$crossWorstStart end_diff=$crossWorstEnd black_px=$crossBlack")
+        return out.toString()
     }
 }

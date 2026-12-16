@@ -43,5 +43,4 @@ class MetroLoopMeshPaletteTest {
         blendMeshComponents(from, to, -1f, out)
         assertEquals(0.2f, out[0], 1e-6f)
     }
-
 }

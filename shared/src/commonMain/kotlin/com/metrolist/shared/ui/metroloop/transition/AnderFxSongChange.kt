@@ -13,8 +13,7 @@ internal enum class SongChangeRenderer { SHADER, CROSSFADE }
 internal fun selectSongChangeRenderer(
     sdkInt: Int,
     shaderCompiled: Boolean,
-): SongChangeRenderer =
-    if (sdkInt >= ANDER_FX_SHADER_MIN_SDK && shaderCompiled) SongChangeRenderer.SHADER else SongChangeRenderer.CROSSFADE
+): SongChangeRenderer = if (sdkInt >= ANDER_FX_SHADER_MIN_SDK && shaderCompiled) SongChangeRenderer.SHADER else SongChangeRenderer.CROSSFADE
 
 /** The effect a resolved transition kind draws, or null for Metrolist, Classic and motion off. */
 internal fun SongTransitionKind.songChangeEffect(): SongChangeEffect? =

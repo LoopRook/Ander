@@ -33,12 +33,16 @@ internal fun planDriverSteps(
     effect: SongChangeEffect,
 ): List<DriverStep> =
     when (driver) {
-        ArtworkDriver.MIX, ArtworkDriver.NONE -> emptyList()
-        ArtworkDriver.MANUAL_SKIP, ArtworkDriver.NATURAL ->
+        ArtworkDriver.MIX, ArtworkDriver.NONE -> {
+            emptyList()
+        }
+
+        ArtworkDriver.MANUAL_SKIP, ArtworkDriver.NATURAL -> {
             listOf(
                 DriverStep.WaitForArt(SONG_CHANGE_ART_WAIT_MAX_MS),
                 DriverStep.Tween(1f, effect.durationMs),
             )
+        }
     }
 
 /**
@@ -63,16 +67,19 @@ internal const val SONG_CHANGE_OLD_ROLE = 0
 internal const val SONG_CHANGE_NEW_ROLE = 1
 
 /**
- * Compose-layer weight of one pane in the plain crossfade fallback. The two panes are summed in an offscreen layer,
- * which blends their premultiplied colours and alpha exactly even where a cover is transparent.
+ * Compose-layer weight of one pane in the plain crossfade fallback. By default the two panes are summed in an
+ * offscreen layer, which blends their premultiplied colours and alpha exactly even where a cover is transparent.
+ * Stacked panes (the full-bleed host with its own opaque background) fade the new pane in over the whole old one.
  */
 internal fun songChangeLayerAlpha(
     renderer: SongChangeRenderer,
     role: Int,
     progress: Float,
+    summed: Boolean = true,
 ): Float {
     if (renderer == SongChangeRenderer.SHADER) return 1f
     val p = progress.coerceIn(0f, 1f)
+    if (!summed) return if (role == SONG_CHANGE_NEW_ROLE) p else 1f
     return if (role == SONG_CHANGE_NEW_ROLE) p else 1f - p
 }
 

@@ -173,7 +173,6 @@ class ArtworkDriverSelectionTest {
             assertEquals(effect.durationMs, (steps.last() as DriverStep.Tween).durationMs, "$effect")
         }
     }
-
 }
 
 class ManualSkipSignalTest {

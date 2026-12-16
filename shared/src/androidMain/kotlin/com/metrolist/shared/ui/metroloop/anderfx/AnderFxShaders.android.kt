@@ -75,6 +75,7 @@ private class AndroidSongChangeShader(
         var direction = 0
         var width = 0f
         var height = 0f
+        var stacked = false
         var effect: RenderEffect? = null
     }
 
@@ -84,11 +85,15 @@ private class AndroidSongChangeShader(
         role: Int,
         widthPx: Float,
         heightPx: Float,
+        stacked: Boolean,
     ): RenderEffect {
         val slot = cached[if (role > 0) 1 else 0]
         val dir = if (direction >= 0) 1 else -1
         slot.effect?.let {
-            if (slot.paramsSet && slot.progress == progress && slot.direction == dir && slot.width == widthPx && slot.height == heightPx) {
+            if (
+                slot.paramsSet && slot.progress == progress && slot.direction == dir && slot.width == widthPx &&
+                slot.height == heightPx && slot.stacked == stacked
+            ) {
                 return it
             }
         }
@@ -96,12 +101,14 @@ private class AndroidSongChangeShader(
         shader.setFloatUniform("uProgress", progress)
         shader.setFloatUniform("uDirection", dir.toFloat())
         shader.setFloatUniform("uRole", if (role > 0) 1f else 0f)
+        shader.setFloatUniform("uStacked", if (stacked) 1f else 0f)
         val effect = AndroidRenderEffect.createRuntimeShaderEffect(shader, "uCover").asComposeRenderEffect()
         slot.paramsSet = true
         slot.progress = progress
         slot.direction = dir
         slot.width = widthPx
         slot.height = heightPx
+        slot.stacked = stacked
         slot.effect = effect
         return effect
     }

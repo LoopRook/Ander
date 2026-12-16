@@ -22,17 +22,28 @@ internal const val ANDER_FX_SONG_CHANGE_HEAD =
     uniform float uProgress;
     uniform float uDirection;
     uniform float uRole;
+    uniform float uStacked;
     float4 coverPremul(float2 px) { return float4(uCover.eval(clamp(px, float2(0.5), uSize - 0.5))); }
     float3 cover(float2 px) {
       float4 s = coverPremul(px);
       return s.rgb / max(s.a, 0.0001);
     }
     float ownAlpha(float2 px) { return clamp(coverPremul(px).a, 0.0, 1.0); }
-    // Both panes are summed (BlendMode.Plus) inside an offscreen layer, so each layer contributes its own share of
-    // the blend: new = a * A_new, old = (1 - a) * A_old. For equal A this equals the stacked over-composite and
-    // keeps transparent panes and missing covers free of black edges or pops.
+    // Default panes are summed (BlendMode.Plus) inside an offscreen layer, so each layer contributes its own share:
+    // new = a * A_new, old = (1 - a) * A_old. For equal A this equals the stacked over-composite and keeps transparent
+    // panes and missing covers free of black edges or pops. The old pane uses the 8-bit complement of the new pane's
+    // alpha so opaque covers reproduce the old stacked output's rounding within 1/255. A stacked pane (uStacked 1)
+    // holds an opaque bleed under the cover, so it keeps the old over-composite: the outgoing cover whole, new by a.
     float4 paneColor(float3 color, float newCoverage, float2 px) {
-      float a = ownAlpha(px) * clamp(uRole > 0.5 ? newCoverage : 1.0 - newCoverage, 0.0, 1.0);
+      float cover = clamp(newCoverage, 0.0, 1.0);
+      float a;
+      if (uStacked > 0.5) {
+        a = ownAlpha(px) * (uRole > 0.5 ? cover : 1.0);
+      } else {
+        float quantized = floor(cover * 255.0 + 0.5) / 255.0;
+        float share = uRole > 0.5 ? cover : 1.0 - quantized;
+        a = ownAlpha(px) * share;
+      }
       return float4(clamp(color, 0.0, 1.0) * a, a);
     }
     """

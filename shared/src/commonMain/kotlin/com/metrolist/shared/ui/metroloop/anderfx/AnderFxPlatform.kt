@@ -17,6 +17,7 @@ internal interface SongChangeShader {
         role: Int,
         widthPx: Float,
         heightPx: Float,
+        stacked: Boolean,
     ): RenderEffect
 }
 

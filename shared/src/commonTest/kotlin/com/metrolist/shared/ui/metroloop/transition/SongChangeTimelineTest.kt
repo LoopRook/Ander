@@ -47,6 +47,9 @@ class SongChangeTimelineTest {
         assertEquals(0.25f, songChangeLayerAlpha(SongChangeRenderer.CROSSFADE, SONG_CHANGE_OLD_ROLE, 0.75f))
         assertEquals(0f, songChangeLayerAlpha(SongChangeRenderer.CROSSFADE, SONG_CHANGE_OLD_ROLE, 1f))
         assertEquals(1f, songChangeLayerAlpha(SongChangeRenderer.CROSSFADE, SONG_CHANGE_NEW_ROLE, 1f))
+        // Full-bleed panes stack over their own opaque bleed, so the old pane stays whole while the new one fades in.
+        assertEquals(1f, songChangeLayerAlpha(SongChangeRenderer.CROSSFADE, SONG_CHANGE_OLD_ROLE, 0.25f, summed = false))
+        assertEquals(0.25f, songChangeLayerAlpha(SongChangeRenderer.CROSSFADE, SONG_CHANGE_NEW_ROLE, 0.25f, summed = false))
         // Shader panes each output their own coverage already, so the layer weight stays 1.
         assertEquals(1f, songChangeLayerAlpha(SongChangeRenderer.SHADER, SONG_CHANGE_OLD_ROLE, 0.5f))
         assertEquals(1f, songChangeLayerAlpha(SongChangeRenderer.SHADER, SONG_CHANGE_NEW_ROLE, 0.5f))

@@ -530,10 +530,11 @@ private class SongChangeController(
     fun slotAlpha(
         slot: Int,
         renderer: SongChangeRenderer,
+        summed: Boolean,
     ): Float {
         val current = session ?: return if (slot == shown) 1f else 0f
         val role = if (slot == current.outSlot) SONG_CHANGE_OLD_ROLE else SONG_CHANGE_NEW_ROLE
-        return songChangeLayerAlpha(renderer, role, progressState.floatValue)
+        return songChangeLayerAlpha(renderer, role, progressState.floatValue, summed)
     }
 }
 
@@ -599,10 +600,13 @@ private fun AnderFxArtwork(
         remember(controller, shader, renderer, effectOnCover) {
             Array(2) { slot -> Modifier.graphicsLayer { applySongChangeFrame(controller, shader, renderer, slot, effectOnCover) } }
         }
+    // The summed offscreen group is only for panes that are just the cover. The full-bleed host's pane carries its own
+    // opaque bleed background around the sharp cover, so it keeps the stacked order to avoid adding two backgrounds.
+    val summedPanes = !effectOnCover
     val sessionRunning = controller.session != null
     Box(
         modifier =
-            if (sessionRunning) {
+            if (sessionRunning && summedPanes) {
                 modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             } else {
                 modifier
@@ -615,10 +619,10 @@ private fun AnderFxArtwork(
                     val isOutgoing = current?.outSlot == slot
                     val slotModifier =
                         Modifier.fillMaxSize().zIndex(if (isOutgoing) 0f else 1f).graphicsLayer {
-                            blendMode = if (current != null) BlendMode.Plus else BlendMode.SrcOver
+                            blendMode = if (current != null && summedPanes) BlendMode.Plus else BlendMode.SrcOver
                             if (controller.warmVersion < 0) return@graphicsLayer
                             if (current != null) {
-                                alpha = controller.slotAlpha(slot, renderer)
+                                alpha = controller.slotAlpha(slot, renderer, summed = summedPanes)
                                 if (!effectOnCover) applySongChangeFrame(controller, shader, renderer, slot, effectOnCover)
                                 if (slot == current.inSlot) controller.recordDrawnFrame()
                             } else {
@@ -656,7 +660,7 @@ private fun GraphicsLayerScope.applySongChangeFrame(
     if (!effectOnCover && slot != current.outSlot && slot != current.inSlot) return
     val role = if (slot == current.outSlot) SONG_CHANGE_OLD_ROLE else SONG_CHANGE_NEW_ROLE
     val progress = controller.progress
-    renderEffect = shader.renderEffect(progress, current.direction, role, size.width, size.height)
+    renderEffect = shader.renderEffect(progress, current.direction, role, size.width, size.height, stacked = effectOnCover)
 }
 
 // endregion
