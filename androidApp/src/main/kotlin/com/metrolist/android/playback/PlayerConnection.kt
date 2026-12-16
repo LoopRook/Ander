@@ -108,8 +108,10 @@ internal fun canSkipToNext(
 ): Boolean =
     (isServiceConnected || isDeviceConnectActive) && !isPlaybackLocked &&
         queue.currentIndex in queue.displayedItems.indices &&
-        (queue.currentIndex < queue.displayedItems.lastIndex || repeatMode == Player.REPEAT_MODE_ALL || hasPlaylistContinuation ||
-            fullSongActive)
+        (
+            queue.currentIndex < queue.displayedItems.lastIndex || repeatMode == Player.REPEAT_MODE_ALL || hasPlaylistContinuation ||
+                fullSongActive
+        )
 
 internal fun canSkipToPrevious(
     isServiceConnected: Boolean,
