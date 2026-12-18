@@ -60,6 +60,7 @@ class WebSoundControllerTest {
         var stops = 0
         var position = 0L
         var pausedWhenStarted = ArrayList<Boolean>()
+        var announceLookup = false
 
         override fun start(
             token: Long,
@@ -69,6 +70,11 @@ class WebSoundControllerTest {
         ) {
             starts += token
             pausedWhenStarted += !music.wants
+            if (announceLookup) events?.onLookupStarted(token)
+        }
+
+        fun finishLookup(token: Long) {
+            events?.onLookupFinished(token)
         }
 
         override fun stop() {
@@ -84,11 +90,12 @@ class WebSoundControllerTest {
     private class Rig(
         scope: TestScope,
         wants: Boolean,
+        trace: ClipTrace = ClipTrace(),
     ) {
         val music = FakeMusic(wants)
         val engine = FakeEngine(music)
         val sound =
-            WebSoundController(scope, music, engine, onHoldEnded = { music.log += "saved" })
+            WebSoundController(scope, music, engine, onHoldEnded = { music.log += "saved" }, trace = trace)
                 .also { controller -> music.onCommand = controller::onOwnerCommand }
     }
 
@@ -161,6 +168,94 @@ class WebSoundControllerTest {
             assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
             assertEquals(listOf("pause", "resume"), rig.music.moves)
             assertTrue(rig.engine.stops >= 1)
+        }
+
+    @Test
+    fun aSlowFirstLookupIsNotCutByTheLoadTimeout() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.engine.announceLookup = true
+            rig.sound.play("UC1", sample("a"))
+            val token = rig.engine.starts.last()
+            advanceTimeBy(CLIP_WAIT_MAX_MS - 1)
+            runCurrent()
+            assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
+            rig.engine.finishLookup(token)
+            advanceTimeBy(CLIP_LOAD_TIMEOUT_MS - 1)
+            runCurrent()
+            assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
+            rig.sound.onReady(token)
+            assertEquals(ClipPhase.PLAYING, rig.sound.state.value.phase)
+            rig.sound.stop()
+        }
+
+    @Test
+    fun aLookupThatNeverEndsGivesTheMusicBack() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.engine.announceLookup = true
+            rig.sound.play("UC1", sample("a"))
+            advanceTimeBy(CLIP_WAIT_MAX_MS + 1)
+            runCurrent()
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
+            assertTrue(rig.engine.stops >= 1)
+        }
+
+    @Test
+    fun afterTheLookupTheLoadTimeoutStillEndsAClipThatNeverOpens() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.engine.announceLookup = true
+            rig.sound.play("UC1", sample("a"))
+            val token = rig.engine.starts.last()
+            advanceTimeBy(CLIP_LOAD_TIMEOUT_MS * 2)
+            runCurrent()
+            rig.engine.finishLookup(token)
+            advanceTimeBy(CLIP_LOAD_TIMEOUT_MS - 1)
+            runCurrent()
+            assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
+            advanceTimeBy(2)
+            runCurrent()
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
+        }
+
+    @Test
+    fun theClipTraceLogsEachStepWithMillisecondsAndMiddleYesOrNo() =
+        runTest {
+            var now = 1_000L
+            val lines = ArrayList<String>()
+            val trace = ClipTrace({ now }, { lines += it })
+            ClipMiddle.middleArtistId = "UC1"
+            val rig = Rig(this, wants = true, trace = trace)
+            rig.engine.announceLookup = true
+            trace.tapped("UC1")
+            now = 1_040L
+            rig.sound.play("UC1", sample("a"))
+            val token = rig.engine.starts.last()
+            now = 1_200L
+            rig.engine.finishLookup(token)
+            now = 1_500L
+            rig.sound.onReady(token)
+            now = 2_000L
+            rig.sound.onEnded(token)
+            assertEquals(
+                listOf(
+                    "tapped middle=yes ms=0",
+                    "waiting for stream lookup middle=yes ms=40",
+                    "waiting for clip player middle=yes ms=200",
+                    "ready middle=yes ms=500",
+                ),
+                lines,
+            )
+            // Another artist in the middle at the next tap says no.
+            ClipMiddle.middleArtistId = "UC9"
+            trace.tapped("UC2")
+            rig.sound.play("UC2", sample("b"))
+            rig.sound.onFailed(rig.engine.starts.last(), "SocketTimeoutException")
+            assertEquals("failed type=SocketTimeoutException middle=no ms=0", lines.last())
+            ClipMiddle.middleArtistId = null
         }
 
     @Test

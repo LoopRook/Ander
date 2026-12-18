@@ -39,6 +39,9 @@ internal class AndroidListeningHistory(
     /** MetroLoop: T87. [songId] is about to come back after a Full song. */
     fun carryOver(songId: String) = carry.carryOver(songId)
 
+    /** MetroLoop: T99. A Full song is about to replace [songId]: its session is kept apart, also when the Full song is the same song. */
+    fun setAside(songId: String) = carry.setAside(songId)
+
     private val reportingEnabledState = MutableStateFlow(true)
     val reportingEnabled = reportingEnabledState.asStateFlow()
 

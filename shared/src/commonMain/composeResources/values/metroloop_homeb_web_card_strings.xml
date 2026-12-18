@@ -6,8 +6,6 @@
     <string name="metroloop_homeb_web_full_song">Full song</string>
     <string name="metroloop_homeb_web_whole_song">Whole song</string>
     <string name="metroloop_homeb_web_full_song_play">Play the whole song by %1$s</string>
-    <string name="metroloop_homeb_web_full_song_playing">Playing the whole song. Tap the big panel to pause</string>
-    <string name="metroloop_homeb_web_sample_playing">Sample playing</string>
     <string name="metroloop_homeb_web_middle_hear_again">Hear again: %1$s</string>
     <string name="metroloop_homeb_web_middle_stop">Stop sample of %1$s</string>
     <string name="metroloop_homeb_web_middle_pause_full">Pause the whole song by %1$s</string>

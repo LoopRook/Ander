@@ -205,6 +205,16 @@ class ArtistWebTest {
     }
 
     @Test
+    fun sampleOfSkipsASongAnotherArtistJustSampledWhenThisArtistHasAnother() {
+        val facts = ListeningFacts(emptyList(), emptyList(), null)
+        val shared = track("shared", "Shared Hit", 200)
+        val own = track("own", "Own Song", 200)
+        assertEquals("shared", sampleOf(listOf(shared, own), facts, 15)?.song?.id)
+        assertEquals("own", sampleOf(listOf(shared, own), facts, 15, setOf("shared"))?.song?.id)
+        assertEquals("shared", sampleOf(listOf(shared), facts, 15, setOf("shared"))?.song?.id, "falls back when it is the only song")
+    }
+
+    @Test
     fun noSongsNoSample() {
         val facts = ListeningFacts(emptyList(), emptyList(), null)
         assertNull(sampleOf(emptyList(), facts, 15))

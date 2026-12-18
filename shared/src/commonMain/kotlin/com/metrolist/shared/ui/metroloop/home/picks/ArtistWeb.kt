@@ -104,9 +104,12 @@ fun sampleOf(
     songs: List<SongItem>,
     facts: ListeningFacts,
     seconds: Int,
+    avoidSongIds: Set<String> = emptySet(),
 ): Sample? {
     val playable = songs.filter { it.id.isNotBlank() && !it.isUnavailable }
-    val song = playable.firstOrNull { !facts.knows(it) } ?: playable.firstOrNull() ?: return null
+    // T103. Two artists can share a popular or featured song. When a different song of this artist exists, take that one.
+    val candidates = playable.filterNot { it.id in avoidSongIds }.ifEmpty { playable }
+    val song = candidates.firstOrNull { !facts.knows(it) } ?: candidates.firstOrNull() ?: return null
     return sampleWindow(song, seconds)
 }
 

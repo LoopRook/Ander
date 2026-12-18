@@ -1,13 +1,10 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T52: the web, "Go somewhere new". One artist in the middle, up to five around it, and each artist's name under its
- * cover. T72: drawn as round 17's "Floating panels" (research/ui-mockups/round17-web, Slate option 1). Where the owner is
- * is one big panel; the five next stops float around it at different depths and tilt with the scroll. Each panel is one
- * button that reads its name and fact.
+ * T52: the web, "Try something new". T102: Slate draws option 1, "All in the big panel": one full-width panel with the
+ * artist, the song, Like and Full song, the picture at its bottom right and the red line round it; under it the
+ * "Similar to ..." line, up to five suggestion panels in two rows that fill the width, and the trail.
  *
- * The function is still T52's: the data, the move, the optimistic middle and opening an artist. Samples, the sound
- * button, the trail, Like and Full song are not built (they belong to the web's sound part), so the red sample line is
- * not drawn either and no sound button is shown.
+ * The data, the move, the optimistic middle, opening an artist and the sound session are shared with Mural.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -15,20 +12,13 @@ package com.metrolist.shared.ui.metroloop.home.b
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,50 +27,29 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.metroloop_homea_web_full_song_paused
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_go_similar
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_like
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_hear_again
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_pause_full
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_resume_full
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_middle_stop
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_fact
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_play_most
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_sample_playing
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_similar
-import com.metrolist.shared.generated.resources.metroloop_homeb_web_whole_song
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -89,8 +58,11 @@ import com.metrolist.shared.ui.metroloop.home.a.rememberFrameTick
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
+import com.metrolist.shared.ui.metroloop.home.picks.WebStop
+import com.metrolist.shared.ui.metroloop.home.sound.AnderClipLog
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.sound.LineKind
+import com.metrolist.shared.ui.metroloop.home.sound.TrailArtist
 import com.metrolist.shared.ui.metroloop.home.sound.WebMoveTracker
 import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
@@ -101,83 +73,63 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
-// Design units, from the round 17 mockup: heading and scene.
-private const val SIDE = 24f
-private const val HEADING_TOP = 54f
-private const val HEADING_SP = 24f
-
-/** Text on the panels: the mockup's fixed panel ink, because style B's panels are light in every theme. */
-internal val WebPanelInk = Color(0xFF141517)
-internal val WebPanelInkSoft = Color(0xA3141517)
-internal val WebPanelDarkInk = Color(0xFFF1F1EF)
-private val WebPanelDarkInkSoft = Color(0xB0F1F1EF)
+/** The tilted scene: from the big panel's top to the suggestions' bottom. */
+private const val WEB_SCENE_HEIGHT = 490f
+private const val WEB_PERSPECTIVE = 900f
+private const val FLOATING_CAMERA_UNIT = 72f
 
 /** A panel that is new to the web grows from the big panel's middle at this size. */
 private const val ENTER_SCALE = 0.2f
 private const val MOVE_MS = 500
 private const val FADE_MS = 300
-private const val PRESS_MS = 120
-private const val PRESS_SCALE = 0.98f
-
-/** A panel narrower than this shows the short fact, as the mockup does below 130. */
-private const val SHORT_FACT_WIDTH = 130f
-
-/** Compose's camera distance unit, as style B's other scenes use it. */
-private const val FLOATING_CAMERA_UNIT = 72f
 
 private val MoveEasing = CubicBezierEasing(0.2f, 1f, 0.3f, 1f)
 private val FadeEasing = LinearEasing
-private val PanelShape = RoundedCornerShape(2.dp)
+
+/** TalkBack's order: the heading, the scene (big panel and suggestions), the trail. */
+private const val HEADING_ORDER = 0f
+private const val SCENE_ORDER = 1f
+private const val TRAIL_ORDER = 2f
 
 /** One panel that should be drawn, before any motion. */
-private data class FloatingTarget(
+private data class SuggestionTarget(
     val artistId: String,
-    val centre: Boolean,
-    val place: FloatingPlace,
+    val box: WebBox,
+    val coverSize: Float,
     val dark: Boolean,
+    val index: Int,
 )
 
-/** The targets of [panels], in reading order. */
-private fun floatingTargets(panels: List<FloatingPanel>): List<FloatingTarget> =
-    panels.map { FloatingTarget(it.artistId, it.centre, it.place, it.dark) }
-
-/** What to draw the moment [tappedId] is tapped: only that panel, as the big one. The rest fade. */
-private fun optimisticFloatingTargets(
-    targets: List<FloatingTarget>,
-    tappedId: String,
-): List<FloatingTarget> {
-    val tapped = targets.firstOrNull { it.artistId == tappedId } ?: return targets
-    return listOf(tapped.copy(centre = true, place = FLOATING_HERO, dark = false))
-}
-
 /** The panels that are drawn now, including ones that are fading out. */
-private class FloatingMotion(
+private class SuggestionMotion(
     val artistId: String,
     /** Kept here, not looked up in the newest stop, so a panel that is leaving still draws while it fades. */
     val artist: ArtistItem?,
-    place: FloatingPlace,
-    alpha: Float,
+    box: WebBox,
+    coverSize: Float,
     dark: Boolean,
+    alpha: Float,
+    index: Int,
 ) {
-    val left = Animatable(place.left)
-    val top = Animatable(place.top)
-    val width = Animatable(place.width)
-    val height = Animatable(place.height)
-    val depth = Animatable(place.depth)
+    val left = Animatable(box.left)
+    val top = Animatable(box.top)
+    val width = Animatable(box.width)
+    val height = Animatable(box.height)
     val alpha = Animatable(alpha)
 
-    /** The depth this panel is heading for; it sets the draw order, so the front panel is drawn last. */
-    var targetDepth by mutableFloatStateOf(place.depth)
-
-    /** Whether this panel is drawn dark; it follows the place the panel is heading for. */
+    var coverSize by mutableFloatStateOf(coverSize)
     var dark by mutableStateOf(dark)
+    var targetIndex by mutableIntStateOf(index)
+
+    /** The box the text was fitted for; it changes only when a new target arrives, never on an animation frame. */
+    var contentWidth by mutableFloatStateOf(box.width)
+    var contentHeight by mutableFloatStateOf(box.height)
 
     /** True while the panel is leaving: it is drawn below the others and takes no taps. */
     var fading by mutableStateOf(false)
 
-    fun currentPlace(): FloatingPlace = FloatingPlace(left.value, top.value, width.value, height.value, depth.value)
+    fun currentBox(): WebBox = WebBox(left.value, top.value, width.value, height.value)
 }
 
 @Composable
@@ -191,7 +143,6 @@ fun HomeBWeb(
 ) {
     // A held slot may have no web (or no artists around the middle) to draw. Guard before any composable state.
     val stop = state.web?.takeIf { webNodes(it).size > 1 } ?: return
-    // T89: the shared session decides what a tap does and what the card and the line show; this file draws it.
     val session = remember { WebSessionHolder.session }
     val sessionState by session.state.collectAsState()
     val host by WebSessionHolder.hostFlow.collectAsState()
@@ -207,13 +158,12 @@ fun HomeBWeb(
     val progress: () -> Float = {
         if (view.fullSongOn) host?.fullSongProgress() ?: 0f else host?.sound?.progress() ?: 0f
     }
-    val artists = remember(stop) { (listOf(stop.centre) + stop.around).associateBy { it.id } }
-    // The cover just tapped, until its web arrives or its move ends without moving. A later tap replaces it: every tap
-    // starts a move of its own and the answer of an older move is ignored (WebMoveTracker, T88).
+    val trailArtists = sessionState.trail.artists
+    val artists = remember(stop, trailArtists) { webKnownArtists(stop, trailArtists) }
+    // The suggestion just tapped, until its web arrives or its move ends without moving.
     val moves = remember { WebMoveTracker() }
     val tapped by moves.tapped.collectAsState()
     LaunchedEffect(stop.centre.id) { moves.arrived(stop.centre.id) }
-    // Whether the web is a quarter in view: the line's frame tick runs only then. [resync] restarts the check when Home is back.
     var webVisible by remember { mutableStateOf(true) }
     val resync by session.resync.collectAsState()
     var active by remember { mutableStateOf(true) }
@@ -221,11 +171,12 @@ fun HomeBWeb(
     val density = LocalDensity.current
     val pxPerDesign = density.density * metrics.scale
     val fontScale = density.fontScale
+    val animationsOn = LocalHomeBAnimations.current
     val headingText = stringResource(Res.string.metroloop_homeb_web_heading)
-    val playMost = stringResource(Res.string.metroloop_homeb_web_play_most)
-    val similar = stringResource(Res.string.metroloop_homeb_web_similar, stop.centre.title)
-    val like = stringResource(Res.string.metroloop_homeb_web_like, stop.centre.title)
-    val side = metrics.dp(SIDE)
+    val side = metrics.dp(WEB_HEADING_LEFT)
+    val headingShift = remember(headingText, fontScale) { webHeadingShift(headingText, fontScale) }
+    val heroTop = WEB_HERO_TOP + headingShift
+    val partHeight = webPartHeight(headingText, fontScale)
     val ui =
         HomeBWebUi(
             phase =
@@ -252,76 +203,45 @@ fun HomeBWeb(
                 },
             trail = sessionState.trail,
         )
-    val samplePlaying = stringResource(Res.string.metroloop_homeb_web_sample_playing)
-    val wholeSong = stringResource(Res.string.metroloop_homeb_web_whole_song)
-    val songPaused = stringResource(Res.string.metroloop_homea_web_full_song_paused)
+    val moving = tapped != null && tapped != stop.centre.id
+    val heroId = tapped ?: stop.centre.id
+    val heroArtist = artists[heroId] ?: stop.centre.takeIf { it.id == heroId } ?: ArtistItem(heroId, "", null)
+    val presentation = remember(ui, moving, heroId) { webHeroPresentation(ui, moving = moving, heroArtistId = heroId) }
+    val centreName = heroArtist.title
 
-    // The panels and their facts are one pure layout, the same one the tests check. The big panel says the mockup's
-    // "You play them most" only when the picks say it is true; the five around it say what they are.
-    val panels =
-        floatingPanels(stop) { place, centre, _ ->
-            when {
-                centre -> {
-                    when {
-                        ui.phase == ClipPhase.PLAYING -> samplePlaying
-                        ui.phase == ClipPhase.FULL_SONG -> if (ui.fullSongPaused) songPaused else wholeSong
-                        stop.mostPlayed -> playMost
-                        else -> null
-                    }
-                }
-
-                place.width < SHORT_FACT_WIDTH -> {
-                    like
-                }
-
-                else -> {
-                    similar
-                }
-            }
-        }
-    val shown = floatingTargets(panels)
-    val targets = tapped?.let { optimisticFloatingTargets(shown, it) } ?: shown
-    val animationsOn = LocalHomeBAnimations.current
-    val motions = rememberFloatingMotions(targets, artists, animationsOn)
-    val centreId = targets.firstOrNull { it.centre }?.artistId
-    val centreName = centreId?.let { artists[it]?.title } ?: stop.centre.title
-    // The fact of the tapped panel belongs to the old web while it moves to the middle, so it is left out.
-    val facts = panels.associate { it.artistId to it.factText }
-    val shownFacts = tapped?.let { facts - it } ?: facts
-
-    // What the big panel says and does: the same as Mural. The middle always goes to the session. During a move it cancels the
-    // waiting tap and stops any clip, so that is what its label says. With no song or with clips off it is a plain label.
-    val middleName = centreName
-    val hearAgain = stringResource(Res.string.metroloop_homeb_web_middle_hear_again, middleName)
-    val stopSample = stringResource(Res.string.metroloop_homeb_web_middle_stop, middleName)
-    val pauseFull = stringResource(Res.string.metroloop_homeb_web_middle_pause_full, middleName)
-    val resumeFull = stringResource(Res.string.metroloop_homeb_web_middle_resume_full, middleName)
-    val middleLabel: String =
-        when {
-            ui.fullSong && tapped == null -> if (ui.fullSongPaused) resumeFull else pauseFull
-            tapped != null -> stopSample
-            !ui.clipsAllowed || view.noSample -> middleName
-            ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.LOADING -> stopSample
-            else -> hearAgain
-        }
-    val middleEnabled = tapped != null || ui.fullSong || (ui.clipsAllowed && !view.noSample)
-    val lineOn = webVisible && (ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.FULL_SONG)
-    val tick = rememberFrameTick(lineOn, animationsOn)
+    val clipLineOn = webVisible && (ui.phase == ClipPhase.PLAYING || ui.phase == ClipPhase.FULL_SONG)
+    val tick = rememberFrameTick(clipLineOn, animationsOn)
     val panelLine =
-        if (tapped == null && ui.phase != ClipPhase.IDLE) {
-            PanelLine(bar = ui.fullSong, progress = if (ui.phase == ClipPhase.LOADING) LoadingLine else progress, tick = { tick.longValue })
+        if (presentation.lineVisible) {
+            PanelLine(
+                bar = presentation.lineBar,
+                progress = if (presentation.lineLoading) LoadingLine else progress,
+                tick = { tick.longValue },
+            )
         } else {
             null
         }
-    val readingIndex = panels.withIndex().associate { (index, panel) -> panel.artistId to index }
+
+    val suggestionArtists =
+        remember(stop) {
+            val artistsById = (listOf(stop.centre) + stop.around).associateBy { it.id }
+            webNodes(stop).drop(1).mapNotNull { artistsById[it.artistId] }
+        }
+    val spots = remember(suggestionArtists, headingShift) { webSuggestionSpots(suggestionArtists.map { it.id }, headingShift) }
+    // A tap keeps the suggestions that are there until the new web brings new ones.
+    val targets =
+        remember(spots) {
+            spots.map { SuggestionTarget(it.artistId, it.box, it.coverSize, it.dark, it.index) }
+        }
+    val motions = rememberSuggestionMotions(targets, artists, animationsOn, heroTop)
 
     // T86: the outer artists start loading once the web is a quarter in view.
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val viewportUnits = if (metrics.scale > 0f) windowHeight / (density.density * metrics.scale) else 0f
-    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop, resync) {
+    LaunchedEffect(sceneTop, metrics.scale, viewportUnits, stop, resync, partHeight) {
         if (viewportUnits <= 0f) return@LaunchedEffect
         snapshotFlow {
-            webPartVisibleFraction(sceneTop, WEB_SECTION_HEIGHT, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
+            webPartVisibleFraction(sceneTop, partHeight, scroll(), viewportUnits) >= WEB_PREFETCH_VIEWPORT_FRACTION
         }.distinctUntilChanged().collectLatest { visible ->
             webVisible = visible
             if (visible) actions.prefetchWeb()
@@ -336,13 +256,11 @@ fun HomeBWeb(
         if (centre) {
             session.onMiddleTap()
         } else {
-            // Every outer or trail tap starts its own move; the answer of an older one is ignored.
             val mine = moves.begin(artist.id)
             session.onOuterTap(artist)
-            // If the web has not moved when this ends, the panels go back; if the artist has no similar artists, open
-            // that artist's page instead of leaving a dead-end web.
             actions.goTo(artist) { result ->
                 if (!moves.finish(mine)) return@goTo
+                if (result != WebMoveResult.MOVED) AnderClipLog.webMove("failed")
                 session.onMoveFinished(artist.id, result == WebMoveResult.MOVED)
                 if (active && result == WebMoveResult.NO_SIMILAR) {
                     actions.openArtist(artist.id)
@@ -359,383 +277,216 @@ fun HomeBWeb(
             onTrail = { artist -> tap(ArtistItem(artist.id, artist.name, artist.pictureUrl), centre = false) },
         )
 
-    Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
-        Text(
-            text = headingText,
-            modifier =
-                Modifier
-                    .offset(x = side, y = metrics.dp(HEADING_TOP))
-                    .width(metrics.dp(FLOATING_ORIGIN_X * 2f - SIDE * 2f))
-                    .semantics {
-                        heading()
-                        traversalIndex = HEADING_ORDER
-                    },
-            color = look.ink,
-            fontFamily = homeFontFamily(),
-            fontWeight = FontWeight.Bold,
-            fontSize = (webHeadingSp(headingText, FLOATING_ORIGIN_X * 2f - SIDE * 2f, HEADING_SP, fontScale) * metrics.scale).sp,
-            letterSpacing = (-0.04).em,
-            maxLines = 2,
-        )
-        Box(
-            Modifier
-                .offset(y = metrics.dp(FLOATING_SCENE_TOP))
-                .fillMaxWidth()
-                .height(metrics.dp(FLOATING_DRAW_HEIGHT))
-                .floatingSceneTilt(sceneTop, scroll, animationsOn, metrics)
-                .semantics {
-                    isTraversalGroup = true
-                    traversalIndex = SCENE_ORDER
-                },
-        ) {
-            // Fading panels go under everything; the rest are back to front, so the front panel is drawn last.
-            motions
-                .sortedWith(compareBy<FloatingMotion> { if (it.fading) 0 else 1 }.thenBy { it.targetDepth })
-                .forEach { motion ->
-                    key(motion.artistId) {
-                        FloatingPanelView(
-                            motion = motion,
-                            centre = motion.artistId == centreId,
-                            fact = shownFacts[motion.artistId],
-                            centreName = centreName,
-                            look = look,
-                            metrics = metrics,
-                            pxPerDesign = pxPerDesign,
-                            fontScale = fontScale,
-                            animationsOn = animationsOn,
-                            readingIndex = readingIndex[motion.artistId] ?: 0,
-                            middleLabel = middleLabel,
-                            middleEnabled = middleEnabled,
-                            line = panelLine,
-                        ) { artist -> tap(artist, motion.artistId == centreId) }
-                    }
-                }
-        }
-        // The song card and the trail, under the scene (T89). They are drawn only when the page passes the sound's state.
-        run {
-            ui.card?.let { card ->
-                Box(
-                    Modifier.fillMaxSize().semantics {
-                        isTraversalGroup = true
-                        traversalIndex = CARD_ORDER
-                    },
-                ) {
-                    HomeBWebCard(card, ui.fullSong, look, metrics, pxPerDesign, fontScale, taps)
-                }
-            }
-            Box(
-                Modifier.fillMaxSize().semantics {
-                    isTraversalGroup = true
-                    traversalIndex = TRAIL_ORDER
-                },
-            ) {
-                HomeBWebTrail(ui.trail, look, metrics, animationsOn, fontScale, pxPerDesign, taps.onTrail)
-            }
-        }
-    }
-}
-
-/** The line on the big panel: along its edge for a clip, along its bottom for a Full song. */
-private class PanelLine(
-    val bar: Boolean,
-    val progress: () -> Float,
-    /** The frame time, read only while drawing, so the line moves without recomposing. */
-    val tick: () -> Long,
-)
-
-private val LoadingLine: () -> Float = { WEB_LINE_LOADING }
-
-/** TalkBack's order: the heading, the song card with its buttons, the scene's panels, the trail. */
-private const val HEADING_ORDER = 0f
-private const val CARD_ORDER = 1f
-private const val SCENE_ORDER = 2f
-private const val TRAIL_ORDER = 3f
-
-/** One panel: its background, cover, name and fact, one button, moved and scaled by its depth. */
-@Composable
-private fun FloatingPanelView(
-    motion: FloatingMotion,
-    centre: Boolean,
-    fact: String?,
-    centreName: String,
-    look: HomeLook,
-    metrics: HomeBMetrics,
-    pxPerDesign: Float,
-    fontScale: Float,
-    animationsOn: Boolean,
-    readingIndex: Int,
-    middleLabel: String?,
-    middleEnabled: Boolean,
-    line: PanelLine?,
-    onTap: (ArtistItem) -> Unit,
-) {
-    val artist = motion.artist ?: return
-    val place = motion.currentPlace()
-    // The fact is fitted with the font's own widths, so it wraps or shortens only between whole words.
     val family = homeFontFamily()
     val factStyle =
         TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Medium,
-            fontSize = ((if (centre) FLOATING_HERO_FACT_SP else FLOATING_SMALL_FACT_SP) * metrics.scale).sp,
+            fontSize = (WEB_FACT_SP * metrics.scale).sp,
+            letterSpacing = 0.01.em,
         )
-    val measureFact = rememberWordMeasure(factStyle, pxPerDesign)
-    val content = floatingContent(place, artist.title, fact, fontScale, centre, measureFact)
-    val text = floatingScreenText(content.nameSp, centre, metrics.scale)
-    val dark = !centre && motion.dark
-    val label =
-        if (centre && middleLabel != null) {
-            middleLabel
-        } else if (centre) {
-            if (fact == null) {
-                stringResource(Res.string.metroloop_homeb_web_open_artist, artist.title)
-            } else {
-                stringResource(Res.string.metroloop_homeb_web_open_fact, artist.title, fact)
-            }
-        } else {
-            stringResource(Res.string.metroloop_homeb_web_go_similar, artist.title, centreName)
-        }
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val press by animateFloatAsState(
-        targetValue = if (pressed) PRESS_SCALE else 1f,
-        animationSpec = if (animationsOn) tween(PRESS_MS) else snap(),
-        label = "webPanelPress",
-    )
-    var loadFailed by remember(artist.thumbnail) { mutableStateOf(false) }
-    val noPicture = artist.thumbnail.isNullOrBlank() || loadFailed
-    val coverSize = metrics.dp(content.cover.width)
-    val base =
-        Modifier
-            .offset {
-                IntOffset(
-                    (place.left * pxPerDesign).roundToInt(),
-                    (place.top * pxPerDesign).roundToInt(),
-                )
-            }.size(metrics.dp(place.width), metrics.dp(place.height))
-            .graphicsLayer {
-                val scale = floatingDepthScale(place.depth)
-                scaleX = scale
-                scaleY = scale
-                transformOrigin =
-                    TransformOrigin(
-                        (FLOATING_ORIGIN_X - place.left) / place.width.coerceAtLeast(1f),
-                        (FLOATING_ORIGIN_Y - place.top) / place.height.coerceAtLeast(1f),
-                    )
-                alpha = motion.alpha.value
-            }
-    // A fading panel is only a picture on its way out: it takes no taps and is not read by TalkBack.
-    val modifier =
-        when {
-            motion.fading -> {
-                base
-            }
+    val factMeasure = rememberWebMeasure(factStyle, WEB_FACT_SP, pxPerDesign)
+    val similar = stringResource(Res.string.metroloop_homeb_web_similar, centreName)
+    val factLayout =
+        remember(similar, fontScale, factMeasure, headingShift) { webFactLayout(similar, fontScale, factMeasure, headingShift) }
+    val headingSp = remember(headingText, fontScale) { webHeadingSp(headingText, WEB_HEADING_WIDTH, WEB_HEADING_SP, fontScale) }
 
-            // Clips are off: the big panel only says who it is, and takes no tap.
-            centre && !middleEnabled -> {
-                base.semantics(mergeDescendants = true) {
-                    contentDescription = label
-                    traversalIndex = readingIndex.toFloat()
-                }
-            }
-
-            else -> {
-                base
-                    .clickable(
-                        interactionSource = source,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { onTap(artist) },
-                    ).semantics(mergeDescendants = true) {
-                        contentDescription = label
-                        role = Role.Button
-                        traversalIndex = readingIndex.toFloat()
-                    }
-            }
-        }
-
-    Box(modifier) {
+    Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
+        Text(
+            text = headingText,
+            modifier =
+                Modifier
+                    .offset(x = side, y = metrics.dp(WEB_HEADING_TOP))
+                    .width(metrics.dp(WEB_HEADING_WIDTH))
+                    .semantics {
+                        heading()
+                        traversalIndex = HEADING_ORDER
+                    },
+            color = look.ink,
+            fontFamily = family,
+            fontWeight = FontWeight.Bold,
+            fontSize = (headingSp * metrics.scale).sp,
+            lineHeight = (headingSp * WEB_HEADING_LINE * metrics.scale).sp,
+            letterSpacing = (-0.04).em,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
         Box(
             Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = press
-                    scaleY = press
-                }.homeBPanel(look, dark = dark)
-                .clip(PanelShape)
-                .then(
-                    if (centre &&
-                        line != null
-                    ) {
-                        Modifier.webProgressLine(look.accent, metrics.scale, line.bar, line.progress, line.tick)
-                    } else {
-                        Modifier
-                    },
-                ),
+                .offset(y = metrics.dp(heroTop))
+                .fillMaxWidth()
+                .height(metrics.dp(WEB_SCENE_HEIGHT))
+                .webSceneTilt(sceneTop, heroTop, scroll, animationsOn, metrics)
+                .semantics {
+                    isTraversalGroup = true
+                    traversalIndex = SCENE_ORDER
+                },
         ) {
-            PanelCover(
-                artist = artist,
+            HomeBWebHero(
+                artist = heroArtist,
+                card = ui.card,
+                presentation = presentation,
                 look = look,
-                missing = noPicture,
-                size = coverSize,
-                loadSize = metrics.dp(HERO_COVER),
-                top = metrics.dp(content.cover.top),
-                left = metrics.dp(content.cover.left),
-                onError = { loadFailed = true },
+                metrics = metrics,
+                fontScale = fontScale,
+                pxPerDesign = pxPerDesign,
+                animationsOn = animationsOn,
+                line = panelLine,
+                taps = taps,
+                traversalBase = 0f,
             )
             Text(
-                text = artist.title,
+                text = similar,
                 modifier =
                     Modifier
-                        .offset(x = metrics.dp(content.name.left), y = metrics.dp(content.name.top))
-                        .width(metrics.dp(content.name.width))
-                        .clearAndSetSemantics { },
-                color = if (dark) WebPanelDarkInk else WebPanelInk,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Bold,
-                fontSize = text.nameSp.sp,
-                lineHeight = text.nameLineSp.sp,
-                letterSpacing = (-0.05).em,
-                maxLines = content.nameLines.coerceAtLeast(1),
-                overflow = TextOverflow.Ellipsis,
+                        .offset(x = metrics.dp(factLayout.box.left), y = metrics.dp(factLayout.box.top - heroTop))
+                        .width(metrics.dp(factLayout.box.width))
+                        .semantics { traversalIndex = 5f },
+                color = look.inkSoft,
+                fontFamily = family,
+                fontWeight = FontWeight.Medium,
+                fontSize = (factLayout.sp * metrics.scale).sp,
+                lineHeight = (factLayout.sp * WEB_FACT_LINE * metrics.scale).sp,
+                letterSpacing = 0.01.em,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
-            if (content.factText != null && content.fact != null) {
-                Text(
-                    text = content.factText,
-                    modifier =
-                        Modifier
-                            .offset(x = metrics.dp(content.fact.left), y = metrics.dp(content.fact.top))
-                            .width(metrics.dp(content.fact.width))
-                            .clearAndSetSemantics { },
-                    color = if (dark) WebPanelDarkInkSoft else WebPanelInkSoft,
-                    fontFamily = homeFontFamily(),
-                    fontWeight = FontWeight.Medium,
-                    fontSize = text.factSp.sp,
-                    lineHeight = text.factLineSp.sp,
-                    maxLines = content.factLines.coerceAtLeast(1),
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            motions
+                .sortedWith(compareBy<SuggestionMotion> { if (it.fading) 0 else 1 }.thenBy { it.targetIndex })
+                .forEach { motion ->
+                    val artist = motion.artist ?: return@forEach
+                    key(motion.artistId) {
+                        HomeBWebSuggestionPanel(
+                            artist = artist,
+                            rect = motion.currentBox(),
+                            contentWidth = motion.contentWidth,
+                            contentHeight = motion.contentHeight,
+                            coverSize = motion.coverSize,
+                            dark = motion.dark,
+                            alpha = motion.alpha.value,
+                            fading = motion.fading,
+                            heroTop = heroTop,
+                            centreName = centreName,
+                            look = look,
+                            metrics = metrics,
+                            fontScale = fontScale,
+                            pxPerDesign = pxPerDesign,
+                            animationsOn = animationsOn,
+                            traversalIndex = 6f + motion.targetIndex,
+                            onClick = { tappedArtist -> tap(tappedArtist, centre = false) },
+                        )
+                    }
+                }
+        }
+        Box(
+            Modifier.fillMaxSize().semantics {
+                isTraversalGroup = true
+                traversalIndex = TRAIL_ORDER
+            },
+        ) {
+            HomeBWebTrail(ui.trail, look, metrics, animationsOn, fontScale, pxPerDesign, headingShift, taps.onTrail)
         }
     }
 }
 
-/** The cover at the panel's bottom right; a picture is loaded at [loadSize], the big panel's, so it stays sharp as it grows. */
-@Composable
-private fun PanelCover(
-    artist: ArtistItem,
-    look: HomeLook,
-    missing: Boolean,
-    size: Dp,
-    loadSize: Dp,
-    top: Dp,
-    left: Dp,
-    onError: () -> Unit,
-) {
-    Box(
-        Modifier
-            .offset(x = left, y = top)
-            .size(size),
-    ) {
-        if (missing) {
-            HomeBMissingCover(
-                name = artist.title,
-                look = look,
-                shape = RectangleShape,
-                boxSize = size,
-                modifier = Modifier.size(size).clearAndSetSemantics { },
-            )
-        } else {
-            HomeBCoverImage(
-                url = artist.thumbnail.orEmpty(),
-                modifier = Modifier.fillMaxSize(),
-                contentDescription = null,
-                shape = null,
-                loadSize = loadSize,
-                onError = onError,
-            )
-        }
-    }
-}
-
-/**
- * The scene tilt of style B, around the mockup's 540 high centre inside the taller drawing area, so the panels below the
- * old scene still keep the mockup's perspective.
- */
-private fun Modifier.floatingSceneTilt(
+/** The scene tilt of style B, around the scene's middle; zero when the phone's animations are off. */
+private fun Modifier.webSceneTilt(
     sceneTop: Float,
+    heroTop: Float,
     scroll: () -> Float,
     animationsOn: Boolean,
     metrics: HomeBMetrics,
 ): Modifier =
     graphicsLayer {
-        rotationX = sceneTiltX(sceneTop + FLOATING_SCENE_TOP, FLOATING_SCENE_HEIGHT, scroll(), animationsOn)
-        cameraDistance = (FLOATING_PERSPECTIVE / FLOATING_CAMERA_UNIT) * metrics.scale * density
-        transformOrigin = TransformOrigin(0.5f, (FLOATING_SCENE_HEIGHT / 2f) / FLOATING_DRAW_HEIGHT)
+        rotationX = sceneTiltX(sceneTop + heroTop, WEB_SCENE_HEIGHT, scroll(), animationsOn)
+        cameraDistance = (WEB_PERSPECTIVE / FLOATING_CAMERA_UNIT) * metrics.scale * density
+        transformOrigin = TransformOrigin(0.5f, 0.5f)
     }
 
 /**
- * The panels of the web and what they are doing. The first set is simply there; after that a panel moves to its new
- * place and depth, a new one grows from the big panel, and one that is gone fades where it is and is then dropped.
+ * The suggestion panels of the web. The first set is simply there; after that a panel moves to its new place, a new
+ * one grows from the big panel's middle, and one that is gone fades where it is and is then dropped.
  */
 @Composable
-private fun rememberFloatingMotions(
-    targets: List<FloatingTarget>,
+private fun rememberSuggestionMotions(
+    targets: List<SuggestionTarget>,
     artists: Map<String, ArtistItem>,
     animationsOn: Boolean,
-): List<FloatingMotion> {
+    heroTop: Float,
+): List<SuggestionMotion> {
     val motions =
         remember {
             targets.mapTo(mutableStateListOf()) { target ->
-                FloatingMotion(target.artistId, artists[target.artistId], target.place, 1f, target.dark)
+                SuggestionMotion(target.artistId, artists[target.artistId], target.box, target.coverSize, target.dark, 1f, target.index)
             }
         }
-    LaunchedEffect(targets, animationsOn) {
+    LaunchedEffect(targets, animationsOn, heroTop) {
         val wanted = targets.associateBy { it.artistId }
         for (motion in motions.toList()) {
             if (motion.artistId in wanted) continue
             launch {
                 motion.fading = true
                 if (animationsOn) motion.alpha.animateTo(0f, tween(FADE_MS, easing = FadeEasing)) else motion.alpha.snapTo(0f)
-                // A panel that came back while it faded stays.
                 if (motion.fading) motions.remove(motion)
             }
         }
         for (target in targets) {
             val known = motions.firstOrNull { it.artistId == target.artistId }
             val motion =
-                known ?: FloatingMotion(
+                known ?: SuggestionMotion(
                     target.artistId,
                     artists[target.artistId],
-                    enterPlace(target.place),
-                    0f,
+                    enterBox(target.box, heroTop),
+                    target.coverSize,
                     target.dark,
+                    0f,
+                    target.index,
                 ).also { motions += it }
-            motion.targetDepth = target.place.depth
+            motion.coverSize = target.coverSize
             motion.dark = target.dark
+            motion.targetIndex = target.index
+            motion.contentWidth = target.box.width
+            motion.contentHeight = target.box.height
             motion.fading = false
-            launch { motion.moveTo(target.place, animationsOn) }
+            launch { motion.moveTo(target.box, animationsOn) }
         }
     }
     return motions
 }
 
 /** Where a panel that is new to the web starts: small, at the big panel's middle. */
-private fun enterPlace(target: FloatingPlace): FloatingPlace {
+private fun enterBox(
+    target: WebBox,
+    heroTop: Float,
+): WebBox {
     val width = target.width * ENTER_SCALE
     val height = target.height * ENTER_SCALE
-    return FloatingPlace(
-        left = FLOATING_HERO.left + (FLOATING_HERO.width - width) / 2f,
-        top = FLOATING_HERO.top + (FLOATING_HERO.height - height) / 2f,
+    val hero = WebHeroBox.copy(top = heroTop)
+    return WebBox(
+        left = hero.left + (hero.width - width) / 2f,
+        top = hero.top + (hero.height - height) / 2f,
         width = width,
         height = height,
-        depth = FLOATING_HERO.depth,
     )
 }
 
+/** Every artist the web can put in its middle: the current web and everyone on the trail. */
+internal fun webKnownArtists(
+    stop: WebStop,
+    trail: List<TrailArtist>,
+): Map<String, ArtistItem> {
+    val out = HashMap<String, ArtistItem>()
+    out[stop.centre.id] = stop.centre
+    stop.around.forEach { out.putIfAbsent(it.id, it) }
+    trail.forEach { artist -> out.putIfAbsent(artist.id, ArtistItem(artist.id, artist.name, artist.pictureUrl)) }
+    return out
+}
+
 /** Moves and fades [this] to [target]; with animations off it is simply there. */
-private suspend fun FloatingMotion.moveTo(
-    target: FloatingPlace,
+private suspend fun SuggestionMotion.moveTo(
+    target: WebBox,
     animate: Boolean,
 ) {
     if (!animate) {
@@ -743,7 +494,6 @@ private suspend fun FloatingMotion.moveTo(
         top.snapTo(target.top)
         width.snapTo(target.width)
         height.snapTo(target.height)
-        depth.snapTo(target.depth)
         alpha.snapTo(1f)
         return
     }
@@ -753,6 +503,5 @@ private suspend fun FloatingMotion.moveTo(
         launch { top.animateTo(target.top, tween(MOVE_MS, easing = MoveEasing)) }
         launch { width.animateTo(target.width, tween(MOVE_MS, easing = MoveEasing)) }
         launch { height.animateTo(target.height, tween(MOVE_MS, easing = MoveEasing)) }
-        launch { depth.animateTo(target.depth, tween(MOVE_MS, easing = MoveEasing)) }
     }
 }
