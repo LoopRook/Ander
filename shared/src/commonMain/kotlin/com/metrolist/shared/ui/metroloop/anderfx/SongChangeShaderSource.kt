@@ -142,6 +142,11 @@ internal val ANDER_FX_THICK_GLASS_SOURCE: String =
 internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
     ANDER_FX_SONG_CHANGE_HEAD + ANDER_FX_NOISE + ANDER_FX_SWEEP +
         """
+        // The picture's colour at one fixed spot of a tilted grid.
+        float3 spot(float2 g, float3 own) {
+          float2 h = g / 4.2;
+          return coverOr((float2(0.809 * h.x - 0.588 * h.y, 0.809 * h.y + 0.588 * h.x) + 0.5) * uSize, own);
+        }
         float4 effect(float2 px) {
           float2 u = px / uSize;
           float s = along(u);
@@ -163,18 +168,22 @@ internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
           float3 own = cover(px);
           float3 pic = coverOr(px + slide * uSize, own);
 
-          // Pools: three soft samples of the picture's own colours, blended by slowly turning weights on a grid
-          // that the wave twists. Continuous sampling leaves no cell corners, sides or steps on hard-edged covers.
+          // Pools: nine fixed spots of the picture on a grid that the wave twists. Only single colours are read, never a bent
+          // copy of the picture, so no detail shows through like glass. The quadratic B-spline weights carry both colour
+          // and slope across the cells, so no blocks show either.
           float2 v = u - 0.5 + w * float2(1.0, 1.3) * near + w.yx * 0.30 + back * d * 0.22;
-          float2 tilt = float2(0.809 * v.x + 0.588 * v.y, 0.809 * v.y - 0.588 * v.x);
-          float3 s0 = coverOr((0.5 + v + float2(-0.20, -0.11)) * uSize, own);
-          float3 s1 = coverOr((0.5 + v + float2(0.18, -0.15)) * uSize, own);
-          float3 s2 = coverOr((0.5 + v + float2(0.02, 0.22)) * uSize, own);
-          float w0 = 0.5 + 0.5 * sin(tilt.x * 6.0 + tilt.y * 2.4 + 0.7);
-          float w1 = 0.5 + 0.5 * sin(tilt.y * 6.5 - tilt.x * 2.0 + 2.4);
-          float w2 = 0.5 + 0.5 * sin((tilt.x - tilt.y) * 5.2 + 4.3);
-          float wsum = max(w0 + w1 + w2, 0.001);
-          float3 pool = (s0 * w0 + s1 * w1 + s2 * w2) / wsum;
+          float2 g = float2(0.809 * v.x + 0.588 * v.y, 0.809 * v.y - 0.588 * v.x) * 4.2;
+          float2 c = floor(g + 0.5);
+          float2 f = g - c;
+          float2 lo = 0.5 * (0.5 - f) * (0.5 - f);
+          float2 mid = 0.75 - f * f;
+          float2 hi = 0.5 * (0.5 + f) * (0.5 + f);
+          float3 r0 = spot(c + float2(-1.0, -1.0), own) * lo.x + spot(c + float2(0.0, -1.0), own) * mid.x
+                    + spot(c + float2(1.0, -1.0), own) * hi.x;
+          float3 r1 = spot(c + float2(-1.0, 0.0), own) * lo.x + spot(c, own) * mid.x + spot(c + float2(1.0, 0.0), own) * hi.x;
+          float3 r2 = spot(c + float2(-1.0, 1.0), own) * lo.x + spot(c + float2(0.0, 1.0), own) * mid.x
+                    + spot(c + float2(1.0, 1.0), own) * hi.x;
+          float3 pool = r0 * lo.y + r1 * mid.y + r2 * hi.y;
           float grey = dot(pool, float3(0.3, 0.55, 0.15));
           pool = clamp(mix(float3(grey), pool, 1.12), float3(0.0), float3(1.0));
 

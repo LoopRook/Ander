@@ -407,6 +407,27 @@ class AnderFxAlphaPixelTest {
         }
     }
 
+    /** Fine stripes must vanish in the middle of Soft colours: pools of plain colour, not a bent copy of the picture. */
+    @Test
+    fun softColoursMeltIntoPlainPoolsWithoutPictureDetail() {
+        val stripes = coverBytes(variant = 0, transparentBottom = false)
+        for (i in 0 until width * height) {
+            val light = if ((i % width) / 2 % 2 == 0) 230 else 25
+            packRgba(stripes, i * 4, light, light, light, 255)
+        }
+        val image = makeImage(stripes)
+        val frame = composeNew(SongChangeEffect.SOFT_COLOURS, image, image, 0.5f)
+        val window = width / 10
+        for (y in 0 until height) {
+            val steps =
+                IntArray(width - 1) { x ->
+                    abs(unpackRgba(frame, (y * width + x + 1) * 4)[0] - unpackRgba(frame, (y * width + x) * 4)[0])
+                }
+            val calmest = (0..steps.size - window).minOf { from -> (from until from + window).maxOf { steps[it] } }
+            assertTrue(calmest <= 12, "row $y still shows picture detail in the pools, step $calmest")
+        }
+    }
+
     @Test
     fun aMissingNewCoverKeepsTheOldCoverUntilTheWavePassesWithoutBlack() {
         val oldImage = makeImage(coverBytes(variant = 0, transparentBottom = false))
