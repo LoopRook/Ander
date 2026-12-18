@@ -16,7 +16,7 @@ enum class MetroLoopPlayerLayout { AUTO, METROLIST, METROLOOP }
 enum class SongTransitionStyle { AUTO, METROLIST, CLASSIC, WET_INK, PRINT_DOTS, THICK_GLASS, SOFT_COLOURS }
 
 // T101: the Live Background look, stored under metroloop_live_background_look as an ordinal, append only.
-enum class LiveBackgroundLook { FLOW, CREAM, TWIN_WHIRL }
+enum class LiveBackgroundLook { FLOW, CREAM, TWIN_WHIRL, MIST }
 
 // METROLIST means the existing sliderStyle setting applies.
 // LINEAR_GLOW is appended (ordinal 3) so stored ordinals keep their meaning.

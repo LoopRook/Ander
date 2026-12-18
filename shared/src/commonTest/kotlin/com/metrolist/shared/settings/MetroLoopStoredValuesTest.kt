@@ -242,7 +242,7 @@ class MetroLoopStoredValuesTest {
         )
         assertEquals(listOf("AUTO", "METROLIST", "SQUIGGLY", "LINEAR_GLOW"), ProgressBarStyle.entries.map { it.name })
         assertEquals(listOf("AUTO", "ON", "OFF"), MetroLoopToggle.entries.map { it.name })
-        assertEquals(listOf("FLOW", "CREAM", "TWIN_WHIRL"), LiveBackgroundLook.entries.map { it.name })
+        assertEquals(listOf("FLOW", "CREAM", "TWIN_WHIRL", "MIST"), LiveBackgroundLook.entries.map { it.name })
     }
 
     @Test

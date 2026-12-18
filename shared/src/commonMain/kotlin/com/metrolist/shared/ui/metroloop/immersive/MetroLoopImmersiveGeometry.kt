@@ -73,7 +73,7 @@ internal class ImmersiveCrop {
  * The cover's gentle dissolve into the background. The sharp cover fades over its own blurred lower colours from
  * [IMMERSIVE_FADE_START] to [IMMERSIVE_FADE_END] with an eased, zero-slope ramp so no front or edge shows; the blurred
  * colours then dissolve into the moving background from [IMMERSIVE_UNDERLAY_FADE_START] to the bottom, so the moving
- * colours only join further down. Same fade for all three Live Background looks; the background itself is not dimmed.
+ * colours only join further down. Same fade for Flow, Cream and Twin whirl; the background itself is not dimmed.
  */
 internal const val IMMERSIVE_FADE_START = 0.40f
 internal const val IMMERSIVE_FADE_END = 0.84f
@@ -99,6 +99,16 @@ internal fun immersiveFadeAlpha(fraction: Float): Float {
 internal fun immersiveUnderlayFadeAlpha(fraction: Float): Float {
     val f = fraction.coerceIn(0f, 1f)
     return 1f - smootherStep(IMMERSIVE_UNDERLAY_FADE_START, 1f, f)
+}
+
+/** Over Mist the sharp cover stays whole for longer and dissolves straight into its own blur, between these two heights. */
+internal const val IMMERSIVE_MELT_START = 0.70f
+internal const val IMMERSIVE_MELT_END = 0.964f
+
+/** Opacity of the sharp cover over Mist at [fraction] of the art's height, with flat ends so no edge shows. */
+internal fun immersiveMeltAlpha(fraction: Float): Float {
+    val t = ((fraction - IMMERSIVE_MELT_START) / (IMMERSIVE_MELT_END - IMMERSIVE_MELT_START)).coerceIn(0f, 1f)
+    return 1f - t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
 /** Stops of the masks that fade the bottom of the art into the background: vertical position, then opacity. */

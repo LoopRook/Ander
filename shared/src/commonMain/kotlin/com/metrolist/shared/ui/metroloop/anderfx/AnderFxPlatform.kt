@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.metrolist.shared.settings.LiveBackgroundLook
+import com.metrolist.shared.ui.metroloop.background.MistCover
 
 /** A compiled song-change shader. One RuntimeShader per effect for the process; each draw layer passes its own role. */
 internal interface SongChangeShader {
@@ -35,7 +36,34 @@ internal interface AnderFxBackgroundShader {
     )
 }
 
-/** Returns the compiled shader for [look], or null when this platform or device has none (caller draws the gradient). */
+/** The compiled Mist shader. It reads the blurred cover, so it is not an [AnderFxBackgroundShader]. */
+internal interface MistShader {
+    /**
+     * Called every frame: implementations must not allocate unless [cover] changed.
+     *
+     * @param layer 0 for the cover underneath, 1 for the one fading in over it; each keeps its own shader.
+     * @param artHeightPx where the full-width art ends.
+     * @param open 1 while no full-width art is shown, so the whole height is darkened for text.
+     */
+    fun draw(
+        scope: DrawScope,
+        layer: Int,
+        cover: MistCover,
+        alpha: Float,
+        timeSeconds: Float,
+        artHeightPx: Float,
+        open: Float,
+    )
+}
+
+/** Returns the compiled Mist shader, or null when this platform or device has none (caller draws the gradient). */
+@Composable
+internal expect fun rememberMistShader(): MistShader?
+
+/**
+ * Returns the compiled shader for [look], or null when this platform or device has none (caller draws the gradient). Always
+ * null for Mist, which has its own ([rememberMistShader]).
+ */
 @Composable
 internal expect fun rememberAnderFxBackgroundShader(look: LiveBackgroundLook): AnderFxBackgroundShader?
 

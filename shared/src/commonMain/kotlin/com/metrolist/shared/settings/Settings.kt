@@ -190,6 +190,7 @@ import com.metrolist.shared.constants.MetroLoopLiveBackgroundLookKey // MetroLoo
 import com.metrolist.shared.constants.MetroLoopLyricsBlurKey // MetroLoop: lyrics style key
 import com.metrolist.shared.constants.MetroLoopLyricsStyleKey // MetroLoop: lyrics style key
 import com.metrolist.shared.constants.MetroLoopMatchTempoKey // MetroLoop: Automix phase B key
+import com.metrolist.shared.constants.MetroLoopMovingBackgroundKey // MetroLoop: T104 moving background key
 import com.metrolist.shared.constants.MetroLoopPlayerLayoutKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopPlayerMorphKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopPressSquishKey // MetroLoop: style key
@@ -1153,6 +1154,7 @@ class Settings(
     var metroLoopTextBlurIn by preference(MetroLoopTextBlurInKey, MetroLoopToggle.ON)
     var metroLoopLiveBackground by preference(MetroLoopLiveBackgroundKey, MetroLoopToggle.ON)
     var metroLoopLiveBackgroundLook by preference(MetroLoopLiveBackgroundLookKey, LiveBackgroundLook.FLOW)
+    var metroLoopMovingBackground by preference(MetroLoopMovingBackgroundKey, true) // MetroLoop: T104, outside the presets
     var metroLoopImmersiveArtwork by preference(MetroLoopImmersiveArtworkKey, MetroLoopToggle.ON)
     private var metroLoopSongTransitionV2 by preference(MetroLoopSongTransitionV2Key, false)
 

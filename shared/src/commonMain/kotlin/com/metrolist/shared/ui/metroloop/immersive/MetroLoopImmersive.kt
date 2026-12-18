@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 
 private const val LYRICS_TWEEN_MS = 260
@@ -29,6 +30,9 @@ internal class MetroLoopImmersive(
 ) {
     /** 0 = hidden, 1 = full bleed. Read it in draw and layer blocks only. */
     val progress = Animatable(initial)
+
+    /** Height of the full-bleed art as laid out, 0 before that. Mist starts where the art ends. Read it in draw blocks only. */
+    val artHeightPx = mutableFloatStateOf(0f)
 }
 
 /**

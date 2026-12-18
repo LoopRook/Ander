@@ -58,6 +58,16 @@ class MetroLoopImmersiveGeometryTest {
     }
 
     @Test
+    fun overMistTheCoverStaysWholeLongerAndIsGoneBeforeItsEdge() {
+        near(1f, immersiveMeltAlpha(0f))
+        near(1f, immersiveMeltAlpha(IMMERSIVE_MELT_START))
+        near(0.5f, immersiveMeltAlpha((IMMERSIVE_MELT_START + IMMERSIVE_MELT_END) / 2f))
+        near(0f, immersiveMeltAlpha(IMMERSIVE_MELT_END))
+        near(0f, immersiveMeltAlpha(1f))
+        for (i in 1..100) assertTrue(immersiveMeltAlpha(i / 100f) <= immersiveMeltAlpha((i - 1) / 100f) + 1e-6f, "i=$i")
+    }
+
+    @Test
     fun theFadeTablesMatchTheirFunctionsAndSpanTheArt() {
         assertEquals(ImmersiveFadePositions.size, ImmersiveFadeAlphas.size)
         assertEquals(ImmersiveFadePositions.size, ImmersiveUnderlayFadeAlphas.size)

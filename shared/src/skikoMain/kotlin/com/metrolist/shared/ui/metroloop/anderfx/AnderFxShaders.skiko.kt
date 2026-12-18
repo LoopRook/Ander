@@ -16,6 +16,9 @@ internal actual fun rememberSongChangeShader(effect: SongChangeEffect): SongChan
 internal actual fun rememberAnderFxBackgroundShader(look: LiveBackgroundLook): AnderFxBackgroundShader? = null
 
 @Composable
+internal actual fun rememberMistShader(): MistShader? = null
+
+@Composable
 actual fun Modifier.metroLoopBloomOverlay(
     progress: () -> Float,
     origin: () -> Offset,
