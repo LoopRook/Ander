@@ -8,10 +8,10 @@ package com.metrolist.android.ui.metroloop
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
-class PlayerSheetForSongTest {
+class SheetMoveTest {
     @Test
     fun withNoSongTheSheetGoesAway() = assertEquals(SheetMove.DISMISS, sheetMoveForSong(false, true, EXPANDED_ANCHOR))
 

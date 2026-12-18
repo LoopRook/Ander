@@ -29,7 +29,8 @@ class HomeCoverTintTest {
         songColor: Color? = song,
         mixColor: Color? = mix,
         pending: Boolean = false,
-    ) = CoverTintInput(rule, play, songId, songColor, mixColor, pending)
+        mixTap: Long = 0L,
+    ) = CoverTintInput(rule, play, songId, songColor, mixColor, pending, mixTap)
 
     @Test
     fun switchOnFollowsTheSongForLightDarkAndSystemSwitchOffAlwaysUsesTheMix() {
@@ -179,6 +180,77 @@ class HomeCoverTintTest {
         assertEquals(mix, s.adopted)
         s = s.step(6_000, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2))
         assertEquals(mix2, s.adopted)
+        assertEquals(COVER_TINT_FADE_MS, s.adoptedFadeMs)
+    }
+
+    @Test
+    fun aTappedMixCoverSettlesIn250msAndFadesIn900ms() {
+        assertEquals(250L, COVER_TINT_MIX_TAP_SETTLE_MS)
+        assertEquals(900, COVER_TINT_MIX_TAP_FADE_MS)
+        var s = CoverTintState().step(0, input(rule = CoverTintRule.ALWAYS_MIX))
+        s = s.step(5_000, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2, mixTap = 1))
+        assertEquals(mix, s.adopted)
+        assertEquals(250L, s.wakeInMs(5_000))
+        s = s.step(5_249, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2, mixTap = 1))
+        assertEquals(mix, s.adopted)
+        s = s.step(5_250, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2, mixTap = 1))
+        assertEquals(mix2, s.adopted)
+        assertEquals(900, s.adoptedFadeMs)
+    }
+
+    @Test
+    fun oneTapSpeedsUpOnlyThatMixChangeNotALaterPauseOrAutomaticChange() {
+        // Mural follows the playing song. A tap on a Your Mix cover while the song plays changes no tint and is used up.
+        var s = CoverTintState().step(0, input(play = CoverPlayState.PLAYING, songColor = song))
+        assertEquals(song, s.adopted)
+        s = s.step(5_000, input(play = CoverPlayState.PLAYING, songColor = song, mixColor = mix2, mixTap = 1))
+        assertEquals(song, s.adopted)
+        // Pausing hands the tint to the mix after today's second, not the tapped 250 ms.
+        s = s.step(10_000, input(play = CoverPlayState.PAUSED, mixColor = mix2, mixTap = 1))
+        assertEquals(song, s.adopted)
+        assertEquals(1_000L, s.wakeInMs(10_000))
+        s = s.step(11_000, input(play = CoverPlayState.PAUSED, mixColor = mix2, mixTap = 1))
+        assertEquals(mix2, s.adopted)
+        assertEquals(COVER_TINT_FADE_MS, s.adoptedFadeMs)
+        // A later automatic mix change (no new tap) keeps the normal second and two seconds.
+        s = s.step(20_000, input(play = CoverPlayState.PAUSED, mixColor = mix, mixTap = 1))
+        assertEquals(mix2, s.adopted)
+        assertEquals(1_000L, s.wakeInMs(20_000))
+        s = s.step(21_000, input(play = CoverPlayState.PAUSED, mixColor = mix, mixTap = 1))
+        assertEquals(mix, s.adopted)
+        assertEquals(COVER_TINT_FADE_MS, s.adoptedFadeMs)
+    }
+
+    @Test
+    fun tappingQuicklyThroughSeveralMixCoversAdoptsOnlyTheLastOne() {
+        var s = CoverTintState().step(0, input(rule = CoverTintRule.ALWAYS_MIX))
+        val cover3 = Color(0xFF9933CC)
+        val cover4 = Color(0xFF3399CC)
+        // Three quick taps: each new tapped cover starts its own 250 ms wait; none of the earlier ones is adopted.
+        s = s.step(5_000, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = mix2, mixTap = 1))
+        s = s.step(5_120, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = cover3, mixTap = 2))
+        s = s.step(5_240, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = cover4, mixTap = 3))
+        assertEquals(mix, s.adopted)
+        assertEquals(250L, s.wakeInMs(5_240))
+        s = s.step(5_489, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = cover4, mixTap = 3))
+        assertEquals(mix, s.adopted)
+        s = s.step(5_490, input(rule = CoverTintRule.ALWAYS_MIX, mixColor = cover4, mixTap = 3))
+        assertEquals(cover4, s.adopted)
+        assertEquals(COVER_TINT_MIX_TAP_FADE_MS, s.adoptedFadeMs)
+    }
+
+    @Test
+    fun songsAndUntappedMixChangesKeepTheirTimesForSlateAndMural() {
+        // Slate's From cover follows the song: a tapped mix input does not change its settle time.
+        val slate = CoverTintRule.SONG_ONLY
+        var s = CoverTintState().step(0, input(rule = slate, mixColor = null))
+        assertEquals(song, s.adopted)
+        s = s.step(10_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null, mixTap = 1))
+        assertEquals(song, s.adopted)
+        assertEquals(5_000L, s.wakeInMs(10_000))
+        s = s.step(15_000, input(rule = slate, songId = "s2", songColor = song2, mixColor = null, mixTap = 1))
+        assertEquals(song2, s.adopted)
+        assertEquals(COVER_TINT_FADE_MS, s.adoptedFadeMs)
     }
 
     @Test

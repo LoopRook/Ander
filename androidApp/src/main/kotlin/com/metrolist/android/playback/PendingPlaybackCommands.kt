@@ -24,29 +24,22 @@ internal class PendingPlaybackCommands {
 }
 
 /**
- * MetroLoop: T85. One waiting request: a newer one replaces it, and one that waited longer than it may is dropped, so a clip
- * never starts long after its tap.
+ * MetroLoop: T85/T103. One waiting request: a newer one replaces it. It waits until the player is there and then runs;
+ * the caller clears it when the wait gets too long.
  */
-internal class LatestRequest(
-    private val now: () -> Long,
-) {
+internal class LatestRequest {
     private var request: (() -> Unit)? = null
-    private var since = 0L
-    private var maxWaitMs = 0L
 
-    fun set(
-        maxWaitMs: Long,
-        request: () -> Unit,
-    ) {
+    val pending: Boolean get() = request != null
+
+    fun set(request: () -> Unit) {
         this.request = request
-        this.maxWaitMs = maxWaitMs
-        since = now()
     }
 
     fun run() {
         val waiting = request ?: return
         request = null
-        if (now() - since <= maxWaitMs) waiting()
+        waiting()
     }
 
     fun clear() {

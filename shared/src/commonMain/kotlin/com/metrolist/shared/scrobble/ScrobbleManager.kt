@@ -72,6 +72,9 @@ class ScrobbleManager internal constructor(
 
     fun carryOver(songId: String) = carry.carryOver(songId)
 
+    /** MetroLoop: T99. A Full song is about to replace [songId]: its session is kept apart, also when the Full song is the same song. */
+    fun setAside(songId: String) = carry.setAside(songId)
+
     private var hasInheritedScrobblePending = false
     private var isScrobbleInFlight = false
     private var songGeneration = 0L

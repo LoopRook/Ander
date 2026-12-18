@@ -69,6 +69,7 @@ import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.decodePersistPlayerState
 import com.metrolist.android.playback.automix.AutomixAnalysisScheduler
 import com.metrolist.android.playback.automix.AutomixTracks
+import com.metrolist.android.playback.sample.AnderClip
 import com.metrolist.android.playback.sample.AndroidFullSongHost // MetroLoop: T87
 import com.metrolist.android.playback.sample.KeptQueueRecord // MetroLoop: T87
 import com.metrolist.android.playback.sample.KeptQueueStorage // MetroLoop: T87
@@ -604,7 +605,7 @@ class MusicService :
                 }
                 return@launch
             }
-            if (resume.isCurrent()) media3Player?.play() else triggerNotificationUpdate()
+            if (resume.isCurrent()) (media3Player as? MediaSessionPlayer)?.playByApp() else triggerNotificationUpdate()
         }
     }
 
@@ -1177,7 +1178,14 @@ class MusicService :
             AndroidFullSongHost(
                 storage = KeptQueueStorage.shared,
                 scope = serviceScope,
-                snapshot = { queueCoordinator.buildPersistPlayerState(keepForFullSong = true) },
+                snapshot = {
+                    // MetroLoop: T99. The Full song can be the very song the owner was playing: its session is set aside by name.
+                    player.currentSong.value?.id?.let { id ->
+                        listeningHistory.setAside(id)
+                        scrobbleManager.setAside(id)
+                    }
+                    queueCoordinator.buildPersistPlayerState(keepForFullSong = true)
+                },
                 liveSession = { queueCoordinator.liveQueueSession() },
                 queueKeys = {
                     player.queueState.value.entries
@@ -1224,6 +1232,7 @@ class MusicService :
                     if (!isDestroying) mainHandler.post { if (!isDestroying) savePlaybackState() }
                 },
                 full = fullSongHost, // MetroLoop: T87
+                trace = AnderClip.trace, // MetroLoop: T103
             )
         sound.setClipsAllowed(clipsAllowedNow())
         // MetroLoop: T87. Any change to the one-song queue we made (another play, add, play next, remove, reorder) drops the
@@ -3203,6 +3212,7 @@ class MusicService :
                             _repeatMode.value,
                             AndroidListenTogetherManager.isGuestPlaybackLocked,
                             hasPlaylistContinuation = queueCoordinator.playlistPage?.hasMore == true,
+                            fullSongActive = webSoundOrNull.value?.fullSongActive == true, // MetroLoop: T103
                         ),
                     canLike = currentSong != null,
                     playbackRequested = playbackRequested,
