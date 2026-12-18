@@ -308,7 +308,9 @@ internal fun DrawScope.drawTimelineRibbon(
             val litHi = maxOf(node.entryX, node.exitX)
             val trackLo = minOf(node.entryX, trackEndX)
             val trackHi = maxOf(node.entryX, trackEndX)
-            val litEndX = litWorldX.coerceIn(litLo, litHi).coerceIn(trackLo, trackHi)
+            val onPhrase = litWorldX.coerceIn(litLo, litHi)
+            // The sung phrase's trail always reaches the ring, even when a very short phrase is sung before its track has opened.
+            val litEndX = if (i == activeIndex) onPhrase else onPhrase.coerceIn(trackLo, trackHi)
             val litEndPx = (stage.screenXDp(litEndX) * d).toFloat()
             if (abs(litEndPx - entryPx) > 0.01f) {
                 drawLine(
