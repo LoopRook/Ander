@@ -2,6 +2,7 @@
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T52: where the web's covers sit. Pure: one centre cover and up to five around it, in the mockup's places.
  * Coordinates are inside the web's own 392 x 404 area, which starts 142 design units into the part.
+ * Slate's web is drawn from the big-panel layout below; Mural still uses the shared webNodes places above.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -97,20 +98,72 @@ fun optimisticWebNodes(
     return listOf(WebNode(tapped.artistId, WEB_CENTRE_X, WEB_CENTRE_Y, CENTRE_SCALE, centre = true))
 }
 
-// ---- T89: Slate's song card, trail and progress line under the floating scene. Design units, like the scene. ----
+// ---- Slate's web, option 1 "All in the big panel": one big panel, two over three suggestions, then the trail. ----
 
-/** The song card starts where the scene part ends (686), the 8 units after the scene included. */
-const val WEB_CARD_TOP = FLOATING_PART_HEIGHT
-const val WEB_CARD_SIDE = 16f
-const val WEB_CARD_WIDTH = 360f
-const val WEB_CARD_HEIGHT = 118f
+/** A box in the web's design units. */
+data class WebBox(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+) {
+    val right: Float get() = left + width
+    val bottom: Float get() = top + height
 
-/** The trail follows the card after 8 units; it is the mockup's 96 tall. */
-const val WEB_TRAIL_TOP = WEB_CARD_TOP + WEB_CARD_HEIGHT + 8f
-const val WEB_TRAIL_HEIGHT = 96f
+    /** True when the two boxes share more than an edge. */
+    fun overlaps(other: WebBox): Boolean = left < other.right && other.left < right && top < other.bottom && other.top < bottom
 
-/** The whole web part: scene, song card and trail. */
-const val WEB_PART_HEIGHT = WEB_TRAIL_TOP + WEB_TRAIL_HEIGHT
+    /** True when ([x], [y]) lies inside or on the edge of this box. */
+    fun contains(
+        x: Float,
+        y: Float,
+    ): Boolean = x >= left && x <= right && y >= top && y <= bottom
+}
+
+/** The phone width the Slate mockup was drawn for. */
+const val WEB_DESIGN_WIDTH = 392f
+
+/** The whole web part, heading included: the mockup's 686. */
+const val WEB_PART_HEIGHT = 686f
+
+/** Side padding of the web's content: 16 units each side, 360 wide. */
+const val WEB_SIDE = 16f
+const val WEB_WIDTH = 360f
+
+/** The big panel: full content width, 236 tall, starting at 92 under the heading. */
+const val WEB_HERO_TOP = 92f
+const val WEB_HERO_LEFT = WEB_SIDE
+const val WEB_HERO_WIDTH = WEB_WIDTH
+const val WEB_HERO_HEIGHT = 236f
+
+/** The fact line under the big panel. */
+const val WEB_FACT_TOP = 339f
+const val WEB_FACT_SP = 13f
+const val WEB_FACT_LINE = 1.3f
+
+/** The two suggestion rows: two over three, each row filling the content width with 10 unit gaps. */
+const val WEB_SUGGESTION_TOP = 364f
+const val WEB_SUGGESTION_GAP = 10f
+const val WEB_SUGGESTION_TOP_HEIGHT = 96f
+const val WEB_SUGGESTION_BOTTOM_HEIGHT = 112f
+const val WEB_SUGGESTION_TOP_COVER = 64f
+const val WEB_SUGGESTION_BOTTOM_COVER = 56f
+const val WEB_SUGGESTION_NAME_TOP = 11f
+const val WEB_SUGGESTION_NAME_PAD = 12f
+const val WEB_SUGGESTION_NAME_MAX_SP = 21f
+const val WEB_SUGGESTION_NAME_LINE = 1.04f
+
+/** The heading: 24 sp at line height 30, over the 344 content width, with 8 below it before the big panel. */
+const val WEB_HEADING_LEFT = 24f
+const val WEB_HEADING_TOP = 54f
+const val WEB_HEADING_SP = 24f
+const val WEB_HEADING_WIDTH = 344f
+const val WEB_HEADING_LINE = 1.25f
+const val WEB_HEADING_GAP = 8f
+
+/** The trail follows the suggestions: its top is the mockup's 594 and its band is 84 tall. */
+const val WEB_TRAIL_TOP = 594f
+const val WEB_TRAIL_HEIGHT = 84f
 
 /** Every tap target is at least this many dp on each side, at any phone width. */
 const val WEB_MIN_TARGET_DP = 48f
@@ -121,64 +174,210 @@ fun webTargetDp(
     scale: Float,
 ): Float = maxOf(units * scale, WEB_MIN_TARGET_DP)
 
-const val WEB_CARD_TITLE_SP = 20f
-const val WEB_CARD_ARTIST_SP = 14f
-const val WEB_CARD_BUTTON_SP = 13f
-const val WEB_CARD_TITLE_LINE = 1.1f
-const val WEB_CARD_BUTTON_LINE = 1f
+// ---- The big panel's pieces, in the panel's own 360 x 236 design units. ----
+const val WEB_HERO_NAME_LEFT = 16f
+const val WEB_HERO_NAME_TOP = 15f
+const val WEB_HERO_NAME_WIDTH = 328f
+const val WEB_HERO_NAME_MAX_SP = 42f
+const val WEB_HERO_NAME_LINE = 1.04f
+const val WEB_SONG_LEFT = 16f
+const val WEB_SONG_TOP = 74f
+const val WEB_SONG_WIDTH = 160f
+const val WEB_SONG_SP = 20f
+const val WEB_SONG_MIN_SP = 12f
+const val WEB_SONG_LINE = 1.1f
+const val WEB_SONG_MAX_LINES = 3
+const val WEB_HERO_COVER_LEFT = 188f
+const val WEB_HERO_COVER_TOP = 64f
+const val WEB_HERO_COVER_SIZE = 172f
+const val WEB_HEART_CENTRE_X = 32f
+const val WEB_HEART_CENTRE_Y = 200f
+const val WEB_HEART_BOX = 48f
+const val WEB_FULL_LEFT = 60f
+const val WEB_FULL_BOTTOM = 224f
+const val WEB_FULL_WIDTH = 116f
+const val WEB_FULL_HEIGHT = 48f
+const val WEB_BUTTON_SP = 13f
+const val WEB_BUTTON_LINE = 1f
+const val WEB_BUTTON_PAD = 8f
+const val WEB_BUTTON_ICON = 16f
+const val WEB_BUTTON_ICON_GAP = 4f
 
-private const val CARD_PAD_X = 16f
-private const val CARD_PAD_Y = 4f
-private const val CARD_COLUMN_GAP = 12f
-private const val CARD_BUTTON_WIDTH = 112f
-private const val CARD_TARGET = 48f
+/** The big panel's laid-out boxes, relative to the panel top left corner. */
+data class WebHeroLayout(
+    val name: WebBox,
+    val nameSp: Float,
+    val song: WebBox,
+    val songSp: Float,
+    val songMaxLines: Int,
+    val songEllipsized: Boolean,
+    val cover: WebBox,
+    val artistTouch: WebBox,
+    val likeTouch: WebBox,
+    val fullSongTouch: WebBox,
+)
 
-/** A box inside the song card, in the card's own units. */
-data class WebCardBox(
+/**
+ * Lays out the big panel's name, song, cover and three touch areas at [fontScale] on a screen of [scale] times the
+ * design. The name shrinks until it fits one line above the cover; the song starts at 20 sp and shrinks or wraps until
+ * it fits its room, only a very long song title ending in an ellipsis. The no-song message is never cut and has the
+ * whole panel under the song, since Like and Full song are hidden. Like and Full song keep their own 48 dp touch areas
+ * inside the panel, apart from each other and from the cover.
+ */
+fun webHeroLayout(
+    artistName: String,
+    songText: String?,
+    fontScale: Float,
+    scale: Float,
+    measureName: WebMeasure,
+    measureSong: WebMeasure,
+    noSample: Boolean = false,
+): WebHeroLayout {
+    val fs = fontScale.coerceAtLeast(0.1f)
+    val cover = WebBox(WEB_HERO_COVER_LEFT, WEB_HERO_COVER_TOP, WEB_HERO_COVER_SIZE, WEB_HERO_COVER_SIZE)
+    val minTouch = WEB_MIN_TARGET_DP / scale.coerceAtLeast(0.1f)
+
+    val likeSize = maxOf(WEB_HEART_BOX, minTouch)
+    val like =
+        WebBox(
+            WEB_HEART_CENTRE_X - likeSize / 2f,
+            WEB_HEART_CENTRE_Y - likeSize / 2f,
+            likeSize,
+            likeSize,
+        )
+    val fullHeight = maxOf(WEB_FULL_HEIGHT, minTouch)
+    val fullLeft = maxOf(WEB_FULL_LEFT, like.right + 2f)
+    val fullWidth = maxOf(WEB_FULL_WIDTH, minTouch)
+    val full = WebBox(fullLeft, WEB_FULL_BOTTOM - fullHeight, fullWidth, fullHeight)
+
+    val nameHeight = (cover.top - WEB_HERO_NAME_TOP).coerceAtLeast(1f)
+    val nameFit =
+        fitWebText(
+            text = artistName,
+            width = WEB_HERO_NAME_WIDTH,
+            height = nameHeight,
+            maxSp = WEB_HERO_NAME_MAX_SP,
+            minSp = 6f,
+            maxLines = 1,
+            lineFactor = WEB_HERO_NAME_LINE,
+            fontScale = fs,
+            measure = measureName,
+        )
+    val nameLine = nameFit.sp * WEB_HERO_NAME_LINE * fs
+    val name = WebBox(WEB_HERO_NAME_LEFT, WEB_HERO_NAME_TOP, WEB_HERO_NAME_WIDTH, nameLine)
+    val nameWidth = if (artistName.isEmpty()) 0f else measureName(artistName, nameFit.sp).coerceAtMost(WEB_HERO_NAME_WIDTH)
+    val artistHeight = maxOf(nameLine, minTouch).coerceAtMost(cover.top)
+    val artistTop = minOf(WEB_HERO_NAME_TOP, (cover.top - artistHeight).coerceAtLeast(0f))
+    val artistWidth = minOf(maxOf(nameWidth, minTouch), WEB_HERO_NAME_WIDTH)
+    val artistTouch = WebBox(WEB_HERO_NAME_LEFT, artistTop, artistWidth, artistHeight)
+
+    val songLimit = if (noSample) WEB_HERO_HEIGHT - 16f else minOf(like.top, full.top) - 4f
+    val songRoom = (songLimit - WEB_SONG_TOP).coerceAtLeast(0f)
+    val songFit =
+        if (songText.isNullOrEmpty() || songRoom <= 0f) {
+            null
+        } else {
+            fitWebText(
+                text = songText,
+                width = WEB_SONG_WIDTH,
+                height = songRoom,
+                maxSp = WEB_SONG_SP,
+                minSp = WEB_SONG_MIN_SP,
+                maxLines = WEB_SONG_MAX_LINES,
+                lineFactor = WEB_SONG_LINE,
+                fontScale = fs,
+                measure = measureSong,
+                allowEllipsis = !noSample,
+            )
+        }
+    val songSp = songFit?.sp ?: WEB_SONG_SP
+    val songLine = songSp * WEB_SONG_LINE * fs
+    val maxLines =
+        if (songText.isNullOrEmpty() || songRoom < songLine) {
+            0
+        } else {
+            (songRoom / songLine).toInt().coerceIn(1, WEB_SONG_MAX_LINES)
+        }
+    val needed =
+        if (songText.isNullOrEmpty() || maxLines == 0) {
+            0
+        } else {
+            wrappedLineCount(songText, WEB_SONG_WIDTH) { s -> measureSong(s, songSp) }
+        }
+    val songBox = WebBox(WEB_SONG_LEFT, WEB_SONG_TOP, WEB_SONG_WIDTH, maxLines * songLine)
+    return WebHeroLayout(
+        name = name,
+        nameSp = nameFit.sp,
+        song = songBox,
+        songSp = songSp,
+        songMaxLines = maxLines,
+        songEllipsized = needed > maxLines,
+        cover = cover,
+        artistTouch = artistTouch,
+        likeTouch = like,
+        fullSongTouch = full,
+    )
+}
+
+/** The big panel's page box, in web-part design units. */
+val WebHeroBox: WebBox = WebBox(WEB_HERO_LEFT, WEB_HERO_TOP, WEB_HERO_WIDTH, WEB_HERO_HEIGHT)
+
+/** One suggestion panel's place in the web part, in design units. */
+data class WebSuggestionSpot(
+    val artistId: String,
+    val index: Int,
     val left: Float,
     val top: Float,
     val width: Float,
     val height: Float,
+    val coverSize: Float,
+    val dark: Boolean,
 ) {
-    val right: Float get() = left + width
-    val bottom: Float get() = top + height
+    val box: WebBox get() = WebBox(left, top, width, height)
 }
 
 /**
- * Where the card's four parts sit: the song title at the top left (two lines at most), the artist's name under it as a
- * button 48 tall, and on the right the heart above the Full song button. [fullSong] is the button's smallest box; it may
- * grow upwards to [fullSongRoom] when its label needs two lines at a large text size.
+ * Where the suggestion panels go, in reading order. Five are two over three as the mockup draws them; four are two over
+ * two; three, two and one fill one row each. Every row spans the full content width with equal columns and 10 unit gaps,
+ * so a missing suggestion leaves no hole.
  */
-data class WebCardBoxes(
-    val title: WebCardBox,
-    val artist: WebCardBox,
-    val heart: WebCardBox,
-    val fullSong: WebCardBox,
-    val fullSongRoom: WebCardBox,
-)
-
-val WebCardLayout: WebCardBoxes =
-    run {
-        val textWidth = WEB_CARD_WIDTH - CARD_PAD_X * 2f - CARD_BUTTON_WIDTH - CARD_COLUMN_GAP
-        val artistTop = WEB_CARD_HEIGHT - CARD_PAD_Y - CARD_TARGET
-        val columnLeft = CARD_PAD_X + textWidth + CARD_COLUMN_GAP
-        val heart = WebCardBox(columnLeft + CARD_BUTTON_WIDTH - CARD_TARGET, CARD_PAD_Y, CARD_TARGET, CARD_TARGET)
-        WebCardBoxes(
-            title = WebCardBox(CARD_PAD_X, CARD_PAD_Y, textWidth, artistTop - CARD_PAD_Y),
-            artist = WebCardBox(CARD_PAD_X, artistTop, textWidth, CARD_TARGET),
-            heart = heart,
-            fullSong = WebCardBox(columnLeft, artistTop, CARD_BUTTON_WIDTH, CARD_TARGET),
-            fullSongRoom = WebCardBox(columnLeft, heart.bottom, CARD_BUTTON_WIDTH, WEB_CARD_HEIGHT - CARD_PAD_Y - heart.bottom),
-        )
+fun webSuggestionSpots(
+    artistIds: List<String>,
+    topOffset: Float = 0f,
+): List<WebSuggestionSpot> {
+    val ids = artistIds.take(5)
+    if (ids.isEmpty()) return emptyList()
+    val rows = if (ids.size <= 3) listOf(ids.size) else listOf(2, ids.size - 2)
+    val out = ArrayList<WebSuggestionSpot>(ids.size)
+    var y = WEB_SUGGESTION_TOP + topOffset
+    var index = 0
+    rows.forEachIndexed { rowIndex, count ->
+        val topStyle = (rows.size == 1 && count <= 2) || (rows.size > 1 && rowIndex == 0)
+        val height = if (topStyle) WEB_SUGGESTION_TOP_HEIGHT else WEB_SUGGESTION_BOTTOM_HEIGHT
+        val cover = if (topStyle) WEB_SUGGESTION_TOP_COVER else WEB_SUGGESTION_BOTTOM_COVER
+        val colWidth = (WEB_WIDTH - WEB_SUGGESTION_GAP * (count - 1)) / count
+        val patternRow = if (rows.size == 1 && count == 3) 1 else rowIndex
+        for (col in 0 until count) {
+            val id = ids[index]
+            out +=
+                WebSuggestionSpot(
+                    artistId = id,
+                    index = index,
+                    left = WEB_SIDE + col * (colWidth + WEB_SUGGESTION_GAP),
+                    top = y,
+                    width = colWidth,
+                    height = height,
+                    coverSize = cover,
+                    dark = (patternRow + col) % 2 == 0,
+                )
+            index++
+        }
+        y += height + WEB_SUGGESTION_GAP
     }
-
-/** How many lines the song title may use in its box at [fontScale]: two when they fit, else one. */
-fun webCardTitleLines(fontScale: Float): Int {
-    val line = WEB_CARD_TITLE_SP * WEB_CARD_TITLE_LINE * fontScale.coerceAtLeast(0.1f)
-    return (WebCardLayout.title.height / line).toInt().coerceIn(1, 2)
+    return out
 }
 
-// The trail, from the mockup: a caption (14 sp, 1.4 line) and one row of tiles 48 x 52 with a 42 picture, 2 apart.
+/** The trail's tiles, from the mockup: a row of tiles 48 x 52 with a 42 picture, 2 apart. */
 const val WEB_TRAIL_CAPTION_SP = 14f
 const val WEB_TRAIL_ROW_TOP = 24f
 const val WEB_TRAIL_TILE_WIDTH = 48f
