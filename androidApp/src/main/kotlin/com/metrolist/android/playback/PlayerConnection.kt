@@ -50,6 +50,7 @@ import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.metroloop.home.picks.Sample // MetroLoop: T85
+import com.metrolist.shared.ui.metroloop.home.sound.CLIP_WAIT_MAX_MS // MetroLoop: T103
 import com.metrolist.shared.ui.metroloop.home.sound.ClipOwnerCommand // MetroLoop: T85
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase // MetroLoop: T103
 import com.metrolist.shared.ui.metroloop.home.sound.WebSound // MetroLoop: T85
@@ -63,6 +64,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -487,7 +489,10 @@ class PlayerConnection(
     private var deferredWebSound: WebSoundState? = null
     private var pendingWarmUpSong: SongItem? = null
 
+    private var webSoundDeadline: Job? = null
+
     private fun clearPendingWebSound() {
+        webSoundDeadline?.cancel()
         pendingWebSound.clear()
         resetDeferredWebSound()
     }
@@ -511,6 +516,13 @@ class PlayerConnection(
     ) {
         if (musicService != null) return
         pendingWebSound.set(request)
+        webSoundDeadline?.cancel()
+        webSoundDeadline =
+            scope.launch {
+                delay(CLIP_WAIT_MAX_MS)
+                // Still waiting: the player is not coming soon enough for this tap, so the loading look ends and nothing plays.
+                if (pendingWebSound.pending) failPendingWebSound("service_timeout")
+            }
         if (waiting != null) {
             deferredWebSound = waiting
             webSoundState.value = waiting

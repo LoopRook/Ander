@@ -60,6 +60,12 @@ interface WebSound {
 /** A clip that has not started making sound after this long ends quietly and the music comes back. */
 const val CLIP_LOAD_TIMEOUT_MS = 8_000L
 
+/**
+ * T103. The longest a tap waits for the player service, and the longest the stream lookup may take after that. The music is
+ * paused meanwhile, and a sample that starts later than this is no longer what the owner expects.
+ */
+const val CLIP_WAIT_MAX_MS = 20_000L
+
 const val CLIP_SECONDS_DEFAULT = 15
 
 /** The values of the Clip length setting. They are stored as seconds, so they are never renumbered. */

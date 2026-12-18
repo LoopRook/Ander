@@ -3212,6 +3212,7 @@ class MusicService :
                             _repeatMode.value,
                             AndroidListenTogetherManager.isGuestPlaybackLocked,
                             hasPlaylistContinuation = queueCoordinator.playlistPage?.hasMore == true,
+                            fullSongActive = webSoundOrNull.value?.fullSongActive == true, // MetroLoop: T103
                         ),
                     canLike = currentSong != null,
                     playbackRequested = playbackRequested,

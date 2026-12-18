@@ -60,7 +60,7 @@ interface ClipEngineEvents {
 
     fun onFocusLost(token: Long)
 
-    /** T103. The engine began its stream lookup: the load timer waits for the lookup's own result instead of cutting it. */
+    /** T103. The engine began its stream lookup: it gets [CLIP_WAIT_MAX_MS] instead of the load timeout. */
     fun onLookupStarted(token: Long) = Unit
 
     /** T103. The stream lookup finished and the clip player is being opened: its own load timeout starts now. */
@@ -425,9 +425,8 @@ class WebSoundController(
 
     override fun onLookupStarted(token: Long) {
         if (model.state.phase == ClipPhase.LOADING && token == model.token) {
-            timeout?.cancel()
-            timeout = null
             trace.waiting("stream lookup")
+            startLoadTimeout(token, CLIP_WAIT_MAX_MS)
         }
     }
 
@@ -438,11 +437,14 @@ class WebSoundController(
         }
     }
 
-    private fun startLoadTimeout(token: Long) {
+    private fun startLoadTimeout(
+        token: Long,
+        waitMs: Long = loadTimeoutMs,
+    ) {
         timeout?.cancel()
         timeout =
             scope.launch {
-                delay(loadTimeoutMs)
+                delay(waitMs)
                 dispatch(ClipEvent.LoadTimedOut(token))
             }
     }
@@ -515,7 +517,7 @@ class WebSoundController(
                 }
 
                 is ClipEffect.StartClip -> {
-                    // T103. Armed before start so the engine can cancel it at once while its stream lookup runs.
+                    // T103. Armed before start so the engine can lengthen it at once while its stream lookup runs.
                     startLoadTimeout(effect.token)
                     engine.start(effect.token, effect.song, effect.startMs, effect.lengthMs)
                 }

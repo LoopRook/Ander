@@ -24,8 +24,8 @@ internal class PendingPlaybackCommands {
 }
 
 /**
- * MetroLoop: T85/T103. One waiting request: a newer one replaces it. It waits until the player is there and then runs; a
- * tap is never dropped for waiting too long.
+ * MetroLoop: T85/T103. One waiting request: a newer one replaces it. It waits until the player is there and then runs;
+ * the caller clears it when the wait gets too long.
  */
 internal class LatestRequest {
     private var request: (() -> Unit)? = null

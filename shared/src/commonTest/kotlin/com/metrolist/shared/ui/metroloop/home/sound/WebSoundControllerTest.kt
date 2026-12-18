@@ -177,7 +177,7 @@ class WebSoundControllerTest {
             rig.engine.announceLookup = true
             rig.sound.play("UC1", sample("a"))
             val token = rig.engine.starts.last()
-            advanceTimeBy(CLIP_LOAD_TIMEOUT_MS * 3)
+            advanceTimeBy(CLIP_WAIT_MAX_MS - 1)
             runCurrent()
             assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
             rig.engine.finishLookup(token)
@@ -187,6 +187,19 @@ class WebSoundControllerTest {
             rig.sound.onReady(token)
             assertEquals(ClipPhase.PLAYING, rig.sound.state.value.phase)
             rig.sound.stop()
+        }
+
+    @Test
+    fun aLookupThatNeverEndsGivesTheMusicBack() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            rig.engine.announceLookup = true
+            rig.sound.play("UC1", sample("a"))
+            advanceTimeBy(CLIP_WAIT_MAX_MS + 1)
+            runCurrent()
+            assertEquals(ClipPhase.IDLE, rig.sound.state.value.phase)
+            assertEquals(listOf("pause", "resume"), rig.music.moves)
+            assertTrue(rig.engine.stops >= 1)
         }
 
     @Test
