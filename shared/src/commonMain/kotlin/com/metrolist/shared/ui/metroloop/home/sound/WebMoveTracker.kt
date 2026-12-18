@@ -19,6 +19,7 @@ class WebMoveTracker {
 
     /** A tap on [artistId] starts a move. The returned number names it; hand it back to [finish]. Taps are never refused. */
     fun begin(artistId: String): Int {
+        if (_tapped.value != null) AnderClipLog.webMove("cancelled")
         seq++
         _tapped.value = artistId
         return seq
@@ -33,6 +34,9 @@ class WebMoveTracker {
 
     /** The web's middle is now [centreId]: if that is the artist waited for, the wait is over. */
     fun arrived(centreId: String) {
-        if (_tapped.value == centreId) _tapped.value = null
+        if (_tapped.value == centreId) {
+            _tapped.value = null
+            AnderClipLog.webMove("animation done")
+        }
     }
 }

@@ -166,6 +166,23 @@ class FullSongControllerTest {
         }
 
     @Test
+    fun fullSongActiveFlowIsTrueOnlyWhileTheFullSongIsOn() =
+        runTest {
+            val rig = Rig(this, wants = true)
+            assertFalse(rig.sound.fullSongActiveFlow.value)
+            rig.sound.fullSong("UC1", song("a"))
+            assertTrue(rig.sound.fullSongActiveFlow.value)
+            // A clip over the Full song does not switch the Full song off.
+            rig.sound.play("UC2", sample("b"))
+            assertEquals(ClipPhase.LOADING, rig.sound.state.value.phase)
+            assertTrue(rig.sound.fullSongActiveFlow.value)
+            rig.sound.stop()
+            assertTrue(rig.sound.fullSongActiveFlow.value)
+            rig.sound.onSongEnded(stopAfterSong = false)
+            assertFalse(rig.sound.fullSongActiveFlow.value)
+        }
+
+    @Test
     fun theEndReturnsTheKeptQueuePlayingAndOnlyOnce() =
         runTest {
             val rig = Rig(this, wants = true)

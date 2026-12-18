@@ -71,7 +71,7 @@ fun fitTextSize(
     return minSp
 }
 
-enum class HomeBPart { MIX, TODAY, NEW, WEB }
+enum class HomeBPart { MIX, TODAY, NEW, WEB, USED }
 
 /** One part's place on the page, in design units. */
 data class HomeBSection(
@@ -90,21 +90,18 @@ private const val NEW_HEIGHT = 480f
 private const val WEB_OVERLAP = 34f
 
 /**
- * The web part's height. T89 (fit): the scene starts at 72 (the hint line is gone) and runs 602, so the scene part is
- * 72 + 602 + 8 = 682. The song card (118) and the trail (96, 8 below the card) follow: the whole part is 904.
- */
-const val WEB_SECTION_HEIGHT = WEB_PART_HEIGHT
-
-/**
  * The parts that have something to show, in order. A part with nothing is left out, and the parts below close up and
  * keep their gaps. With icons only everything moves up 46.
  */
 fun homeBSections(
     state: HomePicksState,
     top: HomeTopButtons,
+    fontScale: Float = 1f,
+    webHeading: String = "",
+    usedHeading: String = "",
 ): List<HomeBSection> {
     val shift = if (top == HomeTopButtons.ICONS_ONLY) HOME_B_ICONS_ONLY_SHIFT else 0f
-    val out = ArrayList<HomeBSection>(4)
+    val out = ArrayList<HomeBSection>(5)
     // Your Mix holds the top row inside its own 692; any other first part gets the row's 92 reserved in front of it.
     var y = 0f - shift + (if (!homeBPartHasData(HomeBPart.MIX, state)) HOME_B_TOP_ROW_HEIGHT else 0f)
     if (homeBPartHasData(HomeBPart.MIX, state)) {
@@ -124,7 +121,14 @@ fun homeBSections(
     }
     if (homeBPartHasData(HomeBPart.WEB, state)) {
         val webTop = if (hasNew) y - WEB_OVERLAP else y
-        out += HomeBSection(HomeBPart.WEB, webTop, WEB_SECTION_HEIGHT)
+        val webHeight = webPartHeight(webHeading, fontScale)
+        out += HomeBSection(HomeBPart.WEB, webTop, webHeight)
+        y = webTop + webHeight
+    }
+    if (homeBPartHasData(HomeBPart.USED, state)) {
+        val rows = homeBUsedRowCount(state.used)
+        val sheetTop = homeBUsedSheetTop(usedHeading, fontScale)
+        out += HomeBSection(HomeBPart.USED, y, homeBUsedHeight(rows, sheetTop))
     }
     return out
 }
@@ -139,6 +143,7 @@ fun homeBPartHasData(
         HomeBPart.TODAY -> state.today.isNotEmpty()
         HomeBPart.NEW -> state.releases.isNotEmpty()
         HomeBPart.WEB -> state.web?.let { webNodes(it).size > 1 } == true
+        HomeBPart.USED -> state.used.isNotEmpty()
     }
 
 /** Where the Today part is against the visible part of the page. */
@@ -251,12 +256,15 @@ fun stableSections(
     state: HomePicksState,
     top: HomeTopButtons,
     loading: Boolean,
+    fontScale: Float = 1f,
+    webHeading: String = "",
+    usedHeading: String = "",
 ): List<HomeBSection> {
-    val next = homeBSections(state, top)
+    val next = homeBSections(state, top, fontScale, webHeading, usedHeading)
     if (!previous.isNullOrEmpty()) return if (loading && !todayOutgrew(previous, next)) previous else next
     if (loading && next.none { it.part == HomeBPart.MIX }) {
         val anyone = KnownArtist(id = "", name = "", thumbnail = null, plays90 = 0, songsPlayed90 = 0, likedSongs = 0)
-        return homeBSections(state.copy(leaders = listOf(anyone)), top)
+        return homeBSections(state.copy(leaders = listOf(anyone)), top, fontScale, webHeading, usedHeading)
     }
     return next
 }

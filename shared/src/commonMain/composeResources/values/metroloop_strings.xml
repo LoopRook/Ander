@@ -255,10 +255,7 @@
     <!-- T52: the web of style B's page. -->
     <string name="metroloop_homeb_web_heading">Try something new</string>
     <string name="metroloop_homeb_web_open_artist">Open %1$s</string>
-    <string name="metroloop_homeb_web_play_most">You play them most</string>
     <string name="metroloop_homeb_web_similar">Similar to %1$s</string>
-    <string name="metroloop_homeb_web_like">Like %1$s</string>
-    <string name="metroloop_homeb_web_open_fact">Open %1$s. %2$s.</string>
     <string name="metroloop_homeb_web_go_similar">Go to %1$s. Similar to %2$s.</string>
     <string name="metroloop_homeb_mix_led_by">Led by %1$s</string>
     <!-- Your Mix before any artist can lead it: YouTube's own list, with its songs' covers. -->

@@ -14,4 +14,7 @@ import androidx.compose.ui.graphics.Color
 
 object HomeAMixLeaderColor {
     var color: Color? by mutableStateOf(null)
+
+    /** T103. Grows each time [color] is published for a cover the owner tapped to the front in Your Mix. */
+    var tap: Long by mutableStateOf(0L)
 }

@@ -184,6 +184,7 @@ class WebSession(
         sample: Sample?,
     ) {
         val before = _state.value
+        ClipMiddle.middleArtistId = centre?.id
         if (centre == null) {
             _state.value = before.copy(centre = null, sample = null)
             if (before.pending == null) stopClipOfAnotherArtist()
@@ -213,6 +214,7 @@ class WebSession(
 
     /** An outer cover, or an artist on the trail, was tapped. The caller moves the web. */
     fun onOuterTap(artist: ArtistItem) {
+        AnderClipLog.webMove("tapped")
         val s = sound
         if (s == null || !s.state.value.clipsAllowed || !inView) {
             finishPending()
@@ -358,6 +360,7 @@ class WebSession(
 
     private fun onPendingTimeout(mine: Long) {
         if (_state.value.pending?.seq != mine) return
+        AnderClipLog.webMove("cancelled")
         finishPending()
         stopClipOfAnotherArtist()
     }

@@ -41,12 +41,23 @@ internal fun isDeviceConnectLanInterfaceName(
     name: String,
     displayName: String = name,
 ): Boolean {
+    // Windows VPN adapters (Mullvad, WireGuard, OpenVPN) are named "iftype53_..." or only show what they are in the display name.
     val normalized = name.lowercase()
-    return listOf("br-", "docker", "veth", "tun", "utun", "tap", "ppp", "vpn", "wg", "awdl", "llw", "anpi", "bridge")
+    return listOf("br-", "docker", "veth", "tun", "utun", "tap", "ppp", "vpn", "wg", "awdl", "llw", "anpi", "bridge", "iftype53")
         .none(normalized::startsWith) &&
         !Regex("^ap\\d").containsMatchIn(normalized) &&
-        listOf("virtual", "vethernet", "hyper-v", "bluetooth", "wi-fi direct", "hosted network")
-            .none { it in normalized || it in displayName.lowercase() }
+        listOf(
+            "virtual",
+            "vethernet",
+            "hyper-v",
+            "bluetooth",
+            "wi-fi direct",
+            "hosted network",
+            "tunnel",
+            "vpn",
+            "wireguard",
+            "tap-windows",
+        ).none { it in normalized || it in displayName.lowercase() }
 }
 
 internal fun isDeviceConnectAllowedClientAddress(value: String?): Boolean {

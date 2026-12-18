@@ -145,6 +145,7 @@ fun HomeARoute(
                 songColor = songTintColor(tintSong?.thumbnail, HomeCoverTint.songCover),
                 mixColor = HomeAMixLeaderColor.color,
                 songPending = songTintPending(tintSong?.thumbnail, HomeCoverTint.songCover),
+                mixTap = HomeAMixLeaderColor.tap,
             ),
         )
     }
