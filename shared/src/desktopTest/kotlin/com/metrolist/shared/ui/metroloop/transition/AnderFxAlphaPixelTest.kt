@@ -44,6 +44,7 @@ class AnderFxAlphaPixelTest {
         uniform float uDirection;
         uniform float uRole;
         float3 cover(float2 px) { return float3(uCover.eval(clamp(px, float2(0.5), uSize - 0.5)).rgb); }
+        float3 coverOr(float2 at, float3 own) { return cover(at); }
         float4 paneColor(float3 color, float newCoverage, float2 px) {
           float a = uRole > 0.5 ? newCoverage : 1.0;
           return float4(clamp(color, 0.0, 1.0) * a, a);
@@ -110,6 +111,17 @@ class AnderFxAlphaPixelTest {
             }
         }
         return bytes
+    }
+
+    /** One flat light colour, opaque or with the faded bottom. */
+    private fun flatCover(faded: Boolean): ByteArray {
+        val shape = coverBytes(variant = 0, transparentBottom = faded)
+        for (i in 0 until width * height) {
+            val alpha = shape[i * 4 + 3].toInt() and 0xFF
+            val light = (220 * alpha + 127) / 255
+            packRgba(shape, i * 4, light, light, light, alpha)
+        }
+        return shape
     }
 
     private fun makeImage(bytes: ByteArray): Image = Image.makeRaster(info, bytes, width * 4)
@@ -368,6 +380,29 @@ class AnderFxAlphaPixelTest {
                     }
                 }
                 assertTrue(black == 0, "$effect p=$p has $black black pixels with a transparent new bottom")
+            }
+        }
+    }
+
+    @Test
+    fun theFadedPartOfACoverNeverLendsBlackToItsNeighbours() {
+        val whole = makeImage(flatCover(faded = false))
+        val faded = makeImage(flatCover(faded = true))
+        for (effect in SongChangeEffect.entries) {
+            for (role in 0..1) {
+                for (step in 1..19) {
+                    val p = step / 20f
+                    val expected = renderEffect(effect.shaderSource, whole, p, role)
+                    val actual = renderEffect(effect.shaderSource, faded, p, role)
+                    var worst = 0
+                    for (i in 0 until width * height) {
+                        val a = unpackRgba(actual, i * 4)
+                        val e = unpackRgba(expected, i * 4)
+                        if (a[3] < 64 || e[3] < 64) continue
+                        for (c in 0..2) worst = max(worst, e[c] * 255 / e[3] - a[c] * 255 / a[3])
+                    }
+                    assertTrue(worst <= 12, "$effect role=$role p=$p is $worst darker beside the faded bottom")
+                }
             }
         }
     }

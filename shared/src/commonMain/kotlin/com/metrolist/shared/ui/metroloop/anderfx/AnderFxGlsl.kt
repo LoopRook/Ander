@@ -28,6 +28,11 @@ internal const val ANDER_FX_SONG_CHANGE_HEAD =
       float4 s = coverPremul(px);
       return s.rgb / max(s.a, 0.0001);
     }
+    // A faded part of a cover has no colour to lend: reading one there falls back to the pixel's own colour, not black.
+    float3 coverOr(float2 at, float3 own) {
+      float4 s = coverPremul(at);
+      return mix(own, s.rgb / max(s.a, 0.0001), smoothstep(0.02, 0.15, s.a));
+    }
     float ownAlpha(float2 px) { return clamp(coverPremul(px).a, 0.0, 1.0); }
     // Default panes are summed (BlendMode.Plus) inside an offscreen layer, so each layer contributes its own share:
     // new = a * A_new, old = (1 - a) * A_old. For equal A this equals the stacked over-composite and keeps transparent

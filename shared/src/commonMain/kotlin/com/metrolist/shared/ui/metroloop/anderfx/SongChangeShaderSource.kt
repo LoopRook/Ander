@@ -26,7 +26,7 @@ internal val ANDER_FX_WET_INK_SOURCE: String =
           if (uRole < 0.5) {
             // Old cover: water runs ahead of the ink, drags the picture a little and darkens the paper.
             float damp = smoothstep(-0.15, 0.0, d);
-            float3 c = cover(px + (back * 0.035 + w * 0.10) * damp * uSize);
+            float3 c = coverOr(px + (back * 0.035 + w * 0.10) * damp * uSize, cover(px));
             return paneColor(mix(c, c * c * 0.86, damp * 0.6), newA, px);
           }
 
@@ -34,9 +34,9 @@ internal val ANDER_FX_WET_INK_SOURCE: String =
           float wet = 1.0 - smoothstep(0.0, 0.40, d);
           float2 run = (back * (0.10 + 0.22 * wet) + float2(0.0, w.y * 0.34)) * wet * wet;
           float3 sharp = cover(px);
-          float3 bled = cover(px + run * 0.35 * uSize) * 0.4
-                      + cover(px + run * 0.80 * uSize) * 0.35
-                      + cover(px + (run * 1.25 + w.yx * 0.10 * wet) * uSize) * 0.25;
+          float3 bled = coverOr(px + run * 0.35 * uSize, sharp) * 0.4
+                      + coverOr(px + run * 0.80 * uSize, sharp) * 0.35
+                      + coverOr(px + (run * 1.25 + w.yx * 0.10 * wet) * uSize, sharp) * 0.25;
           float3 c = mix(sharp, bled, smoothstep(0.0, 0.45, wet));
 
           // Pigment collects in a thin dark rim right at the edge, and lies thin just behind it.
@@ -58,11 +58,11 @@ internal val ANDER_FX_PRINT_DOTS_SOURCE: String =
         float waveAt(float2 u) {
           return mix(-0.42, 1.46, travel(uProgress)) - along(u) - 0.09 * sin(u.y * 3.1416) + 0.045;
         }
-        float plate(float2 px, float pitch, float2 rotation, float3 pick) {
+        float plate(float2 px, float pitch, float2 rotation, float3 pick, float3 own) {
           float2 g = float2(rotation.x * px.x + rotation.y * px.y, rotation.x * px.y - rotation.y * px.x) / pitch;
           float2 c = floor(g) + 0.5;
           float2 at = float2(rotation.x * c.x - rotation.y * c.y, rotation.x * c.y + rotation.y * c.x) * pitch;
-          float ink = 1.0 - dot(cover(at), pick);
+          float ink = 1.0 - dot(coverOr(at, own), pick);
           float size = mix(0.46, 1.0, smoothstep(0.0, 0.26, abs(waveAt(at / uSize))));
           // Radius that covers the right share of the cell; the last part closes the corners for full ink.
           float r = (0.564 * sqrt(ink) + 0.16 * ink * ink * ink * ink) * size;
@@ -74,9 +74,9 @@ internal val ANDER_FX_PRINT_DOTS_SOURCE: String =
           float3 pic = cover(px);
           // Dots about 1/26 of the cover, never finer than 7 pixels.
           float pitch = max(min(uSize.x, uSize.y) / 26.0, 7.0);
-          float3 ink = float3(plate(px, pitch, float2(0.9659, 0.2588), float3(1.0, 0.0, 0.0)),
-                              plate(px, pitch, float2(0.2588, 0.9659), float3(0.0, 1.0, 0.0)),
-                              plate(px, pitch, float2(1.0, 0.0), float3(0.0, 0.0, 1.0)));
+          float3 ink = float3(plate(px, pitch, float2(0.9659, 0.2588), float3(1.0, 0.0, 0.0), pic),
+                              plate(px, pitch, float2(0.2588, 0.9659), float3(0.0, 1.0, 0.0), pic),
+                              plate(px, pitch, float2(1.0, 0.0), float3(0.0, 0.0, 1.0), pic));
           // The paper keeps a stain of the picture, so a dark cover does not flash white.
           float3 paper = mix(float3(0.965, 0.955, 0.93), pic, 0.42);
           float3 print = paper * (1.0 - ink * float3(0.95, 0.92, 0.90));
@@ -113,10 +113,11 @@ internal val ANDER_FX_THICK_GLASS_SOURCE: String =
           float rock = sin((x + 1.0) * 5.2) * 0.013 * tail * tail;
           float2 flip = float2(-uDirection, 0.0);
           float2 lift = float2(0.0, -sink);
+          float3 own = cover(px);
           float3 c = float3(0.0);
-          c.r = cover(px + (flip * (rock - bend.r) + lift) * uSize).r;
-          c.g = cover(px + (flip * (rock - bend.g) + lift) * uSize).g;
-          c.b = cover(px + (flip * (rock - bend.b) + lift) * uSize).b;
+          c.r = coverOr(px + (flip * (rock - bend.r) + lift) * uSize, own).r;
+          c.g = coverOr(px + (flip * (rock - bend.g) + lift) * uSize, own).g;
+          c.b = coverOr(px + (flip * (rock - bend.b) + lift) * uSize, own).b;
 
           // Light: the far flank is in shade, the near flank catches two clean streaks, and the bar drops a shadow.
           float edge = pow(abs(x), 6.0) * inside;
@@ -159,15 +160,16 @@ internal val ANDER_FX_SOFT_COLOURS_SOURCE: String =
           // The picture itself slides and stretches before it lets go.
           float2 back = float2(uDirection, 0.0);
           float2 slide = (back * 0.16 * -sign(uRole - 0.5) + w * 0.55) * near * near;
-          float3 pic = cover(px + slide * uSize);
+          float3 own = cover(px);
+          float3 pic = coverOr(px + slide * uSize, own);
 
           // Pools: three soft samples of the picture's own colours, blended by slowly turning weights on a grid
           // that the wave twists. Continuous sampling leaves no cell corners, sides or steps on hard-edged covers.
           float2 v = u - 0.5 + w * float2(1.0, 1.3) * near + w.yx * 0.30 + back * d * 0.22;
           float2 tilt = float2(0.809 * v.x + 0.588 * v.y, 0.809 * v.y - 0.588 * v.x);
-          float3 s0 = cover((0.5 + v + float2(-0.20, -0.11)) * uSize);
-          float3 s1 = cover((0.5 + v + float2(0.18, -0.15)) * uSize);
-          float3 s2 = cover((0.5 + v + float2(0.02, 0.22)) * uSize);
+          float3 s0 = coverOr((0.5 + v + float2(-0.20, -0.11)) * uSize, own);
+          float3 s1 = coverOr((0.5 + v + float2(0.18, -0.15)) * uSize, own);
+          float3 s2 = coverOr((0.5 + v + float2(0.02, 0.22)) * uSize, own);
           float w0 = 0.5 + 0.5 * sin(tilt.x * 6.0 + tilt.y * 2.4 + 0.7);
           float w1 = 0.5 + 0.5 * sin(tilt.y * 6.5 - tilt.x * 2.0 + 2.4);
           float w2 = 0.5 + 0.5 * sin((tilt.x - tilt.y) * 5.2 + 4.3);
