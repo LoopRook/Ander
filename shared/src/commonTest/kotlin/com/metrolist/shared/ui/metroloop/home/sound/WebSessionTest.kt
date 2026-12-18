@@ -202,6 +202,51 @@ class WebSessionTest {
         }
 
     @Test
+    fun afterAMoveTheCardHeartAndFullSongBelongToTheNewArtist() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onMiddleTap()
+            r.sound.calls.clear()
+            r.session.onOuterTap(artist(2))
+            r.session.onWeb(artist(2), sample(2))
+            val v = r.session.view(r.sound.state.value, fullSongPlaying = false)
+            assertEquals("UC2", v.artistId)
+            assertEquals("Artist 2", v.artistName)
+            assertEquals("Song 2", v.songTitle)
+            assertEquals(listOf("play:UC2:15000"), r.plays())
+            r.session.onHeartTap()
+            assertEquals(listOf("song2"), r.likes)
+            r.session.onFullSongTap()
+            assertTrue("full:UC2" in r.sound.calls)
+            assertFalse("full:UC1" in r.sound.calls)
+        }
+
+    @Test
+    fun anOlderWebAnswerWhileANewerTapWaitsNeverShowsItsCardOrActsAsIt() =
+        runTest {
+            val r = rig()
+            r.start()
+            r.session.onMiddleTap()
+            r.sound.calls.clear()
+            r.session.onOuterTap(artist(2))
+            r.session.onOuterTap(artist(3))
+            r.session.onWeb(artist(2), sample(2))
+            val v = r.session.view(r.sound.state.value, fullSongPlaying = false)
+            assertFalse(v.hasCard)
+            assertTrue(r.plays().isEmpty())
+            r.session.onHeartTap()
+            r.session.onFullSongTap()
+            assertTrue(r.likes.isEmpty())
+            assertFalse("full:UC2" in r.sound.calls)
+            r.session.onWeb(artist(3), sample(3))
+            val done = r.session.view(r.sound.state.value, fullSongPlaying = false)
+            assertEquals("UC3", done.artistId)
+            assertEquals("Song 3", done.songTitle)
+            assertEquals(listOf("play:UC3:15000"), r.plays())
+        }
+
+    @Test
     fun theOldClipGoesOnUntilTheNextOneStartsSoTheMusicIsHeldOnce() =
         runTest {
             val r = rig()

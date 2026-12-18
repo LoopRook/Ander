@@ -87,8 +87,8 @@ class WebFitTest {
                 val measure = estimatedWebMeasure(fontScale)
                 val minTouch = WEB_MIN_TARGET_DP / scale
                 val buttonHeight = maxOf(WEB_FULL_HEIGHT, minTouch)
-                val inner = webFullSongLabelWidth(WEB_FULL_WIDTH)
-                for (label in labels) {
+                for ((label, hasSign) in labels.flatMap { listOf(it to false, it to true) }) {
+                    val inner = webFullSongLabelWidth(WEB_FULL_WIDTH, hasSign)
                     val fit = fitWebButtonLabel(label, inner, buttonHeight, fontScale, measure)
                     assertFalse(fit.ellipsized, "$label is cut at $width and $fontScale")
                     assertTrue(fit.lines in 1..2)
@@ -98,5 +98,11 @@ class WebFitTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun withoutASignTheFullSongLabelGetsTheWholeButton() {
+        assertEquals(100f, webFullSongLabelWidth(WEB_FULL_WIDTH, hasSign = false))
+        assertEquals(80f, webFullSongLabelWidth(WEB_FULL_WIDTH, hasSign = true))
     }
 }

@@ -1920,6 +1920,98 @@ class HomePicksTest {
         }
 
     @Test
+    fun aSecondArtistSharingTheFirstArtistsSongGetsADifferentSample() =
+        runTest {
+            configureRealistic()
+            val near = (1..3).map { ArtistItem("UCnear$it", "Near $it", null) }
+            val shared = song("shared-hit", "Shared Hit", "UCleader1", "Leader One", duration = 200)
+            val leaderOwn = song("leader1-own", "Leader Own", "UCleader1", "Leader One", duration = 200)
+            source.pages["UCleader1"] =
+                page(
+                    ArtistItem("UCleader1", "Leader One", null),
+                    popular = listOf(shared, leaderOwn),
+                    similar = near,
+                )
+            picks.refresh()
+            assertEquals(
+                "shared-hit",
+                picks.state.value.sample
+                    ?.song
+                    ?.id,
+            )
+
+            val nearOwn = song("share1-own", "Share Own", "UCshare1", "Share 1", duration = 200)
+            source.pages["UCshare1"] =
+                page(
+                    ArtistItem("UCshare1", "Share 1", null),
+                    popular = listOf(shared, nearOwn),
+                    similar = listOf(ArtistItem("UCshareNext", "Share Next", null)),
+                )
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCshare1", "Share 1", null)))
+            assertEquals(
+                "UCshare1",
+                picks.state.value.web
+                    ?.centre
+                    ?.id,
+            )
+            assertEquals(
+                "share1-own",
+                picks.state.value.sample
+                    ?.song
+                    ?.id,
+                "the shared song is not sampled for the second artist",
+            )
+        }
+
+    @Test
+    fun aLateMoveAnswerAfterANewerMoveIsDropped() =
+        runTest {
+            configureRealistic()
+            val similar = listOf(ArtistItem("UCafter", "After", null))
+            source.pages["UCmove1"] =
+                page(
+                    ArtistItem("UCmove1", "Move One", null),
+                    popular = listOf(song("m1-pop", "Move One Song", "UCmove1", "Move One", duration = 200)),
+                    similar = similar,
+                )
+            source.pages["UCmove2"] =
+                page(
+                    ArtistItem("UCmove2", "Move Two", null),
+                    popular = listOf(song("m2-pop", "Move Two Song", "UCmove2", "Move Two", duration = 200)),
+                    similar = similar,
+                )
+            picks.refresh()
+            val gate = gate("artist:UCmove1")
+            var first: WebMoveResult? = null
+            val job = launch { first = picks.goTo(ArtistItem("UCmove1", "Move One", null)) }
+            runCurrent()
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCmove2", "Move Two", null)))
+            assertEquals(
+                "UCmove2",
+                picks.state.value.web
+                    ?.centre
+                    ?.id,
+            )
+            gate.complete(Unit)
+            runCurrent()
+            job.join()
+            assertEquals(
+                "UCmove2",
+                picks.state.value.web
+                    ?.centre
+                    ?.id,
+                "the newer artist stays in the middle",
+            )
+            assertEquals(
+                "m2-pop",
+                picks.state.value.sample
+                    ?.song
+                    ?.id,
+                "the late answer for the older artist is dropped",
+            )
+        }
+
+    @Test
     fun aFailedFactsOnANewDayKeepsYesterdaysPicks() =
         runTest {
             configureRealistic()

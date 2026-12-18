@@ -527,7 +527,7 @@ internal fun HomeBWebHero(
                 )
             }
             val fullTouch = layout.fullSongTouch
-            val labelWidth = webFullSongLabelWidth(fullTouch.width)
+            val labelWidth = webFullSongLabelWidth(fullTouch.width, hasSign = presentation.fullSign != WebFullSongSign.NONE)
             val buttonFit =
                 remember(fullLabel, labelWidth, fullTouch.height, fontScale, buttonMeasure) {
                     fitWebButtonLabel(fullLabel, labelWidth, fullTouch.height, fontScale, buttonMeasure)

@@ -275,9 +275,11 @@ fun webSuggestionContent(
     )
 }
 
-/** The width left for the Full song label inside a button [buttonWidth] wide, beside its sign for paused or playing. */
-fun webFullSongLabelWidth(buttonWidth: Float): Float =
-    (buttonWidth - WEB_BUTTON_PAD * 2f - WEB_BUTTON_ICON - WEB_BUTTON_ICON_GAP).coerceAtLeast(1f)
+/** The width left for the Full song label inside a button [buttonWidth] wide; paused and playing also show a sign beside it. */
+fun webFullSongLabelWidth(
+    buttonWidth: Float,
+    hasSign: Boolean,
+): Float = (buttonWidth - WEB_BUTTON_PAD * 2f - if (hasSign) WEB_BUTTON_ICON + WEB_BUTTON_ICON_GAP else 0f).coerceAtLeast(1f)
 
 /** Fits the Full song label inside its button, shrinking it before it wraps or is cut. */
 fun fitWebButtonLabel(

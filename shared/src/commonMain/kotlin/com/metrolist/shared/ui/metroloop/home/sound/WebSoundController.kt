@@ -53,7 +53,18 @@ interface ClipEngineEvents {
 
     fun onFailed(token: Long)
 
+    fun onFailed(
+        token: Long,
+        errorType: String,
+    ) = onFailed(token)
+
     fun onFocusLost(token: Long)
+
+    /** T103. The engine began its stream lookup: the load timer waits for the lookup's own result instead of cutting it. */
+    fun onLookupStarted(token: Long) = Unit
+
+    /** T103. The stream lookup finished and the clip player is being opened: its own load timeout starts now. */
+    fun onLookupFinished(token: Long) = Unit
 }
 
 /** The second, quiet player. [start] replaces any clip already on. */
@@ -134,6 +145,8 @@ class WebSoundController(
     private val onHoldEnded: () -> Unit = {},
     /** T87. Null with Home style Metrolist: a Full song then does nothing. */
     private val full: FullSongHost? = null,
+    /** T103. Debug-build clip steps; the default sink is silent. */
+    private val trace: ClipTrace = ClipTrace(),
 ) : WebSound,
     ClipEngineEvents {
     private var model = ClipModel()
@@ -144,6 +157,8 @@ class WebSoundController(
     private var giveBack = false
     private val _state = MutableStateFlow(model.state)
     override val state: StateFlow<WebSoundState> = _state.asStateFlow()
+    private val _fullSongActive = MutableStateFlow(false)
+    val fullSongActiveFlow: StateFlow<Boolean> = _fullSongActive.asStateFlow()
 
     /** T87. True while a Full song is the owner's music: the one-song queue must not be extended. */
     val fullSongActive: Boolean get() = fullModel.active
@@ -278,6 +293,7 @@ class WebSoundController(
         val before = fullModel
         val step = reduceFullSong(fullModel, event)
         fullModel = step.model
+        if (before.active && !step.model.active) trace.fullSong("ended", before.artistId.orEmpty())
         var returned = false
         for (effect in step.effects) {
             when (effect) {
@@ -298,6 +314,8 @@ class WebSoundController(
                             fullModel = FullSongModel()
                             if (wasKept) host.dropKept()
                         }
+                    } else {
+                        trace.fullSong("started", step.model.artistId.orEmpty())
                     }
                 }
 
@@ -306,6 +324,7 @@ class WebSoundController(
                 }
 
                 is FullSongEffect.ReturnKept -> {
+                    trace.fullSong(if (effect.play) "returned" else "returned paused", before.artistId.orEmpty())
                     dispatch(ClipEvent.MusicReplaced)
                     returnCount++
                     host.returnKept(effect.play, effect.afterFailure)
@@ -330,7 +349,14 @@ class WebSoundController(
 
     /** The clip's own state while a clip is on; otherwise FULL_SONG while a Full song is the owner's music. */
     private fun publish() {
+        _fullSongActive.value = fullModel.active
         val clip = model.state
+        ClipMiddle.clipArtistId =
+            when {
+                clip.phase == ClipPhase.LOADING || clip.phase == ClipPhase.PLAYING -> clip.artistId
+                fullModel.active -> fullModel.artistId
+                else -> null
+            }
         _state.value =
             if (clip.phase == ClipPhase.IDLE && fullModel.active) {
                 WebSoundState(ClipPhase.FULL_SONG, fullModel.artistId, fullModel.song, clipsAllowed = clip.clipsAllowed)
@@ -390,12 +416,71 @@ class WebSoundController(
 
     override fun onFailed(token: Long) = dispatch(ClipEvent.Failed(token))
 
+    override fun onFailed(
+        token: Long,
+        errorType: String,
+    ) = dispatch(ClipEvent.Failed(token, errorType))
+
     override fun onFocusLost(token: Long) = dispatch(ClipEvent.FocusLost(token))
+
+    override fun onLookupStarted(token: Long) {
+        if (model.state.phase == ClipPhase.LOADING && token == model.token) {
+            timeout?.cancel()
+            timeout = null
+            trace.waiting("stream lookup")
+        }
+    }
+
+    override fun onLookupFinished(token: Long) {
+        if (model.state.phase == ClipPhase.LOADING && token == model.token) {
+            trace.waiting("clip player")
+            startLoadTimeout(token)
+        }
+    }
+
+    private fun startLoadTimeout(token: Long) {
+        timeout?.cancel()
+        timeout =
+            scope.launch {
+                delay(loadTimeoutMs)
+                dispatch(ClipEvent.LoadTimedOut(token))
+            }
+    }
 
     private fun dispatch(event: ClipEvent) {
         val wasHolding = model.holdingMusic
+        val before = model
         val step = reduceClip(model, event)
         model = step.model
+        when (event) {
+            is ClipEvent.Play -> {
+                if (model.state.phase != ClipPhase.LOADING) {
+                    trace.failed(if (!model.state.clipsAllowed) "clips_not_allowed" else "empty_sample")
+                }
+            }
+
+            is ClipEvent.Ready -> {
+                if (before.state.phase == ClipPhase.LOADING && model.state.phase == ClipPhase.PLAYING && event.token == before.token) {
+                    trace.ready()
+                }
+            }
+
+            is ClipEvent.Failed -> {
+                if (before.active() && event.token == before.token) {
+                    trace.failed(event.errorType ?: "unknown")
+                }
+            }
+
+            is ClipEvent.LoadTimedOut -> {
+                if (before.state.phase == ClipPhase.LOADING && model.state.phase != ClipPhase.LOADING && event.token == before.token) {
+                    trace.timedOut()
+                }
+            }
+
+            else -> {
+                Unit
+            }
+        }
         val givesBack = step.effects.any { it == ClipEffect.ResumeMusic || it == ClipEffect.ResumeAfterMove }
         if (givesBack) {
             startGiveBack()
@@ -430,14 +515,9 @@ class WebSoundController(
                 }
 
                 is ClipEffect.StartClip -> {
+                    // T103. Armed before start so the engine can cancel it at once while its stream lookup runs.
+                    startLoadTimeout(effect.token)
                     engine.start(effect.token, effect.song, effect.startMs, effect.lengthMs)
-                    timeout?.cancel()
-                    val token = effect.token
-                    timeout =
-                        scope.launch {
-                            delay(loadTimeoutMs)
-                            dispatch(ClipEvent.LoadTimedOut(token))
-                        }
                 }
             }
         }

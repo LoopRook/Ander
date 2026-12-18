@@ -159,12 +159,22 @@ fun HomeAMix(
     var order by remember(covers) { mutableStateOf(listOf(selected) + (0 until count).filter { it != selected }) }
     // The leader last asked for (or the mix's own before anything was asked).
     var requested by remember(covers) { mutableStateOf(mix?.leaderId) }
+    // T103. The cover the owner tapped to the front; automatic leader changes clear it so only taps get the quicker tint.
+    var tappedId by remember(covers) { mutableStateOf<String?>(null) }
     val leader = covers[order.firstOrNull()?.coerceIn(0, count - 1) ?: 0]
     val counts = mixANumbers(leader.id, coverIds, mix?.leaderId, mix?.songs?.size ?: 0, mix?.newToYou ?: 0, state.mixSettled)
 
     // The page's tint follows the leader's cover: its colour goes to the app, which feeds it to the look (MetroLoop: T60).
     val leaderColour = rememberCoverColour(leader.thumbnail, Color.Unspecified)
-    LaunchedEffect(leaderColour) { if (leaderColour != Color.Unspecified) HomeAMixLeaderColor.color = leaderColour }
+    LaunchedEffect(leader.id, leaderColour, tappedId) {
+        if (leaderColour == Color.Unspecified) {
+            // A leader whose colour is still being read has no colour yet: never hand over the previous leader's one in its place.
+            HomeAMixLeaderColor.color = null
+        } else {
+            HomeAMixLeaderColor.color = leaderColour
+            if (leader.id == tappedId) HomeAMixLeaderColor.tap += 1
+        }
+    }
     DisposableEffect(Unit) { onDispose { HomeAMixLeaderColor.color = null } }
 
     val currentCovers by rememberUpdatedState(covers)
@@ -187,6 +197,7 @@ fun HomeAMix(
         val index = currentCovers.indexOfFirst { it.id == target }
         if (index < 0) return@LaunchedEffect
         requested = target
+        tappedId = null
         order = listOf(index) + order.filter { it != index && it < currentCovers.size }
     }
 
@@ -219,7 +230,13 @@ fun HomeAMix(
                     canTap = count > 1,
                     isLeader = index == order.first(),
                     onTap = {
-                        order = mixAOrder(order, index)
+                        val newOrder = mixAOrder(order, index)
+                        val newFront = covers.getOrNull(newOrder.first())?.id
+                        // Tapping the leader sends it back: only the tapped cover coming to the front counts as its tap.
+                        tappedId = if (newFront == artist.id) artist.id else null
+                        // Drop the old leader's colour at once; the tapped cover's colour follows when its cover has been read.
+                        HomeAMixLeaderColor.color = null
+                        order = newOrder
                         lead(order.first())
                     },
                 )

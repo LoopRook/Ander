@@ -59,6 +59,7 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.picks.WebStop
+import com.metrolist.shared.ui.metroloop.home.sound.AnderClipLog
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.sound.LineKind
 import com.metrolist.shared.ui.metroloop.home.sound.TrailArtist
@@ -259,6 +260,7 @@ fun HomeBWeb(
             session.onOuterTap(artist)
             actions.goTo(artist) { result ->
                 if (!moves.finish(mine)) return@goTo
+                if (result != WebMoveResult.MOVED) AnderClipLog.webMove("failed")
                 session.onMoveFinished(artist.id, result == WebMoveResult.MOVED)
                 if (active && result == WebMoveResult.NO_SIMILAR) {
                     actions.openArtist(artist.id)

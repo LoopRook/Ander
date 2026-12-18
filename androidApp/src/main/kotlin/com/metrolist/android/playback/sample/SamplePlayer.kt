@@ -64,6 +64,9 @@ class SamplePlayer(
 
     // The clip now on. Zero means none; every callback checks it, so a late answer for an older clip changes nothing.
     private var activeToken = 0L
+
+    // T103. The clip whose media source is really open in the player; callbacks before it opens belong to the old clip.
+    private var openToken = 0L
     private var startMs = 0L
     private var lengthMs = 0L
     private var normalization = 1f
@@ -86,24 +89,29 @@ class SamplePlayer(
         activeToken = token
         this.startMs = startMs
         this.lengthMs = lengthMs
+        // T103. The stream lookup has its own timeout in the resolver; the clip load timeout only covers opening the player.
+        events?.onLookupStarted(token)
         job =
             scope.launch {
+                var failureType: String? = null
                 val resource =
                     try {
                         resolve(song)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        failureType = e::class.simpleName ?: "resolve_error"
                         null
                     }
                 if (token != activeToken) return@launch // the owner moved on while the lookup ran: no sound
-                if (resource == null) return@launch fail(token)
+                if (resource == null) return@launch fail(token, failureType ?: "no_resource")
+                events?.onLookupFinished(token)
                 try {
                     open(token, resource)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    fail(token)
+                    fail(token, e::class.simpleName ?: "open_error")
                 }
             }
     }
@@ -129,6 +137,7 @@ class SamplePlayer(
                 onAudioSourceOpened = { source = it },
             )
         source?.updatePlaybackPosition(startMs)
+        openToken = token
         exo.setMediaSource(mediaSource, startMs)
         exo.playWhenReady = true
         exo.prepare()
@@ -153,7 +162,7 @@ class SamplePlayer(
         object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 val token = activeToken
-                if (token == 0L) return
+                if (token == 0L || token != openToken) return
                 when (playbackState) {
                     Player.STATE_READY -> if (!ticking) beginTicking(token)
                     Player.STATE_ENDED -> finish(token)
@@ -162,7 +171,7 @@ class SamplePlayer(
 
             override fun onPlayerError(error: PlaybackException) {
                 val token = activeToken
-                if (token != 0L) fail(token)
+                if (token != 0L && token == openToken) fail(token, error.errorCodeName)
             }
 
             override fun onPlayWhenReadyChanged(
@@ -172,12 +181,12 @@ class SamplePlayer(
                 // Only the system takes the sound away (a call, another app, unplugged headphones): we never pause it ourselves
                 // while a clip is on.
                 val token = activeToken
-                if (!playWhenReady && token != 0L) lost(token)
+                if (!playWhenReady && token != 0L && token == openToken) lost(token)
             }
 
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
                 val token = activeToken
-                if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE && token != 0L) lost(token)
+                if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE && token != 0L && token == openToken) lost(token)
             }
         }
 
@@ -211,10 +220,13 @@ class SamplePlayer(
         events?.onEnded(token)
     }
 
-    private fun fail(token: Long) {
+    private fun fail(
+        token: Long,
+        errorType: String,
+    ) {
         if (token != activeToken) return
         endCurrent()
-        events?.onFailed(token)
+        events?.onFailed(token, errorType)
     }
 
     private fun lost(token: Long) {
@@ -251,6 +263,7 @@ class SamplePlayer(
     /** Silence first, then the player stops and gives its focus back; the idle timer releases the player later. */
     private fun endCurrent() {
         activeToken = 0L
+        openToken = 0L
         ticking = false
         job?.cancel()
         job = null
