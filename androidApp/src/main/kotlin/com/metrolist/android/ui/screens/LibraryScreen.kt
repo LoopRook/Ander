@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState // MetroLoop: T108
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -164,6 +165,7 @@ import com.metrolist.shared.ui.menu.groupedMenuItemShapes
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.toggleAlbumInLibrary
 import com.metrolist.shared.ui.metroloop.library.libraryBackground // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryCellShape // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryTopPadding // MetroLoop: T108
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -174,7 +176,6 @@ import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.screens.rememberLibrarySearchScrollState
-import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.CancellationException
@@ -229,12 +230,13 @@ fun LibraryScreen(
     val contentSearchHasMore by viewModel.shared.contentSearchHasMore.collectAsStateWithLifecycle()
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
 
+    val podcastList = remember { mutableStateOf<LazyListState?>(null) } // MetroLoop: T108 set while Mural or Slate shows podcasts
     var lastScrollToTopEvent by rememberSaveable { mutableLongStateOf(-1L) }
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { event ->
             if (event != lastScrollToTopEvent) {
                 lastScrollToTopEvent = event
-                currentLibraryGridState.scrollToItem(0)
+                podcastList.value?.scrollToItem(0) ?: currentLibraryGridState.scrollToItem(0) // MetroLoop: T108
             }
         }
     }
@@ -508,6 +510,7 @@ fun LibraryScreen(
                 LibraryPodcasts(
                     look = libraryLook,
                     topPadding = topPadding,
+                    shownList = podcastList,
                     onFilterChange = onFilterChange,
                     actions = headerActions,
                     selectedTab = selectedPodcastTab,
@@ -625,7 +628,7 @@ fun LibraryScreen(
                                         Settings.shared.swipeToSong &&
                                         ((item is SongItem && !item.isUnavailable && !isGridView) || searchQuery.isNotBlank()) &&
                                         !isGuestPlaybackLocked,
-                                shape = gridCellShape(),
+                                shape = libraryCellShape(), // MetroLoop: T108
                                 content = content,
                             )
                         } else {

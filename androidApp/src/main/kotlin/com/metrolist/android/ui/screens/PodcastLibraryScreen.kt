@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState // MetroLoop: T108
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -114,6 +115,7 @@ import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
+import com.metrolist.shared.ui.metroloop.library.LibraryFieldOnSheet // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLabelSide // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryRowColor // MetroLoop: T108
@@ -141,13 +143,13 @@ internal fun PodcastLibraryScreen(
     onNavigateToArtist: (String) -> Unit,
     onNavigateToAutoPlaylist: (String) -> Unit = {},
     topPadding: Dp = 0.dp, // MetroLoop: T108
+    listState: LazyListState = rememberLazyListState(), // MetroLoop: T108
     header: (@Composable () -> Unit)? = null, // MetroLoop: T108 Mural's and Slate's title and filters, scrolling with the rows
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
     var previousSelectedTab by remember { mutableStateOf(selectedTab) }
     LaunchedEffect(selectedTab) {
         if (previousSelectedTab != selectedTab) {
@@ -323,14 +325,17 @@ internal fun PodcastLibraryScreen(
                 }
                 if (selectedTab == PodcastLibraryTab.DOWNLOADED) {
                     item(key = "downloaded_search") {
-                        ExpandableSearchBar(
-                            visible = downloadedSearchOpen,
-                            query = downloadedSearchQuery,
-                            onQueryChange = { downloadedSearchQuery = it },
-                            onClose = toggleDownloadedSearch,
-                            placeholder = stringResource(Res.string.search_episodes),
-                            modifier = Modifier.padding(start = libraryLabelSide(), top = 8.dp, end = libraryLabelSide()),
-                        )
+                        LibraryFieldOnSheet {
+                            // MetroLoop: T108
+                            ExpandableSearchBar(
+                                visible = downloadedSearchOpen,
+                                query = downloadedSearchQuery,
+                                onQueryChange = { downloadedSearchQuery = it },
+                                onClose = toggleDownloadedSearch,
+                                placeholder = stringResource(Res.string.search_episodes),
+                                modifier = Modifier.padding(start = libraryLabelSide(), top = 8.dp, end = libraryLabelSide()),
+                            )
+                        }
                     }
                 }
                 if (filteredDownloaded.isEmpty()) {
@@ -807,7 +812,7 @@ private fun PodcastLibraryEpisodeRow(
 
 @Composable
 private fun EmptyPodcastLibrary(text: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = libraryLabelSide(), vertical = 48.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
