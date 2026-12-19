@@ -32,7 +32,9 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.AlbumFilter
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.filter_all
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.liked
@@ -187,7 +191,7 @@ fun LibraryTop(
             if (onSearchToggle != null) {
                 LibraryIconButton(
                     icon = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                    label = text.search,
+                    label = if (isSearchOpen) stringResource(Res.string.close) else text.search,
                     tint = look.ink,
                     onClick = onSearchToggle,
                 )
@@ -195,7 +199,8 @@ fun LibraryTop(
             actions()
         }
         ChoiceRow(look, filters)
-        if (second.isNotEmpty()) ChoiceRow(look, second)
+        // Its own place per filter: the albums' two choices must not open scrolled to where the lists were.
+        if (second.isNotEmpty()) key(selectedFilter) { ChoiceRow(look, second) }
     }
 }
 
@@ -224,6 +229,8 @@ private fun LibraryTitle(
     modifier: Modifier,
 ) {
     val slate = look.style == HomeStyle.HOME_B
+    // The smallest size does not grow with the phone's text size, or a long word would be cut off at large text.
+    val smallest = (24f / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp
     Text(
         stringResource(Res.string.filter_library),
         modifier = modifier.semantics { heading() },
@@ -233,7 +240,8 @@ private fun LibraryTitle(
         lineHeight = 1.15.em,
         maxLines = 1,
         softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = if (slate) 54.sp else 60.sp, stepSize = 1.sp),
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = if (slate) 54.sp else 60.sp, stepSize = 1.sp),
     )
 }
 
@@ -244,7 +252,16 @@ private fun ChoiceRow(
 ) {
     val slate = look.style == HomeStyle.HOME_B
     // Opens with the chosen one in view, its neighbour before it still showing.
-    val state = rememberLazyListState((choices.indexOfFirst { it.selected } - 1).coerceAtLeast(0))
+    val chosen = choices.indexOfFirst { it.selected }
+    val state = rememberLazyListState((chosen - 1).coerceAtLeast(0))
+    // Back chooses All without a tap on it, so the row follows.
+    LaunchedEffect(chosen) {
+        val layout = state.layoutInfo
+        if (chosen < 0 || layout.visibleItemsInfo.isEmpty()) return@LaunchedEffect
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == chosen }
+        val inView = item != null && item.offset >= 0 && item.offset + item.size <= layout.viewportEndOffset
+        if (!inView) state.animateScrollToItem((chosen - 1).coerceAtLeast(0))
+    }
     LazyRow(
         state = state,
         contentPadding = PaddingValues(horizontal = LIBRARY_HEADER_SIDE),
@@ -263,7 +280,7 @@ private fun ChoiceButton(
     val slate = look.style == HomeStyle.HOME_B
     val fill =
         when {
-            !choice.selected -> look.panel
+            !choice.selected -> if (slate) look.panel else libraryFill(look)
             slate -> look.panelDark
             else -> look.ink
         }
@@ -330,6 +347,7 @@ internal fun LibrarySortRow(
                         .clickable { expanded = true }
                         .menuAnchorSemantics(expanded)
                         .heightIn(min = 48.dp)
+                        .widthIn(min = 48.dp)
                         .padding(end = 8.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {

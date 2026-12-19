@@ -8,12 +8,16 @@ package com.metrolist.android.ui.metroloop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +103,7 @@ internal fun LibraryTopActions(
 internal fun LibraryPodcasts(
     look: HomeLook,
     topPadding: Dp,
+    shownList: MutableState<LazyListState?>,
     onFilterChange: (LibraryFilter?) -> Unit,
     actions: @Composable () -> Unit,
     selectedTab: PodcastLibraryTab?,
@@ -113,6 +118,12 @@ internal fun LibraryPodcasts(
             PodcastLibraryTab.CHANNELS to stringResource(Res.string.filter_channels),
             PodcastLibraryTab.DOWNLOADED to stringResource(Res.string.filter_downloaded),
         )
+    // Lent to the page while these rows are shown, so a tap on the Library tab takes them back to the title.
+    val listState = rememberLazyListState()
+    DisposableEffect(listState) {
+        shownList.value = listState
+        onDispose { if (shownList.value === listState) shownList.value = null }
+    }
     LibraryFrame(Modifier.fillMaxSize()) {
         PodcastLibraryScreen(
             selectedTab = selectedTab,
@@ -120,6 +131,7 @@ internal fun LibraryPodcasts(
             onNavigateToArtist = onNavigateToArtist,
             onNavigateToAutoPlaylist = onNavigateToAutoPlaylist,
             topPadding = topPadding,
+            listState = listState,
             header = {
                 LibraryTop(
                     look = look,

@@ -67,6 +67,13 @@ class LibraryStyleTest {
     }
 
     @Test
+    fun filtersStaySeenOnAPageOfTheirOwnColour() {
+        assertEquals(mural.panel, libraryFill(mural))
+        val white = mural.copy(background = mural.panel, backgroundTop = mural.panel)
+        assertTrue(contrastRatio(libraryFill(white), white.background) >= 1.1)
+    }
+
+    @Test
     fun onlyMuralRoundsArtists() {
         assertEquals(CircleShape, libraryCoverShape(mural, isArtist = true, radius = 16.dp))
         assertEquals(RoundedCornerShape(16.dp), libraryCoverShape(mural, isArtist = false, radius = 16.dp))

@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -31,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -41,6 +41,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.a.homeABackground
+import com.metrolist.shared.ui.metroloop.home.a.topRowFill
 import com.metrolist.shared.ui.metroloop.home.b.homeBBackground
 import com.metrolist.shared.ui.metroloop.home.b.homeBShadow
 import com.metrolist.shared.ui.metroloop.home.b.rememberHomeBRoom
@@ -48,12 +49,14 @@ import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.softInk
 import com.metrolist.shared.ui.metroloop.home.toColorScheme
+import com.metrolist.shared.ui.theme.contrastRatio
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 
 private val InkDark = Color(0xFF141517)
 private val InkLight = Color(0xFFF3F3F1)
 private const val DESIGN_WIDTH = 392f
+private const val MIN_FILL_CONTRAST = 1.05
 private val STATUS_BAND = 44.dp
 
 /** How far the title, filters and sort row stand from the screen's edge. */
@@ -112,6 +115,14 @@ internal fun HomeLook.onSheet(): HomeLook {
     )
 }
 
+/** The colour of filters and the search field: the panel's, or a light wash of the ink where the panel would vanish into the page. */
+internal fun libraryFill(look: HomeLook): Color =
+    if (contrastRatio(look.panel, look.background) >= MIN_FILL_CONTRAST) {
+        look.panel
+    } else {
+        look.topRowFill().compositeOver(look.background)
+    }
+
 /** The search field's shape and colour on the Library page; null anywhere else. */
 class LibraryFieldLook(
     val shape: Shape,
@@ -134,7 +145,7 @@ fun LibraryFrame(
     val slate = look.style == HomeStyle.HOME_B
     val base = MaterialTheme.colorScheme
     val scheme = remember(look, base) { if (slate) look.onSheet().toColorScheme(base) else base }
-    val field = remember(look) { LibraryFieldLook(if (slate) RoundedCornerShape(2.dp) else CircleShape, look.panel) }
+    val field = remember(look) { LibraryFieldLook(if (slate) RoundedCornerShape(2.dp) else CircleShape, libraryFill(look)) }
     MaterialTheme(
         colorScheme = scheme,
         motionScheme = MaterialTheme.motionScheme,
@@ -147,14 +158,32 @@ fun LibraryFrame(
     }
 }
 
+/** The search field's look where it stands on Slate's sheet instead of on the wall. */
+@Composable
+fun LibraryFieldOnSheet(content: @Composable () -> Unit) {
+    val look = libraryLook()
+    val field = LocalLibraryFieldLook.current
+    if (look?.style != HomeStyle.HOME_B || field == null) {
+        content()
+        return
+    }
+    val onSheet =
+        remember(look, field) {
+            val sheet = look.onSheet()
+            LibraryFieldLook(field.shape, sheet.topRowFill().compositeOver(sheet.background))
+        }
+    CompositionLocalProvider(LocalLibraryFieldLook provides onSheet, content = content)
+}
+
 /** The page background, the same one Home has; it stays put while the covers scroll over it. */
 @Composable
 fun Modifier.libraryBackground(look: HomeLook?): Modifier {
     if (look == null) return this
     val scale = LocalWindowInfo.current.containerSize.width / DESIGN_WIDTH
     if (look.style == HomeStyle.HOME_B) return homeBBackground(rememberHomeBRoom(look, animationsOn = true), scale)
-    val top by animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, true), label = "libraryTint")
-    return homeABackground(look, { top }, scale)
+    // Read while drawing, so a fading tint does not rebuild the page.
+    val top = animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, true), label = "libraryTint")
+    return homeABackground(look, { top.value }, scale)
 }
 
 /** A cover's shape: artists are round in Mural; Slate keeps every cover square. */
