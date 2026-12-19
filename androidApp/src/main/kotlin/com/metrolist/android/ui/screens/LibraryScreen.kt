@@ -98,6 +98,8 @@ import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.metroloop.LibraryPodcasts // MetroLoop: T108
+import com.metrolist.android.ui.metroloop.LibraryTopActions // MetroLoop: T108
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -137,6 +139,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.settings.HiddenLibraryItemType // MetroLoop: T108
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
@@ -160,6 +163,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.toggleAlbumInLibrary
+import com.metrolist.shared.ui.metroloop.library.libraryBackground // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryTopPadding // MetroLoop: T108
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
@@ -293,7 +299,8 @@ fun LibraryScreen(
     var observedOffline by remember { mutableStateOf(!networkAvailable) }
     val hiddenItemKeys = remember(hiddenItemVersion, contentFilterVersion) { HiddenLibraryItems.keys() }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val topPadding = tabContentTopPadding()
+    val libraryLook = libraryLook() // MetroLoop: T108 Mural or Slate; their page has no top bar
+    val topPadding = if (libraryLook != null) libraryTopPadding() else tabContentTopPadding() // MetroLoop: T108
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
     val moreOptionsLabel = stringResource(Res.string.more_options)
     val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
@@ -475,6 +482,19 @@ fun LibraryScreen(
             }
     }
 
+    val openCreatePlaylist = {
+        // MetroLoop: T108
+        remoteCreationAvailable = GlobalYouTubeRepository.instance.canManagePlaylists()
+        createLocally = !remoteCreationAvailable
+        showCreateDialog = true
+    }
+    val headerActions: @Composable () -> Unit = {
+        // MetroLoop: T108
+        libraryLook?.let {
+            LibraryTopActions(it.ink, rootActive, onCreate = openCreatePlaylist, onImport = onNavigateToPlaylistImport)
+        }
+    }
+
     val motionScheme = MaterialTheme.motionScheme
     val content: @Composable () -> Unit = {
         AnimatedContent(
@@ -484,7 +504,19 @@ fun LibraryScreen(
             },
             label = "libraryPodcastContent",
         ) { showingPodcastLibrary ->
-            if (showingPodcastLibrary) {
+            if (showingPodcastLibrary && libraryLook != null) { // MetroLoop: T108
+                LibraryPodcasts(
+                    look = libraryLook,
+                    topPadding = topPadding,
+                    onFilterChange = onFilterChange,
+                    actions = headerActions,
+                    selectedTab = selectedPodcastTab,
+                    onTabChange = { selectedPodcastTab = it },
+                    onNavigateToPodcast = onNavigateToPodcast,
+                    onNavigateToArtist = onNavigateToArtist,
+                    onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
+                )
+            } else if (showingPodcastLibrary) {
                 Column(
                     modifier =
                         Modifier
@@ -601,7 +633,12 @@ fun LibraryScreen(
                         }
                     },
                     bottomPadding = miniPlayerInset,
-                    extraBottomPadding = 0.dp,
+                    extraBottomPadding = if (libraryLook != null) 32.dp else 0.dp, // MetroLoop: T108 the end of Slate's sheet
+                    headerActions = headerActions, // MetroLoop: T108
+                    onAutoPlaylistMenu = {
+                        // MetroLoop: T108
+                        menuItem = HiddenLibraryItem(HiddenLibraryItemType.AUTO, it.type, it.title, subtitle = it.subtitle) to null
+                    },
                     scrollState = activeLibraryGridState,
                 )
             }
@@ -810,7 +847,8 @@ fun LibraryScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().libraryBackground(libraryLook)) {
+        // MetroLoop: T108
         if (LocalIsTv.current) {
             Box(Modifier.fillMaxSize()) { content() }
         } else {
@@ -841,6 +879,7 @@ fun LibraryScreen(
             ) { content() }
         }
 
+        if (libraryLook != null) return@Box // MetroLoop: T108 the plus beside the title does this
         ScrollingAddButton(
             label = stringResource(Res.string.new_playlist),
             onClick = { showNewPlaylistMenu = true },

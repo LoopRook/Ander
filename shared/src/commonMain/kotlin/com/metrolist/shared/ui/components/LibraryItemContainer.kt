@@ -21,8 +21,8 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
-import com.metrolist.shared.ui.theme.gridCellInset
-import com.metrolist.shared.ui.theme.gridCellShape
+import com.metrolist.shared.ui.metroloop.library.libraryCellInset // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryCellShape // MetroLoop: T108
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -32,7 +32,7 @@ fun LibraryItemContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val shape = gridCellShape()
+    val shape = libraryCellShape() // MetroLoop: T108 gridCellShape() without a style
     Row(
         Modifier
             .clip(shape)
@@ -41,7 +41,7 @@ fun LibraryItemContainer(
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f).then(if (isGridView) Modifier.padding(gridCellInset()) else Modifier)) { content() }
+        Box(Modifier.weight(1f).then(if (isGridView) Modifier.padding(libraryCellInset()) else Modifier)) { content() }
         if (!isGridView && onMenuClick != null) {
             IconButton(
                 onClick = onMenuClick,
