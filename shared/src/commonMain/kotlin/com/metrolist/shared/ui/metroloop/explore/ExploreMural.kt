@@ -70,6 +70,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.podcastAWash
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
+import com.metrolist.shared.ui.metroloop.home.softInk
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -109,6 +110,8 @@ private fun MuralBand(
     val open = ExploreHolder.open == way.kind
     val cover = way.items.first().displayThumbnailUrl
     val wash = podcastAWash(rememberCoverColour(cover, look.panel), look)
+    // Readable on this band's own tint, not only on the page.
+    val soft = remember(look, wash) { softInk(look.ink, wash) }
     val turn by animateFloatAsState(
         if (open) 45f else 0f,
         if (animationsOn) tween(OPEN_MS, easing = PlusEasing) else snap(),
@@ -137,7 +140,7 @@ private fun MuralBand(
                     tracking = -0.03f,
                     lineHeight = 1.23f,
                 )
-                ExploreText(wayFact(way), look.inkSoft, sizes.small(14.5f), sizes, lineHeight = 1.38f)
+                ExploreText(wayFact(way), soft, sizes.small(14.5f), sizes, lineHeight = 1.38f)
             }
             Icon(
                 MetrolistIcons.Filled.Add,
@@ -159,7 +162,7 @@ private fun MuralBand(
                     swaps,
                     look,
                     look.ink,
-                    look.inkSoft,
+                    soft,
                     sizes,
                     animationsOn,
                     actions,
@@ -172,7 +175,7 @@ private fun MuralBand(
                 ) {
                     ExploreButton(
                         onClick = { ExploreHolder.swaps[way.kind] = swaps + 1 },
-                        modifier = Modifier.clip(CircleShape).background(look.ink),
+                        modifier = Modifier.weight(1f, fill = false).clip(CircleShape).background(look.ink),
                     ) {
                         Icon(
                             MetrolistIcons.Filled.Shuffle,

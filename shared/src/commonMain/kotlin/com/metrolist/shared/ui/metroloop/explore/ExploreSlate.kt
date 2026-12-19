@@ -81,7 +81,10 @@ private const val OPEN_GAP = 18f
 private const val CLOSED_SMALL = 128f
 
 /** How tall the open panel is: its name, three covers with two lines of text under each, and the buttons. */
-internal fun slateOpenHeight(text: (Float) -> Float): Float = 62f + 101f + text(45f) + 8f + 48f
+internal fun slateOpenHeight(
+    text: (Float) -> Float,
+    button: Float = 48f,
+): Float = 62f + 101f + text(45f) + 8f + button
 
 /**
  * Where the [count] panels stand. Closed they overlap in the approved scene; with [open] chosen it takes the width of the
@@ -91,11 +94,13 @@ internal fun slateOpenHeight(text: (Float) -> Float): Float = 62f + 101f + text(
 internal fun slateSpots(
     count: Int,
     open: Int?,
+    /** A button's height: on a narrow phone 48 dp is more than 48 of the page's own units. */
+    button: Float = 48f,
     text: (Float) -> Float,
 ): List<SlateSpot> {
     val extra = text(50f) - 50f
     if (open != null && open in 0 until count) {
-        val tall = slateOpenHeight(text)
+        val tall = slateOpenHeight(text, button)
         val small = CLOSED_SMALL + extra
         val row =
             when (count - 1) {
@@ -160,7 +165,7 @@ internal fun SlateWays(
 ) {
     val shown = ways.take(4)
     val open = shown.indexOfFirst { it.kind == ExploreHolder.open }.takeIf { it >= 0 }
-    val spots = remember(shown.size, open, sizes) { slateSpots(shown.size, open, sizes::text) }
+    val spots = remember(shown.size, open, sizes) { slateSpots(shown.size, open, maxOf(48f, 48f / sizes.scale), sizes::text) }
     val height by animateFloatAsState(spots.maxOfOrNull { it.y + it.height } ?: 0f, move(animationsOn), label = "slateScene")
     Box(Modifier.fillMaxWidth().height(sizes.dp(height))) {
         shown.forEachIndexed { index, way ->
@@ -298,7 +303,7 @@ private fun SlateOpen(
             val button = remember(look, dark) { if (dark) look.onSheet() else look.copy(panel = look.panelDark).onSheet() }
             ExploreButton(
                 onClick = { ExploreHolder.swaps[way.kind] = swaps + 1 },
-                modifier = Modifier.homeBPanel(look, dark = !dark, highlight = false),
+                modifier = Modifier.weight(1f, fill = false).homeBPanel(look, dark = !dark, highlight = false),
             ) {
                 Icon(
                     MetrolistIcons.Filled.Shuffle,
@@ -394,9 +399,9 @@ internal fun SlateMoods(
                     val panel = remember(look) { look.onSheet() }
                     Column(
                         Modifier
-                            .offset(y = sizes.dp(104f))
+                            .offset(y = sizes.dp(92f))
                             .width(sizes.dp(150f))
-                            .height(sizes.dp(96f))
+                            .height(sizes.dp(108f))
                             .homeBPanel(look)
                             .padding(horizontal = sizes.dp(14f), vertical = sizes.dp(13f)),
                     ) {
@@ -415,13 +420,14 @@ internal fun SlateMoods(
                             panel.inkSoft,
                             sizes.small(12.5f),
                             sizes,
-                            Modifier.padding(top = sizes.dp(6f)).widthIn(max = sizes.dp(90f)),
+                            Modifier.padding(top = sizes.dp(6f)).widthIn(max = sizes.dp(102f)),
                         )
                     }
                 }
             }
             if (item != null) {
-                ExplorePlay(item, look, sizes.dp(72f), actions, Modifier.offset(sizes.dp(114f), sizes.dp(128f)))
+                // Below the title's second line, over the panel's corner.
+                ExplorePlay(item, look, sizes.dp(62f).coerceAtLeast(48.dp), actions, Modifier.offset(sizes.dp(122f), sizes.dp(148f)))
             }
         }
     }

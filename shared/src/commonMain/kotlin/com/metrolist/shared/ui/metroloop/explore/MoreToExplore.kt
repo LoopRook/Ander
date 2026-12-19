@@ -34,6 +34,7 @@ import com.metrolist.shared.generated.resources.metroloop_explore_more_line
 import com.metrolist.shared.generated.resources.metroloop_explore_more_title
 import com.metrolist.shared.generated.resources.metroloop_explore_more_where
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -43,6 +44,9 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val TOP_GAP = 26f
 private const val HEADING_LINE = 32f
+
+/** From this text size on the heading may need a second line. */
+private const val TWO_LINES_FROM = 1.4f
 private const val MURAL_BLOCK = 322f
 private const val SLATE_BLOCK = 196f
 
@@ -50,13 +54,17 @@ private const val SLATE_BLOCK = 196f
 fun moreToExploreHeight(
     slate: Boolean,
     fontScale: Float,
-): Float = TOP_GAP + HEADING_LINE * fontScale.coerceAtLeast(1f) + 14f + if (slate) SLATE_BLOCK else MURAL_BLOCK
+): Float {
+    val lines = if (fontScale >= TWO_LINES_FROM) 2 else 1
+    return TOP_GAP + HEADING_LINE * lines * fontScale.coerceAtLeast(1f) + 14f + if (slate) SLATE_BLOCK else MURAL_BLOCK
+}
 
 /** A cover for the picture: the charts' first once Search has been opened, else the last of Home's own new releases. */
 @Composable
 private fun moreCover(state: HomePicksState): String? {
     val explore by ExploreHolder.explore.state.collectAsState()
-    val charts = explore.ways.firstOrNull { it.kind == WayKind.CHARTS }
+    val version by BlockedContent.version.collectAsState()
+    val charts = remember(explore, version) { explore.allowed() }.ways.firstOrNull { it.kind == WayKind.CHARTS }
     return charts?.items?.first()?.displayThumbnailUrl
         ?: state.releases
             .lastOrNull()
@@ -155,7 +163,7 @@ private fun SlateMore(
             weight = FontWeight.Bold,
             tracking = -0.05f,
             lineHeight = 1f,
-            maxLines = 4,
+            maxLines = 3,
         )
         ExploreText(where, sheet.inkSoft, sizes.small(13f), sizes, Modifier.padding(top = sizes.dp(6f)))
     }

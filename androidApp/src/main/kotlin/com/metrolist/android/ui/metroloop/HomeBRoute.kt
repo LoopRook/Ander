@@ -56,6 +56,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.ui.metroloop.explore.ExploreHolder // T109
 import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTintDriver // MetroLoop: T84
@@ -317,7 +318,10 @@ fun HomeBRoute(
                     busy = busy,
                     failed = loadFailed,
                     onRetry = { if (!busy) HomePicksHolder.launch { picks.tryAgain() } },
-                    onExplore = { navigator.navigateToRoot(Screen.Search) }, // T109
+                    onExplore = { // T109
+                        ExploreHolder.askFor()
+                        navigator.navigateToRoot(Screen.Search)
+                    },
                     online = online,
                 )
             }

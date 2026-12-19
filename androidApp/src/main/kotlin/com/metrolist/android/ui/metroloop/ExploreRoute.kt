@@ -22,10 +22,13 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.ui.metroloop.explore.ExploreActions
 import com.metrolist.shared.ui.metroloop.explore.ExploreHolder
 import com.metrolist.shared.ui.metroloop.explore.ExplorePage
 import com.metrolist.shared.ui.metroloop.explore.ExploreStatus
+import com.metrolist.shared.ui.metroloop.explore.allowed
+import com.metrolist.shared.ui.metroloop.explore.canShow
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -43,13 +46,25 @@ internal fun ExploreRoute(
 ) {
     val context = LocalContext.current
     val player = LocalPlayerConnection.current
-    val state by ExploreHolder.explore.state.collectAsState()
-    val picks by ExploreHolder.explore.moodPicks.collectAsState()
+    val loaded by ExploreHolder.explore.state.collectAsState()
+    val loadedPicks by ExploreHolder.explore.moodPicks.collectAsState()
+    // Something blocked or hidden since the page was read goes at once.
+    val blocked by BlockedContent.version.collectAsState()
+    val state = remember(loaded, blocked) { loaded.allowed() }
+    val picks = remember(loadedPicks, blocked) { loadedPicks.allowed() }
     val network by PlaybackNetworkStateStore.state.collectAsState()
     // Read again when a connection comes back; inside half an hour this asks nothing.
-    LaunchedEffect(network.connected) { ExploreHolder.refresh() }
+    LaunchedEffect(network.connected, blocked) {
+        ExploreHolder.refresh()
+        if (network.connected) ExploreHolder.retryMood()
+    }
     val animationsOn = remember(context) { Global.getFloat(context.contentResolver, Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
-    BackHandler(enabled = ExploreHolder.list != null, onBack = ExploreHolder::closeList)
+    // Back closes the full list, then the part that is open in place, and only then leaves the page.
+    BackHandler(enabled = ExploreHolder.open != null && state.ways.any { it.kind == ExploreHolder.open }) { ExploreHolder.open = null }
+    val list = ExploreHolder.list
+    val listShown = list != null && canShow(list, state, picks)
+    LaunchedEffect(list, listShown) { if (list != null && !listShown) ExploreHolder.closeList() }
+    BackHandler(enabled = listShown, onBack = ExploreHolder::closeList)
     val actions =
         remember(navigator, player, scope, onType, onMicrophone, onMenu) {
             ExploreActions(

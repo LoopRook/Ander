@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -132,7 +134,8 @@ internal fun MixWheel(
                             scaleY = s
                             alpha = wheelAlpha(d)
                             transformOrigin = TransformOrigin(pad / width, 0.5f)
-                        }.clickable(
+                        }.semantics { selected = index == nearest }
+                        .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Button,

@@ -258,7 +258,7 @@ internal fun ExploreRow(
             ExploreText(
                 rank.toString(),
                 ink,
-                sizes.big(22f),
+                sizes.big(if (rank < 100) 22f else 17f),
                 sizes,
                 Modifier.size(width = sizes.dp(32f), height = sizes.dp(30f)),
                 weight = if (look.isSlate) FontWeight.Bold else FontWeight.ExtraBold,

@@ -129,6 +129,7 @@ import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.rememberSongWithAlbum
+import com.metrolist.shared.ui.metroloop.explore.ExploreHolder
 import com.metrolist.shared.ui.metroloop.library.libraryLook
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.Navigator
@@ -411,6 +412,14 @@ fun SearchScreen(
 
     // MetroLoop: T109 Back from typing returns to the page the box is on.
     BackHandler(enabled = exploreLook != null && !isResultsPage && !showsExplore, onBack = returnToMainSearch)
+
+    // MetroLoop: T109 Home's More to explore opens that page, also over an old search.
+    LaunchedEffect(ExploreHolder.wanted) {
+        if (ExploreHolder.wanted) {
+            ExploreHolder.wanted = false
+            if (exploreLook != null && (!showsExplore || isResultsPage)) returnToMainSearch()
+        }
+    }
 
     val showItemMenu: (YTItem) -> Unit = { item ->
         when (item) {

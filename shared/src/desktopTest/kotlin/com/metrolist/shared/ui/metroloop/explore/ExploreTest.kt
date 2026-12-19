@@ -13,6 +13,8 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -92,12 +94,14 @@ class ExploreTest {
         var asked = 0
         var moodsAsked = 0
         var fail = false
+        var whileMood: suspend () -> Unit = {}
         var cancelOnce = false
         var duringHome: () -> Unit = {}
 
         override suspend fun home(params: String?): HomePageData {
             if (params != null) {
                 moodsAsked++
+                whileMood()
                 if (fail) error("down")
                 return HomePageData(sections = listOf(section((1..3).map { playlist("m$it") })))
             }
@@ -109,7 +113,15 @@ class ExploreTest {
             if (fail) error("down")
             duringHome()
             return HomePageData(
-                chips = listOf(Chip("Podcasts", "p", "FEmusic_podcasts"), Chip("Relax", "r"), Chip("Sleep", "s")),
+                chips =
+                    listOf(
+                        Chip("Podcasts", "p", "FEmusic_podcasts"),
+                        Chip("Relax", "r"),
+                        Chip("Sleep", "s", "FEmusic_home"),
+                        // YouTube can send one name twice, and categories that live on pages of their own.
+                        Chip("Relax", "r2"),
+                        Chip("Jazz", "j", "FEmusic_moods_and_genres_category"),
+                    ),
                 sections = listOf(own),
             )
         }
@@ -221,11 +233,73 @@ class ExploreTest {
         }
 
     @Test
+    fun aMoodIsReadAgainOnceItIsOldAndAFailureKeepsItsCovers() =
+        runTest {
+            val source = Source()
+            var now = 0L
+            val explore = Explore(source) { now }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            explore.loadMood(relax)
+            now = 31 * 60_000L
+            source.fail = true
+            explore.loadMood(relax)
+            assertEquals(2, source.moodsAsked)
+            assertEquals(
+                3,
+                explore.moodPicks.value
+                    .getValue("Relax")
+                    .items.size,
+            )
+        }
+
+    @Test
+    fun aMoodAskedForTwiceAtOnceIsReadOnce() =
+        runTest {
+            val source = Source().apply { whileMood = { delay(100) } }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            launch { explore.loadMood(relax) }
+            launch { explore.loadMood(relax) }
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, source.moodsAsked)
+        }
+
+    @Test
+    fun anotherAccountsMoodIsNotReadForThisOne() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            source.owner = "b"
+            explore.loadMood(relax)
+            assertEquals(0, source.moodsAsked)
+            assertTrue(explore.moodPicks.value.isEmpty())
+        }
+
+    @Test
+    fun whatIsBlockedLaterGoesAndAWayLeftWithTooLittleGoesToo() {
+        val fresh = Way(WayKind.NEW, (1..5).map { album("n$it") })
+        val state = ExploreState(ways = listOf(fresh, Way(WayKind.YOU, (1..4).map { playlist("p$it") })))
+        val shown = state.allowed { items -> items.filterNot { it.id == "n1" || it.id == "p1" } }
+        assertEquals(listOf(WayKind.NEW), shown.ways.map { it.kind })
+        assertEquals(listOf("n2", "n3", "n4", "n5"), shown.ways.single().items.map { it.id })
+    }
+
+    @Test
     fun slatePanelsStayOnThePage() {
         listOf<(Float) -> Float>({ it }, { it * 2f }).forEach { text ->
             (1..4).forEach { count ->
                 (listOf(null) + (0 until count)).forEach { open ->
-                    val spots = slateSpots(count, open, text)
+                    val spots = slateSpots(count, open, text = text)
                     assertEquals(count, spots.size)
                     spots.forEach {
                         assertTrue(it.x >= 0f && it.x + it.width <= 392f, "$count $open $it")

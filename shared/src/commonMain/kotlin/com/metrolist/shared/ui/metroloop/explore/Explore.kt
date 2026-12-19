@@ -20,13 +20,16 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isPodcastChip
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.metroloop.home.picks.contentLanguage
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -39,6 +42,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
 /** One way in, in the order the page shows them. PICKED only stands in while one of the others has nothing. */
@@ -61,6 +66,8 @@ data class ExploreState(
 class MoodPicks(
     val items: List<PlaylistItem>,
     val failed: Boolean,
+    /** When it was read. */
+    val at: Long = 0L,
 )
 
 /** Where the page reads. A failure is thrown. */
@@ -88,6 +95,7 @@ private const val HOME_PAGES = 4
 private const val FRESH_MS = 30 * 60_000L
 internal const val NEW_RELEASES = "FEmusic_new_releases_albums"
 internal const val CHARTS = "FEmusic_charts"
+private const val HOME = "FEmusic_home"
 private const val COMMUNITY = "FEmusic_community"
 
 /** Mixes YouTube makes for one listener, and the playlists its editors put together. */
@@ -138,6 +146,24 @@ internal fun exploreWays(
     return ways + listOfNotNull(picked)
 }
 
+/** What may be shown of it: [keep] drops what was blocked or hidden since it was read. A way left with too little goes. */
+internal fun ExploreState.allowed(keep: (List<YTItem>) -> List<YTItem>): ExploreState =
+    copy(ways = ways.mapNotNull { way -> keep(way.items).takeIf { it.size >= WAY_MIN_ITEMS }?.let { way.copy(items = it) } })
+
+internal fun Map<String, MoodPicks>.allowed(keep: (List<YTItem>) -> List<YTItem>): Map<String, MoodPicks> =
+    mapValues { (_, picks) -> MoodPicks(keep(picks.items).filterIsInstance<PlaylistItem>(), picks.failed, picks.at) }
+
+/** The same, by the listener's own settings and blocked artists and songs. */
+fun ExploreState.allowed(): ExploreState = allowed { BlockedContent.filterItems(it) }
+
+fun Map<String, MoodPicks>.allowed(): Map<String, MoodPicks> = allowed { BlockedContent.filterItems(it) }
+
+/** The moods Home itself can be asked for. Other categories live on pages of their own, and a name may stand only once. */
+internal fun homeMoods(chips: List<Chip>): List<Chip> =
+    chips
+        .filter { it.params != null && !it.isPodcastChip && (it.browseId == null || it.browseId == HOME) }
+        .distinctBy { it.title }
+
 /** The three covers shown after [swaps] taps on Three more, going round. The lead is skipped the first time round when it already shows. */
 internal fun <T> threeOf(
     items: List<T>,
@@ -162,7 +188,10 @@ class Explore(
     /** By the mood's own name. */
     val moodPicks: StateFlow<Map<String, MoodPicks>> = _moodPicks.asStateFlow()
     private var loadedAt: Long? = null
+    @Volatile
     private var loadedFor: String? = null
+    private val moodLock = Mutex()
+    private val moodsLoading = mutableSetOf<String>()
 
     suspend fun refresh(force: Boolean = false) =
         lock.withLock {
@@ -192,7 +221,7 @@ class Explore(
             val ways = exploreWays(sections, newReleases.await().orEmpty(), charts.await().orEmpty())
             // Someone may have signed in or out meanwhile: what was read for the other account is dropped.
             if (source.owner() != owner) return@coroutineScope
-            val moods = home?.chips.orEmpty().filter { it.params != null && !it.isPodcastChip }
+            val moods = homeMoods(home?.chips.orEmpty())
             val complete = home != null && newReleases.await() != null && charts.await() != null
             _state.update { old ->
                 // A try that brought nothing keeps what the page already shows.
@@ -218,20 +247,34 @@ class Explore(
         return sections
     }
 
-    /** Reads [mood]'s playlists unless they are there. A failed one is tried again the next time it is asked for. */
+    /** Reads [mood]'s playlists unless they are there and fresh. A failed one is tried again the next time it is asked for. */
     suspend fun loadMood(mood: Chip) {
-        if (_moodPicks.value[mood.title]?.failed == false) return
         val owner = source.owner()
-        val page = attempt { source.home(mood.params) }
-        if (source.owner() != owner) return
-        val items =
-            page
-                ?.sections
-                .orEmpty()
-                .flatMap { it.items }
-                .filterIsInstance<PlaylistItem>()
-                .distinctBy { it.id }
-        _moodPicks.update { it + (mood.title to MoodPicks(items, failed = page == null)) }
+        // The page may still show another account's moods for a moment; they are not read for this one.
+        if (owner != loadedFor) return
+        _moodPicks.value[mood.title]?.let { if (!it.failed && now() - it.at < FRESH_MS) return }
+        if (!moodLock.withLock { moodsLoading.add(mood.title) }) return
+        try {
+            val page = attempt { source.home(mood.params) }
+            if (source.owner() != owner || loadedFor != owner) return
+            val items =
+                page
+                    ?.sections
+                    .orEmpty()
+                    .flatMap { it.items }
+                    .filterIsInstance<PlaylistItem>()
+                    .distinctBy { it.id }
+            _moodPicks.update { old ->
+                // A try that failed keeps the covers that are already there.
+                if (page == null && old[mood.title]?.items?.isNotEmpty() == true) {
+                    old
+                } else {
+                    old + (mood.title to MoodPicks(items, failed = page == null, at = now()))
+                }
+            }
+        } finally {
+            withContext(NonCancellable) { moodLock.withLock { moodsLoading.remove(mood.title) } }
+        }
     }
 
     /** [block]'s answer, or null when it failed. Only this coroutine's own end is passed on: see [YouTubeExploreSource]. */
@@ -264,7 +307,12 @@ class YouTubeExploreSource : ExploreSource {
 
     override suspend fun browse(browseId: String): List<HomeSection> = youtube.getBrowsePageData(browseId, loadAllPages = false).sections
 
-    override fun owner(): String = AuthManager().dataSyncId + "|" + contentLanguage(Settings.shared)
+    /** The settings that change what YouTube is asked for, or what is dropped while reading its answer, count too. */
+    override fun owner(): String =
+        with(Settings.shared) {
+            listOf(AuthManager().dataSyncId, contentLanguage(this), contentCountry, hideExplicit, explicitOnly, hideVideoSongs)
+                .joinToString("|")
+        }
 
     override fun online(): Boolean = PlaybackNetworkStateStore.current.connected
 }
@@ -286,6 +334,10 @@ object ExploreHolder {
     /** The full list on screen, or null for the page itself. */
     var list by mutableStateOf<ExploreList?>(null)
     var scrollValue = 0
+    private var forced: Job? = null
+
+    /** Home's More to explore was tapped: Search must show this page, whatever it was left on. */
+    var wanted by mutableStateOf(false)
 
     fun show(next: ExploreList) {
         list = next
@@ -295,12 +347,26 @@ object ExploreHolder {
         list = null
     }
 
+    fun askFor() {
+        list = null
+        wanted = true
+    }
+
     fun refresh(force: Boolean = false) {
-        scope.launch { explore.refresh(force) }
+        // A second tap on Try again waits for the first.
+        if (force && forced?.isActive == true) return
+        val job = scope.launch { explore.refresh(force) }
+        if (force) forced = job
     }
 
     fun loadMood(mood: Chip) {
         scope.launch { explore.loadMood(mood) }
+    }
+
+    /** Asks again for the chosen mood if its last try failed. */
+    fun retryMood() {
+        val failed = explore.moodPicks.value[mood]?.failed == true
+        if (failed) explore.state.value.moods.firstOrNull { it.title == mood }?.let(::loadMood)
     }
 }
 

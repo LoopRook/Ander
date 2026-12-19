@@ -37,7 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -86,7 +88,8 @@ private const val LIST_FADE_MS = 220
 private const val ACROSS = 3
 
 /** What the page shows apart from the ways and moods themselves. */
-class ExploreStatus(
+@Immutable
+data class ExploreStatus(
     val online: Boolean,
     val animationsOn: Boolean,
     /** The room the bottom bar and the mini player take. */
@@ -181,11 +184,14 @@ private fun WaysIn(
                 sizes,
                 Modifier.padding(top = sizes.dp(if (look.isSlate) 30f else 34f), bottom = sizes.dp(if (look.isSlate) 8f else 0f)),
             )
-            if (look.isSlate) {
-                val metrics = remember(sizes) { homeBMetrics(sizes.scale * DESIGN_WIDTH) }
-                SlateMoods(state.moods, picks, look, sizes, metrics, status.animationsOn, actions)
-            } else {
-                MuralMoods(state.moods, picks, look, sizes, status.animationsOn, actions)
+            // Other moods start afresh at the chosen one: a wheel left where it was would point at another name.
+            key(state.moods) {
+                if (look.isSlate) {
+                    val metrics = remember(sizes) { homeBMetrics(sizes.scale * DESIGN_WIDTH) }
+                    SlateMoods(state.moods, picks, look, sizes, metrics, status.animationsOn, actions)
+                } else {
+                    MuralMoods(state.moods, picks, look, sizes, status.animationsOn, actions)
+                }
             }
         }
     }
@@ -269,6 +275,17 @@ private fun SearchBox(
         )
     }
 }
+
+/** Whether [list] has something to show; a list whose way or mood is gone is not on screen. */
+fun canShow(
+    list: ExploreList,
+    state: ExploreState,
+    picks: Map<String, MoodPicks>,
+): Boolean =
+    when (list) {
+        is ExploreList.OfWay -> state.ways.any { it.kind == list.kind }
+        is ExploreList.OfMood -> picks[list.mood]?.items?.isNotEmpty() == true
+    }
 
 /** What a full list draws: its lead on top, then the rest. */
 private class ListContent(
