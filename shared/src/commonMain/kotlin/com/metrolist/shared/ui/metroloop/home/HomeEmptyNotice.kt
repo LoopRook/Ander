@@ -104,18 +104,21 @@ fun HomeEmptyNoticeView(
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
     retryEnabled: Boolean = true,
+    // T109: the Search page says the same two things in its own words.
+    title: String? = null,
+    line: String? = null,
 ) {
     val shows = ShowsMetrics(scale, LocalDensity.current.fontScale)
-    val title =
-        stringResource(
+    val heading =
+        title ?: stringResource(
             when (notice) {
                 HomeEmptyNotice.OFFLINE -> Res.string.metroloop_home_empty_offline_title
                 HomeEmptyNotice.NOTHING -> Res.string.metroloop_home_empty_nothing_title
                 HomeEmptyNotice.FAILED -> Res.string.metroloop_home_empty_failed_title
             },
         )
-    val line =
-        stringResource(
+    val text =
+        line ?: stringResource(
             when (notice) {
                 HomeEmptyNotice.OFFLINE -> Res.string.metroloop_home_empty_offline_line
                 HomeEmptyNotice.NOTHING -> Res.string.metroloop_home_empty_nothing_line
@@ -128,7 +131,7 @@ fun HomeEmptyNoticeView(
     val lineSp = shows.sp(LINE_SP)
     Column(modifier.fillMaxWidth().padding(horizontal = (SIDE * scale).dp)) {
         BasicText(
-            text = title,
+            text = heading,
             style =
                 TextStyle(
                     color = look.ink,
@@ -142,7 +145,7 @@ fun HomeEmptyNoticeView(
         )
         Spacer(Modifier.height((LINE_GAP * scale).dp))
         BasicText(
-            text = line,
+            text = text,
             style =
                 TextStyle(
                     color = look.ink,

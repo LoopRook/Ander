@@ -330,6 +330,7 @@ fun HomeARoute(
                 busy = busy,
                 failed = loadFailed,
                 onRetry = { if (!busy) HomePicksHolder.launch { picks.tryAgain() } },
+                onExplore = { navigator.navigateToRoot(Screen.Search) }, // T109
                 online = online,
             )
         }

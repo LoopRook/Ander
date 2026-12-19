@@ -433,4 +433,34 @@ to you</item>
     <string name="metroloop_settings_buttons_desc">Metrolist's player options: buttons, thumbnail, slider</string>
     <string name="metroloop_settings_buttons_plain">Metrolist's background and progress bar</string>
     <string name="metroloop_settings_auto_playlists_desc">Which automatic playlists your library shows</string>
+    <string name="metroloop_explore_box">Songs, artists, podcasts</string>
+    <string name="metroloop_explore_new">New releases</string>
+    <plurals name="metroloop_explore_new_fact">
+        <item quantity="one">%1$d new album or single</item>
+        <item quantity="other">%1$d new albums and singles</item>
+    </plurals>
+    <string name="metroloop_explore_charts">Charts</string>
+    <string name="metroloop_explore_charts_fact">Number 1 is %1$s</string>
+    <string name="metroloop_explore_number_one">Number 1</string>
+    <string name="metroloop_explore_you">Made for you</string>
+    <plurals name="metroloop_explore_you_fact">
+        <item quantity="one">%1$d mix from what you play</item>
+        <item quantity="other">%1$d mixes from what you play</item>
+    </plurals>
+    <string name="metroloop_explore_people">From people</string>
+    <string name="metroloop_explore_people_fact">Made by other listeners</string>
+    <string name="metroloop_explore_picked">Picked playlists</string>
+    <string name="metroloop_explore_picked_fact">Put together by YouTube Music</string>
+    <string name="metroloop_explore_three_more">Three more</string>
+    <string name="metroloop_explore_all">All %1$d</string>
+    <string name="metroloop_explore_top">Top %1$d</string>
+    <string name="metroloop_explore_open">Open</string>
+    <string name="metroloop_explore_closed">Closed</string>
+    <string name="metroloop_explore_mood_heading">What's the mood?</string>
+    <string name="metroloop_explore_mood_for">For %1$s</string>
+    <string name="metroloop_explore_failed_title">This didn't load</string>
+    <string name="metroloop_explore_offline_line">Connect to see new releases, charts and moods.</string>
+    <string name="metroloop_explore_more_title">More to explore</string>
+    <string name="metroloop_explore_more_line">Charts, new releases, moods</string>
+    <string name="metroloop_explore_more_where">All in Search</string>
 </resources>

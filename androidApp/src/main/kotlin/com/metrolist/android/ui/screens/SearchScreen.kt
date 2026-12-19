@@ -11,6 +11,7 @@ import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -84,6 +85,7 @@ import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
+import com.metrolist.android.ui.metroloop.ExploreRoute
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.copyToClipboard
 import com.metrolist.android.utils.startActivitySafely
@@ -127,6 +129,7 @@ import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.rememberSongWithAlbum
+import com.metrolist.shared.ui.metroloop.library.libraryLook
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
@@ -166,6 +169,11 @@ fun SearchScreen(
     // Editing a submitted query clears isQuerySubmitted; only explicit Back leaves the results page.
     LaunchedEffect(isQuerySubmitted) { if (isQuerySubmitted) isResultsPage = true }
     val selectedFilterState = searchUiState.selectedFilter
+
+    // MetroLoop: T109 with Mural or Slate, Search opens on its own page of things to explore until the box is tapped.
+    val exploreLook = libraryLook()
+    var isTyping by rememberSaveable { mutableStateOf(false) }
+    val showsExplore = exploreLook != null && !isTyping && (query.isEmpty() || isResultsPage)
 
     LaunchedEffect(isResultsPage) {
         onSearchResultsVisible(isResultsPage)
@@ -278,6 +286,7 @@ fun SearchScreen(
     val returnToMainSearch = {
         dismissKeyboardAndFocus()
         isResultsPage = false
+        isTyping = false // MetroLoop: T109
         searchViewModel.hasRequestedInitialFocus = false
         selectedFilterState?.let { searchViewModel.shared.clearFilter() }
         searchViewModel.shared.resetSearch()
@@ -342,6 +351,7 @@ fun SearchScreen(
             focusManager.clearFocus(force = true)
             if (!routeYouTubeUrl(normalized)) {
                 isResultsPage = true
+                isTyping = false // MetroLoop: T109
                 searchViewModel.shared.onQueryChange(normalized)
                 searchViewModel.shared.searchQuery(normalized)
             }
@@ -381,10 +391,10 @@ fun SearchScreen(
         if (initialQuery != null) onInitialQueryConsumed()
     }
 
-    LaunchedEffect(isQuerySubmitted, initialQuery, isTv, isPlayerExpanded) {
+    LaunchedEffect(isQuerySubmitted, initialQuery, isTv, isPlayerExpanded, showsExplore) {
         if (isTv || isPlayerExpanded) {
             keyboardController?.hide()
-        } else if (!isQuerySubmitted && initialQuery.isNullOrBlank()) {
+        } else if (!isQuerySubmitted && initialQuery.isNullOrBlank() && !showsExplore) { // MetroLoop: T109
             if (!searchViewModel.hasRequestedInitialFocus && query.isEmpty()) {
                 searchViewModel.hasRequestedInitialFocus = true
                 focusRequester.requestFocus()
@@ -396,6 +406,20 @@ fun SearchScreen(
         if (isQuerySubmitted) {
             keyboardController?.hide()
             focusManager.clearFocus(force = true)
+        }
+    }
+
+    // MetroLoop: T109 Back from typing returns to the page the box is on.
+    BackHandler(enabled = exploreLook != null && !isResultsPage && !showsExplore, onBack = returnToMainSearch)
+
+    val showItemMenu: (YTItem) -> Unit = { item ->
+        when (item) {
+            is SongItem -> showSongMenu = item
+            is AlbumItem -> showAlbumMenu = item
+            is ArtistItem -> showArtistMenu = item
+            is PlaylistItem -> showPlaylistMenu = item
+            is PodcastItem -> showPodcastMenu = item
+            else -> Unit
         }
     }
 
@@ -426,6 +450,21 @@ fun SearchScreen(
                 onBack = returnToMainSearch,
                 modifier = Modifier.fillMaxSize(),
             ) { submitted ->
+                // MetroLoop: T109
+                if (!submitted && showsExplore && exploreLook != null) {
+                    ExploreRoute(
+                        look = exploreLook,
+                        navigator = navigator,
+                        scope = scope,
+                        onType = {
+                            searchViewModel.hasRequestedInitialFocus = false
+                            isTyping = true
+                        },
+                        onMicrophone = { if (voiceSearchEnabled) launchVoiceSearch() else navigator.navigate(Screen.Recognition) },
+                        onMenu = showItemMenu,
+                    )
+                    return@PredictiveNavigationContent
+                }
                 Column(
                     modifier =
                         Modifier
@@ -499,16 +538,7 @@ fun SearchScreen(
                             dismissKeyboardAndFocus()
                             playerConnection?.playAlbum(album.id, album.title)
                         },
-                        onItemLongClick = { item ->
-                            when (item) {
-                                is SongItem -> showSongMenu = item
-                                is AlbumItem -> showAlbumMenu = item
-                                is ArtistItem -> showArtistMenu = item
-                                is PlaylistItem -> showPlaylistMenu = item
-                                is PodcastItem -> showPodcastMenu = item
-                                else -> Unit
-                            }
-                        },
+                        onItemLongClick = showItemMenu,
                         onSongSave = { addToPlaylist(listOf(it)) },
                         onHistoryItemClick = submitSearch,
                         onHistoryItemInsert = { historyItem ->
@@ -571,7 +601,7 @@ fun SearchScreen(
             }
 
             AnimatedVisibility(
-                visible = !isQuerySubmitted && (isTv || showFloatingAction) && !isImeVisible,
+                visible = !isQuerySubmitted && !showsExplore && (isTv || showFloatingAction) && !isImeVisible,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =

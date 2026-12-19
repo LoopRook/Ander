@@ -1,0 +1,87 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T109: the Search tab before anything is typed, while Mural or Slate is on: the shared page with the app's player, screens
+ * and menus behind it.
+ */
+
+package com.metrolist.android.ui.metroloop
+
+import android.provider.Settings.Global
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.utils.playSong
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.ui.metroloop.explore.ExploreActions
+import com.metrolist.shared.ui.metroloop.explore.ExploreHolder
+import com.metrolist.shared.ui.metroloop.explore.ExplorePage
+import com.metrolist.shared.ui.metroloop.explore.ExploreStatus
+import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.navigation.Navigator
+import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import kotlinx.coroutines.CoroutineScope
+
+@Composable
+internal fun ExploreRoute(
+    look: HomeLook,
+    navigator: Navigator,
+    scope: CoroutineScope,
+    onType: () -> Unit,
+    onMicrophone: () -> Unit,
+    onMenu: (YTItem) -> Unit,
+) {
+    val context = LocalContext.current
+    val player = LocalPlayerConnection.current
+    val state by ExploreHolder.explore.state.collectAsState()
+    val picks by ExploreHolder.explore.moodPicks.collectAsState()
+    val network by PlaybackNetworkStateStore.state.collectAsState()
+    // Read again when a connection comes back; inside half an hour this asks nothing.
+    LaunchedEffect(network.connected) { ExploreHolder.refresh() }
+    val animationsOn = remember(context) { Global.getFloat(context.contentResolver, Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
+    BackHandler(enabled = ExploreHolder.list != null, onBack = ExploreHolder::closeList)
+    val actions =
+        remember(navigator, player, scope, onType, onMicrophone, onMenu) {
+            ExploreActions(
+                type = onType,
+                microphone = onMicrophone,
+                open = { item ->
+                    when (item) {
+                        is SongItem -> playSong(item, player, scope)
+                        is AlbumItem -> navigator.navigate(Screen.Album(item.id))
+                        is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
+                        is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
+                        else -> Unit
+                    }
+                },
+                menu = onMenu,
+                play = { item ->
+                    when (item) {
+                        is SongItem -> playSong(item, player, scope)
+                        is AlbumItem -> player?.playAlbum(item.id, item.title)
+                        is PlaylistItem -> player?.playPlaylist(item.id, item.title)
+                        else -> Unit
+                    }
+                },
+                loadMood = ExploreHolder::loadMood,
+                retry = { ExploreHolder.refresh(force = true) },
+            )
+        }
+    ExplorePage(
+        state = state,
+        picks = picks,
+        look = look,
+        status = ExploreStatus(network.connected, animationsOn, LocalMiniPlayerBottomInset.current),
+        actions = actions,
+    )
+}

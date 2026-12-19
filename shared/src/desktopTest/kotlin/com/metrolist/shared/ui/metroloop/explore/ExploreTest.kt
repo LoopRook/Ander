@@ -1,0 +1,249 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T109: which ways the Search page offers, what Three more shows, how the data is kept, and where Slate's panels stand.
+ */
+
+package com.metrolist.shared.ui.metroloop.explore
+
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ExploreTest {
+    private fun album(id: String) = AlbumItem(id = id, title = "Album $id", thumbnail = null, artists = emptyList())
+
+    private fun song(id: String) = SongItem(id = id, title = "Song $id", thumbnail = null, artists = emptyList())
+
+    private fun playlist(id: String) = PlaylistItem(id = id, title = "List $id", thumbnail = null)
+
+    private fun section(
+        items: List<YTItem>,
+        browseId: String? = null,
+    ) = HomeSection(title = "x", items = items, browseId = browseId)
+
+    private val fresh = listOf(section((1..6).map { album("n$it") }))
+    private val charts = listOf(section((1..5).map { album("c$it") }))
+    private val own = section((1..4).map { playlist("VLRDTMAK$it") })
+    private val people = section((1..5).map { playlist("VLPL$it") }, browseId = "FEmusic_community_playlists")
+    private val editors = section((1..7).map { playlist("VLRDCLAK$it") })
+
+    private fun kinds(ways: List<Way>) = ways.map { it.kind }
+
+    @Test
+    fun signedInShowsAllFourWays() {
+        val ways = exploreWays(listOf(own, people, editors), fresh, charts)
+        assertEquals(listOf(WayKind.NEW, WayKind.CHARTS, WayKind.YOU, WayKind.PEOPLE), kinds(ways))
+    }
+
+    @Test
+    fun signedOutGetsTheEditorsPlaylistsInstead() {
+        val ways = exploreWays(listOf(editors), fresh, charts)
+        assertEquals(listOf(WayKind.NEW, WayKind.CHARTS, WayKind.PICKED), kinds(ways))
+    }
+
+    @Test
+    fun aWayWithTooLittleIsLeftOut() {
+        val ways = exploreWays(listOf(section((1..3).map { playlist("RDTMAK$it") })), fresh, emptyList())
+        assertEquals(listOf(WayKind.NEW), kinds(ways))
+    }
+
+    @Test
+    fun theChartKeepsItsRankAndNothingStandsTwice() {
+        val shared = album("c1")
+        val ways = exploreWays(emptyList(), listOf(section(listOf(shared) + (1..4).map { album("n$it") })), charts)
+        assertEquals(
+            "c1",
+            ways
+                .first { it.kind == WayKind.CHARTS }
+                .items
+                .first()
+                .id,
+        )
+        assertFalse(ways.first { it.kind == WayKind.NEW }.items.any { it.id == "c1" })
+    }
+
+    @Test
+    fun withoutAnAlbumChartTheSongsCount() {
+        val ways = exploreWays(emptyList(), emptyList(), listOf(section((1..5).map { song("s$it") })))
+        assertEquals(listOf("s1", "s2", "s3", "s4", "s5"), ways.single().items.map { it.id })
+    }
+
+    @Test
+    fun threeMoreGoesRoundAndNeverRepeatsACoverAtOnce() {
+        val items = (0..4).toList()
+        assertEquals(listOf(1, 2, 3), threeOf(items, 0, skipLead = true))
+        assertEquals(listOf(4, 0, 1), threeOf(items, 1, skipLead = true))
+        assertEquals(listOf(0, 1, 2), threeOf(items, 0, skipLead = false))
+        (0..20).forEach { assertEquals(3, threeOf(items, it, skipLead = true).toSet().size) }
+    }
+
+    private inner class Source : ExploreSource {
+        var owner = "a"
+        var asked = 0
+        var moodsAsked = 0
+        var fail = false
+        var cancelOnce = false
+        var duringHome: () -> Unit = {}
+
+        override suspend fun home(params: String?): HomePageData {
+            if (params != null) {
+                moodsAsked++
+                if (fail) error("down")
+                return HomePageData(sections = listOf(section((1..3).map { playlist("m$it") })))
+            }
+            asked++
+            if (cancelOnce) {
+                cancelOnce = false
+                throw CancellationException("the session changed")
+            }
+            if (fail) error("down")
+            duringHome()
+            return HomePageData(
+                chips = listOf(Chip("Podcasts", "p", "FEmusic_podcasts"), Chip("Relax", "r"), Chip("Sleep", "s")),
+                sections = listOf(own),
+            )
+        }
+
+        override suspend fun moreHome(
+            first: HomePageData,
+            token: String,
+        ): Pair<List<HomeSection>, String?> = emptyList<HomeSection>() to null
+
+        override suspend fun browse(browseId: String): List<HomeSection> {
+            if (fail) error("down")
+            return if (browseId == CHARTS) charts else fresh
+        }
+
+        override fun owner() = owner
+
+        override fun online() = true
+    }
+
+    @Test
+    fun aFreshPageIsNotReadAgainUntilItIsOldOrTheAccountChanges() =
+        runTest {
+            val source = Source()
+            var now = 0L
+            val explore = Explore(source) { now }
+            explore.refresh()
+            explore.refresh()
+            assertEquals(1, source.asked)
+            assertEquals(
+                listOf("Relax", "Sleep"),
+                explore.state.value.moods
+                    .map { it.title },
+            )
+            now = 31 * 60_000L
+            explore.refresh()
+            assertEquals(2, source.asked)
+            source.owner = "b"
+            explore.refresh()
+            assertEquals(3, source.asked)
+        }
+
+    @Test
+    fun aFailureSaysSoAndALaterOneKeepsWhatIsShown() =
+        runTest {
+            val source = Source().apply { fail = true }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            assertTrue(explore.state.value.failed)
+            assertFalse(explore.state.value.loading)
+            source.fail = false
+            explore.refresh()
+            assertFalse(explore.state.value.failed)
+            val ways = explore.state.value.ways
+            source.fail = true
+            explore.refresh(force = true)
+            assertEquals(ways, explore.state.value.ways)
+            assertFalse(explore.state.value.failed)
+        }
+
+    @Test
+    fun aSessionChangeWhileLoadingIsAskedOnceMore() =
+        runTest {
+            val source = Source().apply { cancelOnce = true }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            assertEquals(2, source.asked)
+            assertEquals(2, explore.state.value.moods.size)
+        }
+
+    @Test
+    fun anotherAccountsAnswerIsDropped() =
+        runTest {
+            val source = Source()
+            source.duringHome = { source.owner = "b" }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            assertTrue(
+                explore.state.value.ways
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun aMoodIsReadOnceAndAFailedOneAgain() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            source.fail = true
+            explore.loadMood(relax)
+            assertTrue(
+                explore.moodPicks.value
+                    .getValue("Relax")
+                    .failed,
+            )
+            source.fail = false
+            explore.loadMood(relax)
+            explore.loadMood(relax)
+            assertEquals(2, source.moodsAsked)
+            assertEquals(
+                3,
+                explore.moodPicks.value
+                    .getValue("Relax")
+                    .items.size,
+            )
+        }
+
+    @Test
+    fun slatePanelsStayOnThePage() {
+        listOf<(Float) -> Float>({ it }, { it * 2f }).forEach { text ->
+            (1..4).forEach { count ->
+                (listOf(null) + (0 until count)).forEach { open ->
+                    val spots = slateSpots(count, open, text)
+                    assertEquals(count, spots.size)
+                    spots.forEach {
+                        assertTrue(it.x >= 0f && it.x + it.width <= 392f, "$count $open $it")
+                        assertTrue(it.y >= 0f, "$count $open $it")
+                    }
+                    if (open != null) {
+                        val end = spots[open].y + spots[open].height
+                        assertTrue(spots.filterIndexed { i, _ -> i != open }.all { it.y >= end }, "$count $open")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun slateMatchesTheApprovedScene() {
+        val spots = slateSpots(4, null) { it }
+        assertEquals(412f, spots.maxOf { it.y + it.height })
+        assertEquals(listOf(238f, 142f, 172f, 206f), spots.map { it.width })
+    }
+}

@@ -1,0 +1,316 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T109: what the Search page offers before anything is typed: a few ways in (new releases, charts, mixes made for the
+ * listener, playlists from other people) and the moods YouTube Music has playlists for. Which ways exist is decided by pure
+ * rules; a way with too little to show is left out, never padded.
+ */
+
+package com.metrolist.shared.ui.metroloop.explore
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isPodcastChip
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.metroloop.home.picks.contentLanguage
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
+
+/** One way in, in the order the page shows them. PICKED only stands in while one of the others has nothing. */
+enum class WayKind { NEW, CHARTS, YOU, PEOPLE, PICKED }
+
+data class Way(
+    val kind: WayKind,
+    val items: List<YTItem>,
+)
+
+data class ExploreState(
+    val ways: List<Way> = emptyList(),
+    val moods: List<Chip> = emptyList(),
+    val loading: Boolean = false,
+    /** The last try ended with nothing to show. */
+    val failed: Boolean = false,
+)
+
+/** The playlists of one mood: not there yet, or the answer, which is empty when YouTube gave none or the request failed. */
+class MoodPicks(
+    val items: List<PlaylistItem>,
+    val failed: Boolean,
+)
+
+/** Where the page reads. A failure is thrown. */
+interface ExploreSource {
+    suspend fun home(params: String? = null): HomePageData
+
+    /** The sections of the next page of [first]. */
+    suspend fun moreHome(
+        first: HomePageData,
+        token: String,
+    ): Pair<List<HomeSection>, String?>
+
+    suspend fun browse(browseId: String): List<HomeSection>
+
+    /** Changes when another account or language must not be shown what was loaded before. */
+    fun owner(): String
+
+    fun online(): Boolean
+}
+
+/** A way needs a lead and three covers. */
+internal const val WAY_MIN_ITEMS = 4
+private const val WAYS_SHOWN = 4
+private const val HOME_PAGES = 4
+private const val FRESH_MS = 30 * 60_000L
+internal const val NEW_RELEASES = "FEmusic_new_releases_albums"
+internal const val CHARTS = "FEmusic_charts"
+private const val COMMUNITY = "FEmusic_community"
+
+/** Mixes YouTube makes for one listener, and the playlists its editors put together. */
+private const val OWN_MIX_PREFIX = "RDTMAK"
+private const val EDITOR_PREFIX = "RDCLAK"
+
+private val PlaylistItem.plainId: String get() = id.removePrefix("VL")
+
+/**
+ * The ways in, from what YouTube returned. The charts are its first ranked list of albums, or of songs where the country
+ * has no album chart. Nothing stands under two ways.
+ */
+internal fun exploreWays(
+    home: List<HomeSection>,
+    newReleases: List<HomeSection>,
+    charts: List<HomeSection>,
+): List<Way> {
+    val seen = mutableSetOf<String>()
+
+    fun way(
+        kind: WayKind,
+        items: List<YTItem>,
+    ): Way? {
+        val own = items.distinctBy { it.id }.filterNot { it.id in seen }
+        if (own.size < WAY_MIN_ITEMS) return null
+        own.mapTo(seen) { it.id }
+        return Way(kind, own)
+    }
+    val playlists = home.flatMap { it.items }.filterIsInstance<PlaylistItem>().filterNot { it.isLocal || it.isEditable }
+    val chart =
+        charts.firstOrNull { section -> section.items.count { it is AlbumItem } >= WAY_MIN_ITEMS }?.items?.filterIsInstance<AlbumItem>()
+            ?: charts
+                .firstOrNull { section ->
+                    section.items.count { it is SongItem } >= WAY_MIN_ITEMS
+                }?.items
+                ?.filterIsInstance<SongItem>()
+    // The chart comes first: a new album that is also in the chart must keep its rank.
+    val chartWay = way(WayKind.CHARTS, chart.orEmpty())
+    val newWay = way(WayKind.NEW, newReleases.flatMap { it.items }.filterIsInstance<AlbumItem>())
+    val you = way(WayKind.YOU, playlists.filter { it.plainId.startsWith(OWN_MIX_PREFIX) })
+    val people =
+        way(
+            WayKind.PEOPLE,
+            home.filter { it.browseId?.startsWith(COMMUNITY) == true }.flatMap { it.items }.filterIsInstance<PlaylistItem>(),
+        )
+    val ways = listOfNotNull(newWay, chartWay, you, people)
+    val picked = if (ways.size < WAYS_SHOWN) way(WayKind.PICKED, playlists.filter { it.plainId.startsWith(EDITOR_PREFIX) }) else null
+    return ways + listOfNotNull(picked)
+}
+
+/** The three covers shown after [swaps] taps on Three more, going round. The lead is skipped the first time round when it already shows. */
+internal fun <T> threeOf(
+    items: List<T>,
+    swaps: Int,
+    skipLead: Boolean,
+): List<T> {
+    if (items.size <= 3) return items
+    val start = swaps * 3 + if (skipLead) 1 else 0
+    return List(3) { items[(start + it) % items.size] }
+}
+
+/** The page's data, kept for the life of the app and read again after half an hour or under another account. */
+class Explore(
+    private val source: ExploreSource,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+) {
+    private val lock = Mutex()
+    private val _state = MutableStateFlow(ExploreState())
+    val state: StateFlow<ExploreState> = _state.asStateFlow()
+    private val _moodPicks = MutableStateFlow<Map<String, MoodPicks>>(emptyMap())
+
+    /** By the mood's own name. */
+    val moodPicks: StateFlow<Map<String, MoodPicks>> = _moodPicks.asStateFlow()
+    private var loadedAt: Long? = null
+    private var loadedFor: String? = null
+
+    suspend fun refresh(force: Boolean = false) =
+        lock.withLock {
+            val owner = source.owner()
+            if (owner != loadedFor) {
+                loadedFor = owner
+                loadedAt = null
+                _state.value = ExploreState()
+                _moodPicks.value = emptyMap()
+            }
+            val at = loadedAt
+            if (!force && at != null && now() - at < FRESH_MS) return@withLock
+            _state.update { it.copy(loading = true, failed = false) }
+            try {
+                load(owner)
+            } finally {
+                _state.update { it.copy(loading = false) }
+            }
+        }
+
+    private suspend fun load(owner: String) =
+        coroutineScope {
+            val newReleases = async { attempt { source.browse(NEW_RELEASES) } }
+            val charts = async { attempt { source.browse(CHARTS) } }
+            val home = attempt { source.home() }
+            val sections = home?.let { homeSections(it) }.orEmpty()
+            val ways = exploreWays(sections, newReleases.await().orEmpty(), charts.await().orEmpty())
+            // Someone may have signed in or out meanwhile: what was read for the other account is dropped.
+            if (source.owner() != owner) return@coroutineScope
+            val moods = home?.chips.orEmpty().filter { it.params != null && !it.isPodcastChip }
+            val complete = home != null && newReleases.await() != null && charts.await() != null
+            _state.update { old ->
+                // A try that brought nothing keeps what the page already shows.
+                old.copy(
+                    ways = ways.ifEmpty { old.ways },
+                    moods = moods.ifEmpty { old.moods },
+                    failed = ways.isEmpty() && moods.isEmpty() && old.ways.isEmpty() && old.moods.isEmpty(),
+                )
+            }
+            if (complete) loadedAt = now()
+        }
+
+    private suspend fun homeSections(first: HomePageData): List<HomeSection> {
+        val sections = first.sections.toMutableList()
+        var token = first.continuation
+        var pages = 1
+        while (token != null && pages < HOME_PAGES) {
+            val (more, next) = attempt { source.moreHome(first, checkNotNull(token)) } ?: break
+            sections += more
+            token = next
+            pages++
+        }
+        return sections
+    }
+
+    /** Reads [mood]'s playlists unless they are there. A failed one is tried again the next time it is asked for. */
+    suspend fun loadMood(mood: Chip) {
+        if (_moodPicks.value[mood.title]?.failed == false) return
+        val owner = source.owner()
+        val page = attempt { source.home(mood.params) }
+        if (source.owner() != owner) return
+        val items =
+            page
+                ?.sections
+                .orEmpty()
+                .flatMap { it.items }
+                .filterIsInstance<PlaylistItem>()
+                .distinctBy { it.id }
+        _moodPicks.update { it + (mood.title to MoodPicks(items, failed = page == null)) }
+    }
+
+    /** [block]'s answer, or null when it failed. Only this coroutine's own end is passed on: see [YouTubeExploreSource]. */
+    private suspend fun <T> attempt(block: suspend () -> T): T? {
+        if (!source.online()) return null
+        repeat(2) {
+            try {
+                return block()
+            } catch (_: CancellationException) {
+                // A new install gets its YouTube visitor while the first page loads, which the reader reports as a
+                // cancellation. Only a real one may end this; otherwise it is asked once more.
+                currentCoroutineContext().ensureActive()
+            } catch (_: Exception) {
+                return null
+            }
+        }
+        return null
+    }
+}
+
+class YouTubeExploreSource : ExploreSource {
+    private val youtube get() = GlobalYouTubeRepository.instance
+
+    override suspend fun home(params: String?): HomePageData = youtube.getHomePageData(params)
+
+    override suspend fun moreHome(
+        first: HomePageData,
+        token: String,
+    ): Pair<List<HomeSection>, String?> = youtube.getHomeSectionsContinuation(token, visitorData = first.visitorData)
+
+    override suspend fun browse(browseId: String): List<HomeSection> = youtube.getBrowsePageData(browseId, loadAllPages = false).sections
+
+    override fun owner(): String = AuthManager().dataSyncId + "|" + contentLanguage(Settings.shared)
+
+    override fun online(): Boolean = PlaybackNetworkStateStore.current.connected
+}
+
+/** The page's data and where the listener was on it, kept while the app lives, so coming back from an album changes nothing. */
+object ExploreHolder {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val explore = Explore(YouTubeExploreSource())
+
+    /** The way that is open in place. */
+    var open by mutableStateOf<WayKind?>(null)
+
+    /** How often Three more was tapped, per way. */
+    val swaps = mutableStateMapOf<WayKind, Int>()
+
+    /** The chosen mood's name. */
+    var mood by mutableStateOf<String?>(null)
+
+    /** The full list on screen, or null for the page itself. */
+    var list by mutableStateOf<ExploreList?>(null)
+    var scrollValue = 0
+
+    fun show(next: ExploreList) {
+        list = next
+    }
+
+    fun closeList() {
+        list = null
+    }
+
+    fun refresh(force: Boolean = false) {
+        scope.launch { explore.refresh(force) }
+    }
+
+    fun loadMood(mood: Chip) {
+        scope.launch { explore.loadMood(mood) }
+    }
+}
+
+/** A full list: one way, or one mood. */
+sealed interface ExploreList {
+    data class OfWay(
+        val kind: WayKind,
+    ) : ExploreList
+
+    data class OfMood(
+        val mood: String,
+    ) : ExploreList
+}
