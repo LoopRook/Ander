@@ -1,0 +1,96 @@
+# Ander's design language
+
+How Mural and Slate look and behave, so a new page can be drawn without guessing. Read it before any mockup or screen. Values are taken from the code (`shared/.../ui/metroloop/home/`); if the two disagree, the code wins and this file gets fixed in the same change.
+
+Code names: Mural is `HOME_A` (`home/a/`), Slate is `HOME_B` (`home/b/`). Sizes are in the design's units on a 392-wide phone.
+
+## Both styles
+
+1. **One thing leads.** Each section has one large item. Everything else is clearly smaller.
+2. **Ease in.** Show a little, then more when asked: a name and one fact, then a few covers, then the full page. Never open on a wall of rows or shelves.
+3. **Ask, then answer with one thing.** "How long have you got?" gives three choices and one result with a play button, not a list.
+4. **Facts, not slogans.** Small text says something true and specific: "1 new", "21 min left", "Not since March". With nothing true to say, the part is hidden.
+5. **One background for the whole page.** No hard lines or colour steps between sections.
+6. **The cover brings the colour.** Pages are grey; colour comes from the music's own covers.
+7. **Playing is obvious and always looks the same** within a style (see below). Nothing else borrows that look.
+8. **Plain words.** Short headings in sentence case. No em dashes.
+9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it. Touch areas are at least 48 dp.
+10. Every movement has a still version for phones with animations off.
+11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it.
+
+**Never:** rows of same-size shelves as a first screen, record crates or stacks to flip through, hard section lines, wiggling hints, boxes around the top buttons in Slate, a page that changes colour with every cover.
+
+## Mural: a poster
+
+Very large type and big, soft-edged pictures on a light page.
+
+| | Value |
+|---|---|
+| Page | `#F3F3F5`, with the leading cover's colour faded in at the top; dark `#0D0D0F` |
+| Ink | `#141416`; white on dark |
+| Page title | Black 900, 66 to 84, letter spacing -0.06 em, tight lines |
+| Title on a picture | 28 to 42, ExtraBold or heavier |
+| Section heading | ExtraBold 800, 22, -0.02 em |
+| Small text | Regular, 13 to 15 |
+| Corners | Cards and panels 32. Covers 15 to 20. Pills fully round |
+| Shapes | Wavy and round covers belong to **artists in a mix or in Try something new**. Albums, shows and playlists keep rounded squares |
+| Side margin | 20 for text, 12 for full-width cards |
+| Play | A circle: black on the page, white on a picture or a coloured panel. 48 to 84 |
+| Motion | Soft, with a slight overshoot where things move, 500 to 550 ms |
+
+**Pieces to reuse**
+- **Picture card:** the cover fills a full-width card, darkened at the bottom, with the title, one line and a white play circle on it (Carry on, Three for today).
+- **Colour bands:** edge-to-edge rows, about 80 high, each tinted 26% with its own cover, with a 54 cover, a 22 name and one fact (Your shows).
+- **Question panel:** a panel in the cover's deep colour, three big choices, the chosen one white, one result with play (How long have you got?).
+- **Pills:** 48 to 52 high, with a small round cover (Library of shows), or black when selected (Music, Podcasts).
+- **Floating caption:** a white card overlapping the corner of a picture (New this week).
+- **Giant words:** light, 104, lower case, sliding sideways with the strip. Once on a page at most.
+
+## Slate: paper on a wall
+
+Square panels floating at different depths in front of a grey wall.
+
+| | Value |
+|---|---|
+| Wall | `#C9CACB`, lighter near the top and darker at the floor; dark `#3A3B3F` |
+| Panels | White `#F5F5F3` and dark `#33353A`. One or two dark panels in a group |
+| Ink | `#141517` |
+| Accent | Red `#E4354A` means **play**, plus the liked heart, "new" dots and the bar beside the chosen name. Nothing else |
+| Page title | Bold 700, about 52, -0.05 em |
+| Section heading | Bold 24 |
+| Panel title | Bold, 24 to 52, sized by how much the panel matters |
+| Small text | Regular or Medium, 12.5 to 16 |
+| Corners | 2. Covers are square, with no rounding |
+| Depth | Panels overlap a little and cast one soft shadow (14). They tilt slightly with the scroll; perspective 900 |
+| Play | A red square with a white triangle, 50 to 115, overlapping the panel's edge |
+| Motion | Calm, no bounce, 360 to 500 ms |
+
+**Pieces to reuse**
+- **Panel group:** three to six overlapping panels of different sizes. The largest leads. Each has a title, one fact and its cover set into the bottom right corner (Three for today, Try something new).
+- **Big fact:** one number takes the panel (21 minutes left, 31 songs).
+- **Number choices:** three panels side by side; the chosen one is dark, larger and a little forward (How long have you got?).
+- **Names wheel:** names only, the chosen one large with a red bar (Your Mix).
+- **One sheet:** a long list sits on a single white sheet, or as wide panels with a red play square. Never loose rows on the wall (Your shows, It's been a while).
+- **Glass cubes:** for one or two small extras. A treat, not a list.
+
+## The same page in both styles
+
+Keep the content, order and words the same. Change how it is built.
+
+| Meaning | Mural | Slate |
+|---|---|---|
+| The lead item | Picture card | Largest panel, big picture |
+| A few ways to go | Colour bands | Panel group |
+| A choice | Question panel, chosen is white | Panels, chosen is dark and forward |
+| A long list | Rows or a grid on the page | One white sheet |
+| Open something | It grows in place, same colour | It comes forward and the others move back |
+| Filters | Pills, chosen is black | Small panels, chosen is dark |
+
+## Check before showing a page
+
+- Could the first screen be described in one sentence?
+- Is there one lead, and does it look like this style's lead?
+- Does every piece come from the lists above? A new kind of piece needs a reason and gets added here.
+- Mural: would it still work with only type and one picture? Slate: is red used only for play?
+- Is it drawn in both styles, with the real bottom bar?
+- Very long names, no covers, nothing to show, largest text size, dark theme.
