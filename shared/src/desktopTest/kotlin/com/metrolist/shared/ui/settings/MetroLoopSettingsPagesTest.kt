@@ -81,10 +81,11 @@ class MetroLoopSettingsPagesTest {
 
     private fun <T : Any> composed(
         ready: (T) -> Boolean,
+        size: Int = 400,
         content: @Composable () -> T,
     ): T {
         var value: T? = null
-        ImageComposeScene(width = 10, height = 10) { value = content() }.use { scene ->
+        ImageComposeScene(width = size, height = size) { value = content() }.use { scene ->
             val end = System.nanoTime() + 20_000_000_000L
             while (value?.let(ready) != true && System.nanoTime() < end) {
                 scene.render(System.nanoTime())
@@ -96,8 +97,11 @@ class MetroLoopSettingsPagesTest {
 
     private fun SettingsUiRegistry.worded() = pages.all { it.title.isNotBlank() } && rootGroups.all { it.title.isNotBlank() }
 
-    private fun sorted(platform: SettingsPlatform = SettingsPlatform.ANDROID): SettingsUiRegistry =
-        composed(ready = { it.worded() }) { rememberMetrolistSettingsRegistry(host(platform), 0) }
+    private fun sorted(
+        platform: SettingsPlatform = SettingsPlatform.ANDROID,
+        size: Int = 400,
+        host: SharedSettingsHost = host(platform),
+    ): SettingsUiRegistry = composed(ready = { it.worded() }, size = size) { rememberMetrolistSettingsRegistry(host, 0) }
 
     /** What Metrolist and we register, before any sorting. */
     private fun registered(): SettingsUiRegistry =
@@ -213,6 +217,36 @@ class MetroLoopSettingsPagesTest {
                 .first(),
         )
         assertEquals(1, registry.rootGroups.flatMap { it.pages }.count { it == SettingsPageId.APPEARANCE })
+    }
+
+    @Test
+    fun onATabletTheThemeLeadsWhateverTheHomeStyle() {
+        Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
+        val registry = sorted(size = 900)
+        assertEquals(
+            SettingsPageId.APPEARANCE,
+            registry.rootGroups
+                .first()
+                .pages
+                .first(),
+        )
+        assertNull(assertNotNull(registry[SettingsPageId.APPEARANCE]).groups.single().description)
+    }
+
+    @Test
+    fun aPageThatGoesLeavesTheStack() {
+        val open = listOf("ANDER_HOME", "ANDER_HOME_SECTIONS")
+        assertEquals(open, sorted().withoutMissingPages(open))
+        val emptied = sorted(host = host().copy(homeSections = emptyList()))
+        assertNull(emptied[SettingsPageId.ANDER_HOME_SECTIONS])
+        assertEquals(listOf("ANDER_HOME"), emptied.withoutMissingPages(open))
+    }
+
+    @Test
+    fun aBuildWithoutUpdatesAndDevtoolsDoesNotListThem() {
+        val missing = setOf(SettingsPageId.UPDATES, SettingsPageId.DEVTOOLS)
+        val registry = sorted(host = host().let { it.copy(availablePages = it.availablePages - missing) })
+        assertTrue(registry.rootGroups.flatMap { it.pages }.none { it in missing })
     }
 
     @Test

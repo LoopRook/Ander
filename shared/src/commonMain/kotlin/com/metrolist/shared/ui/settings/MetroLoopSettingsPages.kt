@@ -8,9 +8,13 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.*
+import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
 import org.jetbrains.compose.resources.stringResource
 
 /** Android only, like the home styles: the other platforms keep Metrolist's pages. */
@@ -18,10 +22,15 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry {
     if (!homeSettingsShown(platform)) return this
     val homeStyle = this[SettingsPageId.APPEARANCE]?.groups?.flatMap { it.items }?.firstOrNull { it.id == "metroloopHomeStyle" }
-    return arranged(anderSettingsLayout(metrolistHome = homeStyle?.selectedChoiceId == HomeStyle.METROLIST.name))
+    // Mural and Slate are drawn on phones only, so on a tablet or a TV Metrolist's theme colours the app whatever the style.
+    // The width is the smallest one, so turning the phone moves nothing.
+    val window = LocalWindowInfo.current.containerSize
+    val smallestWidth = with(LocalDensity.current) { minOf(window.width, window.height).toDp().value }
+    val phone = isMetroLoopPhone(metroLoopLayout = true, isTv = LocalIsTv.current, smallestWidthDp = smallestWidth)
+    return arranged(anderSettingsLayout(metrolistHome = !phone || homeStyle?.selectedChoiceId == HomeStyle.METROLIST.name))
 }
 
-/** With [metrolistHome] its theme settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. */
+/** With [metrolistHome], Metrolist's look on screen, its theme settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. */
 @Composable
 internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
     val more = stringResource(Res.string.metroloop_settings_more)

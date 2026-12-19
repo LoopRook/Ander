@@ -29,6 +29,12 @@ internal fun SettingsUiRegistry.settingsPageStackOnNavigate(
         pageStack.ifEmpty { listOf(parentPageId.name) } + pageId.name
     }
 
+/** MetroLoop: T106. Pages that are no longer there leave the stack, so nobody is left on an empty page. */
+internal fun SettingsUiRegistry.withoutMissingPages(pageStack: List<String>): List<String> {
+    val known = pages.map { it.id.name }.toSet()
+    return pageStack.filter { it in known }
+}
+
 internal fun canNavigateBackFromSettings(
     pageStack: List<String>,
     expanded: Boolean,

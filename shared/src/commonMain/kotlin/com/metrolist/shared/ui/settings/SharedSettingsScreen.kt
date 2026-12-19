@@ -192,6 +192,7 @@ internal fun SharedSettingsRegistryScreen(
             pageStack = registry.settingsPageStack(initialPage)
         }
     }
+    LaunchedEffect(registry) { pageStack = registry.withoutMissingPages(pageStack) } // MetroLoop: T106
     val selectedPageName = pageStack.lastOrNull()
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
     SideEffect { host.onPageChanged(selectedPageId) }

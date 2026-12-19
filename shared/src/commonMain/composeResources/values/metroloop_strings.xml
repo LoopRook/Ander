@@ -428,6 +428,6 @@ to you</item>
     <string name="metroloop_settings_sound_desc">Audio quality, changes between songs, queue</string>
     <string name="metroloop_settings_buttons">Buttons and extras</string>
     <string name="metroloop_settings_buttons_desc">Metrolist's player options: buttons, thumbnail, slider</string>
-    <string name="metroloop_settings_buttons_plain">When Ander's background or progress bar is off</string>
+    <string name="metroloop_settings_buttons_plain">Metrolist's background and progress bar</string>
     <string name="metroloop_settings_auto_playlists_desc">Which automatic playlists your library shows</string>
 </resources>
