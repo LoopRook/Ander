@@ -323,7 +323,14 @@ class ExploreTest {
     @Test
     fun slateMatchesTheApprovedScene() {
         val spots = slateSpots(4, null) { it }
-        assertEquals(412f, spots.maxOf { it.y + it.height })
-        assertEquals(listOf(238f, 142f, 172f, 206f), spots.map { it.width })
+        // The mockup's own left, top, width and height.
+        val scene =
+            listOf(
+                listOf(16f, 0f, 238f, 246f),
+                listOf(236f, 34f, 142f, 196f),
+                listOf(14f, 262f, 172f, 142f),
+                listOf(174f, 232f, 206f, 150f),
+            )
+        assertEquals(scene, spots.map { listOf(it.x, it.y, it.width, it.height) })
     }
 }
