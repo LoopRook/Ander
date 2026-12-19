@@ -9,6 +9,7 @@ package com.metrolist.shared.settings
 
 import com.metrolist.shared.constants.MetroLoopImmersiveArtworkKey
 import com.metrolist.shared.constants.MetroLoopLiveBackgroundKey
+import com.metrolist.shared.constants.MetroLoopLiveBackgroundLookKey
 import com.metrolist.shared.constants.MetroLoopPlayerLayoutKey
 import com.metrolist.shared.constants.MetroLoopPlayerMorphKey
 import com.metrolist.shared.constants.MetroLoopPressSquishKey
@@ -21,6 +22,7 @@ data class MetroLoopStyleOptions(
     val layout: MetroLoopPlayerLayout,
     val immersiveArtwork: Boolean,
     val liveBackground: Boolean,
+    val backgroundLook: LiveBackgroundLook,
     val transition: SongTransitionStyle,
     val morph: Boolean,
     val pressSquish: Boolean,
@@ -33,6 +35,7 @@ data class MetroLoopStyleOptions(
             MetroLoopPlayerLayoutKey to layout.ordinal,
             MetroLoopImmersiveArtworkKey to immersiveArtwork.toToggle().ordinal,
             MetroLoopLiveBackgroundKey to liveBackground.toToggle().ordinal,
+            MetroLoopLiveBackgroundLookKey to backgroundLook.ordinal,
             MetroLoopSongTransitionKey to transition.ordinal,
             MetroLoopPlayerMorphKey to morph.toToggle().ordinal,
             MetroLoopPressSquishKey to pressSquish.toToggle().ordinal,
@@ -52,6 +55,7 @@ object MetroLoopPresets {
             layout = MetroLoopPlayerLayout.METROLIST,
             immersiveArtwork = false,
             liveBackground = false,
+            backgroundLook = LiveBackgroundLook.FLOW,
             transition = SongTransitionStyle.METROLIST,
             morph = false,
             pressSquish = false,
@@ -65,7 +69,8 @@ object MetroLoopPresets {
             layout = MetroLoopPlayerLayout.METROLOOP,
             immersiveArtwork = true,
             liveBackground = true,
-            transition = SongTransitionStyle.SKETCH_WAVE,
+            backgroundLook = LiveBackgroundLook.FLOW,
+            transition = SongTransitionStyle.SOFT_COLOURS,
             morph = true,
             pressSquish = true,
             textBlurIn = true,
@@ -100,6 +105,7 @@ fun Settings.metroLoopStyleOptions(): MetroLoopStyleOptions =
         layout = metroLoopPlayerLayout.explicit(),
         immersiveArtwork = metroLoopImmersiveArtwork == MetroLoopToggle.ON,
         liveBackground = metroLoopLiveBackground == MetroLoopToggle.ON,
+        backgroundLook = metroLoopLiveBackgroundLook,
         transition = metroLoopSongTransition.explicit(),
         morph = metroLoopPlayerMorph == MetroLoopToggle.ON,
         pressSquish = metroLoopPressSquish == MetroLoopToggle.ON,
@@ -112,6 +118,7 @@ fun Settings.applyMetroLoopStyle(options: MetroLoopStyleOptions) {
     metroLoopPlayerLayout = options.layout
     metroLoopImmersiveArtwork = options.immersiveArtwork.toToggle()
     metroLoopLiveBackground = options.liveBackground.toToggle()
+    metroLoopLiveBackgroundLook = options.backgroundLook
     metroLoopSongTransition = options.transition
     metroLoopPlayerMorph = options.morph.toToggle()
     metroLoopPressSquish = options.pressSquish.toToggle()
@@ -133,6 +140,7 @@ internal val METROLOOP_STYLE_KEYS: List<String> =
 /**
  * The values to write so no option is left on Auto. A missing key counts as Auto, because Auto was the default.
  * Auto took the MetroLoop value with the old master on and the Metrolist value otherwise; explicit values are kept.
+ * The background look has no Auto value: only a missing key takes the preset value.
  */
 internal fun migratedMetroLoopStyleValues(
     master: Boolean,
@@ -140,8 +148,24 @@ internal fun migratedMetroLoopStyleValues(
     missingIsAuto: Boolean = true,
 ): Map<String, Int> {
     val autoValues = (if (master) MetroLoopPresets.MetroLoop else MetroLoopPresets.Metrolist).toStoredOrdinals()
-    return autoValues.filter { (key, _) -> stored[key].let { (it == null && missingIsAuto) || it == LEGACY_AUTO_ORDINAL } }
+    return autoValues.filter { (key, _) ->
+        val value = stored[key]
+        (value == null && missingIsAuto) || (key != MetroLoopLiveBackgroundLookKey && value == LEGACY_AUTO_ORDINAL)
+    }
 }
+
+/**
+ * T101: ordinal 3 was the retired SKETCH_WAVE option and now means WET_INK. A legacy stored or backed-up value is
+ * rewritten once to SOFT_COLOURS; a value written by this version is marked with [MetroLoopSongTransitionV2Key] and
+ * left alone.
+ */
+internal const val LEGACY_SKETCH_WAVE_ORDINAL = 3
+
+internal fun migratedLegacySongTransitionOrdinal(stored: Int?): Int? =
+    if (stored == LEGACY_SKETCH_WAVE_ORDINAL) SongTransitionStyle.SOFT_COLOURS.ordinal else stored
+
+/** The background look row shows under Live Background and only while it is on. */
+fun metroLoopShowsBackgroundLook(liveBackground: Boolean): Boolean = liveBackground
 
 // ---- Between songs --------------------------------------------------------------------------------------------------
 

@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.StateFlow // MetroLoop: T12
 data class PlayerArtworkCrossfade(
     val nextArtworkUrl: String? = null,
     val progressProvider: () -> Float = { 0f },
-    // MetroLoop: the crossfade engine's own signals, for the Sketch Wave transition. The default progress is
+    // MetroLoop: the crossfade engine's own signals, for the song-change effect transition. The default progress is
     // not reversed after the song flips, and currentIsIncoming says whether the player already shows the new song.
     val mixProgressProvider: () -> Float = progressProvider,
     val currentIsIncoming: () -> Boolean = { false },

@@ -139,7 +139,7 @@ internal data class FullscreenArtworkContrast(
  *
  * With [sharpLayer] set (MetroLoop, song-change transition) the sharp cover is drawn by its own canvas, sized to the
  * cover, with that modifier applied, between the opaque tone below and the blurred continuation and top band above.
- * The Sketch Wave effect and zoom therefore move the cover only, as spec 5.2 asks, and the blur never ripples. Without
+ * The song-change effect therefore moves the cover only, as spec 5.2 asks, and the blur never ripples. Without
  * it the three parts are drawn by one canvas, exactly as before. [measureContrast] false skips the contrast read for a
  * pane that is not on screen and is not the one about to be.
  */

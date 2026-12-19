@@ -69,28 +69,44 @@ internal class ImmersiveCrop {
     }
 }
 
-/** Stops of the mask that fades the bottom of the art into the background: vertical position, then opacity. */
-internal val ImmersiveFadePositions = floatArrayOf(0f, 0.5f, 0.68f, 0.8f, 0.9f, 1f)
-internal val ImmersiveFadeAlphas = floatArrayOf(1f, 1f, 0.9f, 0.6f, 0.25f, 0f)
+/**
+ * The cover's gentle dissolve into the background. The sharp cover fades over its own blurred lower colours from
+ * [IMMERSIVE_FADE_START] to [IMMERSIVE_FADE_END] with an eased, zero-slope ramp so no front or edge shows; the blurred
+ * colours then dissolve into the moving background from [IMMERSIVE_UNDERLAY_FADE_START] to the bottom, so the moving
+ * colours only join further down. Same fade for all three Live Background looks; the background itself is not dimmed.
+ */
+internal const val IMMERSIVE_FADE_START = 0.40f
+internal const val IMMERSIVE_FADE_END = 0.84f
+internal const val IMMERSIVE_UNDERLAY_FADE_START = 0.60f
+internal const val IMMERSIVE_DISSOLVE_BLUR_DP = 28f
 
-/** Opacity of the fade mask at [fraction] (0 = top of the art, 1 = bottom), linear between the stops. */
+private fun smootherStep(
+    edge0: Float,
+    edge1: Float,
+    value: Float,
+): Float {
+    val t = ((value - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** Opacity of the sharp cover mask at [fraction] (0 = top of the art, 1 = bottom). */
 internal fun immersiveFadeAlpha(fraction: Float): Float {
     val f = fraction.coerceIn(0f, 1f)
-    for (i in 1 until ImmersiveFadePositions.size) {
-        if (f <= ImmersiveFadePositions[i]) {
-            val span = ImmersiveFadePositions[i] - ImmersiveFadePositions[i - 1]
-            val t = if (span <= 0f) 1f else (f - ImmersiveFadePositions[i - 1]) / span
-            return lerpFloat(ImmersiveFadeAlphas[i - 1], ImmersiveFadeAlphas[i], t)
-        }
-    }
-    return ImmersiveFadeAlphas.last()
+    return 1f - smootherStep(IMMERSIVE_FADE_START, IMMERSIVE_FADE_END, f)
 }
+
+/** Opacity of the blurred cover continuation behind the sharp cover; it carries the dissolve further down. */
+internal fun immersiveUnderlayFadeAlpha(fraction: Float): Float {
+    val f = fraction.coerceIn(0f, 1f)
+    return 1f - smootherStep(IMMERSIVE_UNDERLAY_FADE_START, 1f, f)
+}
+
+/** Stops of the masks that fade the bottom of the art into the background: vertical position, then opacity. */
+internal val ImmersiveFadePositions =
+    floatArrayOf(0f, 0.30f, 0.40f, 0.45f, 0.50f, 0.55f, 0.60f, 0.65f, 0.70f, 0.75f, 0.80f, 0.84f, 0.90f, 1f)
+internal val ImmersiveFadeAlphas = FloatArray(ImmersiveFadePositions.size) { immersiveFadeAlpha(ImmersiveFadePositions[it]) }
+internal val ImmersiveUnderlayFadeAlphas =
+    FloatArray(ImmersiveFadePositions.size) { immersiveUnderlayFadeAlpha(ImmersiveFadePositions[it]) }
 
 /** The art fades with its progress (lyrics open or close); the card of the earlier rounds is gone. */
 internal fun immersiveLayerAlpha(progress: Float): Float = progress.coerceIn(0f, 1f)
-
-private fun lerpFloat(
-    from: Float,
-    to: Float,
-    fraction: Float,
-): Float = from + (to - from) * fraction

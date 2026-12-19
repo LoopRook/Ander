@@ -3,6 +3,7 @@
  * T19 guard: the style options are stored as enum ordinals under fixed key strings. The rename of the Obsidian* names must
  * never change what an existing install, or a backup made before it, reads back. Every literal below is the value as it was
  * written before the rename; do not "fix" them to follow a new constant name.
+ * T101: the old sketch transition ordinal 3 migrates once to Soft colours; the background look joins the stored style.
  */
 
 package com.metrolist.shared.settings
@@ -10,11 +11,13 @@ package com.metrolist.shared.settings
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class MetroLoopStoredValuesTest {
     // The values the T19 brief described for the owner's phone after the T16 migration: layout 2 (was OBSIDIAN), transition 3
-    // (SKETCH_WAVE), progress 3 (was OBSIDIAN_LINEAR), toggles ON. The phone's DataStore actually had progress 2 (was OBSIDIAN_SQUIGGLY)
-    // when it was pulled on 2026-12-09, so both ordinals are tested below.
+    // (the retired sketch transition, now migrated to Soft colours), progress 3 (was OBSIDIAN_LINEAR), toggles ON. The phone's DataStore actually
+    // had progress 2 (was OBSIDIAN_SQUIGGLY) when it was pulled on 2026-12-09, so both ordinals are tested below.
     private fun ownersPhone() =
         MapSettings().apply {
             putInt("metroloop_player_layout", 2)
@@ -32,7 +35,8 @@ class MetroLoopStoredValuesTest {
     fun theOwnersStoredValuesStillLoadAsTheSameChoices() {
         val settings = Settings(ownersPhone())
         assertEquals(MetroLoopPlayerLayout.METROLOOP, settings.metroLoopPlayerLayout)
-        assertEquals(SongTransitionStyle.SKETCH_WAVE, settings.metroLoopSongTransition)
+        assertEquals(SongTransitionStyle.SOFT_COLOURS, settings.metroLoopSongTransition)
+        assertEquals(LiveBackgroundLook.FLOW, settings.metroLoopLiveBackgroundLook)
         assertEquals(ProgressBarStyle.LINEAR_GLOW, settings.metroLoopProgressBar)
         assertEquals(MetroLoopToggle.ON, settings.metroLoopPlayerMorph)
         assertEquals(MetroLoopToggle.ON, settings.metroLoopPressSquish)
@@ -44,13 +48,58 @@ class MetroLoopStoredValuesTest {
     }
 
     @Test
-    fun loadingDoesNotRewriteTheStoredValues() {
+    fun loadingMigratesOnlyTheLegacyTransitionAndLeavesOtherStoredValuesAlone() {
         val map = ownersPhone()
         Settings(map)
         assertEquals(2, map.getInt("metroloop_player_layout", -1))
-        assertEquals(3, map.getInt("metroloop_song_transition", -1))
+        assertEquals(6, map.getInt("metroloop_song_transition", -1))
         assertEquals(3, map.getInt("metroloop_progress_bar", -1))
+        assertEquals(1, map.getInt("metroloop_live_background", -1))
         assertEquals(true, map.getBoolean("metroloop_obsidian_master", false))
+        assertEquals(true, map.getBoolean("metroloop_song_transition_v2", false))
+    }
+
+    @Test
+    fun aNewWetInkChoiceAtOrdinalThreeIsNotMigratedAgain() {
+        val map = ownersPhone()
+        val settings = Settings(map)
+        assertEquals(SongTransitionStyle.SOFT_COLOURS, settings.metroLoopSongTransition)
+        settings.metroLoopSongTransition = SongTransitionStyle.WET_INK
+        assertEquals(3, map.getInt("metroloop_song_transition", -1))
+        val reopened = Settings(map)
+        assertEquals(SongTransitionStyle.WET_INK, reopened.metroLoopSongTransition)
+        assertEquals(SongTransitionStyle.WET_INK, reopened.metroLoopStyleOptions().transition)
+    }
+
+    @Test
+    fun aFreshInstallWritesNewTransitionsThatStayPut() {
+        val map = MapSettings()
+        val settings = Settings(map)
+        settings.metroLoopSongTransition = SongTransitionStyle.WET_INK
+        assertEquals(SongTransitionStyle.WET_INK, Settings(map).metroLoopSongTransition)
+    }
+
+    @Test
+    fun aCustomStyleWithTheLegacyTransitionKeepsAllItsOtherOptions() {
+        val map =
+            ownersPhone().apply {
+                putInt("metroloop_live_background", MetroLoopToggle.OFF.ordinal)
+                putInt("metroloop_live_background_look", LiveBackgroundLook.CREAM.ordinal)
+                putInt("metroloop_progress_bar", 2)
+                putInt("metroloop_press_squish", MetroLoopToggle.OFF.ordinal)
+            }
+        val options = Settings(map).metroLoopStyleOptions()
+        assertEquals(
+            MetroLoopPresets.MetroLoop.copy(
+                transition = SongTransitionStyle.SOFT_COLOURS,
+                liveBackground = false,
+                backgroundLook = LiveBackgroundLook.CREAM,
+                progress = ProgressBarStyle.SQUIGGLY,
+                pressSquish = false,
+            ),
+            options,
+        )
+        assertEquals(PlayerStylePreset.CUSTOM, MetroLoopPresets.detect(options))
     }
 
     @Test
@@ -60,11 +109,25 @@ class MetroLoopStoredValuesTest {
     }
 
     @Test
+    fun theBackgroundLookDefaultsToFlowAndRoundTrips() {
+        val map = MapSettings()
+        val settings = Settings(map)
+        assertEquals(LiveBackgroundLook.FLOW, settings.metroLoopLiveBackgroundLook)
+        assertEquals(0, map.getInt("metroloop_live_background_look", -1))
+        for (look in LiveBackgroundLook.entries) {
+            settings.metroLoopLiveBackgroundLook = look
+            assertEquals(look, Settings(map).metroLoopLiveBackgroundLook, "$look")
+            assertEquals(look.ordinal, map.getInt("metroloop_live_background_look", -1), "$look")
+        }
+    }
+
+    @Test
     fun theMetroLoopPresetWritesTheSameIntsAsBefore() {
         val map = MapSettings()
         Settings(map).applyMetroLoopStyle(MetroLoopPresets.MetroLoop)
         assertEquals(2, map.getInt("metroloop_player_layout", -1))
-        assertEquals(3, map.getInt("metroloop_song_transition", -1))
+        assertEquals(6, map.getInt("metroloop_song_transition", -1))
+        assertEquals(0, map.getInt("metroloop_live_background_look", -1))
         assertEquals(3, map.getInt("metroloop_progress_bar", -1))
         for (key in listOf(
             "metroloop_player_morph",
@@ -83,6 +146,7 @@ class MetroLoopStoredValuesTest {
         Settings(map).applyMetroLoopStyle(MetroLoopPresets.Metrolist)
         assertEquals(1, map.getInt("metroloop_player_layout", -1))
         assertEquals(1, map.getInt("metroloop_song_transition", -1))
+        assertEquals(0, map.getInt("metroloop_live_background_look", -1))
         assertEquals(1, map.getInt("metroloop_progress_bar", -1))
         for (key in listOf(
             "metroloop_player_morph",
@@ -114,10 +178,53 @@ class MetroLoopStoredValuesTest {
             )
         val settings = Settings(MapSettings())
         settings.importBackupSettings(backup)
+        assertEquals(SongTransitionStyle.SOFT_COLOURS, settings.metroLoopSongTransition)
         assertEquals(MetroLoopPresets.MetroLoop, settings.metroLoopStyleOptions())
         val exported = settings.exportBackupSettings().entries.associate { it.key to it.value }
         assertEquals("2", exported["metroloop_player_layout"])
+        assertEquals("6", exported["metroloop_song_transition"])
         assertEquals("3", exported["metroloop_progress_bar"])
+        assertEquals("0", exported["metroloop_live_background_look"])
+    }
+
+    @Test
+    fun aNewBackupWithWetInkKeepsWetInkAndOtherSettings() {
+        val map = MapSettings()
+        val source = Settings(map)
+        source.applyMetroLoopStyle(
+            MetroLoopPresets.MetroLoop.copy(
+                transition = SongTransitionStyle.WET_INK,
+                backgroundLook = LiveBackgroundLook.TWIN_WHIRL,
+            ),
+        )
+        val backup = source.exportBackupSettings()
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(backup)
+        assertEquals(SongTransitionStyle.WET_INK, restored.metroLoopSongTransition)
+        assertEquals(LiveBackgroundLook.TWIN_WHIRL, restored.metroLoopLiveBackgroundLook)
+        assertEquals(source.metroLoopStyleOptions(), restored.metroLoopStyleOptions())
+    }
+
+    @Test
+    fun aFullRestoreOfAnOldSnapshotMigratesItsLegacyTransitionAndPreservesLook() {
+        val map = MapSettings()
+        val settings = Settings(map)
+        settings.applyMetroLoopStyle(MetroLoopPresets.MetroLoop.copy(backgroundLook = LiveBackgroundLook.CREAM))
+        settings.restoreBackupSettingsSnapshot(
+            PortableSettings(
+                entries =
+                    listOf(
+                        PortableSetting("metroloop_song_transition", SettingType.INT, "3"),
+                        PortableSetting("metroloop_live_background_look", SettingType.INT, "1"),
+                        PortableSetting("metroloop_player_layout", SettingType.INT, "2"),
+                    ),
+            ),
+        )
+        assertEquals(SongTransitionStyle.SOFT_COLOURS, settings.metroLoopSongTransition)
+        assertEquals(LiveBackgroundLook.CREAM, settings.metroLoopLiveBackgroundLook)
+        // The restored marker keeps a later Wet ink choice at ordinal 3 safe.
+        settings.metroLoopSongTransition = SongTransitionStyle.WET_INK
+        assertEquals(SongTransitionStyle.WET_INK, Settings(map).metroLoopSongTransition)
     }
 
     @Test
@@ -129,8 +236,18 @@ class MetroLoopStoredValuesTest {
     @Test
     fun theEnumOrderThatGivesTheOrdinalsTheirMeaningIsFrozen() {
         assertEquals(listOf("AUTO", "METROLIST", "METROLOOP"), MetroLoopPlayerLayout.entries.map { it.name })
-        assertEquals(listOf("AUTO", "METROLIST", "CLASSIC", "SKETCH_WAVE"), SongTransitionStyle.entries.map { it.name })
+        assertEquals(
+            listOf("AUTO", "METROLIST", "CLASSIC", "WET_INK", "PRINT_DOTS", "THICK_GLASS", "SOFT_COLOURS"),
+            SongTransitionStyle.entries.map { it.name },
+        )
         assertEquals(listOf("AUTO", "METROLIST", "SQUIGGLY", "LINEAR_GLOW"), ProgressBarStyle.entries.map { it.name })
         assertEquals(listOf("AUTO", "ON", "OFF"), MetroLoopToggle.entries.map { it.name })
+        assertEquals(listOf("FLOW", "CREAM", "TWIN_WHIRL"), LiveBackgroundLook.entries.map { it.name })
+    }
+
+    @Test
+    fun backgroundLookRowShowsOnlyWhileLiveBackgroundIsOn() {
+        assertTrue(metroLoopShowsBackgroundLook(liveBackground = true))
+        assertFalse(metroLoopShowsBackgroundLook(liveBackground = false))
     }
 }

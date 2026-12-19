@@ -210,7 +210,7 @@ fun BottomSheet(
     morphCollapsedContainer: Boolean = false,
     backHandlerEnabled: Boolean = true,
     predictiveBack: Boolean = false,
-    sheetOverlay: Modifier = Modifier, // MetroLoop: drawn over the sheet surface only (MetroLoop prism)
+    sheetOverlay: Modifier = Modifier, // MetroLoop: drawn over the sheet surface only (MetroLoop bloom)
     sheetOffset: () -> Dp = { 0.dp }, // MetroLoop: T40 drawn this much higher while the home bar's tabs fold
     content: @Composable BoxScope.() -> Unit,
 ) {

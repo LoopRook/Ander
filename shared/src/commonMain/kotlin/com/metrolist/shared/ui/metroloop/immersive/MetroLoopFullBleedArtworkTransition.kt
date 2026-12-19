@@ -24,7 +24,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
 import com.metrolist.shared.ui.metroloop.transition.ArtworkChangeTracker
-import com.metrolist.shared.ui.metroloop.transition.LocalSketchCoverLayer
+import com.metrolist.shared.ui.metroloop.transition.LocalAnderCoverLayer
 import com.metrolist.shared.ui.metroloop.transition.MetroLoopArtworkTransition
 import com.metrolist.shared.ui.player.FullscreenArtworkBleed
 import com.metrolist.shared.ui.player.FullscreenArtworkContrast
@@ -64,10 +64,10 @@ internal fun rememberHeldArtworkBitmap(
 }
 
 /**
- * Runs Classic or Sketch Wave on the portrait full-bleed cover. Each pane draws one cover through the same
- * [FullscreenArtworkBleed] the static layer uses (cover, blurred bleed below it, toned top band). The Sketch Wave zoom and
- * effect go on the sharp cover only ([LocalSketchCoverLayer]); the blurred continuation and the top band stay still, and
- * so do the status-bar scrim and the controls. METROLIST and NONE draw [metrolist], Metrolist's own cross-fade, untouched.
+ * Runs Classic and the Ander effects on the portrait full-bleed cover. Each pane draws one cover through the same
+ * [FullscreenArtworkBleed] the static layer uses (cover, blurred bleed below it, toned top band). The effect goes on the
+ * sharp cover only ([LocalAnderCoverLayer]); the blurred continuation and the top band stay still, and so do the
+ * status-bar scrim and the controls. METROLIST and NONE draw [metrolist], Metrolist's own cross-fade, untouched.
  *
  * The pane on screen and the one for the current song measure the contrast under the title; the outgoing pane that has
  * been replaced does not. A [FullBleedContrastGate] lets only the pane on screen set the title colours, so they follow
@@ -101,7 +101,7 @@ internal fun FullBleedArtworkTransitionHost(
         crossfade = crossfade,
         positionFlow = source.positionFlow,
         cover = { url, coverModifier ->
-            val sharpLayer = LocalSketchCoverLayer.current
+            val sharpLayer = LocalAnderCoverLayer.current
             Box(coverModifier) {
                 if (url != null) {
                     FullscreenArtworkBleed(

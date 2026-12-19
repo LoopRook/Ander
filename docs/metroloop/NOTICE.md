@@ -6,7 +6,7 @@ Ander is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist). And
 
 The player look and motion in MetroLoop are modelled on **Obsidian Music v3.5.1 by Varun** (github.com/Varun7009).
 
-**Licence status.** The Obsidian Music repository labels itself Apache-2.0, but the release is a closed-source APK, and that APK bundles code under GPL and AGPL licences (its lyrics renderer is AGPL-3.0). The Apache-2.0 label therefore cannot be relied on for the released build, and no source under that label is available to check. A source request is open as [Varun7009/Obsidian-Music#62](https://github.com/Varun7009/Obsidian-Music/issues/62). MetroLoop ships no Obsidian file: the components below were rebuilt in Kotlin from recorded parameters, except the Sketch Wave and Prism shaders, which are ports of the AGSL recovered from the released APK, and the three warp lines of the Live Background shader, which reproduce Obsidian's expressions. If Obsidian's source is released under a licence compatible with GPL-3.0, this notice will be updated with the exact terms and attribution.
+**Licence status.** The Obsidian Music repository labels itself Apache-2.0, but the release is a closed-source APK, and that APK bundles code under GPL and AGPL licences (its lyrics renderer is AGPL-3.0). The Apache-2.0 label therefore cannot be relied on for the released build, and no source under that label is available to check. A source request is open as [Varun7009/Obsidian-Music#62](https://github.com/Varun7009/Obsidian-Music/issues/62). MetroLoop ships no Obsidian file: the components below were rebuilt in Kotlin from recorded parameters. The player motion effects come from the owner's ander-fx project instead: Wet ink, Print dots, Thick glass, Soft colours, Bloom, Cream and Twin whirl are own work written there and ported to AGSL, while Flow comes from the owner's own Vellum (MPL-2.0). If Obsidian's source is released under a licence compatible with GPL-3.0, this notice will be updated with the exact terms and attribution.
 
 **Apache-2.0 notice.** Obsidian Music is published at github.com/Varun7009/Obsidian-Music under the Apache License 2.0; a copy from that repository is in [licenses/Obsidian-Music-Apache-2.0.txt](licenses/Obsidian-Music-Apache-2.0.txt). Where that licence applies to the parts named below, Ander uses them under it. They have been changed: the table says what was reused and what was modified.
 
@@ -22,30 +22,27 @@ The player look and motion in MetroLoop are modelled on **Obsidian Music v3.5.1 
 | `S/ui/metroloop/transition/ArtworkChangeSource.kt` | song-change driver selection | Re-implemented; no source copied. |
 | `S/ui/metroloop/transition/ArtworkSwipePolicy.kt` | song-change and swipe policy | Re-implemented; no source copied. |
 | `S/ui/metroloop/transition/ClassicTransition.kt` | the Classic song-change transition | Re-implemented; no source copied. |
-| `S/ui/metroloop/transition/MetroLoopArtworkTransition.kt` | song-change artwork transition | Re-implemented; no source copied. |
-| `S/ui/metroloop/transition/SketchWaveTimeline.kt` | Sketch Wave stage timeline | Re-implemented; stage boundaries and curves reused. |
-| `S/ui/metroloop/transition/SketchWaveShaderSource.kt` | Obsidian's AGSL `shader04`, recovered by decompiling the APK | Ported: the equations, constants and statement order follow the original; identifiers were renamed and the code split into helpers and adapted for MetroLoop. |
-| `S/ui/metroloop/transition/SketchEffects.kt` (+ `.android.kt`, `.skiko.kt`) | platform plumbing for the ported shaders | expect/actual only; the AGSL comes from the file above. |
-| `S/ui/metroloop/transition/SketchWaveCompat.kt` | Sketch Wave fallback wipe below API 33 | Re-implemented from recorded parameters; no source copied. |
+| `S/ui/metroloop/transition/MetroLoopArtworkTransition.kt` | song-change artwork transition, per-layer shader roles and fallback crossfade | Ported from ander-fx change.js; wiring follows MetroLoop's transition structure. |
+| `S/ui/metroloop/transition/SongChangeTimeline.kt`, `AnderFxSongChange.kt` | song-change effect timeline, durations and driver selection | Ported from ander-fx change.js. |
+| `S/ui/metroloop/anderfx/AnderFxGlsl.kt`, `SongChangeShaderSource.kt` | Wet ink, Print dots, Thick glass and Soft colours AGSL ports | Own effect, ported from ander-fx effects/common.js and change.js. |
+| `S/ui/metroloop/anderfx/BloomShaderSource.kt` | Bloom AGSL port | Own effect, ported from ander-fx effects/open.js. |
+| `S/ui/metroloop/anderfx/BackgroundShaderSource.kt` | Flow, Cream and Twin whirl AGSL ports | Own effect, ported from ander-fx effects/background.js. Flow is from the owner's own Vellum (MPL-2.0), via ander-fx reference/vellum-flow.js; the file carries the MPL-2.0 notice. Cream and Twin whirl are own work. |
+| `S/ui/metroloop/anderfx/AnderFxPlatform.kt`, `AnderFxShaders.android.kt`, `AnderFxShaders.skiko.kt`, `AnderFxEffects.kt`, `AnderFxRunLog.kt` | platform plumbing for the Ander effects, process-wide compiled shader caches and debug `AnderFx` run timing | Own work; expect/actual only for the shader passes. |
 | `S/ui/metroloop/motion/BlurIn.kt` | text blur-in | Re-implemented; no source copied. |
 | `S/ui/metroloop/motion/PressSquish.kt` | press squish | Re-implemented; no source copied. |
 | `S/ui/metroloop/morph/MetroLoopSheetMotion.kt` | mini to full player morph | Re-implemented; spring constants (0.86 / 295) and the release thresholds reused. |
-| `S/ui/metroloop/morph/PrismShaderSource.kt` | Obsidian's AGSL `shader03`, recovered by decompiling the APK | Ported: the equations, constants and statement order follow the original; identifiers renamed and code split into helpers. |
-| `S/ui/metroloop/morph/PrismOverlay.kt` (+ `.android.kt`, `.skiko.kt`) | platform plumbing for the ported shaders | expect/actual only; the AGSL comes from the file above. |
+| `S/ui/metroloop/morph/MetroLoopBloomOverlay` wiring (`AnderFxPlatform.kt`, `AnderFxShaders.*.kt`) | Bloom over the mini to full player sheet | Own effect, ported from ander-fx open.js; no Obsidian source copied. |
 | `S/ui/metroloop/slider/MetroLoopLinearTrack.kt` | linear glowing progress bar and mix marker | Re-implemented; geometry and glow parameters reused. The mix marker span comes from `PlannedMixWindow`. |
 | `S/ui/metroloop/slider/MetroLoopSquigglyTrack.kt` | squiggly progress bar | Re-implemented; sine parameters reused. |
 | `S/ui/metroloop/slider/GlowLine.kt` (+ `.android.kt`, `.skiko.kt`) | blurred glow strokes of the linear bar | Re-implemented; radii and alphas reused. |
 | `S/ui/metroloop/layout/MetroLoopLayoutPlan.kt` | player layout | Re-implemented; no source copied. |
 | `S/ui/metroloop/layout/MetroLoopPlayerChrome.kt` | player layout (top bar, controls, action row, codec badge) | Re-implemented over Metrolist's player; the visual design was the reference. |
-| `S/ui/metroloop/background/MetroLoopMeshBackground.kt` | Live Background | Re-implemented; no source copied. |
-| `S/ui/metroloop/background/MetroLoopMeshShaderSource.kt` | Obsidian's `FLUID_SHADER` (shader01) | Math after Obsidian: the three sinusoidal warp lines reproduce Obsidian's expressions with the same constants (amplitudes 0.4 / 0.4 / 0.2, time speeds 0.3 / 0.4 / 0.2, spatial frequencies 2.0 / 2.5 / 1.5, the third warp x-only and a cosine). The rest of the AGSL is written for MetroLoop. |
-| `S/ui/metroloop/background/MetroLoopMeshEffect.kt` (+ `.android.kt`, `.skiko.kt`) | platform plumbing for the mesh shader | expect/actual only; the AGSL comes from the file above. |
-| `S/ui/metroloop/background/MetroLoopMeshPalette.kt` | four-colour mesh palette container | Re-implemented; no source copied. |
+| `S/ui/metroloop/background/MetroLoopLiveBackground.kt`, `BackgroundReadability.kt` | Live Background composable, colour blend, no-shader gradient fallback and readable contrast | Own effect, ported from ander-fx; no source copied. |
+| `S/ui/metroloop/background/MetroLoopMeshPalette.kt` | four-colour palette container | Re-implemented; no source copied. |
 | `S/ui/metroloop/background/MeshColorSelection.kt` | Obsidian's palette selection thresholds (androidx Palette, 32 colours, no filters) | Thresholds reused from the recorded parameters; no source copied. MetroLoop feeds it from `MeshQuantizer` so the choice is identical on every platform. |
 | `S/ui/metroloop/background/MeshQuantizer.kt` | median-cut colour quantiser, the published technique androidx Palette uses (Apache-2.0) | Written from the technique, not copied. |
 | `S/ui/metroloop/background/MeshArtworkPalette.kt` | artwork to palette cache | Re-implemented; no source copied. |
-| `S/ui/metroloop/background/MeshAnimationGate.kt` | mesh run gate and frame clock | Re-implemented; no source copied. |
-| `S/ui/metroloop/background/MeshFallbackGeometry.kt` | fallback circles where no shader runs | Re-implemented; no source copied. |
+| `S/ui/metroloop/background/MeshAnimationGate.kt` | background run gate and frame clock | Re-implemented; no source copied. |
 | `S/ui/metroloop/immersive/MetroLoopImmersive.kt` | Immersive Player Mode behaviour | Re-implemented; no source copied. |
 | `S/ui/metroloop/immersive/MetroLoopImmersiveArtwork.kt` | Immersive Player Mode artwork | Re-implemented; no source copied. |
 | `S/ui/metroloop/immersive/MetroLoopImmersiveGeometry.kt` | Immersive artwork geometry | Numbers reused (fade stops, 36 dp overlap, 32 dp card radius, `H - nav - 296 dp`); no source copied. |

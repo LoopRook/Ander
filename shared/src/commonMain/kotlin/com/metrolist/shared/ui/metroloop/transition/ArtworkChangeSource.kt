@@ -26,22 +26,22 @@ internal enum class ArtworkChangeSource {
     AUTO,
 
     /**
-     * Swipe on the artwork. In Classic and Sketch Wave the slide is off ([SwipeArtworkMode.TRANSITION]), so a
-     * swipe plays the same transition as a button skip (the manual-skip driver). In Metrolist style or with
-     * motion off the tracker is never read and Metrolist's pane slide covers the change.
+     * Swipe on the artwork. In Classic and the shader effects the slide is off ([SwipeArtworkMode.TRANSITION]), so a
+     * swipe plays the same transition as a button skip. In Metrolist style or with motion off the tracker is never
+     * read and Metrolist's pane slide covers the change.
      */
     SWIPE,
 }
 
-/** Which timeline driver plays a Sketch Wave session. */
+/** Which timeline driver plays a song-change session. */
 internal enum class ArtworkDriver {
-    /** Compressed profile: fast sweep and retract, wait for art, shortened remainder (~1.7 s). */
+    /** A button or artwork swipe skip. */
     MANUAL_SKIP,
 
-    /** The full 2900 ms timeline in real time, with the same wait for art at 1220 ms. */
+    /** A track that ended on its own. */
     NATURAL,
 
-    /** Crossfade/automix: wall time follows the mix progress through `mixToWallMs`. */
+    /** Crossfade/automix: progress follows the mix progress. */
     MIX,
 
     /** No transition: the art swaps in place. */
@@ -103,7 +103,8 @@ internal fun classifyArtworkChange(
 
 /**
  * An active crossfade/automix drives the timeline; otherwise a track that ended on its own plays the natural
- * timeline, and a skip (button or swipe) plays the manual-skip profile.
+ * timeline, and a skip (button or swipe) plays the manual-skip one. Both wall-clock drivers wait for the new picture
+ * and then run the effect's own duration.
  */
 internal fun selectArtworkDriver(
     source: ArtworkChangeSource,
@@ -114,77 +115,6 @@ internal fun selectArtworkDriver(
         source == ArtworkChangeSource.AUTO -> ArtworkDriver.NATURAL
         else -> ArtworkDriver.MANUAL_SKIP
     }
-
-/** One step of a wall-clock driver. */
-internal sealed interface DriverStep {
-    data class Tween(
-        val toWallMs: Int,
-        val durationMs: Int,
-    ) : DriverStep
-
-    data class WaitForArt(
-        val maxMs: Int,
-    ) : DriverStep
-}
-
-/**
- * Steps that take a session from [fromWallMs] to the end for a wall-clock [driver]. The manual-skip
- * driver follows [ManualSkipProfile]; the natural driver plays the same stages at 1 ms per ms. A step
- * that is already partly done keeps its speed for the remaining span. The wait for the incoming art is
- * part of the plan until [incomingVisible]; a fast-forward that stops at 1220 ms has not shown the incoming
- * pane yet, so it still waits. Returns an empty list for [ArtworkDriver.MIX] and [ArtworkDriver.NONE].
- */
-internal fun planDriverSteps(
-    driver: ArtworkDriver,
-    fromWallMs: Int,
-    incomingVisible: Boolean = fromWallMs >= SKETCH_RETRACT_END_MS,
-): List<DriverStep> {
-    val stages =
-        when (driver) {
-            ArtworkDriver.MANUAL_SKIP -> ManualSkipProfile
-            ArtworkDriver.NATURAL -> naturalProfile
-            ArtworkDriver.MIX, ArtworkDriver.NONE -> return emptyList()
-        }
-    val steps = mutableListOf<DriverStep>()
-    for (stage in stages) {
-        when (stage) {
-            is ManualSkipStep.Tween -> {
-                if (fromWallMs >= stage.toWallMs) continue
-                val span = stage.toWallMs - stage.fromWallMs
-                val left = stage.toWallMs - maxOf(fromWallMs, stage.fromWallMs)
-                val duration = (stage.durationMs.toFloat() * left / span).roundToInt().coerceAtLeast(1)
-                steps += DriverStep.Tween(stage.toWallMs, duration)
-            }
-
-            is ManualSkipStep.WaitForArt -> {
-                if (!incomingVisible) steps += DriverStep.WaitForArt(stage.maxDurationMs)
-            }
-        }
-    }
-    return steps
-}
-
-/**
- * Steps for a skip that lands inside a running session below the retract end: first fast-forward to
- * the stage end given by [retarget], then play the rest of the [driver]'s plan.
- */
-internal fun planRetargetSteps(
-    driver: ArtworkDriver,
-    elapsedMs: Int,
-): List<DriverStep> {
-    val plan = retarget(elapsedMs)
-    if (plan.restart) return planDriverSteps(driver, 0)
-    // The incoming pane has not been shown yet, so the reveal must still wait for the new art.
-    return listOf<DriverStep>(DriverStep.Tween(plan.targetWallMs, plan.durationMs)) +
-        planDriverSteps(driver, plan.targetWallMs, incomingVisible = false)
-}
-
-private val naturalProfile: List<ManualSkipStep> =
-    listOf(
-        ManualSkipStep.Tween(0, SKETCH_RETRACT_END_MS, SKETCH_RETRACT_END_MS),
-        ManualSkipStep.WaitForArt(MANUAL_SKIP_ART_WAIT_MAX_MS),
-        ManualSkipStep.Tween(SKETCH_RETRACT_END_MS, SKETCH_WAVE_DURATION_MS, SKETCH_WAVE_DURATION_MS - SKETCH_RETRACT_END_MS),
-    )
 
 // Short, because the swipe direction is read from the mark: a mark left over from a swipe that changed no
 // track (a restart of the current song) must not set the direction of a later button skip.
@@ -252,21 +182,6 @@ internal class MixChangeGate(
     }
 }
 
-/**
- * Wall time for the next mix tick. The crossfade engine's progress only grows, and [mixToWallMs] is
- * monotonic, so the wall time never goes back. A progress that drops by more than [MIX_RESTART_DROP] is a new
- * crossfade and starts over.
- */
-internal fun nextMixWallMs(
-    previousWallMs: Int,
-    previousProgress: Float,
-    progress: Float,
-): Int {
-    val wall = mixToWallMs(progress)
-    return if (progress < previousProgress - MIX_RESTART_DROP) wall else maxOf(previousWallMs, wall)
-}
-
-private const val MIX_RESTART_DROP = 0.25f
 private const val MIX_TAIL_WINDOW_MS = 1_500L
 
 /** One classified track change. [swipeDirection] is the visual direction of a swipe, else null. */

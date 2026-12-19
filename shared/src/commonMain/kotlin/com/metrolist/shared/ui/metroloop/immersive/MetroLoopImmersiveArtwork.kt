@@ -21,11 +21,13 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.metroloop.transition.MetroLoopArtworkTransition
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerBackgroundArtwork
@@ -130,17 +133,47 @@ private fun ImmersiveArtworkPane(
     // its picture, never its bars. Until it is known the whole cover is drawn, never nothing.
     val content = rememberArtworkContent(url)
     val crop = remember { ImmersiveCrop() }
+    val underlayCrop = remember { ImmersiveCrop() }
     // The picture is measured on the source; the bitmap may be a centre crop of it, so it is mapped into the bitmap's own space.
     val picture =
         remember(content, bitmap?.width, bitmap?.height) {
             (content ?: ArtworkContent.Full).inBitmap(bitmap?.width ?: 0, bitmap?.height ?: 0)
         }
-    Canvas(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        val image = bitmap ?: return@Canvas
-        if (size.width <= 0f || size.height <= 0f) return@Canvas
-        crop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
-        drawCover(image, crop, size)
-        drawFade()
+    val blurPx = with(LocalDensity.current) { IMMERSIVE_DISSOLVE_BLUR_DP.dp.toPx() }
+    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        // The cover's own blurred lower colours carry the first part of the dissolve.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawFade(ImmersiveUnderlayFade)
+                },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
+                    },
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val image = bitmap ?: return@Canvas
+                    if (size.width <= 0f || size.height <= 0f) return@Canvas
+                    underlayCrop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
+                    drawCover(image, underlayCrop, size)
+                }
+            }
+        }
+        // The sharp cover dissolves into those colours first, with no hard edge.
+        Canvas(Modifier.fillMaxSize()) {
+            val image = bitmap ?: return@Canvas
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
+            crop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
+            drawCover(image, crop, size)
+            drawFade(ImmersiveFade)
+        }
     }
 }
 
@@ -159,7 +192,7 @@ private fun DrawScope.drawCover(
     )
 }
 
-/** The mask is a unit gradient stretched over the whole box. Immutable, so one is shared by every pane. */
+/** The masks are unit gradients stretched over the whole box. Immutable, so one is shared by every pane. */
 private val ImmersiveFade: Brush =
     Brush.verticalGradient(
         colorStops =
@@ -168,9 +201,19 @@ private val ImmersiveFade: Brush =
         endY = 1f,
     )
 
+private val ImmersiveUnderlayFade: Brush =
+    Brush.verticalGradient(
+        colorStops =
+            Array(ImmersiveFadePositions.size) { i ->
+                ImmersiveFadePositions[i] to Color.Black.copy(alpha = ImmersiveUnderlayFadeAlphas[i])
+            },
+        startY = 0f,
+        endY = 1f,
+    )
+
 /** Fades the bottom of what was drawn into the background. Needs an offscreen layer. */
-private fun DrawScope.drawFade() {
+private fun DrawScope.drawFade(mask: Brush = ImmersiveFade) {
     withTransform({ scale(size.width, size.height, pivot = Offset.Zero) }) {
-        drawRect(ImmersiveFade, size = Size(1f, 1f), blendMode = BlendMode.DstIn)
+        drawRect(mask, size = Size(1f, 1f), blendMode = BlendMode.DstIn)
     }
 }

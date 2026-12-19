@@ -20,9 +20,9 @@ class ArtworkSwipePolicyTest {
     ) = swipeArtworkMode(swipeEnabled, transition, hosted)
 
     @Test
-    fun classicAndSketchWaveReplaceTheSlideWithTheTransition() {
+    fun classicAndAnderEffectsReplaceTheSlideWithTheTransition() {
         assertEquals(SwipeArtworkMode.TRANSITION, mode(SongTransitionKind.CLASSIC))
-        assertEquals(SwipeArtworkMode.TRANSITION, mode(SongTransitionKind.SKETCH_WAVE))
+        assertEquals(SwipeArtworkMode.TRANSITION, mode(SongTransitionKind.SOFT_COLOURS))
     }
 
     @Test
@@ -48,9 +48,15 @@ class ArtworkSwipePolicyTest {
     }
 
     @Test
-    fun playsOnSwipeOnlyForTheTwoMetroLoopTransitions() {
+    fun playsOnSwipeOnlyForClassicAndTheAnderEffects() {
         assertEquals(
-            setOf(SongTransitionKind.CLASSIC, SongTransitionKind.SKETCH_WAVE),
+            setOf(
+                SongTransitionKind.CLASSIC,
+                SongTransitionKind.WET_INK,
+                SongTransitionKind.PRINT_DOTS,
+                SongTransitionKind.THICK_GLASS,
+                SongTransitionKind.SOFT_COLOURS,
+            ),
             SongTransitionKind.entries.filter { it.playsOnSwipe() }.toSet(),
         )
     }
@@ -74,13 +80,13 @@ class ArtworkSwipePolicyTest {
     fun settingsCombinationsResolveToTheExpectedMode() {
         // Metrolist transition: slide as today.
         assertEquals(SwipeArtworkMode.SLIDE, resolved(SongTransitionStyle.METROLIST))
-        // Sketch Wave and Classic replace the slide.
-        assertEquals(SwipeArtworkMode.TRANSITION, resolved(SongTransitionStyle.SKETCH_WAVE))
+        // The Ander effects and Classic replace the slide.
+        assertEquals(SwipeArtworkMode.TRANSITION, resolved(SongTransitionStyle.SOFT_COLOURS))
         assertEquals(SwipeArtworkMode.TRANSITION, resolved(SongTransitionStyle.CLASSIC))
-        // Motion off: instant swap, slide as today, even with Sketch Wave chosen.
-        assertEquals(SwipeArtworkMode.SLIDE, resolved(SongTransitionStyle.SKETCH_WAVE, motion = false))
+        // Motion off: instant swap, slide as today, even with Soft colours chosen.
+        assertEquals(SwipeArtworkMode.SLIDE, resolved(SongTransitionStyle.SOFT_COLOURS, motion = false))
         // Swipe thumbnail off.
-        assertEquals(SwipeArtworkMode.OFF, resolved(SongTransitionStyle.SKETCH_WAVE, swipeEnabled = false))
+        assertEquals(SwipeArtworkMode.OFF, resolved(SongTransitionStyle.SOFT_COLOURS, swipeEnabled = false))
     }
 }
 

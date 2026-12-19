@@ -1,12 +1,4 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
- * MetroLoop (Metrolist fork), GPL-3.0. Effect design after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): song-change artwork transition. Re-implemented
- * from recorded parameters; no Obsidian source copied.
- */
-
+// MetroLoop (Metrolist fork), GPL-3.0. Own effect, ported from ander-fx
 package com.metrolist.shared.ui.metroloop.transition
 
 import androidx.compose.animation.AnimatedContent
@@ -17,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -32,11 +25,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.ui.metroloop.SongTransitionKind
+import com.metrolist.shared.ui.metroloop.anderfx.AnderFxRunLog
+import com.metrolist.shared.ui.metroloop.anderfx.SongChangeEffect
+import com.metrolist.shared.ui.metroloop.anderfx.SongChangeShader
+import com.metrolist.shared.ui.metroloop.anderfx.rememberSongChangeShader
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -54,10 +54,10 @@ import kotlin.time.TimeSource
 /**
  * Song-change transition for the player artwork.
  *
- * METROLIST and NONE (motion off) render [metrolist] untouched. CLASSIC and SKETCH_WAVE render two
- * artwork panes through [cover] and play on every track change: next, previous, automatic advance and an
- * artwork swipe. The swipe box turns its pane slide off in these modes ([swipeArtworkMode]), and a swipe
- * plays the manual-skip profile like a button skip. The direction comes from the queue-index delta.
+ * METROLIST and NONE (motion off) render [metrolist] untouched. CLASSIC and the four Ander effects render two
+ * artwork panes through [cover] and play on every track change: next, previous, automatic advance and an artwork
+ * swipe. The swipe box turns its pane slide off in these modes ([playsOnSwipe]), and a swipe plays the same
+ * transition as a button skip. The direction comes from the queue-index delta.
  *
  * @param enabled false while the player content is hidden or lyrics are showing: art changes in place.
  * @param artworkUrl the artwork URL the player shows now.
@@ -68,9 +68,9 @@ import kotlin.time.TimeSource
  * revealed, not when the session starts. The full-bleed layer uses it to keep the title colours on the visible art.
  * @param active false draws [metrolist] whatever the style is (a caller whose artwork is covered by another transition
  * instance, so only one of them runs per change). Switching it recreates the session state, which is empty at rest.
- * @param effectOnCover false: the Sketch Wave zoom and effect wrap both panes. true: the panes are not wrapped and each
- * [cover] reads [LocalSketchCoverLayer] to put the zoom and effect on the one layer it wants moved (the full-bleed layer
- * keeps its blurred continuation and top band still, spec 5.2).
+ * @param effectOnCover false: the shader effect wraps each pane. true: the panes are not wrapped and each [cover] reads
+ * [LocalAnderCoverLayer] to put the effect on the one sharp cover layer it wants moved (the full-bleed layer keeps its
+ * blurred continuation and top band still, spec 5.2).
  */
 @Composable
 internal fun MetroLoopArtworkTransition(
@@ -89,7 +89,8 @@ internal fun MetroLoopArtworkTransition(
     active: Boolean = true,
 ) {
     val style = rememberResolvedStyle().transition
-    when (if (active) style else SongTransitionKind.METROLIST) {
+    val kind = if (active) style else SongTransitionKind.METROLIST
+    when (kind) {
         SongTransitionKind.METROLIST, SongTransitionKind.NONE -> {
             metrolist()
         }
@@ -98,8 +99,13 @@ internal fun MetroLoopArtworkTransition(
             ClassicArtwork(tracker, enabled, uiState, artworkUrl, artworkReady, positionFlow, modifier, cover, onVisibleArtworkUrl)
         }
 
-        SongTransitionKind.SKETCH_WAVE -> {
-            SketchWaveArtwork(
+        SongTransitionKind.WET_INK,
+        SongTransitionKind.PRINT_DOTS,
+        SongTransitionKind.THICK_GLASS,
+        SongTransitionKind.SOFT_COLOURS,
+        -> {
+            val effect = kind.songChangeEffect() ?: return
+            AnderFxArtwork(
                 tracker = tracker,
                 enabled = enabled,
                 uiState = uiState,
@@ -111,16 +117,17 @@ internal fun MetroLoopArtworkTransition(
                 cover = cover,
                 onVisibleArtworkUrl = onVisibleArtworkUrl,
                 effectOnCover = effectOnCover,
+                effect = effect,
             )
         }
     }
 }
 
 /**
- * The modifier a [MetroLoopArtworkTransition] cover applies to the layer the Sketch Wave moves, when the transition was
+ * The modifier a [MetroLoopArtworkTransition] cover applies to the layer the effect moves, when the transition was
  * asked for `effectOnCover`. Plain [Modifier] otherwise, and while no session runs, so an idle cover has no extra layer.
  */
-internal val LocalSketchCoverLayer = staticCompositionLocalOf<Modifier> { Modifier }
+internal val LocalAnderCoverLayer = staticCompositionLocalOf<Modifier> { Modifier }
 
 private class LastTrack(
     var key: String?,
@@ -169,7 +176,7 @@ private fun ArtworkChangeEffects(
 
 private suspend fun awaitArtwork(
     ready: () -> Boolean,
-    maxMs: Int = MANUAL_SKIP_ART_WAIT_MAX_MS,
+    maxMs: Int = SONG_CHANGE_ART_WAIT_MAX_MS,
 ) {
     withTimeoutOrNull(maxMs.toLong()) { snapshotFlow(ready).first { it } }
 }
@@ -246,10 +253,10 @@ private fun ClassicArtwork(
 
 // endregion
 
-// region Sketch Wave
+// region Ander effects
 
 @Immutable
-private data class SketchSession(
+private data class SongChangeSession(
     val outSlot: Int,
     val inSlot: Int,
     val direction: Int,
@@ -264,21 +271,20 @@ private data class MixSample(
     val displayedUrl: String?,
 )
 
-private const val MIX_COMPLETED_PROGRESS = 0.5f
-
 /**
- * Two artwork panes ping-pong between outgoing and incoming, so the outgoing pane keeps its
- * composition (no reload flash) and the incoming pane loads while hidden. `wall` is the position in
- * the 2900 ms timeline; it is only read in layer and draw blocks.
+ * Two artwork panes ping-pong between outgoing and incoming, so the outgoing pane keeps its composition (no reload
+ * flash) and the incoming pane loads while hidden. The old pane stays below the new one; both are drawn during the
+ * change and the shader runs once per layer with its own role.
  *
- * One coroutine owns `wall` at a time: [driveJob] for the wall-clock drivers or [mixJob] for a
- * crossfade. Both are always stopped by [finishNow] before a new owner starts, and a session's end
- * is decided in [settle], not by effect ordering.
+ * One coroutine owns `progress` at a time: [driveJob] for the wall-clock drivers or [mixJob] for a crossfade. Both
+ * are always stopped by [finishNow] before a new owner starts, and a session's end is decided in [settle], not by
+ * effect ordering.
  */
 @Stable
-private class SketchWaveController(
+private class SongChangeController(
     private val scope: CoroutineScope,
     initialUrl: String?,
+    private val effect: SongChangeEffect,
     private val artworkReady: () -> Boolean,
     private val displayedUrl: () -> String?,
     private val crossfade: () -> PlayerArtworkCrossfade,
@@ -286,16 +292,19 @@ private class SketchWaveController(
     val urls = mutableStateListOf(initialUrl, initialUrl)
     var shown by mutableIntStateOf(0)
         private set
-    var session by mutableStateOf<SketchSession?>(null)
+    var session by mutableStateOf<SongChangeSession?>(null)
         private set
-    private val wall = mutableFloatStateOf(SKETCH_WAVE_DURATION_MS.toFloat())
-    val wallMs: Float get() = wall.floatValue
+    private val progressState = mutableFloatStateOf(1f)
+    val progress: Float get() = progressState.floatValue
+    private val warmTick = mutableIntStateOf(0)
+    val warmVersion: Int get() = warmTick.intValue
     private var driveJob: Job? = null
     private var mixJob: Job? = null
     private var mixProgressLast = 0f
     private var mixCurrentIsIncoming = false
     private val mixGate = MixChangeGate()
     private val clock = TimeSource.Monotonic.markNow()
+    private var runLog: AnderFxRunLog? = null
 
     private val nowMs: Long get() = clock.elapsedNow().inWholeMilliseconds
 
@@ -304,6 +313,20 @@ private class SketchWaveController(
         url: String?,
     ) {
         if (urls[slot] != url) urls[slot] = url
+    }
+
+    private fun startRunLog() {
+        runLog?.finish()
+        runLog = AnderFxRunLog(effect.debugName).also { it.start() }
+    }
+
+    private fun finishRunLog() {
+        runLog?.finish()
+        runLog = null
+    }
+
+    fun recordDrawnFrame() {
+        runLog?.recordFrame()
     }
 
     fun onArtworkUrl(url: String?) {
@@ -353,23 +376,48 @@ private class SketchWaveController(
         driver: ArtworkDriver,
         latestUrl: String?,
     ) {
-        val current = session
-        val elapsedMs = wall.floatValue.roundToInt()
-        if (current != null && current.driver != ArtworkDriver.MIX && elapsedMs < SKETCH_RETRACT_END_MS) {
-            // Skip during the sweep or retract: fast-forward to the stage end, then play the new driver's rest.
-            // The wait for the new art stays in the plan: the incoming pane has not been shown yet.
-            session = current.copy(driver = driver)
-            run(planRetargetSteps(driver, elapsedMs))
+        var current = session
+        if (current != null && current.driver == ArtworkDriver.MIX) {
+            finishNow()
+            current = null
+        }
+        if (current != null) {
+            val outSlot =
+                skipOutgoingSlot(
+                    runningIncoming = current.inSlot,
+                    runningOutgoing = current.outSlot,
+                    shown = shown,
+                    progress = progressState.floatValue,
+                    incomingReady = incomingReady(),
+                )
+            if (outSlot == current.outSlot) {
+                // Before halfway, or while the new art is not ready: keep the old cover as the outgoing one and aim at
+                // the newest artwork, so a second skip never jumps to the full new cover.
+                session = current.copy(direction = direction, driver = driver)
+                setUrl(current.inSlot, latestUrl)
+                progressState.floatValue = 0f
+                startRunLog()
+                run(planDriverSteps(driver, effect))
+                return
+            }
+            // Past halfway with the incoming art ready: restart cleanly from that pane as the outgoing cover.
+            finishNow(keepSession = true)
+            val inSlot = 1 - outSlot
+            setUrl(inSlot, latestUrl)
+            session = SongChangeSession(outSlot, inSlot, direction, driver)
+            progressState.floatValue = 0f
+            startRunLog()
+            run(planDriverSteps(driver, effect))
             return
         }
-        // The art on screen becomes the outgoing pane of a fresh session.
         finishNow(keepSession = true)
-        val outSlot = restartOutgoingSlot(current?.inSlot, current?.outSlot, shown, incomingPaneWasShown(elapsedMs, incomingReady()))
+        val outSlot = shown
         val inSlot = 1 - outSlot
         setUrl(inSlot, latestUrl)
-        session = SketchSession(outSlot, inSlot, direction, driver)
-        wall.floatValue = 0f
-        run(planDriverSteps(driver, 0))
+        session = SongChangeSession(outSlot, inSlot, direction, driver)
+        progressState.floatValue = 0f
+        startRunLog()
+        run(planDriverSteps(driver, effect))
     }
 
     private fun run(steps: List<DriverStep>) {
@@ -378,16 +426,17 @@ private class SketchWaveController(
             scope.launch {
                 for (step in steps) {
                     when (step) {
-                        is DriverStep.Tween -> {
-                            animate(
-                                initialValue = wall.floatValue,
-                                targetValue = step.toWallMs.toFloat(),
-                                animationSpec = tween(step.durationMs, easing = LinearEasing),
-                            ) { value, _ -> wall.floatValue = value }
-                        }
-
                         is DriverStep.WaitForArt -> {
                             awaitArtwork(::incomingReady, step.maxMs)
+                            warmUpFrames()
+                        }
+
+                        is DriverStep.Tween -> {
+                            animate(
+                                initialValue = progressState.floatValue,
+                                targetValue = step.toProgress,
+                                animationSpec = tween(step.durationMs, easing = LinearEasing),
+                            ) { value, _ -> progressState.floatValue = value }
                         }
                     }
                 }
@@ -395,15 +444,25 @@ private class SketchWaveController(
             }
     }
 
-    /** Starts a crossfade session. The mix job is the only writer of `wall` until it is stopped. */
+    /** Draws the panes at progress 0 for a couple of frames so shader compilation and texture upload happen before motion. */
+    private suspend fun warmUpFrames() {
+        repeat(SONG_CHANGE_WARM_FRAMES) {
+            withFrameNanos { }
+            warmTick.intValue++
+        }
+        withFrameNanos { }
+    }
+
+    /** Starts a crossfade session. The mix job is the only writer of `progress` until it is stopped. */
     fun startMix() {
         finishNow()
         val outSlot = shown
-        session = SketchSession(outSlot, 1 - outSlot, direction = 1, driver = ArtworkDriver.MIX)
-        wall.floatValue = 0f
+        session = SongChangeSession(outSlot, 1 - outSlot, direction = 1, driver = ArtworkDriver.MIX)
+        progressState.floatValue = 0f
         mixProgressLast = 0f
         mixCurrentIsIncoming = false
         mixGate.onMixStart()
+        startRunLog()
         mixJob =
             scope.launch {
                 snapshotFlow {
@@ -420,10 +479,10 @@ private class SketchWaveController(
         val incomingUrl = if (sample.currentIsIncoming) sample.displayedUrl else sample.nextUrl
         if (outgoingUrl != null) setUrl(current.outSlot, outgoingUrl)
         if (incomingUrl != null) setUrl(current.inSlot, incomingUrl)
-        val wallMs = nextMixWallMs(wall.floatValue.roundToInt(), mixProgressLast, sample.progress)
+        val next = nextMixProgress(progressState.floatValue, mixProgressLast, sample.progress)
         mixProgressLast = sample.progress
         mixCurrentIsIncoming = sample.currentIsIncoming
-        wall.floatValue = wallMs.toFloat()
+        progressState.floatValue = next
     }
 
     /** The crossfade finished or was cancelled. */
@@ -438,7 +497,11 @@ private class SketchWaveController(
         driveJob = null
         mixJob?.cancel()
         mixJob = null
-        if (!keepSession) settle()
+        if (keepSession) {
+            finishRunLog()
+        } else {
+            settle()
+        }
     }
 
     private fun settle() {
@@ -454,40 +517,29 @@ private class SketchWaveController(
                 }
         }
         session = null
-        wall.floatValue = SKETCH_WAVE_DURATION_MS.toFloat()
+        progressState.floatValue = 1f
+        finishRunLog()
     }
 
-    /** The URL of the pane on screen: the incoming one from the retract end on, as in [slotAlpha]. */
+    /** The URL of the pane on screen: the incoming one from the reveal midpoint on. */
     fun visibleUrl(): String? {
         val current = session ?: return urls[shown]
-        return if (wall.floatValue >= SKETCH_RETRACT_END_MS) urls[current.inSlot] else urls[current.outSlot]
+        return if (progressState.floatValue >= SONG_CHANGE_VISIBLE_PROGRESS) urls[current.inSlot] else urls[current.outSlot]
     }
 
     fun slotAlpha(
         slot: Int,
-        renderer: SketchRenderer,
+        renderer: SongChangeRenderer,
+        summed: Boolean,
     ): Float {
         val current = session ?: return if (slot == shown) 1f else 0f
-        val frame = frameAt(wall.floatValue.roundToInt(), current.direction)
-        return if (renderer == SketchRenderer.COMPAT) {
-            if (slot == current.inSlot) sketchWaveCompatState(frame.mode, frame.progress).incomingAlpha else 1f
-        } else if ((slot == current.inSlot) == frame.showIncoming) {
-            1f
-        } else {
-            0f
-        }
-    }
-
-    fun compatReveal(slot: Int): Float {
-        val current = session ?: return 1f
-        val frame = frameAt(wall.floatValue.roundToInt(), current.direction)
-        val state = sketchWaveCompatState(frame.mode, frame.progress)
-        return if (slot == current.inSlot) state.incomingReveal else state.outgoingReveal
+        val role = if (slot == current.outSlot) SONG_CHANGE_OLD_ROLE else SONG_CHANGE_NEW_ROLE
+        return songChangeLayerAlpha(renderer, role, progressState.floatValue, summed)
     }
 }
 
 @Composable
-private fun SketchWaveArtwork(
+private fun AnderFxArtwork(
     tracker: ArtworkChangeTracker,
     enabled: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
@@ -499,30 +551,30 @@ private fun SketchWaveArtwork(
     cover: @Composable (url: String?, modifier: Modifier) -> Unit,
     onVisibleArtworkUrl: (String?) -> Unit,
     effectOnCover: Boolean,
+    effect: SongChangeEffect,
 ) {
     val scope = rememberCoroutineScope()
     val currentReady = rememberUpdatedState(artworkReady)
     val currentUrl = rememberUpdatedState(artworkUrl)
     val currentCrossfade = rememberUpdatedState(crossfade)
     val controller =
-        remember {
-            SketchWaveController(
+        remember(effect) {
+            SongChangeController(
                 scope = scope,
                 initialUrl = artworkUrl,
+                effect = effect,
                 artworkReady = { currentReady.value },
                 displayedUrl = { currentUrl.value },
                 crossfade = { currentCrossfade.value },
             )
         }
-    val effect = rememberSketchWaveEffect()
-    // Android only returns an effect on API 33+ with a shader that compiled; elsewhere the wipe is used.
+    val shader = rememberSongChangeShader(effect)
+    // Android only returns a shader on API 33+ with a shader that compiled; elsewhere a plain crossfade is used.
     val renderer =
-        remember(effect) {
-            selectSketchRenderer(
-                sdkInt = if (effect != null) SKETCH_SHADER_MIN_SDK else 0,
-                shaderCompiled = effect != null,
-                motionEnabled = true,
-                softwareRendering = false,
+        remember(effect, shader) {
+            selectSongChangeRenderer(
+                sdkInt = if (shader != null) ANDER_FX_SHADER_MIN_SDK else 0,
+                shaderCompiled = shader != null,
             )
         }
 
@@ -542,37 +594,46 @@ private fun SketchWaveArtwork(
     val mixActive = enabled && crossfade.nextArtworkUrl != null
     LaunchedEffect(mixActive) { if (mixActive) controller.startMix() else controller.stopMix() }
     LaunchedEffect(enabled) { if (!enabled) controller.finishNow() }
+    DisposableEffect(controller) { onDispose { controller.finishNow() } }
 
-    // One layer for both panes, only while a session runs; an idle cover has none. With effectOnCover the cover owns it.
-    val sessionRunning = controller.session != null
     val coverLayers =
-        remember(controller, effect, renderer) {
-            Array(2) { slot -> Modifier.graphicsLayer { applySketchFrame(controller, effect, renderer, slot) } }
+        remember(controller, shader, renderer, effectOnCover) {
+            Array(2) { slot -> Modifier.graphicsLayer { applySongChangeFrame(controller, shader, renderer, slot, effectOnCover) } }
         }
-    val paneLayer =
-        remember(controller, effect, renderer) {
-            Modifier.graphicsLayer { applySketchFrame(controller, effect, renderer, slot = null) }
-        }
+    // The summed offscreen group is only for panes that are just the cover. The full-bleed host's pane carries its own
+    // opaque bleed background around the sharp cover, so it keeps the stacked order to avoid adding two backgrounds.
+    val summedPanes = !effectOnCover
+    val sessionRunning = controller.session != null
     Box(
-        modifier = if (sessionRunning && !effectOnCover) modifier.then(paneLayer) else modifier,
+        modifier =
+            if (sessionRunning && summedPanes) {
+                modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            } else {
+                modifier
+            },
     ) {
         for (slot in 0..1) {
             key(slot) {
                 val current = controller.session
                 if (slot == controller.shown || (current != null && (slot == current.inSlot || slot == current.outSlot))) {
                     val isOutgoing = current?.outSlot == slot
-                    var slotModifier = Modifier.fillMaxSize().zIndex(if (isOutgoing) 1f else 0f)
-                    if (current != null) slotModifier = slotModifier.graphicsLayer { alpha = controller.slotAlpha(slot, renderer) }
-                    if (current != null && renderer == SketchRenderer.COMPAT) {
-                        // The outgoing pane wipes away in the opposite direction of the session.
-                        slotModifier =
-                            slotModifier.sketchWaveCompatReveal(
-                                progress = { controller.compatReveal(slot) },
-                                direction = if (isOutgoing) -current.direction else current.direction,
-                            )
-                    }
+                    val slotModifier =
+                        Modifier.fillMaxSize().zIndex(if (isOutgoing) 0f else 1f).graphicsLayer {
+                            blendMode = if (current != null && summedPanes) BlendMode.Plus else BlendMode.SrcOver
+                            if (controller.warmVersion < 0) return@graphicsLayer
+                            if (current != null) {
+                                alpha = controller.slotAlpha(slot, renderer, summed = summedPanes)
+                                if (!effectOnCover) applySongChangeFrame(controller, shader, renderer, slot, effectOnCover)
+                                if (slot == current.inSlot) controller.recordDrawnFrame()
+                            } else {
+                                // A finished session leaves the shown pane whole again, even when a mix ended early
+                                // with that pane at a partial crossfade weight.
+                                alpha = 1f
+                                if (!effectOnCover) renderEffect = null
+                            }
+                        }
                     CompositionLocalProvider(
-                        LocalSketchCoverLayer provides if (effectOnCover && current != null) coverLayers[slot] else Modifier,
+                        LocalAnderCoverLayer provides if (effectOnCover && current != null) coverLayers[slot] else Modifier,
                     ) {
                         cover(controller.urls[slot], slotModifier)
                     }
@@ -582,64 +643,24 @@ private fun SketchWaveArtwork(
     }
 }
 
-/**
- * The zoom, shift and effect of the current Sketch Wave frame. [slot] is the pane the layer belongs to, or null for the
- * layer that wraps both panes. A pane that is hidden at this frame draws nothing, so it gets no effect.
- */
-private fun GraphicsLayerScope.applySketchFrame(
-    controller: SketchWaveController,
-    effect: SketchWaveEffect?,
-    renderer: SketchRenderer,
-    slot: Int?,
+/** Applies the compiled shader once for this pane layer with its own role (old below, new above). */
+private fun GraphicsLayerScope.applySongChangeFrame(
+    controller: SongChangeController,
+    shader: SongChangeShader?,
+    renderer: SongChangeRenderer,
+    slot: Int,
+    effectOnCover: Boolean,
 ) {
-    val current = controller.session ?: return
-    val ms = controller.wallMs.roundToInt()
-    if (ms >= SKETCH_WAVE_DURATION_MS) return
-    if (slot != null && controller.slotAlpha(slot, renderer) == 0f) return
-    val frame = frameAt(ms, current.direction)
-    scaleX = frame.artZoom
-    scaleY = frame.artZoom
-    translationX = frame.xShiftFrac * size.width
-    // A layer that is only the cover must not draw outside its picture once the effect has displaced it.
-    clip = slot != null
-    if (renderer == SketchRenderer.SHADER && effect != null) {
-        val params =
-            SketchWaveParams(
-                mode = frame.mode,
-                progress = frame.progress,
-                band = frame.band,
-                glow = frame.glow,
-                zoom = frame.artZoom,
-                direction = if (frame.dir < 0f) -1 else 1,
-            )
-        renderEffect = effect.renderEffect(params, size.width, size.height)
+    val current = controller.session
+    if (renderer != SongChangeRenderer.SHADER || shader == null || current == null) {
+        renderEffect = null
+        return
     }
+    if (controller.warmVersion < 0) return
+    if (!effectOnCover && slot != current.outSlot && slot != current.inSlot) return
+    val role = if (slot == current.outSlot) SONG_CHANGE_OLD_ROLE else SONG_CHANGE_NEW_ROLE
+    val progress = controller.progress
+    renderEffect = shader.renderEffect(progress, current.direction, role, size.width, size.height, stacked = effectOnCover)
 }
-
-/**
- * The outgoing pane of a session that restarts on a skip. Normally the incoming pane of the session that was running,
- * since that is what is on screen. Until the pane was actually shown ([incomingShown] false) the pane that was really on
- * screen stays the outgoing one, so the sweep is not played over a blank or never seen cover.
- */
-internal fun restartOutgoingSlot(
-    runningIncoming: Int?,
-    runningOutgoing: Int?,
-    shown: Int,
-    incomingShown: Boolean,
-): Int =
-    when {
-        runningIncoming == null || runningOutgoing == null -> shown
-        incomingShown -> runningIncoming
-        else -> runningOutgoing
-    }
-
-/**
- * The incoming pane is on screen from the reveal at [SKETCH_RETRACT_END_MS] on and only if its art has arrived. A display
- * that flips early (a cached cover) does not make the pane seen: the timeline decides, not the artwork.
- */
-internal fun incomingPaneWasShown(
-    wallMs: Int,
-    incomingReady: Boolean,
-): Boolean = wallMs >= SKETCH_RETRACT_END_MS && incomingReady
 
 // endregion

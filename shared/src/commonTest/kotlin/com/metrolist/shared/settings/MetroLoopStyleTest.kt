@@ -8,6 +8,7 @@ package com.metrolist.shared.settings
 import com.metrolist.shared.constants.MetroLoopImmersiveArtworkKey
 import com.metrolist.shared.constants.MetroLoopLegacyMasterKey
 import com.metrolist.shared.constants.MetroLoopLiveBackgroundKey
+import com.metrolist.shared.constants.MetroLoopLiveBackgroundLookKey
 import com.metrolist.shared.constants.MetroLoopPlayerLayoutKey
 import com.metrolist.shared.constants.MetroLoopPlayerMorphKey
 import com.metrolist.shared.constants.MetroLoopPressSquishKey
@@ -39,9 +40,10 @@ class MetroLoopStyleTest {
 
     @Test
     fun theMetroLoopPresetIsWhatTheOldMasterOnResolved() {
-        // Verified against the old resolver: master on with every option on Auto.
+        // Verified against the old resolver: master on with every option on Auto; the old sketch transition becomes Soft colours.
         assertEquals(MetroLoopPlayerLayout.METROLOOP, metroLoop.layout)
-        assertEquals(SongTransitionStyle.SKETCH_WAVE, metroLoop.transition)
+        assertEquals(SongTransitionStyle.SOFT_COLOURS, metroLoop.transition)
+        assertEquals(LiveBackgroundLook.FLOW, metroLoop.backgroundLook)
         assertEquals(ProgressBarStyle.LINEAR_GLOW, metroLoop.progress)
         assertTrue(metroLoop.morph && metroLoop.pressSquish && metroLoop.textBlurIn)
         assertTrue(metroLoop.liveBackground && metroLoop.immersiveArtwork)
@@ -56,6 +58,16 @@ class MetroLoopStyleTest {
                     base.copy(layout = other.layout),
                     base.copy(immersiveArtwork = other.immersiveArtwork),
                     base.copy(liveBackground = other.liveBackground),
+                    base.copy(
+                        backgroundLook =
+                            if (base.backgroundLook ==
+                                LiveBackgroundLook.CREAM
+                            ) {
+                                LiveBackgroundLook.FLOW
+                            } else {
+                                LiveBackgroundLook.CREAM
+                            },
+                    ),
                     base.copy(transition = other.transition),
                     base.copy(morph = other.morph),
                     base.copy(pressSquish = other.pressSquish),
@@ -102,6 +114,7 @@ class MetroLoopStyleTest {
         settings.metroLoopSongTransition = SongTransitionStyle.AUTO
         settings.metroLoopProgressBar = ProgressBarStyle.AUTO
         settings.metroLoopLiveBackground = MetroLoopToggle.AUTO
+        settings.metroLoopLiveBackgroundLook = LiveBackgroundLook.FLOW
         assertEquals(metrolist, settings.metroLoopStyleOptions())
     }
 
@@ -140,6 +153,7 @@ class MetroLoopStyleTest {
             MetroLoopPressSquishKey,
             MetroLoopTextBlurInKey,
             MetroLoopLiveBackgroundKey,
+            MetroLoopLiveBackgroundLookKey,
             MetroLoopImmersiveArtworkKey,
         )
 
@@ -147,12 +161,13 @@ class MetroLoopStyleTest {
     private val expectedOn =
         mapOf(
             MetroLoopPlayerLayoutKey to MetroLoopPlayerLayout.METROLOOP.ordinal,
-            MetroLoopSongTransitionKey to SongTransitionStyle.SKETCH_WAVE.ordinal,
+            MetroLoopSongTransitionKey to SongTransitionStyle.SOFT_COLOURS.ordinal,
             MetroLoopProgressBarKey to ProgressBarStyle.LINEAR_GLOW.ordinal,
             MetroLoopPlayerMorphKey to MetroLoopToggle.ON.ordinal,
             MetroLoopPressSquishKey to MetroLoopToggle.ON.ordinal,
             MetroLoopTextBlurInKey to MetroLoopToggle.ON.ordinal,
             MetroLoopLiveBackgroundKey to MetroLoopToggle.ON.ordinal,
+            MetroLoopLiveBackgroundLookKey to LiveBackgroundLook.FLOW.ordinal,
             MetroLoopImmersiveArtworkKey to MetroLoopToggle.ON.ordinal,
         )
     private val expectedOff =
@@ -164,6 +179,7 @@ class MetroLoopStyleTest {
             MetroLoopPressSquishKey to MetroLoopToggle.OFF.ordinal,
             MetroLoopTextBlurInKey to MetroLoopToggle.OFF.ordinal,
             MetroLoopLiveBackgroundKey to MetroLoopToggle.OFF.ordinal,
+            MetroLoopLiveBackgroundLookKey to LiveBackgroundLook.FLOW.ordinal,
             MetroLoopImmersiveArtworkKey to MetroLoopToggle.OFF.ordinal,
         )
 
@@ -178,9 +194,11 @@ class MetroLoopStyleTest {
 
     @Test
     fun everyAutoValueBecomesTheOldResolvedValueForBothMasterStates() {
+        // The background look has no Auto value; its stored zero is FLOW and is never treated as a legacy Auto.
+        val autoKeys = allKeys.filter { it != MetroLoopLiveBackgroundLookKey }
         for (master in listOf(true, false)) {
             val expected = if (master) expectedOn else expectedOff
-            for (key in allKeys) {
+            for (key in autoKeys) {
                 // One option on Auto, the others explicit and different from the master's value.
                 val others = allKeys.filter { it != key }.associateWith { (if (master) expectedOff else expectedOn).getValue(it) }
                 val migrated = migratedMetroLoopStyleValues(master, others + (key to LEGACY_AUTO_ORDINAL))
@@ -469,7 +487,7 @@ class MetroLoopStyleTest {
 
     @Test
     fun motionOptionsOverrideNoMetrolistRow() {
-        val motion = metrolist.copy(transition = SongTransitionStyle.SKETCH_WAVE, morph = true, pressSquish = true, textBlurIn = true)
+        val motion = metrolist.copy(transition = SongTransitionStyle.SOFT_COLOURS, morph = true, pressSquish = true, textBlurIn = true)
         assertEquals(emptySet(), overridden(motion))
     }
 

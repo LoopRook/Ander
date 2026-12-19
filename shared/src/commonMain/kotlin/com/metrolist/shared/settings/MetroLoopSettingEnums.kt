@@ -11,7 +11,12 @@ package com.metrolist.shared.settings
 
 enum class MetroLoopPlayerLayout { AUTO, METROLIST, METROLOOP }
 
-enum class SongTransitionStyle { AUTO, METROLIST, CLASSIC, SKETCH_WAVE }
+// T101: the four Ander song-change effects replace the old sketch option. Ordinal 3 was the retired sketch option;
+// a legacy stored or backed-up value is migrated to SOFT_COLOURS once (see MetroLoopStyle.kt), and new values append only.
+enum class SongTransitionStyle { AUTO, METROLIST, CLASSIC, WET_INK, PRINT_DOTS, THICK_GLASS, SOFT_COLOURS }
+
+// T101: the Live Background look, stored under metroloop_live_background_look as an ordinal, append only.
+enum class LiveBackgroundLook { FLOW, CREAM, TWIN_WHIRL }
 
 // METROLIST means the existing sliderStyle setting applies.
 // LINEAR_GLOW is appended (ordinal 3) so stored ordinals keep their meaning.

@@ -463,7 +463,7 @@ internal fun FullscreenThumbnailBackground(
                 )
             }
         }
-        // MetroLoop: T14a Classic / Sketch Wave take over the static cover; everything else keeps Metrolist's cross-fade.
+        // MetroLoop: T14a Classic and the Ander effects take over the static cover; everything else keeps Metrolist's cross-fade.
         if (artworkTransition != null && usesArtworkBleed) {
             FullBleedArtworkTransitionHost(
                 source = artworkTransition,

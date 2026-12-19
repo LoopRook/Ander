@@ -47,7 +47,7 @@ import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.PlayerMenuAction
-import com.metrolist.shared.ui.metroloop.background.MetroLoopMeshBackground
+import com.metrolist.shared.ui.metroloop.background.MetroLoopLiveBackground
 import com.metrolist.shared.ui.metroloop.immersive.FullBleedTransitionSource
 import com.metrolist.shared.ui.metroloop.immersive.IMMERSIVE_ART_OVERLAP_DP
 import com.metrolist.shared.ui.metroloop.immersive.MetroLoopImmersiveArtworkLayer
@@ -101,7 +101,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** What a horizontal swipe on the artwork box needs from MetroLoop. Read field by field; never passed on as a whole. */
 internal class MetroLoopSwipe(
-    /** False in Classic / Sketch Wave and with Immersive: the swipe only changes the song, no slide, no neighbour panes. */
+    /** False in Classic and the Ander effects and with Immersive: the swipe only changes the song, no slide, no neighbour panes. */
     val slideEnabled: Boolean,
     /** The box fills its slot while Immersive art is expanded, so it is tappable, seekable and swipeable over the whole art. */
     val boxFillsSlot: Boolean,
@@ -136,7 +136,7 @@ internal class MetroLoopScene(
     val plan: MetroLoopActionPlan,
     /** Remembers whether a track change came from an artwork swipe. */
     val tracker: ArtworkChangeTracker,
-    /** Classic and Sketch Wave may play: content is active and the lyrics are closed. */
+    /** Classic and the Ander effects may play: content is active and the lyrics are closed. */
     val transitionOn: Boolean,
     /** The full-bleed layer (FULLSCREEN or Immersive art) hosts the song-change transition like the compact card. */
     val fullBleedSlot: Boolean,
@@ -158,9 +158,9 @@ internal class MetroLoopScene(
     fun titleBlurIn(songId: String?): Modifier = Modifier.metroLoopBlurIn(key = songId, enabled = portrait && style.textBlurIn)
 
     /**
-     * Live Background: the mesh that replaces the background style chain while [MetroLoopPlayer.liveBackgroundVisible]. While a
-     * lyrics style's backdrop covers the player ([MetroLoopPlayer.lyricsBackdropCovers], T31) the player takes this branch with
-     * the mesh on or off, and nothing is drawn: the backdrop layer above shows instead.
+     * Live Background: the moving look that replaces the background style chain while [MetroLoopPlayer.liveBackgroundVisible].
+     * While a lyrics style's backdrop covers the player ([MetroLoopPlayer.lyricsBackdropCovers], T31) the player takes this
+     * branch with the background on or off, and nothing is drawn: the backdrop layer above shows instead.
      */
     @Composable
     fun background(
@@ -172,7 +172,7 @@ internal class MetroLoopScene(
         sheetProgress: () -> Float,
     ) {
         if (player.lyricsBackdropCovers) return
-        MetroLoopMeshBackground(
+        MetroLoopLiveBackground(
             artworkUrl = artworkUrl,
             nextArtworkUrl = crossfade.nextArtworkUrl,
             crossfadeProgress = crossfade.progressProvider,
@@ -180,6 +180,7 @@ internal class MetroLoopScene(
             visible = visible,
             occluded = occluded,
             sheetProgress = sheetProgress,
+            look = style.backgroundLook,
         )
     }
 
@@ -249,7 +250,7 @@ internal class MetroLoopScene(
         )
     }
 
-    /** Classic / Sketch Wave on Metrolist's FULLSCREEN cover; null keeps Metrolist's own cross-fade. */
+    /** Classic and the Ander effects on Metrolist's FULLSCREEN cover; null keeps Metrolist's own cross-fade. */
     fun fullBleedSource(
         uiState: PlayerViewModel.PlayerUiState,
         artworkReady: Boolean,
@@ -285,7 +286,7 @@ internal class MetroLoopScene(
     }
 
     /**
-     * Swipe on the artwork. Classic / Sketch Wave replace the pane slide, but only where they draw the artwork. The slot
+     * Swipe on the artwork. Classic and the Ander effects replace the pane slide, but only where they draw the artwork. The slot
      * predicate is the one of Metrolist's compact artwork card (the branch that follows the swipe box), so the swipe and
      * the card cannot disagree: check it when that condition changes upstream.
      */
@@ -542,7 +543,7 @@ internal fun MetroLoopPlayer.scene(
             canvasTall = canvasTall,
             changeInvolvesVideoCover = changeInvolvesMovingCover,
         )
-    // Metrolist style and motion off keep the stock path, so only Classic and Sketch Wave wrap the layer. The swipe gate
+    // Metrolist style and motion off keep the stock path, so only Classic and the Ander effects wrap the layer. The swipe gate
     // gets the same enabled input, so the render branch and the slide cannot disagree.
     val fullBleedOn = fullBleedTransitionRuns(style.style.transition, fullBleedSlot, enabled = transitionOn)
     val onSwipeNavigate = remember(tracker) { swipeNavigator(tracker) }

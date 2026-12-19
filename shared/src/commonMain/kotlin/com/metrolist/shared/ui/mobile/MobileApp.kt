@@ -231,8 +231,8 @@ import com.metrolist.shared.ui.localizedYouTubeRequestError
 import com.metrolist.shared.ui.menu.ContentUndoHintsSnackbar
 import com.metrolist.shared.ui.menu.HiddenHomeItemsSnackbar
 import com.metrolist.shared.ui.menu.settingsPage
+import com.metrolist.shared.ui.metroloop.anderfx.metroLoopBloomOverlay // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
-import com.metrolist.shared.ui.metroloop.morph.metroLoopPrismOverlay // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
@@ -2142,9 +2142,9 @@ fun MobileApp(
                             isCollapsedContentClickable = false,
                             preserveContentWhenCollapsed = true,
                             morphCollapsedContainer = true,
-                            // MetroLoop: prism wavefront from the mini player's centre (no-op on iOS and desktop for now).
+                            // MetroLoop: Bloom flourish from the mini player's centre (nothing on iOS and desktop without shaders).
                             sheetOverlay =
-                                Modifier.metroLoopPrismOverlay(
+                                Modifier.metroLoopBloomOverlay(
                                     progress = { sheetState.progress },
                                     origin = {
                                         Offset(

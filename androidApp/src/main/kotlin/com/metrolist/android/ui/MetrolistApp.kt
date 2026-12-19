@@ -363,11 +363,11 @@ import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.menu.settingsPage
+import com.metrolist.shared.ui.metroloop.anderfx.metroLoopBloomOverlay // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
-import com.metrolist.shared.ui.metroloop.home.bar.HOME_BAR_WAVE_FADE_IN_END // MetroLoop: T41
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarHomeButtonSize // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarMiniPlayerStyle // MetroLoop: T40
@@ -388,7 +388,6 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
-import com.metrolist.shared.ui.metroloop.morph.metroLoopPrismOverlay // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
@@ -2276,12 +2275,12 @@ fun MetrolistApp(
                             isDraggableWhenCollapsed = true,
                             preserveContentWhenCollapsed = true,
                             morphCollapsedContainer = true,
-                            // MetroLoop: prism wavefront from the mini player's centre, only while 0 < progress < 1.
+                            // MetroLoop: Bloom flourish from the mini player's centre, only while 0 < progress < 1.
                             sheetOverlay =
-                                Modifier.metroLoopPrismOverlay(
+                                Modifier.metroLoopBloomOverlay(
                                     progress = { playerBottomSheetState.progress },
                                     origin = {
-                                        // MetroLoop: T42 Home takes the player's start, so the wave starts at the player's
+                                        // MetroLoop: T42 Home takes the player's start, so the bloom starts at the player's
                                         // real centre rather than the sheet's.
                                         val homeRoom =
                                             if (homeButtonInBar) {
@@ -2295,7 +2294,6 @@ fun MetrolistApp(
                                     primary = MaterialTheme.colorScheme.primary,
                                     accent = MaterialTheme.colorScheme.tertiary,
                                     enabled = resolvedStyle.morph,
-                                    fadeInEnd = if (homeBarMiniPlayerStyle != null) HOME_BAR_WAVE_FADE_IN_END else 0f, // MetroLoop: T41
                                 ),
                             collapsedContent = {
                                 if (shouldRenderMiniPlayer) {

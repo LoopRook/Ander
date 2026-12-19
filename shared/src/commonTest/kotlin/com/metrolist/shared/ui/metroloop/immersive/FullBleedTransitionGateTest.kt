@@ -13,7 +13,6 @@ import com.metrolist.shared.ui.metroloop.transition.SwipeArtworkMode
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionEnabled
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionSlotAvailable
 import com.metrolist.shared.ui.metroloop.transition.incomingPaneWasShown
-import com.metrolist.shared.ui.metroloop.transition.restartOutgoingSlot
 import com.metrolist.shared.ui.metroloop.transition.selectArtworkDriver
 import com.metrolist.shared.ui.metroloop.transition.swipeArtworkMode
 import kotlin.test.Test
@@ -81,9 +80,9 @@ class FullBleedTransitionGateTest {
     }
 
     @Test
-    fun theTransitionRunsInBothSlotsForClassicAndSketchWaveOnly() {
+    fun theTransitionRunsInBothSlotsForClassicAndTheAnderEffectsOnly() {
         for (kind in SongTransitionKind.entries) {
-            val expected = kind == SongTransitionKind.CLASSIC || kind == SongTransitionKind.SKETCH_WAVE
+            val expected = kind != SongTransitionKind.METROLIST && kind != SongTransitionKind.NONE
             assertEquals(expected, fullBleedTransitionRuns(kind, slotAvailable = true, enabled = true), "$kind")
         }
     }
@@ -108,7 +107,7 @@ class FullBleedTransitionGateTest {
     }
 
     private data class Setup(
-        val transition: SongTransitionStyle = SongTransitionStyle.SKETCH_WAVE,
+        val transition: SongTransitionStyle = SongTransitionStyle.SOFT_COLOURS,
         val motion: Boolean = true,
         val fullscreenStyle: Boolean = true,
         val animatedCoversOn: Boolean = true,
@@ -191,7 +190,7 @@ class FullBleedTransitionGateTest {
             val mode =
                 swipeArtworkMode(
                     swipeEnabled = true,
-                    transition = SongTransitionKind.SKETCH_WAVE,
+                    transition = SongTransitionKind.SOFT_COLOURS,
                     transitionHostsArtwork = artworkTransitionHostsArtwork(compact, fullBleed, hasArtwork = true, transitionEnabled = true),
                 )
             // The slide may only be off where one of the two layers draws the artwork.
@@ -361,7 +360,7 @@ class FullBleedTransitionGateTest {
                     val runs = fullBleedTransitionRuns(kind, slotOpen, enabled)
                     val hosts = artworkTransitionHostsArtwork(false, slotOpen, hasArtwork = true, transitionEnabled = enabled)
                     // Whenever the style plays on a swipe, hosting the artwork and running the transition are one answer.
-                    if (kind == SongTransitionKind.CLASSIC || kind == SongTransitionKind.SKETCH_WAVE) {
+                    if (kind != SongTransitionKind.METROLIST && kind != SongTransitionKind.NONE) {
                         assertEquals(hosts, runs, "$kind $slotOpen $enabled")
                     }
                     if (runs) assertTrue(hosts)
@@ -379,22 +378,13 @@ class FullBleedTransitionGateTest {
     }
 
     @Test
-    fun aSkipWhileTheIncomingArtIsStillLoadingKeepsThePaneThatWasOnScreenAsOutgoing() {
-        // Running session: out 0, in 1. The incoming art has not arrived, so slot 1 was never shown with a picture.
-        assertEquals(0, restartOutgoingSlot(runningIncoming = 1, runningOutgoing = 0, shown = 0, incomingShown = false))
-        assertEquals(1, restartOutgoingSlot(runningIncoming = 1, runningOutgoing = 0, shown = 0, incomingShown = true))
-        assertEquals(1, restartOutgoingSlot(runningIncoming = 0, runningOutgoing = 1, shown = 1, incomingShown = false))
-        assertEquals(0, restartOutgoingSlot(runningIncoming = null, runningOutgoing = null, shown = 0, incomingShown = true))
-    }
-
-    @Test
     fun aPaneCountsAsShownOnlyAfterTheRevealEvenIfItsArtLoadedEarly() {
         // A cached cover is ready at the change frame, but the reveal is at 1220 ms: before it the pane was never seen.
-        assertFalse(incomingPaneWasShown(wallMs = 50, incomingReady = true))
-        assertFalse(incomingPaneWasShown(wallMs = 1219, incomingReady = true))
-        assertTrue(incomingPaneWasShown(wallMs = 1220, incomingReady = true))
+        assertFalse(incomingPaneWasShown(progress = 0.1f, incomingReady = true))
+        assertFalse(incomingPaneWasShown(progress = 0.49f, incomingReady = true))
+        assertTrue(incomingPaneWasShown(progress = 0.5f, incomingReady = true))
         // After the reveal it still needs its art.
-        assertFalse(incomingPaneWasShown(wallMs = 1500, incomingReady = false))
+        assertFalse(incomingPaneWasShown(progress = 0.9f, incomingReady = false))
     }
 
     @Test
@@ -420,7 +410,7 @@ class FullBleedTransitionGateTest {
         displayedMoving: Boolean,
         playingMoving: Boolean = change.songHasVideo,
         enabled: Boolean = true,
-        transition: SongTransitionKind = SongTransitionKind.SKETCH_WAVE,
+        transition: SongTransitionKind = SongTransitionKind.SOFT_COLOURS,
     ): Boolean {
         val moving =
             movingCoverShown(
@@ -478,7 +468,7 @@ class FullBleedTransitionGateTest {
     }
 
     @Test
-    fun anAnimatedCoverNeverRunsASketchEvenWhenItIsNotACanvasThumbnail() {
+    fun anAnimatedCoverNeverRunsTheTransitionEvenWhenItIsNotACanvasThumbnail() {
         // Apple animated cover: usesCanvasThumbnail is false, but it is a moving cover, so the slot is closed.
         val steady = settled("a", video = true)
         assertFalse(immersiveRuns(steady, displayedMoving = true))
@@ -506,7 +496,7 @@ class FullBleedTransitionGateTest {
                         // and a style that plays on a swipe.
                         val expected =
                             !incomingVideo && !outgoingVideo && !displayedMoving && enabled &&
-                                (kind == SongTransitionKind.CLASSIC || kind == SongTransitionKind.SKETCH_WAVE)
+                                (kind != SongTransitionKind.METROLIST && kind != SongTransitionKind.NONE)
                         val moving =
                             movingCoverShown(
                                 canvasThumbnailShown = false,
@@ -555,20 +545,20 @@ class FullBleedTransitionGateTest {
 
     @Test
     fun aSwipeOnAMovingCoverInImmersiveChangesTheSongWithoutASlideOrATransition() {
-        // An Apple animated cover on screen, the owner's setup with Sketch Wave: the full-bleed slot is closed, the card hosts
+        // An Apple animated cover on screen, the owner's setup with an Ander effect: the full-bleed slot is closed, the card hosts
         // nothing, so no transition hosts the art and the mode is the slide, which Immersive then turns off.
         val open = slot(usesFullBleedArtwork = fullBleedLayerPresent(false, true), animatedCoverPresent = true)
         assertFalse(open)
         val mode =
             swipeArtworkMode(
                 true,
-                SongTransitionKind.SKETCH_WAVE,
+                SongTransitionKind.SOFT_COLOURS,
                 artworkTransitionHostsArtwork(swipeCompactSlot(true, true), open, true, true),
             )
         assertEquals(SwipeArtworkMode.SLIDE, mode)
         assertFalse(artworkSlideEnabled(mode, immersiveCapable = true))
         // No transition runs over it either.
-        assertFalse(fullBleedTransitionRuns(SongTransitionKind.SKETCH_WAVE, open, enabled = true))
+        assertFalse(fullBleedTransitionRuns(SongTransitionKind.SOFT_COLOURS, open, enabled = true))
     }
 
     @Test
@@ -578,7 +568,7 @@ class FullBleedTransitionGateTest {
         val mode =
             swipeArtworkMode(
                 true,
-                SongTransitionKind.SKETCH_WAVE,
+                SongTransitionKind.SOFT_COLOURS,
                 artworkTransitionHostsArtwork(swipeCompactSlot(true, true), open, true, true),
             )
         assertEquals(SwipeArtworkMode.TRANSITION, mode)
