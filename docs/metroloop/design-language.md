@@ -76,6 +76,14 @@ Square panels floating at different depths in front of a grey wall.
 - **One sheet:** a long list sits on a single white sheet, or as wide panels with a red play square. Never loose rows on the wall (Your shows, It's been a while).
 - **Glass cubes:** for one or two small extras. A treat, not a list.
 
+## Custom
+
+The owner of the phone picks the colours; the app moves a picked colour lighter or darker only as far as it needs to read.
+
+- **Mural:** one flat background, with no cover colour faded in at the top. Titles take the lettering colour, and so does Play on the page. Play on a picture stays white.
+- **Slate:** the picked accent replaces the red everywhere except the liked heart. It still means **play**.
+- Buttons that don't play never take the accent in Slate. "Try again" is a plain square panel.
+
 ## The same page in both styles
 
 Keep the content, order and words the same. Change how it is built.

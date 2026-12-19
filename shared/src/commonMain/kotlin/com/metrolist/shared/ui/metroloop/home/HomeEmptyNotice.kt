@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +46,8 @@ import com.metrolist.shared.generated.resources.metroloop_home_empty_nothing_tit
 import com.metrolist.shared.generated.resources.metroloop_home_empty_offline_line
 import com.metrolist.shared.generated.resources.metroloop_home_empty_offline_title
 import com.metrolist.shared.generated.resources.metroloop_home_empty_try_again
+import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import org.jetbrains.compose.resources.stringResource
@@ -94,6 +99,7 @@ private const val LINE_GAP = 10f
 private const val RETRY_GAP = 18f
 private const val RETRY_PAD = 22f
 private const val DISABLED_ALPHA = 0.5f
+private val RetryInkDark = Color(0xFF141517)
 
 /** The heading and line, in the style's ink. [scale] is the page's design scale. Not cut at any text size: it wraps. */
 @Composable
@@ -157,13 +163,21 @@ fun HomeEmptyNoticeView(
         )
         if (notice == HomeEmptyNotice.FAILED) {
             Spacer(Modifier.height((RETRY_GAP * scale).dp))
+            // Slate keeps red for play, so there the button is a plain square panel that stands out from the wall.
+            val slate = look.style == HomeStyle.HOME_B
+            val fill = if (look.isDark) look.panel else look.panelDark
+            val surface =
+                if (slate) {
+                    Modifier.alpha(if (retryEnabled) 1f else DISABLED_ALPHA).homeBPanel(look, fill = fill).clip(RoundedCornerShape(2.dp))
+                } else {
+                    Modifier.clip(CircleShape).background(if (retryEnabled) look.accent else look.accent.copy(alpha = DISABLED_ALPHA))
+                }
             // At least 48 dp each way; off while a refresh runs, so a second tap cannot queue a second refresh.
             Box(
                 Modifier
                     .heightIn(min = 48.dp)
                     .widthIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .background(if (retryEnabled) look.accent else look.accent.copy(alpha = DISABLED_ALPHA))
+                    .then(surface)
                     .semantics { contentDescription = retryLabel }
                     .clickable(enabled = retryEnabled, role = Role.Button, onClickLabel = retryLabel, onClick = onRetry)
                     .padding(horizontal = (RETRY_PAD * scale).dp),
@@ -173,7 +187,7 @@ fun HomeEmptyNoticeView(
                     text = retryLabel,
                     style =
                         TextStyle(
-                            color = look.onAccent,
+                            color = if (slate) readableInk(fill, RetryInkDark, Color.White) else look.onAccent,
                             fontFamily = family,
                             fontWeight = FontWeight.Bold,
                             fontSize = lineSp.sp,
