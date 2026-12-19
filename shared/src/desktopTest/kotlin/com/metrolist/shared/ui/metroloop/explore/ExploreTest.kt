@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 class ExploreTest {
     private fun album(id: String) = AlbumItem(id = id, title = "Album $id", thumbnail = null, artists = emptyList())
 
-    private fun song(id: String) = SongItem(id = id, title = "Song $id", thumbnail = null, artists = emptyList())
+    private fun song(id: String) = SongItem(id = id, title = "Song $id", thumbnail = null, artists = emptyList(), album = null)
 
     private fun playlist(id: String) = PlaylistItem(id = id, title = "List $id", thumbnail = null)
 
@@ -287,11 +287,17 @@ class ExploreTest {
 
     @Test
     fun whatIsBlockedLaterGoesAndAWayLeftWithTooLittleGoesToo() {
-        val fresh = Way(WayKind.NEW, (1..5).map { album("n$it") })
-        val state = ExploreState(ways = listOf(fresh, Way(WayKind.YOU, (1..4).map { playlist("p$it") })))
+        val releases = Way(WayKind.NEW, (1..5).map { album("n$it") })
+        val state = ExploreState(ways = listOf(releases, Way(WayKind.YOU, (1..4).map { playlist("p$it") })))
         val shown = state.allowed { items -> items.filterNot { it.id == "n1" || it.id == "p1" } }
         assertEquals(listOf(WayKind.NEW), shown.ways.map { it.kind })
-        assertEquals(listOf("n2", "n3", "n4", "n5"), shown.ways.single().items.map { it.id })
+        assertEquals(
+            listOf("n2", "n3", "n4", "n5"),
+            shown.ways
+                .single()
+                .items
+                .map { it.id },
+        )
     }
 
     @Test

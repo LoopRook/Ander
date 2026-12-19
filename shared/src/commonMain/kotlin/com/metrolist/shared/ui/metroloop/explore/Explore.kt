@@ -27,8 +27,8 @@ import com.metrolist.shared.ui.metroloop.home.picks.contentLanguage
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -188,6 +188,7 @@ class Explore(
     /** By the mood's own name. */
     val moodPicks: StateFlow<Map<String, MoodPicks>> = _moodPicks.asStateFlow()
     private var loadedAt: Long? = null
+
     @Volatile
     private var loadedFor: String? = null
     private val moodLock = Mutex()
@@ -366,7 +367,11 @@ object ExploreHolder {
     /** Asks again for the chosen mood if its last try failed. */
     fun retryMood() {
         val failed = explore.moodPicks.value[mood]?.failed == true
-        if (failed) explore.state.value.moods.firstOrNull { it.title == mood }?.let(::loadMood)
+        if (failed) {
+            explore.state.value.moods
+                .firstOrNull { it.title == mood }
+                ?.let(::loadMood)
+        }
     }
 }
 

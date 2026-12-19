@@ -331,7 +331,8 @@ fun HomeARoute(
                 busy = busy,
                 failed = loadFailed,
                 onRetry = { if (!busy) HomePicksHolder.launch { picks.tryAgain() } },
-                onExplore = { // T109
+                onExplore = {
+                    // T109
                     ExploreHolder.askFor()
                     navigator.navigateToRoot(Screen.Search)
                 },
