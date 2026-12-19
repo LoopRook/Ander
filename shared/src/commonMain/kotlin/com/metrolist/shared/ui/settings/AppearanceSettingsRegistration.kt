@@ -1075,7 +1075,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     ) { settings.showExpressiveMiniPlayerLikeButton = it }
                 }
             }
-            if (settings.miniPlayerType == MiniPlayerType.MODERN) {
+            if (settings.miniPlayerType == MiniPlayerType.MODERN || ourHomeIsDrawn(host.platform)) { // MetroLoop: T107 our bar reads these
                 group("controls", stringResource(Res.string.menu_controls)) {
                     switch(
                         id = "showMiniPlayerPlaylistButton",

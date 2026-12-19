@@ -50,6 +50,10 @@ internal data class SettingsLayout(
     val words: Map<SettingsPageId, SettingsPageWords>,
     val front: List<SettingsRootGroupRegistration>,
     val merged: List<SettingsMergedGroups> = emptyList(),
+    /** Rows taken from a page that otherwise stays. */
+    val pulled: Set<String> = emptySet(),
+    /** Whole groups taken the same way. */
+    val pulledGroups: Set<String> = emptySet(),
 )
 
 /** The pages whose rows are sorted again. Every other page keeps its rows. */
@@ -74,7 +78,17 @@ internal fun SettingsUiRegistry.arranged(layout: SettingsLayout): SettingsUiRegi
                 .filterNot { it.id == linkId(SettingsPageId.APPEARANCE_NAVIGATION) }
                 .forEach { pool += PooledRow(group.id, it.copy(enabled = it.enabled && group.enabled)) }
         }
-        if (page.id !in sortedPages && (page.custom || kept.isNotEmpty())) staying += page.copy(groups = kept)
+        if (page.id !in sortedPages && (page.custom || kept.isNotEmpty())) {
+            staying +=
+                page.copy(
+                    groups =
+                        kept.map { group ->
+                            val (pulled, left) = group.items.partition { it.id in layout.pulled || group.id in layout.pulledGroups }
+                            pulled.forEach { pool += PooledRow(group.id, it.copy(enabled = it.enabled && group.enabled)) }
+                            group.copy(items = left)
+                        },
+                )
+        }
     }
 
     val joined =
@@ -192,4 +206,16 @@ private fun SettingsLayoutPage.link() =
 private fun SettingsItemRegistration.worded(layout: SettingsLayout): SettingsItemRegistration {
     val words = destination?.let(layout.words::get) ?: return this
     return copy(title = words.title, description = words.subtitle)
+}
+
+/** T107: without its key nobody can sign in to Last.fm, so a build without one does not offer it. */
+internal fun SettingsUiRegistry.withoutLastFmUnlessKeyed(
+    key: String,
+    secret: String,
+): SettingsUiRegistry {
+    if (key.isNotBlank() && secret.isNotBlank()) return this
+    return SettingsUiRegistry(
+        pages.filterNot { it.id == SettingsPageId.LAST_FM },
+        rootGroups.map { group -> group.copy(pages = group.pages - SettingsPageId.LAST_FM) },
+    )
 }

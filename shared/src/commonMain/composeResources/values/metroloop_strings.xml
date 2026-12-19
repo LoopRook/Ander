@@ -424,6 +424,9 @@ to you</item>
     <string name="metroloop_settings_theme_desc">Colours for the full player, tablets and landscape</string>
     <string name="metroloop_settings_theme_desc_all">Light or dark, and the colours of the whole app</string>
     <string name="metroloop_settings_theme_note">With Mural or Slate, these colours only reach the full player, and tablets and landscape. To change the look of the app, go to Home.</string>
+    <string name="metroloop_settings_metrolist_bar">Bottom bar and mini player</string>
+    <string name="metroloop_settings_metrolist_bar_note">Mural and Slate have their own bar, so these do nothing with the phone upright. They work with Metrolist's Home, and some with the phone sideways.</string>
+    <string name="metroloop_settings_metrolist_mini">Buttons of the Expressive mini player</string>
     <string name="metroloop_settings_sound">Playback and sound</string>
     <string name="metroloop_settings_sound_desc">Audio quality, changes between songs, queue</string>
     <string name="metroloop_settings_buttons">Buttons and extras</string>

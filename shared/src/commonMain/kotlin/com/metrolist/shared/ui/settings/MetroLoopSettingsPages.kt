@@ -12,22 +12,31 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.*
 import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
 import org.jetbrains.compose.resources.stringResource
 
+/** What Mural's and Slate's own bar replaces on an upright phone. */
+private val metrolistBarRows =
+    listOf("slimNavigation", "floatingNavigation", "forceBottomNavBar", "miniPlayerType", "miniPlayerBackground")
+
 /** Android only, like the home styles: the other platforms keep Metrolist's pages. */
 @Composable
-internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry {
-    if (!homeSettingsShown(platform)) return this
-    val homeStyle = this[SettingsPageId.APPEARANCE]?.groups?.flatMap { it.items }?.firstOrNull { it.id == "metroloopHomeStyle" }
-    // Mural and Slate are drawn on phones only, so on a tablet or a TV Metrolist's theme colours the app whatever the style.
-    // The width is the smallest one, so turning the phone moves nothing.
+internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry =
+    if (homeSettingsShown(platform)) arranged(anderSettingsLayout(metrolistHome = !ourHomeIsDrawn(platform))) else this
+
+/**
+ * Mural or Slate is chosen and this device draws it. They are drawn on phones only, so on a tablet or a TV Metrolist's look is the
+ * app's look whatever the style. The width is the smallest one, so turning the phone changes nothing here.
+ */
+@Composable
+internal fun ourHomeIsDrawn(platform: SettingsPlatform): Boolean {
     val window = LocalWindowInfo.current.containerSize
     val smallestWidth = with(LocalDensity.current) { minOf(window.width, window.height).toDp().value }
     val phone = isMetroLoopPhone(metroLoopLayout = true, isTv = LocalIsTv.current, smallestWidthDp = smallestWidth)
-    return arranged(anderSettingsLayout(metrolistHome = !phone || homeStyle?.selectedChoiceId == HomeStyle.METROLIST.name))
+    return homeSettingsShown(platform) && phone && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
 }
 
 /** With [metrolistHome], Metrolist's look on screen, its theme settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. */
@@ -135,11 +144,8 @@ internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
                             "showSearchTab",
                             "showLibraryTab",
                             "voiceSearch",
-                            "slimNavigation",
-                            "floatingNavigation",
                             "floatingTopBar",
-                            "forceBottomNavBar",
-                        ),
+                        ) + if (metrolistHome) metrolistBarRows else emptyList(),
                         groups = setOf("tabs"),
                     ),
                 ),
@@ -254,7 +260,25 @@ internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
                         groups = setOf("theme"),
                         description = if (metrolistHome) null else stringResource(Res.string.metroloop_settings_theme_note),
                     ),
-                ),
+                ) +
+                    if (metrolistHome) {
+                        emptyList()
+                    } else {
+                        // our bar stands in for these, so beside our own rows they would look broken
+                        listOf(
+                            SettingsSection(
+                                "replacedBar",
+                                stringResource(Res.string.metroloop_settings_metrolist_bar),
+                                metrolistBarRows,
+                                description = stringResource(Res.string.metroloop_settings_metrolist_bar_note),
+                            ),
+                            SettingsSection(
+                                "replacedMiniPlayer",
+                                stringResource(Res.string.metroloop_settings_metrolist_mini),
+                                groups = setOf("expressiveControls"),
+                            ),
+                        )
+                    },
         )
     val look = listOf(SettingsPageId.ANDER_HOME, SettingsPageId.ANDER_PLAYER, SettingsPageId.LYRICS, SettingsPageId.ANDER_TEXT)
     val app =
@@ -269,6 +293,8 @@ internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
     return SettingsLayout(
         pages = listOf(home, shows, sections, tabs, player, swipes, text, theme),
         rest = SettingsPageId.ANDER_TEXT to "display",
+        pulled = if (metrolistHome) emptySet() else metrolistBarRows.toSet(),
+        pulledGroups = if (metrolistHome) emptySet() else setOf("expressiveControls"),
         joining = mapOf("playVideosInMiniPlayer" to (SettingsPageId.MINI_PLAYER_STYLE to "style")),
         words =
             mapOf(
