@@ -98,7 +98,9 @@ internal const val ANDER_FX_MIST_SOURCE: String =
             c = mix(c, soft(far, 1.0), free * 0.38);
             c *= 1.0 - 0.22 * free * (1.0 - veil);
           }
-          float m = max(smoothstep(0.30, 0.70, px.y / uSize.y), uOpen);
+          // Fully dark where the title starts, just above the art's end, so white text is readable on a white cover too.
+          float dark = 0.985 * uArtH;
+          float m = max(smoothstep(min(0.30 * uSize.y, 0.5 * dark), dark, px.y), uOpen);
           if (m > 0.0) c = underText(c, m);
           c = clamp(c + (hash(floor(px)) - 0.5) / 255.0, 0.0, 1.0);
           return half4(float4(c * uAlpha, uAlpha));

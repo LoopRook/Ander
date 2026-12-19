@@ -28,6 +28,9 @@ class MistPixelTest {
     private val height = 234
     private val artHeight = 138f
 
+    /** The title starts 36 dp above the art's end: at this share of the art's height. */
+    private val titleTop = 0.94f
+
     private fun cover(colour: (x: Int, y: Int) -> Int): MistPixels =
         mistPixels(IntArray(64 * 64) { (0xFF shl 24) or colour(it % 64, it / 64) }, 64, 64)
 
@@ -36,7 +39,16 @@ class MistPixelTest {
             "white" to cover { _, _ -> 0xFFFFFF },
             "black" to cover { _, _ -> 0x000000 },
             "yellow" to cover { _, _ -> 0xFFE53B },
-            "pastel" to cover { x, y -> if (y < 32) 0xFFD9C8 else if (x < 32) 0xBDEBD2 else 0xFFC9B0 },
+            "pastel" to
+                cover { x, y ->
+                    if (y < 32) {
+                        0xFFD9C8
+                    } else if (x < 32) {
+                        0xBDEBD2
+                    } else {
+                        0xFFC9B0
+                    }
+                },
             "tiles" to cover { x, y -> listOf(0xFF5A36, 0x2456C8, 0xFFC93C, 0x18A999, 0xFFF3DC)[(x / 8 + y / 8 * 3) % 5] },
             "halves" to cover { _, y -> if (y < 32) 0xF2B33D else 0x101A3A },
             "grey" to cover { _, y -> (0x40 + y * 2) * 0x010101 },
@@ -47,7 +59,11 @@ class MistPixelTest {
         seconds: Float,
         open: Float = 0f,
         alpha: Float = 1f,
+        scale: Int = 1,
     ): IntArray {
+        val width = width * scale
+        val height = height * scale
+        val artHeight = artHeight * scale
         val blurInfo = ImageInfo(MIST_GRID, MIST_GRID, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
         val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(ANDER_FX_MIST_SOURCE))
         builder.uniform("uSize", width.toFloat(), height.toFloat())
@@ -95,11 +111,11 @@ class MistPixelTest {
     }
 
     @Test
-    fun whiteTextStaysReadableBehindTheControlsAtEveryMoment() {
+    fun whiteTextStaysReadableFromTheTitleDownAtEveryMoment() {
         for ((name, cover) in covers) {
             for (seconds in 0..120 step 10) {
                 val pixels = render(cover, seconds.toFloat())
-                val worst = (height * 64 / 100 * width until pixels.size).minOf { whiteContrast(pixels[it]) }
+                val worst = ((artHeight * titleTop).toInt() * width until pixels.size).minOf { whiteContrast(pixels[it]) }
                 assertTrue(worst >= 4.5, "$name at $seconds s: $worst")
             }
         }
@@ -113,20 +129,25 @@ class MistPixelTest {
         }
     }
 
+    /** At a phone's own width, where an edge would show: a gradient gets finer with size, an edge does not. */
     @Test
-    fun nothingBelowTheArtHasAHardEdge() {
+    fun nothingBelowTheTitleHasAHardEdge() {
+        val scale = 10
+        val wide = width * scale
         for ((name, cover) in covers) {
-            val pixels = render(cover, LiveBackgroundLook.MIST.stillSeconds)
+            val pixels = render(cover, LiveBackgroundLook.MIST.stillSeconds, scale = scale)
             var worst = 0
-            for (y in (artHeight * 0.97f).toInt() until height - 1) {
-                for (x in 0 until width - 1) {
-                    val here = pixels[y * width + x]
-                    for (next in listOf(pixels[y * width + x + 1], pixels[(y + 1) * width + x])) {
-                        for (shift in listOf(0, 8, 16)) worst = max(worst, abs(channel(here, shift) - channel(next, shift)))
+            for (y in (artHeight * scale * titleTop).toInt() until height * scale - 1) {
+                for (x in 0 until wide - 1) {
+                    val here = pixels[y * wide + x]
+                    for (shift in 0..16 step 8) {
+                        val level = channel(here, shift)
+                        worst = max(worst, abs(level - channel(pixels[y * wide + x + 1], shift)))
+                        worst = max(worst, abs(level - channel(pixels[(y + 1) * wide + x], shift)))
                     }
                 }
             }
-            assertTrue(worst <= 16, "$name: a step of $worst levels")
+            assertTrue(worst <= 8, "$name: a step of $worst levels")
         }
     }
 
