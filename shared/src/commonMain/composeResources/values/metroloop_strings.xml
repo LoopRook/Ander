@@ -398,4 +398,36 @@ to you</item>
     <string name="metroloop_app_icon_forest">Forest</string>
     <string name="metroloop_app_icon_coral_on_navy">Coral on navy</string>
     <string name="metroloop_app_icon_lilac">Lilac</string>
+    <!-- T106: Settings sorted by what you are changing. -->
+    <string name="metroloop_settings_more">More</string>
+    <string name="metroloop_settings_look">Look</string>
+    <string name="metroloop_settings_listening">Listening</string>
+    <string name="metroloop_settings_data">Your data</string>
+    <string name="metroloop_settings_app">App</string>
+    <string name="metroloop_settings_style">Style</string>
+    <string name="metroloop_settings_on_the_page">On the page</string>
+    <string name="metroloop_settings_bottom_bar">Bottom bar</string>
+    <string name="metroloop_settings_text_group">Text</string>
+    <string name="metroloop_settings_display_group">Display</string>
+    <string name="metroloop_settings_home_desc">Mural or Slate, colours, podcasts, bottom bar</string>
+    <string name="metroloop_settings_shows">Your shows</string>
+    <string name="metroloop_settings_shows_desc">How followed podcasts look on Home</string>
+    <string name="metroloop_settings_sections_desc">Show or hide parts of Metrolist's Home</string>
+    <string name="metroloop_settings_tabs">Tabs and start page</string>
+    <string name="metroloop_settings_tabs_desc">Which tabs show, and which one opens first</string>
+    <string name="metroloop_settings_player_desc">Background, song changes, progress bar, mini player</string>
+    <string name="metroloop_settings_swipes">Swipes and touch</string>
+    <string name="metroloop_settings_swipes_desc">What a swipe does, and vibration</string>
+    <string name="metroloop_settings_text">Text and display</string>
+    <string name="metroloop_settings_text_desc">Fonts, display size, app icon</string>
+    <string name="metroloop_settings_theme">Metrolist theme</string>
+    <string name="metroloop_settings_theme_desc">Colours for the full player, tablets and landscape</string>
+    <string name="metroloop_settings_theme_desc_all">Light or dark, and the colours of the whole app</string>
+    <string name="metroloop_settings_theme_note">With Mural or Slate, these colours only reach the full player, and tablets and landscape. To change the look of the app, go to Home.</string>
+    <string name="metroloop_settings_sound">Playback and sound</string>
+    <string name="metroloop_settings_sound_desc">Audio quality, changes between songs, queue</string>
+    <string name="metroloop_settings_buttons">Buttons and extras</string>
+    <string name="metroloop_settings_buttons_desc">Metrolist's player options: buttons, thumbnail, slider</string>
+    <string name="metroloop_settings_buttons_plain">When Ander's background or progress bar is off</string>
+    <string name="metroloop_settings_auto_playlists_desc">Which automatic playlists your library shows</string>
 </resources>

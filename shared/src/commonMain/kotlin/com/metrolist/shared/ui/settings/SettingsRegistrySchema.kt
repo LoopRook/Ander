@@ -65,6 +65,15 @@ enum class SettingsPageId {
     DEVICE_CONNECT,
     LISTEN_TOGETHER,
     EQUALIZER,
+
+    // MetroLoop: T106, our own pages
+    ANDER_HOME,
+    ANDER_HOME_SHOWS,
+    ANDER_HOME_SECTIONS,
+    ANDER_HOME_TABS,
+    ANDER_PLAYER,
+    ANDER_SWIPES,
+    ANDER_TEXT,
 }
 
 enum class SettingsChangeEffect {
