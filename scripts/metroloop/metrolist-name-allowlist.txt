@@ -22,6 +22,7 @@ metroloop_lyrics_preview_not_here # "Metrolist's view"
 metroloop_settings_theme # "Metrolist theme": the page with Metrolist's own colours
 metroloop_settings_sections_desc # the sections of the Home style called Metrolist
 metroloop_settings_buttons_desc # the options of the Metrolist player style
+metroloop_settings_metrolist_bar_note # the Home style called Metrolist
 metroloop_settings_buttons_plain # the background and progress bar of the Metrolist player style
 
 # About Metrolist as a separate app

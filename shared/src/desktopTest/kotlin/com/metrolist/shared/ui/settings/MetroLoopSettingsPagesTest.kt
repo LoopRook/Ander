@@ -13,6 +13,7 @@ import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
+import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -204,7 +205,7 @@ class MetroLoopSettingsPagesTest {
     fun theThemeNoteShowsWithOurHomesAndThePageLeadsWithMetrolistsHome() {
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
             Settings.shared.metroLoopHomeStyle = style
-            assertNotNull(assertNotNull(sorted()[SettingsPageId.APPEARANCE]).groups.single().description, "$style")
+            assertNotNull(assertNotNull(sorted()[SettingsPageId.APPEARANCE]).groups.first().description, "$style")
         }
         Settings.shared.metroLoopHomeStyle = HomeStyle.METROLIST
         val registry = sorted()
@@ -217,6 +218,64 @@ class MetroLoopSettingsPagesTest {
                 .first(),
         )
         assertEquals(1, registry.rootGroups.flatMap { it.pages }.count { it == SettingsPageId.APPEARANCE })
+    }
+
+    /** Our own bar replaces what these change, so they sit with Metrolist's look; with its Home they are back in their places. */
+    @Test
+    fun rowsOurBarReplacesSitWithMetrolistsLook() {
+        val bar = listOf("slimNavigation", "floatingNavigation", "forceBottomNavBar", "miniPlayerType", "miniPlayerBackground")
+        Settings.shared.miniPlayerType = MiniPlayerType.MODERN
+        for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
+            Settings.shared.metroLoopHomeStyle = style
+            val registry = sorted()
+            assertEquals(
+                bar,
+                assertNotNull(registry[SettingsPageId.APPEARANCE])
+                    .groups
+                    .last()
+                    .items
+                    .map { it.id },
+                "$style",
+            )
+            assertEquals(SettingsPageId.MINI_PLAYER_STYLE, registry.pageOf("playVideosInMiniPlayer"))
+            assertEquals(SettingsPageId.ANDER_HOME_TABS, registry.pageOf("voiceSearch"))
+        }
+        Settings.shared.metroLoopHomeStyle = HomeStyle.METROLIST
+        val registry = sorted()
+        assertEquals(
+            List(3) { SettingsPageId.ANDER_HOME_TABS } + List(2) { SettingsPageId.MINI_PLAYER_STYLE },
+            bar.map { registry.pageOf(it) },
+        )
+    }
+
+    /** A new install starts on the Expressive type, whose buttons our bar never reads. */
+    @Test
+    fun theMiniPlayerPageHoldsTheButtonsOurBarReads() {
+        val ours = listOf("showMiniPlayerPlaylistButton", "showMiniPlayerLikeButton", "showMiniPlayerSubscribeButton")
+        for (type in MiniPlayerType.entries) {
+            Settings.shared.miniPlayerType = type
+            Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
+            assertEquals(listOf("playVideosInMiniPlayer") + ours, sorted().rowsOn(SettingsPageId.MINI_PLAYER_STYLE), "$type")
+        }
+        Settings.shared.miniPlayerType = MiniPlayerType.EXPRESSIVE
+        assertEquals(SettingsPageId.APPEARANCE, sorted().pageOf("showExpressiveMiniPlayerNextButton"))
+        Settings.shared.metroLoopHomeStyle = HomeStyle.METROLIST
+        val registry = sorted()
+        assertEquals(SettingsPageId.MINI_PLAYER_STYLE, registry.pageOf("showExpressiveMiniPlayerNextButton"))
+        assertTrue(ours.none { it in registry.rows() })
+    }
+
+    @Test
+    fun lastFmShowsOnlyWithItsKey() {
+        val sound = assertNotNull(sorted()[SettingsPageId.PLAYER])
+        val both = listOf(SettingsPageId.LAST_FM, SettingsPageId.DISCORD)
+        val registry = SettingsUiRegistry(both.map { sound.copy(id = it) }, listOf(SettingsRootGroupRegistration("Integrations", both)))
+        assertEquals(registry, registry.withoutLastFmUnlessKeyed("key", "secret"))
+        for ((key, secret) in listOf("" to "", "key" to "", "" to "secret")) {
+            val without = registry.withoutLastFmUnlessKeyed(key, secret)
+            assertEquals(listOf(SettingsPageId.DISCORD), without.pages.map { it.id })
+            assertEquals(listOf(SettingsPageId.DISCORD), without.rootGroups.single().pages)
+        }
     }
 
     @Test
@@ -294,7 +353,11 @@ class MetroLoopSettingsPagesTest {
         assertEquals(listOf("layout", "background"), assertNotNull(registry[SettingsPageId.PLAYER_STYLE]).groups.map { it.id })
         assertEquals(
             listOf("themeMode", "materialYou", "themeColor", "dynamicTheme", "paletteStyle").filter { it in registry.rows() },
-            registry.rowsOn(SettingsPageId.APPEARANCE),
+            assertNotNull(registry[SettingsPageId.APPEARANCE])
+                .groups
+                .first()
+                .items
+                .map { it.id },
         )
     }
 

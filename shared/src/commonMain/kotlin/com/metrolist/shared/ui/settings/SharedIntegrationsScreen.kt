@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LastFmLoginFailure
 import com.metrolist.shared.api.lastfm.lastFmLoginFailure
@@ -770,7 +771,7 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.CAR_LIGHTS.takeIf { host.carLightsSettings != null },
         ).toTypedArray(),
     )
-    return builder.build()
+    return builder.build().withoutLastFmUnlessKeyed(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET) // MetroLoop: T107
 }
 
 @Composable
