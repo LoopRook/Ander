@@ -22,36 +22,39 @@ const val PETALS_HEADING_LINE = 22.44f
 const val PETALS_HEADING_BOTTOM = 76.44f
 const val PETALS_NAME_TOP = 80f
 const val PETALS_NAME_WIDTH = 348f
-const val PETALS_NAME_MAX_SP = 78f
+const val PETALS_NAME_MAX_SP = 54f
 const val PETALS_NAME_MIN_SP = 20f
 
 /**
- * The giant name ends at 156 and the collage starts there: the mockup's help line sat between 156 and 196, was removed, and
- * everything below moved up by those 40 units (T88).
+ * T105: the whole part, from the heading to the trail, fits between the status bar and the bottom bar with the mini player
+ * on a 411 by 891 dp phone (the owner's option A, "Same, just tighter"). The name is at most 54 and the collage starts right
+ * under it.
  */
-const val PETALS_NAME_BOTTOM = 156f
-const val PETALS_STAGE_TOP = 156f
+const val PETALS_NAME_BOTTOM = 134f
+const val PETALS_STAGE_TOP = 134f
 
-/** The stage must hold the lowest chip: 156 + 412 = 568, and the lowest chip ends at 564. */
-const val PETALS_STAGE_HEIGHT = 412f
+/** The covers are drawn at this share of the mockup's sizes and heights; they keep their places across the width. */
+const val PETALS_SHARE = 0.88f
+
+/** The stage must hold the lowest chip, which ends 359.8 into it. */
+const val PETALS_STAGE_HEIGHT = 364f
 
 /**
- * The song card and the trail under the stage: the mockup's 612 and 722 less the 40 of the removed help line. The card is 125.6
- * tall (the mockup's 118 and room under its status line); the trail's box is 96 and starts 8 under the card, because the
- * mockup's 8 inside its foot put the caption on top of the card's text. The block ends 8 under the trail.
+ * The song card and the trail under the stage. The card holds two title lines, the artist and the status line; the trail's
+ * box starts 8 under the card. The block ends 8 under the trail.
  */
 const val PETALS_CARD_SIDE = 16f
-const val PETALS_CARD_TOP = 572f
-const val PETALS_CARD_HEIGHT = 125.6f
-const val PETALS_TRAIL_TOP = 705.6f
-const val PETALS_TRAIL_HEIGHT = 96f
-const val PETALS_BLOCK_HEIGHT = 809.6f
+const val PETALS_CARD_TOP = 501f
+const val PETALS_CARD_HEIGHT = 92f
+const val PETALS_TRAIL_TOP = 601f
+const val PETALS_TRAIL_HEIGHT = 76f
+const val PETALS_BLOCK_HEIGHT = 685f
 
 /** The stage is the whole phone width; covers and chips live inside it. */
 const val PETALS_BLOCK_WIDTH = 392f
 
-/** The middle cover's size while a Full song plays (the mockup's 300). */
-const val PETALS_FULL_SIZE = 300f
+/** The middle cover's size while a Full song plays. */
+const val PETALS_FULL_SIZE = 300f * PETALS_SHARE
 
 /** The box every cover is drawn in, the biggest one (the middle during a Full song), so a picture is loaded once at its largest size. */
 const val PETALS_MAX_COVER = PETALS_FULL_SIZE
@@ -63,18 +66,25 @@ data class PetalsSlot(
     val size: Float,
 )
 
+/** A place from the mockup's numbers. */
+private fun petalsSlot(
+    x: Float,
+    y: Float,
+    size: Float,
+) = PetalsSlot(x, y * PETALS_SHARE, size * PETALS_SHARE)
+
 /** The five places around the middle, in the order the picks list them. */
 val PETALS_AROUND_SLOTS =
     listOf(
-        PetalsSlot(64f, 62f, 108f),
-        PetalsSlot(330f, 62f, 116f),
-        PetalsSlot(340f, 262f, 96f),
-        PetalsSlot(62f, 300f, 104f),
-        PetalsSlot(250f, 346f, 112f),
+        petalsSlot(64f, 62f, 108f),
+        petalsSlot(330f, 62f, 116f),
+        petalsSlot(340f, 262f, 96f),
+        petalsSlot(62f, 300f, 104f),
+        petalsSlot(250f, 346f, 112f),
     )
 
 /** The big cover in the middle. */
-val PETALS_CENTRE_SLOT = PetalsSlot(196f, 205f, 236f)
+val PETALS_CENTRE_SLOT = petalsSlot(196f, 205f, 236f)
 
 /** A name chip: 30 tall, its bottom 6 below the cover's bottom, 12 of side padding, at most 150 wide before text scale. */
 const val PETALS_CHIP_HEIGHT = 30f
@@ -207,7 +217,7 @@ fun optimisticPetalsCovers(
 fun petalsHeadingTop(fontScale: Float): Float =
     (PETALS_HEADING_BOTTOM - PETALS_HEADING_LINE * fontScale.coerceAtLeast(0.1f)).coerceAtLeast(0f)
 
-/** The giant name's design size before the screen and text scales: the mockup's 78, fitted to 348, and at least 20. */
+/** The giant name's design size before the screen and text scales: [PETALS_NAME_MAX_SP], fitted to 348, and at least 20. */
 fun petalsNameDesignSp(name: String): Float {
     val fit = PETALS_NAME_WIDTH / (name.length.coerceAtLeast(1) * 0.6f)
     return minOf(PETALS_NAME_MAX_SP, fit).coerceAtLeast(PETALS_NAME_MIN_SP)
@@ -285,11 +295,12 @@ fun petalsChips(
 
 // ---- T88: the card and the trail grow with large text instead of clipping ----
 
-/** The card's title runs up to two lines of 20 at 1.15; its status line is 13 at 1.2; the artist link is a 48 dp target. */
+/** The card's title runs up to two lines of 20 at 1.15, the artist is 14 at 1.3 and the status line 13 at 1.2. */
 private const val CARD_TITLE_LINES = 2
 private const val CARD_TITLE_LINE = 20f * 1.15f
+private const val CARD_ARTIST_LINE = 14f * 1.3f
 private const val CARD_STATUS_LINE = 13f * 1.2f
-private const val CARD_SLACK = 16f
+private const val CARD_SLACK = 12f
 private const val TARGET_DP = 48f
 
 /** The trail's caption line is 14 at 1.4 plus 4 under it; its row is 52 tall and at least 48 dp. */
@@ -302,19 +313,18 @@ const val PETALS_TRAIL_GAP = 8f
 
 /**
  * The song card's height in design units for a text size of [fontScale] on a screen of [widthScale] (design unit to dp):
- * 125.6 at normal text, taller when two title lines, the 48 dp artist link and the status line need it.
+ * 92 at normal text, taller when two title lines, the artist and the status line need it, and always room for a 48 dp target.
  */
 fun petalsCardHeight(
     fontScale: Float,
     widthScale: Float,
 ): Float {
     val fs = fontScale.coerceAtLeast(1f)
-    val link = maxOf(TARGET_DP / widthScale.coerceAtLeast(0.1f), 48f)
-    val needed = CARD_TITLE_LINES * CARD_TITLE_LINE * fs + link + CARD_STATUS_LINE * fs + CARD_SLACK
-    return maxOf(PETALS_CARD_HEIGHT, needed)
+    val needed = (CARD_TITLE_LINES * CARD_TITLE_LINE + CARD_ARTIST_LINE + CARD_STATUS_LINE) * fs + CARD_SLACK
+    return maxOf(PETALS_CARD_HEIGHT, needed, TARGET_DP / widthScale.coerceAtLeast(0.1f))
 }
 
-/** The trail's height: its caption and its row, at least the mockup's 96. */
+/** The trail's height: its caption and its row, at least [PETALS_TRAIL_HEIGHT]. */
 fun petalsTrailHeight(
     fontScale: Float,
     widthScale: Float,
@@ -330,7 +340,7 @@ fun petalsTrailTop(
     widthScale: Float,
 ): Float = PETALS_CARD_TOP + petalsCardHeight(fontScale, widthScale) + PETALS_TRAIL_GAP
 
-/** The web part's height: 809.6 at normal text, more when the card or the trail grew. */
+/** The web part's height: 685 at normal text, more when the card or the trail grew. */
 fun petalsBlockHeight(
     fontScale: Float,
     widthScale: Float,
