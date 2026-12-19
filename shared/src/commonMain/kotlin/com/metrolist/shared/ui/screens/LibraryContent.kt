@@ -517,7 +517,8 @@ fun LibraryContent(
                                 .nestedScroll(reorderScrollConnection)
                                 .blockInput(layout != currentLayout)
                                 .desktopArrowScroll(scrollState)
-                                .librarySheet(libraryLook, scrollState, firstIndex = if (onSearchQueryChange != null) 2 else 1), // MetroLoop: T108
+                                // MetroLoop: T108 the header and the search field stand on the wall
+                                .librarySheet(libraryLook, scrollState, firstIndex = if (onSearchQueryChange != null) 2 else 1),
                         contentPadding =
                             PaddingValues(
                                 top = topPadding,
@@ -611,7 +612,7 @@ fun LibraryContent(
                                 }
                             }
                         }
-                        if (searchedItems.isEmpty() && (searchedAutoPlaylists.isEmpty() || libraryLook != null) && !error) { // MetroLoop: T108
+                        if (searchedItems.isEmpty() && (libraryLook != null || searchedAutoPlaylists.isEmpty()) && !error) { // T108
                             item(key = "library_empty", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
                                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                                     if (isLoading) {
