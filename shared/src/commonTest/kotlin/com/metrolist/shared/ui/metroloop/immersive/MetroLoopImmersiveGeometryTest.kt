@@ -58,6 +58,16 @@ class MetroLoopImmersiveGeometryTest {
     }
 
     @Test
+    fun overMistTheCoverStaysWholeLongerAndIsGoneBeforeItsEdge() {
+        near(1f, immersiveMeltAlpha(0f))
+        near(1f, immersiveMeltAlpha(IMMERSIVE_MELT_START))
+        near(0.5f, immersiveMeltAlpha((IMMERSIVE_MELT_START + IMMERSIVE_MELT_END) / 2f))
+        near(0f, immersiveMeltAlpha(IMMERSIVE_MELT_END))
+        near(0f, immersiveMeltAlpha(1f))
+        for (i in 1..100) assertTrue(immersiveMeltAlpha(i / 100f) <= immersiveMeltAlpha((i - 1) / 100f) + 1e-6f, "i=$i")
+    }
+
+    @Test
     fun theFadeTablesMatchTheirFunctionsAndSpanTheArt() {
         assertEquals(ImmersiveFadePositions.size, ImmersiveFadeAlphas.size)
         assertEquals(ImmersiveFadePositions.size, ImmersiveUnderlayFadeAlphas.size)
@@ -145,5 +155,17 @@ class MetroLoopImmersiveGeometryTest {
         near(1f, immersiveLayerAlpha(1f))
         near(1f, immersiveLayerAlpha(1.3f))
         near(0f, immersiveLayerAlpha(-0.2f))
+    }
+
+    @Test
+    fun overMistTheSharpCoverIsGoneWhereTheTitleStarts() {
+        for (artHeight in listOf(300f, 356f, 436f, 496f, 570f, 900f)) {
+            val end = immersiveMeltEnd(artHeight, IMMERSIVE_ART_OVERLAP_DP)
+            near(0f, immersiveMeltAlpha(1f - IMMERSIVE_ART_OVERLAP_DP / artHeight, end))
+            near(1f, immersiveMeltAlpha(end - (IMMERSIVE_MELT_END - IMMERSIVE_MELT_START), end))
+        }
+        near(IMMERSIVE_MELT_END, immersiveMeltEnd(0f, IMMERSIVE_ART_OVERLAP_DP))
+        near(IMMERSIVE_MELT_END, immersiveMeltEnd(5000f, IMMERSIVE_ART_OVERLAP_DP))
+        assertTrue(immersiveMeltEnd(10f, IMMERSIVE_ART_OVERLAP_DP) > 0f)
     }
 }

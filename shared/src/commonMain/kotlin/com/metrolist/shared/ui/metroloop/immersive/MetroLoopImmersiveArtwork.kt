@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
@@ -58,6 +59,8 @@ internal fun Modifier.immersiveCardHidden(enabled: Boolean): Modifier = if (!ena
  * cover-fitted like the still. The still stays underneath as the poster and as the fallback while the video loads, and
  * leaves ([posterAlpha] 0) once the video is showing, so the art is never blank and a poster never covers the animation.
  *
+ * [meltsIntoCover] is true over Mist, which is the same cover blurred: the sharp cover dissolves straight into it.
+ *
  * The state is read in draw and layer blocks only, so an animation recomposes nothing.
  *
  * [transitionOn] is the full-bleed transition gate ([fullBleedTransitionRuns]), the same answer the swipe gate uses. When
@@ -73,6 +76,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
     artHeightPx: Float,
     transitionOn: Boolean,
     posterAlpha: () -> Float,
+    meltsIntoCover: Boolean,
     video: (@Composable () -> Unit)?,
 ) {
     val heightDp = with(LocalDensity.current) { artHeightPx.toDp() }
@@ -80,9 +84,10 @@ internal fun MetroLoopImmersiveArtworkLayer(
         Modifier
             .fillMaxWidth()
             .height(heightDp)
+            .onSizeChanged { immersive.artHeightPx.floatValue = it.height.toFloat() }
             .graphicsLayer { alpha = immersiveLayerAlpha(immersive.progress.value) },
     ) {
-        val pane: @Composable (String?, Modifier) -> Unit = { url, modifier -> ImmersiveArtworkPane(url, modifier) }
+        val pane: @Composable (String?, Modifier) -> Unit = { url, modifier -> ImmersiveArtworkPane(url, meltsIntoCover, modifier) }
         val metrolist: @Composable () -> Unit = {
             PlayerBackgroundArtwork(thumbnailUrl, crossfade) { url -> pane(url, Modifier.fillMaxSize()) }
         }
@@ -110,7 +115,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
-                        drawFade()
+                        if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade)
                     },
             ) { video() }
         }
@@ -120,6 +125,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
 @Composable
 private fun ImmersiveArtworkPane(
     url: String?,
+    meltsIntoCover: Boolean,
     modifier: Modifier,
 ) {
     if (url == null) {
@@ -142,27 +148,30 @@ private fun ImmersiveArtworkPane(
     val blurPx = with(LocalDensity.current) { IMMERSIVE_DISSOLVE_BLUR_DP.dp.toPx() }
     Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         // The cover's own blurred lower colours carry the first part of the dissolve.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawFade(ImmersiveUnderlayFade)
-                },
-        ) {
+        // With Mist the background behind is that blur already.
+        if (!meltsIntoCover) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawFade(ImmersiveUnderlayFade)
                     },
             ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val image = bitmap ?: return@Canvas
-                    if (size.width <= 0f || size.height <= 0f) return@Canvas
-                    underlayCrop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
-                    drawCover(image, underlayCrop, size)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
+                        },
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val image = bitmap ?: return@Canvas
+                        if (size.width <= 0f || size.height <= 0f) return@Canvas
+                        underlayCrop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
+                        drawCover(image, underlayCrop, size)
+                    }
                 }
             }
         }
@@ -172,7 +181,7 @@ private fun ImmersiveArtworkPane(
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             crop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
             drawCover(image, crop, size)
-            drawFade(ImmersiveFade)
+            if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade)
         }
     }
 }
@@ -201,6 +210,20 @@ private val ImmersiveFade: Brush =
         endY = 1f,
     )
 
+private const val MELT_STOPS = 16
+
+/** Over Mist: the sharp cover alone, straight into its own blur. [drawMeltFade] moves it up to end at the title. */
+private val ImmersiveMeltFade: Brush =
+    Brush.verticalGradient(
+        colorStops =
+            Array(MELT_STOPS + 1) { i ->
+                val at = IMMERSIVE_MELT_START + (IMMERSIVE_MELT_END - IMMERSIVE_MELT_START) * i / MELT_STOPS
+                at to Color.Black.copy(alpha = immersiveMeltAlpha(at))
+            },
+        startY = 0f,
+        endY = 1f,
+    )
+
 private val ImmersiveUnderlayFade: Brush =
     Brush.verticalGradient(
         colorStops =
@@ -212,8 +235,18 @@ private val ImmersiveUnderlayFade: Brush =
     )
 
 /** Fades the bottom of what was drawn into the background. Needs an offscreen layer. */
-private fun DrawScope.drawFade(mask: Brush = ImmersiveFade) {
+private fun DrawScope.drawFade(mask: Brush) {
     withTransform({ scale(size.width, size.height, pivot = Offset.Zero) }) {
         drawRect(mask, size = Size(1f, 1f), blendMode = BlendMode.DstIn)
+    }
+}
+
+private fun DrawScope.drawMeltFade() {
+    val up = IMMERSIVE_MELT_END - immersiveMeltEnd(size.height, IMMERSIVE_ART_OVERLAP_DP.dp.toPx())
+    withTransform({
+        scale(size.width, size.height, pivot = Offset.Zero)
+        translate(0f, -up)
+    }) {
+        drawRect(ImmersiveMeltFade, size = Size(1f, 1f + up), blendMode = BlendMode.DstIn)
     }
 }

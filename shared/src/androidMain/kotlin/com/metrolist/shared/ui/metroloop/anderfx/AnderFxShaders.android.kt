@@ -1,7 +1,9 @@
 // MetroLoop (Metrolist fork), GPL-3.0. Own effect, ported from ander-fx
 package com.metrolist.shared.ui.metroloop.anderfx
 
+import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -16,10 +18,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.metrolist.shared.settings.LiveBackgroundLook
+import com.metrolist.shared.ui.metroloop.background.MistCover
 import com.metrolist.shared.ui.metroloop.transition.ANDER_FX_SHADER_MIN_SDK
 import android.graphics.RenderEffect as AndroidRenderEffect
 
@@ -179,10 +183,12 @@ internal actual fun rememberAnderFxBackgroundShader(look: LiveBackgroundLook): A
 private fun sharedBackgroundShader(look: LiveBackgroundLook): AnderFxBackgroundShader? {
     if (!backgroundShaders.containsKey(look)) {
         backgroundShaders[look] =
-            runCatching { RuntimeShader(look.shaderSource) }
-                .onFailure { Log.w(TAG, "${look.debugName} shader failed to compile, using gradient: ${it.message}") }
-                .getOrNull()
-                ?.let { AndroidBackgroundShader(it) }
+            look.shaderSource?.let { source ->
+                runCatching { RuntimeShader(source) }
+                    .onFailure { Log.w(TAG, "${look.debugName} shader failed to compile, using gradient: ${it.message}") }
+                    .getOrNull()
+                    ?.let { AndroidBackgroundShader(it) }
+            }
     }
     return backgroundShaders[look]
 }
@@ -211,5 +217,74 @@ private class AndroidBackgroundShader(
         shader.setColorUniform("uColor2", argb(colors, 6))
         shader.setColorUniform("uColor3", argb(colors, 9))
         scope.drawRect(brush)
+    }
+}
+
+private var mistShaderResolved = false
+private var mistShader: MistShader? = null
+
+@Composable
+internal actual fun rememberMistShader(): MistShader? {
+    if (Build.VERSION.SDK_INT < ANDER_FX_SHADER_MIN_SDK) return null
+    return remember { sharedMistShader() }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun sharedMistShader(): MistShader? {
+    if (!mistShaderResolved) {
+        mistShader =
+            runCatching { AndroidMistShader(Array(2) { MistLayer(RuntimeShader(ANDER_FX_MIST_SOURCE)) }) }
+                .onFailure { Log.w(TAG, "Mist shader failed to compile, using gradient: ${it.message}") }
+                .getOrNull()
+        mistShaderResolved = true
+    }
+    return mistShader
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class MistLayer(
+    val shader: RuntimeShader,
+) {
+    val brush = ShaderBrush(shader)
+    var cover: MistCover? = null
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class AndroidMistShader(
+    private val layers: Array<MistLayer>,
+) : MistShader {
+    override fun draw(
+        scope: DrawScope,
+        layer: Int,
+        cover: MistCover,
+        alpha: Float,
+        timeSeconds: Float,
+        artHeightPx: Float,
+        titleTopPx: Float,
+        open: Float,
+    ) {
+        val target = layers[layer]
+        val shader = target.shader
+        if (target.cover !== cover) {
+            target.cover = cover
+            cover.blurs.forEachIndexed { i, blur ->
+                val input = BitmapShader(blur.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                input.filterMode = BitmapShader.FILTER_MODE_LINEAR
+                shader.setInputShader("uBlur$i", input)
+            }
+            shader.setFloatUniform("uLead", cover.pixels.leadA, cover.pixels.leadB)
+            shader.setFloatUniform("uColourful", cover.pixels.colourful)
+        }
+        val width = scope.size.width
+        // The art is cropped to fill its box, so only this share of the cover's width or height is on screen.
+        val shape = width / artHeightPx / cover.pixels.aspect
+        shader.setFloatUniform("uCrop", minOf(shape, 1f), minOf(1f / shape, 1f))
+        shader.setFloatUniform("uSize", width, scope.size.height)
+        shader.setFloatUniform("uTime", timeSeconds)
+        shader.setFloatUniform("uArtH", artHeightPx)
+        shader.setFloatUniform("uTitle", titleTopPx)
+        shader.setFloatUniform("uOpen", open)
+        shader.setFloatUniform("uAlpha", alpha)
+        scope.drawRect(target.brush)
     }
 }

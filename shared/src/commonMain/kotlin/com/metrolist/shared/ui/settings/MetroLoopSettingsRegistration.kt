@@ -12,6 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.generated.resources.metroloop_look_mist
+import com.metrolist.shared.generated.resources.metroloop_look_mist_desc
+import com.metrolist.shared.generated.resources.metroloop_moving_background
+import com.metrolist.shared.generated.resources.metroloop_moving_background_desc
 import com.metrolist.shared.settings.BetweenSongs
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.settings.MetroLoopDevice
@@ -87,12 +91,14 @@ internal fun SettingsPageRegistryBuilder.metroLoopStyleGroup(
             SettingsChoice(LiveBackgroundLook.FLOW.name, stringResource(Res.string.metroloop_look_flow)),
             SettingsChoice(LiveBackgroundLook.CREAM.name, stringResource(Res.string.metroloop_look_cream)),
             SettingsChoice(LiveBackgroundLook.TWIN_WHIRL.name, stringResource(Res.string.metroloop_look_twin_whirl)),
+            SettingsChoice(LiveBackgroundLook.MIST.name, stringResource(Res.string.metroloop_look_mist)),
         )
     val backgroundLookDescriptions =
         mapOf(
             LiveBackgroundLook.FLOW to Res.string.metroloop_look_flow_desc,
             LiveBackgroundLook.CREAM to Res.string.metroloop_look_cream_desc,
             LiveBackgroundLook.TWIN_WHIRL to Res.string.metroloop_look_twin_whirl_desc,
+            LiveBackgroundLook.MIST to Res.string.metroloop_look_mist_desc,
         )
     val progressChoices =
         listOf(
@@ -139,6 +145,12 @@ internal fun SettingsPageRegistryBuilder.metroLoopStyleGroup(
                 choices = backgroundLookChoices,
                 selectedChoiceId = options.backgroundLook.name,
             ) { settings.metroLoopLiveBackgroundLook = LiveBackgroundLook.valueOf(it) }
+            switch(
+                id = "metroloopMovingBackground",
+                title = stringResource(Res.string.metroloop_moving_background),
+                description = stringResource(Res.string.metroloop_moving_background_desc),
+                checked = settings.metroLoopMovingBackground,
+            ) { settings.metroLoopMovingBackground = it }
         }
     }
     group("metroloopMotion", stringResource(Res.string.metroloop_group_motion)) {

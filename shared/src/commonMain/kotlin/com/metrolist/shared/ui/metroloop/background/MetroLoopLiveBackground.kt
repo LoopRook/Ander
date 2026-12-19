@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -28,17 +29,20 @@ import com.metrolist.shared.ui.metroloop.anderfx.AnderFxBackgroundShader
 import com.metrolist.shared.ui.metroloop.anderfx.AnderFxRunLog
 import com.metrolist.shared.ui.metroloop.anderfx.debugName
 import com.metrolist.shared.ui.metroloop.anderfx.rememberAnderFxBackgroundShader
+import com.metrolist.shared.ui.metroloop.anderfx.rememberMistShader
+import com.metrolist.shared.ui.metroloop.anderfx.stillSeconds
 import com.metrolist.shared.ui.metroloop.motionEnabled
 import com.metrolist.shared.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Colour retarget easing. */
-private val LiveBackgroundColorEasing = CubicBezierEasing(0.35f, 0f, 0.25f, 1f)
+internal val LiveBackgroundColorEasing = CubicBezierEasing(0.35f, 0f, 0.25f, 1f)
 
 /**
- * The Live Background: a full-size, opaque moving background in one of the three Ander looks (Flow, Cream, Twin
- * whirl), taking its four colours from the artwork. With no shader (Android below 13, desktop, iOS) it draws a still
+ * The Live Background: a full-size, opaque background in one of the Ander looks. Flow, Cream and Twin whirl take four
+ * colours from the artwork; Mist is the artwork itself, blurred ([MistBackground]). With [moving] off a look holds one moment.
+ * With no shader (Android below 13, desktop, iOS) it draws a still
  * gradient made fresh from the same four colours.
  *
  * Nothing here recomposes per frame. The clock and colour blend are read in the draw lambda only, and the draw lambda
@@ -54,16 +58,39 @@ internal fun MetroLoopLiveBackground(
     occluded: Boolean,
     sheetProgress: () -> Float,
     look: LiveBackgroundLook,
+    moving: Boolean,
+    artHeightPx: () -> Float,
+    artShown: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val shader = rememberAnderFxBackgroundShader(look)
     val scaleFactor = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val motionOn = motionEnabled(scaleFactor, rememberReducedMotion())
-    val state = remember(look) { LiveBackgroundState(MeshPaletteCache[artworkUrl] ?: MonoMeshPalette) }
+    val fadesOn = motionEnabled(scaleFactor, rememberReducedMotion())
+    val motionOn = moving && fadesOn
+    val mist = if (look == LiveBackgroundLook.MIST) rememberMistShader() else null
+    if (mist != null) {
+        MistBackground(
+            shader = mist,
+            artworkUrl = artworkUrl,
+            nextArtworkUrl = nextArtworkUrl,
+            crossfadeProgress = crossfadeProgress,
+            playing = playing,
+            visible = visible,
+            occluded = occluded,
+            sheetProgress = sheetProgress,
+            moving = motionOn,
+            fadesOn = fadesOn,
+            artHeightPx = artHeightPx,
+            artShown = artShown,
+            modifier = modifier,
+        )
+        return
+    }
+    val shader = rememberAnderFxBackgroundShader(look)
+    val state = remember(look) { LiveBackgroundState(MeshPaletteCache[artworkUrl] ?: MonoMeshPalette, look.stillSeconds) }
     val runLog = remember(look) { AnderFxRunLog(look.debugName) }
     val context = LocalPlatformContext.current
 
-    val currentMotionOn by rememberUpdatedState(motionOn)
+    val currentFadesOn by rememberUpdatedState(fadesOn)
     val currentArtworkUrl by rememberUpdatedState(artworkUrl)
     val currentNextUrl by rememberUpdatedState(nextArtworkUrl)
     val currentCrossfade by rememberUpdatedState(crossfadeProgress)
@@ -80,7 +107,7 @@ internal fun MetroLoopLiveBackground(
                 // A failed extraction keeps the colours on screen.
                 if (palette == null || state.targetApplied == palette) return@collectLatest
                 state.retarget(palette)
-                if (currentMotionOn) {
+                if (currentFadesOn) {
                     state.blend.snapTo(0f)
                     state.blend.animateTo(1f, tween(MESH_COLOR_TWEEN_MS, easing = LiveBackgroundColorEasing))
                 } else {
@@ -89,15 +116,49 @@ internal fun MetroLoopLiveBackground(
             }
     }
 
+    LiveBackgroundClock(
+        time = state.time,
+        runLog = runLog,
+        moving = motionOn,
+        playing = playing,
+        visible = visible,
+        occluded = occluded,
+        sheetProgress = sheetProgress,
+    )
+
+    Canvas(modifier.fillMaxSize()) {
+        blendMeshComponents(state.from, state.to, state.blend.value, state.current)
+        val t = if (motionOn) state.time.floatValue else look.stillSeconds
+        if (shader != null) {
+            shader.draw(this, t, state.current)
+        } else {
+            state.drawGradient(this)
+        }
+        runLog.recordFrame()
+    }
+}
+
+/** Runs [time] while the background can be seen and the music plays; see [shouldAnimateMeshBackground]. */
+@Composable
+internal fun LiveBackgroundClock(
+    time: MutableFloatState,
+    runLog: AnderFxRunLog,
+    moving: Boolean,
+    playing: Boolean,
+    visible: Boolean,
+    occluded: Boolean,
+    sheetProgress: () -> Float,
+) {
+    val currentMoving by rememberUpdatedState(moving)
     val currentVisible by rememberUpdatedState(visible)
     val currentOccluded by rememberUpdatedState(occluded)
     val currentPlaying by rememberUpdatedState(playing)
     val currentSheetProgress by rememberUpdatedState(sheetProgress)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(time, runLog) {
         snapshotFlow {
             shouldAnimateMeshBackground(
                 live = true,
-                reducedMotion = !currentMotionOn,
+                reducedMotion = !currentMoving,
                 playerVisible = currentVisible,
                 occluded = currentOccluded,
                 playing = currentPlaying,
@@ -114,7 +175,7 @@ internal fun MetroLoopLiveBackground(
                     var last = 0L
                     while (true) {
                         withFrameNanos { now ->
-                            if (last != 0L) state.time.floatValue += meshTimeStepSeconds(now - last)
+                            if (last != 0L) time.floatValue += meshTimeStepSeconds(now - last)
                             last = now
                         }
                     }
@@ -124,27 +185,17 @@ internal fun MetroLoopLiveBackground(
             }
     }
     DisposableEffect(runLog) { onDispose { runLog.finish() } }
-
-    Canvas(modifier.fillMaxSize()) {
-        blendMeshComponents(state.from, state.to, state.blend.value, state.current)
-        val t = state.time.floatValue
-        if (shader != null) {
-            shader.draw(this, t, state.current)
-        } else {
-            state.drawGradient(this)
-        }
-        runLog.recordFrame()
-    }
 }
 
 /** Everything the draw lambda touches, allocated once per composition. */
 private class LiveBackgroundState(
     initial: MeshPalette,
+    startSeconds: Float,
 ) {
     val from = FloatArray(MESH_SLOT_COUNT * 3)
     val to = FloatArray(MESH_SLOT_COUNT * 3)
     val current = FloatArray(MESH_SLOT_COUNT * 3)
-    val time = mutableFloatStateOf(0f)
+    val time = mutableFloatStateOf(startSeconds)
     val blend = Animatable(1f)
     var targetApplied: MeshPalette = initial
         private set

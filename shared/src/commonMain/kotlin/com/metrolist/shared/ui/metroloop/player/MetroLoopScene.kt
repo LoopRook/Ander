@@ -44,9 +44,11 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.metroloop.anderfx.rememberMistShader
 import com.metrolist.shared.ui.metroloop.background.MetroLoopLiveBackground
 import com.metrolist.shared.ui.metroloop.immersive.FullBleedTransitionSource
 import com.metrolist.shared.ui.metroloop.immersive.IMMERSIVE_ART_OVERLAP_DP
@@ -181,6 +183,9 @@ internal class MetroLoopScene(
             occluded = occluded,
             sheetProgress = sheetProgress,
             look = style.backgroundLook,
+            moving = Settings.shared.metroLoopMovingBackground,
+            artHeightPx = { player.immersive.artHeightPx.floatValue },
+            artShown = { if (player.immersiveCapable) player.immersive.progress.value else 0f },
         )
     }
 
@@ -246,6 +251,8 @@ internal class MetroLoopScene(
             // Only while an animated cover is on screen does the poster step aside. When the song changes to a
             // still the video is gone at once, so the poster is fully there at once, not fading in from nothing.
             posterAlpha = { immersivePosterAlpha(isArtworkCover, animationShown) },
+            meltsIntoCover =
+                player.liveBackgroundVisible && style.backgroundLook == LiveBackgroundLook.MIST && rememberMistShader() != null,
             video = if (isArtworkCover) ({ artworkOverlay(Modifier.fillMaxSize()) }) else null,
         )
     }
