@@ -2,10 +2,9 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): drawing the Timeline ribbon (the revealed tracks and connectors in full phrase colour,
- * the pale sung trail, a dot on every word with its glow, the comet on a revealing connector). Re-implemented from the
- * original's numbers; no Obsidian source copied.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100): drawing the Timeline ribbon (the revealed tracks and
+ * connectors in full phrase colour, the pale sung trail, a dot on every word with its glow, the comet on a revealing
+ * connector and the line-only marker).
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
@@ -21,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -37,6 +37,8 @@ internal class TimelineDrawCache {
     val trail = Path()
 
     var trackStroke = Stroke(1f)
+        private set
+    var paleStroke = Stroke(1f)
         private set
     var dotStroke = Stroke(1f)
         private set
@@ -56,10 +58,16 @@ internal class TimelineDrawCache {
         this.density = density
         val m = world.metrics
         trackStroke = Stroke(width = m.lineStrokeDp * density, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        paleStroke =
+            Stroke(
+                width = m.lineStrokeDp * density * RIBBON_SUNG_WIDTH_SHARE,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            )
         dotStroke = Stroke(width = m.drawnRingStrokeDp * density)
     }
 
-    /** The dot halo for phrase colour [color] (slot [slot]): the original's six stops, white at the centre to the colour. */
+    /** The dot halo for phrase colour [color] (slot [slot]): six stops from white at the centre to the colour. */
     fun halo(
         slot: Int,
         color: Color,
@@ -166,195 +174,198 @@ private fun appendSubCubic(
     return Offset(ex, ey)
 }
 
-/**
- * Draws the ribbon of the phrases [TimelineStage.visibleFirst]..[TimelineStage.visibleLast] for the stage's last step, as the
- * original:
- * - every revealed phrase in its full colour as one round-joined stroke: the previous phrase's end from its last dot, the
- *   S-connector into this phrase (drawn out over the first 42% of the reveal, with a comet at its head) and this phrase's
- *   track up to its last dot (from 36% of the reveal); the colour fades in over the first 28%. Phrases not yet revealed are
- *   not drawn at all;
- * - the pale sung trail over it, up to the ribbon point;
- * - a dot on every word: near-black with a ring in the phrase colour, filled pale once sung, white with a halo while it has
- *   the glow; the last word's dot is larger and ringed toward the next phrase's colour; instrumental dots pulse.
- * Reads no state and allocates nothing (the glow brushes are made once per colour).
- */
+// T100 ribbon look: a full-colour track with a pale sung core, a tall coloured ring on every dot, a soft halo on the
+// current dot, a comet at the head of a revealing connector, and a white moving marker for line-only phrases.
+private const val RIBBON_SUNG_TINT = 0.34f
+private const val RIBBON_SUNG_WIDTH_SHARE = 0.72f
+private const val RIBBON_DOT_SUNG_TINT = 0.5f
+private const val RIBBON_DOT_REVEAL_SCALE = 0.6f
+private const val RIBBON_CURRENT_GROWTH = 0.22f
+private const val RIBBON_HALO_RADII = 3.4f
+private const val RIBBON_COMET_RADII = 2.6f
+private const val RIBBON_INSTRUMENTAL_PULSE = 0.07f
+private const val RIBBON_MARKER_HALO_RADII = 3.2f
+private const val RIBBON_MARKER_HALO_ALPHA = 0.85f
+private const val RIBBON_MARKER_RADIUS = 0.55f
+
 internal fun DrawScope.drawTimelineRibbon(
     stage: TimelineStage,
     cache: TimelineDrawCache,
     palette: TimelinePaletteBlend,
 ) {
     val world = stage.world ?: return
-    if (world.size == 0 || stage.visibleLast < stage.visibleFirst) return
+    val plan = stage.plan
+    if (world.size == 0 || stage.visibleLast < stage.visibleFirst || plan.size != world.size) return
     val lastIndex = world.size - 1
-    // The range is clamped to this world: a rebuilt, shorter plan can never be indexed past its end.
     val first = stage.visibleFirst.coerceIn(0, lastIndex)
     val last = stage.visibleLast.coerceIn(first, lastIndex)
-    val reveal = stage.revealEased
-    if (reveal.size != world.size) return
     val d = density
     cache.bind(world, d)
-    val dotRadius = world.metrics.drawnRingRadiusDp * d
-    val s = stage.sample
-    val active = s.activePhraseIndex.coerceIn(0, lastIndex)
-
-    // 1. The revealed ribbon, phrase by phrase.
-    for (i in first..last) {
-        val r = reveal[i]
-        if (r <= 0.004f) continue
-        val node = world.nodes[i]
-        val color = palette.phraseColor(i)
-        val y = (stage.screenYDp(node.y) * d).toFloat()
-        val entryX = (stage.screenXDp(node.entryX) * d).toFloat()
-        val endX = (stage.screenXDp(endDotX(node)) * d).toFloat()
-        val path = cache.segment
-        path.rewind()
-        var tipX = Float.NaN
-        var tipY = Float.NaN
-        if (i == first) {
-            path.moveTo(entryX, y)
-        } else {
-            val prev = world.nodes[i - 1]
-            val py = (stage.screenYDp(prev.y) * d).toFloat()
-            val pEnd = (stage.screenXDp(endDotX(prev)) * d).toFloat()
-            val pExit = (stage.screenXDp(prev.exitX) * d).toFloat()
-            path.moveTo(pEnd, py)
-            path.lineTo(pExit, py)
-            val half = (entryX - pExit) * 0.5f
-            val c = timelineConnectorReveal(r)
-            if (c >= 1f) {
-                path.cubicTo(pExit + half, py, entryX - half, y, entryX, y)
-            } else if (c > 0.002f) {
-                val tip = appendSubCubic(path, pExit, py, pExit + half, py, entryX - half, y, entryX, y, c)
-                tipX = tip.x
-                tipY = tip.y
-            } else {
-                tipX = pExit
-                tipY = py
-            }
-        }
-        if (r >= TimelineViewSpec.TRACK_REVEAL_START || i == first || r >= 0.999f) {
-            val headX = entryX + (endX - entryX) * timelineTrackReveal(r)
-            path.lineTo(headX, y)
-            if (r >= TimelineViewSpec.TRACK_REVEAL_START && r <= 0.985f) {
-                tipX = headX
-                tipY = y
-            }
-        }
-        val alpha = timelineRevealAlpha(r)
-        drawPath(path, color, alpha = alpha, style = cache.trackStroke)
-        val comet = timelineCometStrength(r)
-        if (comet > 0f && !tipX.isNaN()) {
-            drawGlow(cache.comet(i % 3, color), Offset(tipX, tipY), dotRadius * TimelineViewSpec.COMET_RADIUS_FACTOR, comet)
-        }
-        if (i == lastIndex) {
-            // The last phrase has no next one to draw its end: its track runs on to its exit with the reveal.
-            val exitX = (stage.screenXDp(node.exitX) * d).toFloat()
-            path.rewind()
-            path.moveTo(endX, y)
-            path.lineTo(endX + (exitX - endX) * r, y)
-            drawPath(path, color, alpha = alpha, style = cache.trackStroke)
-        }
-    }
-
-    // 2. The pale sung trail, from the first visible phrase to the ribbon point.
-    if (active >= first) {
-        val trail = cache.trail
-        trail.rewind()
-        val head = (stage.screenXDp(stage.railX) * d).toFloat()
-        for (i in first..min(active, last)) {
-            val node = world.nodes[i]
-            val y = (stage.screenYDp(node.y) * d).toFloat()
-            val entryX = (stage.screenXDp(node.entryX) * d).toFloat()
-            val exitX = (stage.screenXDp(node.exitX) * d).toFloat()
-            if (i == first) {
-                trail.moveTo(entryX, y)
-            } else {
-                val prev = world.nodes[i - 1]
-                val py = (stage.screenYDp(prev.y) * d).toFloat()
-                val pExit = (stage.screenXDp(prev.exitX) * d).toFloat()
-                val half = (entryX - pExit) * 0.5f
-                trail.cubicTo(pExit + half, py, entryX - half, y, entryX, y)
-            }
-            if (i < active) {
-                trail.lineTo(exitX, y)
-                continue
-            }
-            val f = s.connectorFraction
-            val next = world.nodes.getOrNull(i + 1)
-            if (f <= 0f || next == null || f <= TimelineCamera.CONNECTOR_EXIT_END.toFloat()) {
-                trail.lineTo(head, y)
-            } else {
-                trail.lineTo(exitX, y)
-                val ny = (stage.screenYDp(next.y) * d).toFloat()
-                val nEntry = (stage.screenXDp(next.entryX) * d).toFloat()
-                val half = (nEntry - exitX) * 0.5f
-                val span = (TimelineCamera.CONNECTOR_CURVE_END - TimelineCamera.CONNECTOR_EXIT_END).toFloat()
-                val t = timelineEasedConnector((f - TimelineCamera.CONNECTOR_EXIT_END.toFloat()) / span)
-                if (t > 0.002f) appendSubCubic(trail, exitX, y, exitX + half, y, nEntry - half, ny, nEntry, ny, t)
-                if (f > TimelineCamera.CONNECTOR_CURVE_END.toFloat()) trail.lineTo(head, ny)
-            }
-        }
-        val pale = lerp(Color(TimelineViewSpec.TRAIL_GREY), palette.phraseColor(active), TimelineViewSpec.TRAIL_TINT)
-        drawPath(trail, pale, style = cache.trackStroke)
-    }
-
-    // 3. A dot on every word.
-    val core = Color(TimelineViewSpec.DOT_CORE)
-    val sungGrey = Color(TimelineViewSpec.DOT_SUNG_GREY)
+    val metrics = world.metrics
+    val baseRadius = metrics.drawnRingRadiusDp * d
+    val lineWidth = metrics.lineStrokeDp * d
+    val activeIndex = stage.sample.activePhraseIndex
+    val leadIn = stage.sample.isLeadInBeforeStart
+    val onConnector = stage.onConnector
+    val curveT = stage.curveT.coerceIn(0.0, 1.0)
+    val reveal = stage.revealEased
+    val wordOffset = stage.wordOffset
+    val dotGlow = stage.dotGlow
+    val dotSung = stage.dotSung
     val seconds = stage.frameMs / 1000.0
-    val glow = stage.dotGlow
-    val sung = stage.dotSung
+
     for (i in first..last) {
-        val r = reveal[i]
+        val r = if (i < reveal.size) reveal[i] else 0f
         if (r <= 0.004f) continue
         val node = world.nodes[i]
-        val count = node.slots.size
-        if (count == 0) continue
-        val offset = stage.wordOffset[i]
         val color = palette.phraseColor(i)
-        val nextColor = if (i < lastIndex) palette.phraseColor(i + 1) else color
-        val pale = lerp(sungGrey, color, TimelineViewSpec.DOT_SUNG_TINT)
-        val y = (stage.screenYDp(node.y) * d).toFloat()
-        val instrumental = node.isInstrumental
-        val pulsing = instrumental && stage.playing
+        val slot = ((i % 3) + 3) % 3
+        val alpha = timelineRevealAlpha(r).coerceIn(0f, 1f)
+        if (alpha <= 0f) continue
+        val yPx = (stage.screenYDp(node.y) * d).toFloat()
+        val paleColor = lerp(Color.White, color, RIBBON_SUNG_TINT)
+
+        // Incoming connector from the phrase before, drawn in this phrase's colour as this phrase is revealed.
+        if (i > 0) {
+            val connector = timelineConnectorReveal(r)
+            if (connector > 0f) {
+                val curve = world.connectorOf(i - 1)
+                if (curve != null) {
+                    val x0 = (stage.screenXDp(curve.p0.x) * d).toFloat()
+                    val y0 = (stage.screenYDp(curve.p0.y) * d).toFloat()
+                    val x1 = (stage.screenXDp(curve.p1.x) * d).toFloat()
+                    val y1 = (stage.screenYDp(curve.p1.y) * d).toFloat()
+                    val x2 = (stage.screenXDp(curve.p2.x) * d).toFloat()
+                    val y2 = (stage.screenYDp(curve.p2.y) * d).toFloat()
+                    val x3 = (stage.screenXDp(curve.p3.x) * d).toFloat()
+                    val y3 = (stage.screenYDp(curve.p3.y) * d).toFloat()
+                    cache.segment.rewind()
+                    cache.segment.moveTo(x0, y0)
+                    val head = appendSubCubic(cache.segment, x0, y0, x1, y1, x2, y2, x3, y3, connector)
+                    drawPath(cache.segment, color.copy(alpha = alpha), style = cache.trackStroke)
+                    val comet = timelineCometStrength(r)
+                    if (comet > 0f) {
+                        drawGlow(cache.comet(slot, color), head, baseRadius * RIBBON_COMET_RADII, comet * alpha)
+                    }
+                    // The pale sung trail follows the ring along the active connector curve.
+                    if (i - 1 == activeIndex && onConnector && !leadIn && curveT > 0.0) {
+                        cache.trail.rewind()
+                        cache.trail.moveTo(x0, y0)
+                        appendSubCubic(cache.trail, x0, y0, x1, y1, x2, y2, x3, y3, curveT.toFloat())
+                        drawPath(cache.trail, paleColor.copy(alpha = alpha), style = cache.paleStroke)
+                    }
+                }
+            }
+        }
+
+        // The phrase's track, revealed from its entry side.
+        val track = timelineTrackReveal(r)
+        val entryPx = (stage.screenXDp(node.entryX) * d).toFloat()
+        val trackEndX = node.entryX + (node.exitX - node.entryX) * track.toDouble()
+        if (track > 0f) {
+            val endPx = (stage.screenXDp(trackEndX) * d).toFloat()
+            if (abs(endPx - entryPx) > 0.01f) {
+                drawLine(
+                    color = color.copy(alpha = alpha),
+                    start = Offset(entryPx, yPx),
+                    end = Offset(endPx, yPx),
+                    strokeWidth = lineWidth,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+
+        // The pale sung trail ends exactly at the ring: along this phrase by real word positions, or along the
+        // next phrase's entry track once the ring has crossed the connector curve.
+        val litWorldX =
+            when {
+                track <= 0f -> {
+                    Double.NaN
+                }
+
+                i < activeIndex -> {
+                    node.exitX
+                }
+
+                i == activeIndex && !leadIn -> {
+                    if (onConnector) {
+                        if (curveT > 0.0) node.exitX else stage.ringX
+                    } else {
+                        stage.ringX
+                    }
+                }
+
+                i == activeIndex + 1 && onConnector && !leadIn && curveT >= 1.0 -> {
+                    stage.ringX
+                }
+
+                else -> {
+                    Double.NaN
+                }
+            }
+        if (!litWorldX.isNaN()) {
+            val litLo = minOf(node.entryX, node.exitX)
+            val litHi = maxOf(node.entryX, node.exitX)
+            val trackLo = minOf(node.entryX, trackEndX)
+            val trackHi = maxOf(node.entryX, trackEndX)
+            val onPhrase = litWorldX.coerceIn(litLo, litHi)
+            // The sung phrase's trail always reaches the ring, even when a very short phrase is sung before its track has opened.
+            val litEndX = if (i == activeIndex) onPhrase else onPhrase.coerceIn(trackLo, trackHi)
+            val litEndPx = (stage.screenXDp(litEndX) * d).toFloat()
+            if (abs(litEndPx - entryPx) > 0.01f) {
+                drawLine(
+                    color = paleColor.copy(alpha = alpha),
+                    start = Offset(entryPx, yPx),
+                    end = Offset(litEndPx, yPx),
+                    strokeWidth = lineWidth * RIBBON_SUNG_WIDTH_SHARE,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+
+        // One dot per word, with the current dot's glow.
+        val offset = if (i < wordOffset.size) wordOffset[i] else 0
+        val count = node.slots.size
         for (k in 0 until count) {
             val appear = timelineDotReveal(r, k, count)
-            if (appear <= 0.01f) continue
-            val w = offset + k
-            if (w >= glow.size) break
-            val g = glow[w]
-            val p = sung[w]
-            val center = Offset((stage.screenXDp(node.slots[k].centerX) * d).toFloat(), y)
-            val isLast = !instrumental && k == count - 1
-            val pulse = if (pulsing) timelinePulse(seconds, k) else TimelineViewSpec.PULSE_REST
-            val base =
-                dotRadius * appear *
-                    when {
-                        instrumental -> TimelineViewSpec.PULSE_RADIUS_BASE + TimelineViewSpec.PULSE_RADIUS_SPAN * pulse
-                        isLast -> TimelineViewSpec.LAST_DOT_SCALE
-                        else -> 1f
-                    }
-            val radius = base * (1f + TimelineViewSpec.DOT_GLOW_GROWTH * g)
-            val haloStrength = max(g, if (pulsing && i == active) pulse * TimelineViewSpec.PULSE_GLOW * (1f - p) else 0f)
-            if (haloStrength > 0.008f) {
-                drawGlow(cache.halo(i % 3, color), center, radius * TimelineViewSpec.HALO_RADIUS_FACTOR, haloStrength)
+            if (appear <= 0.004f) continue
+            val wordSlot = node.slots[k]
+            val center = Offset((stage.screenXDp(wordSlot.centerX) * d).toFloat(), yPx)
+            val index = offset + k
+            val glow = if (index < dotGlow.size) dotGlow[index].coerceIn(0f, 1f) else 0f
+            val sung = if (index < dotSung.size) dotSung[index].coerceIn(0f, 1f) else 0f
+            val lastScale = if (!node.isInstrumental && k == count - 1) TimelineViewSpec.LAST_DOT_SCALE else 1f
+            val pulse =
+                if (node.isInstrumental) {
+                    timelineInstrumentalPulse(seconds, k, stage.motion, stage.playing)
+                } else {
+                    0f
+                }
+            val dotRadius =
+                baseRadius * lastScale * (1f + RIBBON_INSTRUMENTAL_PULSE * pulse) *
+                    (RIBBON_DOT_REVEAL_SCALE + (1f - RIBBON_DOT_REVEAL_SCALE) * appear)
+            val dotAlpha = (alpha * appear).coerceIn(0f, 1f)
+            val glowAlpha = (glow * dotAlpha).coerceIn(0f, 1f)
+            val grown = dotRadius * (1f + RIBBON_CURRENT_GROWTH * glow)
+            if (glowAlpha > 0.004f) {
+                drawGlow(cache.halo(slot, color), center, grown * RIBBON_HALO_RADII, glowAlpha)
             }
-            drawCircle(lerp(lerp(core, pale, p), Color.White, g), radius, center, alpha = appear)
-            val ringAlpha = (max(1f - p, g) * appear).coerceIn(0f, 1f)
-            if (ringAlpha > 0.01f) {
-                val ring = if (isLast) lerp(Color.White, nextColor, TimelineViewSpec.LAST_DOT_NEXT_TINT) else color
-                drawCircle(lerp(ring, Color.White, g * 0.85f), radius, center, alpha = ringAlpha, style = cache.dotStroke)
-            }
+            val fill = lerp(palette.nodeCore, lerp(Color.White, color, RIBBON_DOT_SUNG_TINT), sung)
+            drawCircle(fill, radius = grown, center = center, alpha = dotAlpha)
+            val ring = if (glow > 0f) lerp(color, palette.nodeRing, glow) else color
+            drawCircle(ring, radius = grown, center = center, style = cache.dotStroke, alpha = dotAlpha)
         }
     }
 
-    // 4. A line-only lyric claims no word: a glowing marker moves evenly along the phrase instead (ours; see the report).
-    if (stage.activeIsEstimated && !s.isLeadInBeforeStart) {
-        val color = palette.phraseColor(active)
+    // Line-only phrases claim no single word: their ring point is shown by this moving white marker instead.
+    if (timelineLineOnlyMarkerVisible(stage.activeIsEstimated, leadIn)) {
         val center = Offset((stage.screenXDp(stage.ringX) * d).toFloat(), (stage.screenYDp(stage.ringY) * d).toFloat())
-        val radius = dotRadius * (1f + TimelineViewSpec.DOT_GLOW_GROWTH)
-        drawGlow(cache.halo(TimelineDrawCache.MARKER_SLOT, color), center, radius * TimelineViewSpec.HALO_RADIUS_FACTOR, 1f)
-        drawCircle(Color.White, radius, center)
-        drawCircle(lerp(color, Color.White, 0.85f), radius, center, style = cache.dotStroke)
+        drawGlow(
+            cache.halo(TimelineDrawCache.MARKER_SLOT, Color.White),
+            center,
+            baseRadius * RIBBON_MARKER_HALO_RADII,
+            RIBBON_MARKER_HALO_ALPHA,
+        )
+        drawCircle(Color.White, radius = baseRadius * RIBBON_MARKER_RADIUS, center = center)
     }
 }

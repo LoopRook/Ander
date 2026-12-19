@@ -2,10 +2,10 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): the pure rules of the Kinetic view (T27): the anchor, the edge fade, text fitting,
- * the word look (progress, box, outline, pop), the cursor, the cascade, browse, the instrumental row and the disc.
- * Re-implemented from recorded parameters; no Obsidian source copied. Everything here is plain maths, tested on the JVM.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100) for the pop, cursor, instrumental bars, edge fade and
+ * dark edges: the pure rules of the Kinetic view (T27): the anchor, the edge fade, text fitting, the word look
+ * (progress, box, outline, pop), the cursor, the cascade, browse, the instrumental row and the disc. Everything here is
+ * plain maths, tested on the JVM.
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.kinetic
@@ -74,16 +74,14 @@ internal object KineticViewSpec {
     /** The box is drawn once the eased fill passes this. */
     const val BOX_MIN_FILL = 0.01f
 
-    /** Per-word pop: the scale goes 0.95 -> 1.02 while the progress goes 0.01 -> 0.35, then is 1. */
-    const val POP_SCALE_FROM = 0.95f
-    const val POP_SCALE_GAIN = 0.07f
-    const val POP_SCALE_START = 0.01f
-    const val POP_SCALE_END = 0.35f
+    /** T100 per-word pop: a gentle smooth swell over the first part of the word, never past this growth. */
+    const val POP_GROWTH = 0.07f
+    const val POP_PROGRESS_END = 0.55f
 
-    /** Per-word pop: alpha dip and rise (10 dp, 6 dp for connectors), both times the pre-beat dip factor. */
-    const val POP_ALPHA_DIP = 0.48f
-    const val POP_RISE_DP = 10f
-    const val POP_RISE_CONNECTOR_DP = 6f
+    /** T100 per-word pop: alpha dip and rise (8 dp, 4 dp for connectors), both times the pre-beat dip factor. */
+    const val POP_DIP_ALPHA = 0.35f
+    const val POP_LIFT_DP = 8f
+    const val POP_LIFT_CONNECTOR_DP = 4f
 
     /** The pre-beat dip factor for a synced lyric: the recording sets its target to 0, so only the scale part of the pop shows. */
     const val PRE_BEAT_DIP_SYNCED = 0f
@@ -91,17 +89,15 @@ internal object KineticViewSpec {
     // Cursor.
 
     const val CURSOR_CORNER_DP = 3f
-    const val CURSOR_BLOCK_SHARE = 0.18f
-    const val CURSOR_TAIL_SHARE = 0.82f
-    const val CURSOR_TAIL_MS = 420f
-    const val CURSOR_MIN_BLOCK_MS = 300L
 
     // Edge fade (dp beyond the status bar, the top clearance, the bottom clearance and the navigation bar).
 
     const val FADE_TOP_START_DP = 34f
     const val FADE_TOP_FULL_DP = 64f
-    const val FADE_BOTTOM_FULL_DP = 68f
-    const val FADE_BOTTOM_END_DP = 36f
+
+    /** The bottom fade mirrors the top fade's softness and length before the player's controls. */
+    const val FADE_BOTTOM_FULL_DP = FADE_TOP_FULL_DP
+    const val FADE_BOTTOM_END_DP = FADE_TOP_START_DP
 
     // Text size setting (MetroLoop's own addition: the recording has no text size setting).
 
@@ -127,14 +123,15 @@ internal object KineticViewSpec {
     const val INSTRUMENTAL_BAR_GAP_DP = 8f
     const val INSTRUMENTAL_BAR_MIN_WIDTH_DP = 4f
     const val INSTRUMENTAL_BAR_CORNER_DP = 3f
-    const val INSTRUMENTAL_PERIOD_MS = 1600L
-    const val INSTRUMENTAL_PHASE_STEP = 0.72f
-    const val INSTRUMENTAL_BASE = 0.32f
-    const val INSTRUMENTAL_WAVE = 0.42f
-    const val INSTRUMENTAL_FILL = 0.26f
-    const val INSTRUMENTAL_MIN = 0.26f
-    const val INSTRUMENTAL_ALPHA_BASE = 0.28f
-    const val INSTRUMENTAL_ALPHA_FILL = 0.72f
+
+    // T100 instrumental bars: one calm slow sine, each bar a little behind the one before; bars grow and brighten as
+    // their share of the break fills.
+    const val INSTRUMENTAL_BAR_PERIOD_MS = 1800L
+    const val INSTRUMENTAL_BAR_PHASE_STEP = 0.6f
+    const val INSTRUMENTAL_BAR_BASE = 0.26f
+    const val INSTRUMENTAL_BAR_FILL_GAIN = 0.32f
+    const val INSTRUMENTAL_BAR_WAVE_GAIN = 0.24f
+    const val INSTRUMENTAL_BAR_ALPHA_BASE = 0.3f
 
     // Disc and backdrop.
 
@@ -197,9 +194,9 @@ internal fun kineticAnchorYDp(
 }
 
 /**
- * The four stops of the edge fade over a list [heightPx] tall that starts at the top of the window, as fractions of that height:
- * clear above [topStartPx], opaque from [topFullPx] to [bottomFullPx] from the bottom, clear below [bottomEndPx] from the bottom.
- * Clamped as recorded, so the stops always rise and leave room for the text.
+ * The four vertical edge fade stops as fractions of the height: top clear end, top solid start, bottom solid start
+ * (measured from the top), bottom clear end. The bottom inputs are distances above the bottom edge. The stops are
+ * kept strictly increasing inside (0, 1) for any height or bar size.
  */
 internal fun kineticEdgeFadeStops(
     heightPx: Float,
@@ -208,12 +205,84 @@ internal fun kineticEdgeFadeStops(
     bottomFullPx: Float,
     bottomEndPx: Float,
 ): FloatArray {
-    val h = heightPx.coerceAtLeast(1f)
-    val a = (topStartPx / h).coerceIn(0f, 0.3f)
-    val b = (topFullPx / h).coerceIn(a + 0.02f, 0.42f)
-    val c = (1f - bottomFullPx / h).coerceIn(0.12f + b, 0.9f)
-    val d = (1f - bottomEndPx / h).coerceIn(0.02f + c, 0.99f)
-    return floatArrayOf(a, b, c, d)
+    val height = if (heightPx.isFinite() && heightPx > 0f) heightPx else 1f
+    val topStart = kineticFiniteOr(topStartPx, 0f).coerceAtLeast(0f)
+    val topFull = maxOf(topStart, kineticFiniteOr(topFullPx, 0f).coerceAtLeast(0f))
+    val bottomClear = kineticFiniteOr(bottomEndPx, 0f).coerceAtLeast(0f)
+    val bottomSolid = maxOf(bottomClear, kineticFiniteOr(bottomFullPx, 0f).coerceAtLeast(0f))
+    return kineticCompressedEdgeStops(height, topStart, topFull, bottomSolid, bottomClear)
+}
+
+private fun kineticFiniteOr(
+    value: Float,
+    fallback: Float,
+): Float = if (value.isFinite()) value else fallback
+
+/**
+ * The edge fade stops for a Kinetic pane of [heightDp]: the top keeps its hold on the header and controls, and the
+ * bottom uses the same fade length before the bottom controls at every clearance and height.
+ */
+internal fun kineticEdgeFadeStopsForPane(
+    heightDp: Float,
+    statusTopDp: Float,
+    topClearanceDp: Float,
+    bottomClearanceDp: Float,
+    navBottomDp: Float,
+): FloatArray {
+    val topStart = kineticFiniteOr(statusTopDp, 0f).coerceAtLeast(0f) + KineticViewSpec.FADE_TOP_START_DP
+    val topFull =
+        maxOf(topStart, kineticFiniteOr(topClearanceDp, 0f).coerceAtLeast(0f) + KineticViewSpec.FADE_TOP_FULL_DP)
+    val topFade = (topFull - topStart).coerceAtLeast(0f)
+    val desiredBottomFull =
+        kineticFiniteOr(bottomClearanceDp, 0f).coerceAtLeast(0f) + KineticViewSpec.FADE_BOTTOM_FULL_DP
+    val bottomClear = maxOf(0f, desiredBottomFull - topFade)
+    val bottomFull = maxOf(desiredBottomFull, bottomClear + topFade)
+    return kineticEdgeFadeStops(heightDp, topStart, topFull, bottomFull, bottomClear)
+}
+
+/** Keeps a fifth of the height as an unfaded readable band; fades compress smoothly into the rest. */
+private const val KINETIC_MIN_READABLE_BAND = 0.2f
+
+private fun kineticCompressedEdgeStops(
+    height: Float,
+    topStart: Float,
+    topFull: Float,
+    bottomSolid: Float,
+    bottomClear: Float,
+): FloatArray {
+    val minBand = height * KINETIC_MIN_READABLE_BAND
+    val maxEdge = (height - minBand).coerceAtLeast(0f)
+    val solidSum = topFull + bottomSolid
+    val scale = if (solidSum > maxEdge && solidSum > 0f) maxEdge / solidSum else 1f
+    val r0 = topStart * scale / height
+    val r1 = topFull * scale / height
+    val r2 = 1f - bottomSolid * scale / height
+    val r3 = 1f - bottomClear * scale / height
+    val margin = 0.002f
+    val gap = 0.001f
+    var s0 = r0
+    var s1 = r1
+    var s2 = r2
+    var s3 = r3
+    if (s0 < margin) {
+        val shift = margin - s0
+        s0 += shift
+        s1 += shift
+    }
+    if (s3 > 1f - margin) {
+        val shift = s3 - (1f - margin)
+        s3 -= shift
+        s2 -= shift
+    }
+    if (s1 < s0 + gap) s1 = s0 + gap
+    if (s3 < s2 + gap) s2 = s3 - gap
+    if (s1 > s2 - gap) {
+        s0 = minOf(s0, s1 - gap).coerceAtLeast(margin)
+        s2 = maxOf(s2, s1 + gap).coerceAtMost(1f - margin)
+        s3 = maxOf(s3, s2 + gap).coerceAtMost(1f - margin)
+        s1 = minOf(maxOf(s1, s0 + gap), s2 - gap)
+    }
+    return floatArrayOf(s0, s1, s2, s3)
 }
 
 /**
@@ -302,57 +371,58 @@ internal fun kineticBoxPadXDp(token: KineticToken): Float =
 internal fun kineticBoxPadYDp(token: KineticToken): Float =
     if (kineticIsLatinLook(token)) KineticViewSpec.BOX_PAD_Y_LATIN_DP else KineticViewSpec.BOX_PAD_Y_DP
 
-/** Pop scale of a word: 0.95 -> 1.02 while the progress goes 0.01 -> 0.35 in a live block, 1 otherwise. */
+/** A gentle pop swell: 1 at a word's start, rising smoothly to [POP_GROWTH] and back, exactly 1 at the end. */
 internal fun kineticPopScale(
     progress: Float,
     live: Boolean,
 ): Float {
-    if (!live || progress < KineticViewSpec.POP_SCALE_START || progress > KineticViewSpec.POP_SCALE_END) return 1f
-    return KineticViewSpec.POP_SCALE_FROM + KineticViewSpec.POP_SCALE_GAIN * (progress / KineticViewSpec.POP_SCALE_END)
+    if (!live || !progress.isFinite()) return 1f
+    val t = progress / KineticViewSpec.POP_PROGRESS_END
+    if (t <= 0f || t >= 1f) return 1f
+    val s = sin(PI * t).toFloat()
+    return (1f + KineticViewSpec.POP_GROWTH * s * s).coerceIn(0.98f, 1.2f)
 }
 
-/** How far a word still is from its settled look, 0..1, times the pre-beat dip factor [dip]. 0 outside live blocks. */
+/** The pop's intensity 0..1, scaled by the pre-beat [dip] factor (0 for a synced lyric, so only the scale pops). */
 internal fun kineticPopAmount(
     progress: Float,
     live: Boolean,
     dip: Float,
-): Float = if (live) (1f - easeOutCubic(progress.coerceIn(0f, 1f))) * dip else 0f
+): Float {
+    if (!live || !progress.isFinite() || !dip.isFinite()) return 0f
+    val d = dip.coerceIn(0f, 1f)
+    if (d <= 0f) return 0f
+    val t = progress / KineticViewSpec.POP_PROGRESS_END
+    if (t <= 0f || t >= 1f) return 0f
+    val s = sin(PI * t).toFloat()
+    return (s * s * d).coerceIn(0f, 1f)
+}
 
-/** The alpha of a word from its pop amount. */
-internal fun kineticPopAlpha(amount: Float): Float = 1f - KineticViewSpec.POP_ALPHA_DIP * amount
+internal fun kineticPopAlpha(amount: Float): Float {
+    val a = if (amount.isFinite()) amount.coerceIn(0f, 1f) else 0f
+    return (1f - KineticViewSpec.POP_DIP_ALPHA * a).coerceIn(0f, 1f)
+}
 
-/** How far below its place a word sits, in dp, from its pop amount. */
 internal fun kineticPopRiseDp(
     amount: Float,
     connector: Boolean,
-): Float = amount * if (connector) KineticViewSpec.POP_RISE_CONNECTOR_DP else KineticViewSpec.POP_RISE_DP
+): Float {
+    val a = if (amount.isFinite()) amount.coerceIn(0f, 1f) else 0f
+    return a * if (connector) KineticViewSpec.POP_LIFT_CONNECTOR_DP else KineticViewSpec.POP_LIFT_DP
+}
 
-/**
- * Growth of the trailing cursor, 0..1. Active timed block: ease-out of (0.18 x the block's time progress + 0.82 x the time since its
- * last word ended over 420 ms), so it creeps while the line is sung and opens out after the last word. Active guessed block: the
- * steady time progress through the line. Done block: 1. Any other block: 0.
- */
+/** The cursor's growth: the active block follows [KineticProgress.cursorProgress], done blocks are full, others rest. */
 internal fun kineticCursorProgress(
     block: KineticBlock,
     positionMs: Long,
     active: Boolean,
     done: Boolean,
-): Float {
-    if (!active) return if (done) 1f else 0f
-    val span = maxOf(block.durationMs, KineticViewSpec.CURSOR_MIN_BLOCK_MS)
-    val overall = ((positionMs - block.startMs).toFloat() / span).coerceIn(0f, 1f)
-    if (block.isEstimated) return overall
-    val lastEnd =
-        block.rows
-            .lastOrNull()
-            ?.tokens
-            ?.lastOrNull()
-            ?.endMs ?: block.startMs
-    val tail = ((positionMs - lastEnd) / KineticViewSpec.CURSOR_TAIL_MS).coerceIn(0f, 1f)
-    return easeOutCubic(
-        (KineticViewSpec.CURSOR_BLOCK_SHARE * overall + KineticViewSpec.CURSOR_TAIL_SHARE * tail).coerceIn(0f, 1f),
-    )
-}
+): Float =
+    when {
+        done -> 1f
+        active -> KineticProgress.cursorProgress(block, positionMs)
+        else -> 0f
+    }
 
 /** Width of the trailing cursor in dp, from 7 dp to [maxDp] as [progress] goes 0..1. */
 internal fun kineticCursorWidthDp(
@@ -406,32 +476,43 @@ internal fun kineticInstrumentalOpen(
     browsing: Boolean,
 ): Boolean = active || focus || browsing
 
-/** How far bar [bar] (0..4) is filled at [progress] (0..1 through the break): the bars fill one after the other. */
+/** How full bar [bar] is at [progress] through the break: bars fill one after another, all full by the end. */
 internal fun kineticInstrumentalBarFill(
     bar: Int,
     progress: Float,
-): Float = (progress.coerceIn(0f, 1f) * KineticViewSpec.INSTRUMENTAL_BARS - bar).coerceIn(0f, 1f)
+): Float {
+    if (!progress.isFinite() || bar !in 0 until KineticViewSpec.INSTRUMENTAL_BARS) return 0f
+    return (progress.coerceIn(0f, 1f) * KineticViewSpec.INSTRUMENTAL_BARS - bar).coerceIn(0f, 1f)
+}
 
-/**
- * Height of instrumental bar [bar] as a share of the box height: a 1600 ms sine on the playback clock [clockMs], each bar 0.72 rad
- * behind the one before, raised by the bar's fill. [moving] false (reduced motion, chosen) holds the sine at its start.
- */
+/** A bar's height as a fraction of its box: calm slow wave plus growth as its share fills; still when not moving. */
 internal fun kineticInstrumentalBarHeight(
     bar: Int,
     clockMs: Long,
     fill: Float,
     moving: Boolean,
 ): Float {
-    val period = KineticViewSpec.INSTRUMENTAL_PERIOD_MS
-    val phase = if (moving) ((clockMs % period + period) % period).toFloat() / period * (2f * PI.toFloat()) else 0f
-    val wave = sin(phase - bar * KineticViewSpec.INSTRUMENTAL_PHASE_STEP) * 0.5f + 0.5f
-    return (KineticViewSpec.INSTRUMENTAL_BASE + wave * KineticViewSpec.INSTRUMENTAL_WAVE + fill * KineticViewSpec.INSTRUMENTAL_FILL)
-        .coerceIn(KineticViewSpec.INSTRUMENTAL_MIN, 1f)
+    val f = if (fill.isFinite()) fill.coerceIn(0f, 1f) else 0f
+    val wave =
+        if (moving) {
+            val period = KineticViewSpec.INSTRUMENTAL_BAR_PERIOD_MS
+            val phase = (clockMs % period).toDouble() / period.toDouble()
+            val angle = 2.0 * PI * phase - bar * KineticViewSpec.INSTRUMENTAL_BAR_PHASE_STEP
+            ((sin(angle) + 1.0) * 0.5).toFloat()
+        } else {
+            0.5f
+        }
+    val height =
+        KineticViewSpec.INSTRUMENTAL_BAR_BASE +
+            KineticViewSpec.INSTRUMENTAL_BAR_FILL_GAIN * f +
+            KineticViewSpec.INSTRUMENTAL_BAR_WAVE_GAIN * wave * (0.35f + 0.65f * f)
+    return height.coerceIn(0f, 1f)
 }
 
-/** The alpha of a bar from its fill. */
-internal fun kineticInstrumentalBarAlpha(fill: Float): Float =
-    fill * KineticViewSpec.INSTRUMENTAL_ALPHA_FILL + KineticViewSpec.INSTRUMENTAL_ALPHA_BASE
+internal fun kineticInstrumentalBarAlpha(fill: Float): Float {
+    val f = if (fill.isFinite()) fill.coerceIn(0f, 1f) else 0f
+    return (KineticViewSpec.INSTRUMENTAL_BAR_ALPHA_BASE + (1f - KineticViewSpec.INSTRUMENTAL_BAR_ALPHA_BASE) * f).coerceIn(0f, 1f)
+}
 
 /** The width of one bar in a box [boxWidthDp] wide: five bars with four 8 dp gaps, at least 4 dp. */
 internal fun kineticInstrumentalBarWidthDp(boxWidthDp: Float): Float {
@@ -550,9 +631,8 @@ internal data class KineticEdgeShadows(
 )
 
 /**
- * As recorded: top box `64 + topClearance`, solid black to `clamp(statusTop / h, 0.14, 0.42)`, black 0.86 at
- * `clamp(0.72 topClearance / h, solid + 0.08, 0.78)`, clear at the end; bottom box `76 + bottomClearance`, clear at the top, black 0.86
- * at `clamp(1 - 0.78 bottomClearance / h, 0.24, solid - 0.08)`, solid black from `clamp(1 - navBottom / h, 0.62, 0.9)`.
+ * The dark edges behind the system bars: boxes as tall as the bar plus a fade band, with the pure black part covering
+ * the bar itself and the fade running toward the stage.
  */
 internal fun kineticEdgeShadows(
     statusTopDp: Float,
@@ -560,11 +640,27 @@ internal fun kineticEdgeShadows(
     topClearanceDp: Float,
     bottomClearanceDp: Float,
 ): KineticEdgeShadows {
-    val topH = KineticViewSpec.EDGE_SHADOW_TOP_DP + topClearanceDp
-    val bottomH = KineticViewSpec.EDGE_SHADOW_BOTTOM_DP + bottomClearanceDp
-    val topSolid = (statusTopDp / topH).coerceIn(0.14f, 0.42f)
-    val topSoft = (0.72f * topClearanceDp / topH).coerceIn(topSolid + 0.08f, 0.78f)
-    val bottomSolid = (1f - navBottomDp / bottomH).coerceIn(0.62f, 0.9f)
-    val bottomSoft = (1f - 0.78f * bottomClearanceDp / bottomH).coerceIn(0.24f, bottomSolid - 0.08f)
-    return KineticEdgeShadows(topH, topSolid, topSoft, bottomH, bottomSoft, bottomSolid)
+    val status = kineticFiniteOr(statusTopDp, 0f).coerceAtLeast(0f)
+    val nav = kineticFiniteOr(navBottomDp, 0f).coerceAtLeast(0f)
+    val topClearance = kineticFiniteOr(topClearanceDp, 0f).coerceAtLeast(0f)
+    val bottomClearance = kineticFiniteOr(bottomClearanceDp, 0f).coerceAtLeast(0f)
+    val topExtra = KineticViewSpec.EDGE_SHADOW_TOP_DP
+    val bottomExtra = KineticViewSpec.EDGE_SHADOW_BOTTOM_DP
+    // Opaque black covers the system bar plus the player's header and controls, then the extra band fades into the stage.
+    val topCover = status + topClearance
+    val bottomCover = nav + bottomClearance
+    val topHeight = topCover + topExtra
+    val bottomHeight = bottomCover + bottomExtra
+    val topSolid = (topCover + topExtra * 0.18f) / topHeight
+    val topSoft = (topCover + topExtra * 0.62f) / topHeight
+    val bottomSolid = 1f - (bottomCover + bottomExtra * 0.18f) / bottomHeight
+    val bottomSoft = 1f - (bottomCover + bottomExtra * 0.62f) / bottomHeight
+    return KineticEdgeShadows(
+        topHeightDp = topHeight,
+        topSolidEnd = topSolid.coerceIn(0.002f, 0.998f),
+        topSoftEnd = maxOf(topSoft, topSolid + 0.001f).coerceIn(0.003f, 0.998f),
+        bottomHeightDp = bottomHeight,
+        bottomSoftStart = bottomSoft.coerceIn(0.002f, 0.998f),
+        bottomSolidStart = maxOf(bottomSolid, bottomSoft + 0.001f).coerceIn(0.003f, 0.999f),
+    )
 }

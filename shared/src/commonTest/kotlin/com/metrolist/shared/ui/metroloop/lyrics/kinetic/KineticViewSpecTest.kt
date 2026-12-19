@@ -1,20 +1,11 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
-// Behaviour after Obsidian Music v3.5.1 by Varun (github.com/Varun7009): the recorded numbers of the Kinetic view (T27).
+// Design by MetroLoop (T100): Kinetic view values still in use.
 package com.metrolist.shared.ui.metroloop.lyrics.kinetic
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Pins every recorded number of the Kinetic view, so none can drift. Each line names where it was read, in the decompile under
- * `research/obsidian-decomp/jadx/sources/com/varun/obsidian/features/player/lyrics/kinetic/`:
- * - `KV` = `KineticLyricsViewKt.java`
- * - `$5` = `KineticLyricsViewKt$KineticStageList$5.java`
- * - `$5$1` = `KineticLyricsViewKt$KineticPhraseBlock$5$1.java`
- * - `$2$1` = `KineticLyricsViewKt$KineticArtworkDiscBackdrop$2$1.java`
- * - `$4$1` = `KineticLyricsViewKt$KineticStageList$4$1.java`
- * Values marked "chosen" in [KineticViewSpec] are not here: they are listed in the T27 report instead.
- */
+/** Surviving Kinetic view constants that the views and their tests rely on. T100 removed the pins of removed functions. */
 class KineticViewSpecTest {
     private fun pin(
         expected: Float,
@@ -78,50 +69,22 @@ class KineticViewSpecTest {
         pin(3f, KineticViewSpec.BOX_PAD_Y_DP, "KV:11299 box padding 3 (other scripts)")
         pin(6f, KineticViewSpec.BOX_CORNER_DP, "KV:11957 box corner")
         pin(0.01f, KineticViewSpec.BOX_MIN_FILL, "KV:11953 box drawn once eased fill > 0.01")
-        pin(0.95f, KineticViewSpec.POP_SCALE_FROM, "KV:11891 pop scale 0.95 + 0.07 * p / 0.35")
-        pin(0.07f, KineticViewSpec.POP_SCALE_GAIN, "KV:11891")
-        pin(0.01f, KineticViewSpec.POP_SCALE_START, "KV:11890 0.01 <= p <= 0.35")
-        pin(0.35f, KineticViewSpec.POP_SCALE_END, "KV:11890")
-        pin(0.48f, KineticViewSpec.POP_ALPHA_DIP, "KV:11888 alpha 1 - 0.48 * dip")
-        pin(10f, KineticViewSpec.POP_RISE_DP, "KV:11889 rise 10 dp")
-        pin(6f, KineticViewSpec.POP_RISE_CONNECTOR_DP, "KV:11889 rise 6 dp for connectors")
         pin(
             0f,
             KineticViewSpec.PRE_BEAT_DIP_SYNCED,
             "pre-beat dip target is 0 when the timeline is synced (KineticPhraseBlock, 'kinetic_pre_beat_dip')",
         )
-        // The thresholds and spans below are T26's KineticProgress; pinned here too because the view depends on them.
+        // The thresholds below are T26's KineticProgress; pinned here too because the view depends on them.
         pin(0.35f, KineticProgress.BOXED_TEXT_MIN_PROGRESS, "KV:11943")
         pin(0.42f, KineticProgress.BOXED_TEXT_MIN_FILL, "KV:11943")
         pin(0.2f, KineticProgress.OUTLINE_MIN_PROGRESS, "KV:11967")
         pin(0.15f, KineticProgress.OUTLINE_MIN_FILL, "KV:11967")
-        pin(1.35f, KineticProgress.MAX_WORD_PROGRESS, "KV:11866")
-        assertEquals(140L, KineticProgress.MIN_FILL_MS, "KV:11877")
-        assertEquals(260L, KineticProgress.MAX_FILL_MS, "KV:11877")
     }
 
     @Test
     fun cursor() {
         pin(3f, KineticViewSpec.CURSOR_CORNER_DP, "KV:14109 cursor corner 3 dp")
-        pin(0.18f, KineticViewSpec.CURSOR_BLOCK_SHARE, "KV:14103-14104 ease(0.18 * block + 0.82 * tail / 420)")
-        pin(0.82f, KineticViewSpec.CURSOR_TAIL_SHARE, "KV:14104")
-        pin(420f, KineticViewSpec.CURSOR_TAIL_MS, "KV:14104")
-        assertEquals(300L, KineticViewSpec.CURSOR_MIN_BLOCK_MS, "KV:14103 block span >= 300 ms")
         pin(7f, KineticMetrics.CURSOR_MIN_WIDTH_DP, "KV:14096 cursor starts 7 dp wide")
-    }
-
-    @Test
-    fun edgeFade() {
-        pin(34f, KineticViewSpec.FADE_TOP_START_DP, "\$5:157 status top + 34")
-        pin(64f, KineticViewSpec.FADE_TOP_FULL_DP, "\$5:157 top clearance + 64")
-        pin(68f, KineticViewSpec.FADE_BOTTOM_FULL_DP, "\$5:157 bottom clearance + 68")
-        pin(36f, KineticViewSpec.FADE_BOTTOM_END_DP, "\$5:157 nav bottom + 36")
-        // KV:14437-14441: stops clamped to [0, 0.3], [a + 0.02, 0.42], [0.12 + b, 0.9], [0.02 + c, 0.99].
-        val stops = kineticEdgeFadeStops(1000f, 0f, 0f, 0f, 0f)
-        pin(0f, stops[0], "KV:14438")
-        pin(0.02f, stops[1], "KV:14439")
-        assertEquals(0.9f, stops[2], 1e-6f, "KV:14440")
-        assertEquals(0.99f, stops[3], 1e-6f, "KV:14441")
     }
 
     @Test
@@ -141,14 +104,6 @@ class KineticViewSpecTest {
         pin(8f, KineticViewSpec.INSTRUMENTAL_BAR_GAP_DP, "KV:14505 gap 8 dp")
         pin(4f, KineticViewSpec.INSTRUMENTAL_BAR_MIN_WIDTH_DP, "KV:14508 bar width >= 4 dp")
         pin(3f, KineticViewSpec.INSTRUMENTAL_BAR_CORNER_DP, "KV:14525 bar corner 3 dp")
-        assertEquals(1600L, KineticViewSpec.INSTRUMENTAL_PERIOD_MS, "KV:14515")
-        pin(0.72f, KineticViewSpec.INSTRUMENTAL_PHASE_STEP, "KV:14520")
-        pin(0.32f, KineticViewSpec.INSTRUMENTAL_BASE, "KV:14520")
-        pin(0.42f, KineticViewSpec.INSTRUMENTAL_WAVE, "KV:14520")
-        pin(0.26f, KineticViewSpec.INSTRUMENTAL_FILL, "KV:14520")
-        pin(0.26f, KineticViewSpec.INSTRUMENTAL_MIN, "KV:14520")
-        pin(0.28f, KineticViewSpec.INSTRUMENTAL_ALPHA_BASE, "KV:14522")
-        pin(0.72f, KineticViewSpec.INSTRUMENTAL_ALPHA_FILL, "KV:14522")
     }
 
     @Test

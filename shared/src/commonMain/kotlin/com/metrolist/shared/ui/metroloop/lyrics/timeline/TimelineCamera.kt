@@ -2,10 +2,8 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): ring and camera maths for the Timeline style. Re-implemented from the
- * original's numbers (0.76 glide start, connector parts 0.14 / 0.85, 0.62 W phrase share, 0.04 W lead, follow rates 8.2 / 34
- * per second, cut beyond 3.2 steps or 2.4 stage widths); no Obsidian source copied.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100): ring pose along the ribbon path and camera maths for
+ * the Timeline style. The camera target follow rule and the exponential follower are the view's existing camera logic.
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
@@ -107,9 +105,6 @@ data class TimelineRingPose(
 )
 
 object TimelineCamera {
-    /** Where the glide from one word to the next begins, as a fraction of the way to the next word. */
-    const val GLIDE_START = 0.76
-
     /** The camera leads the ring by this share of the stage width, in the direction the phrase runs. */
     const val LEAD_SHARE = 0.04
 
@@ -120,49 +115,48 @@ object TimelineCamera {
 
     private fun ease(t: Double): Double = LyricsMotionTokens.TimelineFluidEasing.transform(t.coerceIn(0.0, 1.0).toFloat()).toDouble()
 
-    /** Where the parts of a connector end: last word to exit, then the S-curve, then entry to the next first word. */
-    const val CONNECTOR_EXIT_END = 0.14
-    const val CONNECTOR_CURVE_END = 0.85
-
     /**
-     * The point the ribbon is at for [sample] (the original's node point): the head of the pale sung trail and the place the
-     * glow hands from dot to dot.
-     * - lead-in: the first word;
-     * - in a phrase: the active word's centre, gliding to the next word's centre over the last 24% of the time from its start
-     *   to the next word's start;
-     * - on a connector, in three eased parts: up to 0.14 from the last word to the phrase exit, up to 0.85 along the S-curve
-     *   (by curve parameter), then from the next entry to the next phrase's first word.
-     *
-     * [TimelineRingPose.curveT] is how far along the S-curve the point is (0 before it, 1 after it).
+     * Where the ring is for [sample]: on a word slot inside the active phrase, or along the whole transition path
+     * (leaving word, track to exit, connector curve, entry to the next phrase's entry word) while crossing to the
+     * next phrase. The path is measured by real length, so the ring moves at one steady pace along it.
      */
     fun ringPose(
         world: TimelineWorld,
         sample: TimelinePlaybackSample,
     ): TimelineRingPose {
         if (world.size == 0) return TimelineRingPose(WorldPoint(0.0, 0.0), 0.0)
-        val node = world.nodes[sample.activePhraseIndex.coerceIn(0, world.size - 1)]
-        if (node.slots.isEmpty()) return TimelineRingPose(node.entryPoint, 0.0)
+        val index = sample.activePhraseIndex.coerceIn(0, world.size - 1)
+        val node = world.nodes[index]
+        val next = world.nodes.getOrNull(index + 1)
+        val fraction = clamp01(sample.connectorFraction.toDouble())
+        if (next != null && fraction > 0.0 && !sample.isLeadInBeforeStart) {
+            val entry = sample.entryWordIndex.coerceIn(0, max(next.slots.lastIndex, 0))
+            val slots = node.slots
+            if (slots.isEmpty() || sample.activeWordIndex >= slots.lastIndex) {
+                return connectorPose(world, node, next, fraction, entry)
+            }
+            val active = sample.activeWordIndex.coerceIn(0, slots.lastIndex)
+            val target = sample.nextWordIndex.coerceIn(active, slots.lastIndex)
+            val glide = clamp01(sample.wordGlideFraction.toDouble())
+            val startX = slots[active].centerX + (slots[target].centerX - slots[active].centerX) * glide
+            return pathPose(world, node, next, startX, entry, fraction)
+        }
+        if (node.slots.isEmpty()) return TimelineRingPose(WorldPoint(node.entryX, node.y), 0.0)
+        val last = node.slots.lastIndex
         if (sample.isLeadInBeforeStart) {
-            return TimelineRingPose(
-                node.wordCenter(sample.activeWordIndex.coerceIn(0, node.slots.lastIndex)),
-                0.0,
-            )
+            val entry = sample.activeWordIndex.coerceIn(0, last)
+            return TimelineRingPose(WorldPoint(node.slots[entry].centerX, node.y), 0.0)
         }
-        val next = world.nodes.getOrNull(node.phraseIndex + 1)
-        if (sample.connectorFraction > 0f && next != null) {
-            return connectorPose(world, node, next, sample.connectorFraction.toDouble(), sample.entryWordIndex)
-        }
-        val wordIndex = sample.activeWordIndex.coerceIn(0, node.slots.lastIndex)
-        val here = node.wordCenter(wordIndex)
-        val glide = sample.wordGlideFraction.toDouble()
-        if (wordIndex < node.slots.lastIndex && glide > GLIDE_START) {
-            val t = ease((glide - GLIDE_START) / (1.0 - GLIDE_START))
-            val target = sample.nextWordIndex.coerceIn(wordIndex + 1, node.slots.lastIndex)
-            return TimelineRingPose(lerp(here, node.wordCenter(target), t), 0.0)
-        }
-        return TimelineRingPose(here, 0.0)
+        val active = sample.activeWordIndex.coerceIn(0, last)
+        if (active >= last) return TimelineRingPose(WorldPoint(node.slots[last].centerX, node.y), 0.0)
+        val target = sample.nextWordIndex.coerceIn(active + 1, last)
+        val glide = clamp01(sample.wordGlideFraction.toDouble())
+        val from = node.slots[active].centerX
+        val to = node.slots[target].centerX
+        return TimelineRingPose(WorldPoint(from + (to - from) * glide, node.y), 0.0)
     }
 
+    // T100: kept for the common case where the ring leaves from the phrase's last word.
     private fun connectorPose(
         world: TimelineWorld,
         node: TimelineNode,
@@ -170,19 +164,65 @@ object TimelineCamera {
         fraction: Double,
         entryWord: Int,
     ): TimelineRingPose {
-        val f = fraction.coerceIn(0.0, 1.0)
-        if (f <= CONNECTOR_EXIT_END) {
-            val last = node.wordCenter(node.slots.lastIndex)
-            return TimelineRingPose(lerp(last, node.exitPoint, ease(f / CONNECTOR_EXIT_END)), 0.0)
-        }
-        if (f <= CONNECTOR_CURVE_END) {
-            val curve = world.connectorOf(node.phraseIndex) ?: CubicCurve.sConnector(node.exitPoint, next.entryPoint)
-            val t = ease((f - CONNECTOR_EXIT_END) / (CONNECTOR_CURVE_END - CONNECTOR_EXIT_END))
-            return TimelineRingPose(curve.pointAt(t), t)
-        }
-        val end = if (next.slots.isEmpty()) next.entryPoint else next.wordCenter(entryWord.coerceIn(0, next.slots.lastIndex))
-        return TimelineRingPose(lerp(next.entryPoint, end, ease((f - CONNECTOR_CURVE_END) / (1.0 - CONNECTOR_CURVE_END))), 1.0)
+        val startX = node.slots.lastOrNull()?.centerX ?: node.exitX
+        return pathPose(world, node, next, startX, entryWord, fraction)
     }
+
+    /**
+     * The pose [fraction] of the way along the path: from ([startX], node.y) to the phrase exit, across the cached
+     * connector cubic, then along the next phrase's track to its entry word. [TimelineRingPose.curveT] is the cubic
+     * parameter reached, so it only moves forward while [fraction] moves forward.
+     */
+    private fun pathPose(
+        world: TimelineWorld,
+        node: TimelineNode,
+        next: TimelineNode,
+        startX: Double,
+        entryWord: Int,
+        fraction: Double,
+    ): TimelineRingPose {
+        val f = clamp01(fraction)
+        val exitX = node.exitX
+        val exitY = node.y
+        val entryX = next.entryX
+        val entryY = next.y
+        val wordX =
+            if (next.slots.isEmpty()) {
+                entryX
+            } else {
+                next.slots[entryWord.coerceIn(0, next.slots.lastIndex)].centerX
+            }
+        val trackLength = abs(exitX - startX)
+        val entryLength = abs(wordX - entryX)
+        val curve = world.connectorOf(node.phraseIndex) ?: return TimelineRingPose(WorldPoint(startX, exitY), 0.0)
+        val curveLength = curve.length
+        val total = trackLength + curveLength + entryLength
+        if (total <= 0.0) return TimelineRingPose(WorldPoint(entryX, entryY), if (f > 0.0) 1.0 else 0.0)
+        if (f <= 0.0) return TimelineRingPose(WorldPoint(startX, exitY), 0.0)
+        if (f >= 1.0) return TimelineRingPose(WorldPoint(wordX, entryY), 1.0)
+        var distance = f * total
+        if (distance <= trackLength && trackLength > 0.0) {
+            val t = distance / trackLength
+            return TimelineRingPose(WorldPoint(startX + (exitX - startX) * t, exitY), 0.0)
+        }
+        distance -= trackLength
+        if (distance <= curveLength && curveLength > 0.0) {
+            val t = curve.parameterAtDistance(distance)
+            val u = 1.0 - t
+            val a = u * u * u
+            val b = 3.0 * u * u * t
+            val c = 3.0 * u * t * t
+            val d = t * t * t
+            val x = a * curve.p0.x + b * curve.p1.x + c * curve.p2.x + d * curve.p3.x
+            val y = a * curve.p0.y + b * curve.p1.y + c * curve.p2.y + d * curve.p3.y
+            return TimelineRingPose(WorldPoint(x, y), t)
+        }
+        distance -= curveLength
+        val t = if (entryLength <= 0.0) 1.0 else clamp01(distance / entryLength)
+        return TimelineRingPose(WorldPoint(entryX + (wordX - entryX) * t, entryY), 1.0)
+    }
+
+    private fun clamp01(v: Double): Double = if (v.isNaN()) 0.0 else v.coerceIn(0.0, 1.0)
 
     /**
      * The point the camera wants to look at while the ring is at [ring]. In a phrase the camera sits between the

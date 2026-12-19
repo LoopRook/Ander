@@ -2,29 +2,23 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): playback position to ring state for the Timeline style.
- * Re-implemented from recorded parameters (1800 ms gap rule, 0.72 word fraction, instrumental window);
- * no Obsidian source copied.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100): playback position to ring state for the Timeline style.
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
-
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Turns a playback position into a [TimelinePlaybackSample]: which phrase and word the ring is on, how far it
  * has glided, and how far along the connector to the next phrase it is.
  *
+ * Design: the ring sits on a word's dot while the word is sung (for the last word of a phrase: until shortly before the
+ * next phrase), then travels the whole remaining path at one calm speed, arriving at the next phrase's entry word
+ * exactly when that phrase starts. Long gaps are rested on the last word: the journey always takes at most
+ * [CONNECTOR_TRAVEL_MS] so it never creeps through a silence.
+ *
  * Pure and allocation-light: one binary search per call, so a song with thousands of phrases costs the same as one
  * with ten. Every output depends only on [phrases] and the position, so it is safe to call from any frame, in any
  * order (seeking back and forth gives the same answers as playing).
- *
- * Matches the original's interpolator (TimelinePlaybackInterpolator.sample), including the end of a phrase: when the next
- * phrase follows within [TIGHT_GAP_MS], the connector runs inside the last word from 72% of it. One deliberate difference:
- * the rail runs on into the connector instead of jumping to 1 (nothing drawn reads the rail during a connector, so it only
- * keeps the value continuous).
  */
 class TimelineInterpolator(
     private val phrases: List<TimelinePhrase>,
@@ -35,7 +29,12 @@ class TimelineInterpolator(
     private val leadIn =
         phrases.firstOrNull()?.let { first ->
             val entry = entryWordIndex(first.words)
-            TimelinePlaybackSample.LeadIn.copy(activeWordIndex = entry, nextWordIndex = entry + 1)
+            TimelinePlaybackSample.LeadIn.copy(
+                activePhraseIndex = 0,
+                activeWordIndex = entry,
+                nextWordIndex = nextWordIndex(first.words, entry),
+                entryWordIndex = entry,
+            )
         } ?: TimelinePlaybackSample.LeadIn
 
     fun sample(positionMs: Long): TimelinePlaybackSample = sample(positionMs.toDouble())
@@ -54,6 +53,7 @@ class TimelineInterpolator(
 
     /** The last phrase that has started at [positionMs] (0 before the first one). */
     fun activePhraseIndexAt(positionMs: Double): Int {
+        if (positionMs.isNaN()) return 0
         var lo = 0
         var hi = starts.size - 1
         var found = 0
@@ -74,35 +74,7 @@ class TimelineInterpolator(
         phrase: TimelinePhrase,
         next: TimelinePhrase,
         pos: Double,
-    ): TimelinePlaybackSample {
-        val phraseEnd = phrase.endMs.toDouble()
-        val gap = next.startMs - phraseEnd
-        val connector =
-            when {
-                gap < TIGHT_GAP_MS -> {
-                    1.0
-                }
-
-                gap <= SHORT_GAP_MS -> {
-                    (pos - phraseEnd) / gap
-                }
-
-                else -> {
-                    val window = min(LONG_GAP_WINDOW_MS, gap - min(320.0, gap / 4.0))
-                    (pos - (next.startMs - window)) / window
-                }
-            }
-        return TimelinePlaybackSample(
-            activePhraseIndex = index,
-            activeWordIndex = phrase.words.lastIndex,
-            activeWordFraction = 1f,
-            wordGlideFraction = 1f,
-            phraseRailFraction = 1f,
-            connectorFraction = clamp01(connector).toFloat(),
-            isLeadInBeforeStart = false,
-            entryWordIndex = entryWordIndex(next.words),
-        )
-    }
+    ): TimelinePlaybackSample = transitionSample(index, phrase, next, pos)
 
     private fun phraseSample(
         index: Int,
@@ -110,69 +82,122 @@ class TimelineInterpolator(
         next: TimelinePhrase?,
         pos: Double,
     ): TimelinePlaybackSample {
+        if (next != null) {
+            val travelStart = travelStartMs(phrase, next)
+            if (pos >= travelStart) return transitionSample(index, phrase, next, pos)
+        }
         val words = phrase.words
-        val wordIndex = activeWordIndexAt(words, pos)
-        val word = words[wordIndex]
-        val start = word.startMs.toDouble()
-        val fraction = clamp01((pos - start) / (max(word.endMs.toDouble(), start + MIN_WORD_SPAN_MS) - start))
-        // The glide runs from the word's start to the next word's start, across any gap between them, as the original's ring
-        // does (its glide input is the phrase rail fraction, made from this span, not the word's own fraction). A next word
-        // that starts no later than this one does not count.
-        val nextWord = words.getOrNull(wordIndex + 1)?.takeIf { it.startMs > word.startMs }
-        val glideEnd =
-            when {
-                nextWord != null -> nextWord.startMs.toDouble()
-                word.endMs > word.startMs -> word.endMs.toDouble()
-                else -> start + FALLBACK_WORD_MS
-            }
-        val glide = clamp01((pos - start) / max(glideEnd - start, 1.0))
-        // The word that becomes active when the next start comes: the last of the words starting then (T34).
-        val target = if (nextWord != null) activeWordIndexAt(words, nextWord.startMs.toDouble()) else wordIndex + 1
-        val connector = if (wordIndex == words.lastIndex && next != null) tailConnector(phrase, word, next, pos, glide) else 0.0
-        val baseRail = if (words.size == 1) glide else (wordIndex + glide * (target - wordIndex).coerceAtLeast(1)) / words.size
-        // The rail runs on into the connector instead of jumping to 1, so the lit track never snaps.
-        val rail = (baseRail + (1.0 - baseRail) * clamp01(connector)).toFloat()
+        if (words.isEmpty()) {
+            return TimelinePlaybackSample(
+                activePhraseIndex = index,
+                activeWordIndex = 0,
+                activeWordFraction = 0f,
+                wordGlideFraction = 0f,
+                phraseRailFraction = 0f,
+                connectorFraction = 0f,
+                isLeadInBeforeStart = false,
+                nextWordIndex = 1,
+                entryWordIndex = next?.let { entryWordIndex(it.words) } ?: 0,
+            )
+        }
+        val word = activeWordIndexAt(words, pos)
+        val wordFraction = activeWordFractionAt(words, word, pos)
+        val glide = glideAt(words, word, pos)
+        val rail = railAt(phrase, pos)
         return TimelinePlaybackSample(
             activePhraseIndex = index,
-            activeWordIndex = wordIndex,
-            activeWordFraction = fraction.toFloat(),
+            activeWordIndex = word,
+            activeWordFraction = wordFraction.toFloat(),
             wordGlideFraction = glide.toFloat(),
-            phraseRailFraction = rail,
-            connectorFraction = clamp01(connector).toFloat(),
+            phraseRailFraction = rail.toFloat(),
+            connectorFraction = 0f,
             isLeadInBeforeStart = false,
-            nextWordIndex = target,
-            entryWordIndex = if (next != null) entryWordIndex(next.words) else 0,
+            nextWordIndex = nextWordIndex(words, word),
+            entryWordIndex = next?.let { entryWordIndex(it.words) } ?: 0,
         )
     }
 
     /**
-     * The connector at the end of a phrase that is followed at once by another phrase (the gap is under [TIGHT_GAP_MS]), as in
-     * the original:
-     * - a lyric phrase: 0 until 72% of the last word (its start to its end, or to start + 120 ms when it has no length), then
-     *   linear to 1 at the word's end, where it holds until the next phrase starts;
-     * - an instrumental phrase: the last `min(900, max(0.3 x the last dot's length, 180))` ms before the phrase end.
+     * A sample while the ring is leaving [phrase] for [next]. The word and glide fields stay at the values they had
+     * when the journey began, so the ring starts from exactly the point it rested on; [connectorFraction] eases over
+     * the whole journey from that point to [next]'s entry word.
      */
-    private fun tailConnector(
+    private fun transitionSample(
+        index: Int,
         phrase: TimelinePhrase,
-        word: TimelineWord,
         next: TimelinePhrase,
         pos: Double,
-        glide: Double,
-    ): Double {
-        val phraseEnd = phrase.endMs.toDouble()
-        if (next.startMs - phraseEnd >= TIGHT_GAP_MS) return 0.0
-        if (phrase.isInstrumental) {
-            val window =
-                min(INSTRUMENTAL_WINDOW_MAX_MS, max(INSTRUMENTAL_WINDOW_SHARE * (word.endMs - word.startMs), MIN_CONNECTOR_WINDOW_MS))
-            val remaining = phraseEnd - pos
-            return if (remaining < 0.0 || remaining >= window) 0.0 else 1.0 - remaining / window
+    ): TimelinePlaybackSample {
+        val words = phrase.words
+        val nextStart = next.startMs.toDouble()
+        val travelStart = travelStartMs(phrase, next)
+        val window = nextStart - travelStart
+        val raw =
+            when {
+                window <= 0.0 -> if (pos >= nextStart) 1.0 else 0.0
+                else -> clamp01((pos - travelStart) / window)
+            }
+        val eased = smoothstep(raw)
+        val entry = entryWordIndex(next.words)
+        if (words.isEmpty()) {
+            return TimelinePlaybackSample(
+                activePhraseIndex = index,
+                activeWordIndex = 0,
+                activeWordFraction = 1f,
+                wordGlideFraction = 0f,
+                phraseRailFraction = eased.toFloat(),
+                connectorFraction = eased.toFloat(),
+                isLeadInBeforeStart = false,
+                nextWordIndex = 1,
+                entryWordIndex = entry,
+            )
         }
-        return (glide - CONNECTOR_START_FRACTION) / (1.0 - CONNECTOR_START_FRACTION)
+        val frozenWord = activeWordIndexAt(words, travelStart)
+        val frozenGlide = glideAt(words, frozenWord, travelStart)
+        val wordNow = activeWordFractionAt(words, frozenWord, pos)
+        val rail = railAt(phrase, pos)
+        return TimelinePlaybackSample(
+            activePhraseIndex = index,
+            activeWordIndex = frozenWord,
+            activeWordFraction = wordNow.toFloat(),
+            wordGlideFraction = frozenGlide.toFloat(),
+            phraseRailFraction = rail.toFloat(),
+            connectorFraction = eased.toFloat(),
+            isLeadInBeforeStart = false,
+            nextWordIndex = nextWordIndex(words, frozenWord),
+            entryWordIndex = entry,
+        )
     }
 
     /**
-     * The word sung at [pos]: the last word that has started. Before the first word starts it is the word the phrase starts
-     * on ([entryWordIndex]), so the ring does not wait on a word that is passed over the moment singing begins.
+     * When the journey to [next] begins. The ring lingers on the last word for [LAST_WORD_DWELL_SHARE] of its length,
+     * and never starts later than [CONNECTOR_TRAVEL_MS] before [next] starts. If the last word is zero-length or too
+     * short to leave a display frame of travel, the ring uses the same lead time as an overlap, never before its phrase.
+     */
+    private fun travelStartMs(
+        phrase: TimelinePhrase,
+        next: TimelinePhrase,
+    ): Double {
+        val nextStart = next.startMs.toDouble()
+        if (nextStart <= phrase.startMs) return nextStart
+        val desired = nextStart - CONNECTOR_TRAVEL_MS
+        val last = phrase.words.lastOrNull()
+        if (last == null) return desired.coerceIn(phrase.startMs.toDouble(), nextStart)
+        val duration = last.durationMs.coerceAtLeast(0L)
+        if (duration <= 0L) return desired.coerceIn(phrase.startMs.toDouble(), nextStart)
+        val dwellUntil = last.startMs + LAST_WORD_DWELL_SHARE * duration
+        val raw = maxOf(dwellUntil, desired)
+        if (raw < nextStart && nextStart - raw >= MIN_TRAVEL_WINDOW_MS) {
+            return raw.coerceAtLeast(phrase.startMs.toDouble())
+        }
+        // No room after the last word (an overlap, a very short word or a zero-length ending): glide over the lead time.
+        return desired.coerceIn(phrase.startMs.toDouble(), nextStart)
+    }
+
+    /**
+     * The word sung at [pos]: the last word that has started. Before the first word starts it is the word the phrase
+     * starts on ([entryWordIndex]), so the ring does not wait on a word that is passed over the moment singing
+     * begins.
      */
     private fun activeWordIndexAt(
         words: List<TimelineWord>,
@@ -195,7 +220,7 @@ class TimelineInterpolator(
         return found
     }
 
-    /** The word a phrase starts on: its first word, or the last of the words that start with it (T34 keeps such words in order). */
+    /** The word a phrase starts on: its first word, or the last of the words that start with it. */
     private fun entryWordIndex(words: List<TimelineWord>): Int {
         if (words.isEmpty()) return 0
         var k = 0
@@ -203,20 +228,78 @@ class TimelineInterpolator(
         return k
     }
 
-    companion object {
-        /** Phrases closer than this have no gap: the connector runs inside the last word. */
-        const val TIGHT_GAP_MS = 120.0
+    /**
+     * The next word the ring glides to: the next word, or the last of a group that starts together (the one that
+     * becomes active). For the last word this is one past the end.
+     */
+    private fun nextWordIndex(
+        words: List<TimelineWord>,
+        word: Int,
+    ): Int {
+        if (words.isEmpty()) return 1
+        if (word >= words.lastIndex) return word + 1
+        val next = word + 1
+        val start = words[next].startMs
+        var j = next
+        while (j + 1 < words.size && words[j + 1].startMs == start) j++
+        return j
+    }
 
-        /** A gap up to this long is crossed by the connector over its whole length. */
-        const val SHORT_GAP_MS = 1800.0
-        const val LONG_GAP_WINDOW_MS = 1600.0
-        const val CONNECTOR_START_FRACTION = 0.72
-        const val MIN_CONNECTOR_WINDOW_MS = 180.0
-        const val INSTRUMENTAL_WINDOW_MAX_MS = 900.0
-        const val INSTRUMENTAL_WINDOW_SHARE = 0.3
-        const val MIN_WORD_SPAN_MS = 80.0
-        const val FALLBACK_WORD_MS = 120.0
+    private fun activeWordFractionAt(
+        words: List<TimelineWord>,
+        word: Int,
+        pos: Double,
+    ): Double {
+        val w = words.getOrNull(word) ?: return 0.0
+        if (pos < w.startMs) return 0.0
+        val duration = w.endMs - w.startMs
+        if (duration <= 0L) return 1.0
+        return clamp01((pos - w.startMs) / duration.toDouble())
+    }
+
+    private fun glideAt(
+        words: List<TimelineWord>,
+        word: Int,
+        pos: Double,
+    ): Double {
+        val w = words.getOrNull(word) ?: return 0.0
+        val next = nextWordIndex(words, word)
+        if (next >= words.size) return activeWordFractionAt(words, word, pos)
+        val from = w.startMs.toDouble()
+        val to = words[next].startMs.toDouble()
+        if (to <= from) return if (pos >= to) 1.0 else 0.0
+        return clamp01((pos - from) / (to - from))
+    }
+
+    /**
+     * How far along the phrase's track the ring is: the real elapsed share from the first word's start to the last
+     * word's end, so words move by their own timing and the track stays open through the last word until it ends.
+     */
+    private fun railAt(
+        phrase: TimelinePhrase,
+        pos: Double,
+    ): Double {
+        val words = phrase.words
+        if (words.isEmpty()) return 0.0
+        val from = words.first().startMs.toDouble()
+        val to = words.last().endMs.toDouble()
+        val span = to - from
+        if (span <= 0.0) return if (pos >= to) 1.0 else 0.0
+        return clamp01((pos - from) / span)
+    }
+
+    companion object {
+        /** The share of its length the ring stays on a phrase's last word before setting off. */
+        const val LAST_WORD_DWELL_SHARE = 0.65
+
+        /** The longest the ring takes to travel from a phrase's last word to the next phrase's entry word. */
+        const val CONNECTOR_TRAVEL_MS = 460.0
+
+        /** The shortest travel window worth animating before a near word or zero-length ending uses the lead time. */
+        private const val MIN_TRAVEL_WINDOW_MS = 16.0
 
         private fun clamp01(v: Double): Double = if (v.isNaN()) 0.0 else v.coerceIn(0.0, 1.0)
+
+        private fun smoothstep(t: Double): Double = t * t * (3.0 - 2.0 * t)
     }
 }

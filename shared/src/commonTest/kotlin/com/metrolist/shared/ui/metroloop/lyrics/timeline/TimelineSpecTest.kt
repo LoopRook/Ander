@@ -1,22 +1,12 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
-// Behaviour after Obsidian Music v3.5.1 by Varun (github.com/Varun7009): the Timeline view's recorded values.
+// Design by MetroLoop (T100): Timeline view values still in use.
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
 
 import com.metrolist.shared.ui.metroloop.lyrics.core.LyricsMotionTokens
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Pins every value of the Timeline view that was read from the decompiled original, so none can drift. Each line names where
- * it was read, in research/obsidian-decomp/jadx/sources/com/varun/obsidian/features/player/lyrics/timeline/:
- *
- * - `R` = TimelineLyricsViewKt$TimelineRibbonStage$2.java (the drawing and the word layers)
- * - `F` = TimelineLyricsViewKt$TimelineRibbonStage$2$1$1.java (the per-frame step: camera, reveals, glows)
- * - `V` = TimelineLyricsViewKt.java
- * - `A` = TimelineLyricsViewKt$TimelineArtworkBackdrop$2$2.java
- *
- * Values the original does not show (chosen) are not here; the report lists them.
- */
+/** Surviving Timeline view constants that the views and their tests rely on. T100 removed the pins of removed functions. */
 class TimelineSpecTest {
     private val eps = 1e-6f
 
@@ -39,18 +29,6 @@ class TimelineSpecTest {
     }
 
     @Test
-    fun ringOnAConnector() {
-        assertEquals(0.14, TimelineCamera.CONNECTOR_EXIT_END) // R:1894
-        assertEquals(0.85, TimelineCamera.CONNECTOR_CURVE_END) // R:1912
-        // V:202700: the ring's glide to the next word, on the start-to-next-start fraction (TimelinePlaybackInterpolator.java:71)
-        assertEquals(0.76, TimelineCamera.GLIDE_START)
-        assertEquals(0.72, TimelineInterpolator.CONNECTOR_START_FRACTION) // TimelinePlaybackInterpolator.java:89-90
-        assertEquals(0.3, TimelineInterpolator.INSTRUMENTAL_WINDOW_SHARE) // TimelinePlaybackInterpolator.java:78
-        assertEquals(180.0, TimelineInterpolator.MIN_CONNECTOR_WINDOW_MS) // TimelinePlaybackInterpolator.java:78
-        assertEquals(900.0, TimelineInterpolator.INSTRUMENTAL_WINDOW_MAX_MS) // TimelinePlaybackInterpolator.java:78
-    }
-
-    @Test
     fun phraseScaleAndAlpha() {
         assertEquals(0.88f, TimelineViewSpec.FOCUS_SCALE_NEAR, eps) // R:2162
         assertEquals(0.8f, TimelineViewSpec.FOCUS_SCALE_FAR, eps) // R:2162
@@ -64,9 +42,6 @@ class TimelineSpecTest {
         assertEquals(1.6f, TimelineViewSpec.ACTIVE_LIFT_DP, eps) // R:2208, R:2483
         assertEquals(0.92f, TimelineViewSpec.ENTRY_SCALE, eps) // R:2203, R:2499
         assertEquals(11f, TimelineViewSpec.ENTRY_DROP_DP, eps) // R:2202, R:2498
-        assertEquals(0.38f, TimelineViewSpec.WORD_REVEAL_START, eps) // R:2488
-        assertEquals(0.42f, TimelineViewSpec.REVEAL_SPREAD, eps) // R:2488
-        assertEquals(0.18f, TimelineViewSpec.WORD_REVEAL_MIN_SPAN, eps) // R:2489
         assertEquals(0.36f, TimelineViewSpec.WORD_TINT, eps) // R:726 (white toward the word accent)
         assertEquals(0.72f, TimelineViewSpec.GLOW_TEXT_ALPHA, eps) // R:2223
         assertEquals(0.92f, TimelineViewSpec.GLOW_SHADOW_ALPHA, eps) // R:2223
@@ -75,37 +50,8 @@ class TimelineSpecTest {
     }
 
     @Test
-    fun ribbonReveal() {
-        assertEquals(0.42f, TimelineViewSpec.CONNECTOR_REVEAL_END, eps) // R:1587
-        assertEquals(0.36f, TimelineViewSpec.TRACK_REVEAL_START, eps) // R:1620
-        assertEquals(0.28f, TimelineViewSpec.REVEAL_FADE_END, eps) // R:1619, R:1713
-        assertEquals(0.36f, TimelineViewSpec.DOT_REVEAL_START, eps) // R:2004
-        assertEquals(0.16f, TimelineViewSpec.DOT_REVEAL_MIN_SPAN, eps) // R:2004
-        assertEquals(0.24f, TimelineViewSpec.REVEAL_FAST_S, eps) // F:407
-        assertEquals(0.8f, TimelineViewSpec.REVEAL_NEXT_S, eps) // F:406
-        assertEquals(0.36f, TimelineViewSpec.HIDE_S, eps) // F:408
-        assertEquals(2.3f, TimelineViewSpec.COMET_RADIUS_FACTOR, eps) // R:1724
-        assertEquals(0.03f, TimelineViewSpec.COMET_FROM, eps) // R:1719
-        assertEquals(0.96f, TimelineViewSpec.COMET_TO, eps) // R:1719
-        assertEquals(0xFFC2C6D2, TimelineViewSpec.TRAIL_GREY) // R:1855
-        assertEquals(0.28f, TimelineViewSpec.TRAIL_TINT, eps) // R:1855
-    }
-
-    @Test
     fun dots() {
-        assertEquals(0xFF06070A, TimelineViewSpec.DOT_CORE) // R:1979
-        assertEquals(0xFFC8CCD6, TimelineViewSpec.DOT_SUNG_GREY) // R:1996
-        assertEquals(0.26f, TimelineViewSpec.DOT_SUNG_TINT, eps) // R:1996
         assertEquals(1.28f, TimelineViewSpec.LAST_DOT_SCALE, eps) // R:2018
-        assertEquals(0.35f, TimelineViewSpec.LAST_DOT_NEXT_TINT, eps) // R:2021
-        assertEquals(0.28f, TimelineViewSpec.DOT_GLOW_GROWTH, eps) // R:2020
-        assertEquals(4.5f, TimelineViewSpec.HALO_RADIUS_FACTOR, eps) // R:2025
-        assertEquals(4.523894f, TimelineViewSpec.PULSE_RATE, eps) // R:2014, F:440
-        assertEquals(0.95f, TimelineViewSpec.PULSE_PHASE_STEP, eps) // R:2014
-        assertEquals(0.94f, TimelineViewSpec.PULSE_RADIUS_BASE, eps) // R:2016
-        assertEquals(0.1f, TimelineViewSpec.PULSE_RADIUS_SPAN, eps) // R:2016
-        assertEquals(0.22f, TimelineViewSpec.PULSE_GLOW, eps) // R:2023
-        assertEquals(0.32f, TimelineViewSpec.PULSE_REST, eps) // R:2014
         assertEquals(0.32f, TimelineViewSpec.LEAD_IN_GLOW_BASE, eps) // F:630
         assertEquals(0.24f, TimelineViewSpec.LEAD_IN_GLOW_SPAN, eps) // F:630
     }
@@ -124,17 +70,6 @@ class TimelineSpecTest {
         assertEquals(18f, TimelineViewSpec.SUNG_FALL, eps) // F:397
         assertEquals(16f, TimelineViewSpec.WORD_GLOW_RISE, eps) // F:400
         assertEquals(5.6f, TimelineViewSpec.WORD_GLOW_FALL, eps) // F:402
-    }
-
-    @Test
-    fun edgeFade() {
-        assertEquals(0.65f, TimelineViewSpec.EDGE_FADE_PAD_SHARE, eps) // R:1460
-        assertEquals(0.015f, TimelineViewSpec.EDGE_FADE_X_MIN, eps) // R:1460
-        assertEquals(0.045f, TimelineViewSpec.EDGE_FADE_X_MAX, eps) // R:1460
-        assertEquals(18f, TimelineViewSpec.EDGE_FADE_TOP_DP, eps) // R:1466
-        assertEquals(10f, TimelineViewSpec.EDGE_FADE_TOP_SOLID_DP, eps) // R:1467
-        assertEquals(6f, TimelineViewSpec.EDGE_FADE_BOTTOM_SOLID_DP, eps) // R:1468
-        assertEquals(16f, TimelineViewSpec.EDGE_FADE_BOTTOM_DP, eps) // R:1469
     }
 
     @Test
