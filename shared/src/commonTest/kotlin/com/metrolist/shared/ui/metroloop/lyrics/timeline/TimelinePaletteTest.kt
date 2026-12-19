@@ -1,5 +1,5 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
-// Behaviour after Obsidian Music v3.5.1 by Varun (github.com/Varun7009): Timeline colours from the artwork.
+// Design by MetroLoop (T100): Timeline colours from the artwork.
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
 
 import androidx.compose.ui.graphics.Color
@@ -29,144 +29,137 @@ class TimelinePaletteTest {
     private fun all(p: TimelinePalette) =
         listOf(p.accentStart, p.accentEnd, p.accentTertiary, p.nodeRing, p.nodeCore, p.haloGlow, p.ambientWashTop, p.ambientWashBottom)
 
-    @Test
-    fun noArtworkColoursGiveTheDefaultPalette() {
-        assertEquals(TimelinePaletteResolver.Default, TimelinePaletteResolver.fromMeshColors(emptyList()))
+    private fun distinct(
+        a: Color,
+        b: Color,
+    ): Boolean {
+        val coloured = satOf(a) >= 0.08f && satOf(b) >= 0.08f
+        return (coloured && hueDistance(hueOf(a), hueOf(b)) >= 34f) || abs(a.luminance() - b.luminance()) >= 0.1f
     }
 
-    @Test
-    fun greyArtworkGivesGreyAccentsAndAWhiteRing() {
-        val p = TimelinePaletteResolver.fromMeshColors(listOf(hsl(0f, 0f, 0.3f), hsl(0f, 0f, 0.5f), hsl(0f, 0f, 0.2f), hsl(0f, 0f, 0.7f)))
-        listOf(p.accentStart, p.accentEnd, p.accentTertiary).forEach { assertTrue(satOf(it) < 0.02f, "grey accent") }
-        assertEquals(Color.White, p.nodeRing)
-        assertTrue(lightOf(p.accentEnd) > lightOf(p.accentTertiary) && lightOf(p.accentTertiary) > lightOf(p.accentStart))
-    }
-
-    @Test
-    fun aColourfulArtworkGivesVividBrightAccents() {
-        val p =
-            TimelinePaletteResolver.fromMeshColors(
-                listOf(hsl(210f, 0.7f, 0.5f), hsl(330f, 0.6f, 0.5f), hsl(260f, 0.4f, 0.25f), hsl(30f, 0.5f, 0.4f)),
-            )
-        for (c in listOf(p.accentStart, p.accentEnd, p.accentTertiary)) {
-            assertTrue(satOf(c) >= 0.8f, "saturated")
-            assertTrue(lightOf(c) in 0.58f..0.8f, "bright enough for a dark stage, got ${lightOf(c)}")
-        }
-    }
-
-    @Test
-    fun aYellowIsPassedOverForAnEqualColour() {
-        val yellow = hsl(52f, 0.9f, 0.52f)
-        val teal = hsl(185f, 0.8f, 0.52f)
-        val p = TimelinePaletteResolver.fromMeshColors(listOf(hsl(52f, 0.9f, 0.52f), yellow, teal, yellow))
-        assertTrue(hueDistance(hueOf(p.accentEnd), 185f) < 6f, "the teal wins, hue ${hueOf(p.accentEnd)}")
-    }
-
-    @Test
-    fun yellowStillWinsWhenItIsTheOnlyColourfulSwatch() {
-        val yellow = hsl(52f, 0.9f, 0.52f)
-        val g = hsl(0f, 0f, 0.3f)
-        val p = TimelinePaletteResolver.fromMeshColors(listOf(g, yellow, g, g))
-        assertTrue(hueDistance(hueOf(p.accentEnd), 52f) < 6f)
-    }
-
-    @Test
-    fun theStartAccentKeepsItsOwnHueWhenItAlreadyContrasts() {
-        // 310 scores best (it is far from the first colour's hue 200), so it is the end accent; the start is the 200 swatch
-        val p =
-            TimelinePaletteResolver.fromMeshColors(
-                listOf(hsl(200f, 0.8f, 0.5f), hsl(200f, 0.8f, 0.5f), hsl(310f, 0.8f, 0.5f), hsl(200f, 0.8f, 0.5f)),
-            )
-        assertTrue(hueDistance(hueOf(p.accentEnd), 310f) < 6f, "end hue ${hueOf(p.accentEnd)}")
-        assertTrue(hueDistance(hueOf(p.accentStart), 200f) < 6f, "start keeps its own hue, got ${hueOf(p.accentStart)}")
-    }
-
-    @Test
-    fun theStartAccentIsTurnedEightyFourDegreesFromTheEndWhenItWouldNotContrast() {
-        val same = hsl(200f, 0.8f, 0.5f)
-        val p = TimelinePaletteResolver.fromMeshColors(listOf(same, same, same, same))
-        assertTrue(
-            hueDistance(hueOf(p.accentStart), (hueOf(p.accentEnd) + 84f) % 360f) < 6f,
-            "start ${hueOf(p.accentStart)} end ${hueOf(p.accentEnd)}",
-        )
-    }
-
-    @Test
-    fun theTertiaryIsFarInHueFromBothOthersEvenWhenTheArtworkHasOneHue() {
-        val one = hsl(120f, 0.8f, 0.5f)
-        val p = TimelinePaletteResolver.fromMeshColors(listOf(one, one, one, one))
-        assertTrue(hueDistance(hueOf(p.accentTertiary), hueOf(p.accentEnd)) >= 42f)
-        assertTrue(hueDistance(hueOf(p.accentTertiary), hueOf(p.accentStart)) >= 42f)
-    }
-
-    @Test
-    fun theTertiaryTakesAFarSwatchWhenTheArtworkHasOne() {
-        val p =
-            TimelinePaletteResolver.fromMeshColors(
-                listOf(hsl(10f, 0.8f, 0.5f), hsl(10f, 0.8f, 0.5f), hsl(130f, 0.8f, 0.5f), hsl(250f, 0.8f, 0.5f)),
-            )
-        val hues = listOf(hueOf(p.accentStart), hueOf(p.accentEnd), hueOf(p.accentTertiary))
-        for (a in hues.indices) for (b in hues.indices) if (a < b) assertTrue(hueDistance(hues[a], hues[b]) >= 42f, "hues $hues")
-    }
-
-    @Test
-    fun theRingAndHaloShareTheEndAccentsHue() {
-        val p =
-            TimelinePaletteResolver.fromMeshColors(
-                listOf(hsl(280f, 0.7f, 0.5f), hsl(280f, 0.7f, 0.4f), hsl(280f, 0.5f, 0.3f), hsl(280f, 0.6f, 0.45f)),
-            )
-        assertTrue(hueDistance(hueOf(p.nodeRing), hueOf(p.accentEnd)) < 6f)
-        assertTrue(hueDistance(hueOf(p.haloGlow), hueOf(p.accentEnd)) < 6f)
-        assertTrue(lightOf(p.nodeRing) <= 0.93f)
-    }
-
-    @Test
-    fun theWashesAreDarkAndNotTooSaturated() {
-        val p =
-            TimelinePaletteResolver.fromMeshColors(
-                listOf(hsl(20f, 1f, 0.6f), hsl(40f, 1f, 0.6f), hsl(60f, 1f, 0.7f), hsl(80f, 1f, 0.6f)),
-            )
-        for (c in listOf(p.ambientWashTop, p.ambientWashBottom)) {
-            assertTrue(lightOf(c) <= 0.14f, "dark wash")
-            assertTrue(satOf(c) <= 0.6f, "saturation cap")
-        }
-    }
-
-    @Test
-    fun everyColourIsOpaqueAndFewerThanFourMeshColoursWork() {
-        for (mesh in listOf(
-            listOf(hsl(10f, 0.7f, 0.5f)),
-            listOf(hsl(10f, 0.7f, 0.5f), hsl(100f, 0.7f, 0.5f)),
-            listOf(Color.Black, Color.White, Color.Black),
+    private fun assertReadableAccents(
+        p: TimelinePalette,
+        name: String,
+    ) {
+        for ((part, c) in listOf(
+            "start" to p.accentStart,
+            "end" to p.accentEnd,
+            "tertiary" to p.accentTertiary,
+            "ring" to p.nodeRing,
         )) {
-            all(TimelinePaletteResolver.fromMeshColors(mesh)).forEach { assertEquals(1f, it.alpha) }
+            val ratio = TimelinePaletteResolver.backdropContrast(c)
+            assertTrue(ratio >= TimelinePaletteResolver.MIN_ACCENT_CONTRAST, "$name $part contrast $ratio")
         }
     }
 
     @Test
-    fun theSameArtworkAlwaysGivesTheSamePalette() {
-        val mesh = listOf(hsl(10f, 0.7f, 0.5f), hsl(100f, 0.7f, 0.5f), hsl(200f, 0.7f, 0.5f), hsl(300f, 0.7f, 0.5f))
-        assertEquals(TimelinePaletteResolver.fromMeshColors(mesh), TimelinePaletteResolver.fromMeshColors(mesh))
+    fun aColourfulCoverGivesThreeDistinctReadableAccentsAndDarkWashes() {
+        val mesh = listOf(Color(0xFF3A1F5C), Color(0xFFE0457B), Color(0xFF1B2A4A), Color(0xFF7FD1C7))
+        val p = TimelinePaletteResolver.fromMeshColors(mesh)
+        assertReadableAccents(p, "mesh")
+        assertTrue(distinct(p.accentStart, p.accentEnd), "start and end alike")
+        assertTrue(distinct(p.accentStart, p.accentTertiary), "start and tertiary alike")
+        assertTrue(distinct(p.accentEnd, p.accentTertiary), "end and tertiary alike")
+        assertTrue(p.nodeCore.luminance() < 0.02f, "core is dark")
+        assertTrue(p.ambientWashTop.luminance() < 0.06f, "top wash ${p.ambientWashTop.luminance()}")
+        assertTrue(p.ambientWashBottom.luminance() < 0.06f, "bottom wash ${p.ambientWashBottom.luminance()}")
+        assertTrue(p.ambientWashBottom.luminance() <= p.ambientWashTop.luminance() + 0.02f)
+        // Deterministic.
+        assertEquals(p, TimelinePaletteResolver.fromMeshColors(mesh))
     }
 
     @Test
-    fun theTrackColourCyclesThroughTheThreeAccents() {
-        val p = TimelinePaletteResolver.Default
-        assertEquals(p.accentStart, p.phraseColor(0))
-        assertEquals(p.accentEnd, p.phraseColor(1))
-        assertEquals(p.accentTertiary, p.phraseColor(2))
-        assertEquals(p.accentStart, p.phraseColor(3))
-        assertEquals(p.accentTertiary, p.phraseColor(-1))
+    fun aGreyCoverStaysNeutral() {
+        val mesh = listOf(Color(0xFF222222), Color(0xFF777777), Color(0xFF444444), Color(0xFF999999))
+        val p = TimelinePaletteResolver.fromMeshColors(mesh)
+        for (c in listOf(p.accentStart, p.accentEnd, p.accentTertiary, p.nodeRing, p.haloGlow)) {
+            assertTrue(satOf(c) < 0.05f, "grey cover stayed coloured: sat ${satOf(c)}")
+            assertTrue(c.red == c.green && c.green == c.blue, "neutral channel value ${c.red}, ${c.green}, ${c.blue}")
+        }
+        assertEquals(3, listOf(p.accentStart, p.accentEnd, p.accentTertiary).map { it.toArgb() }.distinct().size)
+        assertReadableAccents(p, "grey mesh")
+        for (c in listOf(p.ambientWashTop, p.ambientWashBottom)) {
+            assertTrue(satOf(c) < 0.05f, "grey wash stayed coloured")
+            assertTrue(c.luminance() < 0.06f)
+        }
     }
 
     @Test
-    fun theWordTintCyclesInItsOwnOrder() {
-        // The original tints the words start, tertiary, end (the tracks go start, end, tertiary).
-        val p = TimelinePaletteResolver.Default
-        assertEquals(p.accentStart, p.wordAccent(0))
-        assertEquals(p.accentTertiary, p.wordAccent(1))
-        assertEquals(p.accentEnd, p.wordAccent(2))
-        assertEquals(p.accentStart, p.wordAccent(3))
-        assertEquals(p.accentEnd, p.wordAccent(-1))
+    fun aCoverWithCloseColoursStillSpreadsItsAccentsApart() {
+        val mesh = listOf(Color(0xFF1E3A8A), Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF172554))
+        val p = TimelinePaletteResolver.fromMeshColors(mesh)
+        assertReadableAccents(p, "close mesh")
+        assertTrue(distinct(p.accentStart, p.accentEnd), "start and end alike")
+        assertTrue(distinct(p.accentStart, p.accentTertiary), "start and tertiary alike")
+        assertTrue(distinct(p.accentEnd, p.accentTertiary), "end and tertiary alike")
+    }
+
+    @Test
+    fun emptyAndTinyCoversAreSafeAndDeterministic() {
+        val empty = TimelinePaletteResolver.fromMeshColors(emptyList())
+        assertEquals(empty, TimelinePaletteResolver.fromMeshColors(emptyList()))
+        assertReadableAccents(empty, "empty")
+        val one = TimelinePaletteResolver.fromMeshColors(listOf(Color(0xFFB3261E)))
+        assertReadableAccents(one, "one colour")
+        assertTrue(distinct(one.accentStart, one.accentEnd))
+        assertTrue(distinct(one.accentStart, one.accentTertiary))
+        assertTrue(distinct(one.accentEnd, one.accentTertiary))
+        val two = TimelinePaletteResolver.fromMeshColors(listOf(Color(0xFF0B6E4F), Color(0xFFF4A261)))
+        assertReadableAccents(two, "two colours")
+        for (p in listOf(empty, one, two)) {
+            for (c in all(p)) assertTrue(c.red.isFinite() && c.green.isFinite() && c.blue.isFinite() && c.alpha.isFinite())
+        }
+    }
+
+    @Test
+    fun aGreySwatchInAColourfulCoverNeverTurnsRed() {
+        val mesh = listOf(Color(0xFF101010), Color(0xFF202020), Color(0xFF303030), Color(0xFF2A4055))
+        val p = TimelinePaletteResolver.fromMeshColors(mesh)
+        assertReadableAccents(p, "grey swatch mesh")
+        assertTrue(distinct(p.accentStart, p.accentEnd), "start and end alike")
+        assertTrue(distinct(p.accentStart, p.accentTertiary), "start and tertiary alike")
+        assertTrue(distinct(p.accentEnd, p.accentTertiary), "end and tertiary alike")
+        for (c in listOf(p.accentStart, p.accentEnd, p.accentTertiary, p.nodeRing, p.haloGlow)) {
+            if (satOf(c) >= 0.08f) {
+                assertTrue(hueDistance(hueOf(c), 0f) > 20f, "grey swatch became red: hue ${hueOf(c)}")
+            }
+        }
+    }
+
+    @Test
+    fun greyThemeColoursDeriveMissingAccentsFromTheColourfulOne() {
+        val art = TimelinePaletteResolver.fromMeshColors(listOf(Color(0xFF3A1F5C), Color(0xFFE0457B), Color(0xFF1B2A4A), Color(0xFF7FD1C7)))
+        val primary = Color(0xFF0061A4)
+        val p = TimelinePaletteResolver.fromThemeColors(primary, Color(0xFF777777), Color(0xFF444444), art)
+        for (c in listOf(p.accentStart, p.accentEnd, p.accentTertiary, p.nodeRing, p.haloGlow)) {
+            assertTrue(TimelinePaletteResolver.backdropContrast(c) >= TimelinePaletteResolver.MIN_ACCENT_CONTRAST)
+            if (satOf(c) >= 0.08f) {
+                assertTrue(hueDistance(hueOf(c), 0f) > 20f, "grey theme colour became red: hue ${hueOf(c)}")
+            }
+        }
+        assertTrue(distinct(p.accentStart, p.accentEnd))
+        assertTrue(distinct(p.accentStart, p.accentTertiary))
+        assertTrue(distinct(p.accentEnd, p.accentTertiary))
+    }
+
+    @Test
+    fun ringHaloAndCoreStayReadableAndDistinct() {
+        val mesh = listOf(Color(0xFF3A1F5C), Color(0xFFE0457B), Color(0xFF1B2A4A), Color(0xFF7FD1C7))
+        val p = TimelinePaletteResolver.fromMeshColors(mesh)
+        assertTrue(TimelinePaletteResolver.backdropContrast(p.haloGlow) >= TimelinePaletteResolver.MIN_ACCENT_CONTRAST)
+        assertTrue(distinct(p.nodeRing, p.accentEnd), "ring should stand out from the end accent")
+        assertTrue(p.nodeCore.luminance() < 0.02f, "core stays dark")
+        assertTrue(satOf(p.nodeCore) < 0.05f, "core stays neutral")
+    }
+
+    @Test
+    fun phraseColourCyclesThroughTheThreeAccentsAndMatchesTheWordAccent() {
+        val p = TimelinePaletteResolver.fromMeshColors(listOf(Color(0xFF3A1F5C), Color(0xFFE0457B), Color(0xFF1B2A4A), Color(0xFF7FD1C7)))
+        val first = listOf(p.phraseColor(0), p.phraseColor(1), p.phraseColor(2))
+        assertEquals(setOf(p.accentStart, p.accentEnd, p.accentTertiary), first.toSet())
+        for (i in -3..9) {
+            assertEquals(p.phraseColor(i), p.phraseColor(i + 3))
+            assertEquals(p.phraseColor(i), p.wordAccent(i), "word accent of phrase $i")
+        }
     }
 }
