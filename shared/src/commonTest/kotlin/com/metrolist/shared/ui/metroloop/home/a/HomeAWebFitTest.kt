@@ -17,21 +17,30 @@ class HomeAWebFitTest {
 
     @Test
     fun atNormalTextOnTheDesignPhoneTheTrailIsUnderTheCard() {
-        assertEquals(125.6f, petalsCardHeight(1f, 1f), 0.5f)
-        assertEquals(705.6f, petalsTrailTop(1f, 1f), 0.5f)
-        assertEquals(809.6f, petalsBlockHeight(1f, 1f), 0.5f)
+        assertEquals(PETALS_CARD_HEIGHT, petalsCardHeight(1f, 1f), 0.5f)
+        assertEquals(PETALS_TRAIL_TOP, petalsTrailTop(1f, 1f), 0.5f)
+        assertEquals(PETALS_BLOCK_HEIGHT, petalsBlockHeight(1f, 1f), 0.5f)
+    }
+
+    /** The owner's phone, 411 dp wide: 689 dp are free between the status bar and the bottom bar with the mini player. */
+    @Test
+    fun theWholePartFitsOnTheOwnersPhone() {
+        val s = scale(411f)
+        val shown = petalsTrailTop(1f, s) + petalsTrailHeight(1f, s) - petalsHeadingTop(1f)
+        assertTrue(shown * s <= 660f, "the part needs ${shown * s} dp")
     }
 
     @Test
-    fun theCardHoldsTwoTitleLinesTheArtistTargetAndTheStatusAtEveryWidthAndTextSize() {
+    fun theCardHoldsTwoTitleLinesTheArtistAndTheStatusAtEveryWidthAndTextSize() {
         for (w in widths) {
             for (fs in fontScales) {
                 val s = scale(w)
                 val card = petalsCardHeight(fs, s)
                 val titleUnits = 2 * 20f * 1.15f * fs
                 val statusUnits = 13f * 1.2f * fs
-                val artistUnits = maxOf(48f / s, 48f)
+                val artistUnits = 14f * 1.3f * fs
                 assertTrue(card >= titleUnits + artistUnits + statusUnits, "the card clips at $w wide, text $fs")
+                assertTrue(card * s >= 48f, "the card has no room for a 48 dp target at $w, $fs")
                 assertTrue(card >= PETALS_CARD_HEIGHT, "the card is under the mockup's height at $w, $fs")
             }
         }

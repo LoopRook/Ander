@@ -99,7 +99,7 @@ import com.metrolist.shared.ui.metroloop.home.sound.WebTrail
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
-/** The card: 360 wide (16 each side), 118 tall, corner 26, text from 15 and 16 in. */
+/** The card: 360 wide (16 each side), 92 tall, corner 26, text from 16 in. */
 private const val CARD_SIDE = 16f
 private const val CARD_CORNER = 26f
 private const val CARD_PAD_X = 16f
@@ -178,37 +178,37 @@ internal fun HomeAWebCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = area.metrics.dp(8f)), verticalArrangement = Arrangement.Center) {
-                    if (view.noSample) {
-                        WholeWordText(
-                            text = stringResource(Res.string.metroloop_homea_web_no_sample),
-                            baseSp = CARD_TITLE_SP * widthScale,
-                            minShare = 0.6f,
-                            maxLines = 2,
-                            color = look.ink,
-                            fontWeight = FontWeight.Bold,
-                            lineRatio = 1.15f,
-                        )
-                    } else {
-                        WholeWordText(
-                            text = view.songTitle.orEmpty(),
-                            baseSp = CARD_TITLE_SP * widthScale,
-                            minShare = 0.6f,
-                            maxLines = 2,
-                            color = look.ink,
-                            fontWeight = FontWeight.Bold,
-                            lineRatio = 1.15f,
-                            letterSpacing = (-0.02).em,
-                        )
-                    }
+                    // The title and the artist are one target, so the card stays low and still gives 48 dp to touch.
                     val openLabel = stringResource(Res.string.metroloop_homea_web_card_artist, view.artistName.orEmpty())
-                    Box(
+                    Column(
                         Modifier
                             .heightIn(min = target(area, CARD_TARGET))
                             .widthIn(min = target(area, CARD_TARGET))
-                            .clickable(role = Role.Button, onClick = actions.openArtist)
-                            .semantics { contentDescription = openLabel },
-                        contentAlignment = Alignment.CenterStart,
+                            .clickable(role = Role.Button, onClickLabel = openLabel, onClick = actions.openArtist),
+                        verticalArrangement = Arrangement.Center,
                     ) {
+                        if (view.noSample) {
+                            WholeWordText(
+                                text = stringResource(Res.string.metroloop_homea_web_no_sample),
+                                baseSp = CARD_TITLE_SP * widthScale,
+                                minShare = 0.6f,
+                                maxLines = 2,
+                                color = look.ink,
+                                fontWeight = FontWeight.Bold,
+                                lineRatio = 1.15f,
+                            )
+                        } else {
+                            WholeWordText(
+                                text = view.songTitle.orEmpty(),
+                                baseSp = CARD_TITLE_SP * widthScale,
+                                minShare = 0.6f,
+                                maxLines = 2,
+                                color = look.ink,
+                                fontWeight = FontWeight.Bold,
+                                lineRatio = 1.15f,
+                                letterSpacing = (-0.02).em,
+                            )
+                        }
                         WholeWordText(
                             text = view.artistName.orEmpty(),
                             baseSp = CARD_ARTIST_SP * widthScale,

@@ -62,11 +62,7 @@ private const val WEB_OVERLAP = 34f
 private const val USED_GAP = 34f
 private const val USED_ROW_HEIGHT = 66f
 
-/**
- * The web's part. The mockup's block is 826 tall: the Petals collage (named and drawn from 54 to 604), then the song card and
- * trail (612 to 818). The removed help line took 40 units with it (156 to 196), so the collage ends at 564, the card runs
- * 572 to 697.6, the trail 705.6 to 801.6 and the block 809.6 (T88).
- */
+/** The web's part: the heading, the artist's name, the Petals collage, the song card and the trail (PetalsLayout.kt). */
 const val HOME_A_WEB_HEIGHT = PETALS_BLOCK_HEIGHT
 
 /** The room under the last part, besides the bottom bar and mini player (the mockup ends 10.4 below its last row). */

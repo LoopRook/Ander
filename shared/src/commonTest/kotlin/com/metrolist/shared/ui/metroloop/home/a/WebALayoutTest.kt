@@ -54,10 +54,12 @@ class WebALayoutTest {
     @Test
     fun theCoversTakeThePetalsPlacesAndSizes() {
         val covers = petalsCovers(stop)
+        // the share itself is pinned, so the sizes below cannot drift with it
+        assertEquals(0.88f, PETALS_SHARE)
         assertEquals(listOf("lead", "a", "b", "c", "d", "e"), covers.map { it.artistId })
         assertEquals(listOf(196f, 64f, 330f, 340f, 62f, 250f), covers.map { it.x })
-        assertEquals(listOf(205f, 62f, 62f, 262f, 300f, 346f), covers.map { it.y })
-        assertEquals(listOf(236f, 108f, 116f, 96f, 104f, 112f), covers.map { it.size })
+        assertEquals(listOf(205f, 62f, 62f, 262f, 300f, 346f).map { it * PETALS_SHARE }, covers.map { it.y })
+        assertEquals(listOf(236f, 108f, 116f, 96f, 104f, 112f).map { it * PETALS_SHARE }, covers.map { it.size })
         assertEquals(listOf(true, false, false, false, false, false), covers.map { it.centre })
         // The middle cover is the biggest one, and a cover keeps the shape of its artist.
         assertTrue(covers.first().size > covers.drop(1).maxOf { it.size })
@@ -130,8 +132,8 @@ class WebALayoutTest {
     @Test
     fun theGiantNameKeepsItsPlaceUnderTheHeadingAtEveryWidth() {
         assertEquals(PETALS_HEADING_TOP, petalsHeadingTop(1f), 0.01f)
-        assertEquals(78f, petalsNameDesignSp("Vela"))
-        assertEquals(58f, petalsNameDesignSp("Lowfield Q"), 0.01f)
+        assertEquals(54f, petalsNameDesignSp("Vela"))
+        assertEquals(29f, petalsNameDesignSp("Lowfield Q Lowfield "), 0.01f)
         for (width in listOf(392f, 320f)) {
             val metrics = homeAMetrics(width)
             for (text in listOf(1f, 1.3f)) {
