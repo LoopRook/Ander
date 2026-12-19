@@ -18,6 +18,12 @@ metroloop_lyrics_not_used_by # "Metrolist's own view"
 metroloop_lyrics_preview_full_screen # "Metrolist's view"
 metroloop_lyrics_preview_not_here # "Metrolist's view"
 
+# Settings rows that only matter with Metrolist's own look ("Metrolist" is the name of that style in the app)
+metroloop_settings_theme # "Metrolist theme": the page with Metrolist's own colours
+metroloop_settings_sections_desc # the sections of the Home style called Metrolist
+metroloop_settings_buttons_desc # the options of the Metrolist player style
+metroloop_settings_buttons_plain # the background and progress bar of the Metrolist player style
+
 # About Metrolist as a separate app
 onboarding_migration_description # the stand-alone Metrolist app's database, which Ander can bring over
 matugen_colors_description # the folder ~/.config/metrolist/ is where the app reads the file

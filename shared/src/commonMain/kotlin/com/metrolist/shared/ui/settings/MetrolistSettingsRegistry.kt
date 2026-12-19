@@ -279,5 +279,5 @@ fun rememberMetrolistSettingsRegistry(
         ).filter { it in host.availablePages }
             .toTypedArray(),
     )
-    return organizeSettingsRegistry(builder.build())
+    return organizeSettingsRegistry(builder.build()).sortedForAnder(host.platform) // MetroLoop: T106
 }

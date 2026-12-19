@@ -1,0 +1,319 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T106: the one list of which setting sits on which page. To move a row, move its id here.
+ */
+
+@file:Suppress("ktlint:standard:no-wildcard-imports")
+
+package com.metrolist.shared.ui.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.icons.*
+import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
+import org.jetbrains.compose.resources.stringResource
+
+/** Android only, like the home styles: the other platforms keep Metrolist's pages. */
+@Composable
+internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry {
+    if (!homeSettingsShown(platform)) return this
+    val homeStyle = this[SettingsPageId.APPEARANCE]?.groups?.flatMap { it.items }?.firstOrNull { it.id == "metroloopHomeStyle" }
+    // Mural and Slate are drawn on phones only, so on a tablet or a TV Metrolist's theme colours the app whatever the style.
+    // The width is the smallest one, so turning the phone moves nothing.
+    val window = LocalWindowInfo.current.containerSize
+    val smallestWidth = with(LocalDensity.current) { minOf(window.width, window.height).toDp().value }
+    val phone = isMetroLoopPhone(metroLoopLayout = true, isTv = LocalIsTv.current, smallestWidthDp = smallestWidth)
+    return arranged(anderSettingsLayout(metrolistHome = !phone || homeStyle?.selectedChoiceId == HomeStyle.METROLIST.name))
+}
+
+/** With [metrolistHome], Metrolist's look on screen, its theme settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. */
+@Composable
+internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
+    val more = stringResource(Res.string.metroloop_settings_more)
+    val appearance = stringResource(Res.string.appearance_title)
+    val home =
+        SettingsLayoutPage(
+            id = SettingsPageId.ANDER_HOME,
+            title = stringResource(Res.string.home),
+            subtitle = stringResource(Res.string.metroloop_settings_home_desc),
+            icon = MetrolistIcons.Outlined.Home,
+            tone = SettingsTone.ORANGE,
+            searchTerms = listOf(appearance),
+            sections =
+                listOf(
+                    SettingsSection(
+                        "homeLook",
+                        stringResource(Res.string.metroloop_settings_look),
+                        listOf(
+                            "metroloopHomeStyle",
+                            "metroloopHomeThemeA",
+                            "metroloopHomeTintFollowsA",
+                            "metroloopHomeBackgroundA",
+                            "metroloopHomeBackgroundAPicker",
+                            "metroloopHomeLetteringA",
+                            "metroloopHomeLetteringColorA",
+                            "metroloopHomeLetteringColorAPicker",
+                            "metroloopHomeThemeB",
+                            "metroloopHomeWallB",
+                            "metroloopHomeWallBPicker",
+                            "metroloopHomeAccentB",
+                            "metroloopHomeAccentBPicker",
+                        ),
+                    ),
+                    SettingsSection(
+                        "homePage",
+                        stringResource(Res.string.metroloop_settings_on_the_page),
+                        listOf(
+                            "metroloopClipLength",
+                            "metroloopHomePodcastsA",
+                            "metroloopHomeTopButtonsB",
+                            "metroloopHomeMixLookB",
+                            "metroloopHomeCubeSidesB",
+                            "metroloopHomePicksTest",
+                        ),
+                        groups = setOf("metroloopHome"),
+                        links = listOf(SettingsPageId.ANDER_HOME_SECTIONS),
+                    ),
+                    SettingsSection(
+                        "homeBar",
+                        stringResource(Res.string.metroloop_settings_bottom_bar),
+                        listOf(
+                            "metroloopHomeBarShape",
+                            "metroloopHomeBarMaterialA",
+                            "metroloopHomeBarMaterialB",
+                            "metroloopHomeBarNames",
+                            "metroloopHomeOpenedTabs",
+                        ),
+                    ),
+                    SettingsSection("homeMore", more, links = listOf(SettingsPageId.ANDER_HOME_SHOWS, SettingsPageId.ANDER_HOME_TABS)),
+                ),
+        )
+    val shows =
+        SettingsLayoutPage(
+            id = SettingsPageId.ANDER_HOME_SHOWS,
+            title = stringResource(Res.string.metroloop_settings_shows),
+            subtitle = stringResource(Res.string.metroloop_settings_shows_desc),
+            icon = MetrolistIcons.Outlined.Podcasts,
+            tone = SettingsTone.ORANGE,
+            sections =
+                listOf(
+                    SettingsSection(
+                        "shows",
+                        "",
+                        listOf("metroloopHomeShowsLookA", "metroloopHomeNewDays", "metroloopHomePlayButtonsA", "metroloopHomeChipTintA"),
+                    ),
+                ),
+        )
+    val sections =
+        SettingsLayoutPage(
+            id = SettingsPageId.ANDER_HOME_SECTIONS,
+            title = stringResource(Res.string.settings_home_sections),
+            subtitle = stringResource(Res.string.metroloop_settings_sections_desc),
+            icon = MetrolistIcons.Outlined.Home,
+            tone = SettingsTone.ORANGE,
+            sections = listOf(SettingsSection("sections", "", groups = setOf("homeSections"))),
+        )
+    val tabs =
+        SettingsLayoutPage(
+            id = SettingsPageId.ANDER_HOME_TABS,
+            title = stringResource(Res.string.metroloop_settings_tabs),
+            subtitle = stringResource(Res.string.metroloop_settings_tabs_desc),
+            icon = MetrolistIcons.Outlined.Home,
+            tone = SettingsTone.ORANGE,
+            sections =
+                listOf(
+                    SettingsSection(
+                        "tabs",
+                        "",
+                        listOf(
+                            "defaultOpenTab",
+                            "showHomeTab",
+                            "showSearchTab",
+                            "showLibraryTab",
+                            "voiceSearch",
+                            "slimNavigation",
+                            "floatingNavigation",
+                            "floatingTopBar",
+                            "forceBottomNavBar",
+                        ),
+                        groups = setOf("tabs"),
+                    ),
+                ),
+        )
+    val player =
+        SettingsLayoutPage(
+            id = SettingsPageId.ANDER_PLAYER,
+            title = stringResource(Res.string.appearance_player),
+            subtitle = stringResource(Res.string.metroloop_settings_player_desc),
+            icon = MetrolistIcons.Outlined.MusicNote,
+            tone = SettingsTone.ORANGE,
+            searchTerms = listOf(appearance),
+            sections =
+                listOf(
+                    SettingsSection(
+                        "playerStyleAnder",
+                        stringResource(Res.string.metroloop_settings_style),
+                        listOf("metroloopPlayerStyle", "metroloopPlayerLayout", "metroloopImmersiveArtwork"),
+                        groups = setOf("metroloopStyle", "metroloopLayout"),
+                    ),
+                    SettingsSection(
+                        "playerBackgroundAnder",
+                        stringResource(Res.string.metroloop_group_background),
+                        listOf("metroloopLiveBackground", "metroloopLiveBackgroundLook", "metroloopMovingBackground"),
+                        groups = setOf("metroloopBackground"),
+                    ),
+                    SettingsSection(
+                        "playerMotionAnder",
+                        stringResource(Res.string.metroloop_group_motion),
+                        listOf("metroloopSongTransition", "metroloopPlayerMorph", "metroloopPressSquish", "metroloopTextBlurIn"),
+                        groups = setOf("metroloopMotion"),
+                    ),
+                    SettingsSection(
+                        "playerProgressAnder",
+                        stringResource(Res.string.metroloop_group_progress_bar),
+                        listOf("metroloopProgressBar"),
+                        groups = setOf("metroloopProgressBar"),
+                    ),
+                    SettingsSection(
+                        "playerMore",
+                        more,
+                        listOf("miniPlayerStyle", "playerArtwork", "playerStyle"),
+                        groups = setOf("playerAppearance"),
+                        links = listOf(SettingsPageId.ANDER_SWIPES),
+                    ),
+                ),
+        )
+    val swipes =
+        SettingsLayoutPage(
+            id = SettingsPageId.ANDER_SWIPES,
+            title = stringResource(Res.string.metroloop_settings_swipes),
+            subtitle = stringResource(Res.string.metroloop_settings_swipes_desc),
+            icon = MetrolistIcons.Outlined.MusicNote,
+            tone = SettingsTone.ORANGE,
+            sections =
+                listOf(
+                    SettingsSection(
+                        "swipes",
+                        "",
+                        listOf(
+                            "swipeThumbnail",
+                            "swipeSensitivity",
+                            "swipeToSong",
+                            "swipeToRemoveSong",
+                            "swipeToRemoveFromQueue",
+                            "haptics",
+                        ),
+                        groups = setOf("gestures", "misc"),
+                    ),
+                ),
+        )
+    val text =
+        SettingsLayoutPage(
+            id = SettingsPageId.ANDER_TEXT,
+            title = stringResource(Res.string.metroloop_settings_text),
+            subtitle = stringResource(Res.string.metroloop_settings_text_desc),
+            icon = MetrolistIcons.Outlined.Tune,
+            tone = SettingsTone.ORANGE,
+            searchTerms = listOf(appearance),
+            sections =
+                listOf(
+                    SettingsSection(
+                        "text",
+                        stringResource(Res.string.metroloop_settings_text_group),
+                        listOf("fonts", "multilineSongTitles"),
+                    ),
+                    SettingsSection(
+                        "display",
+                        stringResource(Res.string.metroloop_settings_display_group),
+                        listOf("densityScaleFactor", "enableLandscapeScaling", "libraryGridColumns", "uiEnhancements", "appIcon"),
+                    ),
+                ),
+        )
+    val theme =
+        SettingsLayoutPage(
+            // Metrolist's own page id, so a link to its Appearance page still opens one
+            id = SettingsPageId.APPEARANCE,
+            title = stringResource(Res.string.metroloop_settings_theme),
+            subtitle =
+                stringResource(
+                    if (metrolistHome) Res.string.metroloop_settings_theme_desc_all else Res.string.metroloop_settings_theme_desc,
+                ),
+            icon = MetrolistIcons.Outlined.Palette,
+            tone = SettingsTone.ORANGE,
+            searchTerms = listOf(appearance),
+            sections =
+                listOf(
+                    SettingsSection(
+                        "theme",
+                        stringResource(Res.string.appearance_theme),
+                        listOf("themeMode", "materialYou", "themeColor", "dynamicTheme", "paletteStyle"),
+                        groups = setOf("theme"),
+                        description = if (metrolistHome) null else stringResource(Res.string.metroloop_settings_theme_note),
+                    ),
+                ),
+        )
+    val look = listOf(SettingsPageId.ANDER_HOME, SettingsPageId.ANDER_PLAYER, SettingsPageId.LYRICS, SettingsPageId.ANDER_TEXT)
+    val app =
+        listOf(
+            SettingsPageId.UPDATES,
+            SettingsPageId.ANDROID_AUTO,
+            SettingsPageId.SUPPORTED_LINKS,
+            SettingsPageId.APPEARANCE,
+            SettingsPageId.ABOUT,
+            SettingsPageId.DEVTOOLS,
+        )
+    return SettingsLayout(
+        pages = listOf(home, shows, sections, tabs, player, swipes, text, theme),
+        rest = SettingsPageId.ANDER_TEXT to "display",
+        joining = mapOf("playVideosInMiniPlayer" to (SettingsPageId.MINI_PLAYER_STYLE to "style")),
+        words =
+            mapOf(
+                SettingsPageId.PLAYER to
+                    SettingsPageWords(
+                        stringResource(Res.string.metroloop_settings_sound),
+                        stringResource(Res.string.metroloop_settings_sound_desc),
+                    ),
+                SettingsPageId.PLAYER_STYLE to
+                    SettingsPageWords(
+                        stringResource(Res.string.metroloop_settings_buttons),
+                        stringResource(Res.string.metroloop_settings_buttons_desc),
+                    ),
+                SettingsPageId.CONTENT_HOME to
+                    SettingsPageWords(
+                        stringResource(Res.string.appearance_auto_playlists),
+                        stringResource(Res.string.metroloop_settings_auto_playlists_desc),
+                    ),
+            ),
+        front =
+            listOf(
+                SettingsRootGroupRegistration(
+                    stringResource(Res.string.metroloop_settings_look),
+                    if (metrolistHome) listOf(SettingsPageId.APPEARANCE) + look else look,
+                ),
+                SettingsRootGroupRegistration(
+                    stringResource(Res.string.metroloop_settings_listening),
+                    listOf(SettingsPageId.PLAYER, SettingsPageId.CONTENT),
+                ),
+                SettingsRootGroupRegistration(
+                    stringResource(Res.string.metroloop_settings_data),
+                    listOf(SettingsPageId.PRIVACY, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE),
+                ),
+                SettingsRootGroupRegistration(
+                    stringResource(Res.string.metroloop_settings_app),
+                    if (metrolistHome) app - SettingsPageId.APPEARANCE else app,
+                ),
+            ),
+        merged =
+            listOf(
+                SettingsMergedGroups(
+                    SettingsPageId.PLAYER_STYLE,
+                    listOf("background", "progress"),
+                    stringResource(Res.string.metroloop_settings_buttons_plain),
+                ),
+            ),
+    )
+}
