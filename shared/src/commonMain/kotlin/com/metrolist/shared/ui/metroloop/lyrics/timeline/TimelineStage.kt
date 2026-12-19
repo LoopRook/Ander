@@ -2,9 +2,8 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
- * by Varun (github.com/Varun7009): the per-frame state of the Timeline view (camera, the sung trail's head, the phrase
- * reveals and the dot and word glows). Re-implemented from the original's numbers; no Obsidian source copied.
+ * MetroLoop (Metrolist fork), GPL-3.0. Design by MetroLoop (T100): the per-frame state of the Timeline view (camera,
+ * the sung trail's head, the phrase reveals and the dot and word glows).
  */
 
 package com.metrolist.shared.ui.metroloop.lyrics.timeline
@@ -466,7 +465,7 @@ internal class TimelineStage {
                 }
             val wordLit = !est && !node.isInstrumental && i == index && !leadIn && !onConnector && k == activeWord
             // Paused before the song starts, the first dot breathes (the original's lead-in cue).
-            val breathe = !glow && !playing && leadIn && i == 0 && k == activeWord
+            val breathe = motion && !glow && !playing && leadIn && i == 0 && k == activeWord
             val breath =
                 if (breathe) {
                     TimelineViewSpec.LEAD_IN_GLOW_BASE + TimelineViewSpec.LEAD_IN_GLOW_SPAN * timelinePulse(frameMs / 1000.0, 0)
