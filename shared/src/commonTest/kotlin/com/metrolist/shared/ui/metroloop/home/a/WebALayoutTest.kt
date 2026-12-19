@@ -54,6 +54,8 @@ class WebALayoutTest {
     @Test
     fun theCoversTakeThePetalsPlacesAndSizes() {
         val covers = petalsCovers(stop)
+        // the share itself is pinned, so the sizes below cannot drift with it
+        assertEquals(0.88f, PETALS_SHARE)
         assertEquals(listOf("lead", "a", "b", "c", "d", "e"), covers.map { it.artistId })
         assertEquals(listOf(196f, 64f, 330f, 340f, 62f, 250f), covers.map { it.x })
         assertEquals(listOf(205f, 62f, 62f, 262f, 300f, 346f).map { it * PETALS_SHARE }, covers.map { it.y })
