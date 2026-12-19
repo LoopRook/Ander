@@ -576,6 +576,20 @@ One line per item change, tag `SkipLatency`: `item=<n> cause=<ui|car|notificatio
 
 Cellular warm-up: 1.5 s into a track, on cellular only, `warmNextStream` does nothing when the track plays from a download or the audio cache (`getCachedPlaybackResource(touch = false)`); otherwise it picks the same song the preload will (`resolveAndroidAudioTrackSelection`, so a video's audio twin) and calls the same `fetchPlaybackResource` the preload and a skip use, and drops the result. `DefaultStreamResolver` keeps it (cache and one lookup in flight at a time), so a skip before the full preload (5 s in, then resolve and prepare) finds the address ready. It loads no audio.
 
+### T108 and T109: Library and Search in Mural and Slate
+
+Everything here does nothing while neither style is on (`libraryLook()` is null). The pages themselves are fork-only files in `ui/metroloop/library/` and `ui/metroloop/explore/`, plus `LibraryParts.kt` and `ExploreRoute.kt` in androidApp.
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/screens/LibraryContent.kt` | `// MetroLoop: T108` | Wraps the page in `LibraryFrame`; title, filters, second row and sort row as the grid's first items; side margins, gaps and three columns; Slate's sheet behind the grid, starting at the item after the header; `LibraryCell` for each item; the automatic lists leave the grid and stand in the second row. |
+| `shared/.../ui/components/LibraryItemContainer.kt` | `// MetroLoop: T108` | The cell's touch shape and inset. |
+| `shared/.../ui/components/MediaHeaderActions.kt` | `// MetroLoop: T108` | The compact search field takes the page's shape and colour. |
+| `androidApp/.../ui/screens/LibraryScreen.kt` | `// MetroLoop: T108` | Page background, top padding without a top bar, the buttons beside the title, no floating plus, the podcast side under the same title. |
+| `androidApp/.../ui/screens/PodcastLibraryScreen.kt` | `// MetroLoop: T108` | `topPadding` and `header` parameters; row colour, shape and margins; Slate's sheet. |
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T49, T59, T108` | No top bar on Library in the two styles. |
+| `androidApp/.../ui/screens/SearchScreen.kt` | `// MetroLoop: T109` | `showsExplore`: until the box is tapped the tab shows `ExploreRoute`, the keyboard stays down and the recognition button is hidden. Back from typing or results returns there. The long-press menu chooser moved into `showItemMenu` so both pages use it. |
+
 ### T92: no Metrolist crash reporting or support prompt on Android
 
 Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
