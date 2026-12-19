@@ -43,6 +43,7 @@ internal interface MistShader {
      *
      * @param layer 0 for the cover underneath, 1 for the one fading in over it; each keeps its own shader.
      * @param artHeightPx where the full-width art ends.
+     * @param titleTopPx where the title starts, above zero: from here down the picture is fully darkened for text.
      * @param open 1 while no full-width art is shown, so the whole height is darkened for text.
      */
     fun draw(
@@ -52,6 +53,7 @@ internal interface MistShader {
         alpha: Float,
         timeSeconds: Float,
         artHeightPx: Float,
+        titleTopPx: Float,
         open: Float,
     )
 }

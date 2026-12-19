@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.metroloop.background
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.ui.metroloop.anderfx.ANDER_FX_MIST_SOURCE
 import com.metrolist.shared.ui.metroloop.anderfx.stillSeconds
+import com.metrolist.shared.ui.metroloop.immersive.immersiveMeltAlpha
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.FilterTileMode
@@ -16,6 +17,7 @@ import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.test.Test
@@ -28,8 +30,8 @@ class MistPixelTest {
     private val height = 234
     private val artHeight = 138f
 
-    /** The title starts 36 dp above the art's end: at this share of the art's height. */
-    private val titleTop = 0.94f
+    /** The title starts 36 dp above the art's end: at these shares of the art's height, on a small, a middling and a tall phone. */
+    private val titleTops = listOf(0.899f, 0.927f, 0.937f)
 
     private fun cover(colour: (x: Int, y: Int) -> Int): MistPixels =
         mistPixels(IntArray(64 * 64) { (0xFF shl 24) or colour(it % 64, it / 64) }, 64, 64)
@@ -60,6 +62,7 @@ class MistPixelTest {
         open: Float = 0f,
         alpha: Float = 1f,
         scale: Int = 1,
+        titleTop: Float = titleTops.last(),
     ): IntArray {
         val width = width * scale
         val height = height * scale
@@ -69,6 +72,7 @@ class MistPixelTest {
         builder.uniform("uSize", width.toFloat(), height.toFloat())
         builder.uniform("uTime", seconds)
         builder.uniform("uArtH", artHeight)
+        builder.uniform("uTitle", artHeight * titleTop)
         builder.uniform("uOpen", open)
         builder.uniform("uAlpha", alpha)
         builder.uniform("uCrop", width / artHeight, 1f)
@@ -110,16 +114,28 @@ class MistPixelTest {
         return 1.05 / (0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0) + 0.05)
     }
 
+    /** The sharp cover as the player draws it on top, at its whitest, with the blur behind it. */
     @Test
     fun whiteTextStaysReadableFromTheTitleDownAtEveryMoment() {
-        for ((name, cover) in covers) {
-            for (seconds in 0..120 step 10) {
-                val pixels = render(cover, seconds.toFloat())
-                val worst = ((artHeight * titleTop).toInt() * width until pixels.size).minOf { whiteContrast(pixels[it]) }
-                assertTrue(worst >= 4.5, "$name at $seconds s: $worst")
+        for (titleTop in titleTops) {
+            for ((name, cover) in covers) {
+                for (seconds in 0..120 step 10) {
+                    val pixels = render(cover, seconds.toFloat(), titleTop = titleTop)
+                    val worst =
+                        (ceil(artHeight * titleTop).toInt() * width until pixels.size).minOf {
+                            val sharp = immersiveMeltAlpha((it / width + 0.5f) / artHeight, titleTop)
+                            whiteContrast(if (name == "white") overlaid(pixels[it], sharp) else pixels[it])
+                        }
+                    assertTrue(worst >= 4.5, "$name at $seconds s, title at $titleTop: $worst")
+                }
             }
         }
     }
+
+    private fun overlaid(
+        pixel: Int,
+        whiteAlpha: Float,
+    ): Int = (0..16 step 8).fold(0) { sum, c -> sum or ((channel(pixel, c) * (1f - whiteAlpha) + 255f * whiteAlpha).toInt() shl c) }
 
     @Test
     fun withoutTheArtWhiteTextIsReadableEverywhere() {
@@ -137,7 +153,7 @@ class MistPixelTest {
         for ((name, cover) in covers) {
             val pixels = render(cover, LiveBackgroundLook.MIST.stillSeconds, scale = scale)
             var worst = 0
-            for (y in (artHeight * scale * titleTop).toInt() until height * scale - 1) {
+            for (y in (artHeight * scale * titleTops.last()).toInt() until height * scale - 1) {
                 for (x in 0 until wide - 1) {
                     val here = pixels[y * wide + x]
                     for (shift in 0..16 step 8) {

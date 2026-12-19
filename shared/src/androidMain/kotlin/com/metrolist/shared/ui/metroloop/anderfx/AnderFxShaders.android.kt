@@ -260,6 +260,7 @@ private class AndroidMistShader(
         alpha: Float,
         timeSeconds: Float,
         artHeightPx: Float,
+        titleTopPx: Float,
         open: Float,
     ) {
         val target = layers[layer]
@@ -281,6 +282,7 @@ private class AndroidMistShader(
         shader.setFloatUniform("uSize", width, scope.size.height)
         shader.setFloatUniform("uTime", timeSeconds)
         shader.setFloatUniform("uArtH", artHeightPx)
+        shader.setFloatUniform("uTitle", titleTopPx)
         shader.setFloatUniform("uOpen", open)
         shader.setFloatUniform("uAlpha", alpha)
         scope.drawRect(target.brush)

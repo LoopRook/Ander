@@ -115,7 +115,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
-                        drawFade(if (meltsIntoCover) ImmersiveMeltFade else ImmersiveFade)
+                        if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade)
                     },
             ) { video() }
         }
@@ -181,7 +181,7 @@ private fun ImmersiveArtworkPane(
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             crop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
             drawCover(image, crop, size)
-            drawFade(if (meltsIntoCover) ImmersiveMeltFade else ImmersiveFade)
+            if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade)
         }
     }
 }
@@ -212,7 +212,7 @@ private val ImmersiveFade: Brush =
 
 private const val MELT_STOPS = 16
 
-/** Over Mist: the sharp cover alone, straight into its own blur. */
+/** Over Mist: the sharp cover alone, straight into its own blur. [drawMeltFade] moves it up to end at the title. */
 private val ImmersiveMeltFade: Brush =
     Brush.verticalGradient(
         colorStops =
@@ -238,5 +238,15 @@ private val ImmersiveUnderlayFade: Brush =
 private fun DrawScope.drawFade(mask: Brush) {
     withTransform({ scale(size.width, size.height, pivot = Offset.Zero) }) {
         drawRect(mask, size = Size(1f, 1f), blendMode = BlendMode.DstIn)
+    }
+}
+
+private fun DrawScope.drawMeltFade() {
+    val up = IMMERSIVE_MELT_END - immersiveMeltEnd(size.height, IMMERSIVE_ART_OVERLAP_DP.dp.toPx())
+    withTransform({
+        scale(size.width, size.height, pivot = Offset.Zero)
+        translate(0f, -up)
+    }) {
+        drawRect(ImmersiveMeltFade, size = Size(1f, 1f + up), blendMode = BlendMode.DstIn)
     }
 }

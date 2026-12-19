@@ -15,13 +15,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.ui.metroloop.anderfx.AnderFxRunLog
 import com.metrolist.shared.ui.metroloop.anderfx.MistShader
 import com.metrolist.shared.ui.metroloop.anderfx.debugName
 import com.metrolist.shared.ui.metroloop.anderfx.stillSeconds
+import com.metrolist.shared.ui.metroloop.immersive.IMMERSIVE_ART_OVERLAP_DP
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /** Height over width of the art while none is laid out (Immersive off), from the design page. */
 private const val MIST_ART_RATIO = 1.28f
@@ -54,25 +59,34 @@ internal fun MistBackground(
     val currentNextUrl by rememberUpdatedState(nextArtworkUrl)
     val currentCrossfade by rememberUpdatedState(crossfadeProgress)
     LaunchedEffect(Unit) {
-        snapshotFlow { resolveMeshArtworkUrl(currentArtworkUrl, currentNextUrl, currentCrossfade()) }
-            .distinctUntilChanged()
-            .collect { url ->
-                val cover =
-                    if (url == null) {
-                        MistCoverCache.plain
-                    } else {
-                        MistCoverCache[url] ?: loadMistCover(context, url)?.also { MistCoverCache[url] = it }
-                    }
-                // A cover that fails to load keeps the one on screen.
-                if (cover == null || cover === state.cover) return@collect
-                if (currentFadesOn) {
-                    state.incoming = cover
-                    state.blend.animateTo(1f, tween(MESH_COLOR_TWEEN_MS, easing = LiveBackgroundColorEasing))
+        // Loaded covers wait here, only the newest: a skipped song's cover is dropped instead of fading in late.
+        val ready = Channel<MistCover>(Channel.CONFLATED)
+        launch {
+            snapshotFlow { resolveMeshArtworkUrl(currentArtworkUrl, currentNextUrl, currentCrossfade()) }
+                .distinctUntilChanged()
+                .collectLatest { url ->
+                    ready.tryReceive()
+                    val cover =
+                        if (url == null) {
+                            MistCoverCache.plain
+                        } else {
+                            MistCoverCache[url] ?: loadMistCover(context, url)?.also { MistCoverCache[url] = it }
+                        }
+                    // A cover that fails to load keeps the one on screen.
+                    if (cover != null) ready.trySend(cover)
                 }
-                state.cover = cover
-                state.incoming = null
-                state.blend.snapTo(0f)
+        }
+        // A fade that has begun runs to its end, so the picture never jumps.
+        for (cover in ready) {
+            if (cover === state.cover) continue
+            if (currentFadesOn) {
+                state.incoming = cover
+                state.blend.animateTo(1f, tween(MESH_COLOR_TWEEN_MS, easing = LiveBackgroundColorEasing))
             }
+            state.cover = cover
+            state.incoming = null
+            state.blend.snapTo(0f)
+        }
     }
     LiveBackgroundClock(
         time = state.time,
@@ -88,11 +102,12 @@ internal fun MistBackground(
         val seconds = if (moving) state.time.floatValue else LiveBackgroundLook.MIST.stillSeconds
         val measured = artHeightPx()
         val artHeight = (if (measured > 0f) measured else size.width * MIST_ART_RATIO).coerceAtMost(size.height)
+        val titleTop = (artHeight - IMMERSIVE_ART_OVERLAP_DP.dp.toPx()).coerceAtLeast(artHeight * 0.5f)
         val open = 1f - artShown().coerceIn(0f, 1f)
-        shader.draw(this, 0, state.cover, 1f, seconds, artHeight, open)
+        shader.draw(this, 0, state.cover, 1f, seconds, artHeight, titleTop, open)
         val incoming = state.incoming
         if (incoming != null && state.blend.value > 0f) {
-            shader.draw(this, 1, incoming, state.blend.value, seconds, artHeight, open)
+            shader.draw(this, 1, incoming, state.blend.value, seconds, artHeight, titleTop, open)
         }
         runLog.recordFrame()
     }
