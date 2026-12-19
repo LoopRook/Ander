@@ -56,13 +56,14 @@ internal const val ANDER_FX_SONG_CHANGE_HEAD =
 /** Value noise, 0..1. One call is four hashes and no texture. */
 internal const val ANDER_FX_NOISE =
     """
-    // Four squares share a corner and each works it out for itself. Phone graphics chips land a hair off the whole number in
-    // some of them, so it is rounded first: otherwise the squares do not meet and hard-edged blocks show.
-    float hash(float2 corner) {
-      float2 c = floor(corner + 0.5);
-      float h = fract(c.x * 0.7548777 + c.y * 0.5698403 + 0.137);
-      h = fract(h * (h + 7.31) * 91.17);
-      return fract(h * (h + 3.77) * 57.43);
+    // Four squares share each corner and each works it out for itself, so all four must get the very same number. A phone's
+    // graphics chip may reorder a sum, which rounds fractions differently: the squares then do not meet and hard-edged blocks
+    // show. So this only uses whole numbers under 2^24, which are exact in any order. Keep it that way when changing it.
+    float scramble(float v) { return mod(v * (v * 14.0 + 337.0) + 985.0, 1024.0); }
+    float hash(float2 c) {
+      float h = scramble(mod(c.x, 1024.0));
+      h = scramble(mod(h + c.y, 1024.0));
+      return scramble(mod(h + 944.0, 1024.0)) / 1023.0;
     }
     float noise(float2 p) {
       float2 c = floor(p);
