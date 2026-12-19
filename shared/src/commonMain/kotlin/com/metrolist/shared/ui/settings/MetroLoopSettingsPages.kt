@@ -267,13 +267,13 @@ internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
                         // our bar stands in for these, so beside our own rows they would look broken
                         listOf(
                             SettingsSection(
-                                "metrolistBar",
+                                "replacedBar",
                                 stringResource(Res.string.metroloop_settings_metrolist_bar),
                                 metrolistBarRows,
                                 description = stringResource(Res.string.metroloop_settings_metrolist_bar_note),
                             ),
                             SettingsSection(
-                                "metrolistMiniPlayer",
+                                "replacedMiniPlayer",
                                 stringResource(Res.string.metroloop_settings_metrolist_mini),
                                 groups = setOf("expressiveControls"),
                             ),
