@@ -12,6 +12,7 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.filterPodcastChips
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -298,6 +299,34 @@ class ExploreTest {
                 .items
                 .map { it.id },
         )
+    }
+
+    @Test
+    fun podcastsIsNoMoodInAnyLanguage() {
+        // As YouTube sent them on 2026-12-19: both are filters of Home itself, and only the choice tells them apart.
+        val podcasts = "ggNCSgQIDBADSgQIBxABSgQIBRABSgQIChABSgQIDRABSgQIDhABSgQICRABSgQICBABSgQIBBABSgQIBhABSgQIAxAB"
+        val relax = "ggNCSgQIDBABSgQIBxADSgQIBRABSgQIChABSgQIDRABSgQIDhABSgQICRABSgQICBABSgQIBBABSgQIBhABSgQIAxAB"
+        val chips = listOf(Chip("Podcast-uri", podcasts, "FEmusic_home"), Chip("Relaxare", relax, "FEmusic_home"), Chip("Odd", "!"))
+        assertEquals(listOf("Relaxare", "Odd"), homeMoods(chips).map { it.title })
+        assertEquals(listOf("Relaxare", "Odd"), chips.filterPodcastChips(hidePodcasts = true).map { it.title })
+    }
+
+    @Test
+    fun aSlateNameStaysClearOfThePanelLyingOverIt() {
+        listOf<(Float) -> Float>({ it }, { it * 2f }).forEach { text ->
+            (1..4).forEach { count ->
+                val spots = slateSpots(count, null, text = text)
+                spots.forEach { under ->
+                    val nameTop = under.y + 15f
+                    val nameBottom = nameTop + text(under.title) * 2
+                    val nameEnd = under.x + under.inset + minOf(under.name, under.width - under.inset - 8f)
+                    val over = spots.filter { it.z > under.z && it.x > under.x && it.y < nameBottom && it.y + it.height > nameTop }
+                    over.forEach {
+                        assertTrue(nameEnd <= it.x, "$count: $under runs under $it")
+                    }
+                }
+            }
+        }
     }
 
     @Test

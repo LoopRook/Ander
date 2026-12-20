@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -74,17 +76,22 @@ internal data class SlateSpot(
     val inset: Float = 16f,
     /** The room the line under the name gets, so it stays clear of the picture. */
     val fact: Float = 150f,
+    /** The room its name gets: less where the next panel lies over this one. */
+    val name: Float = OPEN_WIDTH,
 )
 
 private const val OPEN_WIDTH = 360f
 private const val OPEN_GAP = 18f
 private const val CLOSED_SMALL = 128f
 
+/** The side a closed panel's picture is laid out at; the drawing scales it, so it is never fetched for a size it grows out of. */
+private const val PICTURE = 116f
+
 /** How tall the open panel is: its name, three covers with two lines of text under each, and the buttons. */
 internal fun slateOpenHeight(
     text: (Float) -> Float,
     button: Float = 48f,
-): Float = 62f + 101f + text(45f) + 8f + button
+): Float = 62f + 101f + text(45f) + 14f + button
 
 /**
  * Where the [count] panels stand. Closed they overlap in the approved scene; with [open] chosen it takes the width of the
@@ -142,7 +149,7 @@ internal fun slateSpots(
             listOf(
                 lead,
                 dark,
-                SlateSpot(14f, second, 172f, 142f + extra, 25f, 62f, 2f, fact = 90f),
+                SlateSpot(14f, second, 172f, 142f + extra, 25f, 62f, 2f, fact = 90f, name = 138f),
                 SlateSpot(174f, second - 30f, 206f, 150f + extra, 27f, 74f, 4f, fact = 110f),
             )
         }
@@ -232,7 +239,12 @@ private fun SlatePanel(
             ExploreCover(
                 way.items.first().displayThumbnailUrl,
                 look,
-                Modifier.align(Alignment.BottomEnd).size(sizes.dp(picture)).graphicsLayer { alpha = 1f - inside },
+                Modifier.align(Alignment.BottomEnd).size(sizes.dp(PICTURE)).graphicsLayer {
+                    alpha = 1f - inside
+                    scaleX = picture / PICTURE
+                    scaleY = scaleX
+                    transformOrigin = TransformOrigin(1f, 1f)
+                },
             )
         }
         Column(Modifier.padding(start = sizes.dp(spot.inset), top = sizes.dp(15f), end = sizes.dp(if (open) 52f else 8f))) {
@@ -241,6 +253,7 @@ private fun SlatePanel(
                 panel.ink,
                 sizes.big(title),
                 sizes,
+                Modifier.widthIn(max = sizes.dp(spot.name)),
                 weight = FontWeight.Bold,
                 tracking = -0.05f,
                 lineHeight = 1f,
@@ -283,7 +296,14 @@ private fun SlateOpen(
     modifier: Modifier,
 ) {
     val swaps = ExploreHolder.swaps[way.kind] ?: 0
-    Column(modifier.padding(start = sizes.dp(16f), end = sizes.dp(16f), top = sizes.dp(62f)).fillMaxWidth()) {
+    Column(
+        // Laid out at its full width from the start: the panel uncovers it while it grows, and the covers are fetched once, at
+        // the size they end up.
+        modifier
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
+            .width(sizes.dp(OPEN_WIDTH))
+            .padding(start = sizes.dp(16f), end = sizes.dp(16f), top = sizes.dp(62f)),
+    ) {
         ThreeCovers(
             threeOf(way.items, swaps, skipLead = false),
             swaps,
@@ -295,7 +315,7 @@ private fun SlateOpen(
             actions,
         )
         Row(
-            Modifier.fillMaxWidth().padding(top = sizes.dp(4f)),
+            Modifier.fillMaxWidth().padding(top = sizes.dp(10f)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {

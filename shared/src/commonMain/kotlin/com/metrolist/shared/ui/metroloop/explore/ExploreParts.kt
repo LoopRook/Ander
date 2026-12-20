@@ -213,7 +213,10 @@ internal fun ExploreCell(
 ) {
     Column(
         modifier
-            .clip(exploreShape(look, sizes.dp(16f)))
+            // Round at the cover only: a round corner at the bottom would cut into the maker's name.
+            .clip(
+                if (look.isSlate) RectangleShape else RoundedCornerShape(topStart = sizes.dp(16f), topEnd = sizes.dp(16f)),
+            )
             .combinedClickable(role = Role.Button, onLongClick = { actions.menu(item) }, onClick = { actions.open(item) }),
     ) {
         ExploreCover(
