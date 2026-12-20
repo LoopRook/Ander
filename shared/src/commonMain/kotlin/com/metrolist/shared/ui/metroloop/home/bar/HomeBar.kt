@@ -10,7 +10,6 @@ package com.metrolist.shared.ui.metroloop.home.bar
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +64,9 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -298,7 +299,16 @@ fun <T> HomeBar(
                 )
             }
             val edge = if (material == HomeBarMaterial.PAPER) homeBarPaperEdge(look, paint) else null
-            if (edge != null) Box(Modifier.matchParentSize().border(1.dp, edge, barShape))
+            if (edge != null) {
+                // On the screen's edge the line's bottom runs below the bar, where the bar's own shape cuts it off.
+                val below = if (shape == HomeBarShape.EDGE) 2.dp else 0.dp
+                Box(
+                    Modifier.matchParentSize().drawBehind {
+                        val outline = barShape.createOutline(size.copy(height = size.height + below.toPx()), layoutDirection, this)
+                        drawOutline(outline, edge, style = Stroke(2.dp.toPx()))
+                    },
+                )
+            }
             if (hasMusic && progress != null) {
                 val under = { if (shape == HomeBarShape.EDGE) safeSystemBottom + tabsHeight * tabsShown().coerceIn(0f, 1f) else 0.dp }
                 Box(Modifier.matchParentSize().drawBehind { drawSongLine(progress.read?.invoke(), paint.heart, under().toPx()) })

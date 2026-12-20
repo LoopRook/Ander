@@ -76,7 +76,6 @@ import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.metroloop.library.libraryFill
 import com.metrolist.shared.ui.theme.contrastRatio
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 /** The two pages whose search sits in the bar. */
@@ -288,6 +287,29 @@ private fun SearchButton(
     }
 }
 
+/**
+ * What the field has told its page and not heard back yet. The answer runs a little behind someone who types, so it can be an
+ * older word of their own: only words the field never sent come from outside (a recent search, a cleared box) and are put in.
+ */
+internal class SentWords {
+    private val words = ArrayDeque<String>()
+
+    val waiting: Boolean get() = words.isNotEmpty()
+
+    fun add(next: String) = words.addLast(next)
+
+    /** The page now shows [query]: false where that is the field's own answer, whatever was sent before it is then done with. */
+    fun isFromOutside(query: String): Boolean {
+        val at = words.indexOf(query)
+        if (at < 0) {
+            words.clear()
+            return true
+        }
+        repeat(at + 1) { words.removeFirst() }
+        return false
+    }
+}
+
 /** The real field. It floats over the page, right above the keyboard, and looks like the row it came from. */
 @Composable
 fun HomeSearchField(
@@ -305,16 +327,17 @@ fun HomeSearchField(
     val state = rememberTextFieldState(initialText = query)
     val latestQuery by rememberUpdatedState(query)
     val latestChange by rememberUpdatedState(onQueryChange)
-    // Words from outside (a recent search, a cleared box) are put in. While someone types, the answer runs a little behind
-    // the field; a short wait tells the two apart, so fast typing never loses a letter or its place.
+    val sent = remember(state) { SentWords() }
     LaunchedEffect(query) {
-        val before = state.text.toString()
-        if (before == query) return@LaunchedEffect
-        delay(OUTSIDE_WORDS_MS)
-        if (state.text.toString() == before && before != latestQuery) state.setTextAndPlaceCursorAtEnd(latestQuery)
+        if (sent.isFromOutside(query) && state.text.toString() != query) state.setTextAndPlaceCursorAtEnd(query)
     }
     LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect { if (it != latestQuery) latestChange(it) }
+        snapshotFlow { state.text.toString() }.collect { words ->
+            if (words != latestQuery || sent.waiting) {
+                sent.add(words)
+                latestChange(words)
+            }
+        }
     }
     val text = TextStyle(color = paint.ink, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = homeFontFamily())
     val shape = searchShape(look)
@@ -373,6 +396,5 @@ private val InkLight = Color(0xFFF3F3F1)
 private val FIELD_SHADOW = 8.dp
 private val FieldShadowColor = Color(0x55000000)
 private const val WASH_ALPHA = 0.08f
-private const val OUTSIDE_WORDS_MS = 60L
 private const val PANEL_CONTRAST = 1.04
 private const val SOFT_SHARE = 0.72f

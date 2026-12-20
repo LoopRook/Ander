@@ -386,7 +386,10 @@ internal fun ExplorePlay(
 /** What one side is doing on the other's account, so that it does not lead in its turn. */
 private class StepFollow {
     var names = false
-    var cards = false
+
+    /** How many moves of the card are under way: a new one starts before the one it takes over from has ended. */
+    var cardMoves = 0
+    val cards: Boolean get() = cardMoves > 0
 }
 
 /** Both sides at rest and apart this long means a follower was stopped half-way. */
@@ -408,11 +411,11 @@ internal fun KeepMoodsInStep(
     LaunchedEffect(names, cards, animationsOn) {
         suspend fun cardTo(index: Int) {
             if (cards.currentPage == index && cards.currentPageOffsetFraction == 0f) return
-            follow.cards = true
+            follow.cardMoves++
             try {
                 if (animationsOn) cards.animateScrollToPage(index) else cards.scrollToPage(index)
             } finally {
-                follow.cards = false
+                follow.cardMoves--
             }
         }
         launch {

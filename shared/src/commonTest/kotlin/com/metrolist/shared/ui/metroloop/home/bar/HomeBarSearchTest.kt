@@ -22,6 +22,7 @@ import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.metrolist.shared.ui.theme.contrastRatio
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -66,6 +67,36 @@ class HomeBarSearchTest {
         music: Boolean = true,
         shape: HomeBarShape = HomeBarShape.FLOATING,
     ) = homeBarHeightForSheet(shape, sheet, music, 64.dp, 54.dp, 1f, 24.dp, search = search)
+
+    @Test
+    fun theFieldsOwnWordsComingBackLateAreNotNewWords() {
+        val sent = SentWords()
+        sent.add("a")
+        sent.add("ab")
+        assertFalse(sent.isFromOutside("a"))
+        sent.add("abc")
+        // "ab" was never shown
+        assertFalse(sent.isFromOutside("abc"))
+        assertFalse(sent.waiting)
+    }
+
+    @Test
+    fun wordsFromThePageAreTakenAtOnceEvenWhileTyping() {
+        val sent = SentWords()
+        assertTrue(sent.isFromOutside("pink floyd"))
+        sent.add("pink floyd x")
+        assertTrue(sent.isFromOutside("queen"))
+        // what was sent before is done with
+        assertTrue(sent.isFromOutside("pink floyd x"))
+    }
+
+    @Test
+    fun aLetterTakenBackAndReplacedNeverBringsTheOldWordBack() {
+        val sent = SentWords()
+        for (words in listOf("a", "ab", "a", "ac")) sent.add(words)
+        for (words in listOf("a", "ab", "a", "ac")) assertFalse(sent.isFromOutside(words), words)
+        assertFalse(sent.waiting)
+    }
 
     @Test
     fun theRowAddsItsRoomOnTopAndLeavesThePlayerWhereItIs() {
