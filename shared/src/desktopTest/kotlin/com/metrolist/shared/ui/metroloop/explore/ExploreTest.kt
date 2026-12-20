@@ -208,7 +208,11 @@ class ExploreTest {
     private fun leads(
         picks: Map<String, MoodPicks>,
         blocked: String? = null,
-    ) = picks.allowed { items -> items.filterNot { it.id == blocked } }.mapValues { it.value.items.firstOrNull()?.id }
+    ) = picks.allowed { items -> items.filterNot { it.id == blocked } }.mapValues {
+        it.value.items
+            .firstOrNull()
+            ?.id
+    }
 
     private fun answer(vararg ids: String) = MoodPicks(ids.map { playlist(it) }, failed = false)
 
