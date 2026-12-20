@@ -13,6 +13,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 
 // Design units, from measurements section 1.
@@ -34,10 +36,9 @@ private const val SIDE_STOP = 0.76f
 fun Modifier.homeBBackground(
     room: () -> HomeBRoom,
     scale: Float,
+    scrolled: () -> Int = { 0 },
 ): Modifier =
-    drawBehind {
-        val look = room()
-        drawRect(look.deep)
+    drawBackdrop(room, scrolled) { look ->
         val gradientEnd = DEEP_AT * scale
         drawRect(
             brush =
@@ -54,6 +55,21 @@ fun Modifier.homeBBackground(
         // The second glow is listed below the first in the mockup, so it is painted first.
         ellipseGlow(look.background, SIDE_X * scale, SIDE_Y * scale, SIDE_RX * scale, SIDE_RY * scale, SIDE_STOP)
         ellipseGlow(look.wallLight, GLOW_X * scale, GLOW_Y * scale, GLOW_RX * scale, GLOW_RY * scale, GLOW_STOP)
+    }
+
+/**
+ * T112: a background that stands still behind the page, so the page can fade out over it under the clock, and is drawn moved
+ * up by what was [scrolled], so it still goes along with the page. Below its gradient it is the deep colour.
+ */
+internal fun Modifier.drawBackdrop(
+    room: () -> HomeBRoom,
+    scrolled: () -> Int,
+    draw: DrawScope.(HomeBRoom) -> Unit,
+): Modifier =
+    drawBehind {
+        val look = room()
+        drawRect(look.deep)
+        clipRect { translate(top = -scrolled().toFloat()) { draw(look) } }
     }
 
 /** An elliptical glow: [color] at the centre fading to nothing at [stop] of the radii. */

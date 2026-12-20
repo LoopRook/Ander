@@ -147,6 +147,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
+import com.metrolist.shared.ui.metroloop.home.scrolledPx
 import com.metrolist.shared.ui.metroloop.library.LIBRARY_COLUMNS // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryCell // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryCellContent // MetroLoop: T108
@@ -517,6 +519,8 @@ fun LibraryContent(
                                 .nestedScroll(reorderScrollConnection)
                                 .blockInput(layout != currentLayout)
                                 .desktopArrowScroll(scrollState)
+                                // MetroLoop: T112 the covers fade out under the clock
+                                .then(if (libraryLook != null) Modifier.fadeUnderClock { scrollState.scrolledPx() } else Modifier)
                                 // MetroLoop: T108 the header and the search field stand on the wall
                                 .librarySheet(libraryLook, scrollState, firstIndex = if (onSearchQueryChange != null) 2 else 1),
                         contentPadding =

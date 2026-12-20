@@ -78,6 +78,7 @@ import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.NEWS_DAYS
@@ -178,14 +179,15 @@ fun HomeBPodcastPage(
         Box(
             Modifier
                 .fillMaxSize()
+                .podcastBackground(room, pxPerUnit) { scroll.value }
+                .fadeUnderClock { scroll.value }
                 .verticalScroll(scroll),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
-                    .height(statusInset + metrics.dp(contentEnd) + bottomInset)
-                    .podcastBackground(room, pxPerUnit),
+                    .height(statusInset + metrics.dp(contentEnd) + bottomInset),
             ) {
                 Box(Modifier.fillMaxWidth().offset(y = statusInset)) {
                     // First in the tree, so TalkBack reads it first; drawn over the parts by its depth.
@@ -250,10 +252,9 @@ private const val TOP_ROW_Z = 5f
 internal fun Modifier.podcastBackground(
     room: () -> HomeBRoom,
     scale: Float,
+    scrolled: () -> Int,
 ): Modifier =
-    drawBehind {
-        val look = room()
-        drawRect(look.deep)
+    drawBackdrop(room, scrolled) { look ->
         val gradientEnd = 780f * scale
         drawRect(
             brush =

@@ -47,6 +47,7 @@ import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
+import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.NEWS_DAYS
 import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedUndoBar
@@ -134,7 +135,7 @@ fun HomeAPodcastPage(
                 )
             }
         Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {
-            Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Box(Modifier.fillMaxSize().fadeUnderClock { scroll.value }.verticalScroll(scroll)) {
                 Box(
                     Modifier
                         .fillMaxWidth()

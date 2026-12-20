@@ -206,6 +206,35 @@ class ExploreTest {
         }
 
     @Test
+    fun everyMoodShowsAPlaylistOfItsOwnWhileThereIsOne() {
+        val answer = listOf("VLa", "b", "c").map { playlist(it) }
+        assertEquals(listOf("VLa", "b", "c"), ownLead(answer, emptySet()).map { it.id })
+        assertEquals(listOf("b", "VLa", "c"), ownLead(answer, setOf("a")).map { it.id })
+        assertEquals(listOf("c", "VLa", "b"), ownLead(answer, setOf("a", "b")).map { it.id })
+        assertEquals(listOf("VLa", "b", "c"), ownLead(answer, setOf("a", "b", "c")).map { it.id })
+        assertEquals(emptyList(), ownLead(emptyList(), setOf("a")))
+    }
+
+    /** The source answers every mood with the same three playlists, as YouTube often starts several with the same one. */
+    @Test
+    fun theCardsOfTheMoodsDifferAndStayPutWhenReadAgain() =
+        runTest {
+            var now = 0L
+            val explore = Explore(Source()) { now }
+            explore.refresh()
+            val moods = explore.state.value.moods.take(3)
+            assertTrue(moods.size >= 2)
+
+            fun leads() = moods.map { mood -> explore.moodPicks.value.getValue(mood.title).items.first().id }
+            moods.forEach { explore.loadMood(it) }
+            val before = leads()
+            assertEquals(before.size, before.toSet().size)
+            now += 60 * 60_000L
+            moods.forEach { explore.loadMood(it) }
+            assertEquals(before, leads())
+        }
+
+    @Test
     fun aMoodIsReadOnceAndAFailedOneAgain() =
         runTest {
             val source = Source()

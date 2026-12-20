@@ -165,6 +165,18 @@ internal fun homeMoods(chips: List<Chip>): List<Chip> =
         .filter { it.params != null && !it.isPodcastChip && (it.browseId == null || it.browseId == HOME) }
         .distinctBy { it.title }
 
+/**
+ * T112: YouTube starts several moods with the same playlist. A mood's card shows its first one that no other mood's card
+ * [shown] has, moved to the front; with none of its own left it keeps YouTube's order.
+ */
+internal fun ownLead(
+    items: List<PlaylistItem>,
+    shown: Set<String>,
+): List<PlaylistItem> {
+    val own = items.firstOrNull { it.plainId !in shown } ?: return items
+    return listOf(own) + (items - own)
+}
+
 /** The three covers shown after [swaps] taps on Three more, going round. The lead is skipped the first time round when it already shows. */
 internal fun <T> threeOf(
     items: List<T>,
@@ -274,7 +286,8 @@ class Explore(
                 if (page == null && old[mood.title]?.items?.isNotEmpty() == true) {
                     old
                 } else {
-                    old + (mood.title to MoodPicks(items, failed = page == null, at = now()))
+                    val shown = old.filterKeys { it != mood.title }.values.mapNotNullTo(mutableSetOf()) { it.items.firstOrNull()?.plainId }
+                    old + (mood.title to MoodPicks(ownLead(items, shown), failed = page == null, at = now()))
                 }
             }
             return page != null

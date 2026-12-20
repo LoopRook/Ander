@@ -78,7 +78,9 @@ import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBMetrics
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.scrolledPx
 import com.metrolist.shared.ui.metroloop.library.LibraryIconButton
 import com.metrolist.shared.ui.metroloop.library.libraryBackground
 import com.metrolist.shared.ui.metroloop.library.librarySheet
@@ -149,6 +151,7 @@ private fun WaysIn(
     Column(
         Modifier
             .fillMaxSize()
+            .fadeUnderClock { scroll.value }
             .verticalScroll(scroll)
             .padding(top = libraryTopPadding(), bottom = status.bottomInset + sizes.dp(28f)),
     ) {
@@ -388,7 +391,7 @@ private fun FullList(
     // Slate lists on its white sheet, which starts at the first row; the head above it is one item.
     LazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize().librarySheet(look, state, 1),
+        modifier = Modifier.fillMaxSize().fadeUnderClock { state.scrolledPx() }.librarySheet(look, state, 1),
         contentPadding = PaddingValues(top = libraryTopPadding(), bottom = status.bottomInset + sizes.dp(36f)),
     ) {
         item(key = "head") {
