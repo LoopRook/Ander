@@ -151,6 +151,8 @@ class HomeBarSearchTest {
 
     @Test
     fun lightPaperHasAnEdgeSoItDoesNotMeltIntoTheLightSheet() {
+        val light = slate(HomeThemeChoice.LIGHT)
+        val dark = slate(HomeThemeChoice.DARK)
         val darkPaint = homeBarPaint(dark, HomeBarMaterial.PAPER, null, true)
         assertTrue(contrastRatio(checkNotNull(homeBarPaperEdge(dark, darkPaint)), dark.panel) >= 1.5)
         assertNull(homeBarPaperEdge(light, homeBarPaint(light, HomeBarMaterial.PAPER, null, true)))
