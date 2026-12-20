@@ -41,11 +41,13 @@ class MoodsInStepTest {
     private inner class Page(
         private val scene: ImageComposeScene,
     ) {
-        private val start = System.nanoTime()
+        /** The page's own clock: every frame is the same step, so a busy computer changes nothing. */
+        private var nowMs = 0L
 
         suspend fun run(millis: Long) =
             repeat((millis / FRAME_MS).toInt()) {
-                scene.render(System.nanoTime() - start)
+                nowMs += FRAME_MS
+                scene.render(nowMs * 1_000_000)
                 delay(FRAME_MS)
             }
 
@@ -63,7 +65,7 @@ class MoodsInStepTest {
         private fun send(
             type: PointerEventType,
             at: Offset,
-        ) = scene.sendPointerEvent(type, at, timeMillis = (System.nanoTime() - start) / 1_000_000, type = PointerType.Touch)
+        ) = scene.sendPointerEvent(type, at, timeMillis = nowMs, type = PointerType.Touch)
 
         suspend fun bothOn(index: Int) {
             run(1500)

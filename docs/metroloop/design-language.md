@@ -35,7 +35,7 @@ Very large type and big, soft-edged pictures on a light page.
 | Section heading | ExtraBold 800, 22, -0.02 em |
 | Small text | Regular, 13 to 15 |
 | Corners | Cards and panels 32. Covers 15 to 20. Pills fully round |
-| Shapes | Wavy and round covers belong to **artists**: a circle, petals (5, 6, 7, 8 or 11) and the bottle cap (18 small waves). An artist keeps their shape. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
+| Shapes | Wavy and round covers belong to **artists**: a circle, petals (5, 6, 7, 8 or 11) and the bottle cap (18 small waves). In Try something new an artist keeps their shape; in Your Mix the shape belongs to the place. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
 | Side margin | 20 for text, 12 for full-width cards |
 | Play | A circle: black on the page, white on a picture or a coloured panel. 48 to 84 |
 | Motion | Soft, with a slight overshoot where things move, 500 to 550 ms |

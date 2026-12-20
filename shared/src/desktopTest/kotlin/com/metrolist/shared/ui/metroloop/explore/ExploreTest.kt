@@ -138,6 +138,8 @@ class ExploreTest {
             first: HomePageData,
             token: String,
         ): Pair<List<HomeSection>, String?> {
+            // The later pages are asked for at once; their answers come after the first ones.
+            delay(1)
             onLater()
             val at = token.toInt()
             return later[at] to (at + 1).takeIf { it < later.size }?.toString()
@@ -217,7 +219,7 @@ class ExploreTest {
             )
         }
 
-    /** What the page showed each time a later page of Home was asked for, and at the end. */
+    /** What the page showed each time a later page of Home came in, and at the end. */
     private suspend fun shownWhileReading(source: Source): List<ExploreState> {
         val explore = Explore(source) { 0L }
         val shown = mutableListOf<ExploreState>()

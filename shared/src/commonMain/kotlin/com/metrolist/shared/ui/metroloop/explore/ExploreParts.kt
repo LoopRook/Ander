@@ -432,12 +432,15 @@ internal fun KeepMoodsInStep(
             }
         }
         launch {
-            snapshotFlow { !names.isScrollInProgress && !cards.isScrollInProgress && choice() != cards.currentPage }
-                .collectLatest { apart ->
-                    if (!apart) return@collectLatest
+            fun apart() = !names.isScrollInProgress && !cards.isScrollInProgress && choice() != cards.currentPage
+            // Not collectLatest: the card's own way back ends "apart" and would stop itself at its first step.
+            snapshotFlow { apart() }.collect {
+                while (apart()) {
                     delay(STEP_REST_MS)
-                    cardTo(choice())
+                    // On its own, so that a finger that stops the card does not end this watch.
+                    if (apart()) launch { cardTo(choice()) }.join()
                 }
+            }
         }
     }
 }
