@@ -345,7 +345,7 @@ fun String?.isPodcastBrowseId(): Boolean =
  * MetroLoop: YouTube now sends Podcasts as one of Home's own filters, so its page no longer tells it apart, and its name is
  * in the listener's language. Its filter does: choice 12 (podcasts) set to 3 (chosen).
  */
-private val PodcastChoice = byteArrayOf(0x08, 0x0C, 0x10, 0x03)
+private val PodcastChoice = byteArrayOf(0x4A, 0x04, 0x08, 0x0C, 0x10, 0x03)
 
 @OptIn(ExperimentalEncodingApi::class)
 private fun String?.choosesPodcasts(): Boolean {
@@ -356,7 +356,7 @@ private fun String?.choosesPodcasts(): Boolean {
 }
 
 val Chip.isPodcastChip: Boolean
-    get() = browseId.isPodcastBrowseId() || params.choosesPodcasts()
+    get() = browseId.isPodcastBrowseId() || ((browseId == null || browseId == "FEmusic_home") && params.choosesPodcasts())
 
 fun List<Chip>.filterPodcastChips(hidePodcasts: Boolean): List<Chip> = if (hidePodcasts) filterNot { it.isPodcastChip } else this
 

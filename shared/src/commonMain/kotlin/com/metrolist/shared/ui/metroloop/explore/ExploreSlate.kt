@@ -39,11 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
@@ -236,6 +238,7 @@ private fun SlatePanel(
             ),
     ) {
         if (inside < 1f) {
+            val layoutDirection = LocalLayoutDirection.current
             ExploreCover(
                 way.items.first().displayThumbnailUrl,
                 look,
@@ -243,7 +246,8 @@ private fun SlatePanel(
                     alpha = 1f - inside
                     scaleX = picture / PICTURE
                     scaleY = scaleX
-                    transformOrigin = TransformOrigin(1f, 1f)
+                    // The end corner, which is the left one in a language written from right to left.
+                    transformOrigin = TransformOrigin(if (layoutDirection == LayoutDirection.Rtl) 0f else 1f, 1f)
                 },
             )
         }
