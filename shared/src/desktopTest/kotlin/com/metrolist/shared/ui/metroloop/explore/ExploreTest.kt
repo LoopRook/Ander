@@ -123,17 +123,29 @@ class ExploreTest {
                         Chip("Relax", "r2"),
                         Chip("Jazz", "j", "FEmusic_moods_and_genres_category"),
                     ),
-                sections = listOf(own),
+                sections = firstSections,
+                continuation = "0".takeIf { later.isNotEmpty() },
             )
         }
+
+        /** Home's later pages, in order. With none, Home is one page. */
+        var later: List<List<HomeSection>> = emptyList()
+        var firstSections = listOf(own)
+        var onLater: () -> Unit = {}
+        var chartsDown = false
 
         override suspend fun moreHome(
             first: HomePageData,
             token: String,
-        ): Pair<List<HomeSection>, String?> = emptyList<HomeSection>() to null
+        ): Pair<List<HomeSection>, String?> {
+            onLater()
+            val at = token.toInt()
+            return later[at] to (at + 1).takeIf { it < later.size }?.toString()
+        }
 
         override suspend fun browse(browseId: String): List<HomeSection> {
             if (fail) error("down")
+            if (browseId == CHARTS && chartsDown) error("down")
             return if (browseId == CHARTS) charts else fresh
         }
 
@@ -203,6 +215,88 @@ class ExploreTest {
                 explore.state.value.ways
                     .isEmpty(),
             )
+        }
+
+    /** What the page showed each time a later page of Home was asked for, and at the end. */
+    private suspend fun shownWhileReading(source: Source): List<ExploreState> {
+        val explore = Explore(source) { 0L }
+        val shown = mutableListOf<ExploreState>()
+        source.onLater = { shown += explore.state.value }
+        explore.refresh()
+        return shown + explore.state.value
+    }
+
+    @Test
+    fun theFirstAnswersShowBeforeHomesLaterPagesAreRead() =
+        runTest {
+            val shown = shownWhileReading(Source().apply { later = listOf(listOf(people), listOf(editors)) })
+            assertEquals(listOf(WayKind.NEW, WayKind.CHARTS, WayKind.YOU), kinds(shown.first().ways))
+            // The moods stand under the ways, so they wait while a way may still come.
+            assertTrue(shown.first().moods.isEmpty())
+            assertEquals(listOf(WayKind.NEW, WayKind.CHARTS, WayKind.YOU, WayKind.PEOPLE), kinds(shown.last().ways))
+            assertEquals(2, shown.last().moods.size)
+        }
+
+    @Test
+    fun nothingThatIsShownMovesWhenTheRestArrives() =
+        runTest {
+            val pages = listOf(own, people, editors)
+            for (first in pages + listOf(section(emptyList()))) {
+                for (rest in listOf(pages, pages.reversed(), listOf(editors), listOf(people), listOf(own))) {
+                    val source =
+                        Source().apply {
+                            firstSections = listOf(first)
+                            later = rest.map { listOf(it) }
+                        }
+                    val shown = shownWhileReading(source)
+                    val end = shown.last()
+                    shown.forEach { early ->
+                        assertEquals(kinds(early.ways), kinds(end.ways).take(early.ways.size))
+                        early.ways.zip(end.ways).forEach { (a, b) -> assertEquals(a.items, b.items.take(a.items.size)) }
+                        if (early.moods.isNotEmpty()) assertEquals(early.ways.size, end.ways.size)
+                    }
+                    // Reading in two steps ends where reading it all at once does.
+                    assertEquals(exploreWays(listOf(first) + rest, fresh, charts), end.ways)
+                }
+            }
+        }
+
+    @Test
+    fun aMissingChartHoldsTheFirstAnswersBack() =
+        runTest {
+            val source =
+                Source().apply {
+                    later = listOf(listOf(people))
+                    chartsDown = true
+                }
+            val shown = shownWhileReading(source)
+            assertTrue(shown.first().ways.isEmpty())
+            assertEquals(listOf(WayKind.NEW, WayKind.YOU, WayKind.PEOPLE), kinds(shown.last().ways))
+        }
+
+    @Test
+    fun aReadingOverAnOldPageNeverShrinksIt() =
+        runTest {
+            val source = Source().apply { later = listOf(listOf(people)) }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            var during = 0
+            source.onLater = {
+                during =
+                    explore.state.value.ways.size
+            }
+            explore.refresh(force = true)
+            assertEquals(4, during)
+        }
+
+    @Test
+    fun anotherAccountTakesTheFirstAnswersAwayAgain() =
+        runTest {
+            val source = Source().apply { later = listOf(listOf(people)) }
+            source.onLater = { source.owner = "b" }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            assertEquals(ExploreState(), explore.state.value)
         }
 
     private fun leads(

@@ -123,6 +123,8 @@ fun HomeARoute(
         picks.refresh()
         online = PlaybackNetworkStateStore.current.connected
         picksSettled = true
+        // MetroLoop: T113 Search is read ahead once Home itself is done, so it is there when its tab is tapped.
+        if (online && prefetchContext.webPrefetchAllowed()) ExploreHolder.readAhead(prefetchContext)
     }
     // busy covers the whole refresh, including the quiet work after `loading` ends, so the line cannot flash before it is over.
     val busy by picks.busy.collectAsState()
