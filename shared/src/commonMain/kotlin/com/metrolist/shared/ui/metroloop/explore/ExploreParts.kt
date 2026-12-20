@@ -76,8 +76,10 @@ import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -222,6 +224,7 @@ internal fun ExploreCell(
 ) {
     Column(
         modifier
+            .movesWhileWaiting(PressWaits.key == item.id, look.isSlate)
             // Round at the cover only: a round corner at the bottom would cut into the maker's name.
             .clip(
                 if (look.isSlate) RectangleShape else RoundedCornerShape(topStart = sizes.dp(16f), topEnd = sizes.dp(16f)),
@@ -276,7 +279,12 @@ internal fun ExploreRow(
                 tracking = -0.05f,
             )
         }
-        ExploreCover(item.displayThumbnailUrl, look, Modifier.size(sizes.dp(52f)), exploreShape(look, sizes.dp(15f)))
+        ExploreCover(
+            item.displayThumbnailUrl,
+            look,
+            Modifier.movesWhileWaiting(PressWaits.key == item.id, look.isSlate).size(sizes.dp(52f)),
+            exploreShape(look, sizes.dp(15f)),
+        )
         Column(Modifier.weight(1f)) {
             ExploreText(item.title, ink, sizes.small(15.5f), sizes, weight = FontWeight.Bold)
             ExploreText(exploreLine(item), inkSoft, sizes.small(13f), sizes)
@@ -346,7 +354,10 @@ internal fun ExploreButton(
     )
 }
 
-/** Plays [item]: a white disc in Mural, the red square in Slate. */
+/** The play button's own name in [PressWaits], as the item's cover can be pressed too. */
+fun explorePlayKey(item: YTItem): String = "play:${item.id}"
+
+/** Plays [item]: a white disc in Mural, the red square in Slate. It moves while the music is on the way. */
 @Composable
 internal fun ExplorePlay(
     item: YTItem,
@@ -355,11 +366,12 @@ internal fun ExplorePlay(
     actions: ExploreActions,
     modifier: Modifier = Modifier,
 ) {
+    val place = modifier.movesWhileWaiting(PressWaits.key == explorePlayKey(item), look.isSlate)
     val box =
         if (look.isSlate) {
-            modifier.size(size).homeBPanel(look, fill = look.accent)
+            place.size(size).homeBPanel(look, fill = look.accent)
         } else {
-            modifier.size(size).clip(CircleShape).background(Color.White)
+            place.size(size).clip(CircleShape).background(Color.White)
         }
     Box(
         box.combinedClickable(role = Role.Button, onClick = { actions.play(item) }),

@@ -91,12 +91,14 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.b.TodayTap
 import com.metrolist.shared.ui.metroloop.home.b.todayTap
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
 import com.metrolist.shared.ui.metroloop.home.picks.describe
+import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -334,6 +336,7 @@ private fun TodayCard(
                     label = actionLabel,
                     enabled = !replacing,
                     metrics = metrics,
+                    waiting = PressWaits.key == pick.item.id,
                     onClick = {
                         if (playable) {
                             playPick(pick, actions)
@@ -364,10 +367,12 @@ private fun CardButton(
     label: String,
     enabled: Boolean,
     metrics: HomeAMetrics,
+    waiting: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
         Modifier
+            .movesWhileWaiting(waiting, slate = false)
             .height(maxOf(metrics.dp(TODAY_BUTTON_HEIGHT), MinimumButtonHeight))
             .widthIn(min = MinimumButtonHeight, max = metrics.dp(TODAY_BUTTON_MAX_WIDTH))
             .alpha(if (enabled) 1f else DisabledAlpha)

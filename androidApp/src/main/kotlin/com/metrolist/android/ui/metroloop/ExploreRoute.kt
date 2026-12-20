@@ -9,6 +9,7 @@ package com.metrolist.android.ui.metroloop
 import android.provider.Settings.Global
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,18 +24,22 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.ui.metroloop.LocalPressMotion
+import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.explore.ExploreActions
 import com.metrolist.shared.ui.metroloop.explore.ExploreHolder
 import com.metrolist.shared.ui.metroloop.explore.ExplorePage
 import com.metrolist.shared.ui.metroloop.explore.ExploreStatus
 import com.metrolist.shared.ui.metroloop.explore.allowed
 import com.metrolist.shared.ui.metroloop.explore.canShow
+import com.metrolist.shared.ui.metroloop.explore.explorePlayKey
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -78,7 +83,15 @@ internal fun ExploreRoute(
                 microphone = onMicrophone,
                 open = { item ->
                     when (item) {
-                        is SongItem -> playSong(item, player, scope)
+                        is SongItem -> {
+                            scope.launch {
+                                PressWaits.hold(item.id) {
+                                    playSong(item, player, scope)
+                                    player?.awaitMusic()
+                                }
+                            }
+                        }
+
                         is AlbumItem -> navigator.navigate(Screen.Album(item.id))
                         is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
                         is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
@@ -87,22 +100,32 @@ internal fun ExploreRoute(
                 },
                 menu = onMenu,
                 play = { item ->
-                    when (item) {
-                        is SongItem -> playSong(item, player, scope)
-                        is AlbumItem -> player?.playAlbum(item.id, item.title)
-                        is PlaylistItem -> player?.playPlaylist(item.id, item.title)
-                        else -> Unit
+                    scope.launch {
+                        PressWaits.hold(explorePlayKey(item)) {
+                            when (item) {
+                                is SongItem -> {
+                                    playSong(item, player, scope)
+                                    player?.awaitMusic()
+                                }
+
+                                is AlbumItem -> player?.run { awaitMusic(playAlbum(item.id, item.title)) }
+                                is PlaylistItem -> player?.run { awaitMusic(playPlaylist(item.id, item.title)) }
+                                else -> Unit
+                            }
+                        }
                     }
                 },
                 loadMood = ExploreHolder::loadMood,
                 retry = { ExploreHolder.refresh(force = true) },
             )
         }
-    ExplorePage(
-        state = state,
-        picks = picks,
-        look = look,
-        status = ExploreStatus(network.connected, animationsOn, LocalMiniPlayerBottomInset.current),
-        actions = actions,
-    )
+    CompositionLocalProvider(LocalPressMotion provides animationsOn) {
+        ExplorePage(
+            state = state,
+            picks = picks,
+            look = look,
+            status = ExploreStatus(network.connected, animationsOn, LocalMiniPlayerBottomInset.current),
+            actions = actions,
+        )
+    }
 }

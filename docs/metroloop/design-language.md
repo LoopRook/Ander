@@ -17,6 +17,7 @@ Code names: Mural is `HOME_A` (`home/a/`), Slate is `HOME_B` (`home/b/`). Sizes 
 9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it. Touch areas are at least 48 dp.
 10. Every movement has a still version for phones with animations off.
 11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it.
+12. **What was pressed moves while it loads.** Only after a fifth of a second, only until the music starts or the try fails: Mural bounces, Slate lifts off the wall. Use `movesWhileWaiting` (`PressWait.kt`). Pages that open at once need nothing.
 
 **Never:** rows of same-size shelves as a first screen, record crates or stacks to flip through, hard section lines, wiggling hints, boxes around the top buttons in Slate, a page that changes colour with every cover.
 

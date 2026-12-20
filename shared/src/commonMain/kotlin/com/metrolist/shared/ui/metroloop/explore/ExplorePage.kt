@@ -73,6 +73,7 @@ import com.metrolist.shared.generated.resources.voice_search
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -87,6 +88,7 @@ import com.metrolist.shared.ui.metroloop.library.librarySheet
 import com.metrolist.shared.ui.metroloop.library.librarySide
 import com.metrolist.shared.ui.metroloop.library.libraryTopPadding
 import com.metrolist.shared.ui.metroloop.library.onSheet
+import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
@@ -455,7 +457,13 @@ private fun SlateLead(
                 .clickable(role = Role.Button) { actions.open(item) }
                 .semantics { contentDescription = "$caption: ${item.title}" },
         ) {
-            Box(Modifier.offset(x = sizes.dp(120f)).size(sizes.dp(250f)).homeBPanel(look, highlight = false)) {
+            Box(
+                Modifier
+                    .offset(x = sizes.dp(120f))
+                    .movesWhileWaiting(PressWaits.key == item.id, slate = true)
+                    .size(sizes.dp(250f))
+                    .homeBPanel(look, highlight = false),
+            ) {
                 ExploreCover(item.displayThumbnailUrl, look, Modifier.fillMaxSize())
             }
             Column(

@@ -92,6 +92,7 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.sound.TrailArtist
 import com.metrolist.shared.ui.metroloop.home.sound.WebTrail
+import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -293,6 +294,8 @@ internal fun HomeBWebHero(
     fontScale: Float,
     pxPerDesign: Float,
     animationsOn: Boolean,
+    /** T113: its web or its sample is still on the way. */
+    waiting: Boolean,
     line: PanelLine?,
     taps: HomeBWebTaps,
     traversalBase: Float,
@@ -424,6 +427,7 @@ internal fun HomeBWebHero(
         Modifier
             .offset(x = metrics.dp(WEB_HERO_LEFT))
             .size(metrics.dp(WEB_HERO_WIDTH), metrics.dp(WEB_HERO_HEIGHT))
+            .movesWhileWaiting(waiting, slate = true, animationsOn)
             .graphicsLayer {
                 scaleX = press
                 scaleY = press

@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +57,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.explore.ExploreHolder // T109
 import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T84
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T84
@@ -84,6 +86,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -217,6 +220,7 @@ fun HomeBRoute(
         remember(context) {
             Global.getFloat(context.contentResolver, Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
         }
+    val pressScope = rememberCoroutineScope()
     val actions =
         remember(picks, navigator, playerConnection, openPlayer, mixTitle) {
             HomeBActions(
@@ -225,8 +229,12 @@ fun HomeBRoute(
                     openPlayer()
                 },
                 playAlbum = { album ->
-                    playerConnection?.playAlbum(album.id, album.title)
-                    openPlayer()
+                    // MetroLoop: T113 the pressed cover moves until the album is there; only then is there something to open.
+                    pressScope.launch {
+                        PressWaits.hold(album.id) {
+                            if (playerConnection?.playAlbum(album.id, album.title)?.await() != false) openPlayer()
+                        }
+                    }
                 },
                 openAlbum = { navigator.navigate(Screen.Album(it)) },
                 openArtist = { navigator.navigate(Screen.Artist(it)) },
