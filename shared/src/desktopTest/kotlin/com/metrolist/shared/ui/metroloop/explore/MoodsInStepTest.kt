@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 private const val FRAME_MS = 10L
 
@@ -136,10 +136,9 @@ class MoodsInStepTest {
             run(100)
             scope.launch { names.animateScrollToItem(6) }
             run(120)
+            assertTrue(cards.isScrollInProgress)
             swipeCards(-60f)
-            run(2000)
-            assertEquals(names.firstVisibleItemIndex, cards.currentPage)
-            assertEquals(0f, cards.currentPageOffsetFraction)
-            assertNotEquals(2, cards.currentPage)
+            run(500)
+            bothOn(6)
         }
 }

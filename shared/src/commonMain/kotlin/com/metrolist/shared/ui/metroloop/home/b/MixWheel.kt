@@ -55,7 +55,7 @@ const val WHEEL_LEFT = 0f
 const val WHEEL_TOP = 470f
 const val WHEEL_WIDTH = 258f
 const val WHEEL_HEIGHT = 206f
-private const val ROW_HEIGHT = 46f
+internal const val WHEEL_ROW_HEIGHT = 46f
 private const val ROW_PAD = 38f
 private const val NAME_MAX_SP = 36f
 private const val NAME_MIN_SP = 18f
@@ -83,7 +83,7 @@ internal fun MixWheel(
     maxSp: Float = NAME_MAX_SP,
 ) {
     val density = LocalDensity.current
-    val rowPx = with(density) { metrics.dp(ROW_HEIGHT).toPx() }
+    val rowPx = with(density) { metrics.dp(WHEEL_ROW_HEIGHT).toPx() }
     val measurer = rememberTextMeasurer()
     val font = homeFontFamily()
     val maxTextPx = with(density) { metrics.dp(width - pad - 8f).toPx() }.roundToInt()
@@ -126,7 +126,7 @@ internal fun MixWheel(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(metrics.dp(ROW_HEIGHT))
+                        .height(metrics.dp(WHEEL_ROW_HEIGHT))
                         .graphicsLayer {
                             val d = abs(index - (state.firstVisibleItemIndex * rowPx + state.firstVisibleItemScrollOffset) / rowPx)
                             val s = wheelScale(d)

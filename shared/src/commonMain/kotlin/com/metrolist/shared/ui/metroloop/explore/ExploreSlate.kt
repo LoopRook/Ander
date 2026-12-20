@@ -33,15 +33,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,7 +64,9 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBMetrics
 import com.metrolist.shared.ui.metroloop.home.b.MixWheel
 import com.metrolist.shared.ui.metroloop.home.b.WHEEL_HEIGHT
+import com.metrolist.shared.ui.metroloop.home.b.WHEEL_ROW_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.home.b.nearestRow
 import com.metrolist.shared.ui.metroloop.library.LibraryIconButton
 import com.metrolist.shared.ui.metroloop.library.onSheet
 import kotlinx.coroutines.launch
@@ -394,32 +395,12 @@ internal fun SlateMoods(
     val start = remember(moods) { moods.indexOfFirst { it.title == ExploreHolder.mood }.coerceAtLeast(0) }
     val state = rememberLazyListState(start)
     val scope = rememberCoroutineScope()
-    var chosen by remember(moods) { mutableIntStateOf(start) }
+    val rowPx = with(LocalDensity.current) { metrics.dp(WHEEL_ROW_HEIGHT).toPx() }
     val cards = rememberPagerState(start) { moods.size }
-    KeepMoodsInStep(state, cards, { chosen.coerceIn(moods.indices) }, animationsOn)
+    KeepMoodsInStep(state, cards, { state.nearestRow(rowPx, moods.size) }, animationsOn)
     Box(Modifier.fillMaxWidth().height(sizes.dp(226f))) {
-        MixWheel(
-            names = remember(moods) { moods.map { it.title } },
-            look = look,
-            metrics = metrics,
-            state = state,
-            onNearest = { chosen = it },
-            onSettled = { index ->
-                ExploreHolder.mood = moods[index].title
-                actions.loadMood(moods[index])
-            },
-            onTap = { index -> scope.launch { if (animationsOn) state.animateScrollToItem(index) else state.scrollToItem(index) } },
-            width = MOOD_WHEEL_WIDTH,
-            pad = MOOD_WHEEL_PAD,
-            maxSp = MOOD_WHEEL_SP,
-        )
-        Box(
-            Modifier
-                .offset(sizes.dp(12f), sizes.dp((WHEEL_HEIGHT - MARK_HEIGHT) / 2))
-                .size(sizes.dp(5f), sizes.dp(MARK_HEIGHT))
-                .background(look.accent),
-        )
-        // T111: the stack swipes sideways to the next mood, and the wheel turns along.
+        // T111: the stack swipes sideways to the next mood, and the wheel turns along. It lies under the wheel, whose edge it overlaps,
+        // so the wheel keeps its own taps and turns.
         HorizontalPager(
             state = cards,
             contentPadding = PaddingValues(start = sizes.dp(STACK_START), end = sizes.dp(STACK_END)),
@@ -435,9 +416,33 @@ internal fun SlateMoods(
                 look,
                 sizes,
                 actions,
-                if (page == cards.currentPage) Modifier else Modifier.clearAndSetSemantics { },
+                Modifier
+                    // Gone before it reaches the names, so their edge never cuts it.
+                    .graphicsLayer { alpha = (1f + 2.5f * cards.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
+                    .then(if (page == cards.currentPage) Modifier else Modifier.clearAndSetSemantics { }),
             )
         }
+        MixWheel(
+            names = remember(moods) { moods.map { it.title } },
+            look = look,
+            metrics = metrics,
+            state = state,
+            onNearest = {},
+            onSettled = { index ->
+                ExploreHolder.mood = moods[index].title
+                actions.loadMood(moods[index])
+            },
+            onTap = { index -> scope.launch { if (animationsOn) state.animateScrollToItem(index) else state.scrollToItem(index) } },
+            width = MOOD_WHEEL_WIDTH,
+            pad = MOOD_WHEEL_PAD,
+            maxSp = MOOD_WHEEL_SP,
+        )
+        Box(
+            Modifier
+                .offset(sizes.dp(12f), sizes.dp((WHEEL_HEIGHT - MARK_HEIGHT) / 2))
+                .size(sizes.dp(5f), sizes.dp(MARK_HEIGHT))
+                .background(look.accent),
+        )
     }
 }
 
