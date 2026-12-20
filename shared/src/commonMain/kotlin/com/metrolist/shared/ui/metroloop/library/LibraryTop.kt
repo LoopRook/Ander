@@ -253,7 +253,8 @@ private fun ChoiceRow(
     }
     LazyRow(
         state = state,
-        contentPadding = PaddingValues(horizontal = LIBRARY_HEADER_SIDE),
+        // In Slate the buttons start on the sheet's edge below them.
+        contentPadding = PaddingValues(horizontal = if (slate) librarySheetSide() else LIBRARY_HEADER_SIDE),
         horizontalArrangement = Arrangement.spacedBy(if (slate) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -133,6 +133,7 @@ class ExploreTest {
         var firstSections = listOf(own)
         var onLater: () -> Unit = {}
         var chartsDown = false
+        var laterDown = false
 
         override suspend fun moreHome(
             first: HomePageData,
@@ -141,6 +142,7 @@ class ExploreTest {
             // The later pages are asked for at once; their answers come after the first ones.
             delay(1)
             onLater()
+            if (laterDown) error("down")
             val at = token.toInt()
             return later[at] to (at + 1).takeIf { it < later.size }?.toString()
         }
@@ -177,6 +179,56 @@ class ExploreTest {
             explore.refresh()
             assertEquals(3, source.asked)
         }
+
+    @Test
+    fun aMissingLaterPageIsAskedForAgainAndNeverTakesAWayAway() =
+        runTest {
+            val source = Source().apply { later = listOf(listOf(section((1..4).map { playlist("RDCLAKp$it") }))) }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val whole = explore.state.value.ways
+            assertTrue(WayKind.PICKED in kinds(whole))
+            source.laterDown = true
+            explore.refresh(force = true)
+            assertEquals(whole, explore.state.value.ways)
+            // not fresh: the next opening asks again
+            explore.refresh()
+            assertEquals(3, source.asked)
+            source.laterDown = false
+            explore.refresh()
+            assertEquals(4, source.asked)
+            explore.refresh()
+            assertEquals(4, source.asked)
+        }
+
+    @Test
+    fun theMoodsLendTheirPlaylistsWhenHomeHasTooFewOfTheEditors() {
+        val ways = exploreWays(listOf(own), listOf(section((1..4).map { album("n$it") })), emptyList())
+        val picks =
+            mapOf(
+                "Relax" to answer("r1", "r2", "r3", "r4"),
+                "Sleep" to answer("r1", "s2", "s3"),
+                "Gone" to MoodPicks(listOf(playlist("g1"), playlist("g2")), failed = true),
+            )
+        val picked = checkNotNull(pickedFromMoods(ways, picks))
+        assertEquals(WayKind.PICKED, picked.kind)
+        // r1 and s2 lead the two cards, and a failed answer lends nothing
+        assertEquals(setOf("r2", "r3", "r4", "s3"), picked.items.map { it.id }.toSet())
+        assertEquals(null, pickedFromMoods(ways, mapOf("Relax" to answer("r1", "r2"))))
+    }
+
+    @Test
+    fun aMoodWithoutAPlaylistHasNoCard() {
+        val moods = listOf(Chip("Relax", "r"), Chip("Commute", "c"), Chip("Sleep", "s"), Chip("Focus", "f"))
+        val picks =
+            mapOf(
+                "Relax" to answer("a"),
+                "Commute" to MoodPicks(emptyList(), failed = false),
+                "Sleep" to MoodPicks(emptyList(), failed = true),
+            )
+        // a failed one is tried again, and one not read yet may still have some
+        assertEquals(listOf("Relax", "Sleep", "Focus"), moodsWithPlaylists(moods, picks).map { it.title })
+    }
 
     @Test
     fun aFailureSaysSoAndALaterOneKeepsWhatIsShown() =
@@ -367,7 +419,7 @@ class ExploreTest {
     @Test
     fun aMoodIsReadOnceAndAFailedOneAgain() =
         runTest {
-            val source = Source()
+            val source = Source().apply { firstSections = listOf(own, people) }
             val explore = Explore(source) { 0L }
             explore.refresh()
             val relax =
@@ -395,7 +447,7 @@ class ExploreTest {
     @Test
     fun aMoodIsReadAgainOnceItIsOldAndAFailureKeepsItsCovers() =
         runTest {
-            val source = Source()
+            val source = Source().apply { firstSections = listOf(own, people) }
             var now = 0L
             val explore = Explore(source) { now }
             explore.refresh()
@@ -418,7 +470,8 @@ class ExploreTest {
     @Test
     fun aMoodAskedForTwiceAtOnceIsReadOnce() =
         runTest {
-            val source = Source().apply { whileMood = { delay(100) } }
+            val source = Source().apply { firstSections = listOf(own, people)
+ whileMood = { delay(100) } }
             val explore = Explore(source) { 0L }
             explore.refresh()
             val relax =
@@ -433,7 +486,7 @@ class ExploreTest {
     @Test
     fun theMoodsAreReadAheadAndStopAtAFailure() =
         runTest {
-            val source = Source()
+            val source = Source().apply { firstSections = listOf(own, people) }
             val explore = Explore(source) { 0L }
             explore.refresh()
             explore.loadMoodsAhead("Sleep")
@@ -445,7 +498,7 @@ class ExploreTest {
             explore.loadMoodsAhead("Relax")
             assertEquals(2, source.moodsAsked)
 
-            val down = Source()
+            val down = Source().apply { firstSections = listOf(own, people) }
             val other = Explore(down) { 0L }
             other.refresh()
             down.fail = true
@@ -493,7 +546,7 @@ class ExploreTest {
     @Test
     fun anotherAccountsMoodIsNotReadForThisOne() =
         runTest {
-            val source = Source()
+            val source = Source().apply { firstSections = listOf(own, people) }
             val explore = Explore(source) { 0L }
             explore.refresh()
             val relax =
