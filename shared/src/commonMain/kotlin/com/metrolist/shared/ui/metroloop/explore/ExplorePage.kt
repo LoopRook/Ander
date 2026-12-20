@@ -56,7 +56,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.size.Scale
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.metroloop_explore_box
@@ -84,11 +86,13 @@ import com.metrolist.shared.ui.metroloop.library.librarySide
 import com.metrolist.shared.ui.metroloop.library.libraryTopPadding
 import com.metrolist.shared.ui.metroloop.library.onSheet
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 private const val DESIGN_WIDTH = 392f
 private const val SIDE = 20f
 private const val LIST_FADE_MS = 220
 private const val ACROSS = 3
+private const val NEAR_MOODS = 2
 
 /** What the page shows apart from the ways and moods themselves. */
 @Immutable
@@ -201,7 +205,10 @@ private fun WaysIn(
     }
 }
 
-/** Fetches the card cover of every mood that has been read, at the size the card shows it. */
+/**
+ * Fetches the card cover of every other mood that has been read, the nearest first and at the size the card shows it. Only
+ * the near ones are kept in memory, as Mural's are as wide as the page; the rest wait on disk.
+ */
 @Composable
 private fun MoodCoversAhead(
     state: ExploreState,
@@ -210,20 +217,35 @@ private fun MoodCoversAhead(
     sizes: ExploreScale,
 ) {
     val context = LocalPlatformContext.current
-    val side = with(LocalDensity.current) { sizes.dp(if (look.isSlate) 150f else DESIGN_WIDTH - 24f).roundToPx() }
-    val asked = remember(side) { mutableSetOf<String>() }
-    LaunchedEffect(state.moods, picks, side) {
-        state.moods.forEach { mood ->
-            val url = picks[mood.title]?.items?.firstOrNull()?.displayThumbnailUrl ?: return@forEach
-            if (asked.add(url)) {
-                SingletonImageLoader.get(context).enqueue(
-                    ImageRequest
-                        .Builder(context)
-                        .data(url)
-                        .size(side)
-                        .build(),
-                )
+    val (width, height) =
+        with(LocalDensity.current) {
+            if (look.isSlate) {
+                sizes.dp(150f).roundToPx() to sizes.dp(150f).roundToPx()
+            } else {
+                sizes.dp(DESIGN_WIDTH - 24f).roundToPx() to sizes.dp(260f).roundToPx()
             }
+        }
+    val asked = remember(width) { mutableMapOf<String, Boolean>() }
+    val chosen = ExploreHolder.mood
+    LaunchedEffect(state.moods, picks, width, chosen) {
+        val at = state.moods.indexOfFirst { it.title == chosen }.coerceAtLeast(0)
+        state.moods.withIndex().sortedBy { abs(it.index - at) }.forEach { (index, mood) ->
+            // The card fetches its own.
+            if (index == at) return@forEach
+            val url = picks[mood.title]?.items?.firstOrNull()?.displayThumbnailUrl ?: return@forEach
+            val near = abs(index - at) <= NEAR_MOODS
+            if (asked[url] == true || asked[url] == near) return@forEach
+            asked[url] = near
+            SingletonImageLoader.get(context).enqueue(
+                ImageRequest
+                    .Builder(context)
+                    .data(url)
+                    .size(width, height)
+                    .scale(Scale.FILL)
+                    .memoryCachePolicy(if (near) CachePolicy.ENABLED else CachePolicy.READ_ONLY)
+                    .listener(onError = { _, _ -> asked.remove(url) })
+                    .build(),
+            )
         }
     }
 }

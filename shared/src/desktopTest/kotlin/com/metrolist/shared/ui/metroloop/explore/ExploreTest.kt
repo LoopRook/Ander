@@ -295,6 +295,43 @@ class ExploreTest {
         }
 
     @Test
+    fun aFailureEndsReadingAheadEvenWhereOldCoversAreKept() =
+        runTest {
+            val source = Source()
+            var now = 0L
+            val explore = Explore(source) { now }
+            explore.refresh()
+            explore.loadMoodsAhead(null)
+            now = 31 * 60_000L
+            source.fail = true
+            explore.loadMoodsAhead(null)
+            assertEquals(3, source.moodsAsked)
+        }
+
+    @Test
+    fun aMoodBeingTriedAgainDoesNotEndReadingAhead() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            source.fail = true
+            explore.loadMood(relax)
+            source.fail = false
+            source.whileMood = { delay(100) }
+            launch { explore.loadMood(relax) }
+            testScheduler.runCurrent()
+            explore.loadMoodsAhead("Relax")
+            assertFalse(
+                explore.moodPicks.value
+                    .getValue("Sleep")
+                    .failed,
+            )
+        }
+
+    @Test
     fun anotherAccountsMoodIsNotReadForThisOne() =
         runTest {
             val source = Source()

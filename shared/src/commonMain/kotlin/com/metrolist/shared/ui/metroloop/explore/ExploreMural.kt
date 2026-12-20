@@ -306,7 +306,7 @@ internal fun MuralLeadCard(
             .clickable(enabled = item != null, role = Role.Button) { if (onClick != null) onClick() else item?.let(actions.open) }
             .semantics { contentDescription = label },
     ) {
-        if (item != null) ExploreCover(item.displayThumbnailUrl, look, Modifier.fillMaxSize())
+        if (item != null) ExploreCover(item.displayThumbnailUrl, look, Modifier.fillMaxSize(), atOnce = true)
         Box(
             Modifier
                 .fillMaxSize()

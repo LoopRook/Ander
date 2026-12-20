@@ -417,7 +417,7 @@ internal fun SlateMoods(
                     .semantics { contentDescription = item?.let { "$caption: ${it.title}" } ?: caption },
             ) {
                 Box(Modifier.align(Alignment.TopEnd).size(sizes.dp(150f)).homeBPanel(look, highlight = false)) {
-                    if (item != null) ExploreCover(item.displayThumbnailUrl, look, Modifier.fillMaxSize())
+                    if (item != null) ExploreCover(item.displayThumbnailUrl, look, Modifier.fillMaxSize(), atOnce = true)
                 }
                 if (item != null) {
                     val panel = remember(look) { look.onSheet() }

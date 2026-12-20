@@ -249,16 +249,19 @@ class Explore(
         return sections
     }
 
-    /** Reads [mood]'s playlists unless they are there and fresh. A failed one is tried again the next time it is asked for. */
-    suspend fun loadMood(mood: Chip) {
+    /**
+     * Reads [mood]'s playlists unless they are there and fresh. A failed one is tried again the next time it is asked for.
+     * False only when this call asked and got no answer.
+     */
+    suspend fun loadMood(mood: Chip): Boolean {
         val owner = source.owner()
         // The page may still show another account's moods for a moment; they are not read for this one.
-        if (owner != loadedFor) return
-        _moodPicks.value[mood.title]?.let { if (!it.failed && now() - it.at < FRESH_MS) return }
-        if (!moodLock.withLock { moodsLoading.add(mood.title) }) return
+        if (owner != loadedFor) return true
+        _moodPicks.value[mood.title]?.let { if (!it.failed && now() - it.at < FRESH_MS) return true }
+        if (!moodLock.withLock { moodsLoading.add(mood.title) }) return true
         try {
             val page = attempt { source.home(mood.params) }
-            if (source.owner() != owner || loadedFor != owner) return
+            if (source.owner() != owner || loadedFor != owner) return true
             val items =
                 page
                     ?.sections
@@ -274,6 +277,7 @@ class Explore(
                     old + (mood.title to MoodPicks(items, failed = page == null, at = now()))
                 }
             }
+            return page != null
         } finally {
             withContext(NonCancellable) { moodLock.withLock { moodsLoading.remove(mood.title) } }
         }
@@ -287,8 +291,7 @@ class Explore(
         val moods = _state.value.moods
         val from = moods.indexOfFirst { it.title == chosen }.coerceAtLeast(0)
         for ((_, mood) in moods.withIndex().sortedBy { abs(it.index - from) }) {
-            loadMood(mood)
-            if (_moodPicks.value[mood.title]?.failed == true) return
+            if (!loadMood(mood)) return
         }
     }
 

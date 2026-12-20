@@ -34,6 +34,8 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ExploreRoute(
@@ -60,7 +62,7 @@ internal fun ExploreRoute(
     }
     // Every mood is read while the page is open, so its card is there when the wheel stops. Leaving the page ends it.
     LaunchedEffect(network.connected, loaded.moods) {
-        if (network.connected) ExploreHolder.explore.loadMoodsAhead(ExploreHolder.mood)
+        if (network.connected) withContext(Dispatchers.Default) { ExploreHolder.explore.loadMoodsAhead(ExploreHolder.mood) }
     }
     val animationsOn = remember(context) { Global.getFloat(context.contentResolver, Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
     // Back closes the full list, then the part that is open in place, and only then leaves the page.

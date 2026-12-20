@@ -167,9 +167,10 @@ internal fun ExploreCover(
     look: HomeLook,
     modifier: Modifier,
     shape: Shape = RectangleShape,
+    /** A cover already in memory stands there at once, with no empty frame before it. */
+    atOnce: Boolean = false,
 ) {
-    // A cover already in memory stands there at once, with no empty frame before it.
-    AsyncImage(url = url, previewUrl = url, modifier = modifier.clip(shape).background(look.floor))
+    AsyncImage(url = url, previewUrl = url.takeIf { atOnce }, modifier = modifier.clip(shape).background(look.floor))
 }
 
 @Composable
