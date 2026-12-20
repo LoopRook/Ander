@@ -61,7 +61,7 @@ Square panels floating at different depths in front of a grey wall.
 | Wall | `#C9CACB`, lighter near the top and darker at the floor; dark `#3A3B3F` |
 | Panels | White `#F5F5F3` and dark `#33353A`. One or two dark panels in a group |
 | Ink | `#141517` |
-| Accent | Red `#E4354A` means **play**, plus the liked heart, "new" dots and the bar beside the chosen name. Nothing else |
+| Accent | Red `#E4354A` means **play**, plus the liked heart, "new" dots, the bar beside the chosen name and the song's progress line on the bar. Nothing else |
 | Page title | Bold 700, about 52, -0.05 em (-0.06 on Your Mix) |
 | Section heading | Bold 24 |
 | Panel title | Bold, 24 to 52, sized by how much the panel matters |
