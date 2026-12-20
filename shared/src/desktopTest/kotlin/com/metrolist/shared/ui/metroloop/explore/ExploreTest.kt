@@ -272,6 +272,29 @@ class ExploreTest {
         }
 
     @Test
+    fun theMoodsAreReadAheadAndStopAtAFailure() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            explore.loadMoodsAhead("Sleep")
+            assertEquals(
+                listOf("Sleep", "Relax"),
+                explore.moodPicks.value.keys
+                    .toList(),
+            )
+            explore.loadMoodsAhead("Relax")
+            assertEquals(2, source.moodsAsked)
+
+            val down = Source()
+            val other = Explore(down) { 0L }
+            other.refresh()
+            down.fail = true
+            other.loadMoodsAhead(null)
+            assertEquals(1, down.moodsAsked)
+        }
+
+    @Test
     fun anotherAccountsMoodIsNotReadForThisOne() =
         runTest {
             val source = Source()

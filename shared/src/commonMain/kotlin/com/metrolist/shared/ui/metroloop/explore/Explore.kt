@@ -44,6 +44,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlin.math.abs
 import kotlin.time.Clock
 
 /** One way in, in the order the page shows them. PICKED only stands in while one of the others has nothing. */
@@ -275,6 +276,19 @@ class Explore(
             }
         } finally {
             withContext(NonCancellable) { moodLock.withLock { moodsLoading.remove(mood.title) } }
+        }
+    }
+
+    /**
+     * Reads every mood ahead, the ones nearest to [chosen] first and one at a time, so a turn of the wheel finds its card
+     * ready. Stops at the first that fails; that one is asked for again when it is chosen.
+     */
+    suspend fun loadMoodsAhead(chosen: String?) {
+        val moods = _state.value.moods
+        val from = moods.indexOfFirst { it.title == chosen }.coerceAtLeast(0)
+        for ((_, mood) in moods.withIndex().sortedBy { abs(it.index - from) }) {
+            loadMood(mood)
+            if (_moodPicks.value[mood.title]?.failed == true) return
         }
     }
 

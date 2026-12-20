@@ -54,6 +54,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.metroloop_explore_box
@@ -184,6 +187,7 @@ private fun WaysIn(
                 sizes,
                 Modifier.padding(top = sizes.dp(if (look.isSlate) 30f else 34f), bottom = sizes.dp(if (look.isSlate) 8f else 0f)),
             )
+            MoodCoversAhead(state, picks, look, sizes)
             // Other moods start afresh at the chosen one: a wheel left where it was would point at another name.
             key(state.moods) {
                 if (look.isSlate) {
@@ -192,6 +196,33 @@ private fun WaysIn(
                 } else {
                     MuralMoods(state.moods, picks, look, sizes, status.animationsOn, actions)
                 }
+            }
+        }
+    }
+}
+
+/** Fetches the card cover of every mood that has been read, at the size the card shows it. */
+@Composable
+private fun MoodCoversAhead(
+    state: ExploreState,
+    picks: Map<String, MoodPicks>,
+    look: HomeLook,
+    sizes: ExploreScale,
+) {
+    val context = LocalPlatformContext.current
+    val side = with(LocalDensity.current) { sizes.dp(if (look.isSlate) 150f else DESIGN_WIDTH - 24f).roundToPx() }
+    val asked = remember(side) { mutableSetOf<String>() }
+    LaunchedEffect(state.moods, picks, side) {
+        state.moods.forEach { mood ->
+            val url = picks[mood.title]?.items?.firstOrNull()?.displayThumbnailUrl ?: return@forEach
+            if (asked.add(url)) {
+                SingletonImageLoader.get(context).enqueue(
+                    ImageRequest
+                        .Builder(context)
+                        .data(url)
+                        .size(side)
+                        .build(),
+                )
             }
         }
     }

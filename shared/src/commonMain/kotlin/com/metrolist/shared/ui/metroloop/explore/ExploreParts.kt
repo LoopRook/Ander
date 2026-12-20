@@ -168,7 +168,8 @@ internal fun ExploreCover(
     modifier: Modifier,
     shape: Shape = RectangleShape,
 ) {
-    AsyncImage(url = url, modifier = modifier.clip(shape).background(look.floor))
+    // A cover already in memory stands there at once, with no empty frame before it.
+    AsyncImage(url = url, previewUrl = url, modifier = modifier.clip(shape).background(look.floor))
 }
 
 @Composable
@@ -216,8 +217,7 @@ internal fun ExploreCell(
             // Round at the cover only: a round corner at the bottom would cut into the maker's name.
             .clip(
                 if (look.isSlate) RectangleShape else RoundedCornerShape(topStart = sizes.dp(16f), topEnd = sizes.dp(16f)),
-            )
-            .combinedClickable(role = Role.Button, onLongClick = { actions.menu(item) }, onClick = { actions.open(item) }),
+            ).combinedClickable(role = Role.Button, onLongClick = { actions.menu(item) }, onClick = { actions.open(item) }),
     ) {
         ExploreCover(
             item.displayThumbnailUrl,
