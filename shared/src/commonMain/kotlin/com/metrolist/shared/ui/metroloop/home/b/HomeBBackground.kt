@@ -7,7 +7,7 @@
 package com.metrolist.shared.ui.metroloop.home.b
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.ceil
 
 // Design units, from measurements section 1.
 private const val WALL_END = 456f
@@ -38,7 +41,7 @@ fun Modifier.homeBBackground(
     scale: Float,
     scrolled: () -> Int = { 0 },
 ): Modifier =
-    drawBackdrop(room, scrolled) { look ->
+    drawBackdrop(room, (SIDE_Y + SIDE_RY) * scale, scrolled) { look ->
         val gradientEnd = DEEP_AT * scale
         drawRect(
             brush =
@@ -59,17 +62,23 @@ fun Modifier.homeBBackground(
 
 /**
  * T112: a background that stands still behind the page, so the page can fade out over it under the clock, and is drawn moved
- * up by what was [scrolled], so it still goes along with the page. Below its gradient it is the deep colour.
+ * up by what was [scrolled], so it still goes along with the page. It is recorded once, [height] pixels tall, so scrolling only
+ * moves the recording. Below that it is the deep colour.
  */
 internal fun Modifier.drawBackdrop(
     room: () -> HomeBRoom,
+    height: Float,
     scrolled: () -> Int,
     draw: DrawScope.(HomeBRoom) -> Unit,
 ): Modifier =
-    drawBehind {
+    drawWithCache {
         val look = room()
-        drawRect(look.deep)
-        clipRect { translate(top = -scrolled().toFloat()) { draw(look) } }
+        val picture = obtainGraphicsLayer()
+        picture.record(size = IntSize(ceil(size.width).toInt().coerceAtLeast(1), ceil(height).toInt().coerceAtLeast(1))) { draw(look) }
+        onDrawBehind {
+            drawRect(look.deep)
+            clipRect { translate(top = -scrolled().toFloat()) { drawLayer(picture) } }
+        }
     }
 
 /** An elliptical glow: [color] at the centre fading to nothing at [stop] of the radii. */
