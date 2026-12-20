@@ -147,6 +147,19 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.metroloop.library.LIBRARY_COLUMNS // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryCell // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryCellContent // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryFrame // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibrarySortRow // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryTop // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.albumChoices // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.autoListChoices // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryColumnGap // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryRowGap // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.librarySheet // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.librarySide // MetroLoop: T108
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
@@ -272,7 +285,10 @@ fun LibraryContent(
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
     presentation: LibraryPresentation = remember { LibraryPresentation() },
     albumItems: List<AlbumItem>? = null,
+    headerActions: @Composable () -> Unit = {}, // MetroLoop: T108 buttons beside Mural's and Slate's title
+    onAutoPlaylistMenu: ((LibraryAutoPlaylist) -> Unit)? = null, // MetroLoop: T108
 ) {
+    val libraryLook = libraryLook() // MetroLoop: T108 Mural or Slate; null draws Metrolist's page
     val currentSongIdState = rememberUpdatedState(currentSongId)
     val isPlayingState = rememberUpdatedState(isPlaying)
     val rootActive = LocalRootContentActive.current
@@ -401,11 +417,12 @@ fun LibraryContent(
         if (isSearchOpen) onSearchQueryChange?.invoke("")
         onSearchToggle()
     }
-    Box(modifier.fillMaxSize()) {
+    LibraryFrame(modifier.fillMaxSize()) {
+        // MetroLoop: T108 a plain Box without a style
         val prepared = preparedItems
         if (prepared == null) {
             ContainedLoadingIndicator(Modifier.align(Alignment.Center))
-            return@Box
+            return@LibraryFrame // MetroLoop: T108
         }
         val searchedItems =
             remember(prepared, reorderEnabled, reorderOrder) {
@@ -439,18 +456,20 @@ fun LibraryContent(
                 if (!isGridView) {
                     GridCells.Fixed(1)
                 } else if (useGridItemSize) {
-                    pinchColumns.takeIf { it > 0 }?.let { GridCells.Fixed(it) } ?: currentGridCells()
+                    (if (libraryLook != null) pinchColumns.takeIf { it > 0 } ?: LIBRARY_COLUMNS else pinchColumns) // MetroLoop: T108
+                        .takeIf { it > 0 }
+                        ?.let { GridCells.Fixed(it) } ?: currentGridCells()
                 } else {
                     LibraryGridCells(gridColumns)
                 },
-                horizontalGap = if (sizedGrid) GridTileSpacing else gridGap,
-                verticalGap = if (sizedGrid) GridRowSpacing else gridGap,
+                horizontalGap = libraryColumnGap(libraryLook) ?: if (sizedGrid) GridTileSpacing else gridGap, // MetroLoop: T108
+                verticalGap = libraryRowGap(libraryLook, isGridView) ?: if (sizedGrid) GridRowSpacing else gridGap, // MetroLoop: T108
             )
         val retainedScrollState = scrollState
         val motionScheme = MaterialTheme.motionScheme
         val artworkBounds = remember(motionScheme) { BoundsTransform { _, _ -> motionScheme.defaultSpatialSpec<Rect>() } }
         // The pinch sits outside the transition so a gesture survives the grid it started on being replaced.
-        SharedTransitionLayout(Modifier.fillMaxSize().libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize)) {
+        SharedTransitionLayout(Modifier.fillMaxSize().libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize, libraryLook != null)) {
             AnimatedContent(
                 targetState = currentLayout,
                 transitionSpec = { fadeIn(motionScheme.defaultEffectsSpec()) togetherWith fadeOut(motionScheme.fastEffectsSpec()) },
@@ -497,18 +516,39 @@ fun LibraryContent(
                                 .fillMaxSize()
                                 .nestedScroll(reorderScrollConnection)
                                 .blockInput(layout != currentLayout)
-                                .desktopArrowScroll(scrollState),
+                                .desktopArrowScroll(scrollState)
+                                // MetroLoop: T108 the header and the search field stand on the wall
+                                .librarySheet(libraryLook, scrollState, firstIndex = if (onSearchQueryChange != null) 2 else 1),
                         contentPadding =
                             PaddingValues(
                                 top = topPadding,
-                                start = 16.dp,
-                                end = 16.dp,
+                                start = libraryLook?.let(::librarySide) ?: 16.dp, // MetroLoop: T108
+                                end = libraryLook?.let(::librarySide) ?: 16.dp, // MetroLoop: T108
                                 bottom = bottomPadding + extraBottomPadding,
                             ),
                         horizontalArrangement = Arrangement.spacedBy(layout.horizontalGap),
                         verticalArrangement = Arrangement.spacedBy(layout.verticalGap),
                     ) {
                         item(key = "library_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
+                            if (libraryLook != null) { // MetroLoop: T108
+                                LibraryTop(
+                                    look = libraryLook,
+                                    text = text,
+                                    selectedFilter = effectiveFilter,
+                                    onFilterChange = onFilterChange,
+                                    second =
+                                        if (effectiveFilter == LibraryFilter.ALBUMS) {
+                                            albumChoices()
+                                        } else {
+                                            autoListChoices(searchedAutoPlaylists, onAutoPlaylistClick, onAutoPlaylistMenu)
+                                        },
+                                    isSearchOpen = isSearchOpen,
+                                    onSearchToggle = toggleSearch,
+                                    actions = headerActions,
+                                    bleed = librarySide(libraryLook),
+                                )
+                                return@item
+                            }
                             LibraryHeader(
                                 text = text,
                                 selectedFilter = effectiveFilter,
@@ -532,6 +572,11 @@ fun LibraryContent(
                                 )
                             }
                         }
+                        if (libraryLook != null) { // MetroLoop: T108
+                            item(key = "library_sort", contentType = "sort", span = { GridItemSpan(maxLineSpan) }) {
+                                LibrarySortRow(text, effectiveFilter, effectiveSortType, isGridView, onGridViewChange)
+                            }
+                        }
                         if (!isLoading && error) {
                             item(key = "library_error", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
                                 Column(Modifier.fillMaxWidth().padding(24.dp)) {
@@ -545,7 +590,7 @@ fun LibraryContent(
                             }
                         }
                         items(
-                            count = searchedAutoPlaylists.size,
+                            count = if (libraryLook != null) 0 else searchedAutoPlaylists.size, // MetroLoop: T108 they stand in the header
                             key = { "auto_${searchedAutoPlaylists[it].type}" },
                             contentType = { "auto_playlist" },
                             span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
@@ -567,7 +612,7 @@ fun LibraryContent(
                                 }
                             }
                         }
-                        if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty() && !error) {
+                        if (searchedItems.isEmpty() && (libraryLook != null || searchedAutoPlaylists.isEmpty()) && !error) { // T108
                             item(key = "library_empty", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
                                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                                     if (isLoading) {
@@ -672,8 +717,9 @@ fun LibraryContent(
 private fun Modifier.libraryGridPinch(
     enabled: Boolean,
     useGridItemSize: Boolean,
+    styled: Boolean, // MetroLoop: T108 Mural or Slate is on
 ): Modifier =
-    pointerInput(enabled, useGridItemSize) {
+    pointerInput(enabled, useGridItemSize, styled) {
         if (!enabled) return@pointerInput
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -685,6 +731,7 @@ private fun Modifier.libraryGridPinch(
                         pinch ?: LibraryGridPinch(
                             if (useGridItemSize) {
                                 Settings.shared.libraryPinchColumns.takeIf { it > 0 }
+                                    ?: LIBRARY_COLUMNS.takeIf { styled } // MetroLoop: T108
                                     ?: gridTileColumns(size.width.toDp() - GridScreenPadding * 2, Settings.shared.gridItemSize)
                             } else {
                                 Settings.shared.libraryGridColumns
@@ -957,7 +1004,7 @@ private fun LibraryHeader(
     }
 }
 
-private fun LibrarySortType.isAvailableFor(filter: LibraryFilter?): Boolean =
+internal fun LibrarySortType.isAvailableFor(filter: LibraryFilter?): Boolean =
     when (this) {
         LibrarySortType.DOWNLOADED -> {
             filter == LibraryFilter.TRACKS
@@ -1097,6 +1144,32 @@ private fun LibraryItem(
         (item as? PlaylistItem)
             ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
             ?.artworkThumbnails
+    val libraryLook = libraryLook() // MetroLoop: T108
+    if (libraryLook != null) {
+        val playlist = item as? PlaylistItem
+        LibraryCell(
+            look = libraryLook,
+            content =
+                LibraryCellContent(
+                    title = item.displayTitle,
+                    subtitle = subtitle,
+                    thumbnail =
+                        playlist?.let { libraryArtwork(it.id, it.thumbnail, it.customThumbnail) } ?: item.displayThumbnailUrl,
+                    cover = playlist?.let(::libraryCover),
+                    localArtwork = localArtwork,
+                    aspectRatio = item.thumbnailAspectRatio,
+                    isArtist = item is ArtistItem,
+                    isPlaylist = item is PlaylistItem,
+                    isDownloaded = isDownloaded,
+                    isCurrent = isCurrent,
+                    isPlaying = isPlaying,
+                ),
+            isGridView = isGridView,
+            artworkModifier = artworkModifier,
+            reorderHandle = reorderHandle,
+        )
+        return
+    }
     if (isGridView) {
         Box {
             GridCard(

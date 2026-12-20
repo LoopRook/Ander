@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -75,12 +77,16 @@ internal fun MixWheel(
     onSettled: (Int) -> Unit,
     onTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    // T109: the moods on the Search page stand on a narrower wheel with smaller names.
+    width: Float = WHEEL_WIDTH,
+    pad: Float = ROW_PAD,
+    maxSp: Float = NAME_MAX_SP,
 ) {
     val density = LocalDensity.current
     val rowPx = with(density) { metrics.dp(ROW_HEIGHT).toPx() }
     val measurer = rememberTextMeasurer()
     val font = homeFontFamily()
-    val maxTextPx = with(density) { metrics.dp(WHEEL_WIDTH - ROW_PAD - 8f).toPx() }.roundToInt()
+    val maxTextPx = with(density) { metrics.dp(width - pad - 8f).toPx() }.roundToInt()
     val nearest by remember(state, rowPx, names.size) { derivedStateOf { state.nearestRow(rowPx, names.size) } }
     LaunchedEffect(nearest) { onNearest(nearest) }
     LaunchedEffect(state, rowPx, names.size) {
@@ -93,7 +99,7 @@ internal fun MixWheel(
         remember { Brush.verticalGradient(0f to Color.Transparent, 0.3f to Color.Black, 0.7f to Color.Black, 1f to Color.Transparent) }
     Box(
         modifier
-            .width(metrics.dp(WHEEL_WIDTH))
+            .width(metrics.dp(width))
             .height(metrics.dp(WHEEL_HEIGHT))
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
@@ -109,7 +115,7 @@ internal fun MixWheel(
             itemsIndexed(names) { index, name ->
                 val size =
                     remember(name, maxTextPx, rowPx, density.fontScale) {
-                        fitTextSize(NAME_MAX_SP, NAME_MIN_SP, 2f) { sp ->
+                        fitTextSize(maxSp, NAME_MIN_SP, 2f) { sp ->
                             val style =
                                 TextStyle(fontFamily = font, fontSize = sp.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.045).em)
                             val measured = measurer.measure(name, style, maxLines = 1, softWrap = false)
@@ -127,8 +133,9 @@ internal fun MixWheel(
                             scaleX = s
                             scaleY = s
                             alpha = wheelAlpha(d)
-                            transformOrigin = TransformOrigin(ROW_PAD / WHEEL_WIDTH, 0.5f)
-                        }.clickable(
+                            transformOrigin = TransformOrigin(pad / width, 0.5f)
+                        }.semantics { selected = index == nearest }
+                        .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Button,
@@ -138,7 +145,7 @@ internal fun MixWheel(
                 ) {
                     Text(
                         name,
-                        modifier = Modifier.padding(start = metrics.dp(ROW_PAD)),
+                        modifier = Modifier.padding(start = metrics.dp(pad)),
                         color = look.ink,
                         fontFamily = font,
                         fontWeight = FontWeight.Medium,

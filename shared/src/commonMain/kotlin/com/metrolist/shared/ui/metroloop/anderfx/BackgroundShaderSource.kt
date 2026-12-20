@@ -77,6 +77,8 @@ internal val ANDER_FX_FLOW_SOURCE: String =
                           + 0.38 * sin(dot(m, float2(0.54, 0.84)) * 1.45 + turn(tau * 0.28))
                           + mod(tau * 0.355, 4.0);
           float wrapped = mod(bandCoord, 4.0);
+          // A hair under zero rounds up to 4 itself, which is the first colour again.
+          if (wrapped >= 4.0) wrapped = 0.0;
           float sA = floor(wrapped);
           float f = smoothstep(0.16, 0.84, wrapped - sA);
           float3 band = mix(stopAt(sA), stopAt(mod(sA + 1.0, 4.0)), f);
@@ -155,6 +157,8 @@ internal val ANDER_FX_TWIN_WHIRL_SOURCE: String =
           float flow = round_ + far * 1.95 + turn(t * 0.24);
           float fold = round_ - far * 0.85 - turn(t * 0.15) + 1.3;
           float k = mod(flow / TURN, 1.0) * 4.0;
+          // A hair under zero rounds up to 4 itself, which is the first colour again.
+          if (k >= 4.0) k = 0.0;
           float i = floor(k);
           float f = smoothstep(0.10, 0.90, k - i);
           float3 c = float3(0.0);

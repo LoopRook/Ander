@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.metrolist.shared.ui.metroloop.explore.MoreToExplore
+import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
@@ -65,6 +67,8 @@ fun HomeAPage(
     busy: Boolean = false,
     failed: Boolean = false,
     onRetry: () -> Unit = {},
+    // T109: opens Search from "More to explore" after the last part; null leaves that part out.
+    onExplore: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -82,6 +86,7 @@ fun HomeAPage(
         val hasMix = drawn.any { it.part == HomeAPart.MIX }
         val notice = homeEmptyNotice(settled, state.loading || busy, drawn.isNotEmpty(), online && !state.offline, failed) // MetroLoop: T90
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
+        val moreHeight = if (onExplore != null && drawn.isNotEmpty()) moreToExploreHeight(slate = false, density.fontScale) else 0f // T109
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val statusShift = statusShiftDp(statusInset.value, metrics.scale).dp
         val top = animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, animationsOn), label = "homeATint")
@@ -109,7 +114,7 @@ fun HomeAPage(
                             if (notice ==
                                 null
                             ) {
-                                Modifier.height(metrics.dp(homeAContentEnd(drawn)) + statusShift + bottomInset)
+                                Modifier.height(metrics.dp(homeAContentEnd(drawn) + moreHeight) + statusShift + bottomInset)
                             } else {
                                 Modifier
                             },
@@ -124,6 +129,15 @@ fun HomeAPage(
                             Modifier.padding(top = metrics.dp(HOME_A_TOP_ROW_HEIGHT + HOME_EMPTY_GAP) + statusShift, bottom = bottomInset),
                             onRetry = onRetry,
                             retryEnabled = !busy,
+                        )
+                    }
+                    if (onExplore != null && moreHeight > 0f) {
+                        MoreToExplore(
+                            state,
+                            look,
+                            metrics.scale,
+                            onExplore,
+                            Modifier.offset(y = metrics.dp(homeAContentEnd(drawn)) + statusShift),
                         )
                     }
                     drawn.forEach { section ->

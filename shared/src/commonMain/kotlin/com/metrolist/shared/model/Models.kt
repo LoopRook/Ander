@@ -7,6 +7,8 @@ import com.metrolist.shared.utils.containsNormalized
 import com.metrolist.shared.utils.normalizeForSearch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 @Serializable
 sealed class YTItem {
@@ -339,8 +341,22 @@ fun String?.isPodcastBrowseId(): Boolean =
     this != null &&
         (startsWith("FEmusic_podcast") || startsWith("FEmusic_episode") || startsWith("MPSP"))
 
+/**
+ * MetroLoop: YouTube now sends Podcasts as one of Home's own filters, so its page no longer tells it apart, and its name is
+ * in the listener's language. Its filter does: choice 12 (podcasts) set to 3 (chosen).
+ */
+private val PodcastChoice = byteArrayOf(0x4A, 0x04, 0x08, 0x0C, 0x10, 0x03)
+
+@OptIn(ExperimentalEncodingApi::class)
+private fun String?.choosesPodcasts(): Boolean {
+    val plain = this?.substringBefore('%')?.trimEnd('=') ?: return false
+    val bytes =
+        runCatching { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(plain) }.getOrNull() ?: return false
+    return (0..bytes.size - PodcastChoice.size).any { at -> PodcastChoice.indices.all { bytes[at + it] == PodcastChoice[it] } }
+}
+
 val Chip.isPodcastChip: Boolean
-    get() = browseId.isPodcastBrowseId()
+    get() = browseId.isPodcastBrowseId() || ((browseId == null || browseId == "FEmusic_home") && params.choosesPodcasts())
 
 fun List<Chip>.filterPodcastChips(hidePodcasts: Boolean): List<Chip> = if (hidePodcasts) filterNot { it.isPodcastChip } else this
 

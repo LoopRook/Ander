@@ -1,0 +1,425 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T109: which ways the Search page offers, what Three more shows, how the data is kept, and where Slate's panels stand.
+ */
+
+package com.metrolist.shared.ui.metroloop.explore
+
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.filterPodcastChips
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ExploreTest {
+    private fun album(id: String) = AlbumItem(id = id, title = "Album $id", thumbnail = null, artists = emptyList())
+
+    private fun song(id: String) = SongItem(id = id, title = "Song $id", thumbnail = null, artists = emptyList(), album = null)
+
+    private fun playlist(id: String) = PlaylistItem(id = id, title = "List $id", thumbnail = null)
+
+    private fun section(
+        items: List<YTItem>,
+        browseId: String? = null,
+    ) = HomeSection(title = "x", items = items, browseId = browseId)
+
+    private val fresh = listOf(section((1..6).map { album("n$it") }))
+    private val charts = listOf(section((1..5).map { album("c$it") }))
+    private val own = section((1..4).map { playlist("VLRDTMAK$it") })
+    private val people = section((1..5).map { playlist("VLPL$it") }, browseId = "FEmusic_community_playlists")
+    private val editors = section((1..7).map { playlist("VLRDCLAK$it") })
+
+    private fun kinds(ways: List<Way>) = ways.map { it.kind }
+
+    @Test
+    fun signedInShowsAllFourWays() {
+        val ways = exploreWays(listOf(own, people, editors), fresh, charts)
+        assertEquals(listOf(WayKind.NEW, WayKind.CHARTS, WayKind.YOU, WayKind.PEOPLE), kinds(ways))
+    }
+
+    @Test
+    fun signedOutGetsTheEditorsPlaylistsInstead() {
+        val ways = exploreWays(listOf(editors), fresh, charts)
+        assertEquals(listOf(WayKind.NEW, WayKind.CHARTS, WayKind.PICKED), kinds(ways))
+    }
+
+    @Test
+    fun aWayWithTooLittleIsLeftOut() {
+        val ways = exploreWays(listOf(section((1..3).map { playlist("RDTMAK$it") })), fresh, emptyList())
+        assertEquals(listOf(WayKind.NEW), kinds(ways))
+    }
+
+    @Test
+    fun theChartKeepsItsRankAndNothingStandsTwice() {
+        val shared = album("c1")
+        val ways = exploreWays(emptyList(), listOf(section(listOf(shared) + (1..4).map { album("n$it") })), charts)
+        assertEquals(
+            "c1",
+            ways
+                .first { it.kind == WayKind.CHARTS }
+                .items
+                .first()
+                .id,
+        )
+        assertFalse(ways.first { it.kind == WayKind.NEW }.items.any { it.id == "c1" })
+    }
+
+    @Test
+    fun withoutAnAlbumChartTheSongsCount() {
+        val ways = exploreWays(emptyList(), emptyList(), listOf(section((1..5).map { song("s$it") })))
+        assertEquals(listOf("s1", "s2", "s3", "s4", "s5"), ways.single().items.map { it.id })
+    }
+
+    @Test
+    fun threeMoreGoesRoundAndNeverRepeatsACoverAtOnce() {
+        val items = (0..4).toList()
+        assertEquals(listOf(1, 2, 3), threeOf(items, 0, skipLead = true))
+        assertEquals(listOf(4, 0, 1), threeOf(items, 1, skipLead = true))
+        assertEquals(listOf(0, 1, 2), threeOf(items, 0, skipLead = false))
+        (0..20).forEach { assertEquals(3, threeOf(items, it, skipLead = true).toSet().size) }
+    }
+
+    private inner class Source : ExploreSource {
+        var owner = "a"
+        var asked = 0
+        var moodsAsked = 0
+        var fail = false
+        var whileMood: suspend () -> Unit = {}
+        var cancelOnce = false
+        var duringHome: () -> Unit = {}
+
+        override suspend fun home(params: String?): HomePageData {
+            if (params != null) {
+                moodsAsked++
+                whileMood()
+                if (fail) error("down")
+                return HomePageData(sections = listOf(section((1..3).map { playlist("m$it") })))
+            }
+            asked++
+            if (cancelOnce) {
+                cancelOnce = false
+                throw CancellationException("the session changed")
+            }
+            if (fail) error("down")
+            duringHome()
+            return HomePageData(
+                chips =
+                    listOf(
+                        Chip("Podcasts", "p", "FEmusic_podcasts"),
+                        Chip("Relax", "r"),
+                        Chip("Sleep", "s", "FEmusic_home"),
+                        // YouTube can send one name twice, and categories that live on pages of their own.
+                        Chip("Relax", "r2"),
+                        Chip("Jazz", "j", "FEmusic_moods_and_genres_category"),
+                    ),
+                sections = listOf(own),
+            )
+        }
+
+        override suspend fun moreHome(
+            first: HomePageData,
+            token: String,
+        ): Pair<List<HomeSection>, String?> = emptyList<HomeSection>() to null
+
+        override suspend fun browse(browseId: String): List<HomeSection> {
+            if (fail) error("down")
+            return if (browseId == CHARTS) charts else fresh
+        }
+
+        override fun owner() = owner
+
+        override fun online() = true
+    }
+
+    @Test
+    fun aFreshPageIsNotReadAgainUntilItIsOldOrTheAccountChanges() =
+        runTest {
+            val source = Source()
+            var now = 0L
+            val explore = Explore(source) { now }
+            explore.refresh()
+            explore.refresh()
+            assertEquals(1, source.asked)
+            assertEquals(
+                listOf("Relax", "Sleep"),
+                explore.state.value.moods
+                    .map { it.title },
+            )
+            now = 31 * 60_000L
+            explore.refresh()
+            assertEquals(2, source.asked)
+            source.owner = "b"
+            explore.refresh()
+            assertEquals(3, source.asked)
+        }
+
+    @Test
+    fun aFailureSaysSoAndALaterOneKeepsWhatIsShown() =
+        runTest {
+            val source = Source().apply { fail = true }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            assertTrue(explore.state.value.failed)
+            assertFalse(explore.state.value.loading)
+            source.fail = false
+            explore.refresh()
+            assertFalse(explore.state.value.failed)
+            val ways = explore.state.value.ways
+            source.fail = true
+            explore.refresh(force = true)
+            assertEquals(ways, explore.state.value.ways)
+            assertFalse(explore.state.value.failed)
+        }
+
+    @Test
+    fun aSessionChangeWhileLoadingIsAskedOnceMore() =
+        runTest {
+            val source = Source().apply { cancelOnce = true }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            assertEquals(2, source.asked)
+            assertEquals(2, explore.state.value.moods.size)
+        }
+
+    @Test
+    fun anotherAccountsAnswerIsDropped() =
+        runTest {
+            val source = Source()
+            source.duringHome = { source.owner = "b" }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            assertTrue(
+                explore.state.value.ways
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun aMoodIsReadOnceAndAFailedOneAgain() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            source.fail = true
+            explore.loadMood(relax)
+            assertTrue(
+                explore.moodPicks.value
+                    .getValue("Relax")
+                    .failed,
+            )
+            source.fail = false
+            explore.loadMood(relax)
+            explore.loadMood(relax)
+            assertEquals(2, source.moodsAsked)
+            assertEquals(
+                3,
+                explore.moodPicks.value
+                    .getValue("Relax")
+                    .items.size,
+            )
+        }
+
+    @Test
+    fun aMoodIsReadAgainOnceItIsOldAndAFailureKeepsItsCovers() =
+        runTest {
+            val source = Source()
+            var now = 0L
+            val explore = Explore(source) { now }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            explore.loadMood(relax)
+            now = 31 * 60_000L
+            source.fail = true
+            explore.loadMood(relax)
+            assertEquals(2, source.moodsAsked)
+            assertEquals(
+                3,
+                explore.moodPicks.value
+                    .getValue("Relax")
+                    .items.size,
+            )
+        }
+
+    @Test
+    fun aMoodAskedForTwiceAtOnceIsReadOnce() =
+        runTest {
+            val source = Source().apply { whileMood = { delay(100) } }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            launch { explore.loadMood(relax) }
+            launch { explore.loadMood(relax) }
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, source.moodsAsked)
+        }
+
+    @Test
+    fun theMoodsAreReadAheadAndStopAtAFailure() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            explore.loadMoodsAhead("Sleep")
+            assertEquals(
+                listOf("Sleep", "Relax"),
+                explore.moodPicks.value.keys
+                    .toList(),
+            )
+            explore.loadMoodsAhead("Relax")
+            assertEquals(2, source.moodsAsked)
+
+            val down = Source()
+            val other = Explore(down) { 0L }
+            other.refresh()
+            down.fail = true
+            other.loadMoodsAhead(null)
+            assertEquals(1, down.moodsAsked)
+        }
+
+    @Test
+    fun aFailureEndsReadingAheadEvenWhereOldCoversAreKept() =
+        runTest {
+            val source = Source()
+            var now = 0L
+            val explore = Explore(source) { now }
+            explore.refresh()
+            explore.loadMoodsAhead(null)
+            now = 31 * 60_000L
+            source.fail = true
+            explore.loadMoodsAhead(null)
+            assertEquals(3, source.moodsAsked)
+        }
+
+    @Test
+    fun aMoodBeingTriedAgainDoesNotEndReadingAhead() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            source.fail = true
+            explore.loadMood(relax)
+            source.fail = false
+            source.whileMood = { delay(100) }
+            launch { explore.loadMood(relax) }
+            testScheduler.runCurrent()
+            explore.loadMoodsAhead("Relax")
+            assertFalse(
+                explore.moodPicks.value
+                    .getValue("Sleep")
+                    .failed,
+            )
+        }
+
+    @Test
+    fun anotherAccountsMoodIsNotReadForThisOne() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val relax =
+                explore.state.value.moods
+                    .first()
+            source.owner = "b"
+            explore.loadMood(relax)
+            assertEquals(0, source.moodsAsked)
+            assertTrue(explore.moodPicks.value.isEmpty())
+        }
+
+    @Test
+    fun whatIsBlockedLaterGoesAndAWayLeftWithTooLittleGoesToo() {
+        val releases = Way(WayKind.NEW, (1..5).map { album("n$it") })
+        val state = ExploreState(ways = listOf(releases, Way(WayKind.YOU, (1..4).map { playlist("p$it") })))
+        val shown = state.allowed { items -> items.filterNot { it.id == "n1" || it.id == "p1" } }
+        assertEquals(listOf(WayKind.NEW), shown.ways.map { it.kind })
+        assertEquals(
+            listOf("n2", "n3", "n4", "n5"),
+            shown.ways
+                .single()
+                .items
+                .map { it.id },
+        )
+    }
+
+    @Test
+    fun podcastsIsNoMoodInAnyLanguage() {
+        // As YouTube sent them on 2026-12-19: both are filters of Home itself, and only the choice tells them apart.
+        val podcasts = "ggNCSgQIDBADSgQIBxABSgQIBRABSgQIChABSgQIDRABSgQIDhABSgQICRABSgQICBABSgQIBBABSgQIBhABSgQIAxAB"
+        val relax = "ggNCSgQIDBABSgQIBxADSgQIBRABSgQIChABSgQIDRABSgQIDhABSgQICRABSgQICBABSgQIBBABSgQIBhABSgQIAxAB"
+        val chips = listOf(Chip("Podcast-uri", podcasts, "FEmusic_home"), Chip("Relaxare", relax, "FEmusic_home"), Chip("Odd", "!"))
+        assertEquals(listOf("Relaxare", "Odd"), homeMoods(chips).map { it.title })
+        assertEquals(listOf("Relaxare", "Odd"), chips.filterPodcastChips(hidePodcasts = true).map { it.title })
+    }
+
+    @Test
+    fun aSlateNameStaysClearOfThePanelLyingOverIt() {
+        listOf<(Float) -> Float>({ it }, { it * 2f }).forEach { text ->
+            (1..4).forEach { count ->
+                val spots = slateSpots(count, null, text = text)
+                spots.forEach { under ->
+                    val nameTop = under.y + 15f
+                    val nameBottom = nameTop + text(under.title) * 2
+                    val nameEnd = under.x + under.inset + minOf(under.name, under.width - under.inset - 8f)
+                    val over = spots.filter { it.z > under.z && it.x > under.x && it.y < nameBottom && it.y + it.height > nameTop }
+                    over.forEach {
+                        assertTrue(nameEnd <= it.x, "$count: $under runs under $it")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun slatePanelsStayOnThePage() {
+        listOf<(Float) -> Float>({ it }, { it * 2f }).forEach { text ->
+            (1..4).forEach { count ->
+                (listOf(null) + (0 until count)).forEach { open ->
+                    val spots = slateSpots(count, open, text = text)
+                    assertEquals(count, spots.size)
+                    spots.forEach {
+                        assertTrue(it.x >= 0f && it.x + it.width <= 392f, "$count $open $it")
+                        assertTrue(it.y >= 0f, "$count $open $it")
+                    }
+                    if (open != null) {
+                        val end = spots[open].y + spots[open].height
+                        assertTrue(spots.filterIndexed { i, _ -> i != open }.all { it.y >= end }, "$count $open")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun slateMatchesTheApprovedScene() {
+        val spots = slateSpots(4, null) { it }
+        // The mockup's own left, top, width and height.
+        val scene =
+            listOf(
+                listOf(16f, 0f, 238f, 246f),
+                listOf(236f, 34f, 142f, 196f),
+                listOf(14f, 262f, 172f, 142f),
+                listOf(174f, 232f, 206f, 150f),
+            )
+        assertEquals(scene, spots.map { listOf(it.x, it.y, it.width, it.height) })
+    }
+}

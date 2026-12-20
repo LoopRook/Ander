@@ -28,23 +28,25 @@ Very large type and big, soft-edged pictures on a light page.
 |---|---|
 | Page | `#F3F3F5`, with the leading cover's colour faded in at the top; dark `#0D0D0F` |
 | Ink | `#141416`; white on dark |
-| Page title | Black 900, 66 to 84, letter spacing -0.06 em, tight lines |
+| Page title | Black 900, 66 to 84, letter spacing -0.06 em (-0.065 at 84, on Your Mix), tight lines |
 | Title on a picture | 28 to 42, ExtraBold or heavier |
 | Section heading | ExtraBold 800, 22, -0.02 em |
 | Small text | Regular, 13 to 15 |
 | Corners | Cards and panels 32. Covers 15 to 20. Pills fully round |
-| Shapes | Wavy and round covers belong to **artists in a mix or in Try something new**. Albums, shows and playlists keep rounded squares |
+| Shapes | Wavy and round covers belong to **artists**. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
 | Side margin | 20 for text, 12 for full-width cards |
 | Play | A circle: black on the page, white on a picture or a coloured panel. 48 to 84 |
 | Motion | Soft, with a slight overshoot where things move, 500 to 550 ms |
 
 **Pieces to reuse**
-- **Picture card:** the cover fills a full-width card, darkened at the bottom, with the title, one line and a white play circle on it (Carry on, Three for today).
+- **Picture card:** the cover fills a full-width card, darkened at the bottom, with the title, one line and a white play control on it: a circle on Carry on and the Search moods, a pill with the word Play on Three for today.
 - **Colour bands:** edge-to-edge rows, about 80 high, each tinted 26% with its own cover, with a 54 cover, a 22 name and one fact (Your shows).
 - **Question panel:** a panel in the cover's deep colour, three big choices, the chosen one white, one result with play (How long have you got?).
 - **Pills:** 48 to 52 high, with a small round cover (Library of shows), or black when selected (Music, Podcasts).
 - **Floating caption:** a white card overlapping the corner of a picture (New this week).
-- **Giant words:** light, 104, lower case, sliding sideways with the strip. Once on a page at most.
+- **Giant words:** light, 104 (78 for the Search moods), lower case, sliding sideways with the strip. Once on a page at most.
+- **Band that opens:** a colour band with a plus. It opens in place to three covers, a dark "Three more" pill and a link with the count. New covers pop in one after the other (Search).
+- **Picture and card:** one cover with a white card over its lower left corner, as a link to another page (More to explore).
 
 ## Slate: paper on a wall
 
@@ -56,7 +58,7 @@ Square panels floating at different depths in front of a grey wall.
 | Panels | White `#F5F5F3` and dark `#33353A`. One or two dark panels in a group |
 | Ink | `#141517` |
 | Accent | Red `#E4354A` means **play**, plus the liked heart, "new" dots and the bar beside the chosen name. Nothing else |
-| Page title | Bold 700, about 52, -0.05 em |
+| Page title | Bold 700, about 52, -0.05 em (-0.06 on Your Mix) |
 | Section heading | Bold 24 |
 | Panel title | Bold, 24 to 52, sized by how much the panel matters |
 | Small text | Regular or Medium, 12.5 to 16 |
@@ -69,9 +71,18 @@ Square panels floating at different depths in front of a grey wall.
 - **Panel group:** three to six overlapping panels of different sizes. The largest leads. Each has a title, one fact and its cover set into the bottom right corner (Three for today, Try something new).
 - **Big fact:** one number takes the panel (21 minutes left, 31 songs).
 - **Number choices:** three panels side by side; the chosen one is dark, larger and a little forward (How long have you got?).
-- **Names wheel:** names only, the chosen one large with a red bar (Your Mix).
+- **Names wheel:** names only, the chosen one large with a red bar (Your Mix, Search moods).
+- **Panel that opens:** one panel of a group takes the page's width with three covers, a "Three more" button and a link with the count; the others line up under it. New covers turn in one after the other (Search).
 - **One sheet:** a long list sits on a single white sheet, or as wide panels with a red play square. Never loose rows on the wall (Your shows, It's been a while).
 - **Glass cubes:** for one or two small extras. A treat, not a list.
+
+## Custom
+
+The owner of the phone picks the colours; the app moves a picked colour lighter or darker only as far as it needs to read.
+
+- **Mural:** one flat background, with no cover colour faded in at the top. Titles take the lettering colour, and so does Play on the page. Play on a picture stays white.
+- **Slate:** the picked accent replaces the red everywhere except the liked heart. It still means **play**.
+- Buttons that don't play never take the accent in Slate. "Try again" is a plain square panel.
 
 ## The same page in both styles
 

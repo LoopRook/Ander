@@ -996,7 +996,7 @@ fun MetrolistApp(
         val homeForkStyles = setOf(HomeStyle.HOME_A, HomeStyle.HOME_B) // MetroLoop: T59
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens &&
-                !(homeLook?.style in homeForkStyles && currentRoute == Screen.Home) // MetroLoop: T49, T59
+                !(homeLook?.style in homeForkStyles && currentRoute in setOf(Screen.Home, Screen.Library)) // MetroLoop: T49, T59, T108
 
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
         val topAppBarScrollBehavior = appBarScrollBehavior()

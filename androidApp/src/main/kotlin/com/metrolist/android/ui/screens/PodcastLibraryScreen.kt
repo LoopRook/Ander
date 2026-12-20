@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState // MetroLoop: T108
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp // MetroLoop: T108
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -113,8 +115,15 @@ import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
+import com.metrolist.shared.ui.metroloop.library.LibraryFieldOnSheet // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryLabelSide // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryRowColor // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryRowCoverShape // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryRowShape // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.libraryRowSide // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.librarySheet // MetroLoop: T108
 import com.metrolist.shared.ui.navigation.navigationPopupSource
-import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.normalizeForSearch
@@ -133,12 +142,14 @@ internal fun PodcastLibraryScreen(
     onNavigateToPodcast: (String) -> Unit,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToAutoPlaylist: (String) -> Unit = {},
+    topPadding: Dp = 0.dp, // MetroLoop: T108
+    listState: LazyListState = rememberLazyListState(), // MetroLoop: T108
+    header: (@Composable () -> Unit)? = null, // MetroLoop: T108 Mural's and Slate's title and filters, scrolling with the rows
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
     var previousSelectedTab by remember { mutableStateOf(selectedTab) }
     LaunchedEffect(selectedTab) {
         if (previousSelectedTab != selectedTab) {
@@ -225,12 +236,13 @@ internal fun PodcastLibraryScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().librarySheet(libraryLook(), listState, firstIndex = 1), // MetroLoop: T108
             verticalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding =
                 androidx.compose.foundation.layout
-                    .PaddingValues(bottom = bottomInset + 96.dp),
+                    .PaddingValues(top = topPadding, bottom = bottomInset + 96.dp), // MetroLoop: T108
         ) {
+            if (header != null) item(key = "library_header") { Box(Modifier.padding(bottom = 18.dp)) { header() } } // MetroLoop: T108
             val showEpisodes = selectedTab == null || selectedTab == PodcastLibraryTab.EPISODES
             val showChannels = selectedTab == null || selectedTab == PodcastLibraryTab.CHANNELS
             val showDownloaded = selectedTab == null || selectedTab == PodcastLibraryTab.DOWNLOADED
@@ -313,14 +325,17 @@ internal fun PodcastLibraryScreen(
                 }
                 if (selectedTab == PodcastLibraryTab.DOWNLOADED) {
                     item(key = "downloaded_search") {
-                        ExpandableSearchBar(
-                            visible = downloadedSearchOpen,
-                            query = downloadedSearchQuery,
-                            onQueryChange = { downloadedSearchQuery = it },
-                            onClose = toggleDownloadedSearch,
-                            placeholder = stringResource(Res.string.search_episodes),
-                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
-                        )
+                        LibraryFieldOnSheet {
+                            // MetroLoop: T108
+                            ExpandableSearchBar(
+                                visible = downloadedSearchOpen,
+                                query = downloadedSearchQuery,
+                                onQueryChange = { downloadedSearchQuery = it },
+                                onClose = toggleDownloadedSearch,
+                                placeholder = stringResource(Res.string.search_episodes),
+                                modifier = Modifier.padding(start = libraryLabelSide(), top = 8.dp, end = libraryLabelSide()),
+                            )
+                        }
                     }
                 }
                 if (filteredDownloaded.isEmpty()) {
@@ -415,11 +430,11 @@ private fun AutoPlaylistCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .clip(libraryRowShape())
                 .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
+        shape = libraryRowShape(),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -431,7 +446,7 @@ private fun AutoPlaylistCard(
                     Modifier
                         .size(
                             56.dp,
-                        ).clip(gridCellShape())
+                        ).clip(libraryRowCoverShape())
                         .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -468,7 +483,7 @@ private fun SectionLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = libraryLabelSide(), vertical = 8.dp), // MetroLoop: T108
     )
 }
 
@@ -481,17 +496,17 @@ private fun PodcastShowRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .clip(libraryRowShape())
                 .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AsyncImage(
                 model = podcast.thumbnailUrl,
                 contentDescription = podcast.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(gridCellShape()),
+                modifier = Modifier.size(64.dp).clip(libraryRowCoverShape()),
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -523,17 +538,17 @@ private fun PodcastLibraryChannelRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .clip(libraryRowShape())
                 .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AsyncImage(
                 model = channel.thumbnail,
                 contentDescription = channel.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(gridCellShape()),
+                modifier = Modifier.size(64.dp).clip(libraryRowCoverShape()),
             )
             Text(
                 channel.title,
@@ -560,7 +575,7 @@ private fun DownloadSortHeader(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier.fillMaxWidth().height(SplitButtonDefaults.MediumContainerHeight).padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().height(SplitButtonDefaults.MediumContainerHeight).padding(horizontal = libraryLabelSide()),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -715,14 +730,14 @@ private fun PodcastLibraryEpisodeRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .clip(libraryRowShape())
                 .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
+        shape = libraryRowShape(),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(72.dp).clip(gridCellShape())) {
+            Box(Modifier.size(72.dp).clip(libraryRowCoverShape())) {
                 AsyncImage(
                     model = song.song.thumbnailUrl,
                     contentDescription = song.song.title,
@@ -732,7 +747,7 @@ private fun PodcastLibraryEpisodeRow(
                 SongThumbnailPlayingIndicator(
                     isActive = isActive && !Settings.shared.uiEnhancements,
                     isPlaying = isPlaying,
-                    shape = gridCellShape(),
+                    shape = libraryRowCoverShape(),
                 )
             }
             Column(Modifier.weight(1f)) {
@@ -797,7 +812,7 @@ private fun PodcastLibraryEpisodeRow(
 
 @Composable
 private fun EmptyPodcastLibrary(text: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = libraryLabelSide(), vertical = 48.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

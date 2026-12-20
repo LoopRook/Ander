@@ -64,6 +64,8 @@ import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.explore.MoreToExplore
+import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -130,6 +132,8 @@ fun HomeBPage(
     busy: Boolean = false,
     failed: Boolean = false,
     onRetry: () -> Unit = {},
+    // T109: opens Search from "More to explore" after the last part; null leaves that part out.
+    onExplore: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -156,6 +160,7 @@ fun HomeBPage(
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         // MetroLoop: T90
         val hasParts = placement.sections.isNotEmpty()
+        val moreHeight = if (onExplore != null && hasParts) moreToExploreHeight(slate = true, fontScale) else 0f // T109
         val notice = homeEmptyNotice(settled, state.loading || busy, hasParts, online && !state.offline, failed)
         val todayTop = placement.sections.firstOrNull { it.section.part == HomeBPart.TODAY }?.top ?: 0f
         val view by rememberUpdatedState(TodayView(wantedToday, todayTop, viewportHeight.value / metrics.scale))
@@ -199,7 +204,7 @@ fun HomeBPage(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
-                    .then(if (notice == null) Modifier.height(metrics.dp(placement.contentEnd) + bottomInset) else Modifier)
+                    .then(if (notice == null) Modifier.height(metrics.dp(placement.contentEnd + moreHeight) + bottomInset) else Modifier)
                     .homeBBackground(room, pxPerUnit),
             ) {
                 // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
@@ -212,6 +217,9 @@ fun HomeBPage(
                         onRetry = onRetry,
                         retryEnabled = !busy,
                     )
+                }
+                if (onExplore != null && moreHeight > 0f) {
+                    MoreToExplore(state, look, metrics.scale, onExplore, Modifier.offset(y = metrics.dp(placement.contentEnd)))
                 }
                 placement.sections.forEach { drawn ->
                     val sceneTop = drawn.top
