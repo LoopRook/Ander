@@ -49,6 +49,8 @@ internal class MistPixels(
     val leadB: Float,
     /** 0 for a grey cover, 1 for a colourful one: how far the main colour may step in where colours cancel to mud. */
     val colourful: Float,
+    /** 1, sinking to 0 for a cover that is mostly white or light grey: how far its few colours may spread over the page. */
+    val tint: Float,
 )
 
 /** [MistPixels] with the pictures the shader reads. */
@@ -125,6 +127,7 @@ internal fun mistPixels(
         leadA = lead[0],
         leadB = lead[1],
         colourful = lead[2],
+        tint = 1f - smooth(PLAIN_FROM, PLAIN_TO, plainShare(small)),
     )
 }
 
@@ -215,6 +218,34 @@ private fun toArgb(rgb: FloatArray): IntArray =
 
 private fun byteOf(value: Float): Int = (value * 255f).roundToInt().coerceIn(0, 255)
 
+/** A pixel is plain when its channels lie this close together and it is not dark: black lets the colours beside it shine. */
+private const val PLAIN_SPREAD = 24f / 255f
+private const val PLAIN_LIGHT = 110f / 255f
+
+/** A cover is coloured as its colours are up to the first share of plain pixels, and left grey from the second. */
+private const val PLAIN_FROM = 0.3f
+private const val PLAIN_TO = 0.6f
+
+/** How much a row counts: the lower part of the cover more, because the background joins it there. */
+private fun rowWeight(y: Int): Float = 0.25f + 2f * (y / (MIST_GRID - 1f)).pow(1.3f)
+
+/** The share of the cover that is white or light grey. */
+private fun plainShare(small: FloatArray): Float {
+    var plain = 0f
+    var all = 0f
+    for (y in 0 until MIST_GRID) {
+        val weight = rowWeight(y)
+        for (x in 0 until MIST_GRID) {
+            val at = (y * MIST_GRID + x) * 3
+            val most = max(small[at], max(small[at + 1], small[at + 2]))
+            val least = min(small[at], min(small[at + 1], small[at + 2]))
+            all += weight
+            if (most > PLAIN_LIGHT && most - least < PLAIN_SPREAD) plain += weight
+        }
+    }
+    return plain / all
+}
+
 private const val DEG = (PI / 180.0).toFloat()
 
 private class Lead(
@@ -225,16 +256,15 @@ private class Lead(
 }
 
 /**
- * The cover's main colour: the clearest colour that covers the most, counting the lower part of the cover more because the
- * background joins it there. Returns its deeper shade's a and b (OKLab), at a set strength, and how colourful the cover is.
- * A warm colour leans to rose as it deepens, because dark orange is brown.
+ * The cover's main colour: the clearest colour that covers the most, by [rowWeight]. Returns its deeper shade's a and b (OKLab), at a set strength, and how colourful the cover is.
+ * A warm colour leans a little to red as it deepens, so orange turns to rust and not to brown.
  */
 private fun mistLead(small: FloatArray): FloatArray {
     val sums = FloatArray(4096 * 3)
     val counts = IntArray(4096)
     val weights = FloatArray(4096)
     for (y in 0 until MIST_GRID) {
-        val low = 0.25f + 2f * (y / (MIST_GRID - 1f)).pow(1.3f)
+        val low = rowWeight(y)
         for (x in 0 until MIST_GRID) {
             val at = (y * MIST_GRID + x) * 3
             val bin = ((byteOf(small[at]) shr 4) shl 8) or ((byteOf(small[at + 1]) shr 4) shl 4) or (byteOf(small[at + 2]) shr 4)
@@ -261,7 +291,7 @@ private fun mistLead(small: FloatArray): FloatArray {
     val deepHue =
         when {
             lead.chroma <= 0.02f -> lead.hue
-            degrees > 20f && degrees < 110f -> max(8f, degrees * 0.22f) * DEG
+            degrees > 20f && degrees < 110f -> (20f + (degrees - 20f) * 0.9f) * DEG
             degrees < -120f -> lead.hue + 18f * DEG
             else -> lead.hue
         }

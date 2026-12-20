@@ -115,6 +115,8 @@ import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
+import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
+import com.metrolist.shared.ui.metroloop.home.scrolledPx
 import com.metrolist.shared.ui.metroloop.library.LibraryFieldOnSheet // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLabelSide // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
@@ -236,7 +238,11 @@ internal fun PodcastLibraryScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().librarySheet(libraryLook(), listState, firstIndex = 1), // MetroLoop: T108
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(if (libraryLook() != null) Modifier.fadeUnderClock { listState.scrolledPx() } else Modifier) // MetroLoop: T112
+                    .librarySheet(libraryLook(), listState, firstIndex = 1), // MetroLoop: T108
             verticalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding =
                 androidx.compose.foundation.layout

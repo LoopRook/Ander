@@ -205,6 +205,69 @@ class ExploreTest {
             )
         }
 
+    private fun leads(
+        picks: Map<String, MoodPicks>,
+        blocked: String? = null,
+    ) = picks.allowed { items -> items.filterNot { it.id == blocked } }.mapValues {
+        it.value.items
+            .firstOrNull()
+            ?.id
+    }
+
+    private fun answer(vararg ids: String) = MoodPicks(ids.map { playlist(it) }, failed = false)
+
+    @Test
+    fun everyMoodShowsAPlaylistOfItsOwnWhileThereIsOne() {
+        val picks = mapOf("Relax" to answer("a", "b", "c"), "Sleep" to answer("VLa", "b", "c"), "Focus" to answer("a", "VLb", "c"))
+        assertEquals(mapOf("Relax" to "a", "Sleep" to "b", "Focus" to "c"), leads(picks))
+        // Nothing is lost, the rest keeps its order, and the fourth has none of its own left.
+        val more = picks + ("Party" to answer("b", "a")) + ("Sad" to answer())
+        val shown = more.allowed { it }
+        assertEquals(listOf("c", "a", "VLb"), shown.getValue("Focus").items.map { it.id })
+        assertEquals(listOf("b", "a"), shown.getValue("Party").items.map { it.id })
+        assertEquals(emptyList(), shown.getValue("Sad").items)
+    }
+
+    @Test
+    fun aMoodReadLaterNeverChangesACardThatIsThere() {
+        val answers = listOf("Relax" to answer("a", "b"), "Sleep" to answer("a", "b", "c"), "Focus" to answer("b", "a", "d"))
+        val seen = mutableMapOf<String, String?>()
+        var picks = emptyMap<String, MoodPicks>()
+        for (next in answers) {
+            picks = picks + next
+            val now = leads(picks)
+            seen.forEach { (mood, lead) -> assertEquals(lead, now[mood]) }
+            seen.putAll(now)
+        }
+        // Read again with the same answer, in another order.
+        for (next in answers.reversed()) picks = picks + next
+        assertEquals(seen, leads(picks).toMap())
+    }
+
+    @Test
+    fun aMoodThatFailedFirstTakesNoCardFromOneReadBeforeItsRetry() =
+        runTest {
+            val source = Source()
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val (relax, sleep) = explore.state.value.moods
+            source.fail = true
+            explore.loadMood(relax)
+            source.fail = false
+            explore.loadMood(sleep)
+            val before = leads(explore.moodPicks.value).getValue(sleep.title)
+            explore.loadMood(relax)
+            val after = leads(explore.moodPicks.value)
+            assertEquals(before, after[sleep.title])
+            assertTrue(after[relax.title] != null && after[relax.title] != before)
+        }
+
+    @Test
+    fun aBlockedPlaylistTakesNoMoodsPlace() {
+        val picks = mapOf("Relax" to answer("a", "b", "c"), "Sleep" to answer("a", "b", "c"))
+        assertEquals(mapOf("Relax" to "b", "Sleep" to "c"), leads(picks, blocked = "a"))
+    }
+
     @Test
     fun aMoodIsReadOnceAndAFailedOneAgain() =
         runTest {

@@ -152,7 +152,25 @@ internal fun ExploreState.allowed(keep: (List<YTItem>) -> List<YTItem>): Explore
     copy(ways = ways.mapNotNull { way -> keep(way.items).takeIf { it.size >= WAY_MIN_ITEMS }?.let { way.copy(items = it) } })
 
 internal fun Map<String, MoodPicks>.allowed(keep: (List<YTItem>) -> List<YTItem>): Map<String, MoodPicks> =
-    mapValues { (_, picks) -> MoodPicks(keep(picks.items).filterIsInstance<PlaylistItem>(), picks.failed, picks.at) }
+    mapValues { (_, picks) -> MoodPicks(keep(picks.items).filterIsInstance<PlaylistItem>(), picks.failed, picks.at) }.withOwnLeads()
+
+/**
+ * T112: YouTube starts several moods with the same playlist. Each mood's card shows its first one that no card before it has,
+ * moved to the front; with none of its own left it keeps YouTube's order. The moods stand in the order they were first read,
+ * so one that arrives later never changes a card that is already there.
+ */
+private fun Map<String, MoodPicks>.withOwnLeads(): Map<String, MoodPicks> {
+    val shown = mutableSetOf<String>()
+    return mapValues { (_, picks) ->
+        val own = picks.items.firstOrNull { it.plainId !in shown }
+        if (own == null) {
+            picks
+        } else {
+            shown += own.plainId
+            MoodPicks(listOf(own) + (picks.items - own), picks.failed, picks.at)
+        }
+    }
+}
 
 /** The same, by the listener's own settings and blocked artists and songs. */
 fun ExploreState.allowed(): ExploreState = allowed { BlockedContent.filterItems(it) }
@@ -274,7 +292,9 @@ class Explore(
                 if (page == null && old[mood.title]?.items?.isNotEmpty() == true) {
                     old
                 } else {
-                    old + (mood.title to MoodPicks(items, failed = page == null, at = now()))
+                    // One that had nothing yet goes last, so it takes no card from a mood read before it (see [withOwnLeads]).
+                    val others = if (old[mood.title]?.items.isNullOrEmpty()) old - mood.title else old
+                    others + (mood.title to MoodPicks(items, failed = page == null, at = now()))
                 }
             }
             return page != null

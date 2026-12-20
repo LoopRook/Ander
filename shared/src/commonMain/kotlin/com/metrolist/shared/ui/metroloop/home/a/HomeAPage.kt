@@ -39,6 +39,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
+import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
@@ -92,7 +93,7 @@ fun HomeAPage(
         val top = animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, animationsOn), label = "homeATint")
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         val context = remember(state, look, actions) { HomeAMusicContext(state, look, actions) }
-        Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit)) {
+        Box(Modifier.fillMaxSize().homeABackground(look, { top.value }, pxPerUnit).fadeUnderClock { scroll.value }) {
             // The top row sits above the parts: still while Your Mix shrinks, then it leaves with the page. It is composed first
             // so TalkBack reads it first, drawn on top with zIndex, and a drag on it scrolls the page.
             Box(

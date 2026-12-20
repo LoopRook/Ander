@@ -18,6 +18,7 @@ import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.test.Test
@@ -54,6 +55,19 @@ class MistPixelTest {
             "tiles" to cover { x, y -> listOf(0xFF5A36, 0x2456C8, 0xFFC93C, 0x18A999, 0xFFF3DC)[(x / 8 + y / 8 * 3) % 5] },
             "halves" to cover { _, y -> if (y < 32) 0xF2B33D else 0x101A3A },
             "grey" to cover { _, y -> (0x40 + y * 2) * 0x010101 },
+            "orange" to cover { _, y -> if (y < 32) 0xF2A03A else 0xE88A2A },
+            // A white page with an orange head (a fifth of it) and a black coat, and a black one with red.
+            "drawing" to
+                cover { x, y ->
+                    if (hypot(x - 32f, y - 22f) < 17f) {
+                        0xE89A35
+                    } else if (x in 26..34 && y > 38) {
+                        0x2A2A2E
+                    } else {
+                        0xE2E2E2
+                    }
+                },
+            "night" to cover { x, y -> if ((x / 8 + y / 8) % 3 == 0) 0xE01020 else 0x0C0C10 },
         )
 
     private fun render(
@@ -78,6 +92,7 @@ class MistPixelTest {
         builder.uniform("uCrop", width / artHeight, 1f)
         builder.uniform("uLead", cover.leadA, cover.leadB)
         builder.uniform("uColourful", cover.colourful)
+        builder.uniform("uTint", cover.tint)
         cover.blurs.forEachIndexed { i, blur ->
             val bytes = ByteArray(blur.size * 4) { (blur[it / 4] shr (it % 4 * 8)).toByte() }
             val image = Image.makeRaster(blurInfo, bytes, MIST_GRID * 4)
@@ -178,6 +193,28 @@ class MistPixelTest {
         val from = height * 70 / 100 * width
         assertTrue(render(covers.getValue("grey"), 23f).drop(from).all { spread(it) <= 6 })
         assertTrue(render(covers.getValue("tiles"), 23f).drop(from).map { spread(it) }.average() > 30)
+    }
+
+    /** Mean red, green and blue below the title. */
+    private fun below(name: String): List<Double> {
+        val pixels = render(covers.getValue(name), 23f).drop(height * 70 / 100 * width)
+        return listOf(16, 8, 0).map { shift -> pixels.map { channel(it, shift) }.average() }
+    }
+
+    @Test
+    fun orangeStaysOrangeAndDoesNotTurnRose() {
+        val (red, green, blue) = below("orange")
+        assertTrue(red > green + 30 && green > blue + 20, "$red, $green, $blue")
+    }
+
+    @Test
+    fun aMostlyWhiteCoverWithOneStrongColourIsGreyAndABlackOneKeepsItsRed() {
+        assertEquals(0f, covers.getValue("drawing").tint)
+        val drawing = below("drawing")
+        assertTrue(drawing.max() - drawing.min() < 45, "$drawing")
+        assertEquals(1f, covers.getValue("night").tint)
+        val (red, green, blue) = below("night")
+        assertTrue(red > 2.5 * max(green, blue), "$red, $green, $blue")
     }
 
     @Test

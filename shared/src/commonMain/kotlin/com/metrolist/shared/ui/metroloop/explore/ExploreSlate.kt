@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,20 +28,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,13 +57,16 @@ import com.metrolist.shared.generated.resources.metroloop_explore_closed
 import com.metrolist.shared.generated.resources.metroloop_explore_mood_for
 import com.metrolist.shared.generated.resources.metroloop_explore_three_more
 import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBMetrics
 import com.metrolist.shared.ui.metroloop.home.b.MixWheel
 import com.metrolist.shared.ui.metroloop.home.b.WHEEL_HEIGHT
+import com.metrolist.shared.ui.metroloop.home.b.WHEEL_ROW_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.home.b.nearestRow
 import com.metrolist.shared.ui.metroloop.library.LibraryIconButton
 import com.metrolist.shared.ui.metroloop.library.onSheet
 import kotlinx.coroutines.launch
@@ -369,6 +375,12 @@ private const val MOOD_WHEEL_PAD = 22f
 private const val MOOD_WHEEL_SP = 33f
 private const val MARK_HEIGHT = 36f
 
+/** The stack beside the wheel, and the room left and right of it that its shadows need while it slides. */
+private const val STACK_WIDTH = 178f
+private const val STACK_HEIGHT = 212f
+private const val STACK_START = 14f
+private const val STACK_END = 20f
+
 /** The moods on a wheel of names, with the chosen one's first playlist beside it. */
 @Composable
 internal fun SlateMoods(
@@ -383,16 +395,39 @@ internal fun SlateMoods(
     val start = remember(moods) { moods.indexOfFirst { it.title == ExploreHolder.mood }.coerceAtLeast(0) }
     val state = rememberLazyListState(start)
     val scope = rememberCoroutineScope()
-    var chosen by remember(moods) { mutableIntStateOf(start) }
-    val mood = moods[chosen.coerceIn(moods.indices)]
-    val item = picks[mood.title]?.items?.firstOrNull()
+    val rowPx = with(LocalDensity.current) { metrics.dp(WHEEL_ROW_HEIGHT).toPx() }
+    val cards = rememberPagerState(start) { moods.size }
+    KeepMoodsInStep(state, cards, { state.nearestRow(rowPx, moods.size) }, animationsOn)
     Box(Modifier.fillMaxWidth().height(sizes.dp(226f))) {
+        // T111: the stack swipes sideways to the next mood, and the wheel turns along. It lies under the wheel, whose edge it overlaps,
+        // so the wheel keeps its own taps and turns.
+        HorizontalPager(
+            state = cards,
+            contentPadding = PaddingValues(start = sizes.dp(STACK_START), end = sizes.dp(STACK_END)),
+            pageSpacing = sizes.dp(STACK_START + STACK_END),
+            beyondViewportPageCount = 1,
+            key = { page -> moods[page].title },
+            modifier = Modifier.align(Alignment.TopEnd).size(sizes.dp(STACK_START + STACK_WIDTH + STACK_END), sizes.dp(STACK_HEIGHT)),
+        ) { page ->
+            val mood = moods[page]
+            SlateMoodStack(
+                mood,
+                picks[mood.title]?.items?.firstOrNull(),
+                look,
+                sizes,
+                actions,
+                Modifier
+                    // Gone before it reaches the names, so their edge never cuts it.
+                    .graphicsLayer { alpha = (1f + 2.5f * cards.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
+                    .then(if (page == cards.currentPage) Modifier else Modifier.clearAndSetSemantics { }),
+            )
+        }
         MixWheel(
             names = remember(moods) { moods.map { it.title } },
             look = look,
             metrics = metrics,
             state = state,
-            onNearest = { chosen = it },
+            onNearest = {},
             onSettled = { index ->
                 ExploreHolder.mood = moods[index].title
                 actions.loadMood(moods[index])
@@ -408,51 +443,63 @@ internal fun SlateMoods(
                 .size(sizes.dp(5f), sizes.dp(MARK_HEIGHT))
                 .background(look.accent),
         )
-        val caption = stringResource(Res.string.metroloop_explore_mood_for, mood.title)
-        Box(Modifier.align(Alignment.TopEnd).padding(end = sizes.dp(20f)).size(sizes.dp(178f), sizes.dp(212f))) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clickable(enabled = item != null, role = Role.Button) { ExploreHolder.show(ExploreList.OfMood(mood.title)) }
-                    .semantics { contentDescription = item?.let { "$caption: ${it.title}" } ?: caption },
-            ) {
-                Box(Modifier.align(Alignment.TopEnd).size(sizes.dp(150f)).homeBPanel(look, highlight = false)) {
-                    if (item != null) ExploreCover(item.displayThumbnailUrl, look, Modifier.fillMaxSize(), atOnce = true)
-                }
-                if (item != null) {
-                    val panel = remember(look) { look.onSheet() }
-                    Column(
-                        Modifier
-                            .offset(y = sizes.dp(92f))
-                            .width(sizes.dp(150f))
-                            .height(sizes.dp(108f))
-                            .homeBPanel(look)
-                            .padding(horizontal = sizes.dp(14f), vertical = sizes.dp(13f)),
-                    ) {
-                        ExploreText(
-                            item.title,
-                            panel.ink,
-                            sizes.big(20f),
-                            sizes,
-                            weight = FontWeight.Bold,
-                            tracking = -0.05f,
-                            lineHeight = 1f,
-                            maxLines = 2,
-                        )
-                        ExploreText(
-                            exploreLine(item),
-                            panel.inkSoft,
-                            sizes.small(12.5f),
-                            sizes,
-                            Modifier.padding(top = sizes.dp(6f)).widthIn(max = sizes.dp(102f)),
-                        )
-                    }
-                }
+    }
+}
+
+/** A mood's first playlist: its cover, its name on a panel lying over the corner, and the play button. */
+@Composable
+private fun SlateMoodStack(
+    mood: Chip,
+    item: YTItem?,
+    look: HomeLook,
+    sizes: ExploreScale,
+    actions: ExploreActions,
+    modifier: Modifier = Modifier,
+) {
+    val caption = stringResource(Res.string.metroloop_explore_mood_for, mood.title)
+    Box(modifier.size(sizes.dp(STACK_WIDTH), sizes.dp(STACK_HEIGHT))) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clickable(enabled = item != null, role = Role.Button) { ExploreHolder.show(ExploreList.OfMood(mood.title)) }
+                .semantics { contentDescription = item?.let { "$caption: ${it.title}" } ?: caption },
+        ) {
+            Box(Modifier.align(Alignment.TopEnd).size(sizes.dp(150f)).homeBPanel(look, highlight = false)) {
+                if (item != null) ExploreCover(item.displayThumbnailUrl, look, Modifier.fillMaxSize(), atOnce = true)
             }
             if (item != null) {
-                // Below the title's second line, over the panel's corner.
-                ExplorePlay(item, look, sizes.dp(62f).coerceAtLeast(48.dp), actions, Modifier.offset(sizes.dp(122f), sizes.dp(148f)))
+                val panel = remember(look) { look.onSheet() }
+                Column(
+                    Modifier
+                        .offset(y = sizes.dp(92f))
+                        .width(sizes.dp(150f))
+                        .height(sizes.dp(108f))
+                        .homeBPanel(look)
+                        .padding(horizontal = sizes.dp(14f), vertical = sizes.dp(13f)),
+                ) {
+                    ExploreText(
+                        item.title,
+                        panel.ink,
+                        sizes.big(20f),
+                        sizes,
+                        weight = FontWeight.Bold,
+                        tracking = -0.05f,
+                        lineHeight = 1f,
+                        maxLines = 2,
+                    )
+                    ExploreText(
+                        exploreLine(item),
+                        panel.inkSoft,
+                        sizes.small(12.5f),
+                        sizes,
+                        Modifier.padding(top = sizes.dp(6f)).widthIn(max = sizes.dp(102f)),
+                    )
+                }
             }
+        }
+        if (item != null) {
+            // Below the title's second line, over the panel's corner.
+            ExplorePlay(item, look, sizes.dp(62f).coerceAtLeast(48.dp), actions, Modifier.offset(sizes.dp(122f), sizes.dp(148f)))
         }
     }
 }

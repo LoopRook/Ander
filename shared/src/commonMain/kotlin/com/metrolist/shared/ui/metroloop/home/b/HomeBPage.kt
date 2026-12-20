@@ -69,6 +69,7 @@ import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
@@ -198,14 +199,15 @@ fun HomeBPage(
         Box(
             Modifier
                 .fillMaxSize()
+                .homeBBackground(room, pxPerUnit) { scroll.value }
+                .fadeUnderClock { scroll.value }
                 .verticalScroll(scroll),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
-                    .then(if (notice == null) Modifier.height(metrics.dp(placement.contentEnd + moreHeight) + bottomInset) else Modifier)
-                    .homeBBackground(room, pxPerUnit),
+                    .then(if (notice == null) Modifier.height(metrics.dp(placement.contentEnd + moreHeight) + bottomInset) else Modifier),
             ) {
                 // MetroLoop: T90 no part to show: the line sits under the top row and the page is as tall as it needs
                 if (notice != null) {

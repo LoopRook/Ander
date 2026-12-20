@@ -50,13 +50,16 @@ private const val TWO_LINES_FROM = 1.4f
 private const val MURAL_BLOCK = 322f
 private const val SLATE_BLOCK = 196f
 
+/** Mural's card reaches its block's end, so the page goes on a little and the card stands clear of the mini player. */
+private const val MURAL_END = 26f
+
 /** The part's height in design units at the phone's text size. */
 fun moreToExploreHeight(
     slate: Boolean,
     fontScale: Float,
 ): Float {
     val lines = if (fontScale >= TWO_LINES_FROM) 2 else 1
-    return TOP_GAP + HEADING_LINE * lines * fontScale.coerceAtLeast(1f) + 14f + if (slate) SLATE_BLOCK else MURAL_BLOCK
+    return TOP_GAP + HEADING_LINE * lines * fontScale.coerceAtLeast(1f) + 14f + if (slate) SLATE_BLOCK else MURAL_BLOCK + MURAL_END
 }
 
 /** A cover for the picture: the charts' first once Search has been opened, else the last of Home's own new releases. */

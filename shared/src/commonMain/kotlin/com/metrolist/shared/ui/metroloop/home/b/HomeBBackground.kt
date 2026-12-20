@@ -7,13 +7,18 @@
 package com.metrolist.shared.ui.metroloop.home.b
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.ceil
 
 // Design units, from measurements section 1.
 private const val WALL_END = 456f
@@ -34,10 +39,9 @@ private const val SIDE_STOP = 0.76f
 fun Modifier.homeBBackground(
     room: () -> HomeBRoom,
     scale: Float,
+    scrolled: () -> Int = { 0 },
 ): Modifier =
-    drawBehind {
-        val look = room()
-        drawRect(look.deep)
+    drawBackdrop(room, (SIDE_Y + SIDE_RY) * scale, scrolled) { look ->
         val gradientEnd = DEEP_AT * scale
         drawRect(
             brush =
@@ -54,6 +58,27 @@ fun Modifier.homeBBackground(
         // The second glow is listed below the first in the mockup, so it is painted first.
         ellipseGlow(look.background, SIDE_X * scale, SIDE_Y * scale, SIDE_RX * scale, SIDE_RY * scale, SIDE_STOP)
         ellipseGlow(look.wallLight, GLOW_X * scale, GLOW_Y * scale, GLOW_RX * scale, GLOW_RY * scale, GLOW_STOP)
+    }
+
+/**
+ * T112: a background that stands still behind the page, so the page can fade out over it under the clock, and is drawn moved
+ * up by what was [scrolled], so it still goes along with the page. It is recorded once, [height] pixels tall, so scrolling only
+ * moves the recording. Below that it is the deep colour.
+ */
+internal fun Modifier.drawBackdrop(
+    room: () -> HomeBRoom,
+    height: Float,
+    scrolled: () -> Int,
+    draw: DrawScope.(HomeBRoom) -> Unit,
+): Modifier =
+    drawWithCache {
+        val look = room()
+        val picture = obtainGraphicsLayer()
+        picture.record(size = IntSize(ceil(size.width).toInt().coerceAtLeast(1), ceil(height).toInt().coerceAtLeast(1))) { draw(look) }
+        onDrawBehind {
+            drawRect(look.deep)
+            clipRect { translate(top = -scrolled().toFloat()) { drawLayer(picture) } }
+        }
     }
 
 /** An elliptical glow: [color] at the centre fading to nothing at [stop] of the radii. */

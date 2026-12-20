@@ -22,6 +22,7 @@ internal const val ANDER_FX_MIST_SOURCE: String =
     uniform float2 uCrop;
     uniform float2 uLead;
     uniform float uColourful;
+    uniform float uTint;
     const float GRID = 96.0;
     """ + ANDER_FX_NOISE + ANDER_FX_READABLE +
         """
@@ -54,19 +55,20 @@ internal const val ANDER_FX_MIST_SOURCE: String =
           return mix(float3(uBlur2.eval(v).rgb), float3(uBlur3.eval(v).rgb), wide * 0.75);
         }
         // Richer, then darkened for white text. Where opposite colours cancel to mud the cover's main colour steps in, orange
-        // leans to rose and yellow to green, and brightness is pressed softly under the limit.
+        // leans to rust and yellow to green, and brightness is pressed softly under the limit. A mostly white or grey cover
+        // (uTint 0) stays grey: its few colours are neither spread nor strengthened much.
         float3 underText(float3 c, float m) {
           float3 lab = srgbToOklab(c);
           float lc = max(length(uLead), 0.001);
-          float mud = (1.0 - smoothstep(0.10, 0.85, length(lab.yz) / lc)) * uColourful * smoothstep(0.30, 0.55, lab.x);
+          float mud = (1.0 - smoothstep(0.10, 0.85, length(lab.yz) / lc)) * uColourful * uTint * smoothstep(0.30, 0.55, lab.x);
           lab.yz = mix(lab.yz, uLead, mud * m);
           float C = length(lab.yz);
           if (C > 0.0001) {
             float h = degrees(atan(lab.z, lab.y));
             float warm = smoothstep(16.0, 48.0, h) * (1.0 - smoothstep(48.0, 74.0, h));
             float yellow = smoothstep(70.0, 92.0, h) * (1.0 - smoothstep(98.0, 140.0, h));
-            float gain = 1.0 + m * (0.35 + 1.25 * (1.0 - smoothstep(0.015, 0.13, C)));
-            float a = radians(h + (22.0 * yellow - 26.0 * warm) * m);
+            float gain = 1.0 + m * mix(0.35, 1.0, uTint) * (0.35 + 1.25 * (1.0 - smoothstep(0.015, 0.13, C)));
+            float a = radians(h + (22.0 * yellow - 13.0 * warm) * m);
             lab.yz = min(C * gain, 0.20) * float2(cos(a), sin(a));
           }
           float3 o = oklabToSrgb(lab);
