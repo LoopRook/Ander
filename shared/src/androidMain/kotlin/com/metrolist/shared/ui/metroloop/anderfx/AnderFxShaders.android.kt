@@ -274,6 +274,7 @@ private class AndroidMistShader(
             }
             shader.setFloatUniform("uLead", cover.pixels.leadA, cover.pixels.leadB)
             shader.setFloatUniform("uColourful", cover.pixels.colourful)
+            shader.setFloatUniform("uTint", cover.pixels.tint)
         }
         val width = scope.size.width
         // The art is cropped to fill its box, so only this share of the cover's width or height is on screen.

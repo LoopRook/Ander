@@ -34,6 +34,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
 private val SIDE = 20f
+private const val CARD_SIDE = 12f
 private const val OPEN_MS = 500
 private val OpenEasing = CubicBezierEasing(0.2f, 1f, 0.3f, 1f)
 private val PlusEasing = CubicBezierEasing(0.2f, 1.2f, 0.35f, 1f)
@@ -268,18 +272,31 @@ internal fun MuralMoods(
             }
         }
     }
-    val mood = moods[chosen]
-    MuralLeadCard(
-        item = picks[mood.title]?.items?.firstOrNull(),
-        caption = stringResource(Res.string.metroloop_explore_mood_for, mood.title.lowercase()),
-        look = look,
-        sizes = sizes,
-        height = 260f,
-        titleSize = 32f,
-        actions = actions,
-        modifier = Modifier.padding(top = sizes.dp(6f)),
-        onClick = { ExploreHolder.show(ExploreList.OfMood(mood.title)) },
-    )
+    // T111: the card swipes to the next mood too, as Home's three for today do.
+    val cards = rememberPagerState(start) { moods.size }
+    KeepMoodsInStep(state, cards, { chosen }, animationsOn)
+    HorizontalPager(
+        state = cards,
+        contentPadding = PaddingValues(horizontal = sizes.dp(CARD_SIDE)),
+        pageSpacing = sizes.dp(CARD_SIDE),
+        beyondViewportPageCount = 1,
+        key = { page -> moods[page].title },
+        modifier = Modifier.padding(top = sizes.dp(6f)).fillMaxWidth(),
+    ) { page ->
+        val mood = moods[page]
+        MuralLeadCard(
+            item = picks[mood.title]?.items?.firstOrNull(),
+            caption = stringResource(Res.string.metroloop_explore_mood_for, mood.title.lowercase()),
+            look = look,
+            sizes = sizes,
+            height = 260f,
+            titleSize = 32f,
+            actions = actions,
+            modifier = if (page == cards.currentPage) Modifier else Modifier.clearAndSetSemantics { },
+            side = 0f,
+            onClick = { ExploreHolder.show(ExploreList.OfMood(mood.title)) },
+        )
+    }
 }
 
 /** One big picture with its name on it and a play button: the moods' card, and the head of every full list. */
@@ -293,12 +310,13 @@ internal fun MuralLeadCard(
     titleSize: Float,
     actions: ExploreActions,
     modifier: Modifier = Modifier,
+    side: Float = CARD_SIDE,
     onClick: (() -> Unit)? = null,
 ) {
     val label = item?.let { "$caption: ${it.title}" } ?: caption
     Box(
         modifier
-            .padding(horizontal = sizes.dp(12f))
+            .padding(horizontal = sizes.dp(side))
             .fillMaxWidth()
             .height(sizes.dp(height))
             .clip(RoundedCornerShape(sizes.dp(32f)))

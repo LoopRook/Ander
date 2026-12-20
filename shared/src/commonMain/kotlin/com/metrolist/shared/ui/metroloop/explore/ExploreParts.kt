@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -29,7 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +79,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -364,5 +371,64 @@ internal fun ExplorePlay(
             tint = if (look.isSlate) look.onAccent else Color(0xFF141416),
             modifier = Modifier.size(size * 0.54f),
         )
+    }
+}
+
+/** What one side is doing on the other's account, so that it does not lead in its turn. */
+private class StepFollow {
+    var names = false
+    var cards = false
+}
+
+/** Both sides at rest and apart this long means a follower was stopped half-way. */
+private const val STEP_REST_MS = 120L
+
+/**
+ * T111: the moods' names and their cards are two scrollers showing one choice. The one being moved leads and the other follows;
+ * should they come to rest apart, the card goes to the [chosen] name.
+ */
+@Composable
+internal fun KeepMoodsInStep(
+    names: LazyListState,
+    cards: PagerState,
+    chosen: () -> Int,
+    animationsOn: Boolean,
+) {
+    val choice by rememberUpdatedState(chosen)
+    val follow = remember(names, cards) { StepFollow() }
+    LaunchedEffect(names, cards, animationsOn) {
+        suspend fun cardTo(index: Int) {
+            if (cards.currentPage == index && cards.currentPageOffsetFraction == 0f) return
+            follow.cards = true
+            try {
+                if (animationsOn) cards.animateScrollToPage(index) else cards.scrollToPage(index)
+            } finally {
+                follow.cards = false
+            }
+        }
+        launch {
+            snapshotFlow { choice() }.collectLatest { index ->
+                if (!follow.names && (follow.cards || !cards.isScrollInProgress)) cardTo(index)
+            }
+        }
+        launch {
+            snapshotFlow { cards.currentPage }.collectLatest { page ->
+                if (follow.cards || (names.isScrollInProgress && !follow.names) || choice() == page) return@collectLatest
+                follow.names = true
+                try {
+                    if (animationsOn) names.animateScrollToItem(page) else names.scrollToItem(page)
+                } finally {
+                    follow.names = false
+                }
+            }
+        }
+        launch {
+            snapshotFlow { !names.isScrollInProgress && !cards.isScrollInProgress && choice() != cards.currentPage }
+                .collectLatest { apart ->
+                    if (!apart) return@collectLatest
+                    delay(STEP_REST_MS)
+                    cardTo(choice())
+                }
+        }
     }
 }
