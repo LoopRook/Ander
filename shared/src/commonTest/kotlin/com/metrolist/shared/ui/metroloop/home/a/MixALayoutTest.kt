@@ -42,7 +42,7 @@ class MixALayoutTest {
     @Test
     fun shapesBelongToTheSlot() {
         assertEquals(
-            listOf(MixShapeKind.COOKIE, MixShapeKind.CIRCLE, MixShapeKind.FLOWER, MixShapeKind.FLOWER, MixShapeKind.CIRCLE),
+            listOf(MixShapeKind.COOKIE, MixShapeKind.CIRCLE, MixShapeKind.FLOWER, MixShapeKind.FLOWER, MixShapeKind.CAP),
             mixASlots(0.3f).map { it.shape },
         )
     }

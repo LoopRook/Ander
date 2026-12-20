@@ -61,9 +61,11 @@ import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -1133,6 +1135,7 @@ class PlayerConnection(
         moveQueueEntry(entryKey, state.entries[targetIndex].key, updatedSong)
     }
 
+    /** MetroLoop: T113 true once its songs were found and handed to the player, false when there was nothing to play. */
     fun playPlaylist(
         playlistId: String,
         title: String,
@@ -1193,11 +1196,11 @@ class PlayerConnection(
         title: String,
         shuffle: Boolean,
         load: suspend () -> PlaylistPage?,
-    ) {
+    ): Deferred<Boolean> {
         cancelPlaylistRequest()
         val generation = playlistRequestGeneration
-        playlistRequestJob =
-            scope.launch {
+        val request =
+            scope.async {
                 try {
                     val page =
                         withContext(Dispatchers.IO) {
@@ -1207,7 +1210,7 @@ class PlayerConnection(
                             }
                             loaded
                         }
-                    if (generation != playlistRequestGeneration) return@launch
+                    if (generation != playlistRequestGeneration) return@async false
                     playlistRequestJob = null
                     val songs = page?.songs?.let(BlockedContent::filterPlayableSongs).orEmpty()
                     if (songs.isEmpty()) {
@@ -1217,6 +1220,7 @@ class PlayerConnection(
                     } else {
                         playQueue(songs, queueTitle = title, finite = true, playlistPage = page, startVideo = false)
                     }
+                    songs.isNotEmpty()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -1225,8 +1229,11 @@ class PlayerConnection(
                     ) {
                         Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_SHORT).show()
                     }
+                    false
                 }
             }
+        playlistRequestJob = request
+        return request
     }
 
     fun shuffleQueue(

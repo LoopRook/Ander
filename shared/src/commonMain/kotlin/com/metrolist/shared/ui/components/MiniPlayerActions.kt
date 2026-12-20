@@ -3,16 +3,21 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,6 +82,8 @@ fun MiniPlayerActions(
     }
 }
 
+private const val SQUARE_FILL_ALPHA = 0.09f // MetroLoop: T114
+
 @Composable
 private fun MiniPlayerActionButton(
     icon: ImageVector,
@@ -85,6 +92,23 @@ private fun MiniPlayerActionButton(
     borderColor: Color,
     contentColor: Color,
 ) {
+    // MetroLoop: T114 Slate's buttons are small squares of paper
+    val bar = LocalHomeBarMiniPlayerStyle.current
+    if (bar?.square == true) {
+        val shape = RoundedCornerShape(bar.corner)
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).background(bar.paint.ink.copy(alpha = SQUARE_FILL_ALPHA), shape))
+            IconButton(
+                onClick = onClick,
+                modifier = Modifier.size(48.dp),
+                shapes = IconButtonDefaults.shapes(shape = shape, pressedShape = shape),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = contentColor),
+            ) {
+                Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+            }
+        }
+        return
+    }
     OutlinedIconButton(
         onClick = onClick,
         modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp),

@@ -92,6 +92,7 @@ import com.metrolist.shared.ui.metroloop.home.sound.WebMoveTracker
 import com.metrolist.shared.ui.metroloop.home.sound.WebSessionHolder
 import com.metrolist.shared.ui.metroloop.home.sound.WebSoundState
 import com.metrolist.shared.ui.metroloop.home.webPartVisibleFraction
+import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -318,6 +319,7 @@ internal fun HomeAWeb(
                         centre = motion.artistId == centreId,
                         centreName = centreName,
                         middle = view.middle,
+                        waiting = motion.artistId == centreId && (tapped != null || view.middle == MiddleState.LOADING),
                         clipsAllowed = view.clipsAllowed && tapped == null,
                         heard = motion.artistId != centreId && motion.artistId in heard,
                         index = index,
@@ -395,6 +397,8 @@ private fun PetalsCoverView(
     centre: Boolean,
     centreName: String,
     middle: MiddleState,
+    /** T113: its web or its sample is still on the way. */
+    waiting: Boolean,
     clipsAllowed: Boolean,
     heard: Boolean,
     index: Int,
@@ -440,6 +444,7 @@ private fun PetalsCoverView(
                     ((motion.y.value - PETALS_MAX_COVER / 2f) * pxPerDesign).roundToInt(),
                 )
             }.size(boxSize)
+            .movesWhileWaiting(waiting, slate = false, area.animationsOn)
             .graphicsLayer {
                 val k = motion.size.value / PETALS_MAX_COVER
                 scaleX = k

@@ -249,6 +249,9 @@ class LibraryViewModel(
         }
     }
 
+    /** MetroLoop: T114 the words the lists are filtered by. */
+    val searchQuery: String get() = searchRequest.value.query
+
     fun setSearchQuery(query: String) {
         updateSearchRequest(searchRequest.value.copy(query = query))
     }

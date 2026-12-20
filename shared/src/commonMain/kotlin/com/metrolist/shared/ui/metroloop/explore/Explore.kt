@@ -11,6 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.Chip
@@ -19,6 +23,7 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.isPodcastChip
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -93,6 +98,9 @@ interface ExploreSource {
 internal const val WAY_MIN_ITEMS = 4
 private const val WAYS_SHOWN = 4
 private const val HOME_PAGES = 4
+
+/** Small, so that a cover read ahead costs next to nothing to decode. */
+private const val AHEAD_COVER_PX = 32
 private const val FRESH_MS = 30 * 60_000L
 internal const val NEW_RELEASES = "FEmusic_new_releases_albums"
 internal const val CHARTS = "FEmusic_charts"
@@ -145,6 +153,21 @@ internal fun exploreWays(
     val ways = listOfNotNull(newWay, chartWay, you, people)
     val picked = if (ways.size < WAYS_SHOWN) way(WayKind.PICKED, playlists.filter { it.plainId.startsWith(EDITOR_PREFIX) }) else null
     return ways + listOfNotNull(picked)
+}
+
+/**
+ * T113: what may already stand on the empty page while Home's later pages are still being read. Those can bring a way or a
+ * mood list further down, so only the ways whose place can no longer change are returned, and the moods under them wait
+ * until all four ways are there: nothing on screen ever moves.
+ */
+internal fun firstWays(
+    ways: List<Way>,
+    moods: List<Chip>,
+): ExploreState {
+    val settled = ways.filterNot { it.kind == WayKind.PICKED }.toMutableList()
+    // YouTube's own mixes stand above other people's playlists and may come on a later page.
+    if (settled.none { it.kind == WayKind.YOU }) settled.removeAll { it.kind == WayKind.PEOPLE }
+    return ExploreState(ways = settled, moods = if (settled.size == WAYS_SHOWN) moods else emptyList())
 }
 
 /** What may be shown of it: [keep] drops what was blocked or hidden since it was read. A way left with too little goes. */
@@ -237,10 +260,29 @@ class Explore(
             val newReleases = async { attempt { source.browse(NEW_RELEASES) } }
             val charts = async { attempt { source.browse(CHARTS) } }
             val home = attempt { source.home() }
-            val sections = home?.let { homeSections(it) }.orEmpty()
+            // The later pages are asked for at once; showing the first answers early must not hold them up.
+            val laterSections = async { home?.let { homeSections(it) }.orEmpty() }
+            val before = _state.value
+            var early = false
+            if (home?.continuation != null && before.ways.isEmpty() && before.moods.isEmpty()) {
+                val new = newReleases.await()
+                val chart = charts.await()
+                // A failed answer may come back on the next try and stand above the others, so the page waits for that one.
+                if (new != null && chart != null && source.owner() == owner) {
+                    val first = firstWays(exploreWays(home.sections, new, chart), homeMoods(home.chips))
+                    if (first.ways.isNotEmpty()) {
+                        early = true
+                        _state.update { it.copy(ways = first.ways, moods = first.moods) }
+                    }
+                }
+            }
+            val sections = laterSections.await()
             val ways = exploreWays(sections, newReleases.await().orEmpty(), charts.await().orEmpty())
             // Someone may have signed in or out meanwhile: what was read for the other account is dropped.
-            if (source.owner() != owner) return@coroutineScope
+            if (source.owner() != owner) {
+                if (early) _state.update { it.copy(ways = emptyList(), moods = emptyList()) }
+                return@coroutineScope
+            }
             val moods = homeMoods(home?.chips.orEmpty())
             val complete = home != null && newReleases.await() != null && charts.await() != null
             _state.update { old ->
@@ -373,6 +415,10 @@ object ExploreHolder {
     var list by mutableStateOf<ExploreList?>(null)
     var scrollValue = 0
     private var forced: Job? = null
+    private var ahead: Job? = null
+
+    /** Covers already asked for ahead of the page. Only [readAhead]'s one running job touches it. */
+    private val aheadCovers = mutableSetOf<String>()
 
     /** Home's More to explore was tapped: Search must show this page, whatever it was left on. */
     var wanted by mutableStateOf(false)
@@ -395,6 +441,44 @@ object ExploreHolder {
         if (force && forced?.isActive == true) return
         val job = scope.launch { explore.refresh(force) }
         if (force) forced = job
+    }
+
+    /**
+     * T113: reads the page before it is opened, with the first mood's playlists and the covers that show at once. The covers
+     * only go to disk here. Asks nothing while what is there is fresh.
+     */
+    fun readAhead(context: PlatformContext) {
+        if (ahead?.isActive == true) return
+        ahead =
+            scope.launch {
+                explore.refresh()
+                val state = explore.state.value.allowed()
+                val first = state.moods.firstOrNull { it.title == mood } ?: state.moods.firstOrNull()
+                first?.let { explore.loadMood(it) }
+                val moodCover =
+                    explore.moodPicks.value
+                        .allowed()[first?.title]
+                        ?.items
+                        ?.firstOrNull()
+                val covers =
+                    state.ways
+                        .firstOrNull()
+                        ?.items
+                        .orEmpty()
+                        .take(WAY_MIN_ITEMS) + state.ways.drop(1).map { it.items.first() }
+                val urls = (covers + listOfNotNull(moodCover)).mapNotNull { it.displayThumbnailUrl }.distinct()
+                val fresh = urls.filter { aheadCovers.add(it) }
+                for (url in fresh) {
+                    SingletonImageLoader.get(context).enqueue(
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .size(AHEAD_COVER_PX)
+                            .memoryCachePolicy(CachePolicy.DISABLED)
+                            .build(),
+                    )
+                }
+            }
     }
 
     fun loadMood(mood: Chip) {

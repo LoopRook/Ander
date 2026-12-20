@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -34,11 +36,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +51,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -54,8 +61,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -69,6 +80,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.LocalPlatformContext
@@ -112,7 +125,14 @@ val LocalHomeBarHomeRoom: ProvidableCompositionLocal<() -> Dp> = compositionLoca
 data class HomeBarMiniPlayerStyle(
     val paint: HomeBarPaint,
     val shape: HomeBarShape,
-)
+    val style: HomeStyle,
+    /** T114: where the player puts how far the song is, for the line the bar draws in Slate. */
+    val progress: HomeBarProgress,
+) {
+    /** Slate's player is square, like everything else there. */
+    val square: Boolean get() = style == HomeStyle.HOME_B
+    val corner: Dp get() = homeBarCorner(style, shape)
+}
 
 /** Active home bar styling for [MiniPlayer], or null when the home bar is not active. */
 val LocalHomeBarMiniPlayerStyle: ProvidableCompositionLocal<HomeBarMiniPlayerStyle?> = compositionLocalOf { null }
@@ -129,6 +149,9 @@ val LocalHomeBarMiniPlayerStyle: ProvidableCompositionLocal<HomeBarMiniPlayerSty
  * they fold, so Home stays reachable with the player beside it or with nothing playing at all.
  *
  * Without [showNames] the tabs are icons only, and screen readers still get each name. [tabsHeight] must match.
+ *
+ * T114: [search] is the page's search row or null for none. It takes [searchRoom] above the mini player, grown into by
+ * [searchShown], which like the sheet is read in layout and draw. [progress] is the song's line in Slate.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -153,6 +176,10 @@ fun <T> HomeBar(
     homeItem: AdaptiveNavigationItem<T>? = null,
     showNames: Boolean = true,
     sideButton: HomeBarSideButton? = null, // MetroLoop: T58
+    search: HomeBarSearch? = null,
+    searchRoom: Dp = 0.dp,
+    searchShown: () -> Float = { 0f },
+    progress: HomeBarProgress? = null,
     modifier: Modifier = Modifier,
 ) {
     val latestTabsShown = rememberUpdatedState(tabsShown)
@@ -173,18 +200,11 @@ fun <T> HomeBar(
 
     val safeSystemBottom = systemBottom.coerceAtLeast(0.dp)
     val barShape =
-        remember(shape) {
+        remember(shape, look.style) {
+            val corner = homeBarCorner(look.style, shape)
             when (shape) {
-                HomeBarShape.FLOATING -> {
-                    RoundedCornerShape(HomeBarFloatingCornerRadius)
-                }
-
-                HomeBarShape.EDGE -> {
-                    RoundedCornerShape(
-                        topStart = HomeBarEdgeTopCornerRadius,
-                        topEnd = HomeBarEdgeTopCornerRadius,
-                    )
-                }
+                HomeBarShape.FLOATING -> RoundedCornerShape(corner)
+                HomeBarShape.EDGE -> RoundedCornerShape(topStart = corner, topEnd = corner)
             }
         }
     val horizontalMargin = if (shape == HomeBarShape.FLOATING) HomeBarFloatingHorizontalMargin else 0.dp
@@ -212,6 +232,7 @@ fun <T> HomeBar(
                             tabsShown = tabsShown(),
                             systemBottom = systemBottom,
                             homeButton = homeItem != null,
+                            search = searchRoom * searchShown().coerceIn(0f, 1f),
                         )
                     val currentHeightPx = currentHeightDp.roundToPx().coerceAtLeast(0)
                     if (currentHeightPx <= 0) {
@@ -241,7 +262,7 @@ fun <T> HomeBar(
                         Modifier.fillMaxWidth()
                     } else {
                         Modifier.layout { measurable, constraints ->
-                            val shown = tabsShown().coerceIn(0f, 1f)
+                            val shown = maxOf(tabsShown(), searchShown()).coerceIn(0f, 1f)
                             val narrowPx = HomeBarHomeButtonSize.roundToPx()
                             val homePx = narrowPx.coerceAtMost(constraints.maxWidth)
                             val widthPx =
@@ -277,6 +298,45 @@ fun <T> HomeBar(
                     modifier = Modifier.matchParentSize(),
                 )
             }
+            val edge = if (material == HomeBarMaterial.PAPER) homeBarPaperEdge(look, paint) else null
+            if (edge != null) {
+                // On the screen's edge the line's bottom runs below the bar, where the bar's own shape cuts it off.
+                val below = if (shape == HomeBarShape.EDGE) 2.dp else 0.dp
+                Box(
+                    Modifier.matchParentSize().drawBehind {
+                        val outline = barShape.createOutline(size.copy(height = size.height + below.toPx()), layoutDirection, this)
+                        drawOutline(outline, edge, style = Stroke(2.dp.toPx()))
+                    },
+                )
+            }
+            if (hasMusic && progress != null) {
+                val under = { if (shape == HomeBarShape.EDGE) safeSystemBottom + tabsHeight * tabsShown().coerceIn(0f, 1f) else 0.dp }
+                Box(Modifier.matchParentSize().drawBehind { drawSongLine(progress.read?.invoke(), paint.heart, under().toPx()) })
+            }
+        }
+
+        HomeBarSearchRoom(search, look, paint, barShape, searchRoom, searchShown) {
+            // The row stands on the player's resting place, so a rising player covers it instead of pushing it up.
+            val resting =
+                homeBarLayout(
+                    shape = shape,
+                    hasMusic = hasMusic,
+                    miniPlayerHeight = miniPlayerHeight,
+                    tabsHeight = tabsHeight,
+                    tabsShown = tabsShown(),
+                    systemBottom = systemBottom,
+                    homeButton = homeItem != null,
+                ).barHeight
+            homeBarHeightForSheet(
+                shape = shape,
+                sheetValue = sheetValue(),
+                hasMusic = hasMusic,
+                miniPlayerHeight = miniPlayerHeight,
+                tabsHeight = tabsHeight,
+                tabsShown = tabsShown(),
+                systemBottom = systemBottom,
+                homeButton = homeItem != null,
+            ).coerceAtMost(resting)
         }
 
         if (homeItem != null) {
@@ -398,6 +458,57 @@ fun <T> HomeBar(
     }
 }
 
+/** The search row in the panel: it fades in as the panel grows by [room], and keeps its last words while it goes. */
+@Composable
+private fun BoxScope.HomeBarSearchRoom(
+    search: HomeBarSearch?,
+    look: HomeLook,
+    paint: HomeBarPaint,
+    barShape: Shape,
+    room: Dp,
+    shown: () -> Float,
+    bottom: () -> Dp,
+) {
+    val latestShown = rememberUpdatedState(shown)
+    val visible by remember { derivedStateOf { latestShown.value() > 0f } }
+    var last by remember { mutableStateOf(search) }
+    SideEffect {
+        if (search != null) {
+            last = search
+        } else if (!visible) {
+            last = null
+        }
+    }
+    val row = search ?: last
+    if (!visible || row == null) return
+    Box(Modifier.matchParentSize().clip(barShape)) {
+        HomeBarSearchRow(
+            row = row,
+            look = look,
+            bar = paint,
+            enabled = search != null,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset { IntOffset(0, -bottom().roundToPx()) }
+                    .height(room)
+                    .graphicsLayer { alpha = shown().coerceIn(0f, 1f) },
+        )
+    }
+}
+
+/** T114: Slate shows the song's progress as a thin line along the panel's lower edge, [up] pixels above it. */
+private fun DrawScope.drawSongLine(
+    progress: Float?,
+    color: Color,
+    up: Float,
+) {
+    val length = size.width * (progress ?: return).coerceIn(0f, 1f)
+    val thick = SONG_LINE.toPx()
+    val start = if (layoutDirection == LayoutDirection.Rtl) size.width - length else 0f
+    drawRect(color, Offset(start, size.height - up - thick), Size(length, thick))
+}
+
 @Composable
 private fun RowScope.HomeBarSideButtonView(
     button: HomeBarSideButton,
@@ -462,10 +573,7 @@ fun <T> FloatingHomeButton(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val corner =
-        remember(shape) {
-            if (shape == HomeBarShape.EDGE) HomeBarEdgeTopCornerRadius else HomeBarFloatingCornerRadius
-        }
+    val corner = homeBarCorner(look.style, shape)
     val shadowColor = if (look.isDark) ShadowDarkColor else ShadowLightColor
     Box(
         modifier =
@@ -576,6 +684,7 @@ private fun grainTile(): ImageBitmap {
 private val ShadowDarkColor = Color(0x70000000)
 private val ShadowLightColor = Color(0x382A2C33)
 private const val TABS_INTERACTIVE_THRESHOLD = 0.5f
+private val SONG_LINE = 3.dp
 private val MICA_BLUR_RADIUS = 38.dp
 private const val MICA_SATURATION = 1.7f
 private const val MICA_IMAGE_SCALE_X = 1.4f

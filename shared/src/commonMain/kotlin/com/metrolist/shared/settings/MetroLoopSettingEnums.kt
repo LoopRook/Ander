@@ -51,8 +51,8 @@ enum class HomeLettering { PLAIN, FROM_COVER, OWN }
 enum class HomeBarShape { FLOATING, EDGE }
 
 // Home bottom bar material, under metroloop_home_bar_material_a and metroloop_home_bar_material_b:
-// append only, never reorder.
-enum class HomeBarMaterial { FROSTED, ACRYLIC, MICA, SOLID }
+// append only, never reorder. PAPER is offered for Slate only.
+enum class HomeBarMaterial { FROSTED, ACRYLIC, MICA, SOLID, PAPER }
 
 // What the home tabs do on an opened page (T42), under metroloop_home_opened_tabs: append only, never reorder.
 // SHRINK_NOW folds them as the page opens, STAY keeps them, SHRINK_ON_SCROLL waits for the first scroll and HIDE never

@@ -332,6 +332,7 @@ fun HomeBWeb(
                 fontScale = fontScale,
                 pxPerDesign = pxPerDesign,
                 animationsOn = animationsOn,
+                waiting = moving || ui.phase == ClipPhase.LOADING,
                 line = panelLine,
                 taps = taps,
                 traversalBase = 0f,

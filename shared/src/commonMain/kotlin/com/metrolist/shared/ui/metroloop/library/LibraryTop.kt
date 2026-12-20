@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.AlbumFilter
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.filter_all
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.liked
@@ -158,7 +157,7 @@ internal fun albumChoices(): List<LibraryChoice> {
 
 /**
  * The title, the filters and the [second] row. [bleed] is the side padding of the list this stands in: the rows scroll out
- * past it to the screen's edge. [onSearchToggle] is null where there is nothing to search.
+ * past it to the screen's edge. The search is in the bottom bar (T114).
  */
 @Composable
 fun LibraryTop(
@@ -167,8 +166,6 @@ fun LibraryTop(
     selectedFilter: LibraryFilter?,
     onFilterChange: (LibraryFilter?) -> Unit,
     second: List<LibraryChoice>,
-    isSearchOpen: Boolean = false,
-    onSearchToggle: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
     bleed: Dp = 0.dp,
 ) {
@@ -188,14 +185,6 @@ fun LibraryTop(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LibraryTitle(look, Modifier.weight(1f))
-            if (onSearchToggle != null) {
-                LibraryIconButton(
-                    icon = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                    label = if (isSearchOpen) stringResource(Res.string.close) else text.search,
-                    tint = look.ink,
-                    onClick = onSearchToggle,
-                )
-            }
             actions()
         }
         ChoiceRow(look, filters)

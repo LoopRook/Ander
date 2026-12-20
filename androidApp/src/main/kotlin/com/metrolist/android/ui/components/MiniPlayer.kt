@@ -48,6 +48,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
@@ -60,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +77,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -136,7 +139,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.interpolatePlaybackPosition
-import com.metrolist.shared.settings.HomeBarShape // MetroLoop: T40
+import com.metrolist.shared.settings.HomeBarShape
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -166,7 +169,6 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.MetrolistHaptics
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.metroloop.home.bar.HomeBarEdgeTopCornerRadius // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarFloatingCornerRadius // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarFloatingHorizontalMargin // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.LocalHomeBarHomeRoom // MetroLoop: T42
@@ -228,8 +230,9 @@ fun MiniPlayer(
     val expressiveProgressEnabled = isExpressiveMiniPlayer && Settings.shared.showExpressiveMiniPlayerProgress
     val progressActive = miniPlayerActive && (!isExpressiveMiniPlayer || expressiveProgressEnabled) && !useDesktopLayout && !isLive
     var progressWidthPx by remember { mutableIntStateOf(0) }
+    val squareBar = homeBarStyle?.square == true // MetroLoop: T114 Slate draws the progress as a line as wide as the player
     val progressLengthPx =
-        if (isModern || expressiveProgressEnabled) {
+        if ((isModern && !squareBar) || expressiveProgressEnabled) {
             (with(LocalDensity.current) { MiniPlayerProgressDiameter.toPx() } * PI).roundToInt()
         } else {
             progressWidthPx
@@ -288,6 +291,14 @@ fun MiniPlayer(
                 }
             }
         }
+    homeBarStyle?.progress?.let { line ->
+        // MetroLoop: T114
+        val latestProgress = rememberUpdatedState(progress)
+        DisposableEffect(line) {
+            line.read = { latestProgress.value.value }
+            onDispose { line.read = null }
+        }
+    }
     val bufferedProgress =
         playerConnection.bufferedProgress.collectPlaybackDisplayState(progressActive && !isModern && !isExpressiveMiniPlayer) {
             if (isLive) 1f else progressAtPixel(it, progressLengthPx)
@@ -744,7 +755,7 @@ internal fun MiniPlayerCard(
         if (useDesktopLayout) {
             0.dp
         } else if (inHomeBar) { // MetroLoop: T40
-            if (homeBarStyle?.shape == HomeBarShape.EDGE) HomeBarEdgeTopCornerRadius else HomeBarFloatingCornerRadius
+            homeBarStyle?.corner ?: HomeBarFloatingCornerRadius // MetroLoop: T114
         } else if (isModern) {
             modernMiniPlayerHeight(LocalDensity.current) / 2
         } else {
@@ -1384,6 +1395,9 @@ private fun PlayButtonWithProgress(
         )
     val trackColor = outlineColor.copy(alpha = 0.2f)
     val strokeWidth = 3.dp
+    // MetroLoop: T114 Slate's cover is square and has no ring; the bar draws the line
+    val square = LocalHomeBarMiniPlayerStyle.current?.square == true
+    val coverShape = if (square) RectangleShape else CircleShape
 
     Box(
         contentAlignment = Alignment.Center,
@@ -1393,6 +1407,7 @@ private fun PlayButtonWithProgress(
                 .graphicsLayer()
                 .drawWithContent {
                     drawContent()
+                    if (square) return@drawWithContent // MetroLoop: T114
                     val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
                     val diameter = size.minDimension
                     val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
@@ -1421,10 +1436,10 @@ private fun PlayButtonWithProgress(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
+                    .size(if (square) 42.dp else 40.dp) // MetroLoop: T114
+                    .clip(coverShape)
                     .testTag("mini_player_play")
-                    .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
+                    .tvFocusHighlight(coverShape, scale = 1.08f, borderWidth = 4.dp)
                     .semantics { contentDescription = actionLabel }
                     .clickable(role = Role.Button, onClick = onClick),
         ) {
@@ -1433,7 +1448,7 @@ private fun PlayButtonWithProgress(
                     player = videoPlayer,
                     artworkUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 18.dp,
+                    cornerRadius = if (square) 0.dp else 18.dp, // MetroLoop: T114
                     fillContainer = true,
                 )
             } else {
@@ -1449,7 +1464,7 @@ private fun PlayButtonWithProgress(
 
             if (isLoading) {
                 Box(
-                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f), coverShape),
                 )
                 ContainedLoadingIndicator(Modifier.size(32.dp))
             } else if (isListenTogetherGuest || !isPlaying) {
@@ -1457,7 +1472,7 @@ private fun PlayButtonWithProgress(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                            .background(Color.Black.copy(alpha = 0.4f), coverShape),
                 )
                 Icon(
                     imageVector =

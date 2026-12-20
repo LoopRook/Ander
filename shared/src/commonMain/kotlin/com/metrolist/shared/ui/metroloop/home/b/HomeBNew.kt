@@ -69,11 +69,13 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_new_open_album
 import com.metrolist.shared.generated.resources.metroloop_homeb_new_play_album
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.NewRelease
 import com.metrolist.shared.ui.metroloop.home.picks.describe
+import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import org.jetbrains.compose.resources.stringResource
 
 private const val STRIP_TOP = 108f
@@ -314,6 +316,7 @@ private fun NewReleaseSlab(
         Box(
             Modifier
                 .align(Alignment.TopEnd)
+                .movesWhileWaiting(PressWaits.key == release.album.id, slate = true, LocalHomeBAnimations.current)
                 .size(metrics.dp(SLAB_PIC_SIZE))
                 .shadow(elevation = 14.dp, shape = SlabShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
                 .clip(SlabShape)

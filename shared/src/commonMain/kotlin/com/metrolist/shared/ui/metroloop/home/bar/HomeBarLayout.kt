@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.HomeBarShape
+import com.metrolist.shared.settings.HomeStyle
 
 /** Side margin of the floating home bar, matching `.bar0.float` (12 dp). */
 val HomeBarFloatingHorizontalMargin: Dp = 12.dp
@@ -22,6 +23,20 @@ val HomeBarFloatingCornerRadius: Dp = 30.dp
 
 /** Top corner radius of the edge-to-edge home bar, matching `.bar0.edge` (26 dp). */
 val HomeBarEdgeTopCornerRadius: Dp = 26.dp
+
+/** Corner radius of Slate's bar, as on all its panels. */
+val HomeBarSlateCornerRadius: Dp = 2.dp
+
+/** The corner of the bar, and of the mini player in it: Slate's are square whatever the bar's shape. */
+fun homeBarCorner(
+    style: HomeStyle,
+    shape: HomeBarShape,
+): Dp =
+    when {
+        style == HomeStyle.HOME_B -> HomeBarSlateCornerRadius
+        shape == HomeBarShape.EDGE -> HomeBarEdgeTopCornerRadius
+        else -> HomeBarFloatingCornerRadius
+    }
 
 /** Standard height of the tabs strip, matching `.bar0 .nav` (74 dp). */
 val HomeBarTabsHeight: Dp = 74.dp
@@ -61,7 +76,8 @@ data class HomeBarLayout(
 /**
  * Computes the height of the bottom bar, the bottom edge of the mini player room inside it, and the bottom inset page
  * content needs so its last row clears the bar. [tabsShown] is 1 when tabs are shown and 0 when folded. [homeButton]
- * says a Home button waits in the folded bar, so an empty bar still has its 48 dp instead of nothing.
+ * says a Home button waits in the folded bar, so an empty bar still has its 48 dp instead of nothing. [search] is the
+ * room of the search row as it is drawn now; it stands on top, so the mini player stays where it is.
  */
 fun homeBarLayout(
     shape: HomeBarShape,
@@ -71,6 +87,7 @@ fun homeBarLayout(
     tabsShown: Float,
     systemBottom: Dp,
     homeButton: Boolean = false,
+    search: Dp = 0.dp,
 ): HomeBarLayout {
     val safeSystem = systemBottom.coerceAtLeast(0.dp)
     val clampedTabsShown = tabsShown.coerceIn(0f, 1f)
@@ -78,7 +95,7 @@ fun homeBarLayout(
     val visibleTabs = tabsHeight.coerceAtLeast(0.dp) * clampedTabsShown
     // The Home button shares its row with the mini player, so only a bar without music grows to fit it.
     val homeRoom = if (visibleMini <= 0.dp && homeButton) HomeBarHomeButtonSize else 0.dp
-    val contentHeight = visibleMini + maxOf(visibleTabs, homeRoom)
+    val contentHeight = visibleMini + maxOf(visibleTabs, homeRoom) + search.coerceAtLeast(0.dp)
     if (contentHeight <= 0.dp) {
         return HomeBarLayout(
             barHeight = 0.dp,
@@ -120,7 +137,8 @@ internal fun homeBarBottomGap(
 /**
  * Height of the bar's material for an animated sheet [sheetValue]: the bar's top edge follows the sheet's top at every
  * frame while music is loaded, and never falls below the visible tabs strip. Without music the bar keeps its
- * [homeBarLayout] height.
+ * [homeBarLayout] height. The [search] row stands above the player and is covered by it as the player opens, so the bar
+ * only grows once the sheet rises past the row.
  */
 fun homeBarHeightForSheet(
     shape: HomeBarShape,
@@ -131,7 +149,9 @@ fun homeBarHeightForSheet(
     tabsShown: Float,
     systemBottom: Dp,
     homeButton: Boolean = false,
+    search: Dp = 0.dp,
 ): Dp {
+    val row = search.coerceAtLeast(0.dp)
     val layout =
         homeBarLayout(
             shape = shape,
@@ -142,10 +162,13 @@ fun homeBarHeightForSheet(
             systemBottom = systemBottom,
             homeButton = homeButton,
         )
-    if (!hasMusic) return layout.barHeight
+    val rest = layout.barHeight
+    if (!hasMusic) return rest + row
     val bottomGap = homeBarBottomGap(shape, systemBottom)
     val tabsRoom = (layout.miniPlayerBottom - bottomGap).coerceAtLeast(0.dp)
-    return maxOf(tabsRoom, sheetValue - bottomGap).coerceAtMost(layout.barHeight + HomeBarSheetCoverHeadroom)
+    val base = maxOf(tabsRoom, sheetValue - bottomGap)
+    if (base <= rest) return base + row
+    return maxOf(base.coerceAtMost(rest + HomeBarSheetCoverHeadroom), rest + row)
 }
 
 /**

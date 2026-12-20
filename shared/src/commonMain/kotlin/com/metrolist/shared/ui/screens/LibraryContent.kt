@@ -521,8 +521,8 @@ fun LibraryContent(
                                 .desktopArrowScroll(scrollState)
                                 // MetroLoop: T112 the covers fade out under the clock
                                 .then(if (libraryLook != null) Modifier.fadeUnderClock { scrollState.scrolledPx() } else Modifier)
-                                // MetroLoop: T108 the header and the search field stand on the wall
-                                .librarySheet(libraryLook, scrollState, firstIndex = if (onSearchQueryChange != null) 2 else 1),
+                                // MetroLoop: T108 the header stands on the wall
+                                .librarySheet(libraryLook, scrollState, firstIndex = 1),
                         contentPadding =
                             PaddingValues(
                                 top = topPadding,
@@ -546,8 +546,6 @@ fun LibraryContent(
                                         } else {
                                             autoListChoices(searchedAutoPlaylists, onAutoPlaylistClick, onAutoPlaylistMenu)
                                         },
-                                    isSearchOpen = isSearchOpen,
-                                    onSearchToggle = toggleSearch,
                                     actions = headerActions,
                                     bleed = librarySide(libraryLook),
                                 )
@@ -564,7 +562,7 @@ fun LibraryContent(
                                 onGridViewChange = onGridViewChange,
                             )
                         }
-                        if (onSearchQueryChange != null) {
+                        if (onSearchQueryChange != null && libraryLook == null) { // MetroLoop: T114 theirs is in the bottom bar
                             item(key = "library_search", contentType = "search", span = { GridItemSpan(maxLineSpan) }) {
                                 ExpandableSearchBar(
                                     visible = isSearchOpen,

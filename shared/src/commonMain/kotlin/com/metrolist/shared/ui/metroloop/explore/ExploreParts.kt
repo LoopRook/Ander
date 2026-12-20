@@ -76,8 +76,10 @@ import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -87,9 +89,6 @@ import org.jetbrains.compose.resources.stringResource
 /** What the page asks the app to do. */
 @Stable
 class ExploreActions(
-    /** The search box was tapped. */
-    val type: () -> Unit,
-    val microphone: () -> Unit,
     val open: (YTItem) -> Unit,
     /** A long press: the app's own menu for the item. */
     val menu: (YTItem) -> Unit,
@@ -222,6 +221,7 @@ internal fun ExploreCell(
 ) {
     Column(
         modifier
+            .movesWhileWaiting(PressWaits.key == item.id, look.isSlate)
             // Round at the cover only: a round corner at the bottom would cut into the maker's name.
             .clip(
                 if (look.isSlate) RectangleShape else RoundedCornerShape(topStart = sizes.dp(16f), topEnd = sizes.dp(16f)),
@@ -276,7 +276,12 @@ internal fun ExploreRow(
                 tracking = -0.05f,
             )
         }
-        ExploreCover(item.displayThumbnailUrl, look, Modifier.size(sizes.dp(52f)), exploreShape(look, sizes.dp(15f)))
+        ExploreCover(
+            item.displayThumbnailUrl,
+            look,
+            Modifier.movesWhileWaiting(PressWaits.key == item.id, look.isSlate).size(sizes.dp(52f)),
+            exploreShape(look, sizes.dp(15f)),
+        )
         Column(Modifier.weight(1f)) {
             ExploreText(item.title, ink, sizes.small(15.5f), sizes, weight = FontWeight.Bold)
             ExploreText(exploreLine(item), inkSoft, sizes.small(13f), sizes)
@@ -346,7 +351,10 @@ internal fun ExploreButton(
     )
 }
 
-/** Plays [item]: a white disc in Mural, the red square in Slate. */
+/** The play button's own name in [PressWaits], as the item's cover can be pressed too. */
+fun explorePlayKey(item: YTItem): String = "play:${item.id}"
+
+/** Plays [item]: a white disc in Mural, the red square in Slate. It moves while the music is on the way. */
 @Composable
 internal fun ExplorePlay(
     item: YTItem,
@@ -355,11 +363,12 @@ internal fun ExplorePlay(
     actions: ExploreActions,
     modifier: Modifier = Modifier,
 ) {
+    val place = modifier.movesWhileWaiting(PressWaits.key == explorePlayKey(item), look.isSlate)
     val box =
         if (look.isSlate) {
-            modifier.size(size).homeBPanel(look, fill = look.accent)
+            place.size(size).homeBPanel(look, fill = look.accent)
         } else {
-            modifier.size(size).clip(CircleShape).background(Color.White)
+            place.size(size).clip(CircleShape).background(Color.White)
         }
     Box(
         box.combinedClickable(role = Role.Button, onClick = { actions.play(item) }),
@@ -377,7 +386,10 @@ internal fun ExplorePlay(
 /** What one side is doing on the other's account, so that it does not lead in its turn. */
 private class StepFollow {
     var names = false
-    var cards = false
+
+    /** How many moves of the card are under way: a new one starts before the one it takes over from has ended. */
+    var cardMoves = 0
+    val cards: Boolean get() = cardMoves > 0
 }
 
 /** Both sides at rest and apart this long means a follower was stopped half-way. */
@@ -399,11 +411,11 @@ internal fun KeepMoodsInStep(
     LaunchedEffect(names, cards, animationsOn) {
         suspend fun cardTo(index: Int) {
             if (cards.currentPage == index && cards.currentPageOffsetFraction == 0f) return
-            follow.cards = true
+            follow.cardMoves++
             try {
                 if (animationsOn) cards.animateScrollToPage(index) else cards.scrollToPage(index)
             } finally {
-                follow.cards = false
+                follow.cardMoves--
             }
         }
         launch {
@@ -423,12 +435,15 @@ internal fun KeepMoodsInStep(
             }
         }
         launch {
-            snapshotFlow { !names.isScrollInProgress && !cards.isScrollInProgress && choice() != cards.currentPage }
-                .collectLatest { apart ->
-                    if (!apart) return@collectLatest
+            fun apart() = !names.isScrollInProgress && !cards.isScrollInProgress && choice() != cards.currentPage
+            // Not collectLatest: the card's own way back ends "apart" and would stop itself at its first step.
+            snapshotFlow { apart() }.collect {
+                while (apart()) {
                     delay(STEP_REST_MS)
-                    cardTo(choice())
+                    // On its own, so that a finger that stops the card does not end this watch.
+                    if (apart()) launch { cardTo(choice()) }.join()
                 }
+            }
         }
     }
 }

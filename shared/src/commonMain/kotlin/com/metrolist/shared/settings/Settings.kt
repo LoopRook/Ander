@@ -1184,7 +1184,7 @@ class Settings(
     var metroLoopHomeAccentB by preference(MetroLoopHomeAccentBKey, 0xE4354AL) // MetroLoop: T39
     var metroLoopHomeBarShape by preference(MetroLoopHomeBarShapeKey, HomeBarShape.FLOATING) // MetroLoop: T40
     var metroLoopHomeBarMaterialA by preference(MetroLoopHomeBarMaterialAKey, HomeBarMaterial.FROSTED) // MetroLoop: T40
-    var metroLoopHomeBarMaterialB by preference(MetroLoopHomeBarMaterialBKey, HomeBarMaterial.ACRYLIC) // MetroLoop: T40
+    var metroLoopHomeBarMaterialB by preference(MetroLoopHomeBarMaterialBKey, HomeBarMaterial.PAPER) // MetroLoop: T40, T114
     var metroLoopHomeOpenedTabs by preference(MetroLoopHomeOpenedTabsKey, OpenedPageTabs.SHRINK_NOW) // MetroLoop: T42
     var metroLoopHomeBarNames by preference(MetroLoopHomeBarNamesKey, false) // MetroLoop: T48
     var metroLoopHomeTopButtonsB by preference(MetroLoopHomeTopButtonsBKey, HomeTopButtons.WITH_NAMES) // MetroLoop: T49

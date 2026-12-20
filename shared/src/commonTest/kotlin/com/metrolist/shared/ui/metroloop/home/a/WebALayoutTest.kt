@@ -166,10 +166,17 @@ class WebALayoutTest {
     }
 
     @Test
+    fun everyShapeIsUsedAndAnArtistKeepsTheirs() {
+        val ids = List(500) { "artist$it" }
+        assertEquals(PetalsShape.entries.toSet(), ids.map(::petalsShapeFor).toSet())
+        assertEquals(ids.map(::petalsShapeFor), ids.map(::petalsShapeFor))
+    }
+
+    @Test
     fun everyShapeStaysInsideItsBox() {
         for (shape in PetalsShape.entries) {
             val points = lobedCoverPoints(shape.lobes, shape.depth)
-            assertEquals(MIX_SHAPE_STEPS, points.size)
+            assertEquals(mixShapeSteps(shape.lobes), points.size)
             points.forEach { (x, y) ->
                 assertTrue(x in 0f..1f && y in 0f..1f, "$shape point $x,$y outside the box")
                 assertTrue(hypot(x - 0.5f, y - 0.5f) <= 0.5f + 0.001f, "$shape point $x,$y outside the circle")

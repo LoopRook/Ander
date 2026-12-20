@@ -17,6 +17,8 @@ Code names: Mural is `HOME_A` (`home/a/`), Slate is `HOME_B` (`home/b/`). Sizes 
 9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it. Touch areas are at least 48 dp.
 10. Every movement has a still version for phones with animations off.
 11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it.
+12. **Search sits by the thumb.** On Search and Library the bar's panel grows by one row, on top, with the search box; while typing, the box sits right above the keyboard. No search box or icon at the top of a page.
+13. **What was pressed moves while it loads.** Only after a fifth of a second, only until the music starts or the try fails: Mural bounces, Slate lifts off the wall. Use `movesWhileWaiting` (`PressWait.kt`). Pages that open at once need nothing.
 
 **Never:** rows of same-size shelves as a first screen, record crates or stacks to flip through, hard section lines, wiggling hints, boxes around the top buttons in Slate, a page that changes colour with every cover.
 
@@ -33,7 +35,7 @@ Very large type and big, soft-edged pictures on a light page.
 | Section heading | ExtraBold 800, 22, -0.02 em |
 | Small text | Regular, 13 to 15 |
 | Corners | Cards and panels 32. Covers 15 to 20. Pills fully round |
-| Shapes | Wavy and round covers belong to **artists**. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
+| Shapes | Wavy and round covers belong to **artists**: a circle, petals (5, 6, 7, 8 or 11) and the bottle cap (18 small waves). In Try something new an artist keeps their shape; in Your Mix the shape belongs to the place. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
 | Side margin | 20 for text, 12 for full-width cards |
 | Play | A circle: black on the page, white on a picture or a coloured panel. 48 to 84 |
 | Motion | Soft, with a slight overshoot where things move, 500 to 550 ms |
@@ -48,6 +50,8 @@ Very large type and big, soft-edged pictures on a light page.
 - **Band that opens:** a colour band with a plus. It opens in place to three covers, a dark "Three more" pill and a link with the count. New covers pop in one after the other (Search).
 - **Picture and card:** one cover with a white card over its lower left corner, as a link to another page (More to explore).
 
+The bar is a frosted panel with round corners; the mini player has a round cover with the song's progress as a ring.
+
 ## Slate: paper on a wall
 
 Square panels floating at different depths in front of a grey wall.
@@ -57,7 +61,7 @@ Square panels floating at different depths in front of a grey wall.
 | Wall | `#C9CACB`, lighter near the top and darker at the floor; dark `#3A3B3F` |
 | Panels | White `#F5F5F3` and dark `#33353A`. One or two dark panels in a group |
 | Ink | `#141517` |
-| Accent | Red `#E4354A` means **play**, plus the liked heart, "new" dots and the bar beside the chosen name. Nothing else |
+| Accent | Red `#E4354A` means **play**, plus the liked heart, "new" dots, the bar beside the chosen name and the song's progress line on the bar. Nothing else |
 | Page title | Bold 700, about 52, -0.05 em (-0.06 on Your Mix) |
 | Section heading | Bold 24 |
 | Panel title | Bold, 24 to 52, sized by how much the panel matters |
@@ -75,6 +79,7 @@ Square panels floating at different depths in front of a grey wall.
 - **Panel that opens:** one panel of a group takes the page's width with three covers, a "Three more" button and a link with the count; the others line up under it. New covers turn in one after the other (Search).
 - **One sheet:** a long list sits on a single white sheet, or as wide panels with a red play square. Never loose rows on the wall (Your shows, It's been a while).
 - **Glass cubes:** for one or two small extras. A treat, not a list.
+- **Paper bar:** the bar is a sheet of paper, dark in the light theme and light in the dark one, with corners of 2. The mini player has a square cover and square buttons, and the song's progress is a thin red line along the bar's bottom edge (above the tabs when the bar fills the screen's edge).
 
 ## Custom
 
