@@ -242,6 +242,17 @@ internal fun homeBarPaper(look: HomeLook): Color =
     if (contrastRatio(look.panelDark, look.background) >= contrastRatio(look.panel, look.background)) look.panelDark else look.panel
 
 /**
+ * T115: the thin edge of a paper bar that is the same paper as the page's own panels, or null when it stands out by itself.
+ * Without it the light bar would melt into the Library's light sheet.
+ */
+internal fun homeBarPaperEdge(
+    look: HomeLook,
+    paint: HomeBarPaint,
+): Color? = if (paint.base == look.panel) paint.ink.copy(alpha = PAPER_EDGE_ALPHA).compositeOver(paint.base) else null
+
+private const val PAPER_EDGE_ALPHA = 0.28f
+
+/**
  * Surfaces the bar's text sits on: its own tint over the page, plus for Mica the veil over pure white and pure black
  * and for the live blur the tint over those same extremes, the lightest and darkest a blurred page can be.
  */

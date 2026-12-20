@@ -10,6 +10,7 @@ package com.metrolist.shared.ui.metroloop.home.bar
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -296,6 +297,8 @@ fun <T> HomeBar(
                     modifier = Modifier.matchParentSize(),
                 )
             }
+            val edge = if (material == HomeBarMaterial.PAPER) homeBarPaperEdge(look, paint) else null
+            if (edge != null) Box(Modifier.matchParentSize().border(1.dp, edge, barShape))
             if (hasMusic && progress != null) {
                 val under = { if (shape == HomeBarShape.EDGE) safeSystemBottom + tabsHeight * tabsShown().coerceIn(0f, 1f) else 0.dp }
                 Box(Modifier.matchParentSize().drawBehind { drawSongLine(progress.read?.invoke(), paint.heart, under().toPx()) })

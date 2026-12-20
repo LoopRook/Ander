@@ -22,6 +22,7 @@ import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.metrolist.shared.ui.theme.contrastRatio
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeBarSearchTest {
@@ -146,6 +147,13 @@ class HomeBarSearchTest {
         val dark = slate(HomeThemeChoice.DARK)
         assertEquals(light.panelDark, homeBarPaint(light, HomeBarMaterial.PAPER, null, true).base)
         assertEquals(dark.panel, homeBarPaint(dark, HomeBarMaterial.PAPER, null, true).base)
+    }
+
+    @Test
+    fun lightPaperHasAnEdgeSoItDoesNotMeltIntoTheLightSheet() {
+        val darkPaint = homeBarPaint(dark, HomeBarMaterial.PAPER, null, true)
+        assertTrue(contrastRatio(checkNotNull(homeBarPaperEdge(dark, darkPaint)), dark.panel) >= 1.5)
+        assertNull(homeBarPaperEdge(light, homeBarPaint(light, HomeBarMaterial.PAPER, null, true)))
     }
 
     @Test
