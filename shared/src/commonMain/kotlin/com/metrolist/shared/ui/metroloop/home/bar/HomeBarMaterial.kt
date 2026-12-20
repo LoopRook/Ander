@@ -189,6 +189,10 @@ fun homeBarPaint(
                     cover?.let { mixSrgb(it, spec.acrylicBase, spec.acrylicCoverShare) } ?: spec.acrylicBase
                 }
             }
+
+            HomeBarMaterial.PAPER -> {
+                homeBarPaper(look)
+            }
         }
     val preferredInk = if (look.isDark) spec.lightInk else spec.darkInk
     val overTheBlurredPage =
@@ -222,16 +226,20 @@ fun homeBarPaint(
             when (effectiveMaterial) {
                 HomeBarMaterial.FROSTED -> FrostedBlur
                 HomeBarMaterial.ACRYLIC -> AcrylicBlur
-                HomeBarMaterial.MICA, HomeBarMaterial.SOLID -> 0.dp
+                HomeBarMaterial.MICA, HomeBarMaterial.SOLID, HomeBarMaterial.PAPER -> 0.dp
             },
         saturation =
             when (effectiveMaterial) {
                 HomeBarMaterial.FROSTED -> FROSTED_SATURATION
                 HomeBarMaterial.ACRYLIC -> ACRYLIC_SATURATION
-                HomeBarMaterial.MICA, HomeBarMaterial.SOLID -> 1f
+                HomeBarMaterial.MICA, HomeBarMaterial.SOLID, HomeBarMaterial.PAPER -> 1f
             },
     )
 }
+
+/** T114: Slate's own paper, whichever of its two panels stands out more from the wall: dark in Light, light in Dark. */
+internal fun homeBarPaper(look: HomeLook): Color =
+    if (contrastRatio(look.panelDark, look.background) >= contrastRatio(look.panel, look.background)) look.panelDark else look.panel
 
 /**
  * Surfaces the bar's text sits on: its own tint over the page, plus for Mica the veil over pure white and pure black

@@ -86,6 +86,7 @@ import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
 import com.metrolist.android.ui.metroloop.ExploreRoute
+import com.metrolist.android.ui.metroloop.HomeSearchOverlay
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.copyToClipboard
 import com.metrolist.android.utils.startActivitySafely
@@ -94,6 +95,7 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_link
 import com.metrolist.shared.generated.resources.artist_link
+import com.metrolist.shared.generated.resources.metroloop_explore_box
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.play_playlist
 import com.metrolist.shared.generated.resources.playlist_link
@@ -130,6 +132,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.rememberSongWithAlbum
 import com.metrolist.shared.ui.metroloop.explore.ExploreHolder
+import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
+import com.metrolist.shared.ui.metroloop.home.bar.SearchInHomeBar
+import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
 import com.metrolist.shared.ui.metroloop.library.libraryLook
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.Navigator
@@ -175,6 +180,8 @@ fun SearchScreen(
     val exploreLook = libraryLook()
     var isTyping by rememberSaveable { mutableStateOf(false) }
     val showsExplore = exploreLook != null && !isTyping && (query.isEmpty() || isResultsPage)
+    // MetroLoop: T114 the field above the keyboard; whenever it is away, the bar's search row stands in for it
+    var isEditing by remember { mutableStateOf(false) }
 
     LaunchedEffect(isResultsPage) {
         onSearchResultsVisible(isResultsPage)
@@ -288,6 +295,7 @@ fun SearchScreen(
         dismissKeyboardAndFocus()
         isResultsPage = false
         isTyping = false // MetroLoop: T109
+        isEditing = false // MetroLoop: T114
         searchViewModel.hasRequestedInitialFocus = false
         selectedFilterState?.let { searchViewModel.shared.clearFilter() }
         searchViewModel.shared.resetSearch()
@@ -353,6 +361,7 @@ fun SearchScreen(
             if (!routeYouTubeUrl(normalized)) {
                 isResultsPage = true
                 isTyping = false // MetroLoop: T109
+                isEditing = false // MetroLoop: T114
                 searchViewModel.shared.onQueryChange(normalized)
                 searchViewModel.shared.searchQuery(normalized)
             }
@@ -395,7 +404,7 @@ fun SearchScreen(
     LaunchedEffect(isQuerySubmitted, initialQuery, isTv, isPlayerExpanded, showsExplore) {
         if (isTv || isPlayerExpanded) {
             keyboardController?.hide()
-        } else if (!isQuerySubmitted && initialQuery.isNullOrBlank() && !showsExplore) { // MetroLoop: T109
+        } else if (!isQuerySubmitted && initialQuery.isNullOrBlank() && exploreLook == null) { // MetroLoop: T109, T114
             if (!searchViewModel.hasRequestedInitialFocus && query.isEmpty()) {
                 searchViewModel.hasRequestedInitialFocus = true
                 focusRequester.requestFocus()
@@ -412,6 +421,33 @@ fun SearchScreen(
 
     // MetroLoop: T109 Back from typing returns to the page the box is on.
     BackHandler(enabled = exploreLook != null && !isResultsPage && !showsExplore, onBack = returnToMainSearch)
+
+    // MetroLoop: T114 one search row in the bar for the page, the recents and the results
+    val openSearchField = {
+        if (!isResultsPage) isTyping = true
+        isEditing = true
+    }
+    val onMicrophone: () -> Unit = { if (voiceSearchEnabled) launchVoiceSearch() else navigator.navigate(Screen.Recognition) }
+    val searchHint = stringResource(Res.string.metroloop_explore_box)
+    val searchRoom = if (exploreLook != null) homeBarSearchRoom(density) else 0.dp
+    SearchInHomeBar(
+        place = HomeBarSearchPlace.SEARCH,
+        shown = exploreLook != null && !isEditing && (isResultsPage || !showsExplore || ExploreHolder.list == null),
+        hint = searchHint,
+        text = query,
+        onOpen = openSearchField,
+        onBack = if (isResultsPage || !showsExplore) returnToMainSearch else null,
+        onClear =
+            if (query.isNotEmpty()) {
+                {
+                    searchViewModel.shared.onQueryChange("")
+                    openSearchField()
+                }
+            } else {
+                null
+            },
+        onMicrophone = onMicrophone,
+    )
 
     // MetroLoop: T109 Home's More to explore opens that page, also over an old search.
     LaunchedEffect(ExploreHolder.wanted) {
@@ -465,11 +501,6 @@ fun SearchScreen(
                         look = exploreLook,
                         navigator = navigator,
                         scope = scope,
-                        onType = {
-                            searchViewModel.hasRequestedInitialFocus = false
-                            isTyping = true
-                        },
-                        onMicrophone = { if (voiceSearchEnabled) launchVoiceSearch() else navigator.navigate(Screen.Recognition) },
                         onMenu = showItemMenu,
                     )
                     return@PredictiveNavigationContent
@@ -552,8 +583,12 @@ fun SearchScreen(
                         onHistoryItemClick = submitSearch,
                         onHistoryItemInsert = { historyItem ->
                             searchViewModel.shared.onQueryChange(historyItem)
-                            focusRequester.requestFocus()
-                            keyboardController?.show()
+                            if (exploreLook != null && !isEditing) { // MetroLoop: T114
+                                openSearchField()
+                            } else {
+                                focusRequester.requestFocus()
+                                keyboardController?.show()
+                            }
                         },
                         onRemoveHistoryItem = searchViewModel.shared::removeSearchHistoryItem,
                         onClearHistory = searchViewModel.shared::clearSearchHistory,
@@ -566,7 +601,7 @@ fun SearchScreen(
                         onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
                         currentSongId = currentSong?.id,
                         isPlaying = isPlaying,
-                        contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
+                        contentPadding = PaddingValues(bottom = bottomOverlayInset + searchRoom + 24.dp), // MetroLoop: T114
                         onArtistClick = { artistId ->
                             dismissKeyboardAndFocus()
                             navigator.navigate(Screen.Artist(artistId))
@@ -603,6 +638,7 @@ fun SearchScreen(
                                 { navigator.navigate(Screen.Recognition) }
                             },
                         focusRequester = focusRequester,
+                        showSearchBar = exploreLook == null, // MetroLoop: T114
                         searchBarEndPadding = searchBarEndPadding,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -616,7 +652,7 @@ fun SearchScreen(
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = maxOf(imeBottomInset, floatingActionsBottomInset.value) + 16.dp),
+                        .padding(end = 16.dp, bottom = maxOf(imeBottomInset, floatingActionsBottomInset.value) + searchRoom + 16.dp),
             ) {
                 FloatingActionButton(
                     onClick = { navigator.navigate(Screen.Recognition) },
@@ -629,6 +665,21 @@ fun SearchScreen(
                         contentDescription = stringResource(Res.string.recognize_music),
                     )
                 }
+            }
+
+            if (exploreLook != null) { // MetroLoop: T114
+                HomeSearchOverlay(
+                    look = exploreLook,
+                    typing = isEditing,
+                    query = query,
+                    hint = searchHint,
+                    onQueryChange = searchViewModel.shared::onQueryChange,
+                    onSearch = submitSearch,
+                    onBack = returnToMainSearch,
+                    onKeyboardGone = { isEditing = false },
+                    focusRequester = focusRequester,
+                    onMicrophone = onMicrophone,
+                )
             }
         }
     }

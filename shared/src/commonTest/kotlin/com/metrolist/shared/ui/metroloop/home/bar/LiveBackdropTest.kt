@@ -63,7 +63,7 @@ class LiveBackdropTest {
                 }
             }
         }
-        assertEquals(32, checked)
+        assertEquals(40, checked)
     }
 
     @Test

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.generated.resources.metroloop_home_bar_material_paper
 import com.metrolist.shared.settings.HomeAPodcasts // MetroLoop: T59
 import com.metrolist.shared.settings.HomeBarMaterial
 import com.metrolist.shared.settings.HomeBarShape
@@ -147,6 +148,9 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
             SettingsChoice(HomeBarMaterial.MICA.name, stringResource(Res.string.metroloop_home_bar_material_mica)),
             SettingsChoice(HomeBarMaterial.SOLID.name, stringResource(Res.string.metroloop_home_bar_material_solid)),
         )
+    // MetroLoop: T114 Slate's own paper leads its list
+    val barMaterialChoicesB =
+        listOf(SettingsChoice(HomeBarMaterial.PAPER.name, stringResource(Res.string.metroloop_home_bar_material_paper))) + barMaterialChoices
     val openedTabsChoices = // MetroLoop: T42
         listOf(
             SettingsChoice(
@@ -341,7 +345,7 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
                     shapeChoices = barShapeChoices,
                     materialId = "metroloopHomeBarMaterialB",
                     material = settings.metroLoopHomeBarMaterialB,
-                    materialChoices = barMaterialChoices,
+                    materialChoices = barMaterialChoicesB,
                     openedTabsChoices = openedTabsChoices,
                     onMaterialSelected = { settings.metroLoopHomeBarMaterialB = it },
                 )

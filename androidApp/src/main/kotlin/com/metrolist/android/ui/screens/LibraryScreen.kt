@@ -72,6 +72,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -79,6 +80,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -99,6 +101,7 @@ import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.metroloop.HomeSearchOverlay
 import com.metrolist.android.ui.metroloop.LibraryPodcasts // MetroLoop: T108
 import com.metrolist.android.ui.metroloop.LibraryTopActions // MetroLoop: T108
 import com.metrolist.android.ui.utils.playSong
@@ -127,6 +130,7 @@ import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.rename
 import com.metrolist.shared.generated.resources.rename_playlist
+import com.metrolist.shared.generated.resources.search_library
 import com.metrolist.shared.generated.resources.share_album
 import com.metrolist.shared.generated.resources.share_artist
 import com.metrolist.shared.generated.resources.share_playlist
@@ -164,6 +168,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.toggleAlbumInLibrary
+import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
+import com.metrolist.shared.ui.metroloop.home.bar.SearchInHomeBar
+import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
 import com.metrolist.shared.ui.metroloop.library.libraryBackground // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryCellShape // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
@@ -284,6 +291,13 @@ fun LibraryScreen(
     }
     val regularGridFilter = lastRegularLibraryFilter?.let { LibraryFilterType.valueOf(it.name) } ?: LibraryFilterType.ALL
     val isGridView = Settings.shared.libraryGridView(regularGridFilter)
+    // MetroLoop: T114 Back ends the search before it leaves the filter
+    val clearSearch = {
+        searchQuery = ""
+        viewModel.shared.setSearchQuery("")
+    }
+    var isTyping by remember { mutableStateOf(false) }
+    BackHandler(enabled = rootActive && libraryLook() != null && searchQuery.isNotEmpty(), onBack = clearSearch)
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var isSearchOpen by remember { mutableStateOf(false) }
     val hiddenItemVersion by HiddenLibraryItems.version.collectAsStateWithLifecycle()
@@ -302,6 +316,20 @@ fun LibraryScreen(
     val hiddenItemKeys = remember(hiddenItemVersion, contentFilterVersion) { HiddenLibraryItems.keys() }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val libraryLook = libraryLook() // MetroLoop: T108 Mural or Slate; their page has no top bar
+    // MetroLoop: T114 the search is in the bottom bar; podcasts have nothing to search here
+    val searchRoom = if (libraryLook != null) homeBarSearchRoom(LocalDensity.current) else 0.dp
+    val searchHint = stringResource(Res.string.search_library)
+    val searchFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val showsPodcasts = selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts
+    SearchInHomeBar(
+        place = HomeBarSearchPlace.LIBRARY,
+        shown = libraryLook != null && !isTyping && !showsPodcasts,
+        hint = searchHint,
+        text = searchQuery,
+        onOpen = { isTyping = true },
+        onClear = if (searchQuery.isNotEmpty()) clearSearch else null,
+    )
     val topPadding = if (libraryLook != null) libraryTopPadding() else tabContentTopPadding() // MetroLoop: T108
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
     val moreOptionsLabel = stringResource(Res.string.more_options)
@@ -635,7 +663,7 @@ fun LibraryScreen(
                             content()
                         }
                     },
-                    bottomPadding = miniPlayerInset,
+                    bottomPadding = miniPlayerInset + searchRoom, // MetroLoop: T114
                     extraBottomPadding = if (libraryLook != null) 32.dp else 0.dp, // MetroLoop: T108 the end of Slate's sheet
                     headerActions = headerActions, // MetroLoop: T108
                     onAutoPlaylistMenu = {
@@ -882,7 +910,30 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        if (libraryLook != null) return@Box // MetroLoop: T108 the plus beside the title does this
+        if (libraryLook != null) { // MetroLoop: T108 the plus beside the title makes playlists
+            HomeSearchOverlay( // MetroLoop: T114
+                look = libraryLook,
+                typing = isTyping,
+                query = searchQuery,
+                hint = searchHint,
+                onQueryChange = {
+                    searchQuery = it
+                    viewModel.shared.setSearchQuery(it)
+                },
+                onSearch = {
+                    focusManager.clearFocus(force = true)
+                    isTyping = false
+                },
+                onBack = {
+                    focusManager.clearFocus(force = true)
+                    isTyping = false
+                    clearSearch()
+                },
+                onKeyboardGone = { isTyping = false },
+                focusRequester = searchFocus,
+            )
+            return@Box
+        }
         ScrollingAddButton(
             label = stringResource(Res.string.new_playlist),
             onClick = { showNewPlaylistMenu = true },

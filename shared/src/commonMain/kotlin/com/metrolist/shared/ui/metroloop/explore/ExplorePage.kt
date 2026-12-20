@@ -12,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,21 +32,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -61,7 +55,6 @@ import coil3.request.ImageRequest
 import coil3.size.Scale
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.metroloop_explore_box
 import com.metrolist.shared.generated.resources.metroloop_explore_failed_title
 import com.metrolist.shared.generated.resources.metroloop_explore_mood_for
 import com.metrolist.shared.generated.resources.metroloop_explore_mood_heading
@@ -69,7 +62,6 @@ import com.metrolist.shared.generated.resources.metroloop_explore_number_one
 import com.metrolist.shared.generated.resources.metroloop_explore_offline_line
 import com.metrolist.shared.generated.resources.metroloop_home_empty_failed_line
 import com.metrolist.shared.generated.resources.search
-import com.metrolist.shared.generated.resources.voice_search
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -105,6 +97,8 @@ data class ExploreStatus(
     val animationsOn: Boolean,
     /** The room the bottom bar and the mini player take. */
     val bottomInset: Dp,
+    /** The room of the bar's search row, which is there for this page but not for a full list. */
+    val searchRoom: Dp,
 )
 
 /** The whole page: the ways in, or one full list over it. The caller closes the list on Back with [ExploreHolder.closeList]. */
@@ -155,11 +149,10 @@ private fun WaysIn(
             .fillMaxSize()
             .fadeUnderClock { scroll.value }
             .verticalScroll(scroll)
-            .padding(top = libraryTopPadding(), bottom = status.bottomInset + sizes.dp(28f)),
+            .padding(top = libraryTopPadding(), bottom = status.bottomInset + status.searchRoom + sizes.dp(28f)),
     ) {
         PageTitle(stringResource(Res.string.search), look, sizes)
-        SearchBox(look, sizes, actions)
-        Spacer(Modifier.height(sizes.dp(22f)))
+        Spacer(Modifier.height(sizes.dp(6f)))
         when {
             state.ways.isNotEmpty() && look.isSlate -> {
                 SlateWays(state.ways, look, sizes, status.animationsOn, actions)
@@ -302,36 +295,6 @@ internal fun ExploreHeading(
         tracking = if (slate) -0.04f else -0.02f,
         maxLines = 2,
     )
-}
-
-/** Looks like a field, but a tap opens the real one with the keyboard. */
-@Composable
-private fun SearchBox(
-    look: HomeLook,
-    sizes: ExploreScale,
-    actions: ExploreActions,
-) {
-    val sheet = remember(look) { look.onSheet() }
-    val hint = stringResource(Res.string.metroloop_explore_box)
-    val label = stringResource(Res.string.search) + ", " + hint
-    val box = Modifier.padding(horizontal = sizes.dp(SIDE)).fillMaxWidth().heightIn(min = sizes.dp(56f))
-    Row(
-        (if (look.isSlate) box.homeBPanel(look) else box.clip(CircleShape).background(look.panel))
-            .clickable(role = Role.Button, onClick = actions.type)
-            .semantics { contentDescription = label }
-            .padding(start = sizes.dp(18f), end = sizes.dp(4f)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(sizes.dp(12f)),
-    ) {
-        Icon(MetrolistIcons.Filled.Search, contentDescription = null, tint = sheet.inkSoft, modifier = Modifier.size(sizes.dp(24f)))
-        ExploreText(hint, sheet.inkSoft, sizes.small(16f), sizes, Modifier.weight(1f).clearAndSetSemantics { })
-        LibraryIconButton(
-            icon = MetrolistIcons.Rounded.Mic,
-            label = stringResource(Res.string.voice_search),
-            tint = sheet.ink,
-            onClick = actions.microphone,
-        )
-    }
 }
 
 /** Whether [list] has something to show; a list whose way or mood is gone is not on screen. */

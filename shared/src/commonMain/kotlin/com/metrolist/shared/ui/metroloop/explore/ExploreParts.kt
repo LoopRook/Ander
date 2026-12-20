@@ -89,9 +89,6 @@ import org.jetbrains.compose.resources.stringResource
 /** What the page asks the app to do. */
 @Stable
 class ExploreActions(
-    /** The search box was tapped. */
-    val type: () -> Unit,
-    val microphone: () -> Unit,
     val open: (YTItem) -> Unit,
     /** A long press: the app's own menu for the item. */
     val menu: (YTItem) -> Unit,

@@ -371,6 +371,9 @@ import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoo
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarHomeButtonSize // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarMiniPlayerStyle // MetroLoop: T40
+import com.metrolist.shared.ui.metroloop.home.bar.HomeBarProgress
+import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchHolder
+import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSideButton // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.bar.HomeButtonPlace // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.LocalHomeBarHomeRoom // MetroLoop: T42
@@ -379,6 +382,7 @@ import com.metrolist.shared.ui.metroloop.home.bar.LocalInHomeBar // MetroLoop: T
 import com.metrolist.shared.ui.metroloop.home.bar.TabsFolding // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarLayout // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarPaint // MetroLoop: T40
+import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarSheetOffset // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarTabsHeight // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeButtonPlace // MetroLoop: T42
@@ -949,10 +953,26 @@ fun MetrolistApp(
             remember(homeLook, homeBarMaterial, homeCoverColor, homeBarBlurSupported) {
                 homeLook?.let { homeBarPaint(it, homeBarMaterial, homeCoverColor, liveBlur = homeBarBlurSupported) }
             }
+        val homeBarProgress = remember { HomeBarProgress() } // MetroLoop: T114
         val homeBarMiniPlayerStyle = // MetroLoop: T40
-            remember(homeBarPaint, homeBarShape) {
-                homeBarPaint?.let { HomeBarMiniPlayerStyle(it, homeBarShape) }
+            remember(homeBarPaint, homeBarShape, homeLook?.style) {
+                homeBarPaint?.let { paint -> homeLook?.let { HomeBarMiniPlayerStyle(paint, homeBarShape, it.style, homeBarProgress) } }
             }
+        // MetroLoop: T114 the search row of the page on screen; only whether there is one is read here, not its words
+        val homeBarSearchPlace =
+            when (currentRoute) {
+                Screen.Search -> HomeBarSearchPlace.SEARCH
+                Screen.Library -> HomeBarSearchPlace.LIBRARY
+                else -> null
+            }.takeIf { homeBarActive }
+        val homeBarSearchOn by remember(homeBarSearchPlace) { derivedStateOf { HomeBarSearchHolder[homeBarSearchPlace] != null } }
+        val homeBarSearchRoom = homeBarSearchRoom(LocalDensity.current)
+        val homeBarSearchShown =
+            animateFloatAsState(
+                targetValue = if (homeBarSearchOn) 1f else 0f,
+                animationSpec = tween(durationMillis = 300, easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)),
+                label = "homeBarSearch",
+            )
         // MetroLoop: T42 the tabs fold on an opened page; the bar and the page inset follow the same value as before
         val openedPageTabs = Settings.shared.metroLoopHomeOpenedTabs
         val foldThresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
@@ -1765,6 +1785,11 @@ fun MetrolistApp(
                                                     },
                                                 showNames = homeBarNames, // MetroLoop: T48
                                                 sideButton = homeSideButton, // MetroLoop: T58
+                                                // MetroLoop: T114
+                                                search = HomeBarSearchHolder[homeBarSearchPlace],
+                                                searchRoom = homeBarSearchRoom,
+                                                searchShown = { homeBarSearchShown.value },
+                                                progress = homeBarProgress.takeIf { homeLook.style == HomeStyle.HOME_B },
                                             )
                                         }
                                     } else {
@@ -2414,7 +2439,8 @@ fun MetrolistApp(
                                         PaddingValues(top = 12.dp, start = 16.dp, end = 16.dp)
                                     } else {
                                         // MetroLoop: T40
-                                        val barInset = homeBarLayout?.contentInset ?: 0.dp
+                                        val searchInset = if (homeBarSearchOn) homeBarSearchRoom else 0.dp // MetroLoop: T114
+                                        val barInset = homeBarLayout?.let { it.contentInset + searchInset } ?: 0.dp
                                         PaddingValues(
                                             bottom = maxOf(miniPlayerCollapsedBound, barInset) + 16.dp,
                                         )
