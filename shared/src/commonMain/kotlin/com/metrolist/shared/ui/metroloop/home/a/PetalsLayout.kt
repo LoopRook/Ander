@@ -105,7 +105,7 @@ const val PETALS_CHIP_MARGIN = 8f
 /** The chip's text size in design units; like every size in the block it scales with the phone width. */
 const val PETALS_CHIP_SP = 14f
 
-/** The discovered curve of the mockup's six clips: f6, k11, c, f8, f5, f7. */
+/** The discovered curve of the mockup's six clips (f6, k11, c, f8, f5, f7) and T115's bottle cap. */
 enum class PetalsShape(
     val lobes: Int,
     val depth: Float,
@@ -116,6 +116,7 @@ enum class PetalsShape(
     FLOWER_8(8, 0.03f),
     FLOWER_5(5, 0.05f),
     FLOWER_7(7, 0.04f),
+    CAP_18(18, 0.011f),
 }
 
 private val PetalsShapes = PetalsShape.entries

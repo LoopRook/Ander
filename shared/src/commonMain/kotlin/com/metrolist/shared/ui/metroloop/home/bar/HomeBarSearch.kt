@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
@@ -75,6 +76,7 @@ import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.metroloop.library.libraryFill
 import com.metrolist.shared.ui.theme.contrastRatio
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 /** The two pages whose search sits in the bar. */
@@ -145,7 +147,9 @@ fun SearchInHomeBar(
             }
         }
     SideEffect { if (HomeBarSearchHolder[place] !== row) HomeBarSearchHolder[place] = row }
-    DisposableEffect(place) { onDispose { HomeBarSearchHolder[place] = null } }
+    val latestRow by rememberUpdatedState(row)
+    // A page that leaves while its next one is already there must not take that one's row away.
+    DisposableEffect(place) { onDispose { if (HomeBarSearchHolder[place] === latestRow) HomeBarSearchHolder[place] = null } }
 }
 
 private val ROW_TOP = 10.dp
@@ -301,7 +305,14 @@ fun HomeSearchField(
     val state = rememberTextFieldState(initialText = query)
     val latestQuery by rememberUpdatedState(query)
     val latestChange by rememberUpdatedState(onQueryChange)
-    LaunchedEffect(query) { if (state.text.toString() != query) state.setTextAndPlaceCursorAtEnd(query) }
+    // Words from outside (a recent search, a cleared box) are put in. While someone types, the answer runs a little behind
+    // the field; a short wait tells the two apart, so fast typing never loses a letter or its place.
+    LaunchedEffect(query) {
+        val before = state.text.toString()
+        if (before == query) return@LaunchedEffect
+        delay(OUTSIDE_WORDS_MS)
+        if (state.text.toString() == before && before != latestQuery) state.setTextAndPlaceCursorAtEnd(latestQuery)
+    }
     LaunchedEffect(state) {
         snapshotFlow { state.text.toString() }.collect { if (it != latestQuery) latestChange(it) }
     }
@@ -353,7 +364,7 @@ fun HomeSearchField(
                 }
             },
         )
-        SearchEnd(if (state.text.isEmpty()) null else ({ onQueryChange("") }), onMicrophone, paint)
+        SearchEnd(if (state.text.isEmpty()) null else ({ state.clearText() }), onMicrophone, paint)
     }
 }
 
@@ -362,5 +373,6 @@ private val InkLight = Color(0xFFF3F3F1)
 private val FIELD_SHADOW = 8.dp
 private val FieldShadowColor = Color(0x55000000)
 private const val WASH_ALPHA = 0.08f
+private const val OUTSIDE_WORDS_MS = 60L
 private const val PANEL_CONTRAST = 1.04
 private const val SOFT_SHARE = 0.72f

@@ -291,7 +291,8 @@ fun MiniPlayer(
                 }
             }
         }
-    homeBarStyle?.progress?.let { line -> // MetroLoop: T114
+    homeBarStyle?.progress?.let { line ->
+        // MetroLoop: T114
         val latestProgress = rememberUpdatedState(progress)
         DisposableEffect(line) {
             line.read = { latestProgress.value.value }

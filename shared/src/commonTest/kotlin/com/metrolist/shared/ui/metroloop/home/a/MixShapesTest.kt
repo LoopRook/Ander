@@ -13,10 +13,10 @@ import kotlin.test.assertTrue
 
 class MixShapesTest {
     @Test
-    fun everyShapeHas120PointsInsideTheUnitBox() {
+    fun everyShapeHasEnoughPointsInsideTheUnitBox() {
         for (kind in MixShapeKind.entries) {
             val points = coverShapePoints(kind)
-            assertEquals(120, points.size)
+            assertEquals(if (kind == MixShapeKind.CAP) 180 else 120, points.size)
             points.forEach { (x, y) ->
                 assertTrue(x in 0f..1f && y in 0f..1f, "$kind point $x,$y outside the box")
             }
@@ -35,6 +35,15 @@ class MixShapesTest {
         val radii = coverShapePoints(MixShapeKind.FLOWER).map { (x, y) -> hypot(x - 0.5f, y - 0.5f) }
         assertTrue(abs(radii.max() - 0.5f) < 0.001f)
         assertTrue(abs(radii.min() - (0.5f - 2 * 0.045f)) < 0.005f)
+    }
+
+    @Test
+    fun theBottleCapHasEighteenSmallWaves() {
+        val radii = coverShapePoints(MixShapeKind.CAP).map { (x, y) -> hypot(x - 0.5f, y - 0.5f) }
+        assertTrue(abs(radii.max() - 0.5f) < 0.001f)
+        assertTrue(abs(radii.min() - (0.5f - 2 * 0.011f)) < 0.001f)
+        val tops = radii.indices.count { radii[it] > radii[(it + 1) % radii.size] && radii[it] > radii[(it + radii.size - 1) % radii.size] }
+        assertEquals(18, tops)
     }
 
     @Test

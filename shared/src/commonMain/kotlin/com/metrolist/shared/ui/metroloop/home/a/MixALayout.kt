@@ -23,7 +23,7 @@ private val OPEN =
         MixASlot(12f, 268f, 92f, MixShapeKind.CIRCLE),
         MixASlot(286f, 214f, 92f, MixShapeKind.FLOWER),
         MixASlot(12f, 420f, 102f, MixShapeKind.FLOWER),
-        MixASlot(284f, 420f, 96f, MixShapeKind.CIRCLE),
+        MixASlot(284f, 420f, 96f, MixShapeKind.CAP),
     )
 
 private val SHRUNK =
@@ -32,7 +32,7 @@ private val SHRUNK =
         MixASlot(172f, 246f, 74f, MixShapeKind.CIRCLE),
         MixASlot(332f, 118f, 54f, MixShapeKind.FLOWER),
         MixASlot(254f, 268f, 62f, MixShapeKind.FLOWER),
-        MixASlot(322f, 246f, 64f, MixShapeKind.CIRCLE),
+        MixASlot(322f, 246f, 64f, MixShapeKind.CAP),
     )
 
 fun smoothstep(p: Float): Float = p * p * (3f - 2f * p)

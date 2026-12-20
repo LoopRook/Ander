@@ -90,10 +90,21 @@ internal fun ExploreRoute(
                             }
                         }
 
-                        is AlbumItem -> navigator.navigate(Screen.Album(item.id))
-                        is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                        is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
-                        else -> Unit
+                        is AlbumItem -> {
+                            navigator.navigate(Screen.Album(item.id))
+                        }
+
+                        is ArtistItem -> {
+                            navigator.navigate(Screen.Artist(item.id))
+                        }
+
+                        is PlaylistItem -> {
+                            navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
+                        }
+
+                        else -> {
+                            Unit
+                        }
                     }
                 },
                 menu = onMenu,
@@ -106,9 +117,17 @@ internal fun ExploreRoute(
                                     player?.awaitMusic()
                                 }
 
-                                is AlbumItem -> player?.run { awaitMusic(playAlbum(item.id, item.title)) }
-                                is PlaylistItem -> player?.run { awaitMusic(playPlaylist(item.id, item.title)) }
-                                else -> Unit
+                                is AlbumItem -> {
+                                    player?.run { awaitMusic(playAlbum(item.id, item.title)) }
+                                }
+
+                                is PlaylistItem -> {
+                                    player?.run { awaitMusic(playPlaylist(item.id, item.title)) }
+                                }
+
+                                else -> {
+                                    Unit
+                                }
                             }
                         }
                     }

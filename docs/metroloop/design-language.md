@@ -35,7 +35,7 @@ Very large type and big, soft-edged pictures on a light page.
 | Section heading | ExtraBold 800, 22, -0.02 em |
 | Small text | Regular, 13 to 15 |
 | Corners | Cards and panels 32. Covers 15 to 20. Pills fully round |
-| Shapes | Wavy and round covers belong to **artists**. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
+| Shapes | Wavy and round covers belong to **artists**: a circle, petals (5, 6, 7, 8 or 11) and the bottle cap (18 small waves). An artist keeps their shape. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
 | Side margin | 20 for text, 12 for full-width cards |
 | Play | A circle: black on the page, white on a picture or a coloured panel. 48 to 84 |
 | Motion | Soft, with a slight overshoot where things move, 500 to 550 ms |
@@ -79,7 +79,7 @@ Square panels floating at different depths in front of a grey wall.
 - **Panel that opens:** one panel of a group takes the page's width with three covers, a "Three more" button and a link with the count; the others line up under it. New covers turn in one after the other (Search).
 - **One sheet:** a long list sits on a single white sheet, or as wide panels with a red play square. Never loose rows on the wall (Your shows, It's been a while).
 - **Glass cubes:** for one or two small extras. A treat, not a list.
-- **Paper bar:** the bar is a sheet of paper, dark in the light theme and light in the dark one, with corners of 2. The mini player has a square cover and square buttons, and the song's progress is a thin red line along the bar's bottom edge.
+- **Paper bar:** the bar is a sheet of paper, dark in the light theme and light in the dark one, with corners of 2. The mini player has a square cover and square buttons, and the song's progress is a thin red line along the bar's bottom edge (above the tabs when the bar fills the screen's edge).
 
 ## Custom
 

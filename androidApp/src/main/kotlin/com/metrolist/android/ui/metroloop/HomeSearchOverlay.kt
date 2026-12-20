@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.metroloop
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,12 +52,8 @@ internal fun BoxScope.HomeSearchOverlay(
     val keyboardShown = ime > 0.dp
     val latestGone by rememberUpdatedState(onKeyboardGone)
     var keyboardSeen by remember(typing) { mutableStateOf(false) }
-    LaunchedEffect(typing) {
-        if (typing) {
-            focusRequester.requestFocus()
-            keyboard?.show()
-        }
-    }
+    // The keyboard takes the first Back itself; this one is for a hardware keyboard, and for the moment in between.
+    BackHandler(enabled = typing, onBack = onKeyboardGone)
     LaunchedEffect(typing, keyboardShown) {
         if (!typing) return@LaunchedEffect
         if (keyboardShown) {
@@ -74,6 +71,12 @@ internal fun BoxScope.HomeSearchOverlay(
                 .align(Alignment.BottomCenter)
                 .padding(start = 12.dp, end = 12.dp, bottom = maxOf(ime, LocalMiniPlayerBottomInset.current) + 8.dp),
     ) {
+        LaunchedEffect(typing) {
+            if (typing) {
+                focusRequester.requestFocus()
+                keyboard?.show()
+            }
+        }
         HomeSearchField(
             look = look,
             query = query,

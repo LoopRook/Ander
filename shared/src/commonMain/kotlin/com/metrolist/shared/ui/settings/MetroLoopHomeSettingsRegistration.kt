@@ -150,7 +150,8 @@ internal fun SettingsPageRegistryBuilder.metroLoopHomeGroup(
         )
     // MetroLoop: T114 Slate's own paper leads its list
     val barMaterialChoicesB =
-        listOf(SettingsChoice(HomeBarMaterial.PAPER.name, stringResource(Res.string.metroloop_home_bar_material_paper))) + barMaterialChoices
+        listOf(SettingsChoice(HomeBarMaterial.PAPER.name, stringResource(Res.string.metroloop_home_bar_material_paper))) +
+            barMaterialChoices
     val openedTabsChoices = // MetroLoop: T42
         listOf(
             SettingsChoice(

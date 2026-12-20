@@ -120,12 +120,14 @@ private val PressUpEasing = CubicBezierEasing(0.2f, 1.5f, 0.4f, 1f)
 private val CookieShape = MixCoverShape(MixShapeKind.COOKIE)
 private val FlowerShape = MixCoverShape(MixShapeKind.FLOWER)
 private val CircleCoverShape = MixCoverShape(MixShapeKind.CIRCLE)
+private val CapShape = MixCoverShape(MixShapeKind.CAP)
 
 private fun shapeOf(kind: MixShapeKind) =
     when (kind) {
         MixShapeKind.COOKIE -> CookieShape
         MixShapeKind.FLOWER -> FlowerShape
         MixShapeKind.CIRCLE -> CircleCoverShape
+        MixShapeKind.CAP -> CapShape
     }
 
 /**

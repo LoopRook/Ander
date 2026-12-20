@@ -260,6 +260,8 @@ class Explore(
             val newReleases = async { attempt { source.browse(NEW_RELEASES) } }
             val charts = async { attempt { source.browse(CHARTS) } }
             val home = attempt { source.home() }
+            // The later pages are asked for at once; showing the first answers early must not hold them up.
+            val laterSections = async { home?.let { homeSections(it) }.orEmpty() }
             val before = _state.value
             var early = false
             if (home?.continuation != null && before.ways.isEmpty() && before.moods.isEmpty()) {
@@ -274,7 +276,7 @@ class Explore(
                     }
                 }
             }
-            val sections = home?.let { homeSections(it) }.orEmpty()
+            val sections = laterSections.await()
             val ways = exploreWays(sections, newReleases.await().orEmpty(), charts.await().orEmpty())
             // Someone may have signed in or out meanwhile: what was read for the other account is dropped.
             if (source.owner() != owner) {

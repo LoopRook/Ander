@@ -228,7 +228,9 @@ fun LibraryScreen(
     val context = LocalContext.current
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
-    var searchQuery by remember { mutableStateOf("") }
+    // MetroLoop: T114 the bar shows the words the list is still filtered by, also after the screen was made anew
+    val keepsQuery = libraryLook() != null
+    var searchQuery by remember { mutableStateOf(if (keepsQuery) viewModel.shared.searchQuery else "") }
     val libraryGridState = rememberLazyGridState()
     val activeLibraryGridState = rememberLibrarySearchScrollState(searchQuery, libraryGridState)
     val currentLibraryGridState by rememberUpdatedState(activeLibraryGridState)
@@ -297,7 +299,8 @@ fun LibraryScreen(
         viewModel.shared.setSearchQuery("")
     }
     var isTyping by remember { mutableStateOf(false) }
-    BackHandler(enabled = rootActive && libraryLook() != null && searchQuery.isNotEmpty(), onBack = clearSearch)
+    val showsPodcasts = selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts
+    BackHandler(enabled = rootActive && libraryLook() != null && searchQuery.isNotEmpty() && !showsPodcasts, onBack = clearSearch)
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var isSearchOpen by remember { mutableStateOf(false) }
     val hiddenItemVersion by HiddenLibraryItems.version.collectAsStateWithLifecycle()
@@ -321,7 +324,6 @@ fun LibraryScreen(
     val searchHint = stringResource(Res.string.search_library)
     val searchFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val showsPodcasts = selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts
     SearchInHomeBar(
         place = HomeBarSearchPlace.LIBRARY,
         shown = libraryLook != null && !isTyping && !showsPodcasts,

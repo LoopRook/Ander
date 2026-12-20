@@ -57,6 +57,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.DatabasePlayedStore
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.ui.metroloop.LocalPressMotion
 import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.explore.ExploreHolder // T109
 import com.metrolist.shared.ui.metroloop.home.CoverTintInput // MetroLoop: T84
@@ -306,7 +307,7 @@ fun HomeBRoute(
         animationSpec = if (animationsOn) tween(SIDE_FADE_MS) else snap(),
         label = "homeSide",
     )
-    CompositionLocalProvider(LocalHomeBAnimations provides animationsOn) {
+    CompositionLocalProvider(LocalHomeBAnimations provides animationsOn, LocalPressMotion provides animationsOn) {
         Box(
             Modifier
                 .fillMaxSize()

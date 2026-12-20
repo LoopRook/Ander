@@ -676,7 +676,10 @@ fun SearchScreen(
                     onQueryChange = searchViewModel.shared::onQueryChange,
                     onSearch = submitSearch,
                     onBack = returnToMainSearch,
-                    onKeyboardGone = { isEditing = false },
+                    onKeyboardGone = {
+                        // The words were cleared and nothing new was searched: the old results would stand there without them.
+                        if (isResultsPage && query.isBlank()) returnToMainSearch() else isEditing = false
+                    },
                     focusRequester = focusRequester,
                     onMicrophone = onMicrophone,
                 )

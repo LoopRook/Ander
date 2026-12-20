@@ -459,7 +459,13 @@ private fun BoxScope.HomeBarSearchRoom(
     val latestShown = rememberUpdatedState(shown)
     val visible by remember { derivedStateOf { latestShown.value() > 0f } }
     var last by remember { mutableStateOf(search) }
-    SideEffect { if (search != null) last = search }
+    SideEffect {
+        if (search != null) {
+            last = search
+        } else if (!visible) {
+            last = null
+        }
+    }
     val row = search ?: last
     if (!visible || row == null) return
     Box(Modifier.matchParentSize().clip(barShape)) {
