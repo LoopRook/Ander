@@ -50,7 +50,6 @@ import com.metrolist.shared.generated.resources.credits_license_name
 import com.metrolist.shared.generated.resources.credits_lyrics_ui_services
 import com.metrolist.shared.generated.resources.credits_macos_developer
 import com.metrolist.shared.generated.resources.credits_multiplatform_developer
-import com.metrolist.shared.generated.resources.credits_player_based_on_obsidian
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
@@ -85,7 +84,6 @@ fun rememberAboutScreenText(): AboutScreenText =
         wearOsDesignerRole = sharedStringResource(Res.string.credits_wearos_designer),
         github = sharedStringResource(Res.string.brand_github),
         basedOnMetrolist = sharedStringResource(Res.string.credits_based_on_metrolist),
-        playerDesignCredit = sharedStringResource(Res.string.credits_player_based_on_obsidian),
         license = sharedStringResource(Res.string.credits_license_name),
         licenseDescription = sharedStringResource(Res.string.credits_license_desc),
     )
@@ -239,8 +237,6 @@ object AboutContributors {
 
 enum class AboutCommunityLinkKind {
     REPOSITORY,
-    METROLIST_CREDIT,
-    PLAYER_DESIGN_CREDIT,
     LICENSE,
 }
 
@@ -254,13 +250,7 @@ val aboutCommunityLinks: List<AboutCommunityLink> =
         AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/LoopRook/Ander"),
     )
 
-/** MetroLoop: T123 credit to the project Ander is built on, one plain line in place of Metrolist's team lists. */
-val aboutMetrolistCredit: AboutCommunityLink =
-    AboutCommunityLink(AboutCommunityLinkKind.METROLIST_CREDIT, "https://github.com/MetrolistGroup/Metrolist")
-
-/** Credit for the player's look, motion and some of its effects; docs/metroloop/NOTICE.md has the details. */
-val aboutPlayerDesignLink: AboutCommunityLink =
-    AboutCommunityLink(AboutCommunityLinkKind.PLAYER_DESIGN_CREDIT, "https://github.com/Varun7009/Obsidian-Music")
+// MetroLoop: T126 Metrolist is credited as plain text (no link) and the player-design credit is gone; NOTICE.md keeps the record.
 
 val aboutLicenseLink: AboutCommunityLink =
     AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE")
@@ -283,7 +273,6 @@ data class AboutScreenText(
     val wearOsDesignerRole: String,
     val github: String,
     val basedOnMetrolist: String,
-    val playerDesignCredit: String,
     val license: String,
     val licenseDescription: String,
 ) {
@@ -307,8 +296,6 @@ data class AboutScreenText(
     fun communityLabel(kind: AboutCommunityLinkKind): String =
         when (kind) {
             AboutCommunityLinkKind.REPOSITORY -> github
-            AboutCommunityLinkKind.METROLIST_CREDIT -> basedOnMetrolist
-            AboutCommunityLinkKind.PLAYER_DESIGN_CREDIT -> playerDesignCredit
             AboutCommunityLinkKind.LICENSE -> license
         }
 }
@@ -320,10 +307,7 @@ private fun communityAction(
 ) = PlayerMenuAction(
     icon =
         when (link.kind) {
-            AboutCommunityLinkKind.REPOSITORY,
-            AboutCommunityLinkKind.METROLIST_CREDIT,
-            AboutCommunityLinkKind.PLAYER_DESIGN_CREDIT,
-            -> MetrolistIconsBrand.Github
+            AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
 
             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
         },
@@ -338,8 +322,6 @@ internal fun CommunitySection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         PlayerMenuPrimaryActions(aboutCommunityLinks.map { communityAction(it, text, onOpenLink) })
-        // On its own row: the label is too long to share one.
-        PlayerMenuPrimaryActions(listOf(communityAction(aboutPlayerDesignLink, text, onOpenLink)))
     }
 }
 

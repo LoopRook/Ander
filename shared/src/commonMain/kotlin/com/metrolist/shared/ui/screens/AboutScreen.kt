@@ -236,7 +236,7 @@ fun AboutScreen(
                 onContributorLongClick = onContributorLongClick,
             )
 
-            // MetroLoop: T123 one plain line for Metrolist instead of its Leads and Collaborators lists
+            // MetroLoop: T123 one plain line for Metrolist instead of its Leads and Collaborators lists; T126 no link
             Text(
                 text = text.basedOnMetrolist,
                 style = MaterialTheme.typography.bodyMedium,
@@ -245,8 +245,6 @@ fun AboutScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable(role = Role.Button, onClickLabel = text.github) { openCommunityLink(aboutMetrolistCredit) }
                         .padding(16.dp),
             )
 
