@@ -140,6 +140,7 @@ import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.settings.HomeBarShape
+import com.metrolist.shared.settings.HomeStyle // MetroLoop: T119
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -170,10 +171,10 @@ import com.metrolist.shared.ui.haptics.MetrolistHaptics
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarFloatingCornerRadius // MetroLoop: T40
-import com.metrolist.shared.ui.metroloop.home.bar.HomeBarFloatingHorizontalMargin // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.LocalHomeBarHomeRoom // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.LocalHomeBarMiniPlayerStyle // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.LocalInHomeBar // MetroLoop: T40
+import com.metrolist.shared.ui.metroloop.home.bar.homeBarSide // MetroLoop: T119
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
@@ -380,8 +381,11 @@ fun MiniPlayer(
                     },
                 ).then(
                     if (inHomeBar) { // MetroLoop: T40
-                        val sidePadding =
-                            if (homeBarStyle?.shape == HomeBarShape.EDGE) 0.dp else HomeBarFloatingHorizontalMargin
+                        val sidePadding = // MetroLoop: T119 as the bar it sits in
+                            homeBarSide(
+                                homeBarStyle?.style ?: HomeStyle.HOME_A,
+                                homeBarStyle?.shape ?: HomeBarShape.FLOATING,
+                            )
                         Modifier.padding(horizontal = sidePadding)
                     } else if (isModern || isExpressiveMiniPlayer) {
                         Modifier

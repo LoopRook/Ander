@@ -207,7 +207,7 @@ fun <T> HomeBar(
                 HomeBarShape.EDGE -> RoundedCornerShape(topStart = corner, topEnd = corner)
             }
         }
-    val horizontalMargin = if (shape == HomeBarShape.FLOATING) HomeBarFloatingHorizontalMargin else 0.dp
+    val horizontalMargin = homeBarSide(look.style, shape)
     val outerBottomPadding = if (shape == HomeBarShape.FLOATING) safeSystemBottom + HomeBarFloatingBottomMargin else 0.dp
     val shadowColor = if (look.isDark) ShadowDarkColor else ShadowLightColor
     val activeTabColor = remember(look, paint, material) { homeBarActiveTabColor(look, paint, material) }
