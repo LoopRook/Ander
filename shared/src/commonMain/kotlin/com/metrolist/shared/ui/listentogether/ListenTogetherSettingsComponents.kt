@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +47,17 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.ProvideSettingsLook
+import com.metrolist.shared.ui.settings.SettingsLookHeading
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
+import com.metrolist.shared.ui.settings.settingsBackButtonColors
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
+import com.metrolist.shared.ui.settings.settingsLookRowShape
+import com.metrolist.shared.ui.settings.settingsPageTitleStyle
+import com.metrolist.shared.ui.settings.settingsRowTextStyle
+import com.metrolist.shared.ui.settings.settingsRowTitleStyle
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -59,7 +71,23 @@ fun SettingsSubScreen(
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    // MetroLoop: T124 these pages open from Settings on their own, so they take Settings' look here (none on tablets).
+    ProvideSettingsLook(twoPanes = false) {
+        SettingsSubScreenFrame(title, onNavigateBack, bottomInset, floatingActionButton, content)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSubScreenFrame(
+    title: String,
+    onNavigateBack: (() -> Unit)?,
+    bottomInset: Dp,
+    floatingActionButton: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val styleTitle = settingsPageTitleStyle()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -68,7 +96,7 @@ fun SettingsSubScreen(
                 title = title,
                 navigationIcon = {
                     if (onNavigateBack != null) {
-                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes(), colors = settingsBackButtonColors()) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
@@ -82,6 +110,8 @@ fun SettingsSubScreen(
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
                 scrollBehavior = scrollBehavior,
+                expandedTitleStyle = styleTitle?.first,
+                titleInset = styleTitle?.second ?: 16.dp,
             )
         },
         floatingActionButton = {
@@ -111,9 +141,12 @@ internal fun SettingsSubScreenGroup(
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().focusGroup()) {
-        title?.let {
+        // MetroLoop: T124 the style's heading in Mural and Slate.
+        if (title != null && LocalSettingsLook.current != null) {
+            SettingsLookHeading(title, Modifier.padding(top = 24.dp))
+        } else if (title != null) {
             Text(
-                text = it,
+                text = title,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
@@ -132,15 +165,18 @@ internal fun SettingsSubScreenGroup(
     SettingsSubScreenGroup(title) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
         ) {
             items.forEachIndexed { index, item ->
-                SettingsSubScreenItemRow(
-                    item = item,
-                    isFirst = index == 0,
-                    isLast = index == items.lastIndex,
-                    horizontalPadding = horizontalPadding,
-                )
+                // MetroLoop: T124 in Slate the row stands on the sheet and takes the sheet's colours.
+                SettingsSheetTheme(LocalSettingsLook.current) {
+                    SettingsSubScreenItemRow(
+                        item = item,
+                        isFirst = index == 0,
+                        isLast = index == items.lastIndex,
+                        horizontalPadding = horizontalPadding,
+                    )
+                }
             }
         }
     }
@@ -156,7 +192,10 @@ private fun SettingsSubScreenItemRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
+    // MetroLoop: T124 the style's row, sizes and type in Mural and Slate.
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
+    val shape = if (look != null) settingsLookRowShape(look, isFirst, isLast) else segmentedGroupShape(isFirst, isLast, isPressed)
     val isFocused by interactionSource.collectIsFocusedAsState()
     val backgroundColor by animateColorAsState(
         if (isPressed || isFocused) {
@@ -170,15 +209,22 @@ private fun SettingsSubScreenItemRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalPadding)
-                .clip(shape)
-                .background(backgroundColor)
-                .focusOutline(shape)
+                .padding(horizontal = if (look != null) metrics.groupSide else horizontalPadding)
+                .then(
+                    if (look != null) {
+                        Modifier.heightIn(min = metrics.rowMinHeight).settingsLookRow(look, isFirst, isLast, isPressed || isFocused)
+                    } else {
+                        Modifier.clip(shape).background(backgroundColor)
+                    },
+                ).focusOutline(shape)
                 .clickable(
                     interactionSource = interactionSource,
                     enabled = item.onClick != null,
                     onClick = { item.onClick?.invoke() },
-                ).padding(horizontal = 16.dp, vertical = 16.dp),
+                ).padding(
+                    horizontal = if (look != null) metrics.rowSide else 16.dp,
+                    vertical = if (look != null) metrics.rowVertical else 16.dp,
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item.leadingContent?.let {
@@ -188,12 +234,12 @@ private fun SettingsSubScreenItemRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                style = settingsRowTitleStyle(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium)),
             )
             item.description?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = settingsRowTextStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

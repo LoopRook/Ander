@@ -429,19 +429,20 @@ private fun HiddenItemRow(
     description: String?,
     onRemove: () -> Unit,
 ) {
+    // MetroLoop: T124 the style's row sizes and type in Mural and Slate.
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().rowSide, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge))
             description?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     it,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsRowTextStyle(MaterialTheme.typography.bodyMedium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

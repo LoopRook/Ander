@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,15 @@ import com.metrolist.shared.generated.resources.update_available_title
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsLookHeading
+import com.metrolist.shared.ui.settings.SettingsLookIcon
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
+import com.metrolist.shared.ui.settings.settingsLookRowShape
+import com.metrolist.shared.ui.settings.settingsLookTextStyle
+import com.metrolist.shared.ui.settings.settingsLookTitleStyle
 import com.metrolist.shared.ui.settings.settingsRowContainerColor
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
@@ -74,9 +84,12 @@ fun Material3SettingsGroup(
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        title?.let {
+        // MetroLoop: T124 the style's heading in Mural and Slate.
+        if (title != null && LocalSettingsLook.current != null) {
+            SettingsLookHeading(title, Modifier.padding(top = 8.dp))
+        } else if (title != null) {
             Text(
-                text = it,
+                text = title,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Start,
@@ -100,7 +113,7 @@ fun Material3SettingsGroup(
             if (currentItems.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
                 ) {
                     currentItems.forEachIndexed { index, item ->
                         AnimatedVisibility(
@@ -108,12 +121,15 @@ fun Material3SettingsGroup(
                             enter = fadeIn(tween(300)) + expandVertically(tween(300)),
                             exit = fadeOut(tween(300)) + shrinkVertically(tween(300)),
                         ) {
-                            Material3SettingsItemRow(
-                                item = item,
-                                isFirst = index == 0,
-                                isLast = index == currentItems.lastIndex,
-                                horizontalPadding = horizontalPadding,
-                            )
+                            // MetroLoop: T124 in Slate the row stands on the sheet and takes the sheet's colours.
+                            SettingsSheetTheme(LocalSettingsLook.current) {
+                                Material3SettingsItemRow(
+                                    item = item,
+                                    isFirst = index == 0,
+                                    isLast = index == currentItems.lastIndex,
+                                    horizontalPadding = horizontalPadding,
+                                )
+                            }
                         }
                     }
                 }
@@ -132,7 +148,10 @@ private fun Material3SettingsItemRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
+    // MetroLoop: T124 the style's row, sizes and type in Mural and Slate.
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
+    val shape = if (look != null) settingsLookRowShape(look, isFirst, isLast) else segmentedGroupShape(isFirst, isLast, isPressed)
     val isFocused by interactionSource.collectIsFocusedAsState()
     val hapticManager = rememberMetrolistHaptics()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -152,10 +171,14 @@ private fun Material3SettingsItemRow(
             item.modifier
                 .fillMaxWidth()
                 .bringIntoViewRequester(bringIntoViewRequester)
-                .padding(horizontal = horizontalPadding)
-                .clip(shape)
-                .background(color = backgroundColor)
-                .focusOutline(shape)
+                .padding(horizontal = if (look != null) metrics.groupSide else horizontalPadding)
+                .then(
+                    if (look != null) {
+                        Modifier.heightIn(min = metrics.rowMinHeight).settingsLookRow(look, isFirst, isLast, isPressed)
+                    } else {
+                        Modifier.clip(shape).background(color = backgroundColor)
+                    },
+                ).focusOutline(shape)
                 .then(
                     if (item.checked != null) {
                         Modifier.toggleable(
@@ -186,12 +209,22 @@ private fun Material3SettingsItemRow(
                     if (item.showBadge) {
                         stateDescription = badgeDescription
                     }
-                }.padding(horizontal = 16.dp, vertical = 16.dp),
+                }.padding(
+                    horizontal = if (look != null) metrics.rowSide else 16.dp,
+                    vertical = if (look != null) metrics.rowVertical else 16.dp,
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.leadingContent != null) {
             item.leadingContent.invoke()
             Spacer(modifier = Modifier.width(16.dp))
+        } else if (item.icon != null && look != null) {
+            SettingsLookIcon(
+                look,
+                item.icon,
+                if (item.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
         } else if (item.icon != null) {
             Box(
                 modifier = Modifier.size(32.dp),
@@ -217,8 +250,7 @@ private fun Material3SettingsItemRow(
             modifier = Modifier.weight(1f),
         ) {
             ProvideTextStyle(
-                MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.Normal,
+                (look?.let { settingsLookTitleStyle() } ?: MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal)).copy(
                     color =
                         if (!item.enabled) {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -233,7 +265,7 @@ private fun Material3SettingsItemRow(
             item.description?.let { desc ->
                 Spacer(modifier = Modifier.height(2.dp))
                 ProvideTextStyle(
-                    MaterialTheme.typography.bodyMedium.copy(
+                    (if (look != null) settingsLookTextStyle() else MaterialTheme.typography.bodyMedium).copy(
                         color =
                             if (!item.enabled) {
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)

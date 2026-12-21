@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -58,13 +59,17 @@ internal fun SettingsDialogSurface(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    // MetroLoop: T124 Mural: a white card with corners 32; Slate: a square sheet with the sheet's colours.
+    val look = LocalSettingsLook.current
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.widthIn(min = 280.dp, max = 560.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            content()
+        SettingsSheetTheme(look) {
+            Surface(
+                modifier = Modifier.widthIn(min = 280.dp, max = 560.dp),
+                shape = if (look != null) RoundedCornerShape(settingsLookMetrics().popupCorner) else MaterialTheme.shapes.extraLarge,
+                color = look?.panel ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                content()
+            }
         }
     }
 }
@@ -92,18 +97,23 @@ internal fun SettingsSliderDialog(
             val sliderState = rememberSliderState(value = value, steps = item.sliderSteps, trackRange = range)
             sliderState.value = value
             item.sliderPreview?.invoke(value)
-            Slider(
-                state = sliderState,
-                onValueChange = { value = it },
-                modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth(),
-                track = { state ->
-                    SliderDefaults.Track(
-                        sliderState = state,
-                        drawTick = { _, _ -> },
-                        drawStopIndicator = null,
-                    )
-                },
-            )
+            // MetroLoop: T124 the style's slider in Mural and Slate.
+            if (LocalSettingsLook.current != null) {
+                SettingsSlider(sliderState, { value = it }, Modifier.retainPlaybackKeyFocus().fillMaxWidth())
+            } else {
+                Slider(
+                    state = sliderState,
+                    onValueChange = { value = it },
+                    modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth(),
+                    track = { state ->
+                        SliderDefaults.Track(
+                            sliderState = state,
+                            drawTick = { _, _ -> },
+                            drawStopIndicator = null,
+                        )
+                    },
+                )
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 TextButton(

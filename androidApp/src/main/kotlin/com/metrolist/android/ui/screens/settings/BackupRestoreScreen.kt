@@ -212,6 +212,7 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.settings.settingsDialogColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1144,7 +1145,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             AdaptiveModalBottomSheet(
                 onDismissRequest = onBack,
                 sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
                 dragHandle = null,
                 gesturesEnabled = false,
             ) {

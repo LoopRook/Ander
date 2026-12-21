@@ -86,6 +86,14 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsLookHeading
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
+import com.metrolist.shared.ui.settings.settingsCardColor
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
+import com.metrolist.shared.ui.settings.settingsLookRowShape
+import com.metrolist.shared.ui.settings.settingsShape
 import com.metrolist.shared.ui.utils.toPolygonShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.getAppArchitecture
@@ -286,9 +294,10 @@ private fun AppHeaderCard(
     colorScheme: ColorScheme,
     onLogoClick: () -> Unit,
 ) {
+    // MetroLoop: T124 the style's corners and panel in Mural and Slate.
     Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
+        shape = settingsShape(RoundedCornerShape(28.dp)),
+        colors = CardDefaults.cardColors(containerColor = settingsCardColor(colorScheme.surfaceContainer)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -301,7 +310,7 @@ private fun AppHeaderCard(
         ) {
             Surface(
                 onClick = onLogoClick,
-                shape = RoundedCornerShape(28.dp),
+                shape = settingsShape(RoundedCornerShape(28.dp)),
                 color = colorScheme.primaryContainer,
                 modifier = Modifier.size(112.dp),
             ) {
@@ -380,7 +389,7 @@ private fun InfoBadge(
     containerColor: Color,
     contentColor: Color,
 ) {
-    Surface(shape = RoundedCornerShape(20.dp), color = containerColor, contentColor = contentColor) {
+    Surface(shape = settingsShape(RoundedCornerShape(20.dp)), color = containerColor, contentColor = contentColor) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
@@ -426,14 +435,20 @@ private fun CollaboratorsList(
 ) {
     Column(Modifier.fillMaxWidth()) {
         title?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                color = colorScheme.primary,
-                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
-            )
+            // MetroLoop: T124 the style's heading in Mural and Slate.
+            if (LocalSettingsLook.current != null) {
+                SettingsLookHeading(it, Modifier.padding(top = 8.dp), containerSide = 16.dp)
+            } else {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                    color = colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
+                )
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val look = LocalSettingsLook.current
+        Column(verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap)) {
             contributors.forEachIndexed { index, contributor ->
                 val shape =
                     RoundedCornerShape(
@@ -442,49 +457,58 @@ private fun CollaboratorsList(
                         bottomStart = if (index == contributors.lastIndex) 20.dp else 5.dp,
                         bottomEnd = if (index == contributors.lastIndex) 20.dp else 5.dp,
                     )
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = shape,
-                    color = colorScheme.surfaceContainer,
-                ) {
-                    Row(
+                // MetroLoop: T124 the style's row in Mural and Slate; in Slate it stands on the sheet in the sheet's colours.
+                SettingsSheetTheme(look) {
+                    val rowColors = if (look != null) MaterialTheme.colorScheme else colorScheme
+                    Surface(
                         modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(
-                                    onLongClick =
-                                        onContributorLongClick
-                                            ?.takeIf { contributor.favoriteSongVideoId != null }
-                                            ?.let { { it(contributor) } },
-                                    onClick = { onContributorClick(contributor) },
-                                ).padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            if (look != null) {
+                                Modifier.fillMaxWidth().settingsLookRow(look, index == 0, index == contributors.lastIndex, pressed = false)
+                            } else {
+                                Modifier.fillMaxWidth()
+                            },
+                        shape = if (look != null) settingsLookRowShape(look, index == 0, index == contributors.lastIndex) else shape,
+                        color = if (look != null) Color.Transparent else colorScheme.surfaceContainer,
                     ) {
-                        ContributorAvatar(
-                            contributor = contributor,
-                            size = avatarSize,
-                            colorScheme = colorScheme,
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = contributor.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurface,
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onLongClick =
+                                            onContributorLongClick
+                                                ?.takeIf { contributor.favoriteSongVideoId != null }
+                                                ?.let { { it(contributor) } },
+                                        onClick = { onContributorClick(contributor) },
+                                    ).padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ContributorAvatar(
+                                contributor = contributor,
+                                size = avatarSize,
+                                colorScheme = colorScheme,
                             )
-                            Text(
-                                text = text.roleLabel(contributor.role),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = contributor.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = rowColors.onSurface,
+                                )
+                                Text(
+                                    text = text.roleLabel(contributor.role),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = rowColors.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = rowColors.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.ChevronRight,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
                     }
                 }
             }

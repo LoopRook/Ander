@@ -139,10 +139,14 @@ import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.LocalSettingsLook
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.metrolist.shared.ui.settings.StorageSliderRow
 import com.metrolist.shared.ui.settings.StorageSummary
 import com.metrolist.shared.ui.settings.StorageUsageRow
+import com.metrolist.shared.ui.settings.settingsDialogColor
+import com.metrolist.shared.ui.settings.settingsDialogShape
+import com.metrolist.shared.ui.settings.settingsLookMetrics
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.CancellationException
@@ -594,7 +598,7 @@ fun StorageSettingsScreen(
                     Text(androidStringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
     }
 
@@ -617,8 +621,8 @@ fun StorageSettingsScreen(
                     Text(stringResource(Res.string.folder_import_not_now))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = RoundedCornerShape(24.dp),
+            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+            shape = settingsDialogShape(RoundedCornerShape(24.dp)),
         )
     }
 
@@ -652,8 +656,8 @@ fun StorageSettingsScreen(
                     Text(androidStringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = RoundedCornerShape(24.dp),
+            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+            shape = settingsDialogShape(RoundedCornerShape(24.dp)),
         )
     }
 
@@ -681,8 +685,8 @@ fun StorageSettingsScreen(
                         Text(stringResource(Res.string.ok))
                     }
                 },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(24.dp),
+                containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                shape = settingsDialogShape(RoundedCornerShape(24.dp)),
             )
         }
     }
@@ -741,7 +745,7 @@ fun StorageSettingsScreen(
                     Text(androidStringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
     }
 
@@ -799,11 +803,14 @@ fun StorageSettingsScreen(
         if (activeStorageOperations > 0 || migrationInProgress) {
             LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         }
+        // MetroLoop: T124 the style's margins and row gaps in Mural and Slate; the classic values otherwise.
+        val styled = LocalSettingsLook.current != null
+        val metrics = settingsLookMetrics()
         Column(
             modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = if (styled) metrics.headingSide else 16.dp)) {
                 StorageSummary(
                     usedBytes = songCacheSize + imageCacheSize + animatedCoverCacheSize,
                     totalBytes = cacheAllocationBytes(maxSongCacheSize, maxImageCacheSize, maxAnimatedCoverCacheSize),
@@ -815,8 +822,8 @@ fun StorageSettingsScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                        .padding(horizontal = metrics.groupSide),
+                verticalArrangement = Arrangement.spacedBy(if (styled) metrics.rowGap else 3.dp),
             ) {
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Download,
@@ -858,7 +865,7 @@ fun StorageSettingsScreen(
                 title = stringResource(Res.string.downloads),
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
                 ) {
                     SettingsSubScreenItemRow(
                         item =
@@ -993,7 +1000,7 @@ fun StorageSettingsScreen(
                 title = stringResource(Res.string.music_video_quality),
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
                 ) {
                     SettingsSubScreenItemRow(
                         item =
@@ -1035,7 +1042,7 @@ fun StorageSettingsScreen(
                 val songCacheValues = SongCacheLimitsMb
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
@@ -1141,7 +1148,7 @@ fun StorageSettingsScreen(
                 val imageCacheValues = remember(maxImageCacheSize) { imageCacheLimitOptions(maxImageCacheSize) }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
                 ) {
                     key(imageCacheValues) {
                         CacheSliderCard(
@@ -1192,7 +1199,7 @@ fun StorageSettingsScreen(
                     }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
                 ) {
                     CacheSliderCard(
                         revision = cacheSliderRevision,
@@ -1264,7 +1271,7 @@ private fun CacheSliderCard(
     isFirst: Boolean = false,
     isLast: Boolean = false,
 ) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide)) {
         StorageSliderRow(title, subtitle, value, onValueChangeFinished, steps, revision, enabled, isFirst, isLast)
     }
 }

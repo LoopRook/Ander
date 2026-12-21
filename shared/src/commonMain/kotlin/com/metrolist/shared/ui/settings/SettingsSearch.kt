@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -112,61 +113,68 @@ internal fun SettingsSearchField(
     var tvKeyboardRequested by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    Surface(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .focusOutline(CircleShape, focused = isFocused),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    // MetroLoop: T124 Mural: a round box in the panel colour; Slate: a square paper panel, with the sheet's colours inside.
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
+    val shape = metrics.searchCorner?.let { RoundedCornerShape(it) } ?: CircleShape
+    SettingsSheetTheme(look) {
+        Surface(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .height(metrics.searchHeight)
+                    .then(if (look != null) Modifier.settingsLookSearchBox(look) else Modifier)
+                    .focusOutline(shape, focused = isFocused),
+            shape = shape,
+            color = if (look != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHighest,
         ) {
-            Icon(MetrolistIcons.Outlined.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    Text(
-                        searchLabel,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(MetrolistIcons.Outlined.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            searchLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    BasicTextField(
+                        state = textFieldState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        interactionSource = interactionSource,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = !isTv || tvKeyboardRequested),
+                        onKeyboardAction = { focusManager.clearFocus() },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }
+                                .onPreviewKeyEvent { event ->
+                                    if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                                        if (event.type == KeyEventType.KeyUp) {
+                                            tvKeyboardRequested = true
+                                            keyboardController?.show()
+                                        }
+                                        return@onPreviewKeyEvent true
+                                    }
+                                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    when (event.key) {
+                                        Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                                        Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                        else -> false
+                                    }
+                                }.semantics { contentDescription = searchLabel },
                     )
                 }
-                BasicTextField(
-                    state = textFieldState,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    interactionSource = interactionSource,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = !isTv || tvKeyboardRequested),
-                    onKeyboardAction = { focusManager.clearFocus() },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }
-                            .onPreviewKeyEvent { event ->
-                                if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
-                                    if (event.type == KeyEventType.KeyUp) {
-                                        tvKeyboardRequested = true
-                                        keyboardController?.show()
-                                    }
-                                    return@onPreviewKeyEvent true
-                                }
-                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                when (event.key) {
-                                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
-                                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
-                                    else -> false
-                                }
-                            }.semantics { contentDescription = searchLabel },
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close), modifier = Modifier.size(20.dp))
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
+                        Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close), modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }

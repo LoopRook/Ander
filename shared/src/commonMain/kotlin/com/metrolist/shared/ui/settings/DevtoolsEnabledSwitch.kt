@@ -32,9 +32,9 @@ fun DevtoolsEnabledSwitch(
 ) {
     val haptics = rememberMetrolistHaptics()
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide, vertical = 8.dp),
+        shape = settingsShape(RoundedCornerShape(20.dp)), // MetroLoop: T124 the style's corners and panel
+        color = settingsCardColor(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(
             modifier =
@@ -48,7 +48,7 @@ fun DevtoolsEnabledSwitch(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.devtools_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.devtools_title), style = settingsRowTitleStyle(MaterialTheme.typography.titleMedium))
                 Text(
                     stringResource(Res.string.devtools_switch_description),
                     style = MaterialTheme.typography.bodyMedium,
