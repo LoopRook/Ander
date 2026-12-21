@@ -287,9 +287,9 @@
     <string name="metroloop_homeb_mix_play">Play your mix</string>
     <string name="metroloop_homeb_mix_getting_ready">Getting %1$s's mix ready…</string>
     <string name="metroloop_homeb_mix_lead_this">Lead with %1$s</string>
-    <string name="metroloop_homea_mix_one_mix">With %1$s, %2$s and songs you haven't heard.</string>
-    <string name="metroloop_homea_mix_one_mix_two">With %1$s and songs you haven't heard.</string>
-    <string name="metroloop_homea_mix_one_mix_one">Songs you know and songs you haven't heard.</string>
+    <string name="metroloop_homea_mix_one_mix">With %1$s, %2$s and songs that are new to you.</string>
+    <string name="metroloop_homea_mix_one_mix_two">With %1$s and songs that are new to you.</string>
+    <string name="metroloop_homea_mix_one_mix_one">Songs you know and songs that are new to you.</string>
     <!-- T93: used while a mix has no songs that are new to the owner, or is not ready yet, so nothing is promised. -->
     <string name="metroloop_homea_mix_known">With %1$s, %2$s and more of your music.</string>
     <string name="metroloop_homea_mix_known_two">With %1$s and more of your music.</string>
