@@ -11,8 +11,10 @@ package com.metrolist.shared.ui.settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,9 +29,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,16 +48,21 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -73,6 +83,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.ui.components.Scrollbar
+import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -82,6 +94,9 @@ import com.metrolist.shared.ui.metroloop.home.b.homeBShadow
 import com.metrolist.shared.ui.metroloop.home.toColorScheme
 import com.metrolist.shared.ui.metroloop.library.libraryFill
 import com.metrolist.shared.ui.metroloop.library.onSheet
+import com.metrolist.shared.ui.tv.RequestTvFocus
+import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 
 /** The sizes of the look Settings is drawn in now. */
 @Composable
@@ -119,6 +134,18 @@ fun ProvideSettingsLook(
 }
 
 private val HomeLook.slate: Boolean get() = style == HomeStyle.HOME_B
+
+/**
+ * The colours content on a Settings panel reads in: Slate's sheet colours (the panel is light in every Slate theme), else
+ * the page's own. For colours read before entering a [SettingsSheetTheme], such as a drawing's.
+ */
+@Composable
+fun settingsPanelScheme(): ColorScheme {
+    val look = LocalSettingsLook.current
+    val base = MaterialTheme.colorScheme
+    if (look == null || !look.slate) return base
+    return remember(look, base) { look.onSheet().toColorScheme(base) }
+}
 
 /** Slate's rows stand on the white sheet: inside, the colours are the sheet's, as on Library's sheet. Mural passes through. */
 @Composable
@@ -262,6 +289,8 @@ fun SettingsLookIcon(
     icon: ImageVector?,
     tint: Color,
     custom: (@Composable (Color) -> Unit)? = null,
+    /** A caller's own icon size; null keeps the style's (22 in Mural's circle, 24 bare in Slate). */
+    iconSize: Dp? = null,
 ) {
     val metrics = settingsLookMetrics()
     val circle = metrics.iconCircle
@@ -276,7 +305,7 @@ fun SettingsLookIcon(
     ) {
         when {
             custom != null -> custom(tint)
-            icon != null -> Icon(icon, null, tint = tint, modifier = Modifier.size(if (circle > 0.dp) 22.dp else 24.dp))
+            icon != null -> Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize ?: if (circle > 0.dp) 22.dp else 24.dp))
         }
     }
 }
@@ -308,6 +337,9 @@ fun settingsRowFill(classic: Color): Color {
 }
 
 private val SwitchInset = 4.dp
+
+/** True inside a row that is already drawn dimmed as a whole, so a slider in it does not dim a second time. */
+val LocalSettingsRowDimmed = staticCompositionLocalOf { false }
 
 /**
  * The style's switch. Mural: a round track, black when on, with a white round thumb. Slate: a square track, dark when
@@ -350,32 +382,54 @@ fun SettingsLookSwitch(
         label = "settingsSwitchThumbOffset",
     )
     val haptics = rememberMetrolistHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    // When the switch toggles itself it is at least 48 by 48 to touch, as Material's, with a ripple and the focus ring on
+    // the track. When its row toggles it, the row carries all of that.
     Box(
         modifier =
-            modifier
-                .size(metrics.switchWidth, metrics.switchHeight)
-                .alpha(if (enabled) 1f else DISABLED_ALPHA)
-                .clip(trackShape)
-                .background(track)
-                .then(
-                    if (onCheckedChange != null) {
-                        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch) {
+            modifier.then(
+                if (onCheckedChange != null) {
+                    Modifier
+                        .minimumInteractiveComponentSize()
+                        .toggleable(
+                            value = checked,
+                            interactionSource = interaction,
+                            indication = null,
+                            enabled = enabled,
+                            role = Role.Switch,
+                        ) {
                             haptics.toggle(it)
                             onCheckedChange(it)
                         }
-                    } else {
-                        Modifier
-                    },
-                ),
-        contentAlignment = Alignment.CenterStart,
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .offset(x = offset)
-                .size(thumbWidth, thumbHeight)
-                .clip(thumbShape)
-                .background(thumb),
-        )
+                .size(metrics.switchWidth, metrics.switchHeight)
+                .alpha(if (enabled) 1f else DISABLED_ALPHA)
+                .focusOutline(trackShape, focused = focused && onCheckedChange != null)
+                .clip(trackShape)
+                .background(track)
+                .indication(interaction, ripple()),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                Modifier
+                    .offset(x = offset)
+                    .size(thumbWidth, thumbHeight)
+                    .clip(thumbShape)
+                    .background(thumb)
+                    .then(
+                        // Mural's white thumb on a light track: a thin outline keeps it apart when off.
+                        if (!checked && !slate && !look.isDark) Modifier.border(1.dp, scheme.outline, thumbShape) else Modifier,
+                    ),
+            )
+        }
     }
 }
 
@@ -394,7 +448,8 @@ fun SettingsLookSliderThumb(
         } else {
             Modifier.size(20.dp).clip(CircleShape).background(scheme.primary)
         }
-    Box(Modifier.size(28.dp).alpha(if (enabled) 1f else DISABLED_ALPHA), contentAlignment = Alignment.Center) { Box(modifier) }
+    val alpha = if (enabled || LocalSettingsRowDimmed.current) 1f else DISABLED_ALPHA
+    Box(Modifier.size(28.dp).alpha(alpha), contentAlignment = Alignment.Center) { Box(modifier) }
 }
 
 /** The slider's line: thin, in the ink up to the knob. Round ends in Mural, square in Slate. */
@@ -407,9 +462,10 @@ fun SettingsLookSliderTrack(
     val scheme = MaterialTheme.colorScheme
     val slate = look.slate
     val active = if (slate) scheme.onSurface else scheme.primary
-    val inactive = if (slate) scheme.onSurface.copy(alpha = 0.2f) else scheme.surfaceContainerHighest
+    // The ink at a fifth (Slate) or a quarter (Mural) reads on the page and on the panel in light and dark alike.
+    val inactive = scheme.onSurface.copy(alpha = if (slate) 0.2f else 0.24f)
     Box(
-        Modifier.fillMaxWidth().height(4.dp).alpha(if (enabled) 1f else DISABLED_ALPHA).drawBehind {
+        Modifier.fillMaxWidth().height(4.dp).alpha(if (enabled || LocalSettingsRowDimmed.current) 1f else DISABLED_ALPHA).drawBehind {
             val inactiveHeight = if (slate) 2.dp.toPx() else size.height
             val radius = CornerRadius(if (slate) 0f else size.height / 2f)
             val inactiveTop = (size.height - inactiveHeight) / 2f
@@ -452,54 +508,92 @@ fun <T> BoxScope.SettingsLookChoiceMenu(
             shadowElevation = if (slate) 0.dp else 8.dp,
         ) {
             SettingsSheetTheme(look) {
-                Column(
-                    Modifier.padding(horizontal = if (slate) 12.dp else 10.dp, vertical = if (slate) 6.dp else 0.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (slate) 8.dp else 4.dp),
-                ) {
-                    options.forEach { option ->
-                        val selected = option == selectedOption
-                        val scheme = MaterialTheme.colorScheme
-                        val rowModifier =
-                            if (slate) {
-                                Modifier.offset(y = if (selected) (-3).dp else 0.dp).homeBPanel(look, dark = selected)
-                            } else {
-                                Modifier.clip(CircleShape).background(if (selected) scheme.primary else Color.Transparent)
-                            }
-                        val textColor =
-                            when {
-                                selected && slate -> look.panel
-                                selected -> scheme.onPrimary
-                                else -> scheme.onSurface
-                            }
-                        Row(
-                            modifier =
-                                rowModifier
-                                    .widthIn(min = 196.dp)
-                                    .heightIn(min = 52.dp)
-                                    .clickable {
-                                        haptics.perform(HapticEvent.PRESS)
-                                        onOptionSelected(option)
-                                        onDismissRequest()
-                                    }.padding(horizontal = if (slate) 16.dp else 20.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            optionIcon?.let {
-                                CompositionLocalProvider(LocalContentColor provides textColor) { it(option) }
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Text(
-                                optionLabel(option),
-                                color = textColor,
-                                style =
-                                    MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
+                val scrollState = rememberScrollState()
+                Box {
+                    // At most 480 high and scrolling, as Metrolist's menu. Slate's rows cast a 14 shadow and the chosen one
+                    // stands 3 forward, so the list keeps room around them inside the part that scrolls.
+                    Column(
+                        Modifier
+                            .heightIn(max = 480.dp)
+                            .verticalScrollWithDrag(scrollState)
+                            .padding(horizontal = if (slate) 16.dp else 10.dp, vertical = if (slate) 16.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (slate) 8.dp else 4.dp),
+                    ) {
+                        options.forEachIndexed { index, option ->
+                            SettingsLookChoiceRow(
+                                look = look,
+                                option = option,
+                                selected = option == selectedOption,
+                                initiallyFocused = if (selectedOption == null) index == 0 else option == selectedOption,
+                                optionLabel = optionLabel,
+                                optionIcon = optionIcon,
+                                onClick = {
+                                    haptics.perform(HapticEvent.PRESS)
+                                    onOptionSelected(option)
+                                    onDismissRequest()
+                                },
                             )
+                        }
+                    }
+                    if (scrollState.maxValue in 1 until Int.MAX_VALUE) {
+                        Box(Modifier.matchParentSize()) {
+                            Scrollbar(state = scrollState, modifier = Modifier.align(Alignment.CenterEnd).padding(vertical = 8.dp))
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** One choice: a radio button for TalkBack, focused first on a TV when it is the chosen one. */
+@Composable
+private fun <T> SettingsLookChoiceRow(
+    look: HomeLook,
+    option: T,
+    selected: Boolean,
+    initiallyFocused: Boolean,
+    optionLabel: @Composable (T) -> String,
+    optionIcon: (@Composable (T) -> Unit)?,
+    onClick: () -> Unit,
+) {
+    val slate = look.slate
+    val scheme = MaterialTheme.colorScheme
+    val shape = if (slate) RoundedCornerShape(2.dp) else CircleShape
+    val focusRequester = remember { FocusRequester() }
+    if (initiallyFocused) RequestTvFocus(focusRequester)
+    val rowModifier =
+        if (slate) {
+            Modifier.offset(y = if (selected) (-3).dp else 0.dp).homeBPanel(look, dark = selected)
+        } else {
+            Modifier.clip(CircleShape).background(if (selected) scheme.primary else Color.Transparent)
+        }
+    val textColor =
+        when {
+            selected && slate -> look.panel
+            selected -> scheme.onPrimary
+            else -> scheme.onSurface
+        }
+    Row(
+        modifier =
+            rowModifier
+                .focusRequester(focusRequester)
+                .tvFocusHighlight(shape = shape, scale = 1f)
+                .widthIn(min = 196.dp)
+                .heightIn(min = 52.dp)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = if (slate) 16.dp else 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        optionIcon?.let {
+            CompositionLocalProvider(LocalContentColor provides textColor) { it(option) }
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(
+            optionLabel(option),
+            color = textColor,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+        )
     }
 }
 

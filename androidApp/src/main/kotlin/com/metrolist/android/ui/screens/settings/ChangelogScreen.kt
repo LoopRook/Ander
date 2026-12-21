@@ -22,6 +22,8 @@ import com.metrolist.android.update.GitHubRelease
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.updates_release_notes_title
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.settingsDialogColor
 import com.metrolist.shared.ui.update.GitHubMarkdown
 import com.metrolist.shared.ui.update.rememberReleaseNotesState
@@ -37,27 +39,30 @@ fun ReleaseNotesSheet(
     val markdownState = rememberReleaseNotesState(release.body.orEmpty())
     if (markdownState is State.Loading) return
 
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+    // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        AdaptiveModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+            dragHandle = { BottomSheetDefaults.DragHandle() },
         ) {
-            item {
-                Text(
-                    stringResource(Res.string.updates_release_notes_title, release.version),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            item { GitHubMarkdown(markdownState) }
-            item {
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.close))
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item {
+                    Text(
+                        stringResource(Res.string.updates_release_notes_title, release.version),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                item { GitHubMarkdown(markdownState) }
+                item {
+                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(Res.string.close))
+                    }
                 }
             }
         }

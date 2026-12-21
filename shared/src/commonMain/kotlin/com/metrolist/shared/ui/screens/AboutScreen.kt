@@ -8,8 +8,11 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -294,61 +297,65 @@ private fun AppHeaderCard(
     colorScheme: ColorScheme,
     onLogoClick: () -> Unit,
 ) {
-    // MetroLoop: T124 the style's corners and panel in Mural and Slate.
-    Card(
-        shape = settingsShape(RoundedCornerShape(28.dp)),
-        colors = CardDefaults.cardColors(containerColor = settingsCardColor(colorScheme.surfaceContainer)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .logoStripes(logo, colorScheme.primary.copy(alpha = 0.08f))
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
+    val look = LocalSettingsLook.current
+    // MetroLoop: T124 the style's corners and panel in Mural and Slate; on Slate's light panel the sheet's colours.
+    SettingsSheetTheme(look) {
+        val scheme = if (look != null) MaterialTheme.colorScheme else colorScheme
+        Card(
+            shape = settingsShape(RoundedCornerShape(28.dp)),
+            colors = CardDefaults.cardColors(containerColor = settingsCardColor(scheme.surfaceContainer)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Surface(
-                onClick = onLogoClick,
-                shape = settingsShape(RoundedCornerShape(28.dp)),
-                color = colorScheme.primaryContainer,
-                modifier = Modifier.size(112.dp),
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .logoStripes(logo, scheme.primary.copy(alpha = 0.08f))
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
             ) {
-                Image(
-                    painter = logo,
-                    contentDescription = stringResource(Res.string.app_name),
-                    modifier = Modifier.padding(12.dp),
+                Surface(
+                    onClick = onLogoClick,
+                    shape = settingsShape(RoundedCornerShape(28.dp)),
+                    color = scheme.primaryContainer,
+                    modifier = Modifier.size(112.dp),
+                ) {
+                    Image(
+                        painter = logo,
+                        contentDescription = stringResource(Res.string.app_name),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    text = appName.ifBlank { stringResource(Res.string.app_name) },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                    textAlign = TextAlign.Center,
                 )
-            }
 
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
 
-            Text(
-                text = appName.ifBlank { stringResource(Res.string.app_name) },
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                InfoBadge(
-                    version,
-                    colorScheme.surfaceContainerHighest,
-                    colorScheme.onSurfaceVariant,
-                )
-                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
-                InfoBadge(
-                    stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
-                    colorScheme.secondaryContainer,
-                    colorScheme.onSecondaryContainer,
-                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    InfoBadge(
+                        version,
+                        scheme.surfaceContainerHighest,
+                        scheme.onSurfaceVariant,
+                    )
+                    InfoBadge(architecture, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+                    InfoBadge(
+                        stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
+                        scheme.secondaryContainer,
+                        scheme.onSecondaryContainer,
+                    )
+                }
             }
         }
     }
@@ -460,10 +467,12 @@ private fun CollaboratorsList(
                 // MetroLoop: T124 the style's row in Mural and Slate; in Slate it stands on the sheet in the sheet's colours.
                 SettingsSheetTheme(look) {
                     val rowColors = if (look != null) MaterialTheme.colorScheme else colorScheme
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
                     Surface(
                         modifier =
                             if (look != null) {
-                                Modifier.fillMaxWidth().settingsLookRow(look, index == 0, index == contributors.lastIndex, pressed = false)
+                                Modifier.fillMaxWidth().settingsLookRow(look, index == 0, index == contributors.lastIndex, pressed)
                             } else {
                                 Modifier.fillMaxWidth()
                             },
@@ -475,6 +484,8 @@ private fun CollaboratorsList(
                                 Modifier
                                     .fillMaxWidth()
                                     .combinedClickable(
+                                        interactionSource = interaction,
+                                        indication = LocalIndication.current,
                                         onLongClick =
                                             onContributorLongClick
                                                 ?.takeIf { contributor.favoriteSongVideoId != null }
@@ -487,7 +498,7 @@ private fun CollaboratorsList(
                             ContributorAvatar(
                                 contributor = contributor,
                                 size = avatarSize,
-                                colorScheme = colorScheme,
+                                colorScheme = rowColors,
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

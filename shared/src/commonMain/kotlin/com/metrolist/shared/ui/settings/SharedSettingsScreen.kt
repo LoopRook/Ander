@@ -1038,7 +1038,7 @@ internal fun SettingsNavigationRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     customIcon: (@Composable (Color) -> Unit)? = null,
-    iconSize: Dp = 24.dp,
+    iconSize: Dp = DEFAULT_ROW_ICON_SIZE,
     iconTint: Color? = null,
     titleFontSize: TextUnit = TextUnit.Unspecified,
     trailingContent: (@Composable () -> Unit)? = {
@@ -1048,7 +1048,23 @@ internal fun SettingsNavigationRow(
 ) {
     val look = LocalSettingsLook.current
     if (look != null) {
-        SettingsLookNavigationRow(look, title, icon, first, last, onClick, modifier, subtitle, customIcon, iconTint, trailingContent)
+        SettingsLookNavigationRow(
+            look,
+            title,
+            icon,
+            first,
+            last,
+            onClick,
+            modifier,
+            subtitle,
+            customIcon,
+            iconTint,
+            trailingContent,
+            // MetroLoop: T124 a caller's own icon size, title size and focus treatment count in the styles too.
+            iconSize.takeIf { it != DEFAULT_ROW_ICON_SIZE },
+            titleFontSize,
+            focusModifier,
+        )
         return
     }
     val interactionSource = remember { MutableInteractionSource() }
@@ -1118,8 +1134,12 @@ private fun SettingsLookNavigationRow(
     customIcon: (@Composable (Color) -> Unit)?,
     iconTint: Color?,
     trailingContent: (@Composable () -> Unit)?,
+    iconSize: Dp?,
+    titleFontSize: TextUnit,
+    focusModifier: @Composable (Shape) -> Modifier,
 ) {
     val metrics = settingsLookMetrics()
+    val shape = settingsLookRowShape(look, first, last)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Row(
@@ -1127,8 +1147,9 @@ private fun SettingsLookNavigationRow(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = metrics.rowMinHeight)
+                .then(focusModifier(shape))
                 .settingsLookRow(look, first, last, pressed)
-                .focusOutline(settingsLookRowShape(look, first, last))
+                .focusOutline(shape)
                 .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1138,10 +1159,10 @@ private fun SettingsLookNavigationRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val tint = iconTint ?: MaterialTheme.colorScheme.onSurface
-                SettingsLookIcon(look, icon, tint, customIcon)
+                SettingsLookIcon(look, icon, tint, customIcon, iconSize)
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = settingsLookTitleStyle())
+                    Text(title, style = settingsLookTitleStyle(), fontSize = titleFontSize)
                     subtitle?.let { Text(it, style = settingsLookTextStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 trailingContent?.let {
@@ -1254,7 +1275,10 @@ private fun SettingsItemRowContent(
     }
     if (item.control == SettingsControl.CUSTOM && look != null) {
         Box(Modifier.fillMaxWidth().settingsLookRow(look, first, last, pressed = false).alpha(if (item.enabled) 1f else 0.38f)) {
-            item.customContent?.invoke(onSettingValueChanged)
+            // MetroLoop: T124 the row is dimmed as a whole; its slider must not dim again.
+            CompositionLocalProvider(LocalSettingsRowDimmed provides !item.enabled) {
+                item.customContent?.invoke(onSettingValueChanged)
+            }
         }
         return
     }
@@ -1530,3 +1554,5 @@ internal fun connectedShape(
     bottomStart = if (last) outer else inner,
     bottomEnd = if (last) outer else inner,
 )
+
+private val DEFAULT_ROW_ICON_SIZE = 24.dp

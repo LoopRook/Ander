@@ -89,6 +89,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.libraryArtwork
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.settingsDialogColor
 import com.metrolist.shared.ui.settings.settingsShape
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -287,117 +289,120 @@ private fun PinnedPlaylistDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.android_auto_choose_pinned_playlists)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text =
-                        stringResource(
-                            Res.string.android_auto_pinned_playlists_count,
-                            selected.size,
-                            MAX_AUTOMOTIVE_PINNED_PLAYLISTS,
-                        ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (loadFailed) {
-                    Text(stringResource(Res.string.android_auto_playlists_load_failed), color = MaterialTheme.colorScheme.error)
-                    TextButton(
-                        onClick = onRetry,
-                        enabled = !loading,
-                        shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(Res.string.retry)) }
-                }
-                if (loading) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                if (playlists.isEmpty()) {
-                    if (!loading) Text(stringResource(Res.string.android_auto_no_playlists))
-                } else {
-                    // MetroLoop: T124 - the style's corners and the dialog's own colour in Mural and Slate.
-                    val rowShape = settingsShape(RoundedCornerShape(12.dp))
-                    val rowColor = settingsDialogColor(MaterialTheme.colorScheme.surface)
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(playlists, key = { "${it.source}:${it.id}" }) { playlist ->
-                            val checked = selected.any { it.source == playlist.source && it.id == playlist.id }
-                            val enabled = checked || selected.size < MAX_AUTOMOTIVE_PINNED_PLAYLISTS
-                            Surface(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .tvFocusHighlight(rowShape)
-                                        .clip(rowShape)
-                                        .clickable(enabled = enabled) { onToggle(playlist) },
-                                shape = rowShape,
-                                color = if (checked) MaterialTheme.colorScheme.secondaryContainer else rowColor,
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+    // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.android_auto_choose_pinned_playlists)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text =
+                            stringResource(
+                                Res.string.android_auto_pinned_playlists_count,
+                                selected.size,
+                                MAX_AUTOMOTIVE_PINNED_PLAYLISTS,
+                            ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (loadFailed) {
+                        Text(stringResource(Res.string.android_auto_playlists_load_failed), color = MaterialTheme.colorScheme.error)
+                        TextButton(
+                            onClick = onRetry,
+                            enabled = !loading,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.retry)) }
+                    }
+                    if (loading) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    if (playlists.isEmpty()) {
+                        if (!loading) Text(stringResource(Res.string.android_auto_no_playlists))
+                    } else {
+                        // MetroLoop: T124 - the style's corners and the dialog's own colour in Mural and Slate.
+                        val rowShape = settingsShape(RoundedCornerShape(12.dp))
+                        val rowColor = settingsDialogColor(MaterialTheme.colorScheme.surface)
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(playlists, key = { "${it.source}:${it.id}" }) { playlist ->
+                                val checked = selected.any { it.source == playlist.source && it.id == playlist.id }
+                                val enabled = checked || selected.size < MAX_AUTOMOTIVE_PINNED_PLAYLISTS
+                                Surface(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .tvFocusHighlight(rowShape)
+                                            .clip(rowShape)
+                                            .clickable(enabled = enabled) { onToggle(playlist) },
+                                    shape = rowShape,
+                                    color = if (checked) MaterialTheme.colorScheme.secondaryContainer else rowColor,
                                 ) {
-                                    Checkbox(
-                                        checked = checked,
-                                        onCheckedChange = null,
-                                        enabled = enabled,
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(playlist.title, style = MaterialTheme.typography.bodyLarge)
-                                        Text(
-                                            text =
-                                                when (playlist.source) {
-                                                    AutomotivePlaylistSource.LOCAL -> {
-                                                        stringResource(Res.string.android_auto_local_playlist)
-                                                    }
-
-                                                    AutomotivePlaylistSource.YOUTUBE -> {
-                                                        stringResource(
-                                                            Res.string.android_auto_youtube_playlist,
-                                                        )
-                                                    }
-
-                                                    AutomotivePlaylistSource.AUTO -> {
-                                                        stringResource(
-                                                            Res.string.hidden_item_type_auto,
-                                                        )
-                                                    }
-                                                },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = checked,
+                                            onCheckedChange = null,
+                                            enabled = enabled,
                                         )
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(playlist.title, style = MaterialTheme.typography.bodyLarge)
+                                            Text(
+                                                text =
+                                                    when (playlist.source) {
+                                                        AutomotivePlaylistSource.LOCAL -> {
+                                                            stringResource(Res.string.android_auto_local_playlist)
+                                                        }
+
+                                                        AutomotivePlaylistSource.YOUTUBE -> {
+                                                            stringResource(
+                                                                Res.string.android_auto_youtube_playlist,
+                                                            )
+                                                        }
+
+                                                        AutomotivePlaylistSource.AUTO -> {
+                                                            stringResource(
+                                                                Res.string.hidden_item_type_auto,
+                                                            )
+                                                        }
+                                                    },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onSave,
-                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(stringResource(Res.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(stringResource(Res.string.cancel))
-            }
-        },
-        containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-    )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onSave,
+                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(Res.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+        )
+    }
 }
 
 private fun notifyAutomotiveLibraryChanged(context: Context) {

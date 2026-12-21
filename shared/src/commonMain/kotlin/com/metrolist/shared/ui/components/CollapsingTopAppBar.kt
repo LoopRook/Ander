@@ -34,12 +34,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.lerp
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -108,7 +111,7 @@ fun CollapsingTopAppBar(
                         Text(
                             text = title,
                             color = colors.titleContentColor,
-                            style = expandedTitleStyle.copy(fontSize = size),
+                            style = expandedTitleStyle.collapsing(size, fraction),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -191,3 +194,21 @@ private const val TITLE_SMALLEST_SP = 24f
 
 /** The line height of a title style in sp, also when it is given in em. */
 private fun TextStyle.lineHeightSp(): TextUnit = if (lineHeight.isEm) (fontSize.value * lineHeight.value).sp else lineHeight
+
+/**
+ * MetroLoop: T124 a style's big title on its way to the small bar: the size, the weight (towards the small title's) and
+ * the tight letter spacing (towards none) all follow the scroll. Each value only moves within its own unit.
+ */
+@Composable
+private fun TextStyle.collapsing(
+    size: TextUnit,
+    fraction: Float,
+): TextStyle {
+    val collapsedWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight ?: FontWeight.Bold
+    val spacing = letterSpacing
+    return copy(
+        fontSize = size,
+        fontWeight = fontWeight?.let { lerp(it, collapsedWeight, fraction) },
+        letterSpacing = if (spacing.isEm) lerp(spacing, 0.em, fraction) else spacing,
+    )
+}
