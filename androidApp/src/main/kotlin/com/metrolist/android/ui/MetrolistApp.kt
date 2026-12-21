@@ -442,10 +442,12 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -579,13 +581,20 @@ fun MetrolistApp(
                 )
             }
 
+        // MetroLoop: T118 no replay: only a tap made while Search is open may leave its search
+        val searchStartEvents = remember { MutableSharedFlow<Long>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
         var scrollToTopSequence by rememberSaveable { mutableLongStateOf(0L) }
 
         fun requestScrollToTop(screen: Screen) {
             scrollToTopSequence += 1
             when (screen) {
                 Screen.Home -> homeScrollToTopEvents.tryEmit(scrollToTopSequence)
+
                 Screen.Library -> libraryScrollToTopEvents.tryEmit(scrollToTopSequence)
+
+                Screen.Search -> searchStartEvents.tryEmit(scrollToTopSequence)
+
+                // MetroLoop: T118
                 else -> Unit
             }
         }
@@ -2081,6 +2090,7 @@ fun MetrolistApp(
                                                             homeScrollToTopEvents,
                                                             libraryScrollToTopEvents,
                                                             libraryViewModel,
+                                                            searchStartEvents,
                                                         ) {
                                                             getEntryProvider(
                                                                 navigator,
@@ -2095,6 +2105,7 @@ fun MetrolistApp(
                                                                 libraryScrollToTopEvents,
                                                                 libraryViewModel,
                                                                 onSearchResultsVisible = { searchResultsVisible = it },
+                                                                searchStartEvents = searchStartEvents, // MetroLoop: T118
                                                             )
                                                         }
                                                     CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
@@ -2996,6 +3007,7 @@ fun getEntryProvider(
     libraryScrollToTopEvents: SharedFlow<Long>,
     libraryViewModel: LibraryViewModel,
     onSearchResultsVisible: (Boolean) -> Unit = {},
+    searchStartEvents: Flow<Long> = emptyFlow(), // MetroLoop: T118
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -3098,6 +3110,7 @@ fun getEntryProvider(
                 initialQuery = pendingSearchQuery(),
                 onInitialQueryConsumed = onSearchQueryConsumed,
                 onSearchResultsVisible = onSearchResultsVisible,
+                startEvents = searchStartEvents, // MetroLoop: T118
             )
         }
 

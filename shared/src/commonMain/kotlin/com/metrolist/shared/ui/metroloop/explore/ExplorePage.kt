@@ -62,6 +62,7 @@ import com.metrolist.shared.generated.resources.metroloop_explore_number_one
 import com.metrolist.shared.generated.resources.metroloop_explore_offline_line
 import com.metrolist.shared.generated.resources.metroloop_home_empty_failed_line
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -182,21 +183,24 @@ private fun WaysIn(
                 Spacer(Modifier.height(sizes.dp(if (look.isSlate) 416f else 329f)))
             }
         }
-        if (state.moods.isNotEmpty()) {
+        val moods = remember(state.moods, picks) { moodsWithPlaylists(state.moods, picks) }
+        // A mood that turns out to have no playlist hands the wheel to its neighbour, not back to the first mood.
+        shownMood(state.moods, moods, ExploreHolder.mood).let { if (it != ExploreHolder.mood) ExploreHolder.mood = it }
+        if (moods.isNotEmpty()) {
             ExploreHeading(
                 stringResource(Res.string.metroloop_explore_mood_heading),
                 look,
                 sizes,
                 Modifier.padding(top = sizes.dp(if (look.isSlate) 30f else 34f), bottom = sizes.dp(if (look.isSlate) 8f else 0f)),
             )
-            MoodCoversAhead(state, picks, look, sizes)
+            MoodCoversAhead(moods, picks, look, sizes)
             // Other moods start afresh at the chosen one: a wheel left where it was would point at another name.
-            key(state.moods) {
+            key(moods) {
                 if (look.isSlate) {
                     val metrics = remember(sizes) { homeBMetrics(sizes.scale * DESIGN_WIDTH) }
-                    SlateMoods(state.moods, picks, look, sizes, metrics, status.animationsOn, actions)
+                    SlateMoods(moods, picks, look, sizes, metrics, status.animationsOn, actions)
                 } else {
-                    MuralMoods(state.moods, picks, look, sizes, status.animationsOn, actions)
+                    MuralMoods(moods, picks, look, sizes, status.animationsOn, actions)
                 }
             }
         }
@@ -209,7 +213,7 @@ private fun WaysIn(
  */
 @Composable
 private fun MoodCoversAhead(
-    state: ExploreState,
+    moods: List<Chip>,
     picks: Map<String, MoodPicks>,
     look: HomeLook,
     sizes: ExploreScale,
@@ -225,9 +229,9 @@ private fun MoodCoversAhead(
         }
     val asked = remember(width) { mutableMapOf<String, Boolean>() }
     val chosen = ExploreHolder.mood
-    LaunchedEffect(state.moods, picks, width, chosen) {
-        val at = state.moods.indexOfFirst { it.title == chosen }.coerceAtLeast(0)
-        state.moods.withIndex().sortedBy { abs(it.index - at) }.forEach { (index, mood) ->
+    LaunchedEffect(moods, picks, width, chosen) {
+        val at = moods.indexOfFirst { it.title == chosen }.coerceAtLeast(0)
+        moods.withIndex().sortedBy { abs(it.index - at) }.forEach { (index, mood) ->
             // The card fetches its own.
             if (index == at) return@forEach
             val url = picks[mood.title]?.items?.firstOrNull()?.displayThumbnailUrl ?: return@forEach

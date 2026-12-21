@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -146,6 +147,8 @@ import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.parseYouTubeStartPositionMs
 import com.metrolist.shared.utils.parseYouTubeUrl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -159,6 +162,7 @@ fun SearchScreen(
     initialQuery: String? = null,
     onInitialQueryConsumed: () -> Unit = {},
     onSearchResultsVisible: (Boolean) -> Unit = {},
+    startEvents: Flow<Long> = emptyFlow(), // MetroLoop: T118
     searchViewModel: SearchViewModel = koinViewModel(),
 ) {
     val voiceSearchPromptText = stringResource(Res.string.voice_search_prompt)
@@ -300,6 +304,13 @@ fun SearchScreen(
         selectedFilterState?.let { searchViewModel.shared.clearFilter() }
         searchViewModel.shared.resetSearch()
     }
+
+    // MetroLoop: T118 a second tap on the Search tab leaves the search and goes back to Search's own page.
+    val backToStart by rememberUpdatedState {
+        ExploreHolder.list = null
+        returnToMainSearch()
+    }
+    LaunchedEffect(startEvents) { startEvents.collect { backToStart() } }
 
     LaunchedEffect(Unit) {
         searchViewModel.shared.refreshSearchHistory()

@@ -209,7 +209,12 @@ fun MetrolistNavigationScaffold(
                 hapticManager.perform(HapticEvent.PRESS)
                 val shouldScrollToTop =
                     navigationState.topLevelRoute == screen &&
-                        (screen == Screen.Home || screen == Screen.Library)
+                        (
+                            screen == Screen.Home ||
+                                screen == Screen.Library ||
+                                // MetroLoop: T118 a second tap on Search, on Search itself, goes back to its own page
+                                (screen == Screen.Search && navigationState.backStacks[screen]?.lastOrNull() == Screen.Search)
+                        )
                 navigator.navigate(screen)
                 if (shouldScrollToTop) onScrollToTop(screen)
             }

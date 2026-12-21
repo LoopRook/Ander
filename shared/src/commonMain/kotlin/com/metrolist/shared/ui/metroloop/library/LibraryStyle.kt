@@ -71,6 +71,9 @@ private val SHADOW_DROP = 6.dp
 private const val SHADOW_LAYERS = 5
 private const val SHADOW_LAYER_ALPHA = 0.05f
 
+/** Slate's sheet's distance from the screen's edge. */
+internal fun librarySheetSide(): Dp = SHEET_SIDE
+
 /** How many covers stand beside each other until the owner pinches the grid to another number. */
 internal const val LIBRARY_COLUMNS = 3
 
@@ -313,7 +316,8 @@ private fun DrawScope.drawSheet(
     top: Float,
     bottom: Float,
 ) {
-    val left = SHEET_SIDE.toPx()
+    // One pixel in from the bar's edge: the same edge on both would let the light sheet's softened rim show beside the bar.
+    val left = SHEET_SIDE.toPx() + 1f
     val width = size.width - left * 2
     val shadow = homeBShadow(look).copy(alpha = SHADOW_LAYER_ALPHA)
     for (layer in SHADOW_LAYERS downTo 1) {
