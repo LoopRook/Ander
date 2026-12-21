@@ -522,11 +522,12 @@ object SongLikeState {
         val savedOrder =
             if (Settings.shared.likedSongsOrderCustomized) savedCustomOrder(Settings.shared.likedSongsOrderAccount) else null
         val pending = pendingVotes().toMutableMap()
-        val locallyLikedIds = pending.filterValues { it == SongVote.LIKE }.keys + activeRefresh?.likedIds.orEmpty()
         val remoteIds = songs.mapTo(mutableSetOf(), SongItem::id)
         pending.entries.removeAll { (id, vote) ->
             (vote == SongVote.LIKE && id in remoteIds) || (vote == SongVote.INDIFFERENT && id !in remoteIds)
         }
+        // MetroLoop: T121 read after the account's confirmed likes leave the pending list, so they take the account's place.
+        val locallyLikedIds = pending.filterValues { it == SongVote.LIKE }.keys + activeRefresh?.likedIds.orEmpty()
         savePendingVotes(pending)
         songs.filter { pending[it.id] == null }.forEach { removeDislike(it.id, sync = false) }
         val pendingLikes = _likedSongsFlow.value.filter { it.isLocal || pending[it.id] == SongVote.LIKE }

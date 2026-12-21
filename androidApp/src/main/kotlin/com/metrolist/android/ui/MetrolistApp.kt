@@ -334,6 +334,7 @@ import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.defaultOpenTabScreen
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.LocalIsInPipMode
@@ -1500,6 +1501,17 @@ fun MetrolistApp(
                                     focusManager.clearFocus(force = true)
                                     keyboardController?.hide()
                                 }
+                            }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+
+                    // MetroLoop: T121 likes made in other apps (Now Playing, YouTube Music) arrive when Ander comes back,
+                    // at most once every five minutes; the sync keeps that limit and skips when signed out.
+                    DisposableEffect(lifecycleOwner) {
+                        val observer =
+                            LifecycleEventObserver { _, event ->
+                                if (event == Lifecycle.Event.ON_RESUME) SongLikeState.refreshLikesFromRemoteAsync()
                             }
                         lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
