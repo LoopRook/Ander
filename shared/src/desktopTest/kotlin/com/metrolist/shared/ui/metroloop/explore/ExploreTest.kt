@@ -493,7 +493,8 @@ class ExploreTest {
     @Test
     fun aMoodAskedForTwiceAtOnceIsReadOnce() =
         runTest {
-            val source = Source().apply {
+            val source =
+                Source().apply {
                     firstSections = listOf(own, people)
                     whileMood = { delay(100) }
                 }

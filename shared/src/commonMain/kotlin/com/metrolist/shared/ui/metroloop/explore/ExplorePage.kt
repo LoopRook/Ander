@@ -82,8 +82,8 @@ import com.metrolist.shared.ui.metroloop.library.librarySide
 import com.metrolist.shared.ui.metroloop.library.libraryTopPadding
 import com.metrolist.shared.ui.metroloop.library.onSheet
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
-import kotlin.math.abs
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 private const val DESIGN_WIDTH = 392f
 private const val SIDE = 20f
