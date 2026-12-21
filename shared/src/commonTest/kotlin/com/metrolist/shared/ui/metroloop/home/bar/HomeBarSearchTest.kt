@@ -208,4 +208,11 @@ class HomeBarSearchTest {
         assertEquals(30.dp, homeBarCorner(HomeStyle.HOME_A, HomeBarShape.FLOATING))
         assertEquals(26.dp, homeBarCorner(HomeStyle.HOME_A, HomeBarShape.EDGE))
     }
+
+    @Test
+    fun muralsBarStandsInsideItsCardsAndSlatesLinesUp() {
+        assertEquals(20.dp, homeBarSide(HomeStyle.HOME_A, HomeBarShape.FLOATING))
+        assertEquals(12.dp, homeBarSide(HomeStyle.HOME_B, HomeBarShape.FLOATING))
+        for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) assertEquals(0.dp, homeBarSide(style, HomeBarShape.EDGE))
+    }
 }

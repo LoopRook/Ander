@@ -15,6 +15,20 @@ import com.metrolist.shared.settings.HomeStyle
 /** Side margin of the floating home bar, matching `.bar0.float` (12 dp). */
 val HomeBarFloatingHorizontalMargin: Dp = 12.dp
 
+/** T119: Mural's floating bar stands this far in from the screen's edge, a step inside its cards' 12 dp. */
+val HomeBarMuralSideMargin: Dp = 20.dp
+
+/** How far the bar, and the mini player in it, stands from the screen's sides. Slate's lines up with its sheets and cards. */
+fun homeBarSide(
+    style: HomeStyle,
+    shape: HomeBarShape,
+): Dp =
+    when {
+        shape == HomeBarShape.EDGE -> 0.dp
+        style == HomeStyle.HOME_B -> HomeBarFloatingHorizontalMargin
+        else -> HomeBarMuralSideMargin
+    }
+
 /** Gap between the floating home bar and the system bottom area, matching `.bar0.float` (14 dp). */
 val HomeBarFloatingBottomMargin: Dp = 14.dp
 
