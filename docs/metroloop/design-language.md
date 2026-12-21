@@ -81,6 +81,23 @@ Square panels floating at different depths in front of a grey wall.
 - **Glass cubes:** for one or two small extras. A treat, not a list.
 - **Paper bar:** the bar is a sheet of paper, dark in the light theme and light in the dark one, with corners of 2. The mini player has a square cover and square buttons, and the song's progress is a thin red line along the bar's bottom edge (above the tabs when the bar fills the screen's edge).
 
+## Settings
+
+Settings follows the long-list rule of each style (owner, T124 round 1). Code: `shared/.../ui/settings/SettingsLook.kt` and `SettingsLookParts.kt`; the classic look, tablets, landscape and desktop keep Metrolist's.
+
+| | Mural | Slate |
+|---|---|---|
+| Rows | On the page, no box, at least 66 high; text 20 from the edge. Pressed: a pill in the panel colour, corners 32 | On one white sheet per group, 12 from the edge, rows 16 inside, at least 72 high, a 1 line between rows |
+| Page icon | In a 44 circle in the panel colour | Bare, in the ink |
+| Group heading | ExtraBold 22 | Bold 24, on the wall |
+| Page title | Black 60, -0.06 em, shrinks to fit one line (as Library) | Bold 54, -0.05 em, shrinks to fit one line |
+| Search box | Fully round, 52 high, panel colour, at the top | Square paper panel, 52 high, at the top |
+| Switch | Round track 52 by 32, black when on, white round thumb | Square track 52 by 28, dark when on (never red), square thumb |
+| Slider | A 4 line in the ink to a round 20 knob | A 2 line, 4 in the ink up to a small square knob |
+| Choice opened | A white card, corners 32; the chosen line is a black pill | Square panels; the chosen one dark and 3 forward |
+| Dialogs | Panel colour, corners 32 | The sheet, corners 2 |
+| Back button | In a 48 circle in the panel colour | Plain (no boxes around top buttons) |
+
 ## Custom
 
 The owner of the phone picks the colours; the app moves a picked colour lighter or darker only as far as it needs to read.

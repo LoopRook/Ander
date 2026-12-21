@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,8 +69,17 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.LocalSettingsLook
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
+import com.metrolist.shared.ui.settings.SettingsLookHeading
+import com.metrolist.shared.ui.settings.SettingsLookIcon
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.rememberSettingsPageScrollBehavior
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
+import com.metrolist.shared.ui.settings.settingsLookRowShape
+import com.metrolist.shared.ui.settings.settingsLookTextStyle
+import com.metrolist.shared.ui.settings.settingsLookTitleStyle
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
@@ -168,6 +178,15 @@ fun SettingsSubScreenGroup(
     Column(
         modifier = Modifier.fillMaxWidth().focusGroup(),
     ) {
+        // MetroLoop: T124 the style's heading in Mural and Slate.
+        if (LocalSettingsLook.current != null && title != null) {
+            SettingsLookHeading(
+                title = if (isBeta) "$title ${stringResource(Res.string.beta_tag)}" else title,
+                description = description,
+            )
+            content()
+            return@Column
+        }
         title?.let {
             Text(
                 text = if (isBeta) "$it ${stringResource(Res.string.beta_tag)}" else it,
@@ -217,7 +236,7 @@ fun SettingsSubScreenGroup(
         if (items.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap),
             ) {
                 items.forEachIndexed { index, item ->
                     SettingsSubScreenItemRow(
@@ -238,10 +257,25 @@ internal fun SettingsSubScreenItemRow(
     isFirst: Boolean = false,
     isLast: Boolean = false,
 ) {
+    // MetroLoop: T124 in Slate the row stands on the sheet and takes the sheet's colours.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        SettingsSubScreenItemRowContent(item, isFirst, isLast)
+    }
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun SettingsSubScreenItemRowContent(
+    item: SettingsSubScreenItem,
+    isFirst: Boolean,
+    isLast: Boolean,
+) {
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
     val isTv = LocalIsTv.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
+    val shape = if (look != null) settingsLookRowShape(look, isFirst, isLast) else segmentedGroupShape(isFirst, isLast, isPressed)
     val backgroundColor by animateColorAsState(
         targetValue =
             if (isPressed) {
@@ -258,11 +292,13 @@ internal fun SettingsSubScreenItemRow(
                 Modifier
                     .fillMaxWidth()
                     .focusProperties { canFocus = item.enabled && item.onClick != null }
-                    .padding(horizontal = 16.dp)
-                    .clip(shape)
-                    .background(
-                        color = backgroundColor,
-                        shape = shape,
+                    .padding(horizontal = metrics.groupSide)
+                    .then(
+                        if (look != null) {
+                            Modifier.heightIn(min = metrics.rowMinHeight).settingsLookRow(look, isFirst, isLast, isPressed)
+                        } else {
+                            Modifier.clip(shape).background(color = backgroundColor, shape = shape)
+                        },
                     ).tvFocusHighlight(shape)
                     .then(
                         if (item.checked != null) {
@@ -283,12 +319,16 @@ internal fun SettingsSubScreenItemRow(
                             )
                         },
                     ).padding(
-                        horizontal = 16.dp,
-                        vertical = 16.dp,
+                        horizontal = metrics.rowSide,
+                        vertical = metrics.rowVertical,
                     ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            item.icon?.let { icon ->
+            if (look != null && item.icon != null) {
+                SettingsLookIcon(look, item.icon, item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurface })
+                Spacer(modifier = Modifier.width(14.dp))
+            }
+            item.icon?.takeIf { look == null }?.let { icon ->
                 Box(
                     modifier = Modifier.size(32.dp),
                     contentAlignment = Alignment.Center,
@@ -309,7 +349,7 @@ internal fun SettingsSubScreenItemRow(
                 Text(
                     text = if (item.isBeta) "${item.title} ${stringResource(Res.string.beta_tag)}" else item.title,
                     style =
-                        MaterialTheme.typography.bodyLarge.copy(
+                        (if (look != null) settingsLookTitleStyle() else MaterialTheme.typography.bodyLarge).copy(
                             color =
                                 if (!item.enabled) {
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -326,7 +366,7 @@ internal fun SettingsSubScreenItemRow(
                     Text(
                         text = desc,
                         style =
-                            MaterialTheme.typography.bodyMedium.copy(
+                            (if (look != null) settingsLookTextStyle() else MaterialTheme.typography.bodyMedium).copy(
                                 color =
                                     if (!item.enabled) {
                                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)

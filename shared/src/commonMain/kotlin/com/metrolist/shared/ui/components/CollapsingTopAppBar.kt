@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -32,10 +33,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -47,15 +53,19 @@ fun CollapsingTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior?,
+    // MetroLoop: T124 a style's own big title (Mural, Slate): its largest size, shrinking to fit one line, and its margin.
+    expandedTitleStyle: TextStyle? = null,
+    titleInset: Dp = 16.dp,
 ) {
     val fraction = scrollBehavior?.state?.collapsedFraction?.coerceIn(0f, 1f) ?: 0f
     val typography = MaterialTheme.typography
     val collapsedHeight =
         maxOf(TopAppBarDefaults.LargeAppBarCollapsedHeight, with(LocalDensity.current) { typography.titleLarge.lineHeight.toDp() } + 16.dp)
+    val expandedTitleLine = expandedTitleStyle?.lineHeightSp() ?: typography.displaySmall.lineHeight
     val expandedHeight =
         maxOf(
             TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
-            collapsedHeight + with(LocalDensity.current) { typography.displaySmall.lineHeight.toDp() } + 16.dp,
+            collapsedHeight + with(LocalDensity.current) { expandedTitleLine.toDp() } + 16.dp,
         )
 
     val dragModifier =
@@ -91,7 +101,21 @@ fun CollapsingTopAppBar(
                     Box(Modifier.padding(start = 4.dp)) { navigationIcon() }
                 }
                 Box {
-                    if (title != null) {
+                    if (title != null && expandedTitleStyle != null) {
+                        val size = lerp(expandedTitleStyle.fontSize, typography.titleLarge.fontSize, fraction)
+                        // As Library's title: the smallest size does not grow with the phone's text size.
+                        val smallest = (TITLE_SMALLEST_SP / LocalDensity.current.fontScale.coerceAtLeast(1f)).coerceAtMost(size.value).sp
+                        Text(
+                            text = title,
+                            color = colors.titleContentColor,
+                            style = expandedTitleStyle.copy(fontSize = size),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = size, stepSize = 1.sp),
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    } else if (title != null) {
                         Text(
                             text = title,
                             color = colors.titleContentColor,
@@ -116,7 +140,7 @@ fun CollapsingTopAppBar(
             val controlsConstraints = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = toolbarHeight)
             val navigation = measurables[0].measure(controlsConstraints)
             val actionsPlaceable = measurables[2].measure(controlsConstraints)
-            val inset = 16.dp.roundToPx()
+            val inset = titleInset.roundToPx()
             val titleHeight =
                 measurables[1]
                     .minIntrinsicHeight((constraints.maxWidth - 2 * inset).coerceAtLeast(0))
@@ -162,3 +186,8 @@ fun CollapsingTopAppBar(
         }
     }
 }
+
+private const val TITLE_SMALLEST_SP = 24f
+
+/** The line height of a title style in sp, also when it is given in em. */
+private fun TextStyle.lineHeightSp(): TextUnit = if (lineHeight.isEm) (fontSize.value * lineHeight.value).sp else lineHeight

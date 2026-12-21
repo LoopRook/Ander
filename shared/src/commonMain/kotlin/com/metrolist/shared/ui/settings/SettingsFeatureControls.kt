@@ -80,6 +80,7 @@ import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.isEnabled
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.ThemeMode
@@ -91,6 +92,8 @@ import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.library.onSheet
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.themeColorScheme
 import org.jetbrains.compose.resources.stringResource
@@ -613,14 +616,29 @@ fun SettingsMainSwitch(
                 .toDp()
         }
     val height = if (density.fontScale > 1f) (labelHeight + 32.dp).coerceAtLeast(64.dp) else 64.dp
+    // MetroLoop: T124 Mural: a round bar, black when on. Slate: a square panel, dark when on.
+    val look = LocalSettingsLook.current
+    val slate = look?.style == HomeStyle.HOME_B
+    val shape = if (slate) RoundedCornerShape(2.dp) else CircleShape
+    val surface =
+        when {
+            look == null -> Modifier.clip(shape).background(if (checked) colors.primaryContainer else colors.settingsRowContainerColor())
+            slate -> Modifier.homeBPanel(look, dark = checked).clip(shape)
+            else -> Modifier.clip(shape).background(if (checked) colors.primary else look.panel)
+        }
+    val labelColor =
+        when {
+            look == null -> if (checked) colors.onPrimaryContainer else colors.onSurface
+            slate -> if (checked) look.panel else look.onSheet().ink
+            else -> if (checked) colors.onPrimary else colors.onSurface
+        }
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(height)
-                .clip(CircleShape)
-                .background(if (checked) colors.primaryContainer else colors.settingsRowContainerColor())
-                .focusOutline(CircleShape)
+                .then(surface)
+                .focusOutline(shape)
                 .toggleable(
                     value = checked,
                     enabled = enabled,
@@ -641,7 +659,7 @@ fun SettingsMainSwitch(
             maxLines = 1,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Medium,
-            color = (if (checked) colors.onPrimaryContainer else colors.onSurface).copy(alpha = if (enabled) 1f else 0.38f),
+            color = labelColor.copy(alpha = if (enabled) 1f else 0.38f),
         )
         ExpressiveSwitch(
             checked = checked,

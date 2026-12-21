@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsLookSwitch
 
 @Composable
 fun ExpressiveSwitch(
@@ -22,6 +24,11 @@ fun ExpressiveSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    // MetroLoop: T124 inside Settings with Mural or Slate on, the style's own switch.
+    LocalSettingsLook.current?.let { look ->
+        SettingsLookSwitch(look, checked, onCheckedChange, modifier, enabled)
+        return
+    }
     val haptics = rememberMetrolistHaptics()
     Switch(
         checked = checked,

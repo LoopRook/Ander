@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.settings_reset_to_default
@@ -54,11 +55,20 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
     onValueChange: (Float) -> Unit,
 ) {
     custom(id, title, description, enabled) { onSettingValueChanged ->
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
+        val styled = LocalSettingsLook.current != null // MetroLoop: T124
+        val metrics = settingsLookMetrics()
+        Column(Modifier.fillMaxWidth().padding(start = metrics.rowSide, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge)
-                    Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(title, style = if (styled) settingsLookTitleStyle() else MaterialTheme.typography.bodyLarge)
+                    Text(
+                        valueLabel,
+                        style =
+                            MaterialTheme.typography.labelLarge.let {
+                                if (styled) it.copy(fontWeight = FontWeight.ExtraBold) else it
+                            },
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 SettingsResetButton(enabled = enabled && value != defaultValue) {
                     onValueChange(defaultValue)
@@ -68,7 +78,7 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
             description?.let {
                 Text(
                     it,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (styled) settingsLookTextStyle() else MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 8.dp),
                 )
@@ -78,13 +88,33 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
             detents.reset(value)
             val sliderState = remember(range, steps) { SliderState(value = value, trackRange = range, steps = steps) }
             sliderState.value = value
+            val sliderChange: (Float) -> Unit = {
+                if (detents.moved(it)) haptics.perform(HapticEvent.SEGMENT_TICK)
+                onValueChange(it)
+                onSettingValueChanged()
+            }
+            val sliderModifier =
+                Modifier
+                    .retainPlaybackKeyFocus()
+                    .fillMaxWidth()
+                    .padding(end = 8.dp)
+                    .semantics { contentDescription = title }
+            val look = LocalSettingsLook.current
+            if (look != null) {
+                // MetroLoop: T124 the style's thin line and knob; it snaps to the same steps, without tick marks.
+                Slider(
+                    state = sliderState,
+                    onValueChange = sliderChange,
+                    enabled = enabled,
+                    thumb = { SettingsLookSliderThumb(look, enabled) },
+                    track = { SettingsLookSliderTrack(look, settingsSliderFraction(it.value, range), enabled) },
+                    modifier = sliderModifier,
+                )
+                return@custom
+            }
             Slider(
                 state = sliderState,
-                onValueChange = {
-                    if (detents.moved(it)) haptics.perform(HapticEvent.SEGMENT_TICK)
-                    onValueChange(it)
-                    onSettingValueChanged()
-                },
+                onValueChange = sliderChange,
                 enabled = enabled,
                 // Dense steps draw a row of touching dots; keep the snapping but hide the ticks.
                 colors =
@@ -93,12 +123,7 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
                     } else {
                         SliderDefaults.colors()
                     },
-                modifier =
-                    Modifier
-                        .retainPlaybackKeyFocus()
-                        .fillMaxWidth()
-                        .padding(end = 8.dp)
-                        .semantics { contentDescription = title },
+                modifier = sliderModifier,
             )
         }
     }

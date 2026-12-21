@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -58,13 +59,17 @@ internal fun SettingsDialogSurface(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    // MetroLoop: T124 Mural: a white card with corners 32; Slate: a square sheet with the sheet's colours.
+    val look = LocalSettingsLook.current
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.widthIn(min = 280.dp, max = 560.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            content()
+        SettingsSheetTheme(look) {
+            Surface(
+                modifier = Modifier.widthIn(min = 280.dp, max = 560.dp),
+                shape = if (look != null) RoundedCornerShape(settingsLookMetrics().popupCorner) else MaterialTheme.shapes.extraLarge,
+                color = look?.panel ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                content()
+            }
         }
     }
 }
