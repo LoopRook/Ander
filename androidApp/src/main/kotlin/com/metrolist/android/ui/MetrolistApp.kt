@@ -1506,12 +1506,11 @@ fun MetrolistApp(
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                     }
 
-                    // MetroLoop: T121 likes made in other apps (Now Playing, YouTube Music) arrive when Ander comes back,
-                    // at most once every five minutes; the sync keeps that limit and skips when signed out.
+                    // MetroLoop: T121 likes made in other apps (Now Playing, YouTube Music) arrive when Ander comes back.
                     DisposableEffect(lifecycleOwner) {
                         val observer =
                             LifecycleEventObserver { _, event ->
-                                if (event == Lifecycle.Event.ON_RESUME) SongLikeState.refreshLikesFromRemoteAsync()
+                                if (event == Lifecycle.Event.ON_RESUME) SongLikeState.refreshLikesOnResume()
                             }
                         lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }

@@ -762,6 +762,26 @@ object SongLikeState {
         }
     }
 
+    @Volatile private var lastResumeRefreshAt: Long? = null
+
+    /**
+     * MetroLoop: T121 fetches the account's likes when the app comes back, so likes made in other apps
+     * (Now Playing, YouTube Music) arrive. At most once every five minutes, even while a vote waits for the
+     * account (the sync itself skips its limit then), and never when signed out. True when it started a fetch.
+     */
+    fun refreshLikesOnResume(
+        nowMs: Long = Clock.System.now().toEpochMilliseconds(),
+        signedIn: Boolean = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable(),
+        refresh: () -> Unit = ::refreshLikesFromRemoteAsync,
+    ): Boolean {
+        if (!signedIn) return false
+        val last = lastResumeRefreshAt
+        if (last != null && nowMs - last in 0 until LIBRARY_REFRESH_TTL_MILLIS) return false
+        lastResumeRefreshAt = nowMs
+        refresh()
+        return true
+    }
+
     fun refreshLikesFromRemoteAsync() {
         scope.launch { refreshLikesFromRemote(force = false) }
     }
