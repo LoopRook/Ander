@@ -226,7 +226,8 @@ fun AboutScreen(
             )
 
             CollaboratorsList(
-                contributors = listOf(AboutContributors.anderCreator), // MetroLoop: T123 Metrolist shows only in the Built on Metrolist link
+                // MetroLoop: T123 Metrolist shows only in the Built on Metrolist link
+                contributors = listOf(AboutContributors.anderCreator),
                 text = text,
                 title = text.creatorSection,
                 avatarSize = 64.dp,
