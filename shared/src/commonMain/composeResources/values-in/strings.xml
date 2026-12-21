@@ -1515,7 +1515,6 @@
     <string name="try_again">Coba lagi</string>
     <string name="play_on_app">Putar di Ander</string>
     <string name="re_listen">Dengarkan lagi</string>
-    <string name="stands_with_palestine">Proyek ini mendukung Palestina</string>
     <string name="mini_player_subscribe_artist">Berlangganan artis</string>
     <string name="playlist_order_original">Urutan playlist</string>
     <string name="subscribed_to_artist">Berlangganan ke %1$s</string>
@@ -2300,8 +2299,6 @@
     <string name="menu_seek_forward">Lompat maju</string>
     <string name="menu_seek_backward">Lompat mundur</string>
     <string name="menu_repeat_off">Nonaktif</string>
-    <string name="credits_collaborators_section">Kolaborator</string>
-    <string name="credits_leads_section">Pemimpin</string>
     <string name="credits_creator_section">Kreator</string>
     <string name="settings_sound">Suara</string>
     <string name="appearance_floating_bottom_nav">Bar navigasi mengambang</string>

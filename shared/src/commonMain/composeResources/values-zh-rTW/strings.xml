@@ -700,7 +700,6 @@
     <string name="explicit_only_desc">隱藏沒有兒童不宜標記的歌曲</string>
     <string name="bottom_sheet_pane_title">底下張</string>
     <string name="credits_multiplatform_developer">跨平台開發人員</string>
-    <string name="credits_collaborators_section">合作者</string>
     <string name="credits_creator_section">創作者</string>
     <string name="advanced">進階</string>
     <string name="integration_on">啟用</string>
@@ -761,7 +760,6 @@
     <string name="unblock_artist_title">確定要解除封鎖這位藝人嗎？</string>
     <string name="song_details">歌曲詳細資訊</string>
     <string name="unblock_artist_message">允許「%1$s」再次在佇列，推薦的歌曲與統計中出現嗎？</string>
-    <string name="credits_leads_section">領頭開發人員</string>
     <string name="device_connect_peer_details">%1$s\n%2$s</string>
     <string name="devtools_render_backend">渲染後端</string>
     <string name="devtools_render_backend_description">重啟應用程式以套用變更。</string>

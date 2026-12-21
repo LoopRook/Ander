@@ -1960,7 +1960,6 @@
     <string name="try_again">Riprova</string>
     <string name="play_on_app">Riproduci su Ander</string>
     <string name="re_listen">Riascolta</string>
-    <string name="stands_with_palestine">Questo progetto supporta la Palestina</string>
     <string name="mini_player_subscribe_artist">Iscriviti all'artista</string>
     <string name="mini_player_unsubscribe_artist">Disiscriviti dall'artista</string>
     <string name="subscribed_to_artist">Ti sei iscritto a %1$s</string>
@@ -1994,8 +1993,6 @@
     <string name="delete_upload_question">Eliminare questo caricamento da YouTube Music?</string>
     <string name="like_all">Mi piace tutto</string>
     <string name="dislike_all">Metti “Non mi piace” a tutto</string>
-    <string name="credits_collaborators_section">Collaboratori</string>
-    <string name="credits_leads_section">Responsabili</string>
     <string name="credits_creator_section">Creatore</string>
     <string name="downloads_empty">Nessun download in corso</string>
     <string name="downloads_empty_hint">I brani salvati per l'ascolto offline saranno mostrati qui durante il download.</string>
@@ -2599,12 +2596,10 @@
     <string name="listen_together_custom_server_name">Server personalizzato</string>
     <string name="add_to_library">Aggiungi alla libreria</string>
     <string name="spotify_import_create_new_local_playlist">Crea una nuova playlist locale</string>
-    <string name="updates_nightly_builds_desc">Ricevi una nuova versione a ogni cambiamento. Le versioni nightly potrebbero essere instabili.</string>
     <string name="window_title_now_playing">%1$s • %2$s</string>
     <string name="desktop_omarchy_unsupported">Ander non supporta Omarchy. Usa un'altra distribuzione Linux, Windows 10 o versioni successive, oppure macOS.</string>
     <string name="listen_together_custom_server_maintainer">Utente</string>
     <string name="listen_together_location_poland">Polonia</string>
-    <string name="updates_nightly_builds">Versioni nightly</string>
     <string name="search_episodes">Cerca episodi</string>
     <string name="duration_three_units">%1$s, %2$s, %3$s</string>
     <string name="switch_to_video">Passa al video</string>

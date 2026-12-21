@@ -103,8 +103,6 @@
     <string name="upload_already_exists">This song is already in your YouTube Music uploads.</string>
     <string name="delete_upload">Delete upload</string>
     <string name="delete_upload_question">Delete this upload from YouTube Music?</string>
-    <string name="credits_collaborators_section">Collaborators</string>
-    <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
     <string name="metroeq">MetroEQ</string>
     <string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>

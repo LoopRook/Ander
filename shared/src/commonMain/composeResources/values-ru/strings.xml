@@ -2151,8 +2151,6 @@
     <string name="history_playlist_monthly">Топ за месяц</string>
     <string name="hide_recent_searches">Не показывать «Из недавних запросов»</string>
     <string name="credits_multiplatform_developer">Мультиплатформенный разработчик</string>
-    <string name="credits_collaborators_section">Соавторы</string>
-    <string name="credits_leads_section">Ведущие</string>
     <string name="credits_creator_section">Создатель</string>
     <string name="advanced">Дополнительные</string>
     <string name="integration_on">Включено</string>
@@ -2423,7 +2421,6 @@
     <string name="try_again">Попробовать ещё раз</string>
     <string name="play_on_app">Воспроизвести в Ander</string>
     <string name="re_listen">Прослушать ещё раз</string>
-    <string name="stands_with_palestine">Этот проект поддерживает Палестину</string>
     <string name="about_play_favorite_song">Включить любимую песню этого участника?</string>
     <string name="recognition_match_found">Найдено совпадение</string>
     <string name="recognition_listening_hint">Поднесите телефон к источнику музыки</string>
@@ -2675,10 +2672,8 @@
     <string name="account_downloading_nightly_update">Загрузка ночной сборки</string>
     <string name="account_nightly_update_available">Доступна новая ночная сборка</string>
     <string name="tray_hide_miniplayer">Скрыть мини-плеер</string>
-    <string name="updates_nightly_builds_desc">После каждого изменения будет создаваться новая сборка. Ночные сборки могут быть нестабильными.</string>
     <string name="playlist_lock">Заблокировать</string>
     <string name="search_episodes">Поиск выпусков</string>
-    <string name="updates_nightly_builds">Ночные сборки</string>
     <string name="add_to_library">Добавить в библиотеку</string>
     <string name="support_prompt_title">Нравится приложение?</string>
     <string name="support_prompt_message">Помогите развитию Metrolist, поддержав его разработчиков. Нажмите на любого из них, чтобы открыть страницу поддержки.</string>

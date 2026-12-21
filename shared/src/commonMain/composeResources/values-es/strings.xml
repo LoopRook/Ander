@@ -2044,7 +2044,6 @@
     <string name="try_again">Intenta de nuevo</string>
     <string name="play_on_app">Reproducir en Ander</string>
     <string name="re_listen">Escuchar de nuevo</string>
-    <string name="stands_with_palestine">Este proyecto está con Palestina</string>
     <string name="recognition_match_found">Coincidencia encontrada</string>
     <string name="recognition_listening_hint">Mantén tu teléfono cerca de la música</string>
     <string name="no_recognized_songs_hint">Las canciones que identifiques aparecerán aquí.</string>
@@ -2254,7 +2253,6 @@
     <string name="disable_animated_artwork_on_mobile_data_desc">Mostrar imágenes estáticas cuando se utiliza datos móviles, incluso cuando las animaciones están almacenadas en la caché</string>
     <string name="hide_recent_searches">Ocultar «De búsquedas recientes»</string>
     <string name="credits_multiplatform_developer">Desarrollador multiplataforma</string>
-    <string name="credits_collaborators_section">Colaboradores</string>
     <string name="credits_creator_section">Creador</string>
     <string name="advanced">Avanzado</string>
     <string name="integration_on">Activado</string>
@@ -2494,7 +2492,6 @@
     <string name="lyrics_editor_more">Más acciones del editor</string>
     <string name="lyrics_editor_shift_all_earlier">Desplazar todas las líneas -0.5s</string>
     <string name="lyrics_editor_shift_all_later">Desplazar todas las líneas +0.5s</string>
-    <string name="credits_leads_section">Líderes</string>
     <string name="lyrics_editor_sync">Insertar marca de tiempo en la posición actual de reproducción</string>
     <string name="lyrics_editor_revert">Volver a la letra del proveedor</string>
     <string name="lyrics_editor_revert_message">¿Quieres borrar la letra y el borrador de esta canción? Volverán a aparecer las letras proporcionadas por el proveedor.</string>

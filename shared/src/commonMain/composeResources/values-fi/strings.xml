@@ -2111,7 +2111,6 @@
     <string name="try_again">Yritä uudelleen</string>
     <string name="play_on_app">Toista Anderilla</string>
     <string name="re_listen">Nauhoita uudelleen</string>
-    <string name="stands_with_palestine">Tämä projekti tukee Palestiinaa</string>
     <string name="recognition_match_found">Vastaavuus löydettiin</string>
     <string name="recognition_listening_hint">Pidä mikrofoni lähellä soivaa kappaletta</string>
     <string name="no_recognized_songs_hint">Tunnistamasi kappaleet ilmestyvät tänne.</string>
@@ -2215,8 +2214,6 @@
     <string name="unblock_artist_title">Poista artistin esto?</string>
     <string name="unblock_artist_message">Sallitaanko "%1$s" uudestaan jonoissa, suosituksissa ja tilastoissa?</string>
     <string name="credits_multiplatform_developer">Useamman alustan kehittäjä</string>
-    <string name="credits_collaborators_section">Kehittäjät</string>
-    <string name="credits_leads_section">Johto</string>
     <string name="credits_creator_section">Luoja</string>
     <string name="advanced">Edistynyt</string>
     <string name="integration_on">Käytössä</string>

@@ -41,12 +41,10 @@ import com.metrolist.shared.generated.resources.credits_android_designer
 import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
 import com.metrolist.shared.generated.resources.credits_based_on_metrolist
-import com.metrolist.shared.generated.resources.credits_collaborators_section
 import com.metrolist.shared.generated.resources.credits_creator
 import com.metrolist.shared.generated.resources.credits_creator_section
 import com.metrolist.shared.generated.resources.credits_desktop_developer
 import com.metrolist.shared.generated.resources.credits_desktop_lead
-import com.metrolist.shared.generated.resources.credits_leads_section
 import com.metrolist.shared.generated.resources.credits_license_desc
 import com.metrolist.shared.generated.resources.credits_license_name
 import com.metrolist.shared.generated.resources.credits_lyrics_ui_services
@@ -72,8 +70,6 @@ fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
         title = sharedStringResource(Res.string.about),
         creatorSection = sharedStringResource(Res.string.credits_creator_section),
-        leadsSection = sharedStringResource(Res.string.credits_leads_section),
-        collaborators = sharedStringResource(Res.string.credits_collaborators_section),
         anderCreatorRole = sharedStringResource(Res.string.credits_ander_creator),
         creatorRole = sharedStringResource(Res.string.credits_creator),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
@@ -256,9 +252,11 @@ data class AboutCommunityLink(
 val aboutCommunityLinks: List<AboutCommunityLink> =
     listOf(
         AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/LoopRook/Ander"),
-        // Credit to the project Ander is built on; the licence link below goes to the same repository.
-        AboutCommunityLink(AboutCommunityLinkKind.METROLIST_CREDIT, "https://github.com/MetrolistGroup/Metrolist"),
     )
+
+/** MetroLoop: T123 credit to the project Ander is built on, one plain line in place of Metrolist's team lists. */
+val aboutMetrolistCredit: AboutCommunityLink =
+    AboutCommunityLink(AboutCommunityLinkKind.METROLIST_CREDIT, "https://github.com/MetrolistGroup/Metrolist")
 
 /** Credit for the player's look, motion and some of its effects; docs/metroloop/NOTICE.md has the details. */
 val aboutPlayerDesignLink: AboutCommunityLink =
@@ -270,8 +268,6 @@ val aboutLicenseLink: AboutCommunityLink =
 data class AboutScreenText(
     val title: String,
     val creatorSection: String,
-    val leadsSection: String,
-    val collaborators: String,
     val anderCreatorRole: String,
     val creatorRole: String,
     val androidLeadRole: String,

@@ -274,7 +274,7 @@ Strings marked "not translated" (`translatable="false"`) exist only in the base 
 
 | String | Current text | Why it stays |
 |---|---|---|
-| `account_menu_license` | GPL-3.0 MetrolistGroup | licence line |
+| `account_menu_license` | removed in T123 | the profile menu has no licence line; About shows the licence and "Built on Metrolist" |
 | `classic_recommendations_desc` | Build Quick picks from your own listening history and play your personal YouTube up next in order | the "like Metrolist 13" clause was dropped (T91) |
 | `classic_recommendations_desc_desktop` | Play your personal YouTube up next in order | the "like Metrolist 13" clause was dropped (T91) |
 | `credits_creator` | Creator of Metrolist | credit |
@@ -283,8 +283,8 @@ Strings marked "not translated" (`translatable="false"`) exist only in the base 
 | `discord_button2_text_default` | Visit Metrolist | labels a link to upstream's repository (`DiscordDefaults.kt`, `Settings.kt`); change label and URL together |
 | `matugen_colors_description` | Use the wallpaper palette Matugen writes to ~/.config/metrolist/matugen.properties | file path the desktop app reads, not wording; renaming it is a code change |
 | `onboarding_migration_description` | We found a standalone Metrolist database. Migrate playlists, history, likes, and library data in place. You can recover the original database if migration fails. | names the old standalone Metrolist app the data comes from |
-| `equalizer_usage_warning` | The Metrolist team assumes no responsibility for your use of MetroEQ. | upstream team's disclaimer; reword only if MetroLoop issues its own |
-| `metroloop_option_metrolist` | Metrolist | fork file; names the stock Metrolist player style the option restores |
+| `equalizer_usage_warning` | The Ander team assumes no responsibility for your use of the equalizer. | MetroEQ is called Equalizer in the app since T123 |
+| `metroloop_option_metrolist` | Classic | fork file; Metrolist's old look is called Classic in Settings since T123 |
 
 **RENAME-ON-REBRAND**
 

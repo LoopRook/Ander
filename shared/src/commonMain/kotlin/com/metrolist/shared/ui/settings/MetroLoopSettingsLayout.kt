@@ -54,6 +54,8 @@ internal data class SettingsLayout(
     val pulled: Set<String> = emptySet(),
     /** Whole groups taken the same way. */
     val pulledGroups: Set<String> = emptySet(),
+    /** MetroLoop: T123 rows and groups that do nothing on this screen, left out before anything is placed. */
+    val hidden: HiddenSettings = HiddenSettings(),
 )
 
 /** The pages whose rows are sorted again. Every other page keeps its rows. */
@@ -71,7 +73,7 @@ private data class PooledRow(
 internal fun SettingsUiRegistry.arranged(layout: SettingsLayout): SettingsUiRegistry {
     val pool = mutableListOf<PooledRow>()
     val staying = mutableListOf<SettingsPageRegistration>()
-    pages.forEach { page ->
+    pages.map { it.without(layout) }.forEach { page ->
         val (taken, kept) = page.groups.partition { page.id in sortedPages || it.id == HOME_SECTIONS_GROUP }
         taken.forEach { group ->
             group.items
@@ -180,6 +182,22 @@ internal fun SettingsUiRegistry.arranged(layout: SettingsLayout): SettingsUiRegi
     val order = front.flatMap { it.pages }
     return SettingsUiRegistry(all.sortedBy { order.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }, front)
 }
+
+/**
+ * MetroLoop: T123 a group that loses all its rows here goes too, unless a row joins it later; one that never had rows stays
+ * as it was.
+ */
+private fun SettingsPageRegistration.without(layout: SettingsLayout): SettingsPageRegistration =
+    copy(
+        groups =
+            groups.mapNotNull { group ->
+                val rows = group.items.filterNot { it.id in layout.hidden.rows }
+                val joined = (id to group.id) in layout.joining.values
+                group.copy(items = rows).takeIf {
+                    group.id !in layout.hidden.groups && (rows.isNotEmpty() || group.items.isEmpty() || joined)
+                }
+            },
+    )
 
 private fun List<SettingsGroupRegistration>.merged(merges: List<SettingsMergedGroups>): List<SettingsGroupRegistration> =
     merges.fold(this) { groups, merge ->

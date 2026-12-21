@@ -1153,8 +1153,6 @@
     <string name="disable_animated_artwork_on_mobile_data_desc">एनिमेसनहरू क्यास हुँदा पनि मोबाइल डेटामा स्थिर कलाकृति देखाउनुहोस्</string>
     <string name="hide_recent_searches">"हालका खोजहरूबाट" लुकाउनुहोस्</string>
     <string name="credits_multiplatform_developer">बहु प्लेटफार्म विकासकर्ता</string>
-    <string name="credits_collaborators_section">सहयोगीहरू</string>
-    <string name="credits_leads_section">प्रमुखहरू</string>
     <string name="credits_creator_section">निर्माता</string>
     <string name="advanced">उन्नत</string>
     <string name="integration_on">चालु</string>

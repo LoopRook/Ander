@@ -2046,8 +2046,6 @@
     <string name="hide_recent_searches">“Son aramalardan” ögesini gizle</string>
     <string name="bottom_sheet_pane_title">Alt sayfa</string>
     <string name="credits_multiplatform_developer">Çoklu platform geliştiricisi</string>
-    <string name="credits_collaborators_section">Katkıda bulunanlar</string>
-    <string name="credits_leads_section">Liderler</string>
     <string name="credits_creator_section">Kurucu</string>
     <string name="advanced">Gelişmiş</string>
     <string name="integration_on">Açık</string>
@@ -2264,7 +2262,6 @@
     <string name="try_again">Tekrar deneyin</string>
     <string name="play_on_app">Ander'de çal</string>
     <string name="re_listen">Tekrar dinle</string>
-    <string name="stands_with_palestine">Bu proje Filistin'i desteklemektedir</string>
     <string name="about_play_favorite_song">En sevdikleri şarkıyı çalmak ister misiniz?</string>
     <string name="recognition_match_found">Eşleşme bulundu</string>
     <string name="recognition_listening_hint">Telefonunuzu müziğe yakın tutun</string>
