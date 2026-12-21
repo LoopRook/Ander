@@ -215,7 +215,7 @@ fun AboutScreen(
             )
 
             CollaboratorsList(
-                contributors = listOf(AboutContributors.anderCreator, AboutContributors.lead),
+                contributors = listOf(AboutContributors.anderCreator), // MetroLoop: T123 Metrolist is the one "Built on Metrolist" line
                 text = text,
                 title = text.creatorSection,
                 avatarSize = 64.dp,

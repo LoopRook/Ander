@@ -399,6 +399,8 @@ to you</item>
     <string name="metroloop_app_icon_forest">Forest</string>
     <string name="metroloop_app_icon_coral_on_navy">Coral on navy</string>
     <string name="metroloop_app_icon_lilac">Lilac</string>
+    <!-- T123: the app's own equalizer, next to "System equalizer" in the equalizer dialog. -->
+    <string name="metroloop_equalizer_ander">Ander equalizer</string>
     <!-- T106: Settings sorted by what you are changing. -->
     <string name="metroloop_settings_more">More</string>
     <string name="metroloop_settings_look">Look</string>
