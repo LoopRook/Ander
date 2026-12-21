@@ -522,11 +522,12 @@ object SongLikeState {
         val savedOrder =
             if (Settings.shared.likedSongsOrderCustomized) savedCustomOrder(Settings.shared.likedSongsOrderAccount) else null
         val pending = pendingVotes().toMutableMap()
-        val locallyLikedIds = pending.filterValues { it == SongVote.LIKE }.keys + activeRefresh?.likedIds.orEmpty()
         val remoteIds = songs.mapTo(mutableSetOf(), SongItem::id)
         pending.entries.removeAll { (id, vote) ->
             (vote == SongVote.LIKE && id in remoteIds) || (vote == SongVote.INDIFFERENT && id !in remoteIds)
         }
+        // MetroLoop: T121 read after the account's confirmed likes leave the pending list, so they take the account's place.
+        val locallyLikedIds = pending.filterValues { it == SongVote.LIKE }.keys + activeRefresh?.likedIds.orEmpty()
         savePendingVotes(pending)
         songs.filter { pending[it.id] == null }.forEach { removeDislike(it.id, sync = false) }
         val pendingLikes = _likedSongsFlow.value.filter { it.isLocal || pending[it.id] == SongVote.LIKE }
@@ -759,6 +760,26 @@ object SongLikeState {
                     GlobalInnerTube.instance.sessionSnapshot() == refresh.session
             }
         }
+    }
+
+    @Volatile private var lastResumeRefreshAt: Long? = null
+
+    /**
+     * MetroLoop: T121 fetches the account's likes when the app comes back, so likes made in other apps
+     * (Now Playing, YouTube Music) arrive. At most once every five minutes, even while a vote waits for the
+     * account (the sync itself skips its limit then), and never when signed out. True when it started a fetch.
+     */
+    fun refreshLikesOnResume(
+        nowMs: Long = Clock.System.now().toEpochMilliseconds(),
+        signedIn: Boolean = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable(),
+        refresh: () -> Unit = ::refreshLikesFromRemoteAsync,
+    ): Boolean {
+        if (!signedIn) return false
+        val last = lastResumeRefreshAt
+        if (last != null && nowMs - last in 0 until LIBRARY_REFRESH_TTL_MILLIS) return false
+        lastResumeRefreshAt = nowMs
+        refresh()
+        return true
     }
 
     fun refreshLikesFromRemoteAsync() {
