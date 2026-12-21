@@ -140,6 +140,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.metrolist.shared.ui.settings.StorageSliderRow
 import com.metrolist.shared.ui.settings.StorageSummary
@@ -570,95 +571,104 @@ fun StorageSettingsScreen(
     }
 
     PopupVisibility(visible = clearMusicVideoCacheDialog) {
-        AlertDialog(
-            onDismissRequest = { clearMusicVideoCacheDialog = false },
-            title = { Text(stringResource(Res.string.clear_music_video_cache)) },
-            text = { Text(stringResource(Res.string.clear_music_video_cache_dialog)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        launchStorageOperation {
-                            withContext(Dispatchers.IO) {
-                                musicVideoResolver.clearCache()
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            AlertDialog(
+                onDismissRequest = { clearMusicVideoCacheDialog = false },
+                title = { Text(stringResource(Res.string.clear_music_video_cache)) },
+                text = { Text(stringResource(Res.string.clear_music_video_cache_dialog)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            launchStorageOperation {
+                                withContext(Dispatchers.IO) {
+                                    musicVideoResolver.clearCache()
+                                }
+                                refreshStorageSizes()
                             }
-                            refreshStorageSizes()
-                        }
-                        clearMusicVideoCacheDialog = false
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(
-                        stringResource(Res.string.clear_music_video_cache),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { clearMusicVideoCacheDialog = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(androidStringResource(android.R.string.cancel))
-                }
-            },
-            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
+                            clearMusicVideoCacheDialog = false
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(
+                            stringResource(Res.string.clear_music_video_cache),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { clearMusicVideoCacheDialog = false }, shapes = ButtonDefaults.shapes()) {
+                        Text(androidStringResource(android.R.string.cancel))
+                    }
+                },
+                containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
+        }
     }
 
     PopupVisibility(visible = showFolderImportOffer) {
-        AlertDialog(
-            onDismissRequest = { showFolderImportOffer = false },
-            title = { Text(stringResource(Res.string.folder_import_find)) },
-            text = { Text(stringResource(Res.string.folder_import_offer_message)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showFolderImportOffer = false
-                        startFolderImport()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.folder_import_start)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFolderImportOffer = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.folder_import_not_now))
-                }
-            },
-            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-            shape = settingsDialogShape(RoundedCornerShape(24.dp)),
-        )
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            AlertDialog(
+                onDismissRequest = { showFolderImportOffer = false },
+                title = { Text(stringResource(Res.string.folder_import_find)) },
+                text = { Text(stringResource(Res.string.folder_import_offer_message)) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showFolderImportOffer = false
+                            startFolderImport()
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.folder_import_start)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showFolderImportOffer = false }, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(Res.string.folder_import_not_now))
+                    }
+                },
+                containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                shape = settingsDialogShape(RoundedCornerShape(24.dp)),
+            )
+        }
     }
 
     PopupVisibility(visible = folderImportRunning) {
         val progress = folderImportProgress
-        AlertDialog(
-            onDismissRequest = { cancelFolderImport() },
-            title = { Text(stringResource(Res.string.folder_import_find)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        if (progress?.saving == true) {
-                            stringResource(
-                                Res.string.folder_import_saving,
-                                progress.savedSongs,
-                                progress.totalMatches,
-                            )
-                        } else {
-                            stringResource(
-                                Res.string.folder_import_scanning,
-                                progress?.scannedFiles ?: 0,
-                                progress?.totalFiles ?: 0,
-                            )
-                        },
-                    )
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { cancelFolderImport() }, shapes = ButtonDefaults.shapes()) {
-                    Text(androidStringResource(android.R.string.cancel))
-                }
-            },
-            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-            shape = settingsDialogShape(RoundedCornerShape(24.dp)),
-        )
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            AlertDialog(
+                onDismissRequest = { cancelFolderImport() },
+                title = { Text(stringResource(Res.string.folder_import_find)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            if (progress?.saving == true) {
+                                stringResource(
+                                    Res.string.folder_import_saving,
+                                    progress.savedSongs,
+                                    progress.totalMatches,
+                                )
+                            } else {
+                                stringResource(
+                                    Res.string.folder_import_scanning,
+                                    progress?.scannedFiles ?: 0,
+                                    progress?.totalFiles ?: 0,
+                                )
+                            },
+                        )
+                        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { cancelFolderImport() }, shapes = ButtonDefaults.shapes()) {
+                        Text(androidStringResource(android.R.string.cancel))
+                    }
+                },
+                containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                shape = settingsDialogShape(RoundedCornerShape(24.dp)),
+            )
+        }
     }
 
     val finishedImport = folderImportResult
@@ -676,77 +686,83 @@ fun StorageSettingsScreen(
                     finishedImport.unmatchedFiles,
                     finishedImport.unmatchedFiles,
                 )
-            AlertDialog(
-                onDismissRequest = { folderImportResult = null },
-                title = { Text(stringResource(Res.string.folder_import_finished)) },
-                text = { Text("$found. $unmatched.") },
-                confirmButton = {
-                    TextButton(onClick = { folderImportResult = null }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.ok))
-                    }
-                },
-                containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-                shape = settingsDialogShape(RoundedCornerShape(24.dp)),
-            )
+            // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+            SettingsSheetTheme(LocalSettingsLook.current) {
+                AlertDialog(
+                    onDismissRequest = { folderImportResult = null },
+                    title = { Text(stringResource(Res.string.folder_import_finished)) },
+                    text = { Text("$found. $unmatched.") },
+                    confirmButton = {
+                        TextButton(onClick = { folderImportResult = null }, shapes = ButtonDefaults.shapes()) {
+                            Text(stringResource(Res.string.ok))
+                        }
+                    },
+                    containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    shape = settingsDialogShape(RoundedCornerShape(24.dp)),
+                )
+            }
         }
     }
 
     PopupVisibility(visible = showCacheWarningDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showCacheWarningDialog = false
-                cacheSliderRevision++
-            },
-            title = { Text(stringResource(Res.string.cache_size_warning_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        Res.string.cache_size_warning_message,
-                        formatFileSize(cacheWarningUsage),
-                        cacheWarningType,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showCacheWarningDialog = false
-                        coroutineScope.launch {
-                            isCalculatingSizes = true
-                            try {
-                                onCacheWarningConfirm()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Timber.w(e, "Failed to change cache limit")
-                                storageOperationFailed = true
-                                cacheSliderRevision++
-                            } finally {
-                                isCalculatingSizes = false
-                            }
-                        }
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            AlertDialog(
+                onDismissRequest = {
+                    showCacheWarningDialog = false
+                    cacheSliderRevision++
+                },
+                title = { Text(stringResource(Res.string.cache_size_warning_title)) },
+                text = {
                     Text(
-                        stringResource(Res.string.continue_action),
-                        color = MaterialTheme.colorScheme.error,
+                        stringResource(
+                            Res.string.cache_size_warning_message,
+                            formatFileSize(cacheWarningUsage),
+                            cacheWarningType,
+                        ),
                     )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showCacheWarningDialog = false
-                        cacheSliderRevision++
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(androidStringResource(android.R.string.cancel))
-                }
-            },
-            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showCacheWarningDialog = false
+                            coroutineScope.launch {
+                                isCalculatingSizes = true
+                                try {
+                                    onCacheWarningConfirm()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    Timber.w(e, "Failed to change cache limit")
+                                    storageOperationFailed = true
+                                    cacheSliderRevision++
+                                } finally {
+                                    isCalculatingSizes = false
+                                }
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(
+                            stringResource(Res.string.continue_action),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showCacheWarningDialog = false
+                            cacheSliderRevision++
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(androidStringResource(android.R.string.cancel))
+                    }
+                },
+                containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
+        }
     }
 
     PopupVisibility(visible = migrationFailed || folderAccessFailed) {

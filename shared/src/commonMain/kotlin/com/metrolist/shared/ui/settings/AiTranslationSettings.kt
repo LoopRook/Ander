@@ -110,11 +110,14 @@ private fun AiDialog(
     content: @Composable () -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh), // MetroLoop: T124 the style's panel
-            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-        ) { content() }
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh), // MetroLoop: T124 the style's panel
+                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+            ) { content() }
+        }
     }
 }
 

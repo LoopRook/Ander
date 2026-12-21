@@ -31,31 +31,34 @@ fun DevtoolsEnabledSwitch(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberMetrolistHaptics()
-    Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide, vertical = 8.dp),
-        shape = settingsShape(RoundedCornerShape(20.dp)), // MetroLoop: T124 the style's corners and panel
-        color = settingsCardColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .toggleable(value = enabled, role = Role.Switch, onValueChange = {
-                        haptics.toggle(it)
-                        onEnabledChange(it)
-                    })
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+    // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        Surface(
+            modifier = modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide, vertical = 8.dp),
+            shape = settingsShape(RoundedCornerShape(20.dp)), // MetroLoop: T124 the style's corners and panel
+            color = settingsCardColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.devtools_title), style = settingsRowTitleStyle(MaterialTheme.typography.titleMedium))
-                Text(
-                    stringResource(Res.string.devtools_switch_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(
+                modifier =
+                    Modifier
+                        .toggleable(value = enabled, role = Role.Switch, onValueChange = {
+                            haptics.toggle(it)
+                            onEnabledChange(it)
+                        })
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.devtools_title), style = settingsRowTitleStyle(MaterialTheme.typography.titleMedium))
+                    Text(
+                        stringResource(Res.string.devtools_switch_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                ExpressiveSwitch(checked = enabled, onCheckedChange = null)
             }
-            ExpressiveSwitch(checked = enabled, onCheckedChange = null)
         }
     }
 }

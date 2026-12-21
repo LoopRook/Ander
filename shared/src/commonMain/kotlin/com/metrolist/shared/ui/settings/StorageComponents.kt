@@ -60,6 +60,7 @@ import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
@@ -206,6 +207,7 @@ private fun StorageTile(
                 .fillMaxWidth()
                 .heightIn(min = metrics.rowMinHeight)
                 .settingsLookRow(look, isFirst, isLast, pressed)
+                .focusOutline(settingsLookRowShape(look, isFirst, isLast))
                 .then(
                     when {
                         onClick == null -> {
@@ -358,18 +360,21 @@ fun StorageConfirmationDialog(
     onConfirm: () -> Unit,
     confirmLabel: String = stringResource(Res.string.clear),
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = { Button(onClick = onConfirm, shapes = ButtonDefaults.shapes()) { Text(confirmLabel) } },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                shapes = ButtonDefaults.shapes(),
-            ) { Text(stringResource(Res.string.cancel)) }
-        },
-        containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = settingsDialogShape(RoundedCornerShape(24.dp)),
-    )
+    // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            text = { Text(message) },
+            confirmButton = { Button(onClick = onConfirm, shapes = ButtonDefaults.shapes()) { Text(confirmLabel) } },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
+            containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+            shape = settingsDialogShape(RoundedCornerShape(24.dp)),
+        )
+    }
 }

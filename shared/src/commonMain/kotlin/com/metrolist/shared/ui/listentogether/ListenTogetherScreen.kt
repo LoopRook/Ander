@@ -5,11 +5,14 @@ package com.metrolist.shared.ui.listentogether
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -667,12 +670,14 @@ fun ListenTogetherServerScreen(
             val side = settingsLookMetrics().groupSide
             Column(verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap)) {
                 servers.forEachIndexed { index, server ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
                     SettingsSheetTheme(look) {
                         Surface(
                             modifier =
                                 Modifier.fillMaxWidth().padding(horizontal = side).then(
                                     if (look != null) {
-                                        Modifier.settingsLookRow(look, index == 0, index == servers.lastIndex, pressed = false)
+                                        Modifier.settingsLookRow(look, index == 0, index == servers.lastIndex, pressed)
                                     } else {
                                         Modifier
                                     },
@@ -681,6 +686,7 @@ fun ListenTogetherServerScreen(
                             color = if (look != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
                         ) {
                             ServerRow(
+                                interactionSource = interaction,
                                 server = server,
                                 selected = server.url == selectedServerUrl,
                                 onClick = {
@@ -924,21 +930,24 @@ fun ListenTogetherLogsScreen(
                 Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(Res.string.copy_logs))
             }
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
-            shape = settingsShape(GroupShape), // MetroLoop: T124 the style's corners and panel
-            color = settingsCardColor(MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-            Text(
-                text = logText.ifBlank { stringResource(Res.string.listen_together_no_logs) },
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(20.dp)
-                        .verticalScrollWithDrag(logScrollState),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                shape = settingsShape(GroupShape), // MetroLoop: T124 the style's corners and panel
+                color = settingsCardColor(MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Text(
+                    text = logText.ifBlank { stringResource(Res.string.listen_together_no_logs) },
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(20.dp)
+                            .verticalScrollWithDrag(logScrollState),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
@@ -2368,6 +2377,7 @@ private fun TrackThumb(trackInfo: TrackInfo) {
 
 @Composable
 private fun ServerRow(
+    interactionSource: MutableInteractionSource,
     server: ListenTogetherServer,
     selected: Boolean,
     onClick: () -> Unit,
@@ -2378,7 +2388,7 @@ private fun ServerRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -2438,48 +2448,51 @@ private fun ListenTogetherTextDialog(
         }
     }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = settingsDialogShape(RoundedCornerShape(28.dp)), // MetroLoop: T124 the style's corners and panel
-            color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            Column(
-                modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).padding(28.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = settingsDialogShape(RoundedCornerShape(28.dp)), // MetroLoop: T124 the style's corners and panel
+                color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
-                OutlinedTextField(
-                    state = text,
-                    label = { Text(label) },
-                    isError = error != null,
-                    supportingText =
-                        error?.let {
-                            {
-                                Text(
-                                    text = it,
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                )
-                            }
-                        },
-                    modifier = Modifier.fillMaxWidth(),
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                Column(
+                    modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).padding(28.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
-                    TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
-                    Button(
-                        onClick = {
-                            val submitted = text.text.toString()
-                            if (!isValid(submitted.trim())) {
-                                rejectedText = submitted
-                            } else {
-                                onConfirm(submitted.trim())
-                            }
-                        },
-                        shapes = ButtonDefaults.shapes(),
-                    ) { Text(confirmText) }
+                    Text(title, style = MaterialTheme.typography.headlineSmall)
+                    OutlinedTextField(
+                        state = text,
+                        label = { Text(label) },
+                        isError = error != null,
+                        supportingText =
+                            error?.let {
+                                {
+                                    Text(
+                                        text = it,
+                                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    )
+                                }
+                            },
+                        modifier = Modifier.fillMaxWidth(),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+                        Button(
+                            onClick = {
+                                val submitted = text.text.toString()
+                                if (!isValid(submitted.trim())) {
+                                    rejectedText = submitted
+                                } else {
+                                    onConfirm(submitted.trim())
+                                }
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(confirmText) }
+                    }
                 }
             }
         }

@@ -173,6 +173,7 @@ import com.metrolist.shared.ui.settings.SettingsGroupBox
 import com.metrolist.shared.ui.settings.SettingsSlider
 import com.metrolist.shared.ui.settings.settingsCardColor
 import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsPanelScheme
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -626,7 +627,9 @@ private fun EqualizerGraph(
     val currentMaxFrequency by rememberUpdatedState(maxFrequency)
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // MetroLoop: T124 the graph stands on the style's panel: Slate's is light in every theme, so its colours come from there.
+    val panelScheme = settingsPanelScheme()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = panelScheme.onSurfaceVariant)
     val gainLabels = listOf(range, 0.0, -range).map { stringResource(Res.string.loudness_value, it.toInt().toString()) }
     val labelInset = with(density) { 16.dp.toPx() }
     val left = labelInset + gainLabels.maxOf { textMeasurer.measure(it, labelStyle).size.width }.toFloat() + with(density) { 8.dp.toPx() }
@@ -636,8 +639,8 @@ private fun EqualizerGraph(
     val bottom = with(density) { 32.dp.toPx() }
     val frequencies = listOf(100, 1000, 10000).filter { it < maxFrequency }
     val frequencyLabels = frequencies.map { stringResource(Res.string.sample_rate_value, it) }
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val lineColor = panelScheme.primary
+    val gridColor = panelScheme.outlineVariant
     val backgroundColor = settingsCardColor(MaterialTheme.colorScheme.surfaceContainer) // MetroLoop: T124 the style's panel
     val graphDescription = stringResource(Res.string.adjust_audio_equalizer)
 
