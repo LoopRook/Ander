@@ -217,11 +217,28 @@ internal fun pickedFromMoods(
     ways: List<Way>,
     picks: Map<String, MoodPicks>,
 ): Way? {
-    val shown = ways.flatMap { it.items }.mapTo(mutableSetOf()) { it.id }
+    val shown = ways.flatMap { it.items }.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
     val read = picks.filterValues { !it.failed }.withOwnLeads()
-    val leads = read.values.mapNotNullTo(mutableSetOf()) { it.items.firstOrNull()?.id }
-    val items = read.values.flatMap { it.items.drop(1) }.filter { it.id !in shown && it.id !in leads }.distinctBy { it.id }
+    val leads = read.values.mapNotNullTo(mutableSetOf()) { it.items.firstOrNull()?.plainId }
+    val items =
+        read.values
+            .flatMap { it.items.drop(1) }
+            .filter { it.plainId !in shown && it.plainId !in leads }
+            .distinctBy { it.plainId }
     return if (items.size >= WAY_MIN_ITEMS) Way(WayKind.PICKED, items) else null
+}
+
+/** The mood the wheel stands on: [chosen], or where it was hidden the next one shown after it, else the one before. */
+internal fun shownMood(
+    all: List<Chip>,
+    shown: List<Chip>,
+    chosen: String?,
+): String? {
+    if (chosen == null || shown.any { it.title == chosen }) return chosen
+    val at = all.indexOfFirst { it.title == chosen }
+    if (at < 0) return chosen
+    val titles = shown.mapTo(mutableSetOf()) { it.title }
+    return (all.drop(at + 1) + all.take(at).reversed()).firstOrNull { it.title in titles }?.title
 }
 
 /** The moods to show: one whose page came back without a single playlist has no card to show and goes. */
@@ -310,15 +327,19 @@ class Explore(
             val moods = homeMoods(home?.chips.orEmpty())
             if (ways.size < WAYS_SHOWN && ways.none { it.kind == WayKind.PICKED }) {
                 // T118: Home without enough of its editors' playlists: the first moods' own are read now, and they fill in.
-                for (mood in moods.take(PICKED_FROM_MOODS)) loadMood(mood)
-                pickedFromMoods(ways, _moodPicks.value)?.let { ways = ways + it }
+                for (mood in moods.take(PICKED_FROM_MOODS)) if (!loadMood(mood)) break
+                if (source.owner() != owner) {
+                    if (early) _state.update { it.copy(ways = emptyList(), moods = emptyList()) }
+                    return@coroutineScope
+                }
+                pickedFromMoods(ways, _moodPicks.value.allowed())?.let { ways = ways + it }
             }
             // A later page of Home that did not come is asked for again the next time the page is opened.
             val complete = home != null && whole && newReleases.await() != null && charts.await() != null
             _state.update { old ->
-                // A try that brought nothing keeps what the page already shows, and one that missed a page never shrinks it.
+                // A try that brought nothing keeps what the page already shows, and one that missed a page never replaces it.
                 old.copy(
-                    ways = if (ways.isEmpty() || (!complete && ways.size < old.ways.size)) old.ways else ways,
+                    ways = if (ways.isEmpty() || (!complete && before.ways.isNotEmpty())) before.ways.ifEmpty { old.ways } else ways,
                     moods = moods.ifEmpty { old.moods },
                     failed = ways.isEmpty() && moods.isEmpty() && old.ways.isEmpty() && old.moods.isEmpty(),
                 )

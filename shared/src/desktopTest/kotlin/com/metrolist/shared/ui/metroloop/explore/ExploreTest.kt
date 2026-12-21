@@ -218,6 +218,29 @@ class ExploreTest {
     }
 
     @Test
+    fun aReadingThatMissedAPageNeverSwapsARowForPicked() =
+        runTest {
+            val source = Source().apply { firstSections = listOf(own, people) }
+            val explore = Explore(source) { 0L }
+            explore.refresh()
+            val whole = explore.state.value.ways
+            assertTrue(WayKind.PEOPLE in kinds(whole))
+            source.firstSections = listOf(own)
+            source.later = listOf(listOf(people))
+            source.laterDown = true
+            explore.refresh(force = true)
+            assertEquals(whole, explore.state.value.ways)
+        }
+
+    @Test
+    fun theWheelGoesToTheNextMoodWhenItsMoodIsHidden() {
+        val all = listOf("A", "B", "C", "D").map { Chip(it, it) }
+        assertEquals("C", shownMood(all, all - all[1], "B"))
+        assertEquals("C", shownMood(all, listOf(all[0], all[2]), "D"))
+        assertEquals("A", shownMood(all, all, "A"))
+    }
+
+    @Test
     fun aMoodWithoutAPlaylistHasNoCard() {
         val moods = listOf(Chip("Relax", "r"), Chip("Commute", "c"), Chip("Sleep", "s"), Chip("Focus", "f"))
         val picks =
@@ -395,7 +418,7 @@ class ExploreTest {
     @Test
     fun aMoodThatFailedFirstTakesNoCardFromOneReadBeforeItsRetry() =
         runTest {
-            val source = Source()
+            val source = Source().apply { firstSections = listOf(own, people) }
             val explore = Explore(source) { 0L }
             explore.refresh()
             val (relax, sleep) = explore.state.value.moods
@@ -470,8 +493,10 @@ class ExploreTest {
     @Test
     fun aMoodAskedForTwiceAtOnceIsReadOnce() =
         runTest {
-            val source = Source().apply { firstSections = listOf(own, people)
- whileMood = { delay(100) } }
+            val source = Source().apply {
+                    firstSections = listOf(own, people)
+                    whileMood = { delay(100) }
+                }
             val explore = Explore(source) { 0L }
             explore.refresh()
             val relax =
@@ -523,7 +548,7 @@ class ExploreTest {
     @Test
     fun aMoodBeingTriedAgainDoesNotEndReadingAhead() =
         runTest {
-            val source = Source()
+            val source = Source().apply { firstSections = listOf(own, people) }
             val explore = Explore(source) { 0L }
             explore.refresh()
             val relax =

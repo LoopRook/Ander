@@ -163,6 +163,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaultKey
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import coil3.compose.AsyncImage as CoilAsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.metrolist.android.App
@@ -236,6 +237,7 @@ import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.AndroidWrappedScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
+import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherBlockedUsersScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherLogsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
@@ -406,6 +408,7 @@ import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.navigation.NavSharedTransitionLayout
+import com.metrolist.shared.ui.navigation.NavigationBackHandler as SideBackHandler // MetroLoop: T58
 import com.metrolist.shared.ui.navigation.NavigationDestination
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -437,15 +440,19 @@ import com.metrolist.shared.utils.parseYouTubeStartPositionMs
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -454,11 +461,6 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.milliseconds
-import coil3.compose.AsyncImage as CoilAsyncImage
-import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
-import com.metrolist.shared.ui.navigation.NavigationBackHandler as SideBackHandler // MetroLoop: T58
 
 private const val NAVIGATION_ROUTE_METADATA_KEY = "metrolist:route"
 
@@ -3001,7 +3003,7 @@ fun getEntryProvider(
     libraryScrollToTopEvents: SharedFlow<Long>,
     libraryViewModel: LibraryViewModel,
     onSearchResultsVisible: (Boolean) -> Unit = {},
-    searchStartEvents: SharedFlow<Long> = MutableSharedFlow(), // MetroLoop: T118
+    searchStartEvents: Flow<Long> = emptyFlow(), // MetroLoop: T118
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {

@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -305,7 +306,11 @@ fun SearchScreen(
     }
 
     // MetroLoop: T118 a second tap on the Search tab leaves the search and goes back to Search's own page.
-    LaunchedEffect(startEvents) { startEvents.collect { returnToMainSearch() } }
+    val backToStart by rememberUpdatedState {
+        ExploreHolder.list = null
+        returnToMainSearch()
+    }
+    LaunchedEffect(startEvents) { startEvents.collect { backToStart() } }
 
     LaunchedEffect(Unit) {
         searchViewModel.shared.refreshSearchHistory()

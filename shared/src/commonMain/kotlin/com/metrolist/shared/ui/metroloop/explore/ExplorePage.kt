@@ -184,6 +184,8 @@ private fun WaysIn(
             }
         }
         val moods = remember(state.moods, picks) { moodsWithPlaylists(state.moods, picks) }
+        // A mood that turns out to have no playlist hands the wheel to its neighbour, not back to the first mood.
+        shownMood(state.moods, moods, ExploreHolder.mood).let { if (it != ExploreHolder.mood) ExploreHolder.mood = it }
         if (moods.isNotEmpty()) {
             ExploreHeading(
                 stringResource(Res.string.metroloop_explore_mood_heading),
