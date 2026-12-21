@@ -97,18 +97,23 @@ internal fun SettingsSliderDialog(
             val sliderState = rememberSliderState(value = value, steps = item.sliderSteps, trackRange = range)
             sliderState.value = value
             item.sliderPreview?.invoke(value)
-            Slider(
-                state = sliderState,
-                onValueChange = { value = it },
-                modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth(),
-                track = { state ->
-                    SliderDefaults.Track(
-                        sliderState = state,
-                        drawTick = { _, _ -> },
-                        drawStopIndicator = null,
-                    )
-                },
-            )
+            // MetroLoop: T124 the style's slider in Mural and Slate.
+            if (LocalSettingsLook.current != null) {
+                SettingsSlider(sliderState, { value = it }, Modifier.retainPlaybackKeyFocus().fillMaxWidth())
+            } else {
+                Slider(
+                    state = sliderState,
+                    onValueChange = { value = it },
+                    modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth(),
+                    track = { state ->
+                        SliderDefaults.Track(
+                            sliderState = state,
+                            drawTick = { _, _ -> },
+                            drawStopIndicator = null,
+                        )
+                    },
+                )
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 TextButton(

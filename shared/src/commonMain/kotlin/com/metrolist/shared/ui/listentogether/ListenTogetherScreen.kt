@@ -267,14 +267,25 @@ import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.hasRoomForTwoPanes
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberHingeSplitState
+import com.metrolist.shared.ui.settings.LocalSettingsLook
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPageRegistration
 import com.metrolist.shared.ui.settings.SettingsPageScreen
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.SettingsTone
 import com.metrolist.shared.ui.settings.SettingsUiRegistryBuilder
 import com.metrolist.shared.ui.settings.integrationStatus
+import com.metrolist.shared.ui.settings.settingsCardColor
+import com.metrolist.shared.ui.settings.settingsDialogColor
+import com.metrolist.shared.ui.settings.settingsDialogShape
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
+import com.metrolist.shared.ui.settings.settingsLookRowShape
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
+import com.metrolist.shared.ui.settings.settingsRowTextStyle
+import com.metrolist.shared.ui.settings.settingsRowTitleStyle
+import com.metrolist.shared.ui.settings.settingsShape
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -651,31 +662,43 @@ fun ListenTogetherServerScreen(
         },
     ) {
         SettingsSubScreenGroup(title = stringResource(Res.string.listen_together_servers)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                servers.forEach { server ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        shape = GroupShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                    ) {
-                        ServerRow(
-                            server = server,
-                            selected = server.url == selectedServerUrl,
-                            onClick = {
-                                if (server.url.startsWith("ws://", ignoreCase = true)) {
-                                    pendingUnencryptedServer = server.url
-                                } else {
-                                    manager.setServerUrl(server.url)
-                                }
-                            },
-                            onEdit = if (server.isCustom) ({ editingServer = server }) else null,
-                            onRemove =
-                                if (server.isCustom) {
-                                    { manager.removeCustomServer(server.url) }
-                                } else {
-                                    null
+            // MetroLoop: T124 the servers are one group of the style's rows in Mural and Slate.
+            val look = LocalSettingsLook.current
+            val side = settingsLookMetrics().groupSide
+            Column(verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap)) {
+                servers.forEachIndexed { index, server ->
+                    SettingsSheetTheme(look) {
+                        Surface(
+                            modifier =
+                                Modifier.fillMaxWidth().padding(horizontal = side).then(
+                                    if (look != null) {
+                                        Modifier.settingsLookRow(look, index == 0, index == servers.lastIndex, pressed = false)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            shape = if (look != null) settingsLookRowShape(look, index == 0, index == servers.lastIndex) else GroupShape,
+                            color = if (look != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            ServerRow(
+                                server = server,
+                                selected = server.url == selectedServerUrl,
+                                onClick = {
+                                    if (server.url.startsWith("ws://", ignoreCase = true)) {
+                                        pendingUnencryptedServer = server.url
+                                    } else {
+                                        manager.setServerUrl(server.url)
+                                    }
                                 },
-                        )
+                                onEdit = if (server.isCustom) ({ editingServer = server }) else null,
+                                onRemove =
+                                    if (server.isCustom) {
+                                        { manager.removeCustomServer(server.url) }
+                                    } else {
+                                        null
+                                    },
+                            )
+                        }
                     }
                 }
             }
@@ -903,8 +926,8 @@ fun ListenTogetherLogsScreen(
         }
         Surface(
             modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
-            shape = GroupShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = settingsShape(GroupShape), // MetroLoop: T124 the style's corners and panel
+            color = settingsCardColor(MaterialTheme.colorScheme.surfaceContainer),
         ) {
             Text(
                 text = logText.ifBlank { stringResource(Res.string.listen_together_no_logs) },
@@ -2362,12 +2385,13 @@ private fun ServerRow(
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Column(modifier = Modifier.weight(1f)) {
-            Text(serverName(server), style = MaterialTheme.typography.titleMedium)
+            // MetroLoop: T124 the style's row type in Mural and Slate.
+            Text(serverName(server), style = settingsRowTitleStyle(MaterialTheme.typography.titleMedium))
             Text(
                 "${stringResource(
                     server.location,
                 )} -\u00a0${server.operator ?: stringResource(Res.string.listen_together_custom_server_maintainer)}",
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsRowTextStyle(MaterialTheme.typography.bodyMedium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
@@ -2416,8 +2440,8 @@ private fun ListenTogetherTextDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = settingsDialogShape(RoundedCornerShape(28.dp)), // MetroLoop: T124 the style's corners and panel
+            color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Column(
                 modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).padding(28.dp),

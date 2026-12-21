@@ -89,6 +89,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.libraryArtwork
+import com.metrolist.shared.ui.settings.settingsDialogColor
+import com.metrolist.shared.ui.settings.settingsShape
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -314,6 +316,9 @@ private fun PinnedPlaylistDialog(
                 if (playlists.isEmpty()) {
                     if (!loading) Text(stringResource(Res.string.android_auto_no_playlists))
                 } else {
+                    // MetroLoop: T124 - the style's corners and the dialog's own colour in Mural and Slate.
+                    val rowShape = settingsShape(RoundedCornerShape(12.dp))
+                    val rowColor = settingsDialogColor(MaterialTheme.colorScheme.surface)
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -325,11 +330,11 @@ private fun PinnedPlaylistDialog(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .tvFocusHighlight(RoundedCornerShape(12.dp))
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .tvFocusHighlight(rowShape)
+                                        .clip(rowShape)
                                         .clickable(enabled = enabled) { onToggle(playlist) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                                shape = rowShape,
+                                color = if (checked) MaterialTheme.colorScheme.secondaryContainer else rowColor,
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -391,7 +396,7 @@ private fun PinnedPlaylistDialog(
                 Text(stringResource(Res.string.cancel))
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
     )
 }
 

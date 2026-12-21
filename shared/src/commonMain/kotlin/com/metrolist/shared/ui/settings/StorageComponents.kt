@@ -4,6 +4,8 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,7 +32,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,9 +71,11 @@ fun StorageContent(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // MetroLoop: T124 in Mural and Slate the rows line up with every other Settings page.
+    val side = if (LocalSettingsLook.current != null) settingsLookMetrics().groupSide else 20.dp
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+            Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = side, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
@@ -131,9 +135,15 @@ fun StorageSummary(
         }
         if (totalBytes != null && totalBytes > 0) {
             val stopColor = MaterialTheme.colorScheme.primary
+            val barShape =
+                when (settingsLookStyle(LocalSettingsLook.current)) {
+                    SettingsLookStyle.CLASSIC -> RoundedCornerShape(12.dp)
+                    SettingsLookStyle.MURAL -> CircleShape
+                    SettingsLookStyle.SLATE -> RoundedCornerShape(2.dp)
+                }
             LinearProgressIndicator(
                 progress = { storageUsageFraction(usedBytes, totalBytes) },
-                modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.fillMaxWidth().height(40.dp).clip(barShape),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.secondaryContainer,
                 strokeCap = StrokeCap.Butt,
@@ -156,11 +166,14 @@ fun StorageSection(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (title != null) {
+    val look = LocalSettingsLook.current
+    Column(verticalArrangement = Arrangement.spacedBy(if (look != null) 0.dp else 8.dp)) {
+        if (title != null && look != null) {
+            SettingsLookHeading(title, containerSide = settingsLookMetrics().groupSide) // MetroLoop: T124
+        } else if (title != null) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (look != null) 0.dp else 3.dp), content = content)
     }
 }
 
@@ -182,6 +195,41 @@ private fun StorageTile(
             bottomStart = if (isLast) 24.dp else 4.dp,
             bottomEnd = if (isLast) 24.dp else 4.dp,
         )
+    // MetroLoop: T124 the style's row (Mural: on the page; Slate: on the sheet).
+    val look = LocalSettingsLook.current
+    if (look != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val metrics = settingsLookMetrics()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = metrics.rowMinHeight)
+                .settingsLookRow(look, isFirst, isLast, pressed)
+                .then(
+                    when {
+                        onClick == null -> {
+                            Modifier
+                        }
+
+                        checked != null -> {
+                            Modifier.toggleable(checked, interactionSource, null, enabled = enabled, role = Role.Switch) {
+                                haptics.toggle(it)
+                                onClick()
+                            }
+                        }
+
+                        else -> {
+                            Modifier.clickable(interactionSource, null, enabled, onClickLabel, Role.Button, onClick)
+                        }
+                    },
+                ).padding(horizontal = metrics.rowSide, vertical = metrics.rowVertical),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            SettingsSheetTheme(look, content)
+        }
+        return
+    }
     Surface(
         modifier =
             Modifier.fillMaxWidth().clip(shape).then(
@@ -290,7 +338,7 @@ fun StorageSliderRow(
                 var draft by remember { mutableStateOf(value) }
                 val sliderState = remember(steps) { SliderState(value = draft, trackRange = 0f..steps.toFloat(), steps = steps - 1) }
                 sliderState.value = draft
-                Slider(
+                SettingsSlider(
                     state = sliderState,
                     onValueChange = { draft = it },
                     onValueChangeFinished = { onValueChangeFinished(draft) },
@@ -321,7 +369,7 @@ fun StorageConfirmationDialog(
                 shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.cancel)) }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(24.dp),
+        containerColor = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = settingsDialogShape(RoundedCornerShape(24.dp)),
     )
 }

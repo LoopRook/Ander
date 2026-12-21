@@ -19,7 +19,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -70,6 +70,11 @@ import com.metrolist.shared.ui.settings.CapabilityStatusKey
 import com.metrolist.shared.ui.settings.ClientAccessKey
 import com.metrolist.shared.ui.settings.ClientAccessLabel
 import com.metrolist.shared.ui.settings.ClientCapabilityChips
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsGroupBox
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -230,10 +235,11 @@ private fun PlaybackBenchmarkEntry(onOpen: () -> Unit) {
 @Composable
 internal fun ClientCapabilityLegend() {
     SettingsSubScreenGroup(title = stringResource(Res.string.devtools_playback_client_legend)) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = CardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        // MetroLoop: T124 the legend stands on the page in Mural and on one sheet in Slate.
+        SettingsGroupBox(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+            classicShape = CardShape,
+            classicColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 LegendEntry(title = stringResource(Res.string.devtools_playback_client_legend_content)) {
@@ -269,8 +275,8 @@ private fun ClientRadioGroup(
 ) {
     SettingsSubScreenGroup(title = title, description = description) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+            verticalArrangement = Arrangement.spacedBy(if (LocalSettingsLook.current != null) 0.dp else 2.dp),
         ) {
             options.forEachIndexed { index, option ->
                 ClientOptionRow(
@@ -307,6 +313,21 @@ private fun ClientOptionRow(
             if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         label = "clientRowContainer",
     )
+    // MetroLoop: T124 in Mural and Slate the chosen row is the style's pressed row, and the radio shows the choice.
+    val look = LocalSettingsLook.current
+    if (look != null) {
+        SettingsSheetTheme(look) {
+            ClientOptionRowContent(
+                option = option,
+                selected = selected,
+                modifier = Modifier.settingsLookRow(look, isFirst, isLast, pressed = selected),
+                onClick = onClick,
+                content = MaterialTheme.colorScheme.onSurface,
+                muted = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     val muted =
         if (selected) {
@@ -316,12 +337,23 @@ private fun ClientOptionRow(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         }
+    ClientOptionRowContent(option, selected, Modifier.clip(shape).background(container), onClick, content, muted)
+}
+
+@Composable
+private fun ClientOptionRowContent(
+    option: ClientRow,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    content: Color,
+    muted: Color,
+) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(container)
+                .then(modifier)
                 .selectable(selected = selected, enabled = option.enabled, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

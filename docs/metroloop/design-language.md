@@ -97,6 +97,9 @@ Settings follows the long-list rule of each style (owner, T124 round 1). Code: `
 | Choice opened | A white card, corners 32; the chosen line is a black pill | Square panels; the chosen one dark and 3 forward |
 | Dialogs | Panel colour, corners 32 | The sheet, corners 2 |
 | Back button | In a 48 circle in the panel colour | Plain (no boxes around top buttons) |
+| Pages that draw their own content | Cards and boxes go: the content stands on the page; other boxes take the panel colour and corners 32 | One sheet per block; other boxes take corners 2 |
+
+Pages that draw their own rows (About, equalizer, Storage, Android Auto, Devtools, Playback benchmark, Discord, Listen Together, AI setup) use the same pieces: `settingsLookRow`, `SettingsGroupBox`, `SettingsSlider`, `settingsShape`, `settingsRowTitleStyle`. Without a style they draw as before.
 
 ## Custom
 

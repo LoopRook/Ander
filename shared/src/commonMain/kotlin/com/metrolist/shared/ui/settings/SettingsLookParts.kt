@@ -4,6 +4,8 @@
  * a look; without one each caller keeps its classic drawing.
  */
 
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.animateColorAsState
@@ -29,11 +31,17 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderColors
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,7 +93,29 @@ fun ProvideSettingsLook(
     twoPanes: Boolean,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalSettingsLook provides settingsLookFor(LocalHomeLook.current, twoPanes), content = content)
+    val look = settingsLookFor(LocalHomeLook.current, twoPanes)
+    // Material's own cards, dialogs, menus and fields inside Settings take the style's corners too. The tree stays the
+    // same with or without a style, so changing style on the Home page keeps the page where it is.
+    val base = MaterialTheme.shapes
+    val shapes =
+        remember(look?.style, base) {
+            if (look == null) {
+                base
+            } else if (look.slate) {
+                val square = RoundedCornerShape(2.dp)
+                base.copy(extraSmall = square, small = square, medium = square, large = square, extraLarge = square)
+            } else {
+                base.copy(large = RoundedCornerShape(32.dp), extraLarge = RoundedCornerShape(32.dp))
+            }
+        }
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        motionScheme = MaterialTheme.motionScheme,
+        shapes = shapes,
+        typography = MaterialTheme.typography,
+    ) {
+        CompositionLocalProvider(LocalSettingsLook provides look, content = content)
+    }
 }
 
 private val HomeLook.slate: Boolean get() = style == HomeStyle.HOME_B
@@ -118,10 +148,13 @@ fun SettingsLookHeading(
     title: String,
     modifier: Modifier = Modifier,
     description: String? = null,
+    /** How far the column the heading stands in is already inset from the screen's edge. */
+    containerSide: Dp = 0.dp,
 ) {
     val metrics = settingsLookMetrics()
+    val side = (metrics.headingSide - containerSide).coerceAtLeast(0.dp)
     Column(
-        modifier = modifier.padding(start = metrics.headingSide, end = metrics.headingSide, bottom = 12.dp),
+        modifier = modifier.padding(start = side, end = side, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
@@ -258,6 +291,21 @@ fun settingsLookTitleStyle(): TextStyle {
 @Composable
 fun settingsLookTextStyle(): TextStyle =
     MaterialTheme.typography.bodyMedium.copy(fontSize = settingsLookMetrics().rowTextSize, lineHeight = 18.sp)
+
+/** A self-drawn row's title style: the style's with Mural or Slate on, else [classic]. */
+@Composable
+fun settingsRowTitleStyle(classic: TextStyle): TextStyle = if (LocalSettingsLook.current != null) settingsLookTitleStyle() else classic
+
+/** A self-drawn row's line under the title: the style's with Mural or Slate on, else [classic]. */
+@Composable
+fun settingsRowTextStyle(classic: TextStyle): TextStyle = if (LocalSettingsLook.current != null) settingsLookTextStyle() else classic
+
+/** The solid fill under a self-drawn row (one being dragged, say): Slate's sheet, Mural's page, else [classic]. */
+@Composable
+fun settingsRowFill(classic: Color): Color {
+    val look = LocalSettingsLook.current ?: return classic
+    return if (look.slate) look.panel else look.background
+}
 
 private val SwitchInset = 4.dp
 
@@ -487,3 +535,90 @@ fun Modifier.settingsLookSearchBox(look: HomeLook): Modifier =
     } else {
         clip(CircleShape).background(libraryFill(look))
     }
+
+/** A dialog's shape: the style's corners (32 in Mural, 2 in Slate), else [classic]. */
+@Composable
+fun settingsDialogShape(classic: Shape): Shape =
+    if (LocalSettingsLook.current != null) RoundedCornerShape(settingsLookMetrics().popupCorner) else classic
+
+/** A self-drawn card's or row's shape: the style's corners (32 in Mural, 2 in Slate), else [classic]. */
+@Composable
+fun settingsShape(classic: Shape): Shape =
+    if (LocalSettingsLook.current != null) RoundedCornerShape(settingsLookMetrics().corner) else classic
+
+/** A self-drawn card's fill: the style's panel, else [classic]. */
+@Composable
+fun settingsCardColor(classic: Color): Color = LocalSettingsLook.current?.panel ?: classic
+
+/** A dialog's colour: the style's panel, else [classic]. */
+@Composable
+fun settingsDialogColor(classic: Color): Color = LocalSettingsLook.current?.panel ?: classic
+
+/**
+ * A self-drawn row's container: the style's row ([settingsLookRow]) with Mural or Slate on, else [classicShape] filled
+ * with [classicColor] as before.
+ */
+@Composable
+fun Modifier.settingsTile(
+    first: Boolean,
+    last: Boolean,
+    pressed: Boolean,
+    classicShape: Shape,
+    classicColor: Color,
+): Modifier {
+    val look = LocalSettingsLook.current ?: return clip(classicShape).background(classicColor, classicShape)
+    return settingsLookRow(look, first, last, pressed)
+}
+
+/**
+ * A box that holds a group of a page's own content. Mural: nothing, the content stands on the page. Slate: one white
+ * sheet with the sheet's colours inside. Without a style: [classicShape] filled with [classicColor] as before.
+ */
+@Composable
+fun SettingsGroupBox(
+    modifier: Modifier = Modifier,
+    classicShape: Shape,
+    classicColor: Color,
+    content: @Composable () -> Unit,
+) {
+    val look = LocalSettingsLook.current
+    when {
+        look == null -> Surface(modifier, shape = classicShape, color = classicColor) { content() }
+        look.slate -> Box(modifier.homeBPanel(look).clip(RoundedCornerShape(2.dp))) { SettingsSheetTheme(look, content) }
+        else -> Box(modifier) { content() }
+    }
+}
+
+/** A slider in the style's pieces with Mural or Slate on, else Material's own as before. */
+@Composable
+fun SettingsSlider(
+    state: SliderState,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+    colors: SliderColors = SliderDefaults.colors(),
+) {
+    val look = LocalSettingsLook.current
+    if (look == null) {
+        Slider(
+            state = state,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            enabled = enabled,
+            onValueChangeFinished = onValueChangeFinished,
+            colors = colors,
+        )
+        return
+    }
+    Slider(
+        state = state,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = colors,
+        thumb = { SettingsLookSliderThumb(look, enabled) },
+        track = { SettingsLookSliderTrack(look, settingsSliderFraction(it.value, it.trackRange), enabled) },
+    )
+}

@@ -113,6 +113,7 @@ internal fun CanvasContentOrderSetting(
     animatedCoversEnabled: Boolean,
 ) {
     val settings = Settings.shared
+    val rowSide = settingsLookMetrics().rowSide // MetroLoop: T124 the style's row sizes and type
     val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
     val availableSources =
         contentOrder.filter {
@@ -143,13 +144,13 @@ internal fun CanvasContentOrderSetting(
                 source.isEnabled(canvasEnabled, animatedCoversEnabled) &&
                     (source != CanvasContentSource.YOUTUBE_MUSIC_VIDEO || settings.musicVideoPlaybackEnabled)
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = rowSide, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         label,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (sourceEnabled) 1f else 0.38f),
                     )
                 }
@@ -199,6 +200,7 @@ private fun canvasContentSourceLabel(source: CanvasContentSource): String =
 internal fun LyricsProviderOrderSetting() {
     val settings = Settings.shared
     val haptics = rememberMetrolistHaptics()
+    val rowSide = settingsLookMetrics().rowSide // MetroLoop: T124 the style's row sizes and type
     val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
     val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
 
@@ -213,11 +215,11 @@ internal fun LyricsProviderOrderSetting() {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(stringResource(Res.string.lyrics_provider_user), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.fillMaxWidth().padding(horizontal = rowSide, vertical = 16.dp)) {
+            Text(stringResource(Res.string.lyrics_provider_user), style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge))
             Text(
                 stringResource(Res.string.lyrics_provider_user_description),
-                style = MaterialTheme.typography.bodySmall,
+                style = settingsRowTextStyle(MaterialTheme.typography.bodySmall),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -231,9 +233,9 @@ internal fun LyricsProviderOrderSetting() {
             key(provider) {
                 val label = lyricsProviderLabel(provider)
                 ReorderableItem {
-                    Column(Modifier.background(MaterialTheme.colorScheme.settingsRowContainerColor())) {
+                    Column(Modifier.background(settingsRowFill(MaterialTheme.colorScheme.settingsRowContainerColor()))) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = rowSide, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ReorderMenu(
@@ -244,10 +246,10 @@ internal fun LyricsProviderOrderSetting() {
                                 dragHandleModifier = Modifier.draggableHandle(onDragStarted = { haptics.perform(HapticEvent.DRAG_START) }),
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(label, style = MaterialTheme.typography.bodyLarge)
+                                Text(label, style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge))
                                 Text(
                                     lyricsProviderDescription(provider),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = settingsRowTextStyle(MaterialTheme.typography.bodySmall),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -275,10 +277,10 @@ internal fun LyricsProviderOrderSetting() {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         val captionsLabel = stringResource(Res.string.lyrics_youtube_captions)
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = rowSide, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(captionsLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(captionsLabel, modifier = Modifier.weight(1f), style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge))
             ExpressiveSwitch(
                 checked = settings.lyricsYoutubeCaptionsEnabled,
                 modifier = Modifier.semantics { contentDescription = captionsLabel },
@@ -496,12 +498,19 @@ internal fun ThemeSeedColorSetting(
                 Color(0xFF765A00) to Res.string.theme_color_gold,
             )
         }
+    // MetroLoop: T124 the style's row sizes and type; Slate's swatches are square like the rest of Slate.
+    val swatchShape = settingsShape(CircleShape)
+    val side = if (LocalSettingsLook.current != null) settingsLookMetrics().rowSide else 18.dp
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, style = settingsRowTitleStyle(MaterialTheme.typography.titleMedium))
+        Text(
+            description,
+            style = settingsRowTextStyle(MaterialTheme.typography.bodySmall),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         val paletteStyle = Settings.shared.themePaletteStyle
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -519,9 +528,9 @@ internal fun ThemeSeedColorSetting(
                             }.border(
                                 width = if (isSelected) 3.dp else 1.dp,
                                 color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
-                                shape = CircleShape,
+                                shape = swatchShape,
                             ),
-                    shape = CircleShape,
+                    shape = swatchShape,
                     color = scheme.surfaceContainerHighest,
                     onClick = {
                         hex.setTextAndPlaceCursorAtEnd(color.toHexRgb())
