@@ -964,8 +964,6 @@
     <string name="unblock_artist_title">Desbloquear artista?</string>
     <string name="unblock_artist_message">Permitir o artista "%1$s" nas listas de reprodução e estatísticas novamente?</string>
     <string name="credits_multiplatform_developer">Desenvolvedor Multiplataforma</string>
-    <string name="credits_collaborators_section">Colaboradores</string>
-    <string name="credits_leads_section">Desenvolvedores Principiais</string>
     <string name="credits_creator_section">Criador do projeto</string>
     <string name="advanced">Avançado</string>
     <string name="integration_on">Ligar</string>

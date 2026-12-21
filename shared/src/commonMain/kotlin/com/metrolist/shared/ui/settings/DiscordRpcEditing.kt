@@ -294,8 +294,9 @@ internal fun DiscordAccountRow(
     enabled: Boolean,
     onLogout: () -> Unit,
 ) {
+    // MetroLoop: T124 the style's row sizes and type in Mural and Slate.
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().rowSide, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (avatarUrl != null) {
@@ -329,15 +330,14 @@ internal fun DiscordAccountRow(
         ) {
             Text(
                 username,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 status,
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsRowTextStyle(MaterialTheme.typography.bodyMedium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -407,7 +407,7 @@ internal fun DiscordPresenceCard(
                 onClick = { onToggleEditMode(!editMode) },
                 enabled = enabled,
                 interactionSource = editInteraction,
-                shape = CircleShape,
+                shape = settingsShape(CircleShape),
                 color =
                     if (editMode) {
                         MaterialTheme.colorScheme.primary
@@ -622,19 +622,22 @@ internal fun DiscordTemplateEditorRow(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    // MetroLoop: T124 the style's corners, sizes and type in Mural and Slate.
+    val metrics = settingsLookMetrics()
+    val shape = settingsShape(RoundedCornerShape(12.dp))
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 72.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .focusOutline(RoundedCornerShape(12.dp))
+                .heightIn(min = metrics.rowMinHeight)
+                .clip(shape)
+                .focusOutline(shape)
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
                     indication = ripple(),
                     onClick = onClick,
-                ).padding(horizontal = 16.dp, vertical = 16.dp),
+                ).padding(horizontal = metrics.rowSide, vertical = metrics.rowVertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -643,12 +646,12 @@ internal fun DiscordTemplateEditorRow(
         ) {
             Text(
                 title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge),
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
             )
             Text(
                 rendered,
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsRowTextStyle(MaterialTheme.typography.bodyMedium),
                 color =
                     if (enabled) {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -848,7 +851,7 @@ private fun DiscordTemplateTextField(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(settingsShape(RoundedCornerShape(12.dp)))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
@@ -882,7 +885,7 @@ private fun DiscordTemplateChips(
             Surface(
                 onClick = { onInsert(token) },
                 interactionSource = insertInteraction,
-                shape = CircleShape,
+                shape = settingsShape(CircleShape),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {

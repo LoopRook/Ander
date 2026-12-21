@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -72,6 +71,8 @@ import com.metrolist.shared.generated.resources.settings_reset_to_default
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
+import com.metrolist.shared.ui.settings.SettingsSlider
+import com.metrolist.shared.ui.settings.settingsRowTitleStyle
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -130,7 +131,7 @@ fun LyricsOffsetEditor(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = settingsRowTitleStyle(MaterialTheme.typography.titleMedium),
                 color = contentColor,
                 modifier = Modifier.weight(1f),
             )
@@ -273,7 +274,8 @@ fun LyricsOffsetEditor(
         val sliderState =
             remember { SliderState(value = 0f, trackRange = range, steps = 2 * OFFSET_SLIDER_LIMIT_MS / OFFSET_STEP_MS - 1) }
         sliderState.value = offsetMs.toFloat().coerceIn(range)
-        Slider(
+        // MetroLoop: T124 the style's slider in Settings with Mural or Slate on; the player keeps Material's.
+        SettingsSlider(
             state = sliderState,
             onValueChange = {
                 sliderState.value = it

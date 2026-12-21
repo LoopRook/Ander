@@ -876,7 +876,6 @@
     <string name="appearance_swipe_song_gesture">노래 스와이프 제스처</string>
     <string name="tray_show_miniplayer">미니 플레이어 표시</string>
     <string name="menu_show_playing_next">다음 곡 표시</string>
-    <string name="credits_leads_section">수석 개발자</string>
     <string name="auto_approve_suggestions">노래 제안 자동 승인</string>
     <string name="import_duplicate_playlist_import_anyway">그래도 가져오기</string>
     <string name="lyrics_provider_lrclib_description">줄 단위 동기화 가사나 일반 가사를 제공하는 커뮤니티 데이터베이스</string>
@@ -1887,7 +1886,6 @@
     <string name="stopping_after_current_song">현재 노래가 끝나면 정지</string>
     <string name="restore_stage_reading_settings">이전 버전 설정 읽기</string>
     <string name="cast_playback_failed">전송 기기에서 해당 재생 동작을 완료하지 못했습니다.</string>
-    <string name="updates_nightly_builds_desc">변경 사항이 생길 때마다 새 빌드를 받습니다. Nightly 빌드는 불안정할 수 있습니다.</string>
     <string name="updates_error">업데이트를 확인하지 못했습니다</string>
     <string name="ai_translation_trigger">실행 방식</string>
     <string name="ai_setup_description">OpenRouter 계정을 만들고 로그인한 뒤 무료 모델을 선택하세요.</string>
@@ -2291,7 +2289,6 @@
         <item quantity="other">기록 항목 %1$d개를 삭제할까요?</item>
     </plurals>
     <string name="device_connect_enable">사용 설정</string>
-    <string name="updates_nightly_builds">Nightly 빌드</string>
     <string name="album_charts">인기 앨범</string>
     <string name="lyrics_text_color">가사 글자 색</string>
     <string name="discord_error_connection_failed">Discord에 연결하지 못했습니다. Ander가 자동으로 다시 시도합니다.</string>
@@ -2378,7 +2375,6 @@
     <string name="lyrics_auto_scroll">가사 자동 스크롤</string>
     <string name="listen_together_logs">연결 로그</string>
     <string name="listen_together_not_configured">같이 듣기가 설정되지 않았습니다. 설정 &gt; 연동 &gt; 같이 듣기에서 서버 URL을 지정하세요.</string>
-    <string name="credits_collaborators_section">공동 작업자</string>
     <string name="token_adv_login_description">고급 로그인 방법입니다. 웹 포털 대신 여기에서 로그인 토큰을 직접 입력하거나 업데이트할 수 있습니다.\n예를 들어 여러 기기에서 더 빠르게 로그인할 수 있습니다.\n앱이 해석하지 못하는 잘못된 형식의 토큰은 받아들이지 않습니다.\n\n토큰을 공유하지 마세요.</string>
     <string name="customize_colors">색상 맞춤 설정</string>
     <string name="view_podcast">팟캐스트 보기</string>
@@ -2399,7 +2395,6 @@
     <string name="listen_together_auto_approval_suggestions_desc">게스트의 노래 제안을 자동으로 승인하고 대기열에 추가</string>
     <string name="processing">처리 중…</string>
     <string name="downloaded_episodes">다운로드한 에피소드</string>
-    <string name="stands_with_palestine">이 프로젝트는 팔레스타인과 함께합니다</string>
     <string name="listen_together">같이 듣기</string>
     <string name="cache_size_warning_message">새 캐시 한도가 현재 사용량(%1$s)보다 작습니다. 새 한도에 맞추기 위해 %2$s에서 일부 파일이 삭제될 수 있습니다. 계속할까요?</string>
     <string name="listen_together_error">연결 오류</string>

@@ -45,8 +45,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -171,6 +169,11 @@ import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
+import com.metrolist.shared.ui.settings.SettingsGroupBox
+import com.metrolist.shared.ui.settings.SettingsSlider
+import com.metrolist.shared.ui.settings.settingsCardColor
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsPanelScheme
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -307,10 +310,11 @@ private fun ProfilesPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+        // MetroLoop: T124 on the page in Mural, on one sheet in Slate
+        SettingsGroupBox(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+            classicShape = RoundedCornerShape(20.dp),
+            classicColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -411,10 +415,11 @@ private fun ProfilesPage(
         }
         EqualizerGraph(activeProfile, meter.sampleRate, meter.levels)
         PreampControl(meter.gainReductionDb)
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+        // MetroLoop: T124 on the page in Mural, on one sheet in Slate
+        SettingsGroupBox(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+            classicShape = RoundedCornerShape(20.dp),
+            classicColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -622,7 +627,9 @@ private fun EqualizerGraph(
     val currentMaxFrequency by rememberUpdatedState(maxFrequency)
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // MetroLoop: T124 the graph stands on the style's panel: Slate's is light in every theme, so its colours come from there.
+    val panelScheme = settingsPanelScheme()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = panelScheme.onSurfaceVariant)
     val gainLabels = listOf(range, 0.0, -range).map { stringResource(Res.string.loudness_value, it.toInt().toString()) }
     val labelInset = with(density) { 16.dp.toPx() }
     val left = labelInset + gainLabels.maxOf { textMeasurer.measure(it, labelStyle).size.width }.toFloat() + with(density) { 8.dp.toPx() }
@@ -632,9 +639,9 @@ private fun EqualizerGraph(
     val bottom = with(density) { 32.dp.toPx() }
     val frequencies = listOf(100, 1000, 10000).filter { it < maxFrequency }
     val frequencyLabels = frequencies.map { stringResource(Res.string.sample_rate_value, it) }
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
+    val lineColor = panelScheme.primary
+    val gridColor = panelScheme.outlineVariant
+    val backgroundColor = settingsCardColor(MaterialTheme.colorScheme.surfaceContainer) // MetroLoop: T124 the style's panel
     val graphDescription = stringResource(Res.string.adjust_audio_equalizer)
 
     fun editableBand(index: Int): Boolean {
@@ -739,10 +746,11 @@ private fun EqualizerGraph(
                 }
         }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = backgroundColor,
+    // MetroLoop: T124 on the page in Mural, on one sheet in Slate
+    SettingsGroupBox(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+        classicShape = RoundedCornerShape(20.dp),
+        classicColor = backgroundColor,
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Canvas(
@@ -897,7 +905,7 @@ private fun EqualizerGraph(
                                     trackRange = MIN_EQUALIZER_BAND_GAIN_DB.toFloat()..MAX_EQUALIZER_BAND_GAIN_DB.toFloat(),
                                 )
                             gainSliderState.value = band.gain.toFloat()
-                            Slider(
+                            SettingsSlider(
                                 state = gainSliderState,
                                 onValueChange = {
                                     gainSliderState.value = it
@@ -909,7 +917,7 @@ private fun EqualizerGraph(
                         val frequency = (ln(band.frequency / MIN_EQUALIZER_FREQUENCY) / logarithmicSpan).toFloat()
                         val frequencySliderState = rememberSliderState(value = frequency, trackRange = 0f..1f)
                         frequencySliderState.value = frequency
-                        Slider(
+                        SettingsSlider(
                             state = frequencySliderState,
                             onValueChange = { fraction ->
                                 frequencySliderState.value = fraction
@@ -978,7 +986,7 @@ private fun EqualizerGraph(
                 onDismissRequest = { editingQ = false },
                 title = { Text(stringResource(Res.string.metroeq_q_value, (round(qValue * 100) / 100).toString())) },
                 text = {
-                    Slider(
+                    SettingsSlider(
                         state = qSliderState,
                         onValueChange = { fraction ->
                             qSliderState.value = fraction
@@ -1074,10 +1082,11 @@ private fun PreampControl(reduction: Float) {
     val preampSteps = ((MAX_AUDIO_BOOST_DB - MIN_AUDIO_PREAMP_DB) * 2).toInt() - 1
     val preampSliderState = rememberSliderState(value = preamp, trackRange = preampRange, steps = preampSteps)
     preampSliderState.value = preamp
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    // MetroLoop: T124 on the page in Mural, on one sheet in Slate
+    SettingsGroupBox(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+        classicShape = RoundedCornerShape(20.dp),
+        classicColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1092,7 +1101,7 @@ private fun PreampControl(reduction: Float) {
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Slider(
+            SettingsSlider(
                 state = preampSliderState,
                 onValueChange = {
                     preampSliderState.value = it

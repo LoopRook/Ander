@@ -1962,7 +1962,6 @@
     <string name="try_again">Tente novamente</string>
     <string name="play_on_app">Reproduzir no Ander</string>
     <string name="re_listen">Ouvir novamente</string>
-    <string name="stands_with_palestine">Este projeto está com a Palestina</string>
     <string name="mini_player_subscribe_artist">Inscrever-se no artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar inscrição no artista</string>
     <string name="ai_test_connection_description">Envie uma solicitação de letra de exemplo usando suas configurações atuais</string>
@@ -2171,8 +2170,6 @@
     <string name="disable_animated_artwork_on_mobile_data_desc">Mostra arte estática nos dados móveis, mesmo quando as animações estiverem no cache</string>
     <string name="hide_recent_searches">Esconder o "Das pesquisas recentes"</string>
     <string name="credits_multiplatform_developer">Desenvolvedor multiplataforma</string>
-    <string name="credits_collaborators_section">Colaboradores</string>
-    <string name="credits_leads_section">Líderes</string>
     <string name="credits_creator_section">Criador</string>
     <string name="advanced">Avançado</string>
     <string name="integration_on">Ligado</string>

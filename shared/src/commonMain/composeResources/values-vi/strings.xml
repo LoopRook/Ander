@@ -643,8 +643,6 @@
     <string name="sponsor_developer">Tài trợ cho lập trình viên</string>
     <string name="credits_license_name">Giấy phép</string>
     <string name="credits_license_desc">Metrolist được cấp phép theo GPL-3.0</string>
-    <string name="credits_collaborators_section">Cộng tác viên</string>
-    <string name="credits_leads_section">Trưởng nhóm</string>
     <string name="credits_creator_section">Người tạo</string>
     <string name="devmode_already_active" translatable="true">Chế độ nhà phát triển đã được bật</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
@@ -2263,7 +2261,6 @@
     <string name="try_again">Thử lại</string>
     <string name="play_on_app">Phát trong Ander</string>
     <string name="re_listen">Nghe lại</string>
-    <string name="stands_with_palestine">Dự án này ủng hộ Palestine</string>
     <string name="about_play_favorite_song">Bạn có muốn phát bài hát yêu thích của họ không?</string>
     <string name="recognition_match_found">Đã tìm thấy kết quả</string>
     <string name="recognition_listening_hint">Đưa điện thoại lại gần nguồn nhạc</string>

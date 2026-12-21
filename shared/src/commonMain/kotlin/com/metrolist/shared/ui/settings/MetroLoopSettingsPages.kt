@@ -12,9 +12,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.settings.MetroLoopDevice
+import com.metrolist.shared.settings.MetroLoopOverriddenRow
+import com.metrolist.shared.settings.MetroLoopStyleOptions
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.isOverriddenByMetroLoop
+import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.*
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright
 import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
 import org.jetbrains.compose.resources.stringResource
 
@@ -22,10 +28,58 @@ import org.jetbrains.compose.resources.stringResource
 private val metrolistBarRows =
     listOf("slimNavigation", "floatingNavigation", "forceBottomNavBar", "miniPlayerType", "miniPlayerBackground")
 
+/**
+ * MetroLoop: T123 Metrolist's player rows that a row lock can hand to the Ander player, by row id. The player background is not
+ * here: the Ander player's buttons still read it (playerControlBlend), so it stays even when locked.
+ */
+private val playerRowsAnderReplaces =
+    mapOf(
+        "playerThumbnailStyle" to MetroLoopOverriddenRow.PLAYER_THUMBNAIL_STYLE,
+        "playerType" to MetroLoopOverriddenRow.PLAYER_TYPE,
+        "playerActionsAtBottom" to MetroLoopOverriddenRow.PLAYER_ACTIONS_AT_BOTTOM,
+        "immersivePlayer" to MetroLoopOverriddenRow.IMMERSIVE_PLAYER,
+        "roundedPlayButton" to MetroLoopOverriddenRow.ROUNDED_PLAY_BUTTON,
+        "sliderStyle" to MetroLoopOverriddenRow.SLIDER_STYLE,
+        "sliderThickness" to MetroLoopOverriddenRow.SLIDER_THICKNESS,
+    )
+
+/** MetroLoop: T123 rows and whole groups left out of Settings. */
+internal data class HiddenSettings(
+    val rows: Set<String> = emptySet(),
+    val groups: Set<String> = emptySet(),
+)
+
+/**
+ * MetroLoop: T123 what does nothing while Mural or Slate is on screen ([ourHomeOnScreen]: chosen, and the app draws it here, see
+ * [com.metrolist.shared.ui.metroloop.home.anderHomeUpright]), so it is left out:
+ * the classic Home's sections, the classic bar and its Expressive mini player, and each classic player row the Ander
+ * player stands in for right now (the same rule that greys it out, [isOverriddenByMetroLoop]). A player row the Ander
+ * player does not replace still works and stays. Sideways, on a tablet or with the Classic look, everything shows.
+ */
+internal fun hiddenWithOurHome(
+    ourHomeOnScreen: Boolean,
+    player: MetroLoopStyleOptions,
+): HiddenSettings {
+    if (!ourHomeOnScreen) return HiddenSettings()
+    val replacedPlayerRows =
+        playerRowsAnderReplaces.filterValues { isOverriddenByMetroLoop(it, player, device = MetroLoopDevice.PhonePortrait) }.keys
+    return HiddenSettings(
+        rows = metrolistBarRows.toSet() + replacedPlayerRows,
+        groups = setOf("homeSections", "expressiveControls"),
+    )
+}
+
 /** Android only, like the home styles: the other platforms keep Metrolist's pages. */
 @Composable
-internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry =
-    if (homeSettingsShown(platform)) arranged(anderSettingsLayout(metrolistHome = !ourHomeIsDrawn(platform))) else this
+internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry {
+    if (!homeSettingsShown(platform)) return this
+    val drawn = ourHomeIsDrawn(platform)
+    // MetroLoop: T123 only where the app draws Mural or Slate right now, by the app's own rule; sideways, on a tablet (also in
+    // split screen) or in desk mode the classic screens are drawn, and every row stays
+    val onScreen = LocalAnderHomeUpright.current && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
+    val hidden = hiddenWithOurHome(onScreen, Settings.shared.metroLoopStyleOptions())
+    return arranged(anderSettingsLayout(metrolistHome = !drawn, hidden = hidden))
+}
 
 /**
  * Mural or Slate is chosen and this device draws it. They are drawn on phones only, so on a tablet or a TV Metrolist's look is the
@@ -41,7 +95,10 @@ internal fun ourHomeIsDrawn(platform: SettingsPlatform): Boolean {
 
 /** With [metrolistHome], Metrolist's look on screen, its theme settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. */
 @Composable
-internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
+internal fun anderSettingsLayout(
+    metrolistHome: Boolean,
+    hidden: HiddenSettings = HiddenSettings(),
+): SettingsLayout {
     val more = stringResource(Res.string.metroloop_settings_more)
     val appearance = stringResource(Res.string.appearance_title)
     val home =
@@ -295,6 +352,7 @@ internal fun anderSettingsLayout(metrolistHome: Boolean): SettingsLayout {
         rest = SettingsPageId.ANDER_TEXT to "display",
         pulled = if (metrolistHome) emptySet() else metrolistBarRows.toSet(),
         pulledGroups = if (metrolistHome) emptySet() else setOf("expressiveControls"),
+        hidden = hidden, // MetroLoop: T123
         joining = mapOf("playVideosInMiniPlayer" to (SettingsPageId.MINI_PLAYER_STYLE to "style")),
         words =
             mapOf(

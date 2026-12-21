@@ -64,11 +64,11 @@ import com.metrolist.shared.generated.resources.equalizer_profile_count
 import com.metrolist.shared.generated.resources.equalizer_stream_unavailable
 import com.metrolist.shared.generated.resources.import_from_file
 import com.metrolist.shared.generated.resources.import_profile
-import com.metrolist.shared.generated.resources.metroeq
 import com.metrolist.shared.generated.resources.metroeq_delete_profile_confirm
 import com.metrolist.shared.generated.resources.metroeq_discard_changes
 import com.metrolist.shared.generated.resources.metroeq_switch_profile_confirm
 import com.metrolist.shared.generated.resources.metroeq_unsaved_changes
+import com.metrolist.shared.generated.resources.metroloop_equalizer_ander
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.no_profiles
 import com.metrolist.shared.generated.resources.save
@@ -257,7 +257,7 @@ private fun EqualizerProfileDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilledTonalButton(onClick = { onOpenMetroEq(false) }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.metroeq))
+                        Text(stringResource(Res.string.metroloop_equalizer_ander)) // MetroLoop: T123
                     }
                     onOpenSystemEqualizer?.let { open ->
                         FilledTonalButton(onClick = open, shapes = ButtonDefaults.shapes()) {

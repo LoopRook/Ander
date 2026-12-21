@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -97,6 +98,12 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.ClientAccessLabel
 import com.metrolist.shared.ui.settings.ClientCapabilityChips
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsGroupBox
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
+import com.metrolist.shared.ui.settings.settingsShape
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkAssertions
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkCase
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkConfig
@@ -277,8 +284,8 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                     ),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+                    verticalArrangement = Arrangement.spacedBy(groupedRowGap()),
                 ) {
                     benchmarkReport.results.forEachIndexed { index, result ->
                         val failedAssertions = result.assertions.failedLabels()
@@ -346,8 +353,8 @@ private fun BenchmarkClientGroup(
             ),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+            verticalArrangement = Arrangement.spacedBy(groupedRowGap()),
         ) {
             options.forEachIndexed { index, option ->
                 val selected = option.id in selectedIds
@@ -367,6 +374,25 @@ private fun BenchmarkClientGroup(
 }
 
 private val BenchmarkCardShape = RoundedCornerShape(28.dp)
+
+// MetroLoop: T124 in Mural and Slate the grouped rows touch, as in the rest of Settings.
+@Composable
+private fun groupedRowGap(): Dp = if (LocalSettingsLook.current != null) 0.dp else 2.dp
+
+/**
+ * MetroLoop: T124 a grouped row's container: the style's row (chosen rows shown as pressed) in Mural and Slate, else
+ * the classic rounded fill.
+ */
+@Composable
+private fun Modifier.groupedRow(
+    isFirst: Boolean,
+    isLast: Boolean,
+    chosen: Boolean,
+    classicColor: Color,
+): Modifier {
+    val look = LocalSettingsLook.current ?: return clip(groupedRowShape(isFirst, isLast)).background(classicColor)
+    return settingsLookRow(look, isFirst, isLast, pressed = chosen)
+}
 
 private fun groupedRowShape(
     isFirst: Boolean,
@@ -391,21 +417,37 @@ private fun BenchmarkClientRow(
     isLast: Boolean,
     onToggle: () -> Unit,
 ) {
+    // MetroLoop: T124 in Slate the row stands on the sheet and takes the sheet's colours.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        BenchmarkClientRowContent(option, selected, enabled, isFirst, isLast, onToggle)
+    }
+}
+
+@Composable
+private fun BenchmarkClientRowContent(
+    option: PlaybackClientOption,
+    selected: Boolean,
+    enabled: Boolean,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onToggle: () -> Unit,
+) {
+    val styled = LocalSettingsLook.current != null
     val container by animateColorAsState(
         targetValue =
             if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         label = "benchmarkRowContainer",
     )
-    val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+    val tinted = selected && !styled
+    val content = if (tinted) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     val muted =
-        if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+        if (tinted) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .alpha(if (enabled) 1f else 0.6f)
-                .clip(groupedRowShape(isFirst, isLast))
-                .background(container)
+                .groupedRow(isFirst, isLast, chosen = selected, classicColor = container)
                 .toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() })
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -444,10 +486,11 @@ private fun BenchmarkPresetCard(
     onSelect: (Set<String>) -> Unit,
 ) {
     SettingsSubScreenGroup(title = title, description = description) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = BenchmarkCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+        // MetroLoop: T124 on the page in Mural, on one sheet in Slate.
+        SettingsGroupBox(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide),
+            classicShape = BenchmarkCardShape,
+            classicColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Column(Modifier.alpha(if (enabled) 1f else 0.6f).padding(vertical = 8.dp)) {
                 presets.forEach { preset ->
@@ -510,10 +553,12 @@ private fun BenchmarkRunCard(
     onToggleAnonymous: () -> Unit,
     onAction: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 24.dp, end = 16.dp),
-        shape = BenchmarkCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    // MetroLoop: T124 on the page in Mural, on one sheet in Slate.
+    val side = settingsLookMetrics().groupSide
+    SettingsGroupBox(
+        modifier = Modifier.fillMaxWidth().padding(start = side, top = 24.dp, end = side),
+        classicShape = BenchmarkCardShape,
+        classicColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -538,7 +583,7 @@ private fun BenchmarkRunCard(
                 }
             }
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = settingsShape(RoundedCornerShape(20.dp)),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
@@ -613,6 +658,21 @@ private fun BenchmarkResultRow(
     isFirst: Boolean,
     isLast: Boolean,
 ) {
+    // MetroLoop: T124 in Slate the row stands on the sheet and takes the sheet's colours.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        BenchmarkResultRowContent(title, metrics, status, passed, isFirst, isLast)
+    }
+}
+
+@Composable
+private fun BenchmarkResultRowContent(
+    title: String,
+    metrics: String,
+    status: String,
+    passed: Boolean,
+    isFirst: Boolean,
+    isLast: Boolean,
+) {
     val scheme = MaterialTheme.colorScheme
     val badgeContainer = if (passed) scheme.primaryContainer else scheme.errorContainer
     val badgeContent = if (passed) scheme.onPrimaryContainer else scheme.onErrorContainer
@@ -620,8 +680,7 @@ private fun BenchmarkResultRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(groupedRowShape(isFirst, isLast))
-                .background(scheme.surfaceContainer)
+                .groupedRow(isFirst, isLast, chosen = false, classicColor = scheme.surfaceContainer)
                 .background(if (passed) Color.Transparent else scheme.errorContainer.copy(alpha = 0.28f))
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

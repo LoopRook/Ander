@@ -1926,7 +1926,6 @@
     <string name="try_again">Réessayer</string>
     <string name="play_on_app">Écouter sur Ander</string>
     <string name="re_listen">Recommencer</string>
-    <string name="stands_with_palestine">Ce projet soutient la Palestine</string>
     <string name="cd_account_menu">Menu de l'application</string>
     <string name="automatic_mode">Automatique</string>
     <string name="manual_translate_this_track">Manuel : traduire ce titre</string>
@@ -2123,8 +2122,6 @@
     <string name="disable_animated_artwork_on_mobile_data_desc">Affiche les pochettes statiques avec les données mobiles, même si les pochettes animées sont dans le cache</string>
     <string name="hide_recent_searches">Masquer des recherches récentes</string>
     <string name="credits_multiplatform_developer">Développeur multiplateforme</string>
-    <string name="credits_collaborators_section">Collaborateur·rice·s</string>
-    <string name="credits_leads_section">Principaux</string>
     <string name="credits_creator_section">Créateur</string>
     <string name="advanced">Avancés</string>
     <string name="integration_on">Activé</string>
@@ -2601,7 +2598,6 @@
     <string name="listen_together_custom_server_name">Serveur personnalisé</string>
     <string name="listen_together_custom_server_maintainer">Utilisateur</string>
     <string name="learn_more">En savoir plus</string>
-    <string name="updates_nightly_builds_desc">Obtenez une mise à jour après chaque modification sur GitHub. Les versions de développement (nightly) peuvent être instables.</string>
     <string name="search_episodes">Rechercher des épisodes</string>
     <string name="duration_three_units">%1$s, %2$s, %3$s</string>
     <string name="recently_played">Écoutés récemment</string>
@@ -2617,7 +2613,6 @@
     <string name="automatic_backup_restore_empty">Aucune sauvegarde automatique disponible.</string>
     <string name="automatic_backup_restore_desc">Sélectionnez une sauvegarde automatique à restaurer.</string>
     <string name="foreign_import_error_generic">Impossible d'importer la sauvegarde</string>
-    <string name="updates_nightly_builds">Versions de développement</string>
     <string name="updates_force_install">Installer quand même</string>
     <string name="ai_api_key_optional">Optionnel, les modèles gratuits fonctionnent sans clé</string>
     <string name="lastfm_session_expired_title">La connexion à Last.fm a expiré</string>

@@ -269,7 +269,6 @@
     <string name="sponsor_developer">Podpořit vývojáře</string>
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0</string>
-    <string name="credits_collaborators_section">Přispěvatelé</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslouchej Ander</string>
@@ -1985,7 +1984,6 @@
     <string name="try_again">Zkusit znovu</string>
     <string name="play_on_app">Přehrát v Anderu</string>
     <string name="re_listen">Poslechnout znovu</string>
-    <string name="stands_with_palestine">Tento projekt podporuje Palestinu</string>
     <string name="mini_player_subscribe_artist">Odebírat umělce</string>
     <string name="mini_player_unsubscribe_artist">Zrušit odběr umělce</string>
     <string name="ai_provider_group_services">Překladatelské služby</string>
@@ -2595,7 +2593,6 @@
     <string name="credits_multiplatform_developer">Multiplatformní vývojář</string>
     <string name="matugen_colors_description">Použít paletu pozadí, kterou Matugen zapisuje do ~/.config/metrolist/matugen.properties</string>
     <string name="matugen_colors">Barvy Matugen</string>
-    <string name="credits_leads_section">Hlavní vývojáři</string>
     <string name="credits_creator_section">Autor</string>
     <string name="devtools_render_backend">Vykreslovací backend</string>
     <string name="devtools_render_backend_description">Změny se projeví po restartu. Přednost mají předvolby z prostředí a JVM renderovacího API. Pokud se vybraný backend nepodaří inicializovat, Skiko může přepnout na záložní.</string>
@@ -2606,8 +2603,6 @@
     <string name="lyrics_plus_lighter">Aditivní zesvětlení</string>
     <string name="lyrics_plus_lighter_desc">Zesvětlí text pomocí režimu prolnutí aditivního zesvětlení na plynulém animovaném pozadí</string>
     <string name="listen_together_host_action">Hostitel</string>
-    <string name="updates_nightly_builds">Vývojová sestavení</string>
-    <string name="updates_nightly_builds_desc">Získejte nové sestavení po každé změně. Vývojová sestavení mohou být nestabilní.</string>
     <string name="search_episodes">Vyhledávat epizody</string>
     <string name="lyrics_romanization_larger_text">Větší písmo: přepis do latinky nebo text skladby</string>
     <string name="lyrics_romanization_larger_text_description">Zvolte, zda se při současném zobrazení zobrazí větším písmem text skladby, nebo jeho přepis do latinky.</string>

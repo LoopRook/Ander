@@ -1979,7 +1979,6 @@
     <string name="try_again">Încearcă din nou</string>
     <string name="play_on_app">Redă pe Ander</string>
     <string name="re_listen">Ascultă din nou</string>
-    <string name="stands_with_palestine">Acest proiect ține cu Palestina</string>
     <string name="mini_player_subscribe_artist">Abonează-te la artist</string>
     <string name="mini_player_unsubscribe_artist">Dezabonează-te de la artist</string>
     <string name="subscribed_to_artist">Te-ai abonat la %1$s</string>
@@ -2187,8 +2186,6 @@
     <string name="disable_animated_artwork_on_mobile_data_desc">Afișează coperte statice pe date mobile chiar și când acestea sunt în cache</string>
     <string name="hide_recent_searches">Ascunde „Din căutări recente”</string>
     <string name="credits_multiplatform_developer">Dezvoltator multiplatformă</string>
-    <string name="credits_collaborators_section">Colaboratori</string>
-    <string name="credits_leads_section">Coordonatori</string>
     <string name="credits_creator_section">Creator</string>
     <string name="advanced">Avansat</string>
     <string name="integration_on">Pornită</string>
@@ -2689,8 +2686,6 @@
     <string name="slider_standard_buffered">Standard cu buffer</string>
     <string name="hide_playlist_recommendations">Ascunde recomandările pentru playlist</string>
     <string name="hide_playlist_recommendations_desc">Ascunde melodiile recomandate afișate sub playlisturi</string>
-    <string name="updates_nightly_builds_desc">Obține o versiune nouă după fiecare modificare. Versiunile nightly pot fi instabile.</string>
-    <string name="updates_nightly_builds">Versiuni nightly</string>
     <string name="updates_force_install">Instalează oricum</string>
     <string name="ai_api_key_optional">Opțional, modelele gratuite funcționează fără o cheie</string>
     <string name="lyrics_romanization_show_romanization">Afișează romanizarea</string>

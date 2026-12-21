@@ -268,23 +268,32 @@ and themes, and its `R.string` is generated from the shared resources. The 60 tr
 rename needs the same edit in every one that has the string (or the translation falls back to the base text only where it is missing).
 Strings marked "not translated" (`translatable="false"`) exist only in the base file. The RENAME-ON-REBRAND rows were applied to the base English strings on 2026-12-12 (70 of 71 strings; `backup_filename_prefix` is now `ander-backup` (T91); older `metrolist-backup-*` files are still found by their `.zip` extension. Translations were done in T91.
 
-82 strings in the base `values/` files mention Metrolist: 11 KEEP, 71 RENAME-ON-REBRAND.
+82 strings in the base `values/` files mentioned Metrolist at T36: 11 KEEP, 71 RENAME-ON-REBRAND. After T123, 6 base strings still say
+Metrolist, all credits, licence notices or the old stand-alone app (the English keys of `scripts/metroloop/metrolist-name-allowlist.txt`, which
+`MetroLoopBrandNameTest` checks): 5 of the 11 KEEP strings plus `credits_based_on_metrolist`, added later. The other 6 KEEP strings no longer
+say Metrolist and are listed below the table.
 
 **KEEP (credit/attribution)**
 
 | String | Current text | Why it stays |
 |---|---|---|
-| `account_menu_license` | GPL-3.0 MetrolistGroup | licence line |
-| `classic_recommendations_desc` | Build Quick picks from your own listening history and play your personal YouTube up next in order | the "like Metrolist 13" clause was dropped (T91) |
-| `classic_recommendations_desc_desktop` | Play your personal YouTube up next in order | the "like Metrolist 13" clause was dropped (T91) |
 | `credits_creator` | Creator of Metrolist | credit |
+| `credits_based_on_metrolist` | Built on Metrolist | credit: the About page's one link to upstream (T123) |
 | `support_prompt_message` | Support Metrolist's development by supporting the developers behind it. Tap someone to open their support page. | credit: points supporters at upstream's developers |
 | `credits_license_desc` | Metrolist is licensed under GPL-3.0 | licence line |
-| `discord_button2_text_default` | Visit Metrolist | labels a link to upstream's repository (`DiscordDefaults.kt`, `Settings.kt`); change label and URL together |
 | `matugen_colors_description` | Use the wallpaper palette Matugen writes to ~/.config/metrolist/matugen.properties | file path the desktop app reads, not wording; renaming it is a code change |
 | `onboarding_migration_description` | We found a standalone Metrolist database. Migrate playlists, history, likes, and library data in place. You can recover the original database if migration fails. | names the old standalone Metrolist app the data comes from |
-| `equalizer_usage_warning` | The Metrolist team assumes no responsibility for your use of MetroEQ. | upstream team's disclaimer; reword only if MetroLoop issues its own |
-| `metroloop_option_metrolist` | Metrolist | fork file; names the stock Metrolist player style the option restores |
+
+**Were KEEP, no longer say Metrolist**
+
+| String | Current text | What changed |
+|---|---|---|
+| `account_menu_license` | (removed) | T123: the profile menu has no licence line; About shows the licence and "Built on Metrolist" |
+| `classic_recommendations_desc` | Build Quick picks from your own listening history and play your personal YouTube up next in order | T91: the "like Metrolist 13" clause was dropped |
+| `classic_recommendations_desc_desktop` | Play your personal YouTube up next in order | T91: the "like Metrolist 13" clause was dropped |
+| `discord_button2_text_default` | Visit Ander | the default button says Ander; `Visit Metrolist` is kept in code only to recognise and replace the old default |
+| `equalizer_usage_warning` | The Ander team assumes no responsibility for your use of the equalizer. | T123: MetroEQ is called Equalizer in the app (also in `values-en` and `values-en-rCA`) |
+| `metroloop_option_metrolist` | Classic | T123: Metrolist's old look is called Classic in Settings; its sentences in `metroloop_strings.xml` say "classic" too |
 
 **RENAME-ON-REBRAND**
 

@@ -117,6 +117,7 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
@@ -355,23 +356,26 @@ internal fun SharedSettingsRegistryScreen(
             val previousContent: @Composable () -> Unit = {
                 compactContent(previousPageId, null)
             }
-            PredictiveNavigationContent(
-                targetState = selectedPageId,
-                previousState = previousPageId,
-                backEnabled = canNavigateBackFromSettings(pageStack, expanded = false),
-                onBack = ::closePage,
-                modifier = Modifier.fillMaxSize(),
-            ) { pageId ->
-                compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
-                    if (pageId == null) {
-                        compactContent(null, highlightedItemId)
-                    } else {
-                        SwipeBackLayout(
-                            enabled = host.platform == SettingsPlatform.IOS,
-                            onBack = ::closePage,
-                            previousContent = previousContent,
-                        ) {
-                            compactContent(pageId, highlightedItemId)
+            // MetroLoop: T124 one pane on an upright phone: Settings is drawn in Mural's or Slate's pieces.
+            ProvideSettingsLook(twoPanes = false) {
+                PredictiveNavigationContent(
+                    targetState = selectedPageId,
+                    previousState = previousPageId,
+                    backEnabled = canNavigateBackFromSettings(pageStack, expanded = false),
+                    onBack = ::closePage,
+                    modifier = Modifier.fillMaxSize(),
+                ) { pageId ->
+                    compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
+                        if (pageId == null) {
+                            compactContent(null, highlightedItemId)
+                        } else {
+                            SwipeBackLayout(
+                                enabled = host.platform == SettingsPlatform.IOS,
+                                onBack = ::closePage,
+                                previousContent = previousContent,
+                            ) {
+                                compactContent(pageId, highlightedItemId)
+                            }
                         }
                     }
                 }
@@ -391,6 +395,7 @@ private fun CompactSettingsHome(
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val styleTitle = settingsPageTitleStyle() // MetroLoop: T124
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -406,6 +411,7 @@ private fun CompactSettingsHome(
                                     if (isTv) down = contentFocusRequester
                                 },
                             shapes = IconButtonDefaults.shapes(),
+                            colors = settingsBackButtonColors(),
                         ) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
@@ -425,6 +431,8 @@ private fun CompactSettingsHome(
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                 scrollBehavior = scrollBehavior,
+                expandedTitleStyle = styleTitle?.first,
+                titleInset = styleTitle?.second ?: 16.dp,
             )
         },
     ) { padding ->
@@ -480,6 +488,7 @@ private fun CompactSettingsDetail(
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val styleTitle = settingsPageTitleStyle() // MetroLoop: T124
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -494,6 +503,7 @@ private fun CompactSettingsDetail(
                                 if (isTv) down = contentFocusRequester
                             },
                         shapes = IconButtonDefaults.shapes(),
+                        colors = settingsBackButtonColors(),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
@@ -509,6 +519,8 @@ private fun CompactSettingsDetail(
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                 scrollBehavior = scrollBehavior,
+                expandedTitleStyle = styleTitle?.first,
+                titleInset = styleTitle?.second ?: 16.dp,
             )
         },
     ) { padding ->
@@ -614,17 +626,26 @@ private fun SettingsHomeList(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val searchResults = rememberSettingsSearchResults(registry, query)
+    // MetroLoop: T124 Mural's search box lines up with its text (20), Slate's with its sheets (12); groups 30 apart.
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
+    val searchSide =
+        when (settingsLookStyle(look)) {
+            SettingsLookStyle.CLASSIC -> 16.dp
+            SettingsLookStyle.MURAL -> metrics.headingSide
+            SettingsLookStyle.SLATE -> metrics.groupSide
+        }
     DragScrollableColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 16.dp else 4.dp),
+        verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) (if (look == null) 16.dp else metrics.groupGap - 8.dp) else 4.dp),
     ) {
         item("search") {
             SettingsSearchField(
                 query = query,
                 onQueryChange = { query = it },
-                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = if (query.isBlank()) 0.dp else 12.dp),
+                modifier = Modifier.padding(horizontal = searchSide).padding(bottom = if (query.isBlank()) 0.dp else 12.dp),
             )
         }
         if (query.isBlank()) {
@@ -728,6 +749,7 @@ private fun SettingsPageList(
     val hasPreview = page.id == SettingsPageId.LYRICS
     val fixedPreview = hasPreview && !LocalIsTv.current
     val effectiveOnRefresh = onRefresh.takeIf { isPullToRefreshSupported && !LocalIsTv.current }
+    val metrics = settingsLookMetrics() // MetroLoop: T124 the classic values unless Mural or Slate is on
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (fixedPreview) contentPadding.calculateTopPadding() else 0.dp)) {
         val previewHeight = minOf(300.dp, maxHeight * 0.4f)
         val listContent: LazyListScope.() -> Unit = {
@@ -746,7 +768,7 @@ private fun SettingsPageList(
                                     } else if (groupIndex == 0) {
                                         8.dp
                                     } else {
-                                        24.dp
+                                        metrics.groupGap
                                     },
                             ),
                         ) {
@@ -767,8 +789,8 @@ private fun SettingsPageList(
                     ) {
                         Box(
                             Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                                .padding(horizontal = metrics.groupSide)
+                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else metrics.rowGap),
                         ) {
                             SettingsItemRow(
                                 item =
@@ -971,17 +993,23 @@ private fun SettingsRootGroup(
     customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit>,
     onPageSelected: (SettingsPageId) -> Unit,
 ) {
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = group.title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
-        )
+        if (look != null) {
+            SettingsLookHeading(group.title, Modifier.padding(top = 8.dp)) // MetroLoop: T124
+        } else {
+            Text(
+                text = group.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
+            )
+        }
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = metrics.groupSide),
+            verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
         ) {
             group.pages.forEachIndexed { index, pageId ->
                 registry[pageId]?.let { page ->
@@ -1010,7 +1038,7 @@ internal fun SettingsNavigationRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     customIcon: (@Composable (Color) -> Unit)? = null,
-    iconSize: Dp = 24.dp,
+    iconSize: Dp = DEFAULT_ROW_ICON_SIZE,
     iconTint: Color? = null,
     titleFontSize: TextUnit = TextUnit.Unspecified,
     trailingContent: (@Composable () -> Unit)? = {
@@ -1018,6 +1046,27 @@ internal fun SettingsNavigationRow(
     },
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
 ) {
+    val look = LocalSettingsLook.current
+    if (look != null) {
+        SettingsLookNavigationRow(
+            look,
+            title,
+            icon,
+            first,
+            last,
+            onClick,
+            modifier,
+            subtitle,
+            customIcon,
+            iconTint,
+            trailingContent,
+            // MetroLoop: T124 a caller's own icon size, title size and focus treatment count in the styles too.
+            iconSize.takeIf { it != DEFAULT_ROW_ICON_SIZE },
+            titleFontSize,
+            focusModifier,
+        )
+        return
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = segmentedGroupShape(first, last, pressed)
@@ -1071,6 +1120,60 @@ internal fun SettingsNavigationRow(
     }
 }
 
+/** MetroLoop: T124 a link to a page in Mural (on the page, icon in a circle) or Slate (on the sheet). */
+@Composable
+private fun SettingsLookNavigationRow(
+    look: HomeLook,
+    title: String,
+    icon: ImageVector,
+    first: Boolean,
+    last: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    subtitle: String?,
+    customIcon: (@Composable (Color) -> Unit)?,
+    iconTint: Color?,
+    trailingContent: (@Composable () -> Unit)?,
+    iconSize: Dp?,
+    titleFontSize: TextUnit,
+    focusModifier: @Composable (Shape) -> Modifier,
+) {
+    val metrics = settingsLookMetrics()
+    val shape = settingsLookRowShape(look, first, last)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = metrics.rowMinHeight)
+                .then(focusModifier(shape))
+                .settingsLookRow(look, first, last, pressed)
+                .focusOutline(shape)
+                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsSheetTheme(look) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = metrics.rowSide, vertical = metrics.rowVertical),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = iconTint ?: MaterialTheme.colorScheme.onSurface
+                SettingsLookIcon(look, icon, tint, customIcon, iconSize)
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = settingsLookTitleStyle(), fontSize = titleFontSize)
+                    subtitle?.let { Text(it, style = settingsLookTextStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                trailingContent?.let {
+                    Spacer(Modifier.width(12.dp))
+                    it()
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun SettingsItemGroup(
     group: SettingsGroupRegistration,
@@ -1080,8 +1183,11 @@ internal fun SettingsItemGroup(
     horizontalPadding: Dp = 16.dp,
     showHeading: Boolean = true,
 ) {
+    val look = LocalSettingsLook.current
     Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
-        if (showHeading && group.title.isNotBlank()) {
+        if (showHeading && group.title.isNotBlank() && look != null) {
+            SettingsLookHeading(group.title, description = group.description) // MetroLoop: T124
+        } else if (showHeading && group.title.isNotBlank()) {
             Column(
                 modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1137,6 +1243,23 @@ private fun SettingsItemRow(
     onSettingValueChanged: () -> Unit,
     onClick: () -> Unit,
 ) {
+    // MetroLoop: T124 in Slate the row stands on the sheet and takes the sheet's colours.
+    SettingsSheetTheme(LocalSettingsLook.current) {
+        SettingsItemRowContent(item, first, last, highlighted, onSettingValueChanged, onClick)
+    }
+}
+
+@Composable
+private fun SettingsItemRowContent(
+    item: SettingsItemRegistration,
+    first: Boolean,
+    last: Boolean,
+    highlighted: Boolean,
+    onSettingValueChanged: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
     val haptics = rememberMetrolistHaptics()
     if (item.control == SettingsControl.MAIN_SWITCH) {
         SettingsMainSwitch(
@@ -1148,6 +1271,15 @@ private fun SettingsItemRow(
                 onSettingValueChanged()
             },
         )
+        return
+    }
+    if (item.control == SettingsControl.CUSTOM && look != null) {
+        Box(Modifier.fillMaxWidth().settingsLookRow(look, first, last, pressed = false).alpha(if (item.enabled) 1f else 0.38f)) {
+            // MetroLoop: T124 the row is dimmed as a whole; its slider must not dim again.
+            CompositionLocalProvider(LocalSettingsRowDimmed provides !item.enabled) {
+                item.customContent?.invoke(onSettingValueChanged)
+            }
+        }
         return
     }
     if (item.control == SettingsControl.CUSTOM) {
@@ -1164,12 +1296,18 @@ private fun SettingsItemRow(
     }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val shape = segmentedGroupShape(first, last, pressed)
+    val shape = if (look != null) settingsLookRowShape(look, first, last) else segmentedGroupShape(first, last, pressed)
     val background by animateColorAsState(
         targetValue =
             if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.settingsRowContainerColor(pressed),
         label = "settingsItemRow",
     )
+    val container =
+        if (look != null) {
+            Modifier.settingsLookRow(look, first, last, pressed, highlighted)
+        } else {
+            Modifier.clip(shape).background(background)
+        }
     val titleColor by animateColorAsState(
         if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         label = "settingsItemTitle",
@@ -1198,9 +1336,8 @@ private fun SettingsItemRow(
                 Modifier
                     .bringIntoViewRequester(bringIntoViewRequester)
                     .fillMaxWidth()
-                    .heightIn(min = 72.dp)
-                    .clip(shape)
-                    .background(background)
+                    .heightIn(min = metrics.rowMinHeight)
+                    .then(container)
                     .focusOutline(shape)
                     .then(
                         if (item.control == SettingsControl.SWITCH && item.checked != null) {
@@ -1229,14 +1366,14 @@ private fun SettingsItemRow(
                                     },
                             )
                         },
-                    ).padding(horizontal = 16.dp, vertical = 16.dp),
+                    ).padding(horizontal = metrics.rowSide, vertical = metrics.rowVertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (look != null) 2.dp else 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         item.title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = if (look != null) settingsLookTitleStyle() else MaterialTheme.typography.bodyLarge,
                         color =
                             if (item.enabled) {
                                 titleColor
@@ -1249,7 +1386,7 @@ private fun SettingsItemRow(
                 (item.annotatedDescription ?: item.description?.let(::AnnotatedString))?.let {
                     Text(
                         it,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = if (look != null) settingsLookTextStyle() else MaterialTheme.typography.bodyMedium,
                         color = descriptionColor.copy(alpha = if (item.enabled) 1f else 0.38f),
                     )
                 }
@@ -1321,7 +1458,25 @@ private fun SettingsItemRow(
                 SettingsControl.CUSTOM -> {}
             }
         }
-        if (item.control == SettingsControl.CHOICE) {
+        if (item.control == SettingsControl.CHOICE && look != null) {
+            SettingsLookChoiceMenu(
+                look = look,
+                expanded = choiceMenuExpanded,
+                onDismissRequest = { choiceMenuExpanded = false },
+                anchorOffset = choiceMenuOffset,
+                options = item.choices,
+                selectedOption = item.choices.find { it.id == item.selectedChoiceId },
+                optionLabel = { it.label },
+                optionIcon =
+                    item.choices
+                        .takeIf { choices -> choices.any { it.preview != null } }
+                        ?.let { { choice -> choice.preview?.invoke() } },
+                onOptionSelected = { choice ->
+                    item.onChoiceSelected?.invoke(choice.id)
+                    onSettingValueChanged()
+                },
+            )
+        } else if (item.control == SettingsControl.CHOICE) {
             ExpressiveSelectionMenu(
                 expanded = choiceMenuExpanded,
                 onDismissRequest = { choiceMenuExpanded = false },
@@ -1399,3 +1554,5 @@ internal fun connectedShape(
     bottomStart = if (last) outer else inner,
     bottomEnd = if (last) outer else inner,
 )
+
+private val DEFAULT_ROW_ICON_SIZE = 24.dp

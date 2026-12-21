@@ -72,24 +72,29 @@ internal fun AiPickerRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val metrics = settingsLookMetrics() // MetroLoop: T124 the style's row sizes and type
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 72.dp)
+                .heightIn(min = metrics.rowMinHeight)
                 .alpha(if (enabled) 1f else 0.38f)
                 .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = metrics.rowSide, vertical = metrics.rowVertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge))
             description?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    it,
+                    style = settingsRowTextStyle(MaterialTheme.typography.bodyMedium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(
                 value,
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsRowTextStyle(MaterialTheme.typography.bodyMedium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -105,11 +110,14 @@ private fun AiDialog(
     content: @Composable () -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-        ) { content() }
+        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+        SettingsSheetTheme(LocalSettingsLook.current) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh), // MetroLoop: T124 the style's panel
+                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+            ) { content() }
+        }
     }
 }
 

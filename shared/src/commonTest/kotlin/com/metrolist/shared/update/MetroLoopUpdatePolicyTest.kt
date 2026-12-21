@@ -49,4 +49,14 @@ class MetroLoopUpdatePolicyTest {
         assertTrue(compareReleases("0.1.0", 157, "14.1.0", 156) > 0)
         assertTrue(compareReleases("0.1.0", null, "14.1.0", null) < 0)
     }
+
+    /** T123: Ander has no nightly builds, so the channel Metrolist's old switch stored can't keep anyone on one. */
+    @Test
+    fun aStoredNightlyChannelFollowsStableReleases() {
+        for (channel in listOf(UPDATE_CHANNEL_NIGHTLY, UPDATE_CHANNEL_STABLE, "")) {
+            for (version in listOf("1.0.0", "1.0.0+a0d7aaf")) {
+                assertFalse(followsNightlyUpdates(channel, version), "$channel $version")
+            }
+        }
+    }
 }

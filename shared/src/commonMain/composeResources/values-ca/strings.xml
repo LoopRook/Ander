@@ -2023,7 +2023,6 @@
     <string name="try_again">Torna-ho a intentar</string>
     <string name="play_on_app">Reprodueix a Ander</string>
     <string name="re_listen">Reescolta</string>
-    <string name="stands_with_palestine">Aquest projecte es solidaritza amb Palestina</string>
     <string name="recognition_match_found">Coincidència trobada</string>
     <string name="recognition_listening_hint">Mantén el teu telèfon a prop de la música</string>
     <string name="no_recognized_songs_hint">Les cançons que identifiquis apareixeran aquí.</string>
@@ -2243,8 +2242,6 @@
     <string name="disable_animated_artwork_on_mobile_data_desc">Mostra portades estàtiques amb dades mòbils, encara que les animacions estiguin a la memòria cau</string>
     <string name="hide_recent_searches">Amaga «De les cerques recents»</string>
     <string name="credits_multiplatform_developer">Desenvolupador multiplataforma</string>
-    <string name="credits_collaborators_section">Col·laboradors</string>
-    <string name="credits_leads_section">Responsables</string>
     <string name="credits_creator_section">Creador</string>
     <string name="advanced">Avançat</string>
     <string name="integration_on">Activat</string>

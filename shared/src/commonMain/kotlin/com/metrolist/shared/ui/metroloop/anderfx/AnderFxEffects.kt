@@ -11,7 +11,7 @@ enum class SongChangeEffect(
     WET_INK("Wet ink", 900),
     PRINT_DOTS("Print dots", 820),
     THICK_GLASS("Thick glass", 624),
-    SOFT_COLOURS("Soft colours", 950),
+    SOFT_COLOURS("Soft colors", 950),
 }
 
 internal val SongChangeEffect.shaderSource: String

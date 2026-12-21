@@ -95,8 +95,6 @@
     <string name="upload_already_exists">This song is already in your YouTube Music uploads.</string>
     <string name="delete_upload">Delete upload</string>
     <string name="delete_upload_question">Delete this upload from YouTube Music?</string>
-    <string name="credits_collaborators_section">Collaborators</string>
-    <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
     <string name="sentry_reporting">Crash and performance reports</string>
     <string name="sentry_reporting_desc">Send crashes, errors, performance data and playback details such as track info to Sentry. The app removes credentials.</string>
@@ -112,12 +110,12 @@
 <string name="metroeq_custom_profile">Custom profile</string>
 <string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
 <string name="metroeq_preset_vocal">Vocals</string>
-<string name="metroeq">MetroEQ</string>
+<string name="metroeq">Equalizer</string>
 <string name="metroeq_preset_rock">Rock</string>
 <string name="equalizer_create_custom">Create custom EQ</string>
 <string name="metroeq_preset_bass">Bass boost</string>
 <string name="metroeq_presets">Presets</string>
-<string name="equalizer_usage_warning">The Ander team assumes no responsibility for your use of MetroEQ.</string>
+<string name="equalizer_usage_warning">The Ander team assumes no responsibility for your use of the equalizer.</string>
 <string name="library_grid_columns">Library grid columns</string>
     <string name="verified_artists">Verified artists</string>
     <string name="onboarding_welcome_privacy_description">Set up your privacy preferences before your first listen.</string>

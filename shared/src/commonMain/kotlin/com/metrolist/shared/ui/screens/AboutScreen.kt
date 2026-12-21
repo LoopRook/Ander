@@ -8,8 +8,11 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -82,11 +85,18 @@ import com.metrolist.shared.generated.resources.build_type_release
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
 import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.generated.resources.stands_with_palestine
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.LocalSettingsLook
+import com.metrolist.shared.ui.settings.SettingsLookHeading
+import com.metrolist.shared.ui.settings.SettingsSheetTheme
+import com.metrolist.shared.ui.settings.settingsCardColor
+import com.metrolist.shared.ui.settings.settingsLookMetrics
+import com.metrolist.shared.ui.settings.settingsLookRow
+import com.metrolist.shared.ui.settings.settingsLookRowShape
+import com.metrolist.shared.ui.settings.settingsShape
 import com.metrolist.shared.ui.utils.toPolygonShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.getAppArchitecture
@@ -216,7 +226,8 @@ fun AboutScreen(
             )
 
             CollaboratorsList(
-                contributors = listOf(AboutContributors.anderCreator, AboutContributors.lead),
+                // MetroLoop: T123 Metrolist shows only in the Built on Metrolist link
+                contributors = listOf(AboutContributors.anderCreator),
                 text = text,
                 title = text.creatorSection,
                 avatarSize = 64.dp,
@@ -225,22 +236,18 @@ fun AboutScreen(
                 onContributorLongClick = onContributorLongClick,
             )
 
-            CollaboratorsList(
-                contributors = AboutContributors.leads,
-                text = text,
-                title = text.leadsSection,
-                avatarSize = 64.dp,
-                colorScheme = colorScheme,
-                onContributorClick = { selectedContributor = it },
-                onContributorLongClick = onContributorLongClick,
-            )
-
-            CollaboratorsList(
-                contributors = AboutContributors.collaborators,
-                text = text,
-                colorScheme = colorScheme,
-                onContributorClick = { selectedContributor = it },
-                onContributorLongClick = onContributorLongClick,
+            // MetroLoop: T123 one plain line for Metrolist instead of its Leads and Collaborators lists
+            Text(
+                text = text.basedOnMetrolist,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button, onClickLabel = text.github) { openCommunityLink(aboutMetrolistCredit) }
+                        .padding(16.dp),
             )
 
             Text(
@@ -254,14 +261,6 @@ fun AboutScreen(
                         .clip(MaterialTheme.shapes.medium)
                         .clickable(role = Role.Button, onClickLabel = text.license) { openCommunityLink(aboutLicenseLink) }
                         .padding(16.dp),
-            )
-
-            Text(
-                text = stringResource(Res.string.stands_with_palestine),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -299,60 +298,65 @@ private fun AppHeaderCard(
     colorScheme: ColorScheme,
     onLogoClick: () -> Unit,
 ) {
-    Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .logoStripes(logo, colorScheme.primary.copy(alpha = 0.08f))
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
+    val look = LocalSettingsLook.current
+    // MetroLoop: T124 the style's corners and panel in Mural and Slate; on Slate's light panel the sheet's colours.
+    SettingsSheetTheme(look) {
+        val scheme = if (look != null) MaterialTheme.colorScheme else colorScheme
+        Card(
+            shape = settingsShape(RoundedCornerShape(28.dp)),
+            colors = CardDefaults.cardColors(containerColor = settingsCardColor(scheme.surfaceContainer)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Surface(
-                onClick = onLogoClick,
-                shape = RoundedCornerShape(28.dp),
-                color = colorScheme.primaryContainer,
-                modifier = Modifier.size(112.dp),
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .logoStripes(logo, scheme.primary.copy(alpha = 0.08f))
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
             ) {
-                Image(
-                    painter = logo,
-                    contentDescription = stringResource(Res.string.app_name),
-                    modifier = Modifier.padding(12.dp),
+                Surface(
+                    onClick = onLogoClick,
+                    shape = settingsShape(RoundedCornerShape(28.dp)),
+                    color = scheme.primaryContainer,
+                    modifier = Modifier.size(112.dp),
+                ) {
+                    Image(
+                        painter = logo,
+                        contentDescription = stringResource(Res.string.app_name),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    text = appName.ifBlank { stringResource(Res.string.app_name) },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                    textAlign = TextAlign.Center,
                 )
-            }
 
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
 
-            Text(
-                text = appName.ifBlank { stringResource(Res.string.app_name) },
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                InfoBadge(
-                    version,
-                    colorScheme.surfaceContainerHighest,
-                    colorScheme.onSurfaceVariant,
-                )
-                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
-                InfoBadge(
-                    stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
-                    colorScheme.secondaryContainer,
-                    colorScheme.onSecondaryContainer,
-                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    InfoBadge(
+                        version,
+                        scheme.surfaceContainerHighest,
+                        scheme.onSurfaceVariant,
+                    )
+                    InfoBadge(architecture, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+                    InfoBadge(
+                        stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
+                        scheme.secondaryContainer,
+                        scheme.onSecondaryContainer,
+                    )
+                }
             }
         }
     }
@@ -393,7 +397,7 @@ private fun InfoBadge(
     containerColor: Color,
     contentColor: Color,
 ) {
-    Surface(shape = RoundedCornerShape(20.dp), color = containerColor, contentColor = contentColor) {
+    Surface(shape = settingsShape(RoundedCornerShape(20.dp)), color = containerColor, contentColor = contentColor) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
@@ -434,19 +438,25 @@ private fun CollaboratorsList(
     colorScheme: ColorScheme,
     onContributorClick: (AboutContributor) -> Unit,
     onContributorLongClick: ((AboutContributor) -> Unit)?,
-    title: String? = text.collaborators,
+    title: String? = null, // MetroLoop: T123 the Collaborators heading went with its list
     avatarSize: Dp = 48.dp,
 ) {
     Column(Modifier.fillMaxWidth()) {
         title?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                color = colorScheme.primary,
-                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
-            )
+            // MetroLoop: T124 the style's heading in Mural and Slate.
+            if (LocalSettingsLook.current != null) {
+                SettingsLookHeading(it, Modifier.padding(top = 8.dp), containerSide = 16.dp)
+            } else {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                    color = colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
+                )
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val look = LocalSettingsLook.current
+        Column(verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap)) {
             contributors.forEachIndexed { index, contributor ->
                 val shape =
                     RoundedCornerShape(
@@ -455,49 +465,62 @@ private fun CollaboratorsList(
                         bottomStart = if (index == contributors.lastIndex) 20.dp else 5.dp,
                         bottomEnd = if (index == contributors.lastIndex) 20.dp else 5.dp,
                     )
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = shape,
-                    color = colorScheme.surfaceContainer,
-                ) {
-                    Row(
+                // MetroLoop: T124 the style's row in Mural and Slate; in Slate it stands on the sheet in the sheet's colours.
+                SettingsSheetTheme(look) {
+                    val rowColors = if (look != null) MaterialTheme.colorScheme else colorScheme
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    Surface(
                         modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(
-                                    onLongClick =
-                                        onContributorLongClick
-                                            ?.takeIf { contributor.favoriteSongVideoId != null }
-                                            ?.let { { it(contributor) } },
-                                    onClick = { onContributorClick(contributor) },
-                                ).padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            if (look != null) {
+                                Modifier.fillMaxWidth().settingsLookRow(look, index == 0, index == contributors.lastIndex, pressed)
+                            } else {
+                                Modifier.fillMaxWidth()
+                            },
+                        shape = if (look != null) settingsLookRowShape(look, index == 0, index == contributors.lastIndex) else shape,
+                        color = if (look != null) Color.Transparent else colorScheme.surfaceContainer,
                     ) {
-                        ContributorAvatar(
-                            contributor = contributor,
-                            size = avatarSize,
-                            colorScheme = colorScheme,
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = contributor.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurface,
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        interactionSource = interaction,
+                                        indication = LocalIndication.current,
+                                        onLongClick =
+                                            onContributorLongClick
+                                                ?.takeIf { contributor.favoriteSongVideoId != null }
+                                                ?.let { { it(contributor) } },
+                                        onClick = { onContributorClick(contributor) },
+                                    ).padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ContributorAvatar(
+                                contributor = contributor,
+                                size = avatarSize,
+                                colorScheme = rowColors,
                             )
-                            Text(
-                                text = text.roleLabel(contributor.role),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = contributor.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = rowColors.onSurface,
+                                )
+                                Text(
+                                    text = text.roleLabel(contributor.role),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = rowColors.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = rowColors.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.ChevronRight,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
                     }
                 }
             }

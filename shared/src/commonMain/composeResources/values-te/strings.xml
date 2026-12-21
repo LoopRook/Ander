@@ -694,7 +694,6 @@
     <string name="unblock_artist_message">క్యు, సిఫారసులు, మరియు గణాంకశాస్త్రములో %1$s ని మళ్ళీ అనుమతించాలా?</string>
     <string name="bottom_sheet_pane_title">కిందున్న షీట్</string>
     <string name="credits_multiplatform_developer">మల్టీప్లాట్‌ఫారమ్ అభివృద్ధిదారు</string>
-    <string name="credits_collaborators_section">సహకారులు</string>
     <string name="credits_creator_section">సృష్టికర్త</string>
     <string name="discord_error_invalid_scope">తప్పు పరిధి. మళ్లీ లాగిన్ చేయండి≥</string>
     <string name="advanced">అధునాతన</string>
@@ -717,7 +716,6 @@
     <string name="appearance_floating_top_bar_description">పైన ఉన్న బార్ ను</string>
     <string name="lyrics_provider_unison_description">ఈ</string>
     <string name="lyrics_provider_lrclib_description">సమaజం నుండి వచ్చిన గీత-సమకాలీకరించిన లేదా సాధారణ పాటల సాహిత్యాల డేటాబేస్</string>
-    <string name="credits_leads_section">నాయకులు</string>
     <string name="devtools_render_backend">బ్యాకెండ్ సృష్టించండి</string>
     <string name="devtools_render_backend_description">మార్చినవి రీస్టార్ట్ అయ్యాక పనిచేస్తాయి. ఎన్విరాన్‌మెంట్ మరియు జే.వి.ఎం(JVM) రెండర్ ఎ.పి.ఐ (API) అధిగమించడం ముందుగా అవుతాయి. బ్యాకెండ్ ప్రారంభించకపోతే స్కికో (Skiko) మీద పడుతుంది.</string>
     <string name="devtools_render_backend_auto">ఆటో</string>
