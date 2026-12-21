@@ -367,7 +367,9 @@ import com.metrolist.shared.ui.menu.settingsPage
 import com.metrolist.shared.ui.metroloop.anderfx.metroLoopBloomOverlay // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop: T123
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
+import com.metrolist.shared.ui.metroloop.home.anderHomeUpright // MetroLoop: T123
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarHomeButtonSize // MetroLoop: T42
@@ -918,12 +920,14 @@ fun MetrolistApp(
         val homeCover by playbackViewModel.homeCover.collectAsState() // MetroLoop: T83
         LaunchedEffect(homeCover) { HomeCoverTint.songCover = homeCover } // MetroLoop: T83 for the home routes
         val homeUprightPhone = // MetroLoop: T90 the one rule for "a home style is drawn here", shared with the cover colour work
-            navigationSuiteType.isNavigationBar &&
-                adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
-                !useDesktopUi &&
-                !useDesktopLayout &&
-                !isLandscape &&
-                LocalConfiguration.current.smallestScreenWidthDp < 600
+            anderHomeUpright( // MetroLoop: T123 and with Settings, which hides only rows that do nothing here
+                navigationBar = navigationSuiteType.isNavigationBar,
+                touch = adaptiveFormFactor == AdaptiveFormFactor.TOUCH,
+                desktopUi = useDesktopUi,
+                desktopLayout = useDesktopLayout,
+                landscape = isLandscape,
+                smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
+            )
         LaunchedEffect(homeUprightPhone) { playbackViewModel.setHomeLayoutDrawn(homeUprightPhone) }
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
@@ -1247,6 +1251,7 @@ fun MetrolistApp(
             LocalPlayerPlatformOrNull provides playerPlatform, // MetroLoop: T15 the mix marker reads this
             LocalListenTogetherManager provides listenTogetherManager,
             LocalIsTv provides isAndroidTv,
+            LocalAnderHomeUpright provides homeUprightPhone, // MetroLoop: T123 Settings reads it
             LocalMenuState provides menuState,
             LocalUseDesktopUi provides useDesktopUi,
             LocalContextMenuAnchor provides menuAnchor,
