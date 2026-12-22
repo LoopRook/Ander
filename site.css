@@ -85,6 +85,14 @@ h1{font-size:clamp(60px,10.4vw,164px);line-height:.86;font-weight:900;letter-spa
 html[data-style=b] h1{font-weight:800;letter-spacing:-.06em}
 .lede{font-size:clamp(21px,2.2vw,30px);line-height:1.2;font-weight:700;letter-spacing:-.025em;margin:0 0 14px;max-width:21em}
 
+/* the brand's shapes around the phone (guide sheet 9): plain colors and invented covers, around it, never on it */
+.hero{overflow-x:clip}
+.halo{position:absolute;left:0;top:0;width:calc(410px * var(--s,1));height:calc(838px * var(--s,1));pointer-events:none}
+.halo i{position:absolute;left:calc(var(--x) * 1px * var(--s,1));top:calc(var(--y) * 1px * var(--s,1));width:calc(var(--w) * 1px * var(--s,1));height:calc(var(--h) * 1px * var(--s,1))}
+.halo img{width:100%;height:100%;object-fit:cover}
+@media (max-width:1219px){.halo .l{display:none}}
+@media (max-width:899px){.halo{display:none}}
+.fact{font-size:clamp(17px,1.4vw,19px);line-height:1.45;margin:0 0 14px;max-width:30em}
 .phone{position:relative;overflow:hidden;width:410px;height:838px;border-radius:53px;box-shadow:0 34px 60px -14px var(--sh),0 6px 14px #0003}
 .phone iframe{color-scheme:normal;position:absolute;left:0;top:0;width:410px;height:838px;border:0;transform-origin:0 0;transform:scale(var(--s,1));background:transparent;display:block}
 

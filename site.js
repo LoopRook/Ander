@@ -53,6 +53,7 @@
     const h = narrow ? innerHeight * .84 : innerHeight - 32;
     const s = Math.max(.5, Math.min(1, w / 410, h / 838));
     phone.style.setProperty('--s', s);
+    phone.parentElement.style.setProperty('--s', s); // the shapes around the phone grow and shrink with it
     phone.style.width = 410 * s + 'px';
     phone.style.height = 838 * s + 'px';
     phone.style.borderRadius = 53 * s + 'px';
@@ -211,7 +212,7 @@
   checkDock();
 
   /* ------------------------------------------------------------ Your Mix */
-  const K = ['a1', 'a5', 'a6', 'a2', 'a4', 'a7', 'a3'];
+  const K = ['a5', 'a1', 'a6', 'a2', 'a4', 'a7', 'a3']; // led by another artist than the phone at the top, so the two don't repeat
   const SLOT = [[78, 18, 236], [12, 54, 92], [286, 0, 92], [12, 206, 102], [284, 206, 96]];
   const CLIP = ['url(#cookie)', 'circle(50%)', 'url(#flower)', 'url(#flower)', 'circle(50%)'];
   const BSLOT = [[0, 0, 236], [176, 26, 168], [250, 4, 138], [300, 58, 92]];
