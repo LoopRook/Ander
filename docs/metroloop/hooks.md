@@ -592,14 +592,15 @@ Everything here does nothing while neither style is on (`libraryLook()` is null)
 
 ### T130: "Add a song" in the playlist's Shuffle / Play all row
 
-On a playlist the user can edit, a round "+" ends the Shuffle / Play all row, over the search button, and the floating
+On a playlist the user can edit, a round "+" ends the Shuffle / Play all row (in the single-pane layout, directly over
+the search button), and the floating
 "Add a song" button shows only while that row is off screen. The button and the on-screen rule are in the fork-only
 `ui/metroloop/library/PlaylistAddSong.kt`.
 
 | File | Hook | What it does |
 |---|---|---|
 | `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
-| `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the uncovered part of the page, and hides the floating button while the row shows. |
+| `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the area below the back bar, takes the content padding off it, and hides the floating button while the row shows. |
 
 ### T92: no Metrolist crash reporting or support prompt on Android
 

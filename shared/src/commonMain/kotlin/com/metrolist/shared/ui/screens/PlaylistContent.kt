@@ -323,23 +323,15 @@ fun PlaylistContent(
     // MetroLoop: T130, where the Shuffle / Play all row is, to hold the floating "Add a song" back while it shows.
     var actionsTop by remember(playlist?.id) { mutableFloatStateOf(Float.NaN) }
     var actionsBottom by remember(playlist?.id) { mutableFloatStateOf(Float.NaN) }
-    var viewTop by remember { mutableFloatStateOf(0f) }
-    var viewBottom by remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
-    val density = LocalDensity.current
+    var areaTop by remember { mutableFloatStateOf(0f) }
+    var areaHeight by remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
     val actionsModifier =
         Modifier.onGloballyPositioned {
             actionsTop = it.positionInWindow().y
             actionsBottom = actionsTop + it.size.height
         }
 
-    Box(
-        modifier.fillMaxSize().onGloballyPositioned {
-            // MetroLoop: T130, the part of the page not covered by the bars and the mini player.
-            val top = it.positionInWindow().y
-            viewTop = top + with(density) { contentPadding.calculateTopPadding().toPx() }
-            viewBottom = top + it.size.height - with(density) { contentPadding.calculateBottomPadding().toPx() }
-        },
-    ) {
+    Box(modifier.fillMaxSize()) {
         // The header row shows its own title, so the top bar hides the collapsed one beside it.
         // Null until the content is measured, so the first frame of a two-pane layout cannot show the collapsed title.
         var twoPane by remember { mutableStateOf<Boolean?>(null) }
@@ -369,7 +361,15 @@ fun PlaylistContent(
             },
             selectionControls = selectionControls.takeIf { selectionActive },
         ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().then(hingeSplit.modifier), contentAlignment = Alignment.TopCenter) {
+            BoxWithConstraints(
+                modifier =
+                    Modifier.fillMaxSize().then(hingeSplit.modifier).onGloballyPositioned {
+                        // MetroLoop: T130, the page below the back bar; the content padding is taken off where it is used.
+                        areaTop = it.positionInWindow().y
+                        areaHeight = it.size.height.toFloat()
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) {
                 val isWide = maxWidth.widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED || hingeSplit.splitsPanes
                 SideEffect { twoPane = isWide }
                 val isMedium = maxWidth.widthBreakpoint == AdaptiveWidthBreakpoint.MEDIUM
@@ -862,14 +862,17 @@ fun PlaylistContent(
         if (onAddSong != null) {
             // MetroLoop: T130, the row has its own "+", so the floating button shows only once the row is gone.
             val hasActions = loadingHeader == null && (showPlayback || onAddToLibrary != null)
-            val actionsOnScreen by remember(playlist?.id, activeListState, headerIndex) {
+            // Read in composition: the padding changes with the mini player while the page itself does not move.
+            val topInset = with(LocalDensity.current) { contentPadding.calculateTopPadding().toPx() }
+            val bottomInset = with(LocalDensity.current) { contentPadding.calculateBottomPadding().toPx() }
+            val actionsOnScreen by remember(playlist?.id, activeListState, headerIndex, topInset, bottomInset) {
                 derivedStateOf {
                     isHeaderRowOnScreen(
                         scrolledPast = twoPane == false && activeListState.firstVisibleItemIndex > headerIndex,
                         rowTop = actionsTop,
                         rowBottom = actionsBottom,
-                        viewTop = viewTop,
-                        viewBottom = viewBottom,
+                        viewTop = areaTop + topInset,
+                        viewBottom = areaTop + areaHeight - bottomInset,
                     )
                 }
             }

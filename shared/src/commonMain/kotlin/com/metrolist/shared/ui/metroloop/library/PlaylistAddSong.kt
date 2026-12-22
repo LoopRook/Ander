@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T130: "Add a song" as a round "+" at the end of a playlist's Shuffle / Play all row. The floating button waits until that row is gone.
+ * T130: "Add a song" as a round "+" ending a playlist's Shuffle / Play all row. The floating button waits until that row is gone.
  */
 
 package com.metrolist.shared.ui.metroloop.library
@@ -25,8 +25,8 @@ import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The search button under this one is laid out 48 dp wide around its 40 dp circle, so the same width here puts both circles in one
- * column. The height is the row's own, so the row does not grow to the 48 dp touch size.
+ * The search button is laid out 48 dp wide around its 40 dp circle. The same width here puts both circles in one column in the
+ * single-pane layout, where the search row is under this one; in two panes they are in different panes. The height is the row's own, so the row does not grow to the 48 dp touch size.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
