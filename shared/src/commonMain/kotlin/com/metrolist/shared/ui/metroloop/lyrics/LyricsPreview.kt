@@ -42,7 +42,7 @@ internal enum class LyricsPreviewNote {
     /** The style fills the whole player (it owns its backdrop), so the small preview cannot show it. */
     FULL_SCREEN,
 
-    /** The style draws only on the portrait phone player, and this window is not one (tablet, landscape, desktop). */
+    /** The style is not drawn on this device (a TV). */
     NOT_HERE,
 }
 
@@ -50,11 +50,11 @@ internal enum class LyricsPreviewNote {
 internal fun lyricsPreviewNote(
     style: MetroLoopLyricsStyle,
     ready: Set<MetroLoopLyricsStyle>,
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
 ): LyricsPreviewNote? =
     when {
         style == MetroLoopLyricsStyle.METROLIST || style !in ready -> null
-        !hostIsPhonePortrait -> LyricsPreviewNote.NOT_HERE
+        !hostDrawsStyles -> LyricsPreviewNote.NOT_HERE
         traitsOf(style).ownsBackdrop -> LyricsPreviewNote.FULL_SCREEN
         else -> null
     }
@@ -66,11 +66,11 @@ internal fun lyricsPreviewNote(
 internal fun lyricsPreviewDrawsStyle(
     style: MetroLoopLyricsStyle,
     ready: Set<MetroLoopLyricsStyle>,
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
     lyrics: List<LyricsEntry>,
 ): Boolean =
-    lyricsPreviewNote(style, ready, hostIsPhonePortrait) == null &&
-        resolveLyricsRenderer(style, hostIsPhonePortrait, lyricsCanUseForkStyle(lyrics, isLoading = false), ready) !=
+    lyricsPreviewNote(style, ready, hostDrawsStyles) == null &&
+        resolveLyricsRenderer(style, hostDrawsStyles, lyricsCanUseForkStyle(lyrics, isLoading = false), ready) !=
         LyricsRenderer.METROLIST
 
 /** The note under the Lyrics settings preview's title; draws nothing when the preview shows what the player shows. */
@@ -78,7 +78,7 @@ internal fun lyricsPreviewDrawsStyle(
 internal fun MetroLoopLyricsPreviewNote() {
     val style = Settings.shared.metroLoopLyricsStyle
     if (style == MetroLoopLyricsStyle.METROLIST) return
-    val note = lyricsPreviewNote(style, readyLyricsStyles(), rememberLyricsPhonePortraitHost()) ?: return
+    val note = lyricsPreviewNote(style, readyLyricsStyles(), rememberLyricsStyleHost()) ?: return
     val text =
         when (note) {
             LyricsPreviewNote.FULL_SCREEN -> Res.string.metroloop_lyrics_preview_full_screen
@@ -120,7 +120,7 @@ internal fun metroLoopLyricsPreview(
 ): (@Composable () -> Unit)? {
     val style = Settings.shared.metroLoopLyricsStyle
     if (style == MetroLoopLyricsStyle.METROLIST) return null
-    val host = rememberLyricsPhonePortraitHost()
+    val host = rememberLyricsStyleHost()
     if (!lyricsPreviewDrawsStyle(style, readyLyricsStyles(), host, lyrics)) return null
     return {
         FluidPreview(

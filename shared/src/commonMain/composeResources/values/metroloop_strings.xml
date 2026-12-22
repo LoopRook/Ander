@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- MetroLoop strings: use via shared Res.string only; androidApp's R.string generator (androidApp/build.gradle.kts) does not read this file. -->
+    <!-- MetroLoop strings: Ander's own strings; androidApp's R.string generator reads this file too (T132). -->
     <!-- The style name lives here; user-facing labels reference it so a future rename is a one-line edit. -->
     <string name="metroloop_style_name">Ander</string>
     <string name="metroloop_player_style">Player preset</string>
@@ -58,7 +58,7 @@
     <string name="metroloop_animated_artwork_mobile_data_desc">Show still artwork instead of animated covers and Canvas videos while on mobile data.</string>
     <string name="metroloop_group_lyrics">Lyrics</string>
     <string name="metroloop_lyrics_style">Lyrics style</string>
-    <string name="metroloop_lyrics_style_desc">Fluid, Kinetic and Timeline redraw the lyrics on the phone player in portrait. Classic keeps the classic lyrics view, and every other screen uses it too. Lyrics settings that a style does not use are locked while it is on.</string>
+    <string name="metroloop_lyrics_style_desc">Fluid, Kinetic and Timeline redraw the lyrics in the player, on phones and tablets. Classic keeps the classic lyrics view, and TVs and the fullscreen player use it too. Lyrics settings that a style does not use are locked while it is on.</string>
     <string name="metroloop_lyrics_blur">Blur unfocused lines</string>
     <string name="metroloop_lyrics_blur_timeline_desc">Timeline has no blurred lines. This blurs the artwork behind the lyrics instead.</string>
     <string name="metroloop_timeline_colors">Timeline colors</string>
@@ -69,9 +69,9 @@
     <string name="metroloop_timeline_colors_one">One color</string>
     <string name="metroloop_timeline_one_color">Pick a color</string>
     <string name="metroloop_timeline_one_color_desc">The ribbon uses lighter and deeper shades of it.</string>
-    <string name="metroloop_lyrics_not_used_by">Not used by the %1$s lyrics style. The classic lyrics view still uses it for unsynced lyrics, landscape and tablets.</string>
-    <string name="metroloop_lyrics_preview_full_screen">%1$s fills the whole player, so it can't be shown in this preview. Open the lyrics in the player to see it. Below is the classic lyrics view, which is still used for unsynced lyrics, landscape and tablets.</string>
-    <string name="metroloop_lyrics_preview_not_here">%1$s is drawn on the phone player in portrait. In this window the player shows the classic lyrics view, as below.</string>
+    <string name="metroloop_lyrics_not_used_by">Not used by the %1$s lyrics style. The classic lyrics view still uses it for unsynced lyrics, TVs and the fullscreen player.</string>
+    <string name="metroloop_lyrics_preview_full_screen">%1$s fills the whole player, so it can't be shown in this preview. Open the lyrics in the player to see it. Below is the classic lyrics view, which is still used for unsynced lyrics, TVs and the fullscreen player.</string>
+    <string name="metroloop_lyrics_preview_not_here">%1$s is not drawn on TVs. The player shows the classic lyrics view, as below.</string>
     <string name="metroloop_lyrics_fluid">Fluid</string>
     <string name="metroloop_lyrics_kinetic">Kinetic</string>
     <string name="metroloop_lyrics_timeline">Timeline</string>
@@ -466,4 +466,29 @@ to you</item>
     <string name="metroloop_explore_more_title">More to explore</string>
     <string name="metroloop_explore_more_line">Charts, new releases, moods</string>
     <string name="metroloop_explore_more_where">All in Search</string>
+    <!-- MetroLoop: T132. Moved from strings.xml, which is Metrolist's file run through scripts/metroloop/rebrand_strings.py. -->
+    <!-- Translators: Pluralized result of a folder scan. %1$d is the number of songs indexed as downloads. -->
+    <plurals name="folder_import_found_songs">
+        <item quantity="one">%1$d song found</item>
+        <item quantity="other">%1$d songs found</item>
+    </plurals>
+    <!-- Translators: Pluralized result of a folder scan. %1$d is the number of audio files that could not be matched. -->
+    <plurals name="folder_import_unmatched_files">
+        <item quantity="one">%1$d file didn't match</item>
+        <item quantity="other">%1$d files didn't match</item>
+    </plurals>
+    <string name="credits_ander_creator">Creator of Ander</string>
+    <string name="credits_based_on_metrolist">Built on Metrolist</string>
+    <string name="download_folder_none_selected">No folder selected. Downloads are saved to app storage until you choose a folder.</string>
+    <string name="download_folder_access_lost">Folder access was lost. Choose the folder again to keep downloads there.</string>
+    <string name="download_folder_fallback_title">Download folder unavailable</string>
+    <string name="download_folder_fallback">Songs are being saved to app storage. Choose the folder again in Storage settings.</string>
+    <string name="folder_import_find">Find songs already in this folder</string>
+    <string name="folder_import_find_desc">Add audio already in this folder to your downloads</string>
+    <string name="folder_import_offer_message">This folder already contains audio files. Add the ones that match your library to your downloads?</string>
+    <string name="folder_import_start">Find songs</string>
+    <string name="folder_import_not_now">Not now</string>
+    <string name="folder_import_scanning">Scanning %1$d of %2$d files</string>
+    <string name="folder_import_saving">Saving %1$d of %2$d songs</string>
+    <string name="folder_import_finished">Folder scan finished</string>
 </resources>

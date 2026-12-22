@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +87,7 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.metroloop.library.isHeaderRowOnScreen // MetroLoop: T130
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
@@ -318,6 +320,17 @@ fun PlaylistContent(
         derivedStateOf { activeListState.firstVisibleItemIndex > headerIndex || titleBottom <= listTop }
     }
 
+    // MetroLoop: T130, where the Shuffle / Play all row is, to hold the floating "Add a song" back while it shows.
+    var actionsTop by remember(playlist?.id) { mutableFloatStateOf(Float.NaN) }
+    var actionsBottom by remember(playlist?.id) { mutableFloatStateOf(Float.NaN) }
+    var areaTop by remember { mutableFloatStateOf(0f) }
+    var areaHeight by remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
+    val actionsModifier =
+        Modifier.onGloballyPositioned {
+            actionsTop = it.positionInWindow().y
+            actionsBottom = actionsTop + it.size.height
+        }
+
     Box(modifier.fillMaxSize()) {
         // The header row shows its own title, so the top bar hides the collapsed one beside it.
         // Null until the content is measured, so the first frame of a two-pane layout cannot show the collapsed title.
@@ -348,7 +361,15 @@ fun PlaylistContent(
             },
             selectionControls = selectionControls.takeIf { selectionActive },
         ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().then(hingeSplit.modifier), contentAlignment = Alignment.TopCenter) {
+            BoxWithConstraints(
+                modifier =
+                    Modifier.fillMaxSize().then(hingeSplit.modifier).onGloballyPositioned {
+                        // MetroLoop: T130, the page below the back bar; the content padding is taken off where it is used.
+                        areaTop = it.positionInWindow().y
+                        areaHeight = it.size.height.toFloat()
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) {
                 val isWide = maxWidth.widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED || hingeSplit.splitsPanes
                 SideEffect { twoPane = isWide }
                 val isMedium = maxWidth.widthBreakpoint == AdaptiveWidthBreakpoint.MEDIUM
@@ -489,6 +510,8 @@ fun PlaylistContent(
                                                             isFavorite = isFavorite,
                                                             onFavorite = onAddToLibrary,
                                                             buttonHeight = 48.dp,
+                                                            modifier = actionsModifier, // MetroLoop: T130
+                                                            onAddSong = onAddSong, // MetroLoop: T130
                                                         )
                                                     }
                                                 } else {
@@ -696,6 +719,8 @@ fun PlaylistContent(
                                                             isFavorite = isFavorite,
                                                             onFavorite = onAddToLibrary,
                                                             buttonHeight = 40.dp,
+                                                            modifier = actionsModifier, // MetroLoop: T130
+                                                            onAddSong = onAddSong, // MetroLoop: T130
                                                         )
                                                     }
                                                 } else {
@@ -835,11 +860,27 @@ fun PlaylistContent(
             }
         }
         if (onAddSong != null) {
+            // MetroLoop: T130, the row has its own "+", so the floating button shows only once the row is gone.
+            val hasActions = loadingHeader == null && (showPlayback || onAddToLibrary != null)
+            // Read in composition: the padding changes with the mini player while the page itself does not move.
+            val topInset = with(LocalDensity.current) { contentPadding.calculateTopPadding().toPx() }
+            val bottomInset = with(LocalDensity.current) { contentPadding.calculateBottomPadding().toPx() }
+            val actionsOnScreen by remember(playlist?.id, activeListState, headerIndex, topInset, bottomInset) {
+                derivedStateOf {
+                    isHeaderRowOnScreen(
+                        scrolledPast = twoPane == false && activeListState.firstVisibleItemIndex > headerIndex,
+                        rowTop = actionsTop,
+                        rowBottom = actionsBottom,
+                        viewTop = areaTop + topInset,
+                        viewBottom = areaTop + areaHeight - bottomInset,
+                    )
+                }
+            }
             ScrollingAddButton(
                 label = stringResource(Res.string.add_a_song),
                 onClick = onAddSong,
                 state = rememberScrollingFabState(activeListState),
-                visible = !isSearchOpen && !selectionActive,
+                visible = !isSearchOpen && !selectionActive && !(hasActions && actionsOnScreen), // MetroLoop: T130
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)

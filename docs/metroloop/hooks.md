@@ -117,6 +117,7 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 | 1127 | Reads the resolved MetroLoop style for the player sheet. |
 | 1935 | Adds `.metroLoopBloomOverlay(...)` to the player sheet, starting at the mini player's centre and only while `0 < progress < 1`. |
 | T39 (`// MetroLoop: T39`) | Imports `SystemBarAppearance`, `HomeLookTheme`, `rememberHomeLook`; resolves `homeLook` once from `homeCoverColor` and upright-phone checks, publishes `homeLook` and `isPlayerExpandedOrExpanding` into `SystemBarAppearance`, wraps `MetrolistNavigationScaffold` via `HomeLookTheme(homeLook, ...)` with `containerColor = homeLook?.background ?: ...`, and wraps `BottomSheetMenu` in `HomeLookTheme(if (isPlayerExpandedOrExpanding) null else homeLook)`. The two pure black top bar colours apply only while `homeLook == null`. |
+| T131 (`// MetroLoop: T131`) | Imports `LocalWindowInfo` and `isSidewaysWindow`; the `landscape =` argument of `anderHomeUpright` is the window's shape (wider than tall), the same rule Settings uses, not the upstream `isLandscape` value, which the other callers keep. So Settings re-sorts live when a split-screen window crosses square: intended, one rule everywhere. One more tagged line provides `LocalDeviceSmallestWidthDp` (and its import), so the Ander player and the Settings row locks see a tablet in a narrow split-screen pane as a tablet, as Home does. |
 | T40 (`// MetroLoop: T40`) | Imports `previewThumbnailUrl`, `HomeStyle`, and the `home.bar` API; computes `homeBarLayout` from the settled tab target (`if (shouldShowNavigationBar) 1f else 0f`), and `homeBarPaint` (`liveBlur = false`), and `homeBarMiniPlayerStyle` when `homeLook != null`; derives `miniPlayerHeight` (MODERN), `miniPlayerCollapsedBound`, `floatingActionsMinInset`, and snackbar bottom padding from that settled layout, while `miniPlayerContentInset` and the collapsed clip compute their own moving layout inside the layout/draw lambdas; passes `HomeBar` through `MetrolistNavigationScaffold`'s `customBottomBar` slot with `tabsShown = { navigationVisibilityProgress.value }` (read only in layout/draw); and provides `LocalInHomeBar` and `LocalHomeBarMiniPlayerStyle` around `MiniPlayer` inside `collapsedContent` without wrapping the player sheet in `HomeLookTheme`. `homeBarSheetOffsetNow` gives the sheet and `HomeBar` the distance the folding tabs still have to travel, so the mini player and tabs move as one. |
 | T41 (`// MetroLoop: T41`) | Imports `rememberLiveBackdrop` and `supportsNativeBlur`; computes `homeBarPaint` with `liveBlur = supportsNativeBlur()` (Solid's paint below Android 12), creates `homeBarBackdrop` with `rememberLiveBackdrop(material, blurSupported, barVisible, playerOpen)` beside the sheet state so `playerBottomSheetState.progress` is read in draw only, and passes it to `MetrolistNavigationScaffold` as `pageBackdrop` and to `HomeBar` as `backdrop`. The opening bloom is drawn by `metroLoopBloomOverlay` while the card lifts off the tabs. |
 | T42 (`// MetroLoop: T42`) | Renames the old `shouldShowNavigationBar` expression to `topLevelPageShowsTabs` and makes `shouldShowNavigationBar` its own answer (`tabsFolding.tabsShown`) while a home style is on, so the tabs fold on opened pages and the bar still shows the mini player. Owns one `TabsFolding`, calls `onPage` from a `SideEffect` (same page is a no-op) and drives it from one `NestedScrollConnection` added to the Scaffold modifier's `nestedScroll` chain (post-scroll, signs flipped so pulling down is positive; reads only, no state write unless the answer changes). Gives `animateFloatAsState` the plan's 300 ms tween and easing while the home bar is on (Metrolist keeps its spring), passes `homeButton = homeButtonInBar` to `homeBarLayout`, passes `homeItem` (the Home tab) to `HomeBar`, provides `LocalHomeBarHomeRoom` around `MiniPlayer`, adds `homeButtonInBar` to the backdrop's `barVisible`, and shifts the bloom origin by half the Home button's room so the bloom still starts at the mini player's centre. Draws `FloatingHomeButton` for `HomeButtonPlace.BESIDE_BACK` after the scaffold, inside `HomeLookTheme`. |
@@ -394,18 +395,19 @@ One hook in `LyricsViewWithPosition`, placed first in the function (find it with
 | Hook | Purpose |
 |---|---|
 | Import of `MetroLoopLyricsHost` | One tagged import. |
-| `hostIsPhonePortrait: Boolean = false` | A new defaulted parameter. Only the phone player's call in `PlayerScreen.kt` sets it, so landscape, tablets, the fullscreen sheet and every other caller keep Metrolist's view. |
-| `@Suppress("ktlint:standard:max-line-length", "ktlint:standard:argument-list-wrapping") // MetroLoop: lyrics style` and the `if (MetroLoopLyricsHost(hostIsPhonePortrait, viewModel, lyrics, ...)) return` below it | One call, one line. The suppression is needed: 13 arguments do not fit 140 columns, and ktlint then demands one argument per line (20 lines). The host draws a fork lyrics style and returns true, or returns false having drawn nothing, and then the rest of the function (Metrolist's `LyricsView` call) runs untouched. With the style at Metrolist, or a style whose renderer has not landed, the host reads one setting and returns false before it looks at the lyrics. |
+| `hostDrawsStyles: Boolean = false` | A new defaulted parameter. The player's own layouts set it (see the next row and the `PlayerScreen.kt` section); the fullscreen sheet and every other caller keep Metrolist's view. |
+| `hostDrawsStyles = rememberLyricsStyleHost(), // MetroLoop: T131` on the `LyricsViewWithPosition` calls in `TabletPlayerContent` (two) and `LandscapePlayerContent` (one), plus its import | Sideways phones, tablets and unfolded foldables draw the fork lyrics styles too; only a TV does not. A new upstream lyrics call in these layouts needs the same line, or it silently keeps Metrolist's view. |
+| `@Suppress("ktlint:standard:max-line-length", "ktlint:standard:argument-list-wrapping") // MetroLoop: lyrics style` and the `if (MetroLoopLyricsHost(hostDrawsStyles, viewModel, lyrics, ...)) return` below it | One call, one line. The suppression is needed: 13 arguments do not fit 140 columns, and ktlint then demands one argument per line (20 lines). The host draws a fork lyrics style and returns true, or returns false having drawn nothing, and then the rest of the function (Metrolist's `LyricsView` call) runs untouched. With the style at Metrolist, or a style whose renderer has not landed, the host reads one setting and returns false before it looks at the lyrics. |
 
 The host file is `shared/src/commonMain/kotlin/com/metrolist/shared/ui/metroloop/lyrics/MetroLoopLyricsHost.kt`.
 
-T25 (Fluid) adds no hook and no edit to an upstream file. `FluidLyricsReady` is now `true`, so choosing Fluid on the portrait phone draws `FluidLyricsView` and six lyrics row locks start to apply for it (the eight rows minus singer lanes and auto-scroll, which Fluid reads). Fluid calls two upstream functions, so a signature change shows up as a compile error in `FluidLyricsView.kt` or `FluidLineItem.kt`: `WordLevelLyrics` (the word wipe) and `rememberSmoothLyricsPositionState`, plus `resolveLyricsTextColor`, `LyricsViewWithPosition` (the empty-rows safety net) and `isLocalLyricsProvider`.
+T25 (Fluid) adds no hook and no edit to an upstream file. `FluidLyricsReady` is now `true`, so choosing Fluid (on any device but a TV since T131) draws `FluidLyricsView` and six lyrics row locks start to apply for it (the eight rows minus singer lanes and auto-scroll, which Fluid reads). Fluid calls two upstream functions, so a signature change shows up as a compile error in `FluidLyricsView.kt` or `FluidLineItem.kt`: `WordLevelLyrics` (the word wipe) and `rememberSmoothLyricsPositionState`, plus `resolveLyricsTextColor`, `LyricsViewWithPosition` (the empty-rows safety net) and `isLocalLyricsProvider`.
 
-T29 (Timeline) adds no hook and no edit to an upstream file. `TimelineLyricsReady` is now `true`, so choosing Timeline on the portrait phone draws `TimelineLyricsView` and all eight lyrics row locks apply for it (Timeline reads none of them; it reads `lyricsTextSize`, `lyricsClickToSeek`, `isLyricsRomanizationActive` and `lyricsRomanizeAsMain`, plus the fork's `metroLoopLyricsBlur`, which in Timeline blurs the backdrop artwork as in the original, since it has no blurred lines, and (T33) `metroLoopTimelineColors` with the app's colour scheme (`LocalPlayerAppColorScheme`, else `MaterialTheme.colorScheme`); its words are white and tinted as the original, so it does not read the text colour). Timeline calls these upstream functions, so a signature change shows up as a compile error in `TimelineLyricsView.kt` or `timeline/TimelineBackdrop.kt`: `rememberSmoothLyricsPositionState`, `isSameLyricsText`, `LyricsViewWithPosition` (the empty-plan safety net), `PlayerPlatform.lyricsShareAction`, `supportsNativeBlur` and `BlurredArtworkBackground`.
+T29 (Timeline) adds no hook and no edit to an upstream file. `TimelineLyricsReady` is now `true`, so choosing Timeline (on any device but a TV since T131) draws `TimelineLyricsView` and all eight lyrics row locks apply for it (Timeline reads none of them; it reads `lyricsTextSize`, `lyricsClickToSeek`, `isLyricsRomanizationActive` and `lyricsRomanizeAsMain`, plus the fork's `metroLoopLyricsBlur`, which in Timeline blurs the backdrop artwork as in the original, since it has no blurred lines, and (T33) `metroLoopTimelineColors` with the app's colour scheme (`LocalPlayerAppColorScheme`, else `MaterialTheme.colorScheme`); its words are white and tinted as the original, so it does not read the text colour). Timeline calls these upstream functions, so a signature change shows up as a compile error in `TimelineLyricsView.kt` or `timeline/TimelineBackdrop.kt`: `rememberSmoothLyricsPositionState`, `isSameLyricsText`, `LyricsViewWithPosition` (the empty-plan safety net), `PlayerPlatform.lyricsShareAction`, `supportsNativeBlur` and `BlurredArtworkBackground`.
 
 Timeline's and Kinetic's own backdrops are drawn by T31's backdrop layer (see the `PlayerScreen.kt` section): while a view draws with the lyrics open it requests its style in `LyricsBackdropSignal` (computed with `lyricsOwnsBackdropNow`), `LyricsBackdropDriver` (called from `rememberMetroLoopPlayer`) turns the request into `LyricsBackdrop.target` and the open progress, and `MetroLoopLyricsBackdropLayer` draws it full screen. The layer registers itself in `LyricsBackdropSignal` while composed (`layerPresent`); the Kinetic disc and the Timeline view ask `LyricsBackdrop.layerShows(style)` (the layer is present and is drawing or about to draw that style), so where it is not (desktop, any other host) the disc keeps full opacity and the Timeline view draws its backdrop inside its own stage, as before. T29's `MetroLoopLyricsBackdropSwap` is gone.
 
-T27 (Kinetic) adds no hook and no edit to an upstream file. `KineticLyricsReady` is now `true`, so choosing Kinetic on the portrait phone draws `KineticLyricsView` and all eight lyrics row locks apply for it: Kinetic reads none of them (it always follows the song, has no singer lanes or line spacing, and draws its own blur). It reads the text size (as a scale), tap to seek, the offsets, the romanization settings ("romanize as main" swaps the text, as in Fluid) and the MetroLoop blur toggle. Upstream functions it calls, so a signature change shows up as a compile error in `KineticLyricsView.kt` or `kinetic/KineticViewRules.kt`: `rememberSmoothLyricsPositionState`, `LyricsViewWithPosition` (the empty-plan safety net), `isLocalLyricsProvider`, `lyricsProviderUrl`, `romanizedSyllableText`, `isSameLyricsText` and the platform's `lyricsShareAction`. Its backdrop is `kinetic/KineticDisc.kt`'s `KineticLyricsBackdrop`, drawn full screen by T31's layer; the disc and halo stay in the stage, which publishes the disc centre (`LyricsBackdrop.kineticDiscCenterYDp`) so the wash centres on it.
+T27 (Kinetic) adds no hook and no edit to an upstream file. `KineticLyricsReady` is now `true`, so choosing Kinetic (on any device but a TV since T131) draws `KineticLyricsView` and all eight lyrics row locks apply for it: Kinetic reads none of them (it always follows the song, has no singer lanes or line spacing, and draws its own blur). It reads the text size (as a scale), tap to seek, the offsets, the romanization settings ("romanize as main" swaps the text, as in Fluid) and the MetroLoop blur toggle. Upstream functions it calls, so a signature change shows up as a compile error in `KineticLyricsView.kt` or `kinetic/KineticViewRules.kt`: `rememberSmoothLyricsPositionState`, `LyricsViewWithPosition` (the empty-plan safety net), `isLocalLyricsProvider`, `lyricsProviderUrl`, `romanizedSyllableText`, `isSameLyricsText` and the platform's `lyricsShareAction`. Its backdrop is `kinetic/KineticDisc.kt`'s `KineticLyricsBackdrop`, drawn full screen by T31's layer; the disc and halo stay in the stage, which publishes the disc centre (`LyricsBackdrop.kineticDiscCenterYDp`) so the wash centres on it.
 
 Merge note: the hook passes the parameters of `LyricsViewWithPosition` by position into `MetroLoopLyricsHost`, which copies them into `LyricsHostParams`. If upstream adds a parameter **with a default** to `LyricsViewWithPosition`, nothing fails to compile and a fork style would not receive it. Add it to the hook call, `MetroLoopLyricsHost` and `LyricsHostParams` when a style needs it. A parameter without a default, or a renamed one, fails to compile in the hook.
 
@@ -463,7 +465,7 @@ Hook calls in the body (find them with `git grep -nE "mlScene|mlStyle|ml\." -- s
 | `ml.immersiveCapable` in the title `modifier`, `mlScene.titleBlurIn`, `titleStyle`, `titleWeight` | Title measurement for Immersive, blur-in, MetroLoop text styles. |
 | `like = mlScene.like(isLiked, toggleDisplayedLike)` inside the `titleActions` call (T21) | The title-row heart while the top bar is not on screen (Immersive, or open lyrics). One tagged line; the call and the host rule (`metroLoopLikeHost`) live in `MetroLoopScene.kt`. |
 | `mlScene.titleActions(...)`, `mlScene.codecBadge(...)`, `mlScene.controls(...)`, `mlScene.actionRow(...)`, `mlScene.menuActions(...)` | MetroLoop title-row menu, codec label, transport controls, action row and menu actions. |
-| `hostIsPhonePortrait = rememberLyricsPhonePortraitHost()` on the `LyricsViewWithPosition` call, plus its import (T22, `// MetroLoop: lyrics style`) | Tells the lyrics hook this is the portrait phone player (smallest width under 600 dp, not a TV, portrait window). This is the only call that sets it; see the `PlayerLayout.kt` section. |
+| `hostDrawsStyles = rememberLyricsStyleHost()` on the `LyricsViewWithPosition` call, plus its import (T22, `// MetroLoop: lyrics style`) | Tells the lyrics hook this player hosts the fork styles (T131: any device but a TV). This is the upright player's call; the sideways and tablet ones are in the `PlayerLayout.kt` section. |
 
 **One song change, one motion (T129).** `SongChangeStage` (remembered in `ml.scene(...)`) links the two: the artwork's transition leads and announces its change there, and the background (`MetroLoopLiveBackground`, `MistBackground`, `SongChangeBackgroundArtwork`) follows in `SongChangePanes` with the same progress and direction. The shaders take the whole background as their field (`uField`, `uOffset`), so the wave runs on from the cover into the background. Nobody leads in landscape, with lyrics open, with video or animated covers, in Metrolist style, or without song-change shaders (Android 12 and older, desktop, iOS; `changesWholeScreen`): there the background keeps its own color fade, and each full-screen pane its own scrim, as before T129. Metrolist's GRADIENT, ANIMATED_GRADIENT, SOLID and LIQUID backgrounds do not follow; they change as upstream has them.
 
@@ -489,8 +491,8 @@ The preview at the top of the Lyrics page follows the chosen lyrics style. Seven
 | Lines | Purpose |
 |---|---|
 | 58–59 | Imports of `MetroLoopLyricsPreviewNote` and `metroLoopLyricsPreview`. |
-| 179–180 | `@Suppress("ktlint")` and `val mlStyle = metroLoopLyricsPreview(...)`: the chosen style's content for the preview (Fluid, with the preview's lyrics and clock, or the playing song's), or null. The call is kept on one line on purpose (`@Suppress("ktlint")`), so a merge shows it as one line. Null for Metrolist, Kinetic, Timeline, unsynced lyrics and any window but the portrait phone. |
-| 184 | `MetroLoopLyricsPreviewNote()` under the "Preview" label: one note when the preview cannot show the chosen style (Kinetic and Timeline fill the whole player; any style outside the portrait phone). Draws nothing otherwise. |
+| 179–180 | `@Suppress("ktlint")` and `val mlStyle = metroLoopLyricsPreview(...)`: the chosen style's content for the preview (Fluid, with the preview's lyrics and clock, or the playing song's), or null. The call is kept on one line on purpose (`@Suppress("ktlint")`), so a merge shows it as one line. Null for Metrolist, Kinetic, Timeline, unsynced lyrics and TVs. |
+| 184 | `MetroLoopLyricsPreviewNote()` under the "Preview" label: one note when the preview cannot show the chosen style (Kinetic and Timeline fill the whole player; any style on a TV). Draws nothing otherwise. |
 | 214–215 | A `when` branch before `else`: `mlStyle != null -> { mlStyle() }` (its closing brace is untagged), so Metrolist's `LyricsView` is not drawn while the style is. |
 
 Merge note: the call passes the preview's own values by position (`useCurrentLyrics`, the lyrics, agents, `provider`, `timingOffsetMs`, `position`, `currentPosition`, `positionReader`, `isPlaying`, `previewPlaying`, `playbackSpeed`, `songId`, `isCasting`, `isBuffering`, `onSeek`, and a lambda that sets `seekPosition`). If upstream renames one, the call stops compiling; pass the new name. The `key(...)` list of the `else` branch is upstream's and was not changed. Do not turn the branch into an early `return@key` inside `else`: a non-local return out of that inline composable block fails dexing for Android (`$$$$$NON_LOCAL_RETURN$$$$$`).
@@ -593,6 +595,18 @@ Everything here does nothing while neither style is on (`libraryLook()` is null)
 | `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T49, T59, T108` | No top bar on Library in the two styles. |
 | `androidApp/.../ui/screens/SearchScreen.kt` | `// MetroLoop: T109` | `showsExplore`: until the box is tapped the tab shows `ExploreRoute`, the keyboard stays down and the recognition button is hidden. Back from typing or results returns there. The long-press menu chooser moved into `showItemMenu` so both pages use it. |
 
+### T130: "Add a song" in the playlist's Shuffle / Play all row
+
+On a playlist the user can edit, a round "+" ends the Shuffle / Play all row (in the single-pane layout, directly over
+the search button), and the floating
+"Add a song" button shows only while that row is off screen. The button and the on-screen rule are in the fork-only
+`ui/metroloop/library/PlaylistAddSong.kt`.
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
+| `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the area below the back bar, takes the content padding off it, and hides the floating button while the row shows. |
+
 ### T92: no Metrolist crash reporting or support prompt on Android
 
 Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
@@ -627,7 +641,7 @@ Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify
 | `gradle.properties` | `appVersion` | `0.1.0`, MetroLoop's own version. On an upstream conflict keep ours. |
 | `androidApp/src/main/AndroidManifest.xml` | `<application android:icon>` and the four `activity-alias` entries that used `@mipmap/ic_launcher` (`.MainActivityOriginal`, `.MainActivityDynamicBg`, `.MainActivityDefault`, `.MainActivityDynamic`) | `android:icon="${appIcon}"`, from `metroloop.properties`. The themed alternatives in the icon picker keep their own icons. After an upstream merge, check that no alias went back to `@mipmap/ic_launcher`. |
 | `androidApp/src/main/kotlin/com/metrolist/android/update/AppUpdateManager.kt` | `PREFERRED_APK_NAMES`, `GitHubRelease.versionCode`, `isNewerThanInstalled`, the release sort | Tagged. `BuildConfig.RELEASE_APK_NAME` is first in `PREFERRED_APK_NAMES`. A release is newer when its versionCode (read from the release body marker `<!-- metroloop-version-code: N -->`) is higher than `BuildConfig.VERSION_CODE`; the decision is in the fork-only `shared/.../update/MetroLoopUpdatePolicy.kt` and falls back to the version name when a release has no marker. |
-| `shared/src/commonMain/composeResources/values/strings.xml` | 11 | `app_name` = Ander. |
+| `shared/src/commonMain/composeResources/values*/strings.xml` | many | T132: written by `scripts/metroloop/rebrand_strings.py`; never hand-edit or hand-resolve them (see below). |
 | `androidApp/src/main/kotlin/com/metrolist/android/update/AppUpdateManager.kt` | 133–134 | Release and nightly URLs point at `LoopRook/Ander`. |
 | `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/update/DesktopUpdateManager.kt` | 42 | `API_BASE` points at `LoopRook/Ander`. |
 | `shared/src/commonMain/kotlin/com/metrolist/shared/update/LatestRelease.kt` | 8 | `LATEST_RELEASE_URL` points at `LoopRook/Ander`. |
@@ -639,12 +653,37 @@ Fork-only files (no tags needed, take ours on conflict): everything under `share
 
 ## Merging upstream Metrolist
 
+Once in every clone used for syncs (`<dir>` is the worktree):
+
 ```powershell
-git -C C:/dev/wt/t10-docs fetch upstream
-git -C C:/dev/wt/t10-docs merge upstream/main
+git -C <dir> config rerere.enabled true       # remember how a conflict was solved
+git -C <dir> config rerere.autoupdate true    # and apply that answer again by itself
+git -C <dir> config merge.ours.driver true    # makes "README.md merge=ours" in .gitattributes work
 ```
 
-On conflicts:
+Then:
+
+```powershell
+git -C <dir> fetch upstream
+git -C <dir> merge upstream/main
+```
+
+**Strings (T132).** Never resolve `values*/strings.xml` by hand and never hand-edit them. After the merge, with or without conflicts, let the script write them from upstream's files, then stage them:
+
+```powershell
+python -I <dir>/scripts/metroloop/rebrand_strings.py --upstream MERGE_HEAD   # before the merge commit
+git -C <dir> add shared/src/commonMain/composeResources scripts/metroloop/upstream-strings-base.txt
+```
+
+If the merge already committed (no conflicts), pass the upstream commit instead of `MERGE_HEAD` and commit the result. If it ends with exit code 4, upstream reworded or removed a sentence in `OVERRIDES`: it prints which; give that entry its new text and run it again (the recorded commit is only updated then). `MetroLoopStringsDriftTest` fails while any strings file is not "upstream + script". See `rebranding.md`.
+
+**Old app icons.** Ander deleted Metrolist's icon drawables, so upstream edits to them show as "deleted by us" conflicts. Keep them deleted:
+
+```powershell
+git -C <dir> rm -- "androidApp/src/main/res/drawable/app_icon_*"
+```
+
+Other conflicts:
 
 1. Fork-only files: keep ours.
 2. Upstream files: take the upstream version, then re-apply each `// MetroLoop:` hunk by grepping this branch at the pre-merge commit (`git grep -n "MetroLoop:" HEAD`). Each tag states what it does, so a moved function usually needs the same small edit in a new place.

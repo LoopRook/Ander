@@ -9,6 +9,9 @@
 
 package com.metrolist.shared.ui.metroloop.layout
 
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
+
 /** Portrait phones only: tablets and unfolded foldables (smallest width 600 dp and up) keep Metrolist's layouts. */
 const val METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP = 600
 
@@ -19,11 +22,28 @@ fun isMetroLoopPhone(
     smallestWidthDp: Float,
 ): Boolean = metroLoopLayout && !isTv && smallestWidthDp < METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP
 
-/** The MetroLoop layout is portrait phone only for now; landscape keeps Metrolist's layouts. */
+/**
+ * The MetroLoop layout is portrait phone only for now; landscape keeps Metrolist's layouts. MetroLoop: T131 also a window wider
+ * than tall that is too small for the two-column player ([sidewaysWindow]), as Home and Settings treat it.
+ */
 fun useMetroLoopPortraitLayout(
     metroLoopPhone: Boolean,
     useLandscapeLayout: Boolean,
-): Boolean = metroLoopPhone && !useLandscapeLayout
+    sidewaysWindow: Boolean,
+): Boolean = metroLoopPhone && !useLandscapeLayout && !sidewaysWindow
+
+/**
+ * MetroLoop: T131 the width the phone check reads: the device's own smallest width where the app knows it, so a tablet's narrow
+ * split-screen pane stays a tablet as it does for Home; the window's otherwise.
+ */
+fun metroLoopSmallestWidthDp(
+    deviceSmallestWidthDp: Float?,
+    windowWidthDp: Float,
+    windowHeightDp: Float,
+): Float = deviceSmallestWidthDp ?: minOf(windowWidthDp, windowHeightDp)
+
+/** MetroLoop: T131 Android's smallestScreenWidthDp, provided by the app; null elsewhere (desktop, previews). */
+val LocalDeviceSmallestWidthDp: ProvidableCompositionLocal<Float?> = compositionLocalOf { null }
 
 /** What one button of the bottom action row does. */
 enum class MetroLoopRowAction {

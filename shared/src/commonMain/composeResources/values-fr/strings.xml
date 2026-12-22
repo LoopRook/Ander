@@ -246,8 +246,8 @@
     <string name="auto_load_more">Ajouter automatiquement des titres similaires</string>
     <string name="auto_load_more_desc">Ajoute automatiquement des titres similaires lorsque les files d'attente des radios et mix arrivent à leur fin</string>
     <string name="classic_recommendations">Recommandations classiques</string>
-    <string name="classic_recommendations_desc">Créez des sélections rapides à partir de votre historique d'écoute et écoutez vos vidéos YouTube préférées les unes après les autres, comme sur Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Écoutez vos vidéos YouTube préférées les unes après les autres, comme sur Ander 13</string>
+    <string name="classic_recommendations_desc">Créez des sélections rapides à partir de votre historique d'écoute et écoutez vos vidéos YouTube préférées les unes après les autres</string>
+    <string name="classic_recommendations_desc_desktop">Écoutez vos vidéos YouTube préférées les unes après les autres</string>
     <string name="skip_silence">Sauter les silences</string>
     <string name="audio_normalization">Normalisation audio</string>
     <string name="auto_skip_next_on_error">Passer au titre suivant en cas d'erreur</string>
@@ -861,7 +861,7 @@
     <string name="eq_disabled">Désactivé</string>
     <string name="no_profiles">Aucun profil d'égalisation</string>
     <string name="import_profile">Importer un profil</string>
-    <string name="edit_in_metroeq">Modifier dans MetroEQ</string>
+    <string name="edit_in_metroeq">Modifier dans l’égaliseur</string>
     <string name="system_equalizer">Égaliseur système</string>
     <string name="eq_wizard">Assistant AutoEQ</string>
     <string name="import_from_file">Importer un fichier</string>
@@ -2567,7 +2567,7 @@
     <string name="import_error_playlist_tracks_unavailable">Impossible de charger les titres de la playlist depuis %1$s. Exportez la playlist et collez la liste des titres.</string>
     <string name="import_error_album_tracks_unavailable">Impossible de charger les titres de l'album depuis %1$s. Exportez l'album et collez la liste des titres.</string>
     <string name="audio_boost">Preamp</string>
-    <string name="equalizer_usage_warning">L'équipe d’Ander décline toute responsabilité quant à votre utilisation de MetroEQ.</string>
+    <string name="equalizer_usage_warning">L'équipe d’Ander décline toute responsabilité quant à votre utilisation de l’égaliseur.</string>
     <string name="playlist_cover_updated">Pochette mise à jour</string>
     <string name="playlist_cover_removed">Pochette supprimée</string>
     <string name="login">Se connecter</string>
@@ -2638,7 +2638,7 @@
     <string name="metroeq_custom_profile">Profil personnalisé</string>
     <string name="metroeq_peak_reduction">Protection contre les pics : %1$s dB</string>
     <string name="metroeq_preset_vocal">Boost des voix</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Égaliseur</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Sauvegarder</string>
     <string name="metroeq_preset_bass">Boost des basses</string>

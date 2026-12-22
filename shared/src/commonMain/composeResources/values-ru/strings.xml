@@ -889,7 +889,7 @@
     <string name="eq_disabled">Отключён</string>
     <string name="no_profiles">Профилей эквалайзера нет</string>
     <string name="import_profile">Импортировать профиль</string>
-    <string name="edit_in_metroeq">Изменить в MetroEQ</string>
+    <string name="edit_in_metroeq">Изменить в эквалайзере</string>
     <string name="system_equalizer">Системный эквалайзер</string>
     <string name="eq_wizard">Мастер AutoEQ</string>
     <string name="import_from_file">Импортировать из файла</string>
@@ -2623,7 +2623,7 @@
     <string name="import_error_playlist_tracks_unavailable">Не удалось загрузить треки плейлиста из %1$s. Экспортируйте плейлист и вставьте список треков.</string>
     <string name="import_error_album_tracks_unavailable">Не удалось загрузить треки альбома из %1$s. Экспортируйте альбом и вставьте список треков.</string>
     <string name="audio_boost">Предусилитель</string>
-    <string name="equalizer_usage_warning">Команда Ander не несёт ответственности за использование MetroEQ.</string>
+    <string name="equalizer_usage_warning">Команда Ander не несёт ответственности за использование эквалайзера.</string>
     <string name="playlist_cover_updated">Обновлена обложка плейлиста</string>
     <string name="playlist_cover_removed">Удалена обложка плейлиста</string>
     <string name="login">Войти</string>
@@ -2694,7 +2694,7 @@
     <string name="metroeq_custom_profile">Пользовательский профиль</string>
     <string name="metroeq_peak_reduction">Защита от перегрузки: %1$s дБ</string>
     <string name="metroeq_preset_vocal">Вокал</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Эквалайзер</string>
     <string name="metroeq_preset_rock">Рок</string>
     <string name="metroeq_save_as">Сохранить как</string>
     <string name="metroeq_preset_bass">Усиление низких частот</string>

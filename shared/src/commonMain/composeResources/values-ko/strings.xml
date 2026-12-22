@@ -813,7 +813,7 @@
     <string name="eq_disabled">사용 안 함</string>
     <string name="no_profiles">이퀄라이저 프로필 없음</string>
     <string name="import_profile">프로필 가져오기</string>
-    <string name="edit_in_metroeq">MetroEQ에서 편집</string>
+    <string name="edit_in_metroeq">이퀄라이저에서 편집</string>
     <string name="system_equalizer">시스템 이퀄라이저</string>
     <string name="eq_wizard">AutoEQ 마법사</string>
     <string name="import_from_file">파일에서 가져오기</string>
@@ -2429,7 +2429,7 @@
     <string name="import_error_playlist_tracks_unavailable">%1$s에서 재생목록의 곡을 불러오지 못했습니다. 재생목록을 내보내고 곡 목록을 붙여넣으세요.</string>
     <string name="import_error_album_tracks_unavailable">%1$s에서 앨범의 곡을 불러오지 못했습니다. 앨범을 내보내고 곡 목록을 붙여넣으세요.</string>
     <string name="audio_boost">프리앰프</string>
-    <string name="equalizer_usage_warning">Ander 팀은 MetroEQ 사용에 대해 어떠한 책임도 지지 않습니다.</string>
+    <string name="equalizer_usage_warning">Ander 팀은 이퀄라이저 사용에 대해 어떠한 책임도 지지 않습니다.</string>
     <string name="playlist_cover_updated">재생목록 커버 변경됨</string>
     <string name="playlist_cover_removed">사용자 지정 커버 삭제됨</string>
     <string name="login">로그인</string>

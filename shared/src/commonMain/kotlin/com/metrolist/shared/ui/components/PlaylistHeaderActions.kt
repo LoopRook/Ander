@@ -35,6 +35,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.remove_from_favorites
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.library.HeaderAddSongButton // MetroLoop: T130
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
@@ -48,9 +49,11 @@ fun PlaylistHeaderActions(
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
     buttonHeight: Dp,
+    modifier: Modifier = Modifier, // MetroLoop: T130
+    onAddSong: (() -> Unit)? = null, // MetroLoop: T130
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(), // MetroLoop: T130
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -74,6 +77,7 @@ fun PlaylistHeaderActions(
                 )
             }
         }
+        if (onAddSong != null) HeaderAddSongButton(onAddSong, buttonHeight) // MetroLoop: T130
     }
 }
 

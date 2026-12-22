@@ -309,10 +309,15 @@ internal fun KineticStage(
 
     // Where this area starts in the window; the anchor and the fades are recorded in window coordinates.
     var areaTopPx by remember { mutableStateOf<Float?>(null) }
+    var areaLeftPx by remember { mutableStateOf(0f) } // MetroLoop: T131 the area is not centred sideways and in a tablet's drawer
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .onGloballyPositioned { areaTopPx = it.positionInWindow().y },
+            .onGloballyPositioned {
+                val place = it.positionInWindow()
+                areaLeftPx = place.x
+                areaTopPx = place.y
+            },
     ) {
         // Nothing is drawn until the area's place in the window is known: the anchor, the disc and the fades all depend on it.
         val areaTop = areaTopPx ?: return@BoxWithConstraints
@@ -343,8 +348,9 @@ internal fun KineticStage(
         val windowAnchorDp = kineticAnchorYDp(inputs.metrics, inputs.windowHeightDp)
         val anchorDp = kineticAnchorInAreaDp(windowAnchorDp, areaTopDp, areaHeightDp, disc.minDiameterDp)
         val anchorPx = with(density) { anchorDp.dp.toPx() }
-        val maxDiscDp = kineticDiscFitDp(disc.maxDiameterDp, disc.minDiameterDp, areaWidthDp, areaHeightDp, anchorDp)
-        val discDp = min(kineticDiscFitDp(disc.diameterDp, disc.minDiameterDp, areaWidthDp, areaHeightDp, anchorDp), maxDiscDp)
+        val floorDp = kineticDiscFloorDp(inputs.metrics, disc)
+        val maxDiscDp = kineticDiscFitDp(disc.maxDiameterDp, floorDp, areaWidthDp, areaHeightDp, anchorDp)
+        val discDp = min(kineticDiscFitDp(disc.diameterDp, floorDp, areaWidthDp, areaHeightDp, anchorDp), maxDiscDp)
 
         // Follow the playback position: one scroll per change of target, the move planned from the measured items. The anchor is read
         // when a move is planned, not a key, so a moving area does not restart the move every frame; once the area has settled the
@@ -377,7 +383,11 @@ internal fun KineticStage(
         // The player's full-window wash centres on this disc (T31), so it gets the disc centre in window coordinates.
         val discCentreWindowDp = areaTopDp + anchorDp
         // Kept when the stage leaves (a song gap holds the backdrop), so the wash never jumps to the unclamped window anchor.
-        SideEffect { LyricsBackdrop.kineticDiscCenterYDp = discCentreWindowDp }
+        val discCentreXWindowDp = areaLeftPx / density.density + areaWidthDp / 2f
+        SideEffect {
+            LyricsBackdrop.kineticDiscCenterXDp = discCentreXWindowDp
+            LyricsBackdrop.kineticDiscCenterYDp = discCentreWindowDp
+        }
         with(density) {
             KineticArtworkDisc(
                 artworkUrl = inputs.artworkUrl,

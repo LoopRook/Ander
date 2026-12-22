@@ -497,4 +497,35 @@ class KineticViewRulesTest {
                 nan.bottomHeightDp.isFinite() && nan.bottomSoftStart.isFinite() && nan.bottomSolidStart.isFinite(),
         )
     }
+
+    // MetroLoop: T131 Pixel 7 Pro sideways: 891 x 411, status bar 24, gesture bar 16
+    @Test
+    fun sidewaysTheDarkEdgesLeaveABandOfWashAndStillCoverTheBars() {
+        for ((height, nav) in listOf(411f to 16f, 360f to 48f)) {
+            val m = resolveKineticMetrics(891f, height, statusTopDp = 24f, navBottomDp = nav)
+            val s = kineticEdgeShadows(24f, nav, m.topClearanceDp, m.bottomClearanceDp, landscapeHeightDp = height)
+            assertTrue(s.topHeightDp + s.bottomHeightDp <= height * 0.6f + 1e-3f, "at $height: ${s.topHeightDp} + ${s.bottomHeightDp}")
+            assertTrue(s.topSolidEnd * s.topHeightDp >= 24f, "status bar at $height")
+            assertTrue((1f - s.bottomSolidStart) * s.bottomHeightDp >= nav, "gesture bar at $height")
+        }
+    }
+
+    @Test
+    fun sidewaysTheFocusLineStaysInTheUnfadedBand() {
+        val m = resolveKineticMetrics(891f, 411f, statusTopDp = 24f, navBottomDp = 16f)
+        val stops = kineticEdgeFadeStopsForPane(411f, 24f, m.topClearanceDp, m.bottomClearanceDp, 16f)
+        val anchor = kineticAnchorYDp(m, 411f)
+        assertTrue(anchor - stops[1] * 411f >= 30f && stops[2] * 411f - anchor >= 30f, "anchor $anchor in ${stops.toList()}")
+    }
+
+    @Test
+    fun sidewaysTheDiscShrinksToAShortLyricsAreaUprightItKeepsItsMinimum() {
+        val wide = resolveKineticMetrics(640f, 360f)
+        val disc = resolveKineticDisc(wide, 640f, 360f)
+        val floor = kineticDiscFloorDp(wide, disc)
+        assertEquals(120f, kineticDiscFitDp(disc.diameterDp, floor, 320f, 120f, 60f))
+        val upright = resolveKineticMetrics(360f, 800f)
+        val tall = resolveKineticDisc(upright, 360f, 800f)
+        assertEquals(tall.minDiameterDp, kineticDiscFloorDp(upright, tall))
+    }
 }

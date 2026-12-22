@@ -128,6 +128,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo // MetroLoop: T131
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
@@ -383,10 +384,12 @@ import com.metrolist.shared.ui.metroloop.home.bar.homeBarSheetOffset // MetroLoo
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarTabsHeight // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeButtonPlace // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.rememberLiveBackdrop // MetroLoop: T41
+import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow // MetroLoop: T131
 import com.metrolist.shared.ui.metroloop.home.rememberHomeLook // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
+import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp // MetroLoop: T131
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
@@ -912,7 +915,8 @@ fun MetrolistApp(
                 touch = adaptiveFormFactor == AdaptiveFormFactor.TOUCH,
                 desktopUi = useDesktopUi,
                 desktopLayout = useDesktopLayout,
-                landscape = isLandscape,
+                // MetroLoop: T131 the window shape, as Settings reads it
+                landscape = LocalWindowInfo.current.containerSize.let { isSidewaysWindow(it.width, it.height) },
                 smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
             )
         LaunchedEffect(homeUprightPhone) { playbackViewModel.setHomeLayoutDrawn(homeUprightPhone) }
@@ -1238,6 +1242,7 @@ fun MetrolistApp(
             LocalListenTogetherManager provides listenTogetherManager,
             LocalIsTv provides isAndroidTv,
             LocalAnderHomeUpright provides homeUprightPhone, // MetroLoop: T123 Settings reads it
+            LocalDeviceSmallestWidthDp provides LocalConfiguration.current.smallestScreenWidthDp.toFloat(), // MetroLoop: T131
             LocalUseDesktopUi provides useDesktopUi,
             LocalContextMenuAnchor provides menuAnchor,
             LocalMouseScrollFactors provides rememberMouseScrollFactors(),

@@ -236,8 +236,8 @@
     <string name="auto_load_more">Auto-add similar songz</string>
     <string name="auto_load_more_desc">Auto-add similar songz to radio an mix kyooz when dey near teh end</string>
     <string name="classic_recommendations">Classic recommendationz</string>
-    <string name="classic_recommendations_desc">Maek kwik pickz frum ur own lissenin histry an play ur purrsonal YouTube up next in order, liek Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Play ur purrsonal YouTube up next in order, liek Ander 13</string>
+    <string name="classic_recommendations_desc">Maek kwik pickz frum ur own lissenin histry an play ur purrsonal YouTube up next in order</string>
+    <string name="classic_recommendations_desc_desktop">Play ur purrsonal YouTube up next in order</string>
     <string name="skip_silence">Skip teh silence</string>
     <string name="audio_normalization">Audio normalization</string>
     <string name="auto_skip_next_on_error">Skip to next song on error</string>
@@ -365,8 +365,6 @@
     <string name="support_prompt_never_show">Nevr show dis agin</string>
     <string name="credits_license_name">License</string>
     <string name="credits_license_desc">Metrolist iz licensed under GPL-3.0</string>
-    <string name="credits_collaborators_section">Collaboratorz</string>
-    <string name="credits_leads_section">Leadz</string>
     <string name="credits_creator_section">Creator</string>
     <string name="devmode_already_active" translatable="true">Dev moed iz already on</string>
     <!-- Discord Settings -->
@@ -853,7 +851,7 @@
     <string name="eq_disabled">Off</string>
     <string name="no_profiles">No equalizr profilez</string>
     <string name="import_profile">Import profile</string>
-    <string name="edit_in_metroeq">Edit in MetroEQ</string>
+    <string name="edit_in_metroeq">Edit in teh equalizr</string>
     <string name="system_equalizer">System equalizr</string>
     <string name="eq_wizard">AutoEQ wizard</string>
     <string name="import_from_file">Import frum file</string>
@@ -882,8 +880,6 @@
     <string name="updates_status_current">Updaeted to Ander %1$s</string>
     <string name="updates_auto_check">Auto-check fer updaetz</string>
     <string name="updates_notifications">Updaet notificationz</string>
-    <string name="updates_nightly_builds">Nightly buildz</string>
-    <string name="updates_nightly_builds_desc">Get a noo build after evry change. Nightly buildz may be unstable.</string>
     <string name="updates_share_app">Shair app</string>
     <string name="updates_share_apk">Shair app APK</string>
     <string name="updates_share_apk_error">Cant get teh app APK ready fer sharin.</string>
@@ -2451,7 +2447,6 @@
     <string name="play_on_app">Play in Ander</string>
     <string name="re_listen">Lissen agin</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Dis project standz wif Palestine</string>
     <string name="about_play_favorite_song">Wanna play deir favrit song?</string>
     <string name="mini_player_subscribe_artist">Subscribe to artist</string>
     <string name="mini_player_unsubscribe_artist">Unsubscribe frum artist</string>
@@ -2524,7 +2519,7 @@
     <string name="import_error_playlist_tracks_unavailable">Cant load teh playlist trackz frum %1$s. Export teh playlist an paest teh track list.</string>
     <string name="import_error_album_tracks_unavailable">Cant load teh album trackz frum %1$s. Export teh album an paest teh track list.</string>
     <string name="audio_boost">Preamp</string>
-    <string name="equalizer_usage_warning">Teh Ander team takez no responsibility fer ur use of MetroEQ.</string>
+    <string name="equalizer_usage_warning">Teh Ander team takez no responsibility fer ur use of teh equalizr.</string>
     <string name="playlist_cover_updated">Playlist cover updaeted</string>
     <string name="playlist_cover_removed">Custom cover remooved</string>
     <string name="login">Login</string>
@@ -2595,7 +2590,7 @@
     <string name="metroeq_custom_profile">Custom profile</string>
     <string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
     <string name="metroeq_preset_vocal">Vocalz</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Equalizr</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Saev as</string>
     <string name="metroeq_preset_bass">Bass boost</string>

@@ -873,7 +873,7 @@
     <string name="eq_disabled">Disabilitato</string>
     <string name="no_profiles">Nessun profilo equalizzatore</string>
     <string name="import_profile">Importa profilo</string>
-    <string name="edit_in_metroeq">Modifica in MetroEQ</string>
+    <string name="edit_in_metroeq">Modifica nell’equalizzatore</string>
     <string name="system_equalizer">Equalizzatore di sistema</string>
     <string name="eq_wizard">Configurazione guidata AutoEQ</string>
     <string name="import_from_file">Importa da file</string>
@@ -2579,7 +2579,7 @@
     <string name="import_error_playlist_tracks_unavailable">Impossibile caricare i brani della playlist da %1$s. Esporta la playlist e incolla l'elenco dei brani.</string>
     <string name="import_error_album_tracks_unavailable">Impossibile caricare i brani dell'album da %1$s. Esporta l'album e incolla l'elenco dei brani.</string>
     <string name="audio_boost">Preamplificazione</string>
-    <string name="equalizer_usage_warning">Il team di Ander non si assume alcuna responsabilità per l’uso di MetroEQ.</string>
+    <string name="equalizer_usage_warning">Il team di Ander non si assume alcuna responsabilità per l’uso dell’equalizzatore.</string>
     <string name="playlist_cover_updated">Copertina playlist aggiornata</string>
     <string name="playlist_cover_removed">Copertina playlist rimossa</string>
     <string name="login">Accedi</string>
@@ -2650,7 +2650,7 @@
     <string name="metroeq_custom_profile">Profilo personalizzato</string>
     <string name="metroeq_peak_reduction">Protezione picchi: %1$s dB</string>
     <string name="metroeq_preset_vocal">Voce</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Equalizzatore</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Salva con nome</string>
     <string name="metroeq_preset_bass">Bassi potenziati</string>

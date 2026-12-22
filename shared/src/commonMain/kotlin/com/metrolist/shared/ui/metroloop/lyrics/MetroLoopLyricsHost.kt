@@ -14,8 +14,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.playback.PlaybackSeekSource
@@ -73,51 +71,42 @@ internal fun readyLyricsStyles(): Set<MetroLoopLyricsStyle> =
         if (TimelineLyricsReady) add(MetroLoopLyricsStyle.TIMELINE)
     }
 
-/** True on the portrait phone player (smallest width under 600 dp, not a TV, portrait window). Tablets and landscape say false. */
+/** MetroLoop: T131 [isLyricsStyleHost] for this device. */
 @Composable
-internal fun rememberLyricsPhonePortraitHost(): Boolean {
-    val windowSize = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val smallestWidthDp = with(density) { minOf(windowSize.width, windowSize.height).toDp().value }
-    return isLyricsPhonePortraitHost(
-        isTv = LocalIsTv.current,
-        smallestWidthDp = smallestWidthDp,
-        isPortrait = windowSize.width <= windowSize.height,
-    )
-}
+internal fun rememberLyricsStyleHost(): Boolean = isLyricsStyleHost(isTv = LocalIsTv.current)
 
 /**
  * For T31: whether the player's mesh and contrast scrim must be hidden right now because a fork lyrics style draws its own
- * backdrop. Uses the same gate as the host, so it is false for the Metrolist style, a stub, landscape, tablets, unsynced and
+ * backdrop. Uses the same gate as the host, so it is false for the Metrolist style, a stub, a TV, unsynced and
  * loading lyrics.
  */
 internal fun lyricsOwnsBackdropNow(
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
     lyrics: List<LyricsEntry>,
     isLoading: Boolean,
-): Boolean = lyricsOwnsBackdropNow(Settings.shared.metroLoopLyricsStyle, readyLyricsStyles(), hostIsPhonePortrait, lyrics, isLoading)
+): Boolean = lyricsOwnsBackdropNow(Settings.shared.metroLoopLyricsStyle, readyLyricsStyles(), hostDrawsStyles, lyrics, isLoading)
 
 /** [lyricsOwnsBackdropNow] with the style and the ready renderers passed in, so it can be tested without the settings. */
 internal fun lyricsOwnsBackdropNow(
     style: MetroLoopLyricsStyle,
     ready: Set<MetroLoopLyricsStyle>,
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
     lyrics: List<LyricsEntry>,
     isLoading: Boolean,
 ): Boolean {
-    if (!hostIsPhonePortrait || style == MetroLoopLyricsStyle.METROLIST || style !in ready) return false
-    return lyricsOwnsBackdrop(style, hostIsPhonePortrait, lyricsCanUseForkStyle(lyrics, isLoading), ready)
+    if (!hostDrawsStyles || style == MetroLoopLyricsStyle.METROLIST || style !in ready) return false
+    return lyricsOwnsBackdrop(style, hostDrawsStyles, lyricsCanUseForkStyle(lyrics, isLoading), ready)
 }
 
 /**
  * Draws the chosen fork lyrics style and returns true, or returns false and draws nothing, so the caller shows Metrolist's view.
- * Falls back (false) for the Metrolist style, anywhere but the portrait phone host, a style whose renderer has not landed, and
+ * Falls back (false) for the Metrolist style, on a player that does not host the styles, a style whose renderer has not landed, and
  * unsynced, placeholder or loading lyrics. The cheap checks come first, so the common case (Metrolist style) reads one setting
  * and never looks at the lyrics or builds anything.
  */
 @Composable
 internal fun MetroLoopLyricsHost(
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
     viewModel: PlayerViewModel,
     lyrics: List<LyricsEntry>,
     songwriters: List<String>,
@@ -133,9 +122,9 @@ internal fun MetroLoopLyricsHost(
 ): Boolean {
     val style = Settings.shared.metroLoopLyricsStyle
     val ready = readyLyricsStyles()
-    if (!hostIsPhonePortrait || style == MetroLoopLyricsStyle.METROLIST || style !in ready) return false
+    if (!hostDrawsStyles || style == MetroLoopLyricsStyle.METROLIST || style !in ready) return false
     val synced = remember(lyrics, isLoading) { lyricsCanUseForkStyle(lyrics, isLoading) }
-    val renderer = resolveLyricsRenderer(style, hostIsPhonePortrait, synced, ready)
+    val renderer = resolveLyricsRenderer(style, hostDrawsStyles, synced, ready)
     if (renderer == LyricsRenderer.METROLIST) return false
     val params =
         remember(

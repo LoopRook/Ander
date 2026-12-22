@@ -246,8 +246,8 @@
     <string name="auto_load_more">Añadir canciones similares automáticamente</string>
     <string name="auto_load_more_desc">Añade automáticamente canciones similares a las colas de radio y mezclas cuando se acercan al final.</string>
     <string name="classic_recommendations">Recomendaciones clásicas</string>
-    <string name="classic_recommendations_desc">Crea selecciones rápidas a partir de tu propio historial de escucha y pon tu YouTube personal en orden, como en Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Pon tu YouTube personal a continuación, en orden, como en Ander 13</string>
+    <string name="classic_recommendations_desc">Crea selecciones rápidas a partir de tu propio historial de escucha y pon tu YouTube personal en orden</string>
+    <string name="classic_recommendations_desc_desktop">Pon tu YouTube personal a continuación, en orden</string>
     <string name="skip_silence">Omitir silencios</string>
     <string name="audio_normalization">Normalización del audio</string>
     <string name="auto_skip_next_on_error">Saltar automáticamente a la siguiente canción cuando se produce un error</string>
@@ -861,7 +861,7 @@
     <string name="eq_disabled">Deshabilitado</string>
     <string name="no_profiles">No hay perfiles de ecualizador</string>
     <string name="import_profile">Importar perfil</string>
-    <string name="edit_in_metroeq">Editar en MetroEQ</string>
+    <string name="edit_in_metroeq">Editar en el ecualizador</string>
     <string name="system_equalizer">Ecualizador del sistema</string>
     <string name="eq_wizard">Asistente AutoEQ</string>
     <string name="import_from_file">Importar desde archivo</string>
@@ -2443,7 +2443,7 @@
     <string name="import_error_playlist_tracks_unavailable">No se pudieron cargar las canciones de la lista de reproducción de %1$s. Exporta la lista de reproducción y pega la lista de canciones.</string>
     <string name="import_error_album_tracks_unavailable">No se pudieron cargar las canciones del álbum de %1$s. Exporta el álbum y pega la lista de canciones.</string>
     <string name="audio_boost">Preamplificador</string>
-    <string name="equalizer_usage_warning">El equipo de Ander no asume ninguna responsabilidad por el uso que hagas de MetroEQ.</string>
+    <string name="equalizer_usage_warning">El equipo de Ander no asume ninguna responsabilidad por el uso que hagas del ecualizador.</string>
     <string name="playlist_cover_updated">Se ha actualizado la portada de la lista de reproducción</string>
     <string name="playlist_cover_removed">Se ha eliminado la portada personalizada</string>
     <string name="login">Iniciar sesión</string>
