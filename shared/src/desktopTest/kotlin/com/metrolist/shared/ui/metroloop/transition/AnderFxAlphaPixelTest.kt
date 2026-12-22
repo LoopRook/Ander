@@ -137,6 +137,9 @@ class AnderFxAlphaPixelTest {
         val builder =
             RuntimeShaderBuilder(runtime).apply {
                 uniform("uSize", width.toFloat(), height.toFloat())
+                uniform("uField", width.toFloat(), height.toFloat())
+                uniform("uOffset", 0f, 0f)
+                if (source.contains("uCalmTop")) uniform("uCalmTop", height * 2f)
                 uniform("uProgress", progress)
                 uniform("uDirection", 1f)
                 uniform("uRole", role.toFloat())

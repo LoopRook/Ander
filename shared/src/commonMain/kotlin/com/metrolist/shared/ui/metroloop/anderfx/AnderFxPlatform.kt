@@ -10,16 +10,28 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.ui.metroloop.background.MistCover
 
+/** Everything the song-change shader needs to draw one layer at one instant. Lengths are the layer's own pixels. */
+internal data class SongChangeFrame(
+    val progress: Float,
+    val direction: Int,
+    /** 0 for the old song's layer, 1 for the new one's. */
+    val role: Int,
+    val widthPx: Float,
+    val heightPx: Float,
+    /** Opaque panes drawn over each other, instead of summed in an offscreen group. */
+    val stacked: Boolean,
+    /** The area the wave crosses, and where this layer sits in it. */
+    val fieldWidthPx: Float = widthPx,
+    val fieldHeightPx: Float = heightPx,
+    val offsetXPx: Float = 0f,
+    val offsetYPx: Float = 0f,
+    /** White text sits on this layer from here down (in the field), so the effect stays dark there. Past the field for none. */
+    val calmTopPx: Float = fieldHeightPx * 2f,
+)
+
 /** A compiled song-change shader. One RuntimeShader per effect for the process; each draw layer passes its own role. */
 internal interface SongChangeShader {
-    fun renderEffect(
-        progress: Float,
-        direction: Int,
-        role: Int,
-        widthPx: Float,
-        heightPx: Float,
-        stacked: Boolean,
-    ): RenderEffect
+    fun renderEffect(frame: SongChangeFrame): RenderEffect
 }
 
 /** Returns the compiled shader for [effect], or null when this platform or device has none (caller uses crossfade). */
@@ -36,12 +48,15 @@ internal interface AnderFxBackgroundShader {
     )
 }
 
+/** MetroLoop: T129 two panes during a song change, each with a cover underneath and one fading in over it. */
+internal const val MIST_LAYERS = 4
+
 /** The compiled Mist shader. It reads the blurred cover, so it is not an [AnderFxBackgroundShader]. */
 internal interface MistShader {
     /**
      * Called every frame: implementations must not allocate unless [cover] changed.
      *
-     * @param layer 0 for the cover underneath, 1 for the one fading in over it; each keeps its own shader.
+     * @param layer which of the [MIST_LAYERS] shaders draws it. Covers on screen together each need their own.
      * @param artHeightPx where the full-width art ends.
      * @param titleTopPx where the title starts, above zero: from here down the picture is fully darkened for text.
      * @param open 1 while no full-width art is shown, so the whole height is darkened for text.

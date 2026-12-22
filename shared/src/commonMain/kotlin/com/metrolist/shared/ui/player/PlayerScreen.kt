@@ -1792,7 +1792,8 @@ fun PlayerScreen(
                                     sheetProgress = { bottomSheetState.progress },
                                 )
                             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
-                                PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
+                                // MetroLoop: T129 PlayerBackgroundArtwork, led by the artwork's song change.
+                                mlScene.backgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
                                     PlayerBlurredArtworkBackground(
                                         thumbnailUrl = backgroundUrl,
                                         alpha = 1f,
