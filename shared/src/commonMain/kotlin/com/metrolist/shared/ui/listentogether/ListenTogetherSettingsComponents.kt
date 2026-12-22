@@ -58,6 +58,7 @@ import com.metrolist.shared.ui.settings.settingsLookRowShape
 import com.metrolist.shared.ui.settings.settingsPageTitleStyle
 import com.metrolist.shared.ui.settings.settingsRowTextStyle
 import com.metrolist.shared.ui.settings.settingsRowTitleStyle
+import com.metrolist.shared.ui.settings.settingsScrolledBarColor
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -107,7 +108,7 @@ private fun SettingsSubScreenFrame(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        scrolledContainerColor = settingsScrolledBarColor(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainerHigh),
                     ),
                 scrollBehavior = scrollBehavior,
                 expandedTitleStyle = styleTitle?.first,

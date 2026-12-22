@@ -325,6 +325,13 @@ fun settingsLookTextStyle(): TextStyle =
 @Composable
 fun settingsRowTitleStyle(classic: TextStyle): TextStyle = if (LocalSettingsLook.current != null) settingsLookTitleStyle() else classic
 
+/** MetroLoop: T127 a collapsed title bar keeps the page's [page] color with Mural or Slate on, else [classic], so no band shows. */
+@Composable
+fun settingsScrolledBarColor(
+    page: Color,
+    classic: Color,
+): Color = if (LocalSettingsLook.current != null) page else classic
+
 /** A self-drawn row's line under the title: the style's with Mural or Slate on, else [classic]. */
 @Composable
 fun settingsRowTextStyle(classic: TextStyle): TextStyle = if (LocalSettingsLook.current != null) settingsLookTextStyle() else classic

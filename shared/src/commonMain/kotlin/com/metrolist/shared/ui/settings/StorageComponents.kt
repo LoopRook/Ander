@@ -334,8 +334,13 @@ fun StorageSliderRow(
 ) {
     StorageTile(isFirst, isLast) {
         Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // MetroLoop: T127 the slider row's title and subtitle match the other rows in Mural and Slate.
+            Text(title, style = settingsRowTitleStyle(MaterialTheme.typography.bodyLarge))
+            Text(
+                subtitle,
+                style = settingsRowTextStyle(MaterialTheme.typography.bodySmall),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             key(value, revision) {
                 var draft by remember { mutableStateOf(value) }
                 val sliderState = remember(steps) { SliderState(value = draft, trackRange = 0f..steps.toFloat(), steps = steps - 1) }
