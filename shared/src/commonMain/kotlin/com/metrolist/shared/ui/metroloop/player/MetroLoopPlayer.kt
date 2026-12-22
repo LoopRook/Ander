@@ -28,8 +28,8 @@ import com.metrolist.shared.ui.metroloop.immersive.rememberMetroLoopImmersive
 import com.metrolist.shared.ui.metroloop.immersive.rememberVideoCoverChange
 import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
-import com.metrolist.shared.ui.metroloop.layout.metroLoopSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.layout.metroLoopArtworkShape
+import com.metrolist.shared.ui.metroloop.layout.metroLoopSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.lyrics.LyricsBackdrop
 import com.metrolist.shared.ui.metroloop.lyrics.LyricsBackdropDriver
 import com.metrolist.shared.ui.metroloop.motionEnabled
