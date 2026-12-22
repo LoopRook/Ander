@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * MetroLoop: T132. Every values*/strings.xml is Metrolist's file run through scripts/metroloop/rebrand_strings.py. This
+ * MetroLoop: T132. Every strings.xml in the values folders is Metrolist's file run through scripts/metroloop/rebrand_strings.py. This
  * fails when one was edited by hand or a sync skipped the script. It needs Python and git (with the upstream commit).
  */
 
