@@ -25,7 +25,9 @@ class MetroLoopTelemetryGuardTest {
         )
 
     private fun productionAndroidFiles(): List<File> {
-        val roots = listOf(File(sourceRoot, "main"), File(sourceRoot, "release"), File(sourceRoot, "benchmark"))
+        // T128: Metrolist's flavors moved the release sources to standardRelease, and the crash reporters to sentry.
+        val roots = listOf("main", "standardRelease", "sentry", "foss", "benchmark").map { File(sourceRoot, it) }
+        roots.forEach { assertTrue(it.isDirectory, "missing source set ${it.path}") }
         val files =
             roots.flatMap { root ->
                 root
@@ -102,7 +104,7 @@ class MetroLoopTelemetryGuardTest {
 
     @Test
     fun releaseAndBenchmarkManifestsDoNotEnableSentry() {
-        for (name in listOf("release", "benchmark")) {
+        for (name in listOf("standardRelease", "benchmark")) {
             val manifest = File(android, "src/$name/AndroidManifest.xml").readText()
             assertFalse("io.sentry.auto-init" in manifest, "$name manifest must not configure Sentry auto-init")
             assertFalse("io.sentry.tombstone" in manifest, "$name manifest must not enable Sentry tombstones")

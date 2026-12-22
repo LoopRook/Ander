@@ -121,6 +121,9 @@ internal fun libraryFilters(hidePodcasts: Boolean): List<LibraryFilter?> =
         add(LibraryFilter.ARTISTS)
         add(LibraryFilter.ALBUMS)
         if (!hidePodcasts) add(LibraryFilter.PODCASTS)
+        // T128: Metrolist's Downloaded and Liked filters, where its own chip row has them
+        add(LibraryFilter.DOWNLOADED)
+        add(LibraryFilter.LIKED)
         add(LibraryFilter.TRACKS)
     }
 

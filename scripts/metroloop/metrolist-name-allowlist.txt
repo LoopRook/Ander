@@ -32,3 +32,4 @@ code: ^metrolist-(sabr-|\$deviceId)|^metrolist-$|^#?METROLIST|^__METROLIST|^__me
 code: ^metrolist_|metrolist\.settings|metrolist_data_repairs|METROLIST_LOCAL # database, stored-setting and secret-store names
 code: github-releases-metrolist|metroloop-version-code # update cache marker and the release-note marker
 code: ^Visit Metrolist$ # the old Discord button text, kept only to recognise and replace it
+code: ^Metrolist \(https://github\.com/MetrolistGroup/Metrolist\)$ # the client name the Limusic lyrics service is sent; never shown in the app
