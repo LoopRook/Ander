@@ -32,6 +32,7 @@ internal fun drawSongChangeLayer(
             uniform("uField", frame.fieldWidthPx, frame.fieldHeightPx)
             uniform("uOffset", frame.offsetXPx, frame.offsetYPx)
             uniform("uCalmTop", frame.calmTopPx)
+            uniform("uCalmHead", frame.calmHeadPx)
             uniform("uProgress", frame.progress)
             uniform("uDirection", frame.direction.toFloat())
             uniform("uRole", frame.role.toFloat())
@@ -160,5 +161,100 @@ class SongChangeFieldTest {
                 assertTrue(worst <= 1, "$effect p=$p is $worst/255 off the plain background")
             }
         }
+    }
+
+    /** The hardest picture for a bent one: white right beside black, and pure black on its own. */
+    @Test
+    fun aBrightNeighbourNeverLightsUpADarkPlaceUnderWhiteText() {
+        val ceiling = light((0.160.pow(1 / 2.2) * 255).toInt() + 2)
+        val pictures =
+            mapOf(
+                "black" to { _: Int, _: Int -> 0 },
+                "bars" to { x: Int, _: Int -> if ((x / 9) % 2 == 0) 0 else 255 },
+                "rows" to { _: Int, y: Int -> if ((y / 9) % 2 == 0) 0 else 255 },
+                "halves" to { x: Int, _: Int -> if (x < fieldWidth / 2) 0 else 255 },
+            )
+        for ((name, level) in pictures) {
+            val background = image(fieldWidth, fieldHeight) { x, y -> grey(level(x, y)) }
+            for (effect in SongChangeEffect.entries) {
+                for (direction in listOf(1, -1)) {
+                    for (stacked in listOf(true, false)) {
+                        for (step in 0..20) {
+                            for (role in 0..1) {
+                                val frame = frame(step / 20f, role, calmTop = 0f).copy(direction = direction, stacked = stacked)
+                                val drawn = pixels(drawSongChangeLayer(effect.shaderSource, background, frame))
+                                for (y in 0 until fieldHeight) {
+                                    for (x in 0 until fieldWidth) {
+                                        if (level(x, y) != 0) continue
+                                        val value = light(drawn, (y * fieldWidth + x) * 4)
+                                        assertTrue(
+                                            value <= ceiling,
+                                            "$effect p=${step / 20f} role=$role direction=$direction stacked=$stacked: " +
+                                                "$name turns black into luminance $value at $x,$y",
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Lowest contrast of white over the top band of a full-screen cover, with the scrim and the shade drawn above the effect. */
+    private fun topContrast(
+        effect: SongChangeEffect?,
+        cover: Int,
+        progress: Float,
+        roles: Int,
+    ): Double {
+        val picture = image(fieldWidth, fieldHeight) { _, _ -> grey(cover) }
+        val inset = fieldHeight * 0.118f
+        val tone = if (cover > 128) 0.30 else 0.07
+        val base =
+            effect?.let {
+                List(roles) { role ->
+                    val frame = frame(progress, role, calmTop = fieldHeight * 0.6f).copy(calmHeadPx = inset)
+                    pixels(drawSongChangeLayer(it.shaderSource, picture, frame))
+                }
+            }
+        var worst = 21.0
+        for (y in 0 until inset.toInt()) {
+            val t = (y + 0.5) / (inset * 1.5)
+            val scrim = 0.45 * (1 - t * t * t * (t * (t * 6 - 15) + 10))
+            val at = (y + 0.5) / inset
+            val shade = if (at < 0.45) 0.52 + (0.20 - 0.52) * at / 0.45 else 0.20 * (1 - (at - 0.45) / 0.55)
+            for (x in 0 until fieldWidth) {
+                val i = (y * fieldWidth + x) * 4
+                val channels =
+                    List(3) { c ->
+                        var value = cover / 255.0
+                        base?.forEach { layer ->
+                            value = value * (1 - (layer[i + 3].toInt() and 0xFF) / 255.0) + (layer[i + c].toInt() and 0xFF) / 255.0
+                        }
+                        ((value * (1 - scrim) + tone * 0.5 * scrim) * (1 - shade)).pow(2.2)
+                    }
+                val (red, blue) = if (ColorType.N32 == ColorType.BGRA_8888) channels[2] to channels[0] else channels[0] to channels[2]
+                worst = minOf(worst, 1.05 / (0.2126 * red + 0.7152 * channels[1] + 0.0722 * blue + 0.05))
+            }
+        }
+        return worst
+    }
+
+    /** White icons on top of a full-screen cover read as well during a change as at rest. */
+    @Test
+    fun whiteIconsOnTopOfTheScreenStayReadable() {
+        val report = StringBuilder()
+        var failed = false
+        for (cover in listOf(0, 40, 90, 150, 200, 255)) {
+            val rest = topContrast(null, cover, 0f, 0)
+            for (effect in SongChangeEffect.entries) {
+                val worst = (1..39).minOf { topContrast(effect, cover, it / 40f, 2) }
+                report.append("cover=$cover rest=${(rest * 100).toInt() / 100.0} $effect worst=${(worst * 100).toInt() / 100.0}\n")
+                if (worst < minOf(rest, 4.5) - 0.05) failed = true
+            }
+        }
+        assertTrue(!failed, report.toString())
     }
 }

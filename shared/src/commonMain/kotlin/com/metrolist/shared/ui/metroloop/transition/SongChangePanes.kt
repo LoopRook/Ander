@@ -4,11 +4,12 @@ package com.metrolist.shared.ui.metroloop.transition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -16,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
@@ -24,6 +26,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
+import com.metrolist.shared.ui.components.LocalArtworkBackdropShown
 import com.metrolist.shared.ui.components.LocalPlayerArtworkPrefetchUrls
 import com.metrolist.shared.ui.metroloop.anderfx.SongChangeFrame
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
@@ -56,12 +59,14 @@ internal fun SongChangePanes(
     content: @Composable (pane: Int) -> Unit,
 ) {
     DisposableEffect(stage) { onDispose { stage.fieldCoordinates = null } }
-    Box(modifier.fillMaxSize().onPlaced { stage.fieldCoordinates = it }) {
+    // Classic's new pane starts beside the player.
+    val slides = stage.change?.look == SongChangeLook.Slide
+    Box(modifier.fillMaxSize().then(if (slides) Modifier.clipToBounds() else Modifier).onPlaced { stage.fieldCoordinates = it }) {
         for (pane in 0..1) {
             key(pane) {
                 val outgoing = pane == stage.visiblePane
                 if (outgoing || stage.change != null) {
-                    val fullSize = remember { mutableStateOf(IntSize.Zero) }
+                    val fullSize = remember { FullSize() }
                     Box(Modifier.zIndex(if (outgoing) 0f else 1f).changeLayer(stage, pane, fullSize)) { content(pane) }
                 }
             }
@@ -69,11 +74,16 @@ internal fun SongChangePanes(
     }
 }
 
+/** Handed from the outer layout to the one inside it, which is always measured after it. */
+private class FullSize {
+    var value = IntSize.Zero
+}
+
 /** The pane's layer. It is small while a change runs, and the effect with it; the content inside never notices. */
 private fun Modifier.changeLayer(
     stage: SongChangeStage,
     pane: Int,
-    fullSize: MutableState<IntSize>,
+    fullSize: FullSize,
 ): Modifier =
     layout { measurable, constraints ->
         val full = IntSize(constraints.maxWidth, constraints.maxHeight)
@@ -211,7 +221,7 @@ internal fun <L : Any> FollowSongChange(
     }
     DisposableEffect(stage, loads) {
         val ready: (String?) -> Boolean = { url -> loads[1 - stage.visiblePane].goal == PaneGoal(url) }
-        stage.follow(ready)
+        stage.follow(ready = ready)
         onDispose { stage.unfollow(ready) }
     }
 }
@@ -231,14 +241,25 @@ internal fun SongChangeBackgroundArtwork(
     var announcedUrl by remember { mutableStateOf(thumbnailUrl) }
     LaunchedEffect(thumbnailUrl) { announcedUrl = thumbnailUrl }
     val restUrl = if (stage.led) announcedUrl else thumbnailUrl
+    // The cover each pane has on screen. The artwork waits for the new one's, or the wave would uncover an empty page.
+    val shownUrls = remember { mutableStateListOf<String?>(null, null) }
+    DisposableEffect(stage, shownUrls) {
+        val ready: (String?) -> Boolean = { url -> url == null || shownUrls[1 - stage.visiblePane] == url }
+        stage.follow(ready = ready)
+        onDispose { stage.unfollow(ready) }
+    }
     SongChangePanes(stage) { pane ->
+        DisposableEffect(shownUrls) { onDispose { shownUrls[pane] = null } }
+        val onShown = remember(shownUrls) { { shown: String? -> shownUrls[pane] = shown } }
         val change = stage.change
         val url = stage.goalOf(pane) { restUrl }?.url ?: restUrl
-        PlayerBackgroundArtwork(
-            thumbnailUrl = url,
-            artworkCrossfade = if (change == null) crossfade else PlayerArtworkCrossfade(),
-            snapTransition = change != null,
-            content = content,
-        )
+        CompositionLocalProvider(LocalArtworkBackdropShown provides onShown) {
+            PlayerBackgroundArtwork(
+                thumbnailUrl = url,
+                artworkCrossfade = if (change == null) crossfade else PlayerArtworkCrossfade(),
+                snapTransition = change != null,
+                content = content,
+            )
+        }
     }
 }

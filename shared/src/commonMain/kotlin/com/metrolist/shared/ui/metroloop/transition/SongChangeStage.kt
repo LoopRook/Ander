@@ -1,6 +1,7 @@
 // MetroLoop (Metrolist fork), GPL-3.0. Own effect, ported from ander-fx
 package com.metrolist.shared.ui.metroloop.transition
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,7 +11,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.toSize
+import com.metrolist.shared.ui.metroloop.SongTransitionKind
 import com.metrolist.shared.ui.metroloop.anderfx.SongChangeShader
+import com.metrolist.shared.ui.metroloop.anderfx.rememberSongChangeShader
+import com.metrolist.shared.ui.metroloop.anderfx.songChangeShadersSupported
 
 /** How the background's panes trade places: the same way as the artwork's. */
 internal sealed interface SongChangeLook {
@@ -23,6 +27,16 @@ internal sealed interface SongChangeLook {
 
     /** Classic. */
     data object Slide : SongChangeLook
+}
+
+/**
+ * Whether a song change moves the whole screen. Without the shaders (Android 12 and older, or one that did not compile) only
+ * the artwork changes that way, and the background keeps its own fade.
+ */
+@Composable
+internal fun changesWholeScreen(transition: SongTransitionKind): Boolean {
+    val effect = transition.songChangeEffect() ?: return transition == SongTransitionKind.CLASSIC && songChangeShadersSupported()
+    return rememberSongChangeShader(effect) != null
 }
 
 /** The song change the artwork is playing. Every property is a state read. */
@@ -57,8 +71,13 @@ internal class SongChangeStage {
     /** An artwork transition is on screen and will announce the next change. */
     val led: Boolean get() = leaders.intValue > 0
 
+    private class Follower(
+        val ready: (url: String?) -> Boolean,
+        val drawnByCover: Boolean,
+    )
+
     /** Whether the background has what it needs to show a cover's colours; null while no background follows. */
-    private var follower: ((url: String?) -> Boolean)? by mutableStateOf(null)
+    private var follower: Follower? by mutableStateOf(null)
 
     /** Where the following background is. Its size is the field the wave crosses. */
     var fieldCoordinates: LayoutCoordinates? = null
@@ -83,11 +102,15 @@ internal class SongChangeStage {
 
     /**
      * Ends [ended]; a change that is no longer the running one is ignored. The background keeps the pane that filled most of
-     * the screen, so a change cut short early fades on from the old colours instead of jumping to the new ones.
+     * the screen, so a change cut short early fades on from the old colours instead of jumping to the new ones. A leader that
+     * decides otherwise which song stays says so with [keepIncoming], and cover and background never part.
      */
-    fun end(ended: StagedChange) {
+    fun end(
+        ended: StagedChange,
+        keepIncoming: Boolean = ended.progress >= SONG_CHANGE_VISIBLE_PROGRESS,
+    ) {
         if (change !== ended) return
-        if (ended.progress >= SONG_CHANGE_VISIBLE_PROGRESS) visiblePane = 1 - visiblePane
+        if (keepIncoming) visiblePane = 1 - visiblePane
         change = null
     }
 
@@ -99,15 +122,23 @@ internal class SongChangeStage {
         leaders.intValue--
     }
 
-    fun follow(ready: (url: String?) -> Boolean) {
-        follower = ready
+    /** [drawnByCover]: the background is part of the artwork's own pane, so it only gets ready once that pane is composed. */
+    fun follow(
+        drawnByCover: Boolean = false,
+        ready: (url: String?) -> Boolean,
+    ) {
+        follower = Follower(ready, drawnByCover)
     }
 
     fun unfollow(ready: (url: String?) -> Boolean) {
-        if (follower === ready) follower = null
+        if (follower?.ready === ready) follower = null
     }
 
-    fun backgroundReady(url: String?): Boolean = follower?.invoke(url) ?: true
+    /** [coverComposed] false: the leader composes the new cover only when it moves, so it must not wait for what that brings. */
+    fun backgroundReady(
+        url: String?,
+        coverComposed: Boolean = true,
+    ): Boolean = follower?.let { (it.drawnByCover && !coverComposed) || it.ready(url) } ?: true
 }
 
 /** What a background pane should show, or null for a pane that is off screen. */

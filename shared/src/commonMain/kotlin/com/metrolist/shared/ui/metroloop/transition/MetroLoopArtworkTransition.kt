@@ -73,6 +73,7 @@ import kotlin.time.TimeSource
  * @param opaquePanes true for a cover that fills its pane with solid colour: the new pane is then drawn right over the old one,
  * which saves the offscreen group that see-through panes are summed in.
  * @param calmTopPx where white text begins on the pane itself, or null when no text sits on it.
+ * @param calmHeadPx how far down white icons sit at the top of the pane itself, or null for none.
  */
 @Composable
 internal fun MetroLoopArtworkTransition(
@@ -91,6 +92,7 @@ internal fun MetroLoopArtworkTransition(
     active: Boolean = true,
     opaquePanes: Boolean = false,
     calmTopPx: (() -> Float)? = null,
+    calmHeadPx: Float? = null,
 ) {
     val style = rememberResolvedStyle().transition
     val kind = if (active) style else SongTransitionKind.METROLIST
@@ -123,6 +125,7 @@ internal fun MetroLoopArtworkTransition(
                 onVisibleArtworkUrl = onVisibleArtworkUrl,
                 opaquePanes = opaquePanes,
                 calmTopPx = calmTopPx,
+                calmHeadPx = calmHeadPx,
                 effect = effect,
             )
         }
@@ -257,14 +260,17 @@ private fun ClassicArtwork(
                 pending.change?.let(stage::end)
             } else {
                 direction = changeDirection
-                val change = ClassicChange(changeDirection, frame.url) { currentUrl.value }
-                val landed = (pending.change?.progress ?: 0f) >= SONG_CHANGE_VISIBLE_PROGRESS
+                val running = pending.change?.takeIf { stage.change === it }
+                val landed = (running?.progress ?: 0f) >= SONG_CHANGE_VISIBLE_PROGRESS
+                // Until the running slide is halfway, the background still shows the song before it.
+                val outgoingUrl = if (running == null || landed) frame.url else running.outgoingUrl
+                val change = ClassicChange(changeDirection, outgoingUrl) { currentUrl.value }
                 stage.begin(change, fromIncoming = landed)
                 pending.change = change
                 // Rapid skips replace the waiting flip, so only the newest art ever slides in.
                 val flip =
                     scope.launch(start = CoroutineStart.LAZY) {
-                        awaitArtwork({ currentReady.value && stage.backgroundReady(currentUrl.value) })
+                        awaitArtwork({ currentReady.value && stage.backgroundReady(currentUrl.value, coverComposed = false) })
                         frame = ClassicFrame(frame.generation + 1, currentUrl.value)
                         pending.slide =
                             scope.launch {
@@ -373,7 +379,7 @@ private class SongChangeController(
     }
 
     fun recordDrawnFrame() {
-        runLog?.recordFrame()
+        runLog?.recordFrame(moving = progressState.floatValue > 0f)
     }
 
     fun onArtworkUrl(url: String?) {
@@ -412,12 +418,14 @@ private class SongChangeController(
         }
     }
 
-    /** The new art is ready and sits in the incoming pane, and the background has its colours. */
-    private fun incomingReady(): Boolean {
+    /** The new art is ready and sits in the incoming pane. */
+    private fun coverReady(): Boolean {
         val current = session ?: return true
-        val url = urls[current.inSlot]
-        return artworkReady() && url == displayedUrl() && stage.backgroundReady(url)
+        return artworkReady() && urls[current.inSlot] == displayedUrl()
     }
+
+    /** The new art is ready, and the background has its colours. */
+    private fun incomingReady(): Boolean = coverReady() && stage.backgroundReady(incomingUrl)
 
     private fun beginOrRetarget(
         direction: Int,
@@ -477,8 +485,14 @@ private class SongChangeController(
                 for (step in steps) {
                     when (step) {
                         is DriverStep.WaitForArt -> {
-                            awaitArtwork(::incomingReady, step.maxMs)
+                            val since = TimeSource.Monotonic.markNow()
+                            awaitArtwork(::coverReady, step.maxMs)
+                            // MetroLoop: T129 the background gets ready during the warm-up, so it seldom adds to the wait.
                             warmUpFrames()
+                            if (!incomingReady()) {
+                                awaitArtwork(::incomingReady, step.maxMs - since.elapsedNow().inWholeMilliseconds.toInt())
+                                warmUpFrames()
+                            }
                         }
 
                         is DriverStep.Tween -> {
@@ -555,19 +569,16 @@ private class SongChangeController(
         }
     }
 
+    /** Which song stays is decided here once, for the cover and the background alike. */
     private fun settle() {
         val current = session
         if (current != null) {
-            shown =
-                if (current.driver == ArtworkDriver.MIX) {
-                    mixGate.onMixEnd(nowMs)
-                    // Decided from the engine's last sample: the new song is current, or the mix was past halfway.
-                    if (mixCurrentIsIncoming || mixProgressLast > MIX_COMPLETED_PROGRESS) current.inSlot else current.outSlot
-                } else {
-                    current.inSlot
-                }
+            val mixed = current.driver == ArtworkDriver.MIX
+            if (mixed) mixGate.onMixEnd(nowMs)
+            val end = songChangeEnd(mixed, progressState.floatValue, mixCurrentIsIncoming, mixProgressLast)
+            shown = if (end.coverKeepsIncoming) current.inSlot else current.outSlot
+            stage.end(this, keepIncoming = end.backgroundKeepsIncoming)
         }
-        stage.end(this)
         session = null
         progressState.floatValue = 1f
         finishRunLog()
@@ -605,6 +616,7 @@ private fun AnderFxArtwork(
     onVisibleArtworkUrl: (String?) -> Unit,
     opaquePanes: Boolean,
     calmTopPx: (() -> Float)?,
+    calmHeadPx: Float?,
     effect: SongChangeEffect,
 ) {
     val scope = rememberCoroutineScope()
@@ -676,7 +688,17 @@ private fun AnderFxArtwork(
                             if (controller.warmVersion < 0) return@graphicsLayer
                             if (current != null) {
                                 alpha = controller.slotAlpha(slot, renderer, summed = summedPanes)
-                                applySongChangeFrame(controller, shader, renderer, slot, stage, coordinates.value, opaquePanes, calmTopPx)
+                                applySongChangeFrame(
+                                    controller,
+                                    shader,
+                                    renderer,
+                                    slot,
+                                    stage,
+                                    coordinates.value,
+                                    opaquePanes,
+                                    calmTopPx,
+                                    calmHeadPx,
+                                )
                                 if (slot == current.inSlot) controller.recordDrawnFrame()
                             } else {
                                 // A finished session leaves the shown pane whole again, even when a mix ended early
@@ -706,6 +728,7 @@ private fun GraphicsLayerScope.applySongChangeFrame(
     coordinates: LayoutCoordinates?,
     opaquePanes: Boolean,
     calmTopPx: (() -> Float)?,
+    calmHeadPx: Float?,
 ) {
     val current = controller.session
     if (renderer != SongChangeRenderer.SHADER || shader == null || current == null) {
@@ -729,6 +752,7 @@ private fun GraphicsLayerScope.applySongChangeFrame(
                 offsetXPx = offset.x,
                 offsetYPx = offset.y,
                 calmTopPx = calmTopPx?.invoke() ?: (field.height * 2f),
+                calmHeadPx = calmHeadPx ?: -field.height,
             ),
         )
 }

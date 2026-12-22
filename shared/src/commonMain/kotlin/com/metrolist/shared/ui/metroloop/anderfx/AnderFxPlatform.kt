@@ -27,12 +27,17 @@ internal data class SongChangeFrame(
     val offsetYPx: Float = 0f,
     /** White text sits on this layer from here down (in the field), so the effect stays dark there. Past the field for none. */
     val calmTopPx: Float = fieldHeightPx * 2f,
+    /** White icons sit on this layer from the top down to here. Far above the field for none. */
+    val calmHeadPx: Float = -fieldHeightPx,
 )
 
 /** A compiled song-change shader. One RuntimeShader per effect for the process; each draw layer passes its own role. */
 internal interface SongChangeShader {
     fun renderEffect(frame: SongChangeFrame): RenderEffect
 }
+
+/** Whether this platform and system version can run song-change shaders at all. */
+internal expect fun songChangeShadersSupported(): Boolean
 
 /** Returns the compiled shader for [effect], or null when this platform or device has none (caller uses crossfade). */
 @Composable

@@ -85,7 +85,7 @@ class SongChangeStageTest {
         val stage = SongChangeStage()
         assertTrue(stage.backgroundReady("b"))
         val ready: (String?) -> Boolean = { it == "a" }
-        stage.follow(ready)
+        stage.follow(ready = ready)
         assertFalse(stage.backgroundReady("b"))
         stage.unfollow { true }
         assertFalse(stage.backgroundReady("b"), "someone else leaving changes nothing")
@@ -106,5 +106,40 @@ class SongChangeStageTest {
         assertEquals(Color.Red, scrimTone(Color.Red, Color.Blue, 0f))
         assertEquals(Color.Blue, scrimTone(Color.Red, Color.Blue, 1f))
         assertNull(scrimTone(null, null, 0.5f))
+    }
+
+    /** Classic composes the new cover only when it slides in, so waiting for what that cover brings would never end. */
+    @Test
+    fun classicDoesNotWaitForABackgroundThatComesWithItsOwnCover() {
+        val stage = SongChangeStage()
+        val never: (String?) -> Boolean = { false }
+        stage.follow(drawnByCover = true, ready = never)
+        assertTrue(stage.backgroundReady("b", coverComposed = false))
+        assertFalse(stage.backgroundReady("b"), "an effect composes the new cover at once and does wait")
+        stage.unfollow(never)
+        stage.follow(ready = never)
+        assertFalse(stage.backgroundReady("b", coverComposed = false), "a background of its own is waited for")
+    }
+
+    @Test
+    fun coverAndBackgroundKeepTheSameSongWhenACrossfadeStops() {
+        for (progress in listOf(0f, 0.3f, 0.5f, 0.51f, 1f)) {
+            for (current in listOf(false, true)) {
+                val end = songChangeEnd(mixed = true, progress, mixCurrentIsIncoming = current, mixProgress = progress)
+                assertEquals(current || progress > 0.5f, end.coverKeepsIncoming, "progress=$progress current=$current")
+                assertEquals(end.coverKeepsIncoming, end.backgroundKeepsIncoming)
+                val stage = SongChangeStage()
+                val change = Change("a", "b", progress)
+                stage.begin(change)
+                stage.end(change, end.backgroundKeepsIncoming)
+                assertEquals(if (end.coverKeepsIncoming) 1 else 0, stage.visiblePane, "progress=$progress current=$current")
+            }
+        }
+    }
+
+    @Test
+    fun aSkipAlwaysEndsOnTheNewCoverAndItsColoursFadeInWhenCutShort() {
+        assertEquals(SongChangeEnd(true, false), songChangeEnd(mixed = false, 0.49f, mixCurrentIsIncoming = false, mixProgress = 0f))
+        assertEquals(SongChangeEnd(true, true), songChangeEnd(mixed = false, 0.5f, mixCurrentIsIncoming = false, mixProgress = 0f))
     }
 }

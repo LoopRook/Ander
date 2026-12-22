@@ -36,6 +36,7 @@ import com.metrolist.shared.ui.metroloop.rememberResolvedStyle
 import com.metrolist.shared.ui.metroloop.transition.ArtworkChangeTracker
 import com.metrolist.shared.ui.metroloop.transition.MetroLoopArtworkTransition
 import com.metrolist.shared.ui.metroloop.transition.SongChangeStage
+import com.metrolist.shared.ui.metroloop.transition.changesWholeScreen
 import com.metrolist.shared.ui.metroloop.transition.playsOnSwipe
 import com.metrolist.shared.ui.player.CANVAS_CROSSFADE_DURATION_MS
 import com.metrolist.shared.ui.player.FullscreenArtworkBleed
@@ -97,16 +98,19 @@ internal fun FullBleedArtworkTransitionHost(
     textBounds: Rect?,
     metrolist: @Composable () -> Unit,
 ) {
-    if (!rememberResolvedStyle().transition.playsOnSwipe()) {
+    val transition = rememberResolvedStyle().transition
+    if (!transition.playsOnSwipe()) {
         metrolist()
         return
     }
+    // Without shaders each pane keeps its own scrim and nothing waits for the bleed, as before T129.
+    val wholeScreen = changesWholeScreen(transition)
     val stage = source.stage
     val tones = remember { mutableStateMapOf<String, Color>() }
     // The wave waits for the new cover's bleed as it does for the cover; without it the page below the cover would be bare.
-    DisposableEffect(stage, tones) {
+    DisposableEffect(stage, tones, wholeScreen) {
         val ready: (String?) -> Boolean = { url -> url == null || url in tones }
-        stage.follow(ready)
+        if (wholeScreen) stage.follow(drawnByCover = true, ready = ready)
         onDispose { stage.unfollow(ready) }
     }
     MetroLoopArtworkTransition(
@@ -127,7 +131,7 @@ internal fun FullBleedArtworkTransitionHost(
                         viewport = viewport,
                         topInset = topInset,
                         textBounds = textBounds,
-                        onScrimTone = { tones[url] = it },
+                        onScrimTone = if (wholeScreen) ({ tones[url] = it }) else null,
                     )
                 }
             }
@@ -135,7 +139,9 @@ internal fun FullBleedArtworkTransitionHost(
         metrolist = metrolist,
         opaquePanes = true,
         calmTopPx = { fullscreenTextTop(textBounds, viewport.height.toFloat()) },
+        calmHeadPx = topInset.toFloat(),
     )
+    if (!wholeScreen) return
     // At rest only the song on screen is kept; a cover that comes back reports its tone again.
     val resting = stage.change == null
     LaunchedEffect(resting, thumbnailUrl, thumbnailUrl in tones) {

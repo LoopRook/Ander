@@ -87,6 +87,7 @@ import com.metrolist.shared.ui.metroloop.transition.SongChangeBackgroundArtwork
 import com.metrolist.shared.ui.metroloop.transition.SongChangeStage
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionEnabled
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionSlotAvailable
+import com.metrolist.shared.ui.metroloop.transition.changesWholeScreen
 import com.metrolist.shared.ui.metroloop.transition.swipeArtworkMode
 import com.metrolist.shared.ui.metroloop.transition.swipeVisualDirection
 import com.metrolist.shared.ui.player.CANVAS_CROSSFADE_DURATION_MS
@@ -557,7 +558,8 @@ internal fun MetroLoopPlayer.scene(
     val tracker = remember { ArtworkChangeTracker() }
     val stage = remember { SongChangeStage() }
     val unledStage = remember { SongChangeStage() }
-    val backgroundStage = if (useLandscapeLayout || usesFullscreenThumbnail) unledStage else stage
+    val wholeScreen = changesWholeScreen(style.style.transition)
+    val backgroundStage = if (useLandscapeLayout || usesFullscreenThumbnail || !wholeScreen) unledStage else stage
     val transitionOn = artworkTransitionEnabled(contentActive, uiState.isLyricsVisible)
     // Video or animated cover on the playing, incoming or outgoing song keeps Metrolist's cover fade, for the stock
     // FULLSCREEN layer and for Immersive's expanded art alike.

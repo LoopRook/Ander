@@ -46,6 +46,8 @@ private fun argb(
 // remembered so the effect falls back without retrying every frame.
 private val songChangeShaders = HashMap<SongChangeEffect, SongChangeShader?>()
 
+internal actual fun songChangeShadersSupported(): Boolean = Build.VERSION.SDK_INT >= ANDER_FX_SHADER_MIN_SDK
+
 @Composable
 internal actual fun rememberSongChangeShader(effect: SongChangeEffect): SongChangeShader? {
     if (Build.VERSION.SDK_INT < ANDER_FX_SHADER_MIN_SDK) return null
@@ -82,6 +84,7 @@ private class AndroidSongChangeShader(
         shader.setFloatUniform("uField", frame.fieldWidthPx, frame.fieldHeightPx)
         shader.setFloatUniform("uOffset", frame.offsetXPx, frame.offsetYPx)
         shader.setFloatUniform("uCalmTop", frame.calmTopPx)
+        shader.setFloatUniform("uCalmHead", frame.calmHeadPx)
         shader.setFloatUniform("uProgress", frame.progress)
         shader.setFloatUniform("uDirection", if (frame.direction >= 0) 1f else -1f)
         shader.setFloatUniform("uRole", if (frame.role > 0) 1f else 0f)
@@ -208,7 +211,7 @@ internal actual fun rememberMistShader(): MistShader? {
 private fun sharedMistShader(): MistShader? {
     if (!mistShaderResolved) {
         mistShader =
-            runCatching { AndroidMistShader(MistLayer(RuntimeShader(ANDER_FX_MIST_SOURCE))) }
+            runCatching { AndroidMistShader(List(MIST_LAYERS) { MistLayer(RuntimeShader(ANDER_FX_MIST_SOURCE)) }) }
                 .onFailure { Log.w(TAG, "Mist shader failed to compile, using gradient: ${it.message}") }
                 .getOrNull()
         mistShaderResolved = true
@@ -226,11 +229,9 @@ private class MistLayer(
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class AndroidMistShader(
-    first: MistLayer,
+    // All made up front, so no song change compiles one while it draws.
+    private val layers: List<MistLayer>,
 ) : MistShader {
-    // The others are made when a song change first needs them.
-    private val layers = arrayOfNulls<MistLayer>(MIST_LAYERS).also { it[0] = first }
-
     override fun draw(
         scope: DrawScope,
         layer: Int,
@@ -241,7 +242,7 @@ private class AndroidMistShader(
         titleTopPx: Float,
         open: Float,
     ) {
-        val target = layers[layer] ?: MistLayer(RuntimeShader(ANDER_FX_MIST_SOURCE)).also { layers[layer] = it }
+        val target = layers[layer]
         val shader = target.shader
         if (target.cover !== cover) {
             target.cover = cover

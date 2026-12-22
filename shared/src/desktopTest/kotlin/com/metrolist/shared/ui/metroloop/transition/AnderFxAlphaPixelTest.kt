@@ -140,6 +140,7 @@ class AnderFxAlphaPixelTest {
                 uniform("uField", width.toFloat(), height.toFloat())
                 uniform("uOffset", 0f, 0f)
                 if (source.contains("uCalmTop")) uniform("uCalmTop", height * 2f)
+                if (source.contains("uCalmHead")) uniform("uCalmHead", -height.toFloat())
                 uniform("uProgress", progress)
                 uniform("uDirection", 1f)
                 uniform("uRole", role.toFloat())
