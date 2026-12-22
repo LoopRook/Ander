@@ -93,5 +93,9 @@ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions {
         } else {
             emptyList()
         }
-    return IosAppIconActions(choices) { IosAppIconSelection.select(it) { latestError.value() } }
+    val selectedIconLabel =
+        IosAppIcon.entries
+            .firstOrNull { it.name == Settings.shared.appIcon }
+            ?.let { stringResource(it.label) }
+    return IosAppIconActions(choices, selectedIconLabel) { IosAppIconSelection.select(it) { latestError.value() } }
 }

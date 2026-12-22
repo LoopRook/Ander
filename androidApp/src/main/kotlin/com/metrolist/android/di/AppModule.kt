@@ -26,7 +26,7 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.toSongItem
-import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.db.getAndroidDatabaseBuilder
 import com.metrolist.shared.playback.automix.AnalysisStore
 import com.metrolist.shared.playback.automix.FileAnalysisDirectory
 import com.metrolist.shared.settings.Settings
@@ -44,14 +44,14 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 import java.io.File
 
-val appModule =
+fun appModule(beforeDatabaseOpen: () -> Unit) =
     module {
         single<CoroutineScope> {
             CoroutineScope(SupervisorJob() + Dispatchers.Default)
         }
 
         single<MusicDatabase> {
-            getDatabaseBuilder(androidContext()).build()
+            getAndroidDatabaseBuilder(androidContext(), beforeDatabaseOpen).build()
         }
 
         single<DatabaseDao> {

@@ -94,11 +94,12 @@ fun clipFade(
 }
 
 /**
- * Seek sources that are the owner's own: the app's seek bar and skip buttons, lyrics taps, the notification / headset / car /
- * TV, and a connected device. A name that is in neither this set nor [APP_SEEK_SOURCES] fails the source scan in
- * `SeekSourceNamesTest`, so a new one cannot slip in unclassified.
+ * Seek sources that are the owner's own: the app's seek bar and skip buttons (also a skip press that seeks in a podcast),
+ * lyrics taps, the notification / headset / car / TV, and a connected device. A name that is in neither this set nor
+ * [APP_SEEK_SOURCES] fails the source scan in `SeekSourceNamesTest`, so a new one cannot slip in unclassified.
  */
-val OWNER_SEEK_SOURCES: Set<String> = setOf("other", "seek_bar", "player_skip", "lyrics_tap", "media_session", "device_connect")
+val OWNER_SEEK_SOURCES: Set<String> =
+    setOf("other", "seek_bar", "player_skip", "podcast_seek", "lyrics_tap", "media_session", "device_connect")
 
 /**
  * Seek sources where the app moves on its own: queue restore, error recovery, SponsorBlock, video mode and crossfade

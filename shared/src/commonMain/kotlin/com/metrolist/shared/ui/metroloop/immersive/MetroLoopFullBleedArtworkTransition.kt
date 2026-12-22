@@ -27,7 +27,6 @@ import com.metrolist.shared.ui.metroloop.transition.ArtworkChangeTracker
 import com.metrolist.shared.ui.metroloop.transition.LocalAnderCoverLayer
 import com.metrolist.shared.ui.metroloop.transition.MetroLoopArtworkTransition
 import com.metrolist.shared.ui.player.FullscreenArtworkBleed
-import com.metrolist.shared.ui.player.FullscreenArtworkContrast
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.rememberFullscreenArtworkBitmap
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -66,12 +65,11 @@ internal fun rememberHeldArtworkBitmap(
 /**
  * Runs Classic and the Ander effects on the portrait full-bleed cover. Each pane draws one cover through the same
  * [FullscreenArtworkBleed] the static layer uses (cover, blurred bleed below it, toned top band). The effect goes on the
- * sharp cover only ([LocalAnderCoverLayer]); the blurred continuation and the top band stay still, and so do the
- * status-bar scrim and the controls. METROLIST and NONE draw [metrolist], Metrolist's own cross-fade, untouched.
+ * sharp cover only ([LocalAnderCoverLayer]); the blurred continuation, the top band and the scrim stay still, and so do
+ * the status-bar scrim and the controls. METROLIST and NONE draw [metrolist], Metrolist's own cross-fade, untouched.
  *
- * The pane on screen and the one for the current song measure the contrast under the title; the outgoing pane that has
- * been replaced does not. A [FullBleedContrastGate] lets only the pane on screen set the title colours, so they follow
- * the reveal instead of flipping when the change starts.
+ * Since Metrolist's #6336 the title and controls stay white over a scrim drawn by the bleed itself, so the panes no
+ * longer report contrast and the title colours need no gate.
  */
 @Composable
 internal fun FullBleedArtworkTransitionHost(
@@ -82,16 +80,8 @@ internal fun FullBleedArtworkTransitionHost(
     viewport: IntSize,
     topInset: Int,
     textBounds: Rect?,
-    favoriteBounds: Rect?,
-    onContrastChanged: (String, FullscreenArtworkContrast?) -> Unit,
     metrolist: @Composable () -> Unit,
 ) {
-    val gate = remember { FullBleedContrastGate<FullscreenArtworkContrast>() }
-    val currentOnContrast by rememberUpdatedState(onContrastChanged)
-    val currentSongUrl by rememberUpdatedState(thumbnailUrl)
-    var visibleUrl by remember { mutableStateOf<String?>(thumbnailUrl) }
-    // The player keys its title colours by the current song, so a new song keeps what is on screen until its own art shows.
-    LaunchedEffect(thumbnailUrl) { gate.held?.let { currentOnContrast(thumbnailUrl, it) } }
     MetroLoopArtworkTransition(
         tracker = source.tracker,
         enabled = source.enabled,
@@ -110,21 +100,12 @@ internal fun FullBleedArtworkTransitionHost(
                         viewport = viewport,
                         topInset = topInset,
                         textBounds = textBounds,
-                        favoriteBounds = favoriteBounds,
-                        onContrastChanged = { reported, contrast ->
-                            gate.report(reported, contrast)?.let { currentOnContrast(currentSongUrl, it.contrast) }
-                        },
                         sharpLayer = sharpLayer,
-                        measureContrast = fullBleedPaneMeasuresContrast(url, thumbnailUrl, visibleUrl),
                     )
                 }
             }
         },
         metrolist = metrolist,
-        onVisibleArtworkUrl = { url ->
-            visibleUrl = url
-            gate.show(url)?.let { currentOnContrast(currentSongUrl, it.contrast) }
-        },
         effectOnCover = true,
     )
 }

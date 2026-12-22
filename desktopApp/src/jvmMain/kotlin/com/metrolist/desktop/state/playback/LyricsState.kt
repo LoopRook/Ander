@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
-import com.metrolist.shared.api.isLiveLyricsVideo
 import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
@@ -90,17 +89,8 @@ open class DesktopLyricsState internal constructor(
     private var lyricsRequestId = 0L
     private var lyricsRequestKey: List<Any?>? = null
     private var lyricsRequestCacheOnly = false
+    private var manuallyRequestedLyricsSongId: String? = null
     private var lyricsMissExpiresAt: Long? = null
-
-    private val defaultLyricsOrder = LyricsProvider.userConfigurable
-
-    val lyricsProviderOrder: List<LyricsProvider>
-        get() =
-            LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder).takeIf { it.isNotEmpty() }
-                ?: defaultLyricsOrder
-
-    val lyricsEnabledProviders: Set<LyricsProvider>
-        get() = LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders)
 
     fun isMvActive(song: SongItem? = currentTrack()): Boolean {
         if (song == null) return false
@@ -145,6 +135,7 @@ open class DesktopLyricsState internal constructor(
         translationProgress = LyricsTranslationProgress()
         manualAiTranslationEnabled = false
         currentLyricsSongId = null
+        manuallyRequestedLyricsSongId = null
         isLyricsLoading = false
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
@@ -164,6 +155,20 @@ open class DesktopLyricsState internal constructor(
         }
     }
 
+    internal fun fetchMiniplayerLyrics(
+        song: SongItem,
+        cacheOnly: Boolean,
+    ) {
+        // An automatic fetch clears the picker, even after its results have loaded.
+        if (providerSearch != null) return
+        if (manuallyRequestedLyricsSongId == song.id &&
+            (lyricsFetchJob?.isActive == true || !currentLyrics.isNullOrBlank())
+        ) {
+            return
+        }
+        fetchLyrics(song, cacheOnly = cacheOnly)
+    }
+
     fun fetchLyrics(
         song: SongItem,
         skipCache: Boolean = false,
@@ -179,14 +184,8 @@ open class DesktopLyricsState internal constructor(
                 LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, song.title, defaultArtist)
         val resolvedDuration = song.durationMillis().takeUnless { isCustomQuery }
         val resolvedAlbum = song.album?.name.takeUnless { isCustomQuery }
-        val preferred =
-            LyricsProvider.preferredProvidersForFetch(
-                lyricsProviderOrder,
-                lyricsEnabledProviders,
-                Settings.shared.lyricsYoutubeCaptionsEnabled,
-            )
+        val preferred = Settings.shared.lyricsFetchProviders
         val isVideoContext = !isCustomQuery && isMvActive(song)
-        val preferVideoProviders = !isCustomQuery && isLiveLyricsVideo(song.musicVideoType, song.title)
         val requestKey =
             listOf(
                 song.id,
@@ -197,7 +196,6 @@ open class DesktopLyricsState internal constructor(
                 resolvedAlbum,
                 preferred,
                 isVideoContext,
-                preferVideoProviders,
                 Settings.shared.preferWordSyncedLyrics,
             )
         if (!skipCache && lyricsRequestKey == requestKey && (cacheOnly || !lyricsRequestCacheOnly) &&
@@ -209,6 +207,7 @@ open class DesktopLyricsState internal constructor(
             return
         }
         lyricsRequestKey = requestKey
+        manuallyRequestedLyricsSongId = song.id.takeIf { isCustomQuery }
         lyricsRequestCacheOnly = cacheOnly
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
@@ -253,7 +252,6 @@ open class DesktopLyricsState internal constructor(
                                 album = resolvedAlbum,
                                 preferredProviders = preferred,
                                 isVideoContext = isVideoContext,
-                                preferVideoProviders = preferVideoProviders,
                             )
                         }
                     val cachedMiss = if (skipCache) null else cachedMissExpiry()
@@ -328,7 +326,6 @@ open class DesktopLyricsState internal constructor(
                                     preferredProviders = preferred,
                                     skipCache = skipCache,
                                     isVideoContext = isVideoContext,
-                                    preferVideoProviders = preferVideoProviders,
                                     ignoreVideoIdentity = isCustomQuery,
                                     onLyricsAvailable = { candidate ->
                                         withContext(publicationContext) { publishLyrics(candidate) }
@@ -449,7 +446,7 @@ open class DesktopLyricsState internal constructor(
         queryTitle = resolvedTitle
         queryArtist = resolvedArtist
         providerSearch =
-            LyricsProviderSearch(scope, Settings.shared.lyricsProviderOrder) { provider ->
+            LyricsProviderSearch(scope, Settings.shared.orderedLyricsProviders) { provider ->
                 lyricsRepository.getProviderResults(
                     videoId = song.id.takeUnless { isCustomQuery && provider != LyricsProvider.USER },
                     title = resolvedTitle,
@@ -466,6 +463,7 @@ open class DesktopLyricsState internal constructor(
         song: SongItem,
         result: LyricsProviderResult,
     ) {
+        manuallyRequestedLyricsSongId = song.id
         lyricsRequestCacheOnly = false
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
@@ -539,6 +537,7 @@ open class DesktopLyricsState internal constructor(
         song: SongItem,
         lyricsText: String,
     ) {
+        manuallyRequestedLyricsSongId = song.id
         lyricsRequestCacheOnly = false
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId

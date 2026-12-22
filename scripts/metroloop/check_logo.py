@@ -23,7 +23,7 @@ REMOVED = re.compile(
     r"(?<![A-Za-z0-9_])app_icon_|appearance_app_icon_credit|ic_launcher_foreground|ic_launcher_monochrome",
     re.I,
 )
-ANDROID_SOURCE_SETS = ["androidApp/src/" + s for s in ("main", "debug", "release", "benchmark", "izzy")] + ["shared/src/androidMain"]
+ANDROID_SOURCE_SETS = ["androidApp/src/" + s for s in ("main", "debug", "standardRelease", "sentry", "foss", "benchmark")] + ["shared/src/androidMain"]
 OTHER_ROOTS = [
     "shared/src/commonMain/kotlin",
     "shared/src/iosMain",
@@ -71,6 +71,8 @@ def check(root: Path) -> list[str]:
     # 1. no Metrolist icon name anywhere in any Android source set (or shared and iOS code)
     for f in scanned(root):
         text = re.sub(r"MainActivity[A-Za-z]+", "", f.read_text(encoding="utf-8", errors="ignore"))
+        # T128: BitChord backups name the app that wrote them, and Zenith is one of those apps, not an icon.
+        text = text.replace('"tunetable", "zenith" -> version == 1', "")
         for m in REMOVED.finditer(text):
             problems.append(f"{f.relative_to(root)}: names a Metrolist icon ({m.group(0)})")
             break

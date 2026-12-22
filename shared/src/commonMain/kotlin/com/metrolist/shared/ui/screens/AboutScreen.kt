@@ -84,8 +84,11 @@ import com.metrolist.shared.generated.resources.build_type_debug
 import com.metrolist.shared.generated.resources.build_type_release
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
+import com.metrolist.shared.generated.resources.metro_easter_egg_disabled
+import com.metrolist.shared.generated.resources.metro_easter_egg_enabled
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -123,12 +126,15 @@ fun AboutScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
+    var showClickCount by rememberSaveable { mutableIntStateOf(0) }
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val text = rememberAboutScreenText()
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
+    val metroEnabledMessage = stringResource(Res.string.metro_easter_egg_enabled)
+    val metroDisabledMessage = stringResource(Res.string.metro_easter_egg_disabled)
     val playFavoriteMessage = stringResource(Res.string.about_play_favorite_song)
     val playLabel = stringResource(Res.string.play)
     val uriHandler = LocalUriHandler.current
@@ -150,6 +156,22 @@ fun AboutScreen(
                 }
             }
         }
+
+    fun handleShowProfileClick(): Boolean {
+        if (++showClickCount >= 7) {
+            showClickCount = 0
+            val enableMetro = Settings.shared.sliderStyle != SliderStyle.METRO
+            Settings.shared.sliderStyle = if (enableMetro) SliderStyle.METRO else SliderStyle.DEFAULT
+            Settings.shared.metroEasterEggUnlocked = true
+            selectedContributor = null
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(if (enableMetro) metroEnabledMessage else metroDisabledMessage)
+            }
+            return true
+        }
+        return false
+    }
 
     fun handleLogoClick() {
         if (devtoolsUnlocked) {
@@ -270,9 +292,19 @@ fun AboutScreen(
             colorScheme = colorScheme,
             onDismiss = { selectedContributor = null },
             onOpenUrl = { url -> val _ = runCatching { uriHandler.openUri(url) } },
+            onProfileClick =
+                if (isShowProfile(contributor)) {
+                    { handleShowProfileClick() }
+                } else {
+                    null
+                },
         )
     }
 }
+
+private fun isShowProfile(contributor: AboutContributor): Boolean =
+    contributor.githubHandle.equals("showtc", ignoreCase = true) ||
+        contributor.name.equals("Show", ignoreCase = true)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

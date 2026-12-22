@@ -113,7 +113,8 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
           set -euo pipefail
-          ./gradlew :androidApp:assembleRelease \
+          # Metrolist's standard/foss flavors (T128): Ander ships the standard release build only.
+          ./gradlew :androidApp:assembleStandardRelease \
             --no-daemon --no-configuration-cache --max-workers="$(nproc)" \
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
@@ -129,7 +130,7 @@ jobs:
           echo "APK_NAME=$apk_name" >> "$GITHUB_ENV"
           # scripts/collect_android_apks.py is upstream's and always writes Metrolist.apk; keep it untouched and rename here.
           python3 scripts/collect_android_apks.py \
-            androidApp/build/outputs/apk/release dist-collect "$APP_VERSION" release
+            androidApp/build/outputs/apk/standard/release dist-collect "$APP_VERSION" release
           mkdir -p dist
           mv dist-collect/Metrolist.apk "dist/$apk_name"
           test -s "dist/$apk_name" || { echo "Release APK is missing or empty" >&2; exit 1; }

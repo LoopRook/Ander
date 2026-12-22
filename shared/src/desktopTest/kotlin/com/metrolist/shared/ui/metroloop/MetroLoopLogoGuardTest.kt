@@ -57,7 +57,7 @@ class MetroLoopLogoGuardTest {
 
     private fun scannedFiles(): List<File> {
         val roots =
-            listOf("main", "debug", "release", "benchmark", "izzy").map { File(repo, "androidApp/src/$it") } +
+            listOf("main", "debug", "standardRelease", "sentry", "foss", "benchmark").map { File(repo, "androidApp/src/$it") } +
                 listOf(
                     File(repo, "shared/src/androidMain"),
                     File(repo, "shared/src/commonMain/kotlin"),
@@ -86,7 +86,12 @@ class MetroLoopLogoGuardTest {
         val offenders =
             scannedFiles().flatMap { file ->
                 // The launcher entries of replaced icons keep their old names on purpose (MainActivityAurumDark etc.).
-                val text = file.readText().replace(Regex("MainActivity[A-Za-z]+"), "")
+                // T128: BitChord backups name the app that wrote them, and Zenith is one of those apps, not an icon.
+                val text =
+                    file
+                        .readText()
+                        .replace(Regex("MainActivity[A-Za-z]+"), "")
+                        .replace("\"tunetable\", \"zenith\" -> version == 1", "")
                 removed.findAll(text).map { "${file.path}: ${it.value}" }.toList()
             }
         assertTrue(offenders.isEmpty(), "Metrolist icon names are back:\n" + offenders.distinct().joinToString("\n"))
