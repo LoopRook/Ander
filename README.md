@@ -2,16 +2,21 @@
   <a href="https://looprook.github.io/Ander/"><img src="branding/readme-card.jpg" alt="Ander: a music app for Android that gets you out of your liked songs." width="840"></a>
 </p>
 
-<p align="center">
-  <a href="https://looprook.github.io/Ander/"><img src="https://img.shields.io/badge/Try%20it%20in%20your%20browser-1b1b1f?style=for-the-badge" alt="Try Ander's home screen in your browser"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-6b6b73?style=for-the-badge" alt="License: GPL-3.0"></a>
-</p>
+<p align="center"><b><a href="https://looprook.github.io/Ander/">Try it in your browser</a></b> · <a href="LICENSE">License: GPL-3.0</a></p>
+
+Ander plays music from YouTube Music on Android. It's free, has no ads, and is open source. Instead of your liked songs on repeat, it opens on a mix full of songs that are new to you.
 
 ## Download
 
 **First release coming soon.**
 
-We haven't put out a release yet. When we do, it will be a single signed APK on this repository's Releases page. Ander runs on Android 7.0 and newer, and it isn't on the Play Store. Once it's installed, the app checks this repository for new releases and offers you each update.
+I haven't put out a release yet. When it's out, installing takes three steps:
+
+1. Download `Ander.apk` from this repository's Releases page on your phone.
+2. Open it. If Android asks, allow your browser to install apps.
+3. Open Ander and press play.
+
+Ander runs on Android 7.0 and newer. It isn't on the Play Store. Once it's installed, it checks here for new releases and offers you each update.
 
 ## Home
 
@@ -29,7 +34,7 @@ We haven't put out a release yet. When we do, it will be a single signed APK on 
 <td valign="middle"><h3>New this week</h3><p>New albums and singles from the artists you listen to, and from artists like them.</p></td>
 </tr>
 <tr>
-<td valign="middle"><h3>Try something new</h3><p>Jump from artist to artist. Each tap brings up artists like the one you picked, and the trail of artists takes you back.</p></td>
+<td valign="middle"><h3>Try something new</h3><p>Jump from artist to artist. Each tap brings up artists like the one you picked, and you can always go back the way you came.</p></td>
 <td align="center" valign="middle" width="40%"><img src="branding/readme/ander-web.webp" width="240" alt="Tapping from one artist to a similar one, then going back along the trail"></td>
 </tr>
 <tr>
@@ -77,13 +82,13 @@ We haven't put out a release yet. When we do, it will be a single signed APK on 
 </tr>
 <tr>
 <td align="center" valign="middle" width="52%"><img src="branding/readme/ander-automix.webp" width="360" alt="Two songs blending: their volumes cross and their beats line up"></td>
-<td valign="middle"><h3>Automix</h3><p>Automix carries one song into the next. It analyzes each song on your phone with plain signal processing. It doesn't use AI, and it doesn't send anything anywhere.</p></td>
+<td valign="middle"><h3>Automix</h3><p>Automix carries one song into the next. It finds each song's beat on your phone. No AI, and nothing is sent anywhere.</p></td>
 </tr>
 </table>
 
 ## Everything from Metrolist
 
-We built Ander on Metrolist, and it keeps everything Metrolist does:
+I built Ander on Metrolist, and it keeps everything Metrolist does:
 
 - No ads, and you can play with or without signing in
 - Downloads for offline listening, backups, and playlist imports from other apps
@@ -107,10 +112,10 @@ You don't need a YouTube Music account. Signing in brings over your library and 
 </p>
 
 <p align="center">
-  <a href="https://github.com/LoopRook/eqoa-enhanced"><img src="https://img.shields.io/badge/EQOA%20Enhanced-9B5C39?style=for-the-badge" alt="EQOA Enhanced - game client"></a>
-  <a href="https://track-level-companion.vercel.app/"><img src="https://img.shields.io/badge/Track%20Level%20Companion-3F6B4E?style=for-the-badge" alt="Track Level Companion - live steam track leveling"></a>
-  <a href="https://looprook.github.io/Multivitamin/"><img src="https://img.shields.io/badge/Moniker-6750A4?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Moniker - Discord bot"></a>
-  <a href="https://looprook.github.io/tidepool/"><img src="https://img.shields.io/badge/Tidepool-147D82?style=for-the-badge" alt="Tidepool - artificial life simulation"></a>
+  <a href="https://github.com/LoopRook/eqoa-enhanced"><img src="https://img.shields.io/badge/EQOA%20Enhanced-9B5C39?style=flat-square" alt="EQOA Enhanced - game client"></a>
+  <a href="https://track-level-companion.vercel.app/"><img src="https://img.shields.io/badge/Track%20Level%20Companion-3F6B4E?style=flat-square" alt="Track Level Companion - live steam track leveling"></a>
+  <a href="https://looprook.github.io/Multivitamin/"><img src="https://img.shields.io/badge/Moniker-6750A4?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Moniker - Discord bot"></a>
+  <a href="https://looprook.github.io/tidepool/"><img src="https://img.shields.io/badge/Tidepool-147D82?style=flat-square" alt="Tidepool - artificial life simulation"></a>
 </p>
 
 ## License
