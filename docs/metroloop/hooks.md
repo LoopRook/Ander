@@ -590,6 +590,17 @@ Everything here does nothing while neither style is on (`libraryLook()` is null)
 | `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T49, T59, T108` | No top bar on Library in the two styles. |
 | `androidApp/.../ui/screens/SearchScreen.kt` | `// MetroLoop: T109` | `showsExplore`: until the box is tapped the tab shows `ExploreRoute`, the keyboard stays down and the recognition button is hidden. Back from typing or results returns there. The long-press menu chooser moved into `showItemMenu` so both pages use it. |
 
+### T130: "Add a song" in the playlist's Shuffle / Play all row
+
+On a playlist the user can edit, a round "+" ends the Shuffle / Play all row, over the search button, and the floating
+"Add a song" button shows only while that row is off screen. The button and the on-screen rule are in the fork-only
+`ui/metroloop/library/PlaylistAddSong.kt`.
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
+| `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the uncovered part of the page, and hides the floating button while the row shows. |
+
 ### T92: no Metrolist crash reporting or support prompt on Android
 
 Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
