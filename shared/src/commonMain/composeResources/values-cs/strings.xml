@@ -883,7 +883,7 @@
     <string name="eq_disabled">Vypnutý</string>
     <string name="no_profiles">Žádné ekvalizační profily</string>
     <string name="import_profile">Importovat profil</string>
-    <string name="edit_in_metroeq">Upravit v MetroEQ</string>
+    <string name="edit_in_metroeq">Upravit v ekvalizéru</string>
     <string name="system_equalizer">Systémový ekvalizér</string>
     <string name="eq_wizard">Průvodce AutoEQ</string>
     <string name="import_from_file">Importovat ze souboru</string>
@@ -2620,7 +2620,7 @@
     <string name="import_error_playlist_tracks_unavailable">Skladby playlistu z %1$s se nepodařilo načíst. Exportujte playlist a vložte seznam skladeb.</string>
     <string name="import_error_album_tracks_unavailable">Skladby alba z %1$s se nepodařilo načíst. Exportujte album a vložte seznam skladeb.</string>
     <string name="audio_boost">Předzesilovač</string>
-    <string name="equalizer_usage_warning">Tým Ander nenese žádnou odpovědnost za vaše používání MetroEQ.</string>
+    <string name="equalizer_usage_warning">Tým Ander nenese žádnou odpovědnost za vaše používání ekvalizéru.</string>
     <string name="playlist_cover_updated">Obal playlistu aktualizován</string>
     <string name="playlist_cover_removed">Vlastní obal byl odstraněn</string>
     <string name="login">Přihlásit</string>
@@ -2691,7 +2691,7 @@
     <string name="metroeq_custom_profile">Vlastní profil</string>
     <string name="metroeq_peak_reduction">Omezení špiček: %1$s dB</string>
     <string name="metroeq_preset_vocal">Zpěv</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Ekvalizér</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Uložit jako</string>
     <string name="metroeq_preset_bass">Zvýraznění basů</string>

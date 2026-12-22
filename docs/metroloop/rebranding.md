@@ -13,17 +13,29 @@ MetroLoop or Metrolist are not user-visible and are left as they are, so Metroli
 
 ## Keeping it that way after each upstream merge
 
-Metrolist's updates bring its name back into the translations. After every merge:
+Metrolist's updates bring its name back. Since T132 every `values*/strings.xml`, English included, is Metrolist's file
+run through one script; nobody edits them by hand.
 
 ```
-python -I scripts/metroloop/rebrand_translations.py          # rewrites values-*/strings.xml
-python -I scripts/metroloop/rebrand_translations.py --check  # changes nothing, exits 1 if a file would change
-python -I scripts/metroloop/rebrand_translations.py --self-test  # checks the script's own rules
+python -I scripts/metroloop/rebrand_strings.py --upstream <commit>  # write Metrolist's files at <commit>, changed
+python -I scripts/metroloop/rebrand_strings.py --check              # exits 1 if a file is not "upstream + script"
+python -I scripts/metroloop/rebrand_strings.py --self-test          # checks the script's own rules
 ```
 
-The script changes only the text of `<string>` and `<item>` elements in `values-*` folders. It leaves keys, attributes,
-XML comments, web addresses (`metrolist.cc`, `github.com/MetrolistGroup`) and the English base files alone, and it is safe to run twice. New or reworded **English** text has to be fixed
-by hand, because each sentence needs its own wording (and a few say Metrolist on purpose).
+The script:
+
+- swaps the name in the text of `<string>` and `<item>` elements, leaving XML comments and web addresses
+  (`metrolist.cc`, `github.com/MetrolistGroup`) alone, except keys in the allow list;
+- rewrites the sentences listed in `OVERRIDES` ("like Metrolist 13", "MetroEQ");
+- removes the icon-picker and licence-line strings (`app_icon_*`, `appearance_app_icon_credit`,
+  `account_menu_license`) from the English base, and the five T123 strings (collaborators, leads, Palestine, nightly
+  builds) from every language. Other strings Ander does not show stay in the files, unused.
+
+To change the words of a Metrolist string, add it to `OVERRIDES` and run the script again. Ander's own strings go in
+`values/metroloop_strings.xml`. The Metrolist commit the files come from is in `scripts/metroloop/upstream-strings-base.txt`.
+`MetroLoopStringsDriftTest` runs `--check` in the desktop tests. It is skipped, not failed, without Python or git, or in a
+clone that lacks Metrolist's commit. GitHub's desktop job in `ci.yml` uses such a clone, so there it is skipped; it
+runs on a full clone (local builds), and the weekly upstream sync runs `--check` outright.
 
 `MetroLoopBrandNameTest` (`shared/src/desktopTest/.../ui/metroloop/`) fails when any string in any language still says
 Metrolist or MetroLoop, except the keys in `scripts/metroloop/metrolist-name-allowlist.txt`. That file is short, every

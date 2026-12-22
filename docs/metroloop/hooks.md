@@ -636,7 +636,7 @@ Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify
 | `gradle.properties` | `appVersion` | `0.1.0`, MetroLoop's own version. On an upstream conflict keep ours. |
 | `androidApp/src/main/AndroidManifest.xml` | `<application android:icon>` and the four `activity-alias` entries that used `@mipmap/ic_launcher` (`.MainActivityOriginal`, `.MainActivityDynamicBg`, `.MainActivityDefault`, `.MainActivityDynamic`) | `android:icon="${appIcon}"`, from `metroloop.properties`. The themed alternatives in the icon picker keep their own icons. After an upstream merge, check that no alias went back to `@mipmap/ic_launcher`. |
 | `androidApp/src/main/kotlin/com/metrolist/android/update/AppUpdateManager.kt` | `PREFERRED_APK_NAMES`, `GitHubRelease.versionCode`, `isNewerThanInstalled`, the release sort | Tagged. `BuildConfig.RELEASE_APK_NAME` is first in `PREFERRED_APK_NAMES`. A release is newer when its versionCode (read from the release body marker `<!-- metroloop-version-code: N -->`) is higher than `BuildConfig.VERSION_CODE`; the decision is in the fork-only `shared/.../update/MetroLoopUpdatePolicy.kt` and falls back to the version name when a release has no marker. |
-| `shared/src/commonMain/composeResources/values/strings.xml` | 11 | `app_name` = Ander. |
+| `shared/src/commonMain/composeResources/values*/strings.xml` | many | T132: written by `scripts/metroloop/rebrand_strings.py`; never hand-edit or hand-resolve them (see below). |
 | `androidApp/src/main/kotlin/com/metrolist/android/update/AppUpdateManager.kt` | 133–134 | Release and nightly URLs point at `LoopRook/Ander`. |
 | `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/update/DesktopUpdateManager.kt` | 42 | `API_BASE` points at `LoopRook/Ander`. |
 | `shared/src/commonMain/kotlin/com/metrolist/shared/update/LatestRelease.kt` | 8 | `LATEST_RELEASE_URL` points at `LoopRook/Ander`. |
@@ -647,12 +647,37 @@ Fork-only files (no tags needed, take ours on conflict): everything under `share
 
 ## Merging upstream Metrolist
 
+Once in every clone used for syncs (`<dir>` is the worktree):
+
 ```powershell
-git -C C:/dev/wt/t10-docs fetch upstream
-git -C C:/dev/wt/t10-docs merge upstream/main
+git -C <dir> config rerere.enabled true       # remember how a conflict was solved
+git -C <dir> config rerere.autoupdate true    # and apply that answer again by itself
+git -C <dir> config merge.ours.driver true    # makes "README.md merge=ours" in .gitattributes work
 ```
 
-On conflicts:
+Then:
+
+```powershell
+git -C <dir> fetch upstream
+git -C <dir> merge upstream/main
+```
+
+**Strings (T132).** Never resolve `values*/strings.xml` by hand and never hand-edit them. After the merge, with or without conflicts, let the script write them from upstream's files, then stage them:
+
+```powershell
+python -I <dir>/scripts/metroloop/rebrand_strings.py --upstream MERGE_HEAD   # before the merge commit
+git -C <dir> add shared/src/commonMain/composeResources scripts/metroloop/upstream-strings-base.txt
+```
+
+If the merge already committed (no conflicts), pass the upstream commit instead of `MERGE_HEAD` and commit the result. If it ends with exit code 4, upstream reworded or removed a sentence in `OVERRIDES`: it prints which; give that entry its new text and run it again (the recorded commit is only updated then). `MetroLoopStringsDriftTest` fails while any strings file is not "upstream + script". See `rebranding.md`.
+
+**Old app icons.** Ander deleted Metrolist's icon drawables, so upstream edits to them show as "deleted by us" conflicts. Keep them deleted:
+
+```powershell
+git -C <dir> rm -- "androidApp/src/main/res/drawable/app_icon_*"
+```
+
+Other conflicts:
 
 1. Fork-only files: keep ours.
 2. Upstream files: take the upstream version, then re-apply each `// MetroLoop:` hunk by grepping this branch at the pre-merge commit (`git grep -n "MetroLoop:" HEAD`). Each tag states what it does, so a moved function usually needs the same small edit in a new place.
