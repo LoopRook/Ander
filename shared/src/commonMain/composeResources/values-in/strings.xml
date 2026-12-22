@@ -668,7 +668,7 @@
     <string name="eq_disabled">Dinonaktifkan</string>
     <string name="no_profiles">Tidak ada profil equalizer</string>
     <string name="import_profile">Impor profil</string>
-    <string name="edit_in_metroeq">Edit di MetroEQ</string>
+    <string name="edit_in_metroeq">Edit di ekualiser</string>
     <string name="system_equalizer">Equalizer sistem</string>
     <string name="eq_wizard">Panduan AutoEQ</string>
     <string name="import_from_file">Impor dari file</string>
@@ -2100,7 +2100,7 @@
     <string name="playback_event_log_raw_empty">Belum ada pemutaran yang tercatat. Putar lagu untuk menangkap data diagnostik.</string>
     <string name="import_error_playlist_tracks_unavailable">Tidak dapat memuat lagu dalam playlist dari %1$s. Ekspor playlist dan tempel daftar lagunya.</string>
     <string name="import_error_album_tracks_unavailable">Tidak dapat memuat lagu dalam album dari %1$s. Ekspor album dan tempel daftar lagunya.</string>
-    <string name="equalizer_usage_warning">Tim Ander tidak bertanggung jawab atas penggunaan MetroEQ oleh Anda.</string>
+    <string name="equalizer_usage_warning">Tim Ander tidak bertanggung jawab atas penggunaan ekualiser oleh Anda.</string>
     <string name="playlist_cover_updated">Sampul playlist diperbarui</string>
     <string name="playlist_cover_removed">Sampul kustom dihapus</string>
     <string name="login">Masuk</string>

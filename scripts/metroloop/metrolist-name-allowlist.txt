@@ -1,5 +1,5 @@
 # Strings that may still say "Metrolist" in any language. Everything else says Ander.
-# One string key per line, then " # why". Read by rebrand_translations.py (it leaves these alone) and by the
+# One string key per line, then " # why". Read by rebrand_strings.py (it leaves these alone) and by the
 # MetroLoopBrandNameTest (it fails on any other string that says Metrolist or MetroLoop).
 # Keep this list short. The owner's rule: Metrolist stays only in the credits and licence notices. Since T123 the
 # style options for Home, the player and lyrics are called Classic, so they no longer need a place here.

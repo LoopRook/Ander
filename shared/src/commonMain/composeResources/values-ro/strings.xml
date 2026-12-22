@@ -871,7 +871,7 @@
     <string name="eq_disabled">Dezactivat</string>
     <string name="no_profiles">Niciun profil pentru egalizator</string>
     <string name="import_profile">Importă profil</string>
-    <string name="edit_in_metroeq">Editează în MetroEQ</string>
+    <string name="edit_in_metroeq">Editează în egalizator</string>
     <string name="system_equalizer">Egalizator de sistem</string>
     <string name="eq_wizard">Expert AutoEQ</string>
     <string name="import_from_file">Importă din fișier</string>
@@ -2576,7 +2576,7 @@
     <string name="import_error_playlist_tracks_unavailable">Nu s-au putut încărca piesele playlistului din %1$s. Exportă playlistul și lipește lista cu piesele.</string>
     <string name="import_error_album_tracks_unavailable">Nu s-au putut încărca piesele albumului din %1$s. Exportă albumul și lipește lista cu piese.</string>
     <string name="audio_boost">Preamplificare</string>
-    <string name="equalizer_usage_warning">Echipa Ander nu își asumă nicio responsabilitate pentru utilizarea ta a MetroEQ.</string>
+    <string name="equalizer_usage_warning">Echipa Ander nu își asumă nicio responsabilitate pentru utilizarea ta a egalizatorului.</string>
     <string name="playlist_cover_updated">Coperta playlistului a fost actualizată</string>
     <string name="playlist_cover_removed">Coperta personalizată a fost eliminată</string>
     <string name="login">Autentificare</string>
@@ -2647,7 +2647,7 @@
     <string name="metroeq_custom_profile">Profil personalizat</string>
     <string name="metroeq_peak_reduction">Protecție la vârf: %1$s dB</string>
     <string name="metroeq_preset_vocal">Voci</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Egalizator</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Salvează ca</string>
     <string name="metroeq_preset_bass">Amplificare joase</string>

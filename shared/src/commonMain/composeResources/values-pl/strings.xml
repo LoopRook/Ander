@@ -256,8 +256,8 @@
     <string name="auto_load_more">Automatycznie dodawaj podobne utwory</string>
     <string name="auto_load_more_desc">Automatycznie dodaje podobne utwory do kolejek radia i składanek, gdy dobiegają końca</string>
     <string name="classic_recommendations">Klasyczne rekomendacje</string>
-    <string name="classic_recommendations_desc">Tworzy Szybki wybór na podstawie Twojej historii słuchania i odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei, tak jak w Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei, tak jak w Ander 13</string>
+    <string name="classic_recommendations_desc">Tworzy Szybki wybór na podstawie Twojej historii słuchania i odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei</string>
+    <string name="classic_recommendations_desc_desktop">Odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei</string>
     <string name="skip_silence">Pomiń ciszę</string>
     <string name="audio_normalization">Normalizacja audio</string>
     <string name="auto_skip_next_on_error">Przejdź do następnego utworu w przypadku wystąpienia błędu</string>
@@ -889,7 +889,7 @@
     <string name="eq_disabled">Wyłączony</string>
     <string name="no_profiles">Brak profili korektora</string>
     <string name="import_profile">Importuj profil</string>
-    <string name="edit_in_metroeq">Edytuj w MetroEQ</string>
+    <string name="edit_in_metroeq">Edytuj w korektorze</string>
     <string name="system_equalizer">Korektor systemowy</string>
     <string name="eq_wizard">Kreator AutoEQ</string>
     <string name="import_from_file">Importuj z pliku</string>
@@ -918,8 +918,6 @@
     <string name="updates_status_current">Zaktualizowano do Ander %1$s</string>
     <string name="updates_auto_check">Automatyczne sprawdzanie aktualizacji</string>
     <string name="updates_notifications">Powiadomienia o aktualizacjach</string>
-    <string name="updates_nightly_builds">Kompilacje rozwojowe (Nightly)</string>
-    <string name="updates_nightly_builds_desc">Pobiera nową kompilację po każdej zmianie w kodzie. Kompilacje rozwojowe (Nightly) mogą być niestabilne.</string>
     <string name="updates_share_app">Udostępnij aplikację</string>
     <string name="updates_share_apk">Udostępnij plik APK aplikacji</string>
     <string name="updates_share_apk_error">Nie udało się przygotować pliku APK do udostępnienia.</string>
@@ -2629,7 +2627,7 @@
     <string name="import_error_playlist_tracks_unavailable">Nie udało się wczytać utworów playlisty z %1$s. Wyeksportuj playlistę i wklej listę utworów.</string>
     <string name="import_error_album_tracks_unavailable">Nie udało się wczytać utworów albumu z %1$s. Wyeksportuj album i wklej listę utworów.</string>
     <string name="audio_boost">Przedwzmacniacz</string>
-    <string name="equalizer_usage_warning">Zespół Ander nie ponosi odpowiedzialności za używanie MetroEQ.</string>
+    <string name="equalizer_usage_warning">Zespół Ander nie ponosi odpowiedzialności za używanie korektora.</string>
     <string name="playlist_cover_updated">Zaktualizowano okładkę playlisty</string>
     <string name="playlist_cover_removed">Usunięto własną okładkę</string>
     <string name="login">Logowanie</string>
@@ -2700,7 +2698,7 @@
     <string name="metroeq_custom_profile">Własny profil</string>
     <string name="metroeq_peak_reduction">Ochrona przed szczytami sygnału: %1$s dB</string>
     <string name="metroeq_preset_vocal">Wokal</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Korektor</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Zapisz jako</string>
     <string name="metroeq_preset_bass">Podbicie basu</string>

@@ -246,8 +246,8 @@
     <string name="auto_load_more">Cargar automáticamente más canciones</string>
     <string name="auto_load_more_desc">Añade automáticamente canciones similares a las filas de radio y mixes cuando estén por terminar</string>
     <string name="classic_recommendations">Recomendaciones clásicas</string>
-    <string name="classic_recommendations_desc">Crea selecciones rápidas a partir de tu propio historial de reproducción y reproduce tu lista personal «A continuación» de YouTube en orden, como en Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Reproduce tu lista personal «A continuación» de YouTube en orden, como en Ander 13</string>
+    <string name="classic_recommendations_desc">Crea selecciones rápidas a partir de tu propio historial de reproducción y reproduce tu lista personal «A continuación» de YouTube en orden</string>
+    <string name="classic_recommendations_desc_desktop">Reproduce tu lista personal «A continuación» de YouTube en orden</string>
     <string name="skip_silence">Saltar silencio</string>
     <string name="audio_normalization">Normalización del audio</string>
     <string name="auto_skip_next_on_error">Saltar automáticamente a la siguiente canción cuando se produce un error</string>
@@ -375,8 +375,6 @@
     <string name="support_prompt_never_show">No volver a mostrar</string>
     <string name="credits_license_name">Licencia</string>
     <string name="credits_license_desc">Metrolist se encuentra licenciado bajo la licencia GPL-3.0.</string>
-    <string name="credits_collaborators_section">Colaboradores</string>
-    <string name="credits_leads_section">Líderes</string>
     <string name="credits_creator_section">Creador</string>
     <string name="devmode_already_active" translatable="true">El modo desarrollador ya está activado</string>
     <!-- Discord Settings -->
@@ -874,7 +872,7 @@
     <string name="eq_disabled">Desactivado</string>
     <string name="no_profiles">Sin perfiles de ecualizador</string>
     <string name="import_profile">Importar perfil</string>
-    <string name="edit_in_metroeq">Editar en MetroEQ</string>
+    <string name="edit_in_metroeq">Editar en el ecualizador</string>
     <string name="system_equalizer">Ecualizador de sistema</string>
     <string name="eq_wizard">Asistente AutoEQ</string>
     <string name="import_from_file">Importar desde archivo</string>
@@ -903,8 +901,6 @@
     <string name="updates_status_current">Actualizado a Ander %1$s</string>
     <string name="updates_auto_check">Buscar actualizaciones automáticamente</string>
     <string name="updates_notifications">Activar notificaciones de actualizaciones</string>
-    <string name="updates_nightly_builds">Versiones de desarrollo (nightly)</string>
-    <string name="updates_nightly_builds_desc">Obtén una nueva compilación después de cada cambio. Las versiones de desarrollo (nightly) pueden ser inestables.</string>
     <string name="updates_share_app">Compartir aplicación</string>
     <string name="updates_share_apk">Compartir APK de la aplicación</string>
     <string name="updates_share_apk_error">No se pudo preparar el APK de la aplicación para compartir.</string>
@@ -2462,7 +2458,6 @@
     <string name="play_on_app">Reproducir en Ander</string>
     <string name="re_listen">Escuchar de nuevo</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Este proyecto está con Palestina</string>
     <string name="about_play_favorite_song">¿Quieres poner su canción favorita?</string>
     <string name="mini_player_subscribe_artist">Suscribirse al artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar suscripción al artista</string>
@@ -2519,7 +2514,7 @@
     <string name="import_error_playlist_tracks_unavailable">No se pudieron cargar las canciones de la lista de reproducción de %1$s. Exporta la lista de reproducción y pega la lista de canciones.</string>
     <string name="import_error_album_tracks_unavailable">No se pudieron cargar las canciones del álbum de %1$s. Exporta el álbum y pega la lista de canciones.</string>
     <string name="audio_boost">Preamplificador</string>
-    <string name="equalizer_usage_warning">El equipo de Ander no asume ninguna responsabilidad por el uso que hagas de MetroEQ.</string>
+    <string name="equalizer_usage_warning">El equipo de Ander no asume ninguna responsabilidad por el uso que hagas del ecualizador.</string>
     <string name="playlist_cover_updated">Se ha actualizado la portada de la lista de reproducción</string>
     <string name="playlist_cover_removed">Se ha eliminado la portada personalizada</string>
     <string name="login">Iniciar sesión</string>

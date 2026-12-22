@@ -706,7 +706,7 @@
     <string name="eq_disabled">Devre dışı</string>
     <string name="no_profiles">Ekolayzer profili yok</string>
     <string name="import_profile">Profili aktar</string>
-    <string name="edit_in_metroeq">MetroEQ'da Düzenle</string>
+    <string name="edit_in_metroeq">Ekolayzerde Düzenle</string>
     <string name="system_equalizer">Sistem ekolayzeri</string>
     <string name="eq_wizard">AutoEQ sihirbazı</string>
     <string name="import_from_file">Dosyadan aktar</string>
@@ -2233,7 +2233,7 @@
     <string name="import_error_playlist_tracks_unavailable">%1$s üzerindeki çalma listesinin parçaları yüklenemedi. Çalma listesini dışa aktarın ve parça listesini yapıştırın.</string>
     <string name="import_error_album_tracks_unavailable">%1$s üzerindeki albümün parçaları yüklenemedi. Albümü dışa aktarın ve parça listesini yapıştırın.</string>
     <string name="audio_boost">Ön amfi</string>
-    <string name="equalizer_usage_warning">Ander ekibi MetroEQ kullanımınız için sorumluluk kabul etmez.</string>
+    <string name="equalizer_usage_warning">Ander ekibi ekolayzer kullanımınız için sorumluluk kabul etmez.</string>
     <string name="playlist_cover_updated">Çalma listesi kapağı güncellendi</string>
     <string name="playlist_cover_removed">Özel kapak kaldırıldı</string>
     <string name="login">Oturum aç</string>

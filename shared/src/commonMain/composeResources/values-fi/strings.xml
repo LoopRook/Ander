@@ -236,8 +236,8 @@
     <string name="auto_load_more">Lisää samankaltaisia kappaleita automaattisesti</string>
     <string name="auto_load_more_desc">Lisää samantyyppisiä kappaleita radio- ja mix-soittolistoihin kun ne lähestyvät loppujaan</string>
     <string name="classic_recommendations">Perinteiset suositukset</string>
-    <string name="classic_recommendations_desc">Luo pikalista omasta kuunteluhistoriastasi ja toista henkilökohtainen tulossa seuraavaksi järjestyksessä, kuten versiossa 13</string>
-    <string name="classic_recommendations_desc_desktop">Toista henkilökohtainen tulossa seuraavaksi järjestyksessä, kuten versiossa 13</string>
+    <string name="classic_recommendations_desc">Luo pikalista omasta kuunteluhistoriastasi ja toista henkilökohtainen tulossa seuraavaksi järjestyksessä</string>
+    <string name="classic_recommendations_desc_desktop">Toista henkilökohtainen tulossa seuraavaksi järjestyksessä</string>
     <string name="skip_silence">Ohita hiljaisuus</string>
     <string name="audio_normalization">Äänen normalisointi</string>
     <string name="auto_skip_next_on_error">Virheen sattuessa seuraavaan kappaleeseen</string>

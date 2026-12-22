@@ -26,6 +26,8 @@ env:
 jobs:
   sync:
     name: Merge upstream and run the gate
+    # MetroLoop: T132. A fork of Ander must not push sync branches or open issues by itself.
+    if: github.repository == 'LoopRook/Ander'
     runs-on: ubuntu-latest
     # The first run also builds the Linux FFmpeg natives from source; later runs restore the cache.
     timeout-minutes: 180
@@ -60,6 +62,8 @@ jobs:
             exit 0
           fi
           git switch -c "$branch"
+          # MetroLoop: T132. The driver behind "README.md merge=ours" in .gitattributes.
+          git config merge.ours.driver true
           # Merging a fetch result needs an identity; the Actions bot matches the token's author.
           if git -c user.name="github-actions[bot]" \
                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
@@ -67,6 +71,15 @@ jobs:
                -m "Merge upstream Metrolist main into $branch"; then
             echo "status=merged" >> "$GITHUB_OUTPUT"
             echo "Merged $UPSTREAM_SHA without conflicts."
+            # MetroLoop: T132. Take upstream's strings through Ander's text changes. Exit 4 means a sentence needs
+            # new wording: the gate's strings check then fails and files the issue. Anything else stops the run.
+            rebrand=0
+            python3 -I scripts/metroloop/rebrand_strings.py --upstream "$UPSTREAM_SHA" || rebrand=$?
+            if [[ $rebrand != 0 && $rebrand != 4 ]]; then exit "$rebrand"; fi
+            git add shared/src/commonMain/composeResources scripts/metroloop/upstream-strings-base.txt
+            git diff --cached --quiet || git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore(strings): apply Ander's text changes to upstream strings"
           else
             git diff --name-only --diff-filter=U | sort -u > "$RUNNER_TEMP/conflicting-files.txt"
             git merge --abort
@@ -126,6 +139,8 @@ jobs:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |
           set -euo pipefail
+          # MetroLoop: T132. Run outright: the desktop test skips where it cannot check, this step must not.
+          python3 -I scripts/metroloop/rebrand_strings.py --check
           ./gradlew \
             :shared:desktopTest \
             --tests 'com.metrolist.shared.ui.metroloop.*' \
