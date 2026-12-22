@@ -166,6 +166,7 @@ class MetroLoopSettingsPagesTest {
         row in barRows ||
             row in playerRowLocks ||
             row.startsWith("homeSection:") ||
+            row == "showOnlySelectedHomeSections" ||
             row.startsWith("expressiveMiniPlayer") ||
             row.startsWith("showExpressiveMiniPlayer")
 
@@ -533,7 +534,6 @@ class MetroLoopSettingsPagesTest {
                 "swipeSensitivity" to SettingsPageId.ANDER_SWIPES,
                 "haptics" to SettingsPageId.ANDER_SWIPES,
                 "fonts" to SettingsPageId.ANDER_TEXT,
-                "uiEnhancements" to SettingsPageId.ANDER_TEXT,
                 "appIcon" to SettingsPageId.ANDER_TEXT,
                 "themeMode" to SettingsPageId.APPEARANCE,
                 "paletteStyle" to SettingsPageId.APPEARANCE,

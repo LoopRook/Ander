@@ -292,7 +292,7 @@ internal fun anderSettingsLayout(
                     SettingsSection(
                         "display",
                         stringResource(Res.string.metroloop_settings_display_group),
-                        listOf("densityScaleFactor", "enableLandscapeScaling", "libraryGridColumns", "uiEnhancements", "appIcon"),
+                        listOf("densityScaleFactor", "enableLandscapeScaling", "libraryGridColumns", "appIcon"),
                     ),
                 ),
         )
