@@ -120,6 +120,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.rememberSongWithAlbum
 import com.metrolist.shared.ui.metroloop.explore.ExploreHolder
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
 import com.metrolist.shared.ui.metroloop.home.bar.SearchInHomeBar
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
@@ -169,7 +170,8 @@ fun SearchScreen(
     val selectedFilterState = searchUiState.selectedFilter
 
     // MetroLoop: T109 with Mural or Slate, Search opens on its own page of things to explore until the box is tapped.
-    val exploreLook = libraryLook()
+    // MetroLoop: T133 only where the Ander bar holds its search row; sideways and on tablets Search stays classic in the style's colors
+    val exploreLook = libraryLook().takeIf { LocalAnderHomeUpright.current }
     var isTyping by rememberSaveable { mutableStateOf(false) }
     val showsExplore = exploreLook != null && !isTyping && (query.isEmpty() || isResultsPage)
     // MetroLoop: T114 the field above the keyboard; whenever it is away, the bar's search row stands in for it

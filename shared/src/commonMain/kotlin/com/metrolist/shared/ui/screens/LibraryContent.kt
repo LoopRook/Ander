@@ -154,12 +154,16 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.scrolledPx
+import com.metrolist.shared.ui.metroloop.library.AnderLibraryCells // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.library.LIBRARY_COLUMNS // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryCell // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryCellContent // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryFieldOnSheet // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.library.LibraryFrame // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryIconButton // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.library.LibrarySortRow // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryTop // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.albumChoices // MetroLoop: T108
@@ -499,9 +503,13 @@ fun LibraryContent(
             }
         }
 
+    // MetroLoop: T133 the search is in the bottom bar only where that bar is drawn; sideways and on tablets it is on the page.
+    // Words typed in the bar before the phone was turned keep the field open.
+    val searchOnPage = libraryLook == null || !LocalAnderHomeUpright.current
+    val searchShown = isSearchOpen || (libraryLook != null && searchQuery.isNotEmpty())
     val toggleSearch = {
-        if (isSearchOpen) onSearchQueryChange?.invoke("")
-        onSearchToggle()
+        if (searchShown) onSearchQueryChange?.invoke("")
+        if (isSearchOpen || !searchShown) onSearchToggle()
     }
     LibraryFrame(modifier.fillMaxSize()) {
         // MetroLoop: T108 a plain Box without a style
@@ -542,9 +550,11 @@ fun LibraryContent(
                 if (!isGridView) {
                     GridCells.Fixed(1)
                 } else if (useGridItemSize) {
-                    (if (libraryLook != null) pinchColumns.takeIf { it > 0 } ?: LIBRARY_COLUMNS else pinchColumns) // MetroLoop: T108
-                        .takeIf { it > 0 }
-                        ?.let { GridCells.Fixed(it) } ?: currentGridCells()
+                    if (libraryLook != null) { // MetroLoop: T108, T133 more covers in a line on a wide window
+                        AnderLibraryCells(pinchColumns.takeIf { it > 0 } ?: LIBRARY_COLUMNS)
+                    } else {
+                        pinchColumns.takeIf { it > 0 }?.let { GridCells.Fixed(it) } ?: currentGridCells()
+                    }
                 } else {
                     LibraryGridCells(gridColumns)
                 },
@@ -630,7 +640,17 @@ fun LibraryContent(
                                         } else {
                                             autoListChoices(searchedAutoPlaylists, onAutoPlaylistClick, onAutoPlaylistMenu)
                                         },
-                                    actions = headerActions,
+                                    actions = {
+                                        if (searchOnPage && onSearchQueryChange != null) { // MetroLoop: T133
+                                            LibraryIconButton(
+                                                icon = MetrolistIcons.Outlined.Search,
+                                                label = text.searchPlaceholder,
+                                                tint = libraryLook.ink,
+                                                onClick = toggleSearch,
+                                            )
+                                        }
+                                        headerActions()
+                                    },
                                     bleed = librarySide(libraryLook),
                                 )
                                 return@item
@@ -646,7 +666,7 @@ fun LibraryContent(
                                 onGridViewChange = onGridViewChange,
                             )
                         }
-                        if (onSearchQueryChange != null && libraryLook == null) { // MetroLoop: T114 theirs is in the bottom bar
+                        if (onSearchQueryChange != null && libraryLook == null) { // MetroLoop: T114, T133 theirs: in the bar, or below
                             item(key = "library_search", contentType = "search", span = { GridItemSpan(maxLineSpan) }) {
                                 ExpandableSearchBar(
                                     visible = isSearchOpen,
@@ -656,6 +676,20 @@ fun LibraryContent(
                                     placeholder = text.searchPlaceholder,
                                     modifier = Modifier.padding(top = 8.dp),
                                 )
+                            }
+                        }
+                        if (onSearchQueryChange != null && libraryLook != null && searchOnPage && searchShown) { // T133
+                            item(key = "library_search", contentType = "search", span = { GridItemSpan(maxLineSpan) }) {
+                                LibraryFieldOnSheet {
+                                    ExpandableSearchBar(
+                                        visible = true,
+                                        query = searchQuery,
+                                        onQueryChange = onSearchQueryChange,
+                                        onClose = toggleSearch,
+                                        placeholder = text.searchPlaceholder,
+                                        modifier = Modifier.padding(top = 8.dp),
+                                    )
+                                }
                             }
                         }
                         if (libraryLook != null) { // MetroLoop: T108

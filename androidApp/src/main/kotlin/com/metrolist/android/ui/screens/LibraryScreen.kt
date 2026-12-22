@@ -167,6 +167,7 @@ import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.toggleAlbumInLibrary
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
 import com.metrolist.shared.ui.metroloop.home.bar.SearchInHomeBar
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
@@ -327,13 +328,16 @@ fun LibraryScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val libraryLook = libraryLook() // MetroLoop: T108 Mural or Slate; their page has no top bar
     // MetroLoop: T114 the search is in the bottom bar; podcasts have nothing to search here
-    val searchRoom = if (libraryLook != null) homeBarSearchRoom(LocalDensity.current) else 0.dp
+    // MetroLoop: T133 without that bar (sideways, tablets) it is on the page, see LibraryContent
+    val searchInBar = libraryLook != null && LocalAnderHomeUpright.current
+    LaunchedEffect(searchInBar) { if (!searchInBar) isTyping = false }
+    val searchRoom = if (searchInBar) homeBarSearchRoom(LocalDensity.current) else 0.dp
     val searchHint = stringResource(Res.string.search_library)
     val searchFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     SearchInHomeBar(
         place = HomeBarSearchPlace.LIBRARY,
-        shown = libraryLook != null && !isTyping && !showsPodcasts,
+        shown = searchInBar && !isTyping && !showsPodcasts,
         hint = searchHint,
         text = searchQuery,
         onOpen = { isTyping = true },
@@ -929,6 +933,7 @@ fun LibraryScreen(
         }
 
         if (libraryLook != null) { // MetroLoop: T108 the plus beside the title makes playlists
+            if (!searchInBar) return@Box // MetroLoop: T133
             HomeSearchOverlay( // MetroLoop: T114
                 look = libraryLook,
                 typing = isTyping,

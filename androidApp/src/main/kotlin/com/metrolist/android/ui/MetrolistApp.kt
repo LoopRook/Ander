@@ -364,6 +364,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop: T123
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
 import com.metrolist.shared.ui.metroloop.home.anderHomeUpright // MetroLoop: T123
+import com.metrolist.shared.ui.metroloop.home.anderLookShown // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarHomeButtonSize // MetroLoop: T42
@@ -919,10 +920,12 @@ fun MetrolistApp(
                 landscape = LocalWindowInfo.current.containerSize.let { isSidewaysWindow(it.width, it.height) },
                 smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
             )
-        LaunchedEffect(homeUprightPhone) { playbackViewModel.setHomeLayoutDrawn(homeUprightPhone) }
+        // MetroLoop: T133 the colors and fonts are also worn sideways and on tablets, where the pages, rail and mini player stay classic
+        val homeLookShown = anderLookShown(adaptiveFormFactor == AdaptiveFormFactor.TOUCH, useDesktopUi, useDesktopLayout)
+        LaunchedEffect(homeLookShown) { playbackViewModel.setHomeLookShown(homeLookShown) }
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
-                uprightPhone = homeUprightPhone,
+                lookShown = homeLookShown, // MetroLoop: T133
                 // MetroLoop: T60 style A's page tint follows the colour of the cover that leads Your Mix, ahead of the playing song's
                 // MetroLoop: T83/T84 each style's route publishes its settled cover colour (HomeCoverTintDriver), no animation here
                 cover =
@@ -934,7 +937,8 @@ fun MetrolistApp(
                         HomeStyle.HOME_B -> {
                             // only while something is loaded: the colour is cleared by Slate's route, which may not be on screen
                             if (Settings.shared.metroLoopHomeThemeB == HomeThemeChoice.FROM_COVER && hasMedia) {
-                                HomeCoverTint.slate.color ?: homeCoverColor
+                                // MetroLoop: T133 without Slate's own Home nothing keeps its settled color up to date
+                                HomeCoverTint.slate.color.takeIf { homeUprightPhone } ?: homeCoverColor
                             } else {
                                 homeCoverColor
                             }
@@ -945,23 +949,25 @@ fun MetrolistApp(
                         }
                     },
             )
-        val homeBarActive = homeLook != null // MetroLoop: T40
+        // MetroLoop: T133 the look where Mural's or Slate's own Home page and bar are drawn too; null keeps the classic layout
+        val homePageLook = homeLook.takeIf { homeUprightPhone }
+        val homeBarActive = homePageLook != null // MetroLoop: T40
         val homeBarShape = Settings.shared.metroLoopHomeBarShape // MetroLoop: T40
         val homeBarMaterial = // MetroLoop: T40
-            if (homeLook?.style == HomeStyle.HOME_B) {
+            if (homePageLook?.style == HomeStyle.HOME_B) {
                 Settings.shared.metroLoopHomeBarMaterialB
             } else {
                 Settings.shared.metroLoopHomeBarMaterialA
             }
         val homeBarBlurSupported = supportsNativeBlur() // MetroLoop: T41
         val homeBarPaint = // MetroLoop: T40
-            remember(homeLook, homeBarMaterial, homeCoverColor, homeBarBlurSupported) {
-                homeLook?.let { homeBarPaint(it, homeBarMaterial, homeCoverColor, liveBlur = homeBarBlurSupported) }
+            remember(homePageLook, homeBarMaterial, homeCoverColor, homeBarBlurSupported) {
+                homePageLook?.let { homeBarPaint(it, homeBarMaterial, homeCoverColor, liveBlur = homeBarBlurSupported) }
             }
         val homeBarProgress = remember { HomeBarProgress() } // MetroLoop: T114
         val homeBarMiniPlayerStyle = // MetroLoop: T40
-            remember(homeBarPaint, homeBarShape, homeLook?.style) {
-                homeBarPaint?.let { paint -> homeLook?.let { HomeBarMiniPlayerStyle(paint, homeBarShape, it.style, homeBarProgress) } }
+            remember(homeBarPaint, homeBarShape, homePageLook?.style) {
+                homeBarPaint?.let { paint -> homePageLook?.let { HomeBarMiniPlayerStyle(paint, homeBarShape, it.style, homeBarProgress) } }
             }
         // MetroLoop: T114 the search row of the page on screen; only whether there is one is read here, not its words
         val homeBarSearchPlace =
@@ -1021,7 +1027,8 @@ fun MetrolistApp(
         val homeForkStyles = setOf(HomeStyle.HOME_A, HomeStyle.HOME_B) // MetroLoop: T59
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens &&
-                !(homeLook?.style in homeForkStyles && currentRoute in setOf(Screen.Home, Screen.Library)) // MetroLoop: T49, T59, T108
+                !(homePageLook?.style in homeForkStyles && currentRoute == Screen.Home) && // MetroLoop: T49, T59
+                !(homeLook?.style in homeForkStyles && currentRoute == Screen.Library) // MetroLoop: T108, T133 sideways too
 
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
         val topAppBarScrollBehavior = appBarScrollBehavior()
@@ -1112,7 +1119,7 @@ fun MetrolistApp(
         val homeSideChoice by HomeSideHolder.state.side.collectAsState()
         LaunchedEffect(Settings.shared.hidePodcasts) { HomeSideHolder.state.refresh() }
         val homeSideRules = // MetroLoop: T59
-            homeSideUse(homeLook?.style ?: HomeStyle.METROLIST, Settings.shared.metroLoopHomePodcastsA, Settings.shared.hidePodcasts)
+            homeSideUse(homePageLook?.style ?: HomeStyle.METROLIST, Settings.shared.metroLoopHomePodcastsA, Settings.shared.hidePodcasts)
         val homeSideButtonOn = homeSideRules.barButton // MetroLoop: T59
         val homeSideOnPodcasts = homeSideRules.sideActive && homeSideChoice == HomeSide.PODCASTS // MetroLoop: T59
         val homeSideBackEnabled = homeSideOnPodcasts && currentRoute == Screen.Home
@@ -1222,7 +1229,7 @@ fun MetrolistApp(
 
         var tvAppHasFocus by remember { mutableStateOf(false) }
         val homeBSlots = remember { HomeBSlots() } // MetroLoop: T49
-        val homeBOn = homeLook?.style in homeForkStyles // MetroLoop: T49, T59 style A or B is on
+        val homeBOn = homePageLook?.style in homeForkStyles // MetroLoop: T49, T59 style A or B is on
         NavigationContentProvider(
             miniPlayerContentInset,
             LocalTvAppHasFocus provides { tvAppHasFocus },
@@ -1317,8 +1324,9 @@ fun MetrolistApp(
                     .drawBehind {
                         val left = horizontalSystemBars.getLeft(this, layoutDirection).toFloat()
                         val right = horizontalSystemBars.getRight(this, layoutDirection).toFloat()
-                        if (left > 0f) drawRect(appBackground, size = Size(left, size.height))
-                        if (right > 0f) drawRect(appBackground, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
+                        val sides = homeLook?.background ?: appBackground // MetroLoop: T133 beside a cutout or side buttons
+                        if (left > 0f) drawRect(sides, size = Size(left, size.height))
+                        if (right > 0f) drawRect(sides, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
                     },
             ) {
                 DesktopCaptionBar(
@@ -1752,10 +1760,10 @@ fun MetrolistApp(
                                 pageBackdrop = homeBarBackdrop,
                                 // MetroLoop: T40
                                 customBottomBar =
-                                    if (homeLook != null && homeBarPaint != null) {
+                                    if (homePageLook != null && homeBarPaint != null) {
                                         { items, selectedKey, onSelect, itemModifier ->
                                             HomeBar(
-                                                look = homeLook,
+                                                look = homePageLook,
                                                 shape = homeBarShape,
                                                 material = homeBarMaterial,
                                                 paint = homeBarPaint,
@@ -1785,7 +1793,7 @@ fun MetrolistApp(
                                                 search = HomeBarSearchHolder[homeBarSearchPlace],
                                                 searchRoom = homeBarSearchRoom,
                                                 searchShown = { homeBarSearchShown.value },
-                                                progress = homeBarProgress.takeIf { homeLook.style == HomeStyle.HOME_B },
+                                                progress = homeBarProgress.takeIf { homePageLook.style == HomeStyle.HOME_B },
                                             )
                                         }
                                     } else {
@@ -2223,7 +2231,7 @@ fun MetrolistApp(
                                 }
                             }
                             // MetroLoop: T42 a deep page that hides its tabs keeps Home beside its own back arrow
-                            if (homeBesideBack && !isPlayerExpandedOrExpanding && homeLook != null &&
+                            if (homeBesideBack && !isPlayerExpandedOrExpanding && homePageLook != null &&
                                 homeBarPaint != null
                             ) {
                                 FloatingHomeButton(
@@ -2234,7 +2242,7 @@ fun MetrolistApp(
                                             icon = MetrolistIcons.Outlined.Home,
                                             selectedIcon = MetrolistIcons.Filled.Home,
                                         ),
-                                    look = homeLook,
+                                    look = homePageLook,
                                     shape = homeBarShape,
                                     paint = homeBarPaint,
                                     onSelect = { navigator.navigateToRoot(Screen.Home) },
@@ -2997,7 +3005,8 @@ fun getEntryProvider(
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
-            val homeBLook = LocalHomeLook.current // MetroLoop: T49
+            // MetroLoop: T49, T133 sideways and on tablets the classic Home stays, in the style's colors and font
+            val homeBLook = LocalHomeLook.current.takeIf { LocalAnderHomeUpright.current }
             if (homeBLook?.style == HomeStyle.HOME_B) { // MetroLoop: T49
                 HomeBRoute(homeBLook, homeScrollToTopEvents) // MetroLoop: T49
                 return@entry // MetroLoop: T49

@@ -11,33 +11,44 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
 import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
+import com.metrolist.shared.ui.theme.contrastRatio
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class SettingsLookTest {
     private val mural = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_A))
     private val slate = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_B))
 
     @Test
-    fun muralAndSlateAreDrawnOnTheOnePanePhoneLayout() {
-        assertSame(mural, settingsLookFor(mural, twoPanes = false))
-        assertSame(slate, settingsLookFor(slate, twoPanes = false))
+    fun muralAndSlateAreDrawnWhereverTheAppWearsThem() {
+        assertSame(mural, settingsLookFor(mural))
+        assertSame(slate, settingsLookFor(slate))
         assertEquals(SettingsLookStyle.MURAL, settingsLookStyle(mural))
         assertEquals(SettingsLookStyle.SLATE, settingsLookStyle(slate))
     }
 
     @Test
-    fun classicTabletsAndTwoPanesKeepTheClassicLook() {
-        // No look at all: the classic style, a tablet, landscape or desktop (rememberHomeLook gives null there).
-        assertNull(settingsLookFor(null, twoPanes = false))
-        assertNull(settingsLookFor(null, twoPanes = true))
-        assertNull(settingsLookFor(mural, twoPanes = true))
-        assertNull(settingsLookFor(slate, twoPanes = true))
+    fun noLookKeepsTheClassicLook() {
+        // The classic style, desk mode, a TV or desktop (rememberHomeLook gives null there).
+        assertNull(settingsLookFor(null))
         assertEquals(SettingsLookStyle.CLASSIC, settingsLookStyle(null))
+    }
+
+    /** T133: the open page's row in the left pane has to be told apart from the rows around it in every theme. */
+    @Test
+    fun theOpenPageStandsOutInTheLeftPane() {
+        for (theme in HomeThemeChoice.entries) {
+            val m = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_A, themeA = theme, systemDark = true))
+            assertTrue(contrastRatio(settingsChosenFill(m), m.background) >= 3.0, "Mural $theme")
+            val s = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_B, themeB = theme, systemDark = true))
+            assertTrue(contrastRatio(settingsChosenFill(s), s.panel) >= 3.0, "Slate $theme")
+        }
     }
 
     @Test

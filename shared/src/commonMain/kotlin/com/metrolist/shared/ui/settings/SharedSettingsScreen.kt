@@ -83,6 +83,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
@@ -118,6 +119,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.readableInk // MetroLoop: T133
+import com.metrolist.shared.ui.metroloop.home.softInk // MetroLoop: T133
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
@@ -240,89 +243,118 @@ internal fun SharedSettingsRegistryScreen(
         val previousPageId = pageStack.dropLast(1).lastOrNull()?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
         if (expanded) {
             val detailPageId = selectedPageId ?: registry.pages.firstOrNull { !it.custom }?.id
-            AdaptivePanes(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .windowInsetsPadding(WindowInsets.safeDrawing),
-                spacing = 0.dp,
-                firstPane = {
-                    SettingsNavigationPane(
-                        registry = registry,
-                        selectedPageId = registry.pages.firstOrNull { it.id.name == pageStack.firstOrNull() }?.id ?: detailPageId,
-                        bottomContentPadding = host.bottomContentPadding,
-                        onPageSelected = { openPage(it) },
-                        onSearchResultSelected = { pageId, itemId ->
-                            openPage(pageId, highlightedId = itemId)
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                },
-                secondPane = {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(end = 12.dp, bottom = 12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(80.dp).padding(start = 32.dp, end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+            ProvideSettingsLook {
+                // MetroLoop: T133 the two panes too
+                AdaptivePanes(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .windowInsetsPadding(WindowInsets.safeDrawing),
+                    spacing = 0.dp,
+                    firstPane = {
+                        SettingsNavigationPane(
+                            registry = registry,
+                            selectedPageId = registry.pages.firstOrNull { it.id.name == pageStack.firstOrNull() }?.id ?: detailPageId,
+                            bottomContentPadding = host.bottomContentPadding,
+                            onPageSelected = { openPage(it) },
+                            onSearchResultSelected = { pageId, itemId ->
+                                openPage(pageId, highlightedId = itemId)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
+                    secondPane = {
+                        // MetroLoop: T133 in Mural and Slate the page stands straight on the background, without the classic card
+                        val styled = LocalSettingsLook.current != null
+                        val styledTitle = settingsPaneTitleStyle()
+                        val cardSide = if (styled) 0.dp else 12.dp
+                        val hasBack = canNavigateBackFromSettings(pageStack, expanded = true)
+                        val titleStart =
+                            when {
+                                !styled -> 32.dp
+                                hasBack -> 8.dp
+                                else -> settingsLookMetrics().headingSide
+                            }
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(end = cardSide, bottom = cardSide),
                         ) {
-                            if (canNavigateBackFromSettings(pageStack, expanded = true)) {
-                                IconButton(onClick = ::closePage, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(
+                                            if (styled) 68.dp else 80.dp,
+                                        ).padding(start = titleStart, end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (hasBack) {
+                                    IconButton(
+                                        onClick = ::closePage,
+                                        shapes = IconButtonDefaults.shapes(),
+                                        colors = settingsBackButtonColors(), // MetroLoop: T133
+                                    ) {
+                                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                                    }
+                                    if (styled) Spacer(Modifier.width(12.dp)) // MetroLoop: T133
+                                }
+                                AnimatedContent(
+                                    targetState = detailPageId,
+                                    transitionSpec = { navigationMotion.transition() },
+                                    contentAlignment = Alignment.CenterStart,
+                                    label = "desktopSettingsTitle",
+                                    modifier = Modifier.weight(1f),
+                                ) { pageId ->
+                                    Text(
+                                        text = pageId?.let(registry::get)?.title.orEmpty(),
+                                        style = styledTitle ?: MaterialTheme.typography.headlineMediumEmphasized, // MetroLoop: T133
+                                        color = if (styled) MaterialTheme.colorScheme.onSurface else Color.Unspecified, // MetroLoop: T133
+                                        maxLines = 1,
+                                        modifier = Modifier.singleLineMarquee(),
+                                    )
+                                }
+                                if (host.platform == SettingsPlatform.DESKTOP) {
+                                    PlaylistImportProgressIndicator()
+                                }
+                                IconButton(
+                                    onClick = host.onClose,
+                                    shapes = IconButtonDefaults.shapes(),
+                                    colors = settingsBackButtonColors(), // MetroLoop: T133
+                                ) {
+                                    Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                                 }
                             }
-                            AnimatedContent(
-                                targetState = detailPageId,
-                                transitionSpec = { navigationMotion.transition() },
-                                contentAlignment = Alignment.CenterStart,
-                                label = "desktopSettingsTitle",
-                                modifier = Modifier.weight(1f),
-                            ) { pageId ->
-                                Text(
-                                    text = pageId?.let(registry::get)?.title.orEmpty(),
-                                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                                    maxLines = 1,
-                                    modifier = Modifier.singleLineMarquee(),
-                                )
-                            }
-                            if (host.platform == SettingsPlatform.DESKTOP) {
-                                PlaylistImportProgressIndicator()
-                            }
-                            IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            PredictiveNavigationContent(
-                                targetState = detailPageId,
-                                previousState = previousPageId ?: registry.pages.firstOrNull { !it.custom }?.id,
-                                backEnabled = canNavigateBackFromSettings(pageStack, expanded = true),
-                                onBack = ::closePage,
-                                modifier = Modifier.fillMaxSize(),
-                            ) { pageId ->
-                                Box(Modifier.fillMaxSize()) {
-                                    pageId?.let(registry::get)?.let { page ->
-                                        SettingsDetailPane(
-                                            page = page,
-                                            listState = pageListStates.getValue(page.id),
-                                            host = host,
-                                            onBack = ::closePage,
-                                            highlightedItemId = highlightedItemId,
-                                            onNavigate = { openPage(it, parentPageId = page.id) },
-                                            onSettingValueChanged = { settingsRevision++ },
-                                        )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                shape = if (styled) RectangleShape else RoundedCornerShape(28.dp), // MetroLoop: T133
+                                color = if (styled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
+                            ) {
+                                PredictiveNavigationContent(
+                                    targetState = detailPageId,
+                                    previousState = previousPageId ?: registry.pages.firstOrNull { !it.custom }?.id,
+                                    backEnabled = canNavigateBackFromSettings(pageStack, expanded = true),
+                                    onBack = ::closePage,
+                                    modifier = Modifier.fillMaxSize(),
+                                ) { pageId ->
+                                    Box(Modifier.fillMaxSize()) {
+                                        pageId?.let(registry::get)?.let { page ->
+                                            SettingsDetailPane(
+                                                page = page,
+                                                listState = pageListStates.getValue(page.id),
+                                                host = host,
+                                                onBack = ::closePage,
+                                                highlightedItemId = highlightedItemId,
+                                                onNavigate = { openPage(it, parentPageId = page.id) },
+                                                onSettingValueChanged = { settingsRevision++ },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         } else {
             val compactContent: @Composable (SettingsPageId?, String?) -> Unit = { pageId, itemId ->
                 if (pageId == null) {
@@ -356,8 +388,8 @@ internal fun SharedSettingsRegistryScreen(
             val previousContent: @Composable () -> Unit = {
                 compactContent(previousPageId, null)
             }
-            // MetroLoop: T124 one pane on an upright phone: Settings is drawn in Mural's or Slate's pieces.
-            ProvideSettingsLook(twoPanes = false) {
+            // MetroLoop: T124 Settings is drawn in Mural's or Slate's pieces.
+            ProvideSettingsLook {
                 PredictiveNavigationContent(
                     targetState = selectedPageId,
                     previousState = previousPageId,
@@ -576,20 +608,33 @@ private fun SettingsNavigationPane(
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+    // MetroLoop: T133 Mural's rows and Slate's sheets keep their own distance from the edge, as on a phone
+    val look = LocalSettingsLook.current
+    val metrics = settingsLookMetrics()
+    val paneSide = if (look == null) 20.dp else 0.dp
+    val paneBottom = if (look == null) 16.dp else 0.dp
+    Column(modifier = modifier.padding(start = paneSide, top = 16.dp, end = paneSide, bottom = paneBottom)) {
         var query by rememberSaveable { mutableStateOf("") }
-        SettingsSearchField(query = query, onQueryChange = { query = it })
+        SettingsSearchField(
+            query = query,
+            onQueryChange = { query = it },
+            modifier = Modifier.padding(horizontal = settingsSearchSide(classic = 0.dp)), // MetroLoop: T133
+        )
         Spacer(Modifier.height(16.dp))
         if (query.isBlank()) {
             val navigationListState = rememberLazyListState()
             DragScrollableColumn(
                 state = navigationListState,
                 modifier = Modifier.fillMaxSize().desktopArrowScroll(navigationListState),
-                contentPadding = PaddingValues(bottom = bottomContentPadding),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(bottom = bottomContentPadding + 16.dp - paneBottom),
+                verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
             ) {
-                registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
+                registry.rootGroups.filter { it.pages.isNotEmpty() }.forEachIndexed { groupIndex, group ->
                     item(group.title) {
+                        if (look != null) { // MetroLoop: T133
+                            SettingsLookHeading(group.title, Modifier.padding(top = if (groupIndex == 0) 8.dp else metrics.groupGap))
+                            return@item
+                        }
                         Text(
                             text = group.title,
                             style = MaterialTheme.typography.labelLarge,
@@ -616,8 +661,9 @@ private fun SettingsNavigationPane(
                 registry = registry,
                 query = query,
                 onResultSelected = onSearchResultSelected,
+                modifier = Modifier.padding(horizontal = if (look == null) 0.dp else 16.dp), // MetroLoop: T133
                 compact = true,
-                contentPadding = PaddingValues(bottom = bottomContentPadding),
+                contentPadding = PaddingValues(bottom = bottomContentPadding + 16.dp - paneBottom),
             )
         }
     }
@@ -637,12 +683,7 @@ private fun SettingsHomeList(
     // MetroLoop: T124 Mural's search box lines up with its text (20), Slate's with its sheets (12); groups 30 apart.
     val look = LocalSettingsLook.current
     val metrics = settingsLookMetrics()
-    val searchSide =
-        when (settingsLookStyle(look)) {
-            SettingsLookStyle.CLASSIC -> 16.dp
-            SettingsLookStyle.MURAL -> metrics.headingSide
-            SettingsLookStyle.SLATE -> metrics.groupSide
-        }
+    val searchSide = settingsSearchSide(classic = 16.dp)
     DragScrollableColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
@@ -708,7 +749,11 @@ private fun SettingsDetailPane(
             highlightedItemId = highlightedItemId,
             onNavigate = onNavigate,
             onSettingValueChanged = onSettingValueChanged,
-            contentPadding = PaddingValues(top = 28.dp, bottom = 28.dp + host.bottomContentPadding),
+            contentPadding =
+                PaddingValues(
+                    top = if (LocalSettingsLook.current == null) 28.dp else 8.dp, // MetroLoop: T133
+                    bottom = 28.dp + host.bottomContentPadding,
+                ),
             onRefresh = host.pageRefresh(page.id),
         )
     }
@@ -1510,6 +1555,11 @@ private fun NavigationPaneItem(
     last: Boolean,
     onClick: () -> Unit,
 ) {
+    val look = LocalSettingsLook.current
+    if (look != null) { // MetroLoop: T133
+        SettingsLookPaneItem(look, page, selected, first, last, onClick)
+        return
+    }
     val background by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         label = "settingsNavigationItem",
@@ -1546,6 +1596,59 @@ private fun NavigationPaneItem(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+}
+
+/** MetroLoop: T133 a page in the left pane in Mural (on the page) or Slate (on the sheet); the open one stands on a filled row. */
+@Composable
+private fun SettingsLookPaneItem(
+    look: HomeLook,
+    page: SettingsPageRegistration,
+    selected: Boolean,
+    first: Boolean,
+    last: Boolean,
+    onClick: () -> Unit,
+) {
+    val metrics = settingsLookMetrics()
+    val shape = settingsLookRowShape(look, first, last)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val chosenFill = settingsChosenFill(look)
+    Row(
+        modifier =
+            Modifier
+                .padding(horizontal = metrics.groupSide)
+                .fillMaxWidth()
+                .heightIn(min = metrics.rowMinHeight)
+                .settingsLookRow(look, first, last, pressed)
+                .then(if (selected) Modifier.background(chosenFill, shape) else Modifier)
+                .focusOutline(shape)
+                .selectable(
+                    selected = selected,
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    role = Role.Tab,
+                    onClick = onClick,
+                ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsSheetTheme(look) {
+            val ink = if (selected) readableInk(chosenFill, Color.Black, Color.White) else MaterialTheme.colorScheme.onSurface
+            val inkSoft = if (selected) softInk(ink, chosenFill) else MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = metrics.rowSide, vertical = metrics.rowVertical),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Mural's icon stands in its own circle, so it keeps the page's ink there.
+                val iconInk = if (metrics.iconCircle > 0.dp) MaterialTheme.colorScheme.onSurface else ink
+                SettingsLookIcon(look, page.icon, iconInk)
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(page.title, style = settingsLookTitleStyle(), color = ink)
+                    page.subtitle?.let { Text(it, style = settingsLookTextStyle(), color = inkSoft) }
+                }
             }
         }
     }

@@ -102,13 +102,10 @@ import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 @Composable
 fun settingsLookMetrics(): SettingsLookMetrics = settingsLookMetrics(settingsLookStyle(LocalSettingsLook.current))
 
-/** Gives Settings the style's look; [twoPanes] (tablets, unfolded phones) keeps the classic look. */
+/** Gives Settings the style's look, or the classic one where the app wears none ([LocalHomeLook] is null). */
 @Composable
-fun ProvideSettingsLook(
-    twoPanes: Boolean,
-    content: @Composable () -> Unit,
-) {
-    val look = settingsLookFor(LocalHomeLook.current, twoPanes)
+fun ProvideSettingsLook(content: @Composable () -> Unit) {
+    val look = settingsLookFor(LocalHomeLook.current)
     // Material's own cards, dialogs, menus and fields inside Settings take the style's corners too. The tree stays the
     // same with or without a style, so changing style on the Home page keeps the page where it is.
     val base = MaterialTheme.shapes
@@ -627,6 +624,33 @@ fun settingsPageTitleStyle(): Pair<TextStyle, Dp>? {
         lineHeight = 1.15.em,
     ) to metrics.titleSide
 }
+
+/** T133: the open page's title above the right pane: the style's weight and spacing, small enough for the bar it stands in. */
+@Composable
+fun settingsPaneTitleStyle(): TextStyle? {
+    if (LocalSettingsLook.current == null) return null
+    val metrics = settingsLookMetrics()
+    return MaterialTheme.typography.headlineMedium.copy(
+        fontSize = 32.sp,
+        fontWeight = metrics.titleWeight,
+        letterSpacing = metrics.titleLetterSpacing,
+        lineHeight = 1.15.em,
+    )
+}
+
+/** The search box's distance from its page's edge: Mural's lines up with its text (20), Slate's with its sheets (12). */
+@Composable
+fun settingsSearchSide(classic: Dp): Dp {
+    val metrics = settingsLookMetrics()
+    return when (settingsLookStyle(LocalSettingsLook.current)) {
+        SettingsLookStyle.CLASSIC -> classic
+        SettingsLookStyle.MURAL -> metrics.headingSide
+        SettingsLookStyle.SLATE -> metrics.groupSide
+    }
+}
+
+/** T133: the fill behind the open page's row in the left pane, the same one a chosen Library filter has. */
+fun settingsChosenFill(look: HomeLook): Color = if (look.slate) look.panelDark else look.ink
 
 /** The search box's look: fully round in the page's panel colour in Mural, a square paper panel in Slate. */
 @Composable

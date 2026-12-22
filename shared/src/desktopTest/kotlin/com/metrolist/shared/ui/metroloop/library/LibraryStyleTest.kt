@@ -33,6 +33,32 @@ class LibraryStyleTest {
         total: Int,
     ) = sheetSpan(visible, firstIndex = 2, total = total, height = 1000f, overshoot = 60f)
 
+    /** T133: an upright phone keeps the chosen number; a wider page gets more covers of about that size, not bigger ones. */
+    @Test
+    fun widePagesGetMoreColumns() {
+        fun columns(
+            width: Int,
+            chosen: Int = LIBRARY_COLUMNS,
+        ) = libraryColumnCount(width.dp, 12.dp, chosen)
+        for (phone in listOf(320, 371, 440)) {
+            for (chosen in 2..6) assertEquals(chosen, columns(phone, chosen), "$phone dp, $chosen chosen")
+        }
+        assertEquals(5, columns(771), "sideways phone")
+        assertEquals(5, columns(664), "upright tablet")
+        assertEquals(8, columns(1144), "sideways tablet")
+        assertEquals(4, columns(771, chosen = 2), "sideways phone, two chosen upright")
+        assertEquals(LIBRARY_COLUMNS, columns(0), "not measured yet")
+    }
+
+    /** T133: the background's heights follow the shorter side and stop growing at 600 dp; an upright phone's are as before. */
+    @Test
+    fun theBackgroundDoesNotGrowWithAWideWindow() {
+        assertEquals(1080 / 392f, libraryBackgroundScale(1080, 2340, 2.625f))
+        assertEquals(1080 / 392f, libraryBackgroundScale(2340, 1080, 2.625f), "the same phone sideways")
+        assertEquals(1200 / 392f, libraryBackgroundScale(2560, 1600, 2f), "tablet")
+        assertEquals(1200 / 392f, libraryBackgroundScale(1600, 2560, 2f), "upright tablet")
+    }
+
     @Test
     fun sheetIsNotDrawnBeforeItsFirstItemIsReached() {
         assertNull(span(emptyList(), 10))

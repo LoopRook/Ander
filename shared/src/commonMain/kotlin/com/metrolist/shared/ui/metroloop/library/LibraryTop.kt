@@ -160,7 +160,8 @@ internal fun albumChoices(): List<LibraryChoice> {
 
 /**
  * The title, the filters and the [second] row. [bleed] is the side padding of the list this stands in: the rows scroll out
- * past it to the screen's edge. The search is in the bottom bar (T114).
+ * past it to the screen's edge. The search is in the bottom bar (T114), or behind a button among the
+ * [actions] where that bar is not drawn (T133). On a phone held sideways the title and the filters share one line (T133).
  */
 @Composable
 fun LibraryTop(
@@ -182,15 +183,21 @@ fun LibraryTop(
             )
         }
     val slate = look.style == HomeStyle.HOME_B
+    val low = isLowSidewaysWindow()
     Column(Modifier.bleed(bleed).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (slate) 14.dp else 10.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(start = LIBRARY_HEADER_SIDE + (if (slate) 8.dp else 0.dp), end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LibraryTitle(look, Modifier.weight(1f))
+            if (low) {
+                LibraryTitle(look, Modifier.widthIn(max = 220.dp), low = true)
+                Box(Modifier.weight(1f)) { ChoiceRow(look, filters) }
+            } else {
+                LibraryTitle(look, Modifier.weight(1f))
+            }
             actions()
         }
-        ChoiceRow(look, filters)
+        if (!low) ChoiceRow(look, filters)
         // Its own place per filter: the albums' two choices must not open scrolled to where the lists were.
         if (second.isNotEmpty()) key(selectedFilter) { ChoiceRow(look, second) }
     }
@@ -219,8 +226,15 @@ fun LibraryIconButton(
 private fun LibraryTitle(
     look: HomeLook,
     modifier: Modifier,
+    low: Boolean = false,
 ) {
     val slate = look.style == HomeStyle.HOME_B
+    val largest =
+        when {
+            low -> 34.sp
+            slate -> 54.sp
+            else -> 60.sp
+        }
     // The smallest size does not grow with the phone's text size, or a long word would be cut off at large text.
     val smallest = (24f / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp
     Text(
@@ -233,7 +247,7 @@ private fun LibraryTitle(
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = if (slate) 54.sp else 60.sp, stepSize = 1.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = largest, stepSize = 1.sp),
     )
 }
 

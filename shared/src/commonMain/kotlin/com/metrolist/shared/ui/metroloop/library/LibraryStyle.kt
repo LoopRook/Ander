@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +34,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeStyle
@@ -45,10 +48,13 @@ import com.metrolist.shared.ui.metroloop.home.a.topRowFill
 import com.metrolist.shared.ui.metroloop.home.b.homeBBackground
 import com.metrolist.shared.ui.metroloop.home.b.homeBShadow
 import com.metrolist.shared.ui.metroloop.home.b.rememberHomeBRoom
+import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow
 import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.softInk
 import com.metrolist.shared.ui.metroloop.home.toColorScheme
+import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
+import com.metrolist.shared.ui.navigation.heightBreakpoint
 import com.metrolist.shared.ui.theme.contrastRatio
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
@@ -58,6 +64,7 @@ private val InkLight = Color(0xFFF3F3F1)
 private const val DESIGN_WIDTH = 392f
 private const val MIN_FILL_CONTRAST = 1.05
 private val STATUS_BAND = 44.dp
+private val LOW_STATUS_BAND = 16.dp
 
 /** How far the title, filters and sort row stand from the screen's edge. */
 internal val LIBRARY_HEADER_SIDE = 20.dp
@@ -74,8 +81,59 @@ private const val SHADOW_LAYER_ALPHA = 0.05f
 /** Slate's sheet's distance from the screen's edge. */
 internal fun librarySheetSide(): Dp = SHEET_SIDE
 
-/** How many covers stand beside each other until the owner pinches the grid to another number. */
+/** How many covers stand beside each other on an upright phone until the owner pinches the grid to another number. */
 internal const val LIBRARY_COLUMNS = 3
+
+/** The room an upright phone's columns share out, as in Metrolist's own wide grid: a cover never gets narrower than its part of it. */
+private const val COLUMNS_SHARE_DP = 360f
+
+/**
+ * T133: how many covers fit beside each other in [width] with [gap] between them. An upright phone gets [chosen] (the pinched
+ * number, or [LIBRARY_COLUMNS]); sideways and on tablets covers keep about that size and more of them stand in a line.
+ */
+internal fun libraryColumnCount(
+    width: Dp,
+    gap: Dp,
+    chosen: Int,
+): Int {
+    val columns = chosen.coerceAtLeast(1)
+    val smallest = COLUMNS_SHARE_DP / columns + gap.value
+    return maxOf(columns, ((width.value + gap.value) / smallest).toInt())
+}
+
+/** T133: the Library's grid, [libraryColumnCount] columns for the room it is given. */
+internal data class AnderLibraryCells(
+    private val chosen: Int,
+) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(
+        availableSize: Int,
+        spacing: Int,
+    ): List<Int> {
+        val cells = GridCells.Fixed(libraryColumnCount(availableSize.toDp(), spacing.toDp(), chosen))
+        return with(cells) { calculateCrossAxisCellSizes(availableSize, spacing) }
+    }
+}
+
+/** T133: a phone held sideways (or as low a window): the title and the filters share one line to leave room for covers. */
+@Composable
+internal fun isLowSidewaysWindow(): Boolean {
+    val window = LocalWindowInfo.current.containerSize
+    val height = with(LocalDensity.current) { window.height.toDp() }
+    return isSidewaysWindow(window.width, window.height) && height.heightBreakpoint == AdaptiveHeightBreakpoint.COMPACT
+}
+
+// T133: a tablet's page background is drawn no larger than for a page this wide.
+private const val BACKGROUND_MAX_WIDTH_DP = 600f
+
+/**
+ * T133: design units to pixels for the page background. It follows the window's shorter side, up to
+ * [BACKGROUND_MAX_WIDTH_DP]: an upright phone's is its width, as before, and a wide window's heights do not grow with its width.
+ */
+internal fun libraryBackgroundScale(
+    widthPx: Int,
+    heightPx: Int,
+    density: Float,
+): Float = minOf(widthPx.toFloat(), heightPx.toFloat(), BACKGROUND_MAX_WIDTH_DP * density) / DESIGN_WIDTH
 
 /** The look the Library is drawn in, or null for Metrolist's own page. */
 @Composable
@@ -100,7 +158,8 @@ internal fun libraryRowGap(
 
 /** The page starts right below the status bar: there is no top bar over it. */
 @Composable
-fun libraryTopPadding(): Dp = maxOf(STATUS_BAND, WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+fun libraryTopPadding(): Dp =
+    maxOf(if (isLowSidewaysWindow()) LOW_STATUS_BAND else STATUS_BAND, WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
 
 /** Slate's look as seen on its white sheet, so text and icons there take the ink that reads on the sheet, not on the wall. */
 internal fun HomeLook.onSheet(): HomeLook {
@@ -182,7 +241,8 @@ fun LibraryFieldOnSheet(content: @Composable () -> Unit) {
 @Composable
 fun Modifier.libraryBackground(look: HomeLook?): Modifier {
     if (look == null) return this
-    val scale = LocalWindowInfo.current.containerSize.width / DESIGN_WIDTH
+    val window = LocalWindowInfo.current.containerSize
+    val scale = libraryBackgroundScale(window.width, window.height, LocalDensity.current.density)
     if (look.style == HomeStyle.HOME_B) return homeBBackground(rememberHomeBRoom(look, animationsOn = true), scale)
     // Read while drawing, so a fading tint does not rebuild the page.
     val top = animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, true), label = "libraryTint")
