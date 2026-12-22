@@ -117,14 +117,6 @@
     return wrap;
   }
 
-  /* One SVG filter for the pencil look of the Sketch Wave change */
-  document.body.insertAdjacentHTML('beforeend',
-    '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ip-pencil" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">' +
-    '<feColorMatrix type="saturate" values="0"/>' +
-    '<feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true"/>' +
-    '<feColorMatrix type="matrix" values="-9 0 0 0 .96  -9 0 0 0 .93  -9 0 0 0 .86  0 0 0 0 1"/>' +
-    '</filter></svg>');
-
   /* ============================================================ the progress bar: a glowing line, or a squiggly one */
   function makeBar(host, o) {
     host.classList.add('ipbar'); host.setAttribute('role', 'slider'); host.tabIndex = 0;
@@ -475,39 +467,15 @@
       if (RM.matches || o.lyrics || (mini && !mini.open)) { prev.remove(); return; } // no hidden wave behind the bar
       const sign = dir < 0 ? -1 : 1;
       tx.animate([{ opacity: 0, transform: `translateX(${sign * 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.4,0,.2,1)' });
-      sketch(prev, pane, sign);
+      fade(prev, pane);
     }
-    /* Sketch Wave, drawn with CSS masks and one SVG filter: the old cover turns to pencil, a wave front carries the pencil of
-       the new cover across, then the new cover blooms back to colour. (The app does this in a shader.) */
-    function sketch(oldP, newP, sign) {
-      const MS = 1150, band = 16;
-      const wo = el('div', 'sk-o'), wn = el('div', 'sk-n'), wv = el('i', 'sk-wave');
-      const oldPen = oldP.cloneNode(true); oldPen.classList.add('pen');
-      const newPen = newP.cloneNode(true); newPen.classList.add('pen');
-      art.append(wo, wn, wv);
-      wo.append(oldP, oldPen); wn.append(newPen, newP);
-      newP.style.opacity = 0;
-      const ang = sign > 0 ? '90deg' : '270deg';
-      let raf = 0, t0 = 0, stopped = false;
-      const done = () => { stopped = true; cancelAnimationFrame(raf); newP.style.opacity = ''; newP.style.transform = ''; art.append(newP); wo.remove(); wn.remove(); wv.remove(); newPen.remove(); oldP.remove(); running = null; };
-      const frame = now => {
-        if (stopped) return;
-        t0 = t0 || now;
-        const t = clamp((now - t0) / MS, 0, 1);
-        const p0 = clamp(t / .25, 0, 1), tw = ease(clamp((t - .25) / .45, 0, 1)), p3 = clamp((t - .7) / .3, 0, 1);
-        const fr = -band + tw * (100 + band);
-        oldPen.style.opacity = p0;
-        wo.style.transform = wn.style.transform = `scale(${1 + .04 * Math.min(p0, 1 - p3)})`;
-        const mo = `linear-gradient(${ang},transparent ${fr}%,#000 ${fr + band}%)`, mn = `linear-gradient(${ang},#000 ${fr}%,transparent ${fr + band}%)`;
-        wo.style.webkitMaskImage = wo.style.maskImage = mo;
-        wn.style.webkitMaskImage = wn.style.maskImage = mn;
-        newP.style.opacity = p3;
-        wv.style.opacity = tw > 0 && tw < 1 ? .9 : 0;
-        wv.style.left = sign > 0 ? (fr + band / 2) + '%' : (100 - fr - band / 2) + '%';
-        if (t >= 1) done(); else raf = requestAnimationFrame(frame);
-      };
+    /* A plain crossfade: the new cover fades in over the old one. (The app's song-change effects, such as Wet ink and Soft colors,
+       run in shaders and are not drawn here.) */
+    function fade(oldP, newP) {
+      const an = newP.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.4,0,.2,1)' });
+      const done = () => { an.cancel(); oldP.remove(); running = null; };
+      an.onfinish = () => { if (running === done) done(); };
       running = done;
-      raf = requestAnimationFrame(frame);
     }
 
     return {

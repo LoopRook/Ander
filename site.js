@@ -222,7 +222,7 @@
   nlist.innerHTML = K.map(a => `<li><button type="button" data-n="${a}">${N[a]}</button></li>`).join('');
   const text = o => {
     $('#led').textContent = `Led by ${N[o[0]]}`;
-    $('#ledsub').textContent = `One mix, with ${N[o[1]]}, ${N[o[2]]} and songs you haven't heard.`;
+    $('#ledsub').textContent = `With ${N[o[1]]}, ${N[o[2]]} and songs that are new to you.`;
   };
   const mixA = () => {
     ord.forEach((a, i) => {
