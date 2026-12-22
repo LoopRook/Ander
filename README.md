@@ -7,6 +7,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-6b6b73?style=for-the-badge" alt="License: GPL-3.0"></a>
 </p>
 
+<p align="center">
+  <img src="branding/readme/ander-mix.webp" width="260" alt="A mix for your top artists: Your Mix on the home screen, rebuilding around another artist">
+  <img src="branding/readme/ander-someone-new.webp" width="260" alt="Find someone new: Try something new, jumping from artist to artist">
+  <img src="branding/readme/ander-immersed.webp" width="260" alt="Get immersed: the full player as the song changes">
+</p>
+
 ## Download
 
 **First release coming soon.**
@@ -26,6 +32,13 @@ Podcasts have their own home, where you can pick an episode by how much time you
 ## Styles
 
 Ander comes in two styles, Mural and Slate, and each has a light and a dark version. The colors can come from the cover, or you can choose your own. The bottom bar can be frosted, acrylic, mica or solid. If you'd rather have Metrolist's home screen, pick Classic in Settings.
+
+<p align="center">
+  <img src="branding/readme/ander-mural-home-light.webp" width="190" alt="Mural, light">
+  <img src="branding/readme/ander-mural-home-dark.webp" width="190" alt="Mural, dark">
+  <img src="branding/readme/ander-slate-home-light.webp" width="190" alt="Slate, light">
+  <img src="branding/readme/ander-slate-home-dark.webp" width="190" alt="Slate, dark">
+</p>
 
 ## The player
 
