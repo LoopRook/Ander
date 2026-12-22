@@ -154,6 +154,8 @@ class MetroLoopSettingsPagesTest {
         mapOf(
             "playerThumbnailStyle" to MetroLoopOverriddenRow.PLAYER_THUMBNAIL_STYLE,
             "playerType" to MetroLoopOverriddenRow.PLAYER_TYPE,
+            // T128: Ander's layout draws its own top bar, whose collapse arrow always shows
+            "showPlayerCollapseButton" to MetroLoopOverriddenRow.PLAYER_TYPE,
             "playerActionsAtBottom" to MetroLoopOverriddenRow.PLAYER_ACTIONS_AT_BOTTOM,
             "immersivePlayer" to MetroLoopOverriddenRow.IMMERSIVE_PLAYER,
             "roundedPlayButton" to MetroLoopOverriddenRow.ROUNDED_PLAY_BUTTON,
@@ -281,24 +283,27 @@ class MetroLoopSettingsPagesTest {
         // Mural with the classic player layout: its buttons, thumbnail and background work, the Ander progress bar replaces the slider
         Settings.shared.applyMetroLoopStyle(MetroLoopPresets.MetroLoop.copy(layout = MetroLoopPlayerLayout.METROLIST))
         val classicLayout = sorted().rows()
-        val stays = listOf("playerThumbnailStyle", "playerType", "playerActionsAtBottom", "immersivePlayer", "roundedPlayButton")
+        val stays =
+            listOf("playerThumbnailStyle", "playerType", "showPlayerCollapseButton", "playerActionsAtBottom", "immersivePlayer") +
+                "roundedPlayButton"
         assertEquals(emptyList(), (stays + "playerBackground").filterNot { it in classicLayout })
         assertEquals(emptyList(), listOf("sliderStyle", "sliderThickness").filter { it in classicLayout })
         // the Ander layout without immersive artwork: the thumbnail rows work, the layout rows do not
         Settings.shared.applyMetroLoopStyle(MetroLoopPresets.MetroLoop.copy(immersiveArtwork = false))
         val noImmersive = sorted().rows()
         assertEquals(emptyList(), listOf("playerThumbnailStyle", "immersivePlayer", "playerBackground").filterNot { it in noImmersive })
-        assertEquals(emptyList(), listOf("playerType", "playerActionsAtBottom", "roundedPlayButton").filter { it in noImmersive })
+        val layoutRows = listOf("playerType", "showPlayerCollapseButton", "playerActionsAtBottom", "roundedPlayButton")
+        assertEquals(emptyList(), layoutRows.filter { it in noImmersive })
     }
 
     /** T123: what Mural's and Slate's screens leave without effect is hidden upright, and only that. */
     @Test
     fun whatOurHomeLeavesWithoutEffectIsHiddenUpright() {
         val bar = listOf("slimNavigation", "floatingNavigation", "forceBottomNavBar", "miniPlayerType", "miniPlayerBackground")
-        // the five rows the Ander player stands in for, and its own progress bar
+        // the five rows the Ander player stands in for, its own collapse arrow (T128) and its own progress bar
         val anderPlayer =
             listOf("playerThumbnailStyle", "playerType", "playerActionsAtBottom", "immersivePlayer", "roundedPlayButton") +
-                listOf("sliderStyle", "sliderThickness")
+                listOf("showPlayerCollapseButton", "sliderStyle", "sliderThickness")
         Settings.shared.miniPlayerType = MiniPlayerType.EXPRESSIVE
         Settings.shared.applyMetroLoopStyle(MetroLoopPresets.MetroLoop)
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
