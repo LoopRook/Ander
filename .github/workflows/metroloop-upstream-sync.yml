@@ -60,6 +60,8 @@ jobs:
             exit 0
           fi
           git switch -c "$branch"
+          # MetroLoop: T132. The driver behind "README.md merge=ours" in .gitattributes.
+          git config merge.ours.driver true
           # Merging a fetch result needs an identity; the Actions bot matches the token's author.
           if git -c user.name="github-actions[bot]" \
                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
@@ -67,6 +69,13 @@ jobs:
                -m "Merge upstream Metrolist main into $branch"; then
             echo "status=merged" >> "$GITHUB_OUTPUT"
             echo "Merged $UPSTREAM_SHA without conflicts."
+            # MetroLoop: T132. Take upstream's strings through Ander's text changes. If a sentence needs a new
+            # wording the script says so here, and MetroLoopStringsDriftTest fails the gate.
+            python3 -I scripts/metroloop/rebrand_strings.py --upstream "$UPSTREAM_SHA" || true
+            git add shared/src/commonMain/composeResources scripts/metroloop/upstream-strings-base.txt
+            git diff --cached --quiet || git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore(strings): apply Ander's text changes to upstream strings"
           else
             git diff --name-only --diff-filter=U | sort -u > "$RUNNER_TEMP/conflicting-files.txt"
             git merge --abort

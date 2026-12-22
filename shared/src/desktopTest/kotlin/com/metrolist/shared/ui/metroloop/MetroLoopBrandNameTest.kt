@@ -2,7 +2,7 @@
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T91: a user sees "Ander" everywhere, in every language. "Metrolist" stays only in the credits and licence notices and
  * as the name of the style options; "MetroLoop" never shows. Metrolist's weekly updates bring its name back into the
- * translations: run scripts/metroloop/rebrand_translations.py, and reword new English text by hand.
+ * strings: run scripts/metroloop/rebrand_strings.py (T132; see docs/metroloop/rebranding.md).
  */
 
 package com.metrolist.shared.ui.metroloop
@@ -77,8 +77,8 @@ class MetroLoopBrandNameTest {
         assertEquals(
             emptyList(),
             offenders,
-            "These strings say Metrolist or MetroLoop. Run python -I scripts/metroloop/rebrand_translations.py, " +
-                "reword English text by hand, or (only for credits, licence notices and style names) add the key to " +
+            "These strings say Metrolist or MetroLoop. Run python -I scripts/metroloop/rebrand_strings.py, " +
+                "or (only for credits, licence notices and style names) add the key to " +
                 "scripts/metroloop/metrolist-name-allowlist.txt with a reason.",
         )
     }

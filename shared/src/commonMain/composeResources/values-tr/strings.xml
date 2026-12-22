@@ -340,6 +340,8 @@
     <string name="sponsor_developer">Geliştiriciye destek ol</string>
     <string name="credits_license_name">Lisans</string>
     <string name="credits_license_desc">Metrolist, GPL-3.0 ile lisanslanmıştır</string>
+    <string name="credits_collaborators_section">Katkıda bulunanlar</string>
+    <string name="credits_leads_section">Liderler</string>
     <string name="credits_creator_section">Kurucu</string>
     <string name="devmode_already_active" translatable="true">Geliştirici modu zaten etkin</string>
     <!-- Discord Settings -->
@@ -2185,6 +2187,7 @@
     <string name="play_on_app">Ander'de çal</string>
     <string name="re_listen">Tekrar dinle</string>
     <!-- About screen -->
+    <string name="stands_with_palestine">Bu proje Filistin'i desteklemektedir</string>
     <string name="about_play_favorite_song">En sevdikleri şarkıyı çalmak ister misiniz?</string>
     <string name="mini_player_subscribe_artist">Sanatçıya abone ol</string>
     <string name="mini_player_unsubscribe_artist">Sanatçı aboneliğini iptal et</string>

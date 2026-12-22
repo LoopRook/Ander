@@ -95,6 +95,8 @@
     <string name="upload_already_exists">This song is already in your YouTube Music uploads.</string>
     <string name="delete_upload">Delete upload</string>
     <string name="delete_upload_question">Delete this upload from YouTube Music?</string>
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
     <string name="sentry_reporting">Crash and performance reports</string>
     <string name="sentry_reporting_desc">Send crashes, errors, performance data and playback details such as track info to Sentry. The app removes credentials.</string>

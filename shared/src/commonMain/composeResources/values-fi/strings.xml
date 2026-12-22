@@ -365,6 +365,8 @@
     <string name="support_prompt_never_show">Älä enää koskaan näytä tätä</string>
     <string name="credits_license_name">Lisenssi</string>
     <string name="credits_license_desc">Metrolist on GPL-3.0-lisenssin alainen.</string>
+    <string name="credits_collaborators_section">Kehittäjät</string>
+    <string name="credits_leads_section">Johto</string>
     <string name="credits_creator_section">Luoja</string>
     <string name="devmode_already_active" translatable="true">Kehittäjätila on jo käytössä</string>
     <!-- Discord Settings -->
@@ -2140,6 +2142,7 @@
     <string name="play_on_app">Toista Anderilla</string>
     <string name="re_listen">Nauhoita uudelleen</string>
     <!-- About screen -->
+    <string name="stands_with_palestine">Tämä projekti tukee Palestiinaa</string>
     <string name="mini_player_subscribe_artist">Tilaa artisti</string>
     <string name="mini_player_unsubscribe_artist">Peru tilaus</string>
     <string name="subscribed_to_artist">Tilattiin %1$s</string>

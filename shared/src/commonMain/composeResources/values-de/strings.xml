@@ -365,6 +365,8 @@
     <string name="support_prompt_never_show">Dies nicht mehr anzeigen</string>
     <string name="credits_license_name">Lizenz</string>
     <string name="credits_license_desc">Metrolist ist unter GPL-3.0 lizenziert</string>
+    <string name="credits_collaborators_section">Mitwirkende</string>
+    <string name="credits_leads_section">Projektleitung</string>
     <string name="credits_creator_section">Schöpfer</string>
     <string name="devmode_already_active" translatable="true">Entwicklermodus ist bereits aktiv</string>
     <!-- Discord Settings -->
@@ -2441,6 +2443,7 @@
     <string name="play_on_app">In Ander wiedergeben</string>
     <string name="re_listen">Erneut anhören</string>
     <!-- About screen -->
+    <string name="stands_with_palestine">Dieses Projekt steht an der Seite Palästinas</string>
     <string name="about_play_favorite_song">Möchtest du das Lieblingslied dieser Person wiedergeben?</string>
     <string name="mini_player_subscribe_artist">Künstler abonnieren</string>
     <string name="mini_player_unsubscribe_artist">Künstler deabonnieren</string>

@@ -74,7 +74,19 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
                 .sortedBy { it.name }
                 .mapNotNull { directory ->
                     File(directory, "strings.xml").takeIf(File::isFile)?.let { file ->
-                        directory.name to builder.parse(file).documentElement
+                        val root = builder.parse(file).documentElement
+                        // MetroLoop: T132. Ander's own strings (metroloop_*.xml) sit beside upstream's file.
+                        directory
+                            .listFiles { extra -> extra.extension == "xml" && extra.name != file.name }
+                            .orEmpty()
+                            .sortedBy { it.name }
+                            .forEach { extra ->
+                                val added = builder.parse(extra).documentElement.childNodes
+                                for (index in 0 until added.length) {
+                                    root.appendChild(root.ownerDocument.importNode(added.item(index), true))
+                                }
+                            }
+                        directory.name to root
                     }
                 }
 

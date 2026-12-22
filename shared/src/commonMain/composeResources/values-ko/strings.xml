@@ -355,6 +355,8 @@
     <string name="support_prompt_never_show">다시 표시 안 함</string>
     <string name="credits_license_name">라이선스</string>
     <string name="credits_license_desc">Metrolist는 GPL-3.0 라이선스를 따릅니다</string>
+    <string name="credits_collaborators_section">공동 작업자</string>
+    <string name="credits_leads_section">수석 개발자</string>
     <string name="credits_creator_section">제작자</string>
     <string name="devmode_already_active" translatable="true">개발자 모드가 이미 켜져 있습니다</string>
     <!-- Discord Settings -->
@@ -842,6 +844,8 @@
     <string name="updates_status_current">업데이트 완료: Ander %1$s</string>
     <string name="updates_auto_check">자동으로 업데이트 확인</string>
     <string name="updates_notifications">업데이트 알림</string>
+    <string name="updates_nightly_builds">Nightly 빌드</string>
+    <string name="updates_nightly_builds_desc">변경 사항이 생길 때마다 새 빌드를 받습니다. Nightly 빌드는 불안정할 수 있습니다.</string>
     <string name="updates_share_app">앱 공유</string>
     <string name="updates_share_apk">앱 APK 공유</string>
     <string name="updates_share_apk_error">공유할 앱 APK를 준비하지 못했습니다.</string>
@@ -2367,6 +2371,7 @@
     <string name="play_on_app">Ander에서 재생</string>
     <string name="re_listen">다시 인식</string>
     <!-- About screen -->
+    <string name="stands_with_palestine">이 프로젝트는 팔레스타인과 함께합니다</string>
     <string name="about_play_favorite_song">이 사람이 가장 좋아하는 노래를 재생할까요?</string>
     <string name="mini_player_subscribe_artist">아티스트 구독</string>
     <string name="mini_player_unsubscribe_artist">아티스트 구독 취소</string>

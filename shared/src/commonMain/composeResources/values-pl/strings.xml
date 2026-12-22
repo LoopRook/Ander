@@ -385,6 +385,8 @@
     <string name="support_prompt_never_show">Nigdy nie pokazuj tego ponownie</string>
     <string name="credits_license_name">Licencja</string>
     <string name="credits_license_desc">Aplikacja Metrolist jest dostępna na licencji GPL-3.0</string>
+    <string name="credits_collaborators_section">Współtwórcy</string>
+    <string name="credits_leads_section">Kierownictwo projektu</string>
     <string name="credits_creator_section">Twórca Metrolist</string>
     <string name="devmode_already_active" translatable="true">Tryb programisty jest już aktywny</string>
     <!-- Discord Settings -->
@@ -2551,6 +2553,7 @@
     <string name="play_on_app">Odtwórz w Ander</string>
     <string name="re_listen">Rozpoznaj ponownie</string>
     <!-- About screen -->
+    <string name="stands_with_palestine">Ten projekt wspiera Palestynę</string>
     <string name="about_play_favorite_song">Czy chcesz odtworzyć ulubiony utwór tej osoby?</string>
     <string name="mini_player_subscribe_artist">Subskrybuj wykonawcę</string>
     <string name="mini_player_unsubscribe_artist">Anuluj subskrypcję wykonawcy</string>

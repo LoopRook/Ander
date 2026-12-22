@@ -170,16 +170,6 @@
         <item quantity="one">%1$d song in download queue</item>
         <item quantity="other">%1$d songs in download queue</item>
     </plurals>
-    <!-- Translators: Pluralized result of a folder scan. %1$d is the number of songs indexed as downloads. -->
-    <plurals name="folder_import_found_songs">
-        <item quantity="one">%1$d song found</item>
-        <item quantity="other">%1$d songs found</item>
-    </plurals>
-    <!-- Translators: Pluralized result of a folder scan. %1$d is the number of audio files that could not be matched. -->
-    <plurals name="folder_import_unmatched_files">
-        <item quantity="one">%1$d file didn't match</item>
-        <item quantity="other">%1$d files didn't match</item>
-    </plurals>
     <!-- Translators: Status label for a single song whose download is paused. -->
     <string name="download_paused">Paused</string>
     <!-- Translators: Imperative action label for pause all in the downloads. -->
@@ -763,9 +753,7 @@
     <!-- Translators: Label for credits desktop lead in the About screen. -->
     <string name="credits_desktop_lead">Lead Desktop developer</string>
     <!-- Translators: Label for credits creator in the About screen. -->
-    <string name="credits_ander_creator">Creator of Ander</string>
     <string name="credits_creator">Creator of Metrolist</string>
-    <string name="credits_based_on_metrolist">Built on Metrolist</string>
     <!-- Translators: Heading for Rich Presence in the Discord integration. -->
     <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
     <!-- Translators: Label for credits android developer in the About screen. -->
@@ -807,6 +795,9 @@
     <string name="credits_license_desc">Metrolist is licensed under GPL-3.0</string>
     <!-- Translators: Confirmation prompt for wanna play favorite song; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Message explaining yeah; retained for translation compatibility but not currently referenced by app code. -->
+    <!-- Translators: Label for credits collaborators section in the About screen. -->
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
     <!-- Translators: Label for community and info in the About screen. -->
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
@@ -902,7 +893,7 @@
     <string name="settings_playback">Playback</string>
     <!-- Translators: Supporting text beneath the player audio option in the settings. -->
     <string name="settings_player_audio_description">Audio, transitions, queue</string>
-    <!-- Translators: Heading for loudness normalization, the equalizer and crossfade in the Player settings. -->
+    <!-- Translators: Heading for loudness normalization, MetroEQ and crossfade in the Player settings. -->
     <string name="settings_sound">Sound</string>
     <!-- Translators: Supporting text beneath the track transition fade option in the settings. -->
     <string name="track_transition_fade_desc">Fade smoothly between the current and next track</string>
@@ -1864,6 +1855,10 @@
     <string name="updates_auto_check">Automatically check for updates</string>
     <!-- Translators: Imperative action label for notifications in the update settings. -->
     <string name="updates_notifications">Update notifications</string>
+    <!-- Translators: Switch label in the update settings for receiving nightly (daily development) builds instead of stable releases. -->
+    <string name="updates_nightly_builds">Nightly builds</string>
+    <!-- Translators: Description under the nightly builds switch in the update settings. -->
+    <string name="updates_nightly_builds_desc">Get a new build after every change. Nightly builds may be unstable.</string>
     <!-- Translators: Heading for the app sharing section in the update settings. -->
     <string name="updates_share_app">Share app</string>
     <!-- Translators: Action label to share the installed Android app APK from the update settings. -->
@@ -5300,6 +5295,8 @@
     <!-- About screen -->
     <!-- Translators: Imperative action label for buy me a coffee in the About screen. -->
     <!-- Translators: Message explaining want to play their favorite song in the About screen. -->
+    <!-- Translators: Message explaining project stands with Palestine in the About screen. -->
+    <string name="stands_with_palestine">This project stands with Palestine</string>
     <!-- Translators: Snackbar shown after long-pressing a contributor in the About screen. -->
     <string name="about_play_favorite_song">Do you want to play their favorite song?</string>
     <!-- Translators: Label for about mini player follow artist in the mini player. -->
@@ -5478,24 +5475,12 @@
     <string name="onboarding_notifications_denied">Notifications are disabled. You can enable them later in Android app settings, or choose No to continue.</string>
     <string name="mini_player_video_prerequisite">Enable Play music videos in Playback settings first</string>
     <string name="download_folder_access_failed">Access to this folder could not be saved. Choose a folder with read and write access.</string>
-    <string name="download_folder_none_selected">No folder selected. Downloads are saved to app storage until you choose a folder.</string>
-    <string name="download_folder_access_lost">Folder access was lost. Choose the folder again to keep downloads there.</string>
     <string name="download_migration_failed">Some downloads could not be moved and remain in their previous location. Check storage access and free space, then retry.</string>
     <string name="download_error_storage_full">Not enough storage. Free some space and retry.</string>
     <string name="download_error_storage_access">Cannot access the download folder. Select it again in Storage settings and retry.</string>
     <string name="download_error_network">Connection failed. Check your connection and retry.</string>
     <string name="download_error_incomplete">YouTube did not provide the complete audio file. Try again later or use a different network.</string>
     <string name="download_error_generic">The download failed. Please retry.</string>
-    <string name="download_folder_fallback_title">Download folder unavailable</string>
-    <string name="download_folder_fallback">Songs are being saved to app storage. Choose the folder again in Storage settings.</string>
-    <string name="folder_import_find">Find songs already in this folder</string>
-    <string name="folder_import_find_desc">Add audio already in this folder to your downloads</string>
-    <string name="folder_import_offer_message">This folder already contains audio files. Add the ones that match your library to your downloads?</string>
-    <string name="folder_import_start">Find songs</string>
-    <string name="folder_import_not_now">Not now</string>
-    <string name="folder_import_scanning">Scanning %1$d of %2$d files</string>
-    <string name="folder_import_saving">Saving %1$d of %2$d songs</string>
-    <string name="folder_import_finished">Folder scan finished</string>
     <string name="amazon_music_marketplace">Choose your Amazon Music marketplace</string>
     <string name="import_cancelled_partial">Import cancelled. Destination: %2$s. Tracks saved: at least %1$d. To continue, import again and choose this destination.</string>
     <string name="recognition_history_save_failed">This song could not be saved to recognition history.</string>

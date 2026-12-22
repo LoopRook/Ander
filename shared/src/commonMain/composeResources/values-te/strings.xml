@@ -364,6 +364,8 @@
     <string name="support_prompt_never_show">మళ్ళీ ఇది ఎప్పుడు చూపించొద్దు</string>
     <string name="credits_license_name">అనుమతి</string>
     <string name="credits_license_desc">GPL-3.0 Metrolist ని అనుమతించింది.</string>
+    <string name="credits_collaborators_section">సహకారులు</string>
+    <string name="credits_leads_section">నాయకులు</string>
     <string name="credits_creator_section">సృష్టికర్త</string>
     <string name="devmode_already_active" translatable="true">డెవలపర్ మోడ్ ఇప్పటికే పని చేస్తోంది</string>
     <!-- Discord Settings -->
