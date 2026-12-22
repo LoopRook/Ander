@@ -77,12 +77,12 @@ Ander runs on Android 7.0 and newer. It isn't on the Play Store. Once it's insta
 <td valign="middle"><h3>The player</h3><p>The cover fills the screen and its colors fill the rest. Each song brings its own.</p></td>
 </tr>
 <tr>
-<td valign="middle"><h3>Lyrics</h3><p>Three styles. Fluid is soft and easy to follow. Kinetic sets every line in big bold type. Timeline lays the song out as a path, one dot per word.</p></td>
+<td valign="middle"><h3>Lyrics</h3><p>Each word lights up as it's sung. Fluid is soft and easy to follow. Kinetic sets each line in big, bold type. Timeline lays the song out as a path, one dot per word.</p></td>
 <td align="center" valign="middle" width="40%"><img src="branding/readme/ander-lyrics.webp" width="240" alt="The same song as Fluid, Kinetic and Timeline lyrics"></td>
 </tr>
 <tr>
 <td align="center" valign="middle" width="52%"><img src="branding/readme/ander-automix.webp" width="360" alt="Two songs blending: their volumes cross and their beats line up"></td>
-<td valign="middle"><h3>Automix</h3><p>Automix carries one song into the next. It finds each song's beat on your phone. No AI, and nothing is sent anywhere.</p></td>
+<td valign="middle"><h3>Automix</h3><p>Automix finds the beat in each song and carries one into the next. No AI.</p></td>
 </tr>
 </table>
 
