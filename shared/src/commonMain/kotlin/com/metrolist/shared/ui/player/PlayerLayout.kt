@@ -198,6 +198,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.lyrics.MetroLoopLyricsHost // MetroLoop: lyrics style
+import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: T131
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -426,6 +427,7 @@ internal fun TabletPlayerContent(
                                     textColor = textBackgroundColor,
                                     isCasting = castState.isConnected,
                                     isBuffering = castState.isBuffering,
+                                    hostDrawsStyles = rememberLyricsStyleHost(), // MetroLoop: T131
                                     modifier =
                                         Modifier.fillMaxWidth().height(artworkSize).let {
                                             if (uiState.lyrics.isNotEmpty()) {
@@ -736,6 +738,7 @@ internal fun TabletPlayerContent(
                             textColor = textBackgroundColor,
                             isCasting = castState.isConnected,
                             isBuffering = castState.isBuffering,
+                            hostDrawsStyles = rememberLyricsStyleHost(), // MetroLoop: T131
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -1458,6 +1461,7 @@ internal fun LandscapePlayerContent(
                                     textColor = textBackgroundColor,
                                     isCasting = castState.isConnected,
                                     isBuffering = castState.isBuffering,
+                                    hostDrawsStyles = rememberLyricsStyleHost(), // MetroLoop: T131
                                 )
                             } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
                                 ArtworkSwipeBox(
@@ -2221,11 +2225,11 @@ internal fun LyricsViewWithPosition(
     textColor: Color,
     isCasting: Boolean,
     isBuffering: Boolean = false,
-    hostIsPhonePortrait: Boolean = false, // MetroLoop: lyrics style
+    hostDrawsStyles: Boolean = false, // MetroLoop: lyrics style
     modifier: Modifier = Modifier,
 ) {
     @Suppress("ktlint:standard:max-line-length", "ktlint:standard:argument-list-wrapping") // MetroLoop: lyrics style
-    if (MetroLoopLyricsHost(hostIsPhonePortrait, viewModel, lyrics, songwriters, agents, provider, timingOffsetMs, onSeek, isLoading, textColor, isCasting, isBuffering, modifier)) return
+    if (MetroLoopLyricsHost(hostDrawsStyles, viewModel, lyrics, songwriters, agents, provider, timingOffsetMs, onSeek, isLoading, textColor, isCasting, isBuffering, modifier)) return
     val uiState by viewModel.uiState.collectWhilePlayerActive(LocalPlayerPositionActive.current)
     val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
     val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider

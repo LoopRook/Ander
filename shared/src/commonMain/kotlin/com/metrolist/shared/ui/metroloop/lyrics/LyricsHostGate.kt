@@ -9,22 +9,21 @@ package com.metrolist.shared.ui.metroloop.lyrics
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.MetroLoopLyricsStyle
-import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
 
 /** What draws the lyrics list. METROLIST is Metrolist's own view, untouched. */
 enum class LyricsRenderer { METROLIST, FLUID, KINETIC, TIMELINE }
 
 /**
- * A fork style is used only on the portrait phone host, only with synced lyrics (word or line), and only once its renderer has
+ * A fork style is used only on a player that hosts it, only with synced lyrics (word or line), and only once its renderer has
  * landed ([rendererReady]). In every other case, and for the Metrolist style, Metrolist's own view draws the lyrics.
  */
 fun resolveLyricsRenderer(
     style: MetroLoopLyricsStyle,
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
     hasSyncedLyrics: Boolean,
     rendererReady: Set<MetroLoopLyricsStyle>,
 ): LyricsRenderer {
-    if (!hostIsPhonePortrait || !hasSyncedLyrics || style !in rendererReady) return LyricsRenderer.METROLIST
+    if (!hostDrawsStyles || !hasSyncedLyrics || style !in rendererReady) return LyricsRenderer.METROLIST
     return when (style) {
         MetroLoopLyricsStyle.METROLIST -> LyricsRenderer.METROLIST
         MetroLoopLyricsStyle.FLUID -> LyricsRenderer.FLUID
@@ -43,23 +42,19 @@ fun lyricsCanUseForkStyle(
 ): Boolean = !isLoading && LyricsUtils.hasPlaybackTiming(lyrics)
 
 /**
- * The portrait phone host: the same phone check the player uses for the MetroLoop layout (smallest width under 600 dp, not a TV),
- * and a portrait window. The lyrics style is its own setting, so the MetroLoop layout option is not part of it.
+ * MetroLoop: T131 whether this device's player hosts the fork styles: phones either way up, tablets and unfolded foldables (each
+ * style has its own landscape and tablet layout). Not a TV: the styles have no remote control focus.
  */
-fun isLyricsPhonePortraitHost(
-    isTv: Boolean,
-    smallestWidthDp: Float,
-    isPortrait: Boolean,
-): Boolean = isPortrait && isMetroLoopPhone(metroLoopLayout = true, isTv = isTv, smallestWidthDp = smallestWidthDp)
+fun isLyricsStyleHost(isTv: Boolean): Boolean = !isTv
 
 /** The fork style that actually draws, or null while Metrolist's own view does (any gate above says no). */
 fun drawnForkStyle(
     style: MetroLoopLyricsStyle,
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
     hasSyncedLyrics: Boolean,
     rendererReady: Set<MetroLoopLyricsStyle>,
 ): MetroLoopLyricsStyle? =
-    when (resolveLyricsRenderer(style, hostIsPhonePortrait, hasSyncedLyrics, rendererReady)) {
+    when (resolveLyricsRenderer(style, hostDrawsStyles, hasSyncedLyrics, rendererReady)) {
         LyricsRenderer.METROLIST -> null
         LyricsRenderer.FLUID -> MetroLoopLyricsStyle.FLUID
         LyricsRenderer.KINETIC -> MetroLoopLyricsStyle.KINETIC
@@ -68,12 +63,12 @@ fun drawnForkStyle(
 
 /**
  * Whether the player's own backdrop (mesh and contrast scrim) must be hidden because a fork style draws its own. True only for a
- * style that is really drawing here ([drawnForkStyle]), so a stub, landscape, a tablet, unsynced lyrics or the Metrolist style
+ * style that is really drawing here ([drawnForkStyle]), so a stub, a TV, unsynced lyrics or the Metrolist style
  * never hide the backdrop. T31 reads this, not `traitsOf(...).ownsBackdrop` on its own, which is look data only.
  */
 fun lyricsOwnsBackdrop(
     style: MetroLoopLyricsStyle,
-    hostIsPhonePortrait: Boolean,
+    hostDrawsStyles: Boolean,
     hasSyncedLyrics: Boolean,
     rendererReady: Set<MetroLoopLyricsStyle>,
-): Boolean = drawnForkStyle(style, hostIsPhonePortrait, hasSyncedLyrics, rendererReady)?.let { traitsOf(it).ownsBackdrop } ?: false
+): Boolean = drawnForkStyle(style, hostDrawsStyles, hasSyncedLyrics, rendererReady)?.let { traitsOf(it).ownsBackdrop } ?: false

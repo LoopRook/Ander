@@ -9,6 +9,12 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import com.metrolist.shared.ui.metroloop.layout.METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP
 
+/** MetroLoop: T131 the one "sideways" rule, for the app and Settings alike: the window (not the device) is wider than tall. */
+fun isSidewaysWindow(
+    widthPx: Int,
+    heightPx: Int,
+): Boolean = widthPx > heightPx
+
 /**
  * MetroLoop: T123 a phone held upright with touch and a bottom bar: the only place the app draws Mural or Slate (and the Ander
  * player and bar with them). A tablet (smallest width 600 dp and up, also in split screen), desk mode, a mouse, a TV, a car or a

@@ -620,6 +620,18 @@ internal fun kineticDisplayEntries(
     }
 }
 
+/** MetroLoop: T131 chosen: the most of a sideways window the two dark edges may take together. */
+private const val LANDSCAPE_EDGE_SHARE = 0.6f
+
+/**
+ * MetroLoop: T131 the smallest the disc is kept in the lyrics area: the recorded minimum upright; none sideways, where the area can
+ * be shorter than it and the disc would spill onto the controls.
+ */
+internal fun kineticDiscFloorDp(
+    metrics: KineticMetrics,
+    disc: KineticDisc,
+): Float = if (metrics.isLandscape) 0f else disc.minDiameterDp
+
 /** The stops of Kinetic's dark system-bar edges (fractions of each box) and the boxes' heights in dp. */
 internal data class KineticEdgeShadows(
     val topHeightDp: Float,
@@ -633,12 +645,16 @@ internal data class KineticEdgeShadows(
 /**
  * The dark edges behind the system bars: boxes as tall as the bar plus a fade band, with the pure black part covering
  * the bar itself and the fade running toward the stage.
+ *
+ * MetroLoop: T131 sideways ([landscapeHeightDp] is the window height) the clearances already hold the bar, so it is not added
+ * again, and the two boxes together take at most [LANDSCAPE_EDGE_SHARE] of the short window, so the wash stays visible.
  */
 internal fun kineticEdgeShadows(
     statusTopDp: Float,
     navBottomDp: Float,
     topClearanceDp: Float,
     bottomClearanceDp: Float,
+    landscapeHeightDp: Float? = null,
 ): KineticEdgeShadows {
     val status = kineticFiniteOr(statusTopDp, 0f).coerceAtLeast(0f)
     val nav = kineticFiniteOr(navBottomDp, 0f).coerceAtLeast(0f)
@@ -647,19 +663,22 @@ internal fun kineticEdgeShadows(
     val topExtra = KineticViewSpec.EDGE_SHADOW_TOP_DP
     val bottomExtra = KineticViewSpec.EDGE_SHADOW_BOTTOM_DP
     // Opaque black covers the system bar plus the player's header and controls, then the extra band fades into the stage.
-    val topCover = status + topClearance
-    val bottomCover = nav + bottomClearance
+    val landscape = landscapeHeightDp != null
+    val topCover = if (landscape) max(status, topClearance) else status + topClearance
+    val bottomCover = if (landscape) max(nav, bottomClearance) else nav + bottomClearance
     val topHeight = topCover + topExtra
     val bottomHeight = bottomCover + bottomExtra
     val topSolid = (topCover + topExtra * 0.18f) / topHeight
     val topSoft = (topCover + topExtra * 0.62f) / topHeight
     val bottomSolid = 1f - (bottomCover + bottomExtra * 0.18f) / bottomHeight
     val bottomSoft = 1f - (bottomCover + bottomExtra * 0.62f) / bottomHeight
+    val room = landscapeHeightDp?.let { it * LANDSCAPE_EDGE_SHARE } ?: Float.MAX_VALUE
+    val fit = if (topHeight + bottomHeight > room) room / (topHeight + bottomHeight) else 1f
     return KineticEdgeShadows(
-        topHeightDp = topHeight,
+        topHeightDp = topHeight * fit,
         topSolidEnd = topSolid.coerceIn(0.002f, 0.998f),
         topSoftEnd = maxOf(topSoft, topSolid + 0.001f).coerceIn(0.003f, 0.998f),
-        bottomHeightDp = bottomHeight,
+        bottomHeightDp = bottomHeight * fit,
         bottomSoftStart = bottomSoft.coerceIn(0.002f, 0.998f),
         bottomSolidStart = maxOf(bottomSolid, bottomSoft + 0.001f).coerceIn(0.003f, 0.999f),
     )

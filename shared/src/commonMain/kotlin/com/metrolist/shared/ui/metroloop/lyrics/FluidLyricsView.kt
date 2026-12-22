@@ -120,7 +120,7 @@ internal fun FluidLyricsView(params: LyricsHostParams) {
             textColor = params.textColor,
             isCasting = params.isCasting,
             isBuffering = params.isBuffering,
-            hostIsPhonePortrait = false,
+            hostDrawsStyles = false,
             modifier = params.modifier,
         )
     }

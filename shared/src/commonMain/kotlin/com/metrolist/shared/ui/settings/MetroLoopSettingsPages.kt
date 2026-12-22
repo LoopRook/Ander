@@ -8,8 +8,6 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.MetroLoopDevice
@@ -18,10 +16,8 @@ import com.metrolist.shared.settings.MetroLoopStyleOptions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.isOverriddenByMetroLoop
 import com.metrolist.shared.settings.metroLoopStyleOptions
-import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.*
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright
-import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
 import org.jetbrains.compose.resources.stringResource
 
 /** What Mural's and Slate's own bar replaces on an upright phone. */
@@ -76,24 +72,18 @@ internal fun hiddenWithOurHome(
 internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry {
     if (!homeSettingsShown(platform)) return this
     val drawn = ourHomeIsDrawn(platform)
-    // MetroLoop: T123 only where the app draws Mural or Slate right now, by the app's own rule; sideways, on a tablet (also in
-    // split screen) or in desk mode the classic screens are drawn, and every row stays
-    val onScreen = LocalAnderHomeUpright.current && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
-    val hidden = hiddenWithOurHome(onScreen, Settings.shared.metroLoopStyleOptions())
+    val hidden = hiddenWithOurHome(drawn, Settings.shared.metroLoopStyleOptions())
     return arranged(anderSettingsLayout(metrolistHome = !drawn, hidden = hidden))
 }
 
 /**
- * Mural or Slate is chosen and this device draws it. They are drawn on phones only, so on a tablet or a TV Metrolist's look is the
- * app's look whatever the style. The width is the smallest one, so turning the phone changes nothing here.
+ * MetroLoop: T131 Mural or Slate is chosen and the app draws it here, by the app's own rule
+ * ([com.metrolist.shared.ui.metroloop.home.anderHomeUpright]). Sideways, on a tablet (also in split screen), in desk mode or on a TV
+ * the classic screens are drawn: every row stays and Metrolist's look leads. Page order, hidden rows and bar-only rows all ask this.
  */
 @Composable
-internal fun ourHomeIsDrawn(platform: SettingsPlatform): Boolean {
-    val window = LocalWindowInfo.current.containerSize
-    val smallestWidth = with(LocalDensity.current) { minOf(window.width, window.height).toDp().value }
-    val phone = isMetroLoopPhone(metroLoopLayout = true, isTv = LocalIsTv.current, smallestWidthDp = smallestWidth)
-    return homeSettingsShown(platform) && phone && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
-}
+internal fun ourHomeIsDrawn(platform: SettingsPlatform): Boolean =
+    homeSettingsShown(platform) && LocalAnderHomeUpright.current && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
 
 /** With [metrolistHome], Metrolist's look on screen, its theme settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. */
 @Composable
