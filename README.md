@@ -7,12 +7,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-6b6b73?style=for-the-badge" alt="License: GPL-3.0"></a>
 </p>
 
-<p align="center">
-  <img src="branding/readme/ander-mix.webp" width="260" alt="A mix for your top artists: Your Mix on the home screen, rebuilding around another artist">
-  <img src="branding/readme/ander-someone-new.webp" width="260" alt="Find someone new: Try something new, jumping from artist to artist">
-  <img src="branding/readme/ander-immersed.webp" width="260" alt="Get immersed: the full player as the song changes">
-</p>
-
 ## Download
 
 **First release coming soon.**
@@ -20,6 +14,21 @@
 We haven't put out a release yet. When we do, it will be a single signed APK on this repository's Releases page. Ander runs on Android 7.0 and newer, and it isn't on the Play Store. Once it's installed, the app checks this repository for new releases and offers you each update.
 
 ## Home
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><img src="branding/readme/ander-mix.webp" width="240" alt="Tapping another artist on the home screen: Your Mix rebuilds around them"><br><b>Your Mix</b></td>
+<td align="center" valign="top" width="33%"><img src="branding/readme/ander-today.webp" width="240" alt="Three cards for today, passing on each with Not today"><br><b>Three for today</b></td>
+<td align="center" valign="top" width="33%"><img src="branding/readme/ander-new.webp" width="240" alt="A row of new albums and singles sliding by"><br><b>New this week</b></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td align="center" valign="top" width="50%"><img src="branding/readme/ander-web.webp" width="240" alt="Tapping from one artist to a similar one, then going back along the trail"><br><b>Try something new</b></td>
+<td align="center" valign="top" width="50%"><img src="branding/readme/ander-podcasts.webp" width="240" alt="Choosing 15, 60+ and 30 minutes: the episode that fits changes"><br><b>Podcasts</b></td>
+</tr>
+</table>
 
 Most music apps open on rows of playlists, and you end up back in the same favorites. Ander opens on Your Mix. It starts with the artist you play most and fills up with songs that are new to you. Tap a different artist and Your Mix rebuilds around them.
 
@@ -31,6 +40,13 @@ Podcasts have their own home, where you can pick an episode by how much time you
 
 ## Styles
 
+<table>
+<tr>
+<td align="center" valign="top" width="50%"><img src="branding/readme/ander-yours.webp" width="240" alt="The home screen going light, dark and custom colors"><br><b>Your colors</b></td>
+<td align="center" valign="top" width="50%"><img src="branding/readme/ander-bar.webp" width="300" alt="The bottom bar close up: frosted, acrylic, mica, solid"><br><b>The bottom bar</b></td>
+</tr>
+</table>
+
 Ander comes in two styles, Mural and Slate, and each has a light and a dark version. The colors can come from the cover, or you can choose your own. The bottom bar can be frosted, acrylic, mica or solid. If you'd rather have Metrolist's home screen, pick Classic in Settings.
 
 <p align="center">
@@ -41,6 +57,14 @@ Ander comes in two styles, Mural and Slate, and each has a light and a dark vers
 </p>
 
 ## The player
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><img src="branding/readme/ander-player.webp" width="240" alt="Opening the player: the cover fills the screen, the next song brings its own colors"><br><b>The player</b></td>
+<td align="center" valign="top" width="33%"><img src="branding/readme/ander-lyrics.webp" width="240" alt="The same song as Fluid, Kinetic and Timeline lyrics"><br><b>Lyrics</b></td>
+<td align="center" valign="top" width="33%"><img src="branding/readme/ander-automix.webp" width="300" alt="Two songs blending: their volumes cross and their beats line up"><br><b>Automix</b></td>
+</tr>
+</table>
 
 The cover fills the screen and its colors fill the rest.
 
