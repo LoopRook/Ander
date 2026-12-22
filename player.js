@@ -126,7 +126,7 @@
       '<svg class="ipb-sq" aria-hidden="true"><path class="sq-rest"/><path class="sq-wave"/></svg><b class="ipb-thumb"></b></div>';
     const probe = $('.ipb-u', host), inner = $('.ipb-in', host), mix = $('.ipb-mix', host), thumb = $('.ipb-thumb', host);
     const wave = $('.sq-wave', host), rest = $('.sq-rest', host), svg = $('.ipb-sq', host);
-    let kind = 'glow', f = 0, dur = 1, playing = false, amp = RM.matches ? 1 : 0, phase = 0, w = 0, h = 0, u = 1, drag = false;
+    let kind = 'squiggly', f = 0, dur = 1, playing = false, amp = RM.matches ? 1 : 0, phase = 0, w = 0, h = 0, u = 1, drag = false;
     const measure = () => {
       u = probe.getBoundingClientRect().width || 1;
       w = inner.clientWidth; h = host.clientHeight;
@@ -575,7 +575,7 @@
 
   /* ============================================================ part 1: the player */
   function initPlayer(root) {
-    const st = { i: 0, pos: 42, playing: !RM.matches, active: false, bar: 'glow', mode: 'full' };
+    const st = { i: 0, pos: 42, playing: !RM.matches, active: false, bar: 'squiggly', mode: 'full' };
     const stage = el('div', 'pp-stage'), cardHost = el('div'), panel = el('div', 'pp-ctl');
     stage.append(cardHost, panel); root.append(stage);
     const dur = () => SONGS[st.i].d;
@@ -586,7 +586,7 @@
       onDismiss: () => { play(false); setMode('mini', true); },
       onMode: m => setMode(m, true)
     });
-    card.setSong(SONGS[0]); card.bar.kind('glow'); card.setMode('full', true);
+    card.setSong(SONGS[0]); card.bar.kind('squiggly'); card.setMode('full', true);
     const wash = () => stage.style.setProperty('--pc', SONGS[st.i].m[0]);
     const paint = () => { card.setPos(st.pos, dur()); };
     const go = d => {
@@ -613,10 +613,10 @@
       else if (b.classList.contains('mode')) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
     });
     const setMode = (m, fromCard) => { st.mode = m; if (!fromCard) card.setMode(m); for (const c of $$('.seg[data-w=mode] button', panel)) c.setAttribute('aria-pressed', String(c.dataset.v === m)); };
-    const c1 = seg('Progress bar', [['glow', 'Glow'], ['squiggly', 'Squiggly']], 'glow', v => { st.bar = v; card.bar.kind(v); card.bar.playing(st.playing); sync(); });
+    const c1 = seg('Progress bar', [['glow', 'Glow'], ['squiggly', 'Squiggly']], 'squiggly', v => { st.bar = v; card.bar.kind(v); card.bar.playing(st.playing); sync(); });
     const c3 = seg('Player', [['full', 'Full player'], ['mini', 'Mini player']], 'full', v => setMode(v));
     $('.seg', c3).dataset.w = 'mode';
-    panel.append(c1, c3, el('p', 'help', 'Press next, or drag the bar. Drag the player down to shrink it to the bar. On the bar, tap or drag up to open, swipe sideways to change song, and swipe down to dismiss it.'));
+    panel.append(c1, c3, el('p', 'help', 'Press next, or drag the bar. Drag the player down to shrink it. On the small bar, tap or drag up to open it, swipe sideways to skip, and swipe down to close it.'));
     wash(); paint(); card.setPlaying(st.playing);
     presence(root, on => { st.active = on; sync(); });
     RM.addEventListener('change', sync);
@@ -703,7 +703,7 @@
     };
     panel.append(
       seg('Lyrics style', [['fluid', 'Fluid'], ['kinetic', 'Kinetic'], ['timeline', 'Timeline']], 'fluid', setView),
-      el('p', 'help', 'Tap a line, a block or a word to jump to it. The three styles read the same timing, word by word.'));
+      el('p', 'help', 'Tap a line, a block or a word to jump there.'));
     for (const k in views) views[k].host.hidden = k !== 'fluid';
     cardHost.dataset.lyr = 'fluid';
     views.fluid.show(); card.setPos(0, LEN); views.fluid.update(0, true);
@@ -1538,9 +1538,9 @@
         if (st.mode !== 'off') for (let k = 0; b0 + k * bB < z0 + 4.05; k++) { const t = b0 + k * bB; if (t >= z0 - .05) z += dot(t, 'b', k % 4 === 0); }
       }
       $p('.am-beats').innerHTML = z;
-      $p('.zn').textContent = st.mode === 'off' ? 'The songs do not overlap, so there are no beats to line up.' :
+      $p('.zn').textContent = st.mode === 'off' ? 'The songs don\'t overlap, so there are no beats to line up.' :
         st.mode === 'crossfade' ? 'The beats of the two songs drift apart. Each plays at its own speed.' :
-          `Both songs now run at about ${Math.round(meet)} BPM, and their beats fall at the same moments.`;
+          `Both songs now run at about ${Math.round(meet)} BPM, and the beats line up.`;
       sum.textContent = TEXT[st.mode];
       $p('.am-axis').innerHTML = [0, 10, 20, 30, 40].map(t => `<span style="left:${t / AX.span * 100}%">${fmt(AX.t0 + t)}</span>`).join('');
     }

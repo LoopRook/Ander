@@ -20,7 +20,7 @@ Then go to http://localhost:8000/
 - `phone-a.html`, `phone-b.html`: the two demos (Mural and Slate). The page shows them in frames, and `phone.js` takes the page's messages
   (set a choice, pick a Custom colour, play a song, stop).
   `phone-a.html?bare` and `phone-b.html?bare` draw only the screen (no bar, no bezel, no taps): the player demo uses them as the home page behind its mini bar.
-  There is one phone at the top, beside the opening. Under Style, the controls of Make it yours (Theme with Custom colours, Bottom bar material and shape, and in Slate the Your Mix look and cube sides) change only that phone; the page keeps the device's light or dark.
+  There is one phone at the top, beside the opening. Under Style, the controls of Make it yours (Theme with Custom colours, Bottom bar material and shape, and in Slate the Your Mix look and cube sides) change that phone, and Theme also sets the page's light or dark (System follows the device; Custom and From cover leave the page as it is).
   The web is Petals in Mural and Floating panels in Slate. Your shows on the podcast side is a washed
   list with chips in Mural, and a slim list of floating panels with a sort button in Slate.
 - `covers/`: the 20 drawn covers. `python tools/make_covers.py` redraws them.

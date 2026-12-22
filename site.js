@@ -67,6 +67,8 @@
     meta.content = state.theme === 'light' ? '#c9cacb' : '#3a3b3f';
   };
   const setC = c => document.documentElement.style.setProperty('--c', c);
+  /* the page's light or dark: what the Theme buttons say (Light, Dark, or System for the device); Custom and From cover keep it */
+  const pageTheme = () => { const t = ys.theme; state.theme = t === 'light' || t === 'dark' ? t : t === 'system' || !ys.touched ? (sysDark.matches ? 'dark' : 'light') : state.theme; paintTheme(); };
 
   const stopOthers = src => { AnderWeb.stopAll(); for (const f of Object.values(frames)) if (f !== src) { const w = f.contentWindow; if (w && f.dataset.ready) w.postMessage({ t: 'stop' }, '*'); } };
   /* the page's own Try something new starts a sound: every phone stops */
@@ -114,7 +116,7 @@
     $$('.only-b').forEach(e => e.hidden = k !== 'b');
     pressKey('style', k);
     setC(lastC[k]);
-    paintTheme();
+    pageTheme();
     /* the controls under the phone drive whichever style is showing: bring its phone up to what they say */
     if (f.dataset.ready) sendAll(k);
     drawDemoControls();
@@ -130,14 +132,13 @@
   });
   /* The device's own light or dark moves the page and the first phone with it */
   sysDark.addEventListener('change', e => {
-    state.theme = e.matches ? 'dark' : 'light';
-    paintTheme();
+    if (!ys.touched || ys.theme === 'system') { state.theme = e.matches ? 'dark' : 'light'; paintTheme(); }
     if (!ys.touched) { ys.theme = state.theme; for (const k in frames) sendTheme(k); drawDemoControls(); }
     else if (ys.theme === 'system') sendTheme(state.style);
   });
 
   /* ------------------------------------------------------------ Make it yours
-     The controls under Style change the phone beside them, and only it. The page keeps the device's light or dark. */
+     The controls under Style change the phone beside them. Theme also sets the page's light or dark (System follows the device). */
   const SW = {
     a: { bg: [['#f6efe2', 'Cream'], ['#dfe8dc', 'Sage'], ['#dbe4f2', 'Pale blue'], ['#1d2433', 'Navy'], ['#20281f', 'Forest']],
          ink: [['#141416', 'Black'], ['#b3261e', 'Red'], ['#1f4aa8', 'Blue'], ['#1c6b45', 'Green'], ['#6a35b0', 'Purple']],
@@ -192,7 +193,7 @@
     const b = e.target.closest('.seg[data-y] button');
     if (!b) return;
     const key = b.parentElement.dataset.y, v = b.dataset.v;
-    if (key === 'theme') { ys.theme = v; ys.touched = true; sendTheme(k); }
+    if (key === 'theme') { ys.theme = v; ys.touched = true; sendTheme(k); pageTheme(); }
     else if (key === 'mat') { ys.mat[k] = v; set(k, 'mat', v); }
     else { ys[key] = v; set(k, key, v); }
     drawDemoControls();
