@@ -1271,7 +1271,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         Button(
                             modifier = Modifier.tvFocusHighlight(CircleShape),
                             enabled =
-    
+
                                 selectedDestinationPlaylist != null ||
                                     destinationType == DestinationType.FAVORITES ||
                                     customPlaylistTitle.text.isNotBlank(),
@@ -1281,15 +1281,15 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                         selectedDestinationPlaylist != null -> {
                                             PlaylistImportManager.Destination.EXISTING(selectedDestinationPlaylist!!)
                                         }
-    
+
                                         destinationType == DestinationType.FAVORITES -> {
                                             PlaylistImportManager.Destination.Favorites
                                         }
-    
+
                                         destinationType == DestinationType.SYNCED -> {
                                             PlaylistImportManager.Destination.NewSynced
                                         }
-    
+
                                         else -> {
                                             PlaylistImportManager.Destination.NewLocal
                                         }
@@ -1300,7 +1300,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.import_action_start))
-                    }
+                        }
                     }
                 }
             }

@@ -108,7 +108,11 @@ private fun SettingsSubScreenFrame(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = settingsScrolledBarColor(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainerHigh),
+                        scrolledContainerColor =
+                            settingsScrolledBarColor(
+                                MaterialTheme.colorScheme.surface,
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
                     ),
                 scrollBehavior = scrollBehavior,
                 expandedTitleStyle = styleTitle?.first,

@@ -234,5 +234,4 @@ private fun SettingsItemRegistration.worded(layout: SettingsLayout): SettingsIte
 internal fun offeredScrobbleProviders(
     key: String,
     secret: String,
-): List<ScrobbleProvider> =
-    ScrobbleProvider.entries.filter { it != ScrobbleProvider.LAST_FM || (key.isNotBlank() && secret.isNotBlank()) }
+): List<ScrobbleProvider> = ScrobbleProvider.entries.filter { it != ScrobbleProvider.LAST_FM || (key.isNotBlank() && secret.isNotBlank()) }

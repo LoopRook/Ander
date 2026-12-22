@@ -305,7 +305,6 @@ private fun communityAction(
     icon =
         when (link.kind) {
             AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
-
             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
         },
     title = text.communityLabel(link.kind),

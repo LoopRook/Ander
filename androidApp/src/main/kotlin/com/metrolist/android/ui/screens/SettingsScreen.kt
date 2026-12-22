@@ -194,7 +194,8 @@ fun SettingsScreen(
         )
     }
     val appIconChoices =
-        AppIcon.entries.map { icon -> // MetroLoop: T95 Ander's own icons, no regional filter
+        AppIcon.entries.map { icon ->
+            // MetroLoop: T95 Ander's own icons, no regional filter
             SettingsChoice(
                 id = icon.name,
                 label = stringResource(icon.labelRes),

@@ -55,7 +55,6 @@ fun ExplicitBadge(
     Icon(
         imageVector = SongStatusIcons.Explicit,
         contentDescription = stringResource(Res.string.explicit),
-
         modifier = modifier.offset(y = 1.dp).size(13.dp),
     )
 }

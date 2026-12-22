@@ -20,10 +20,10 @@ import com.metrolist.android.update.GitHubRelease
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.updates_release_notes_title
+import com.metrolist.shared.ui.components.SheetHeader
 import com.metrolist.shared.ui.settings.LocalSettingsLook
 import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.settingsDialogColor
-import com.metrolist.shared.ui.components.SheetHeader
 import com.metrolist.shared.ui.update.GitHubMarkdown
 import com.metrolist.shared.ui.update.rememberReleaseNotesState
 import com.mikepenz.markdown.model.State

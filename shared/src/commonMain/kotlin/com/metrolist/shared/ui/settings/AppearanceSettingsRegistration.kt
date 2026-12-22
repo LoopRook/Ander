@@ -852,7 +852,9 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 }
                 inlineSlider(
                     id = "sliderThickness",
-                    enabled = !selectedSliderStyle.isStock && selectedSliderStyle != SliderStyle.METRO && thicknessLock.enabled, // MetroLoop:
+                    // MetroLoop: Ander lock
+                    enabled =
+                        !selectedSliderStyle.isStock && selectedSliderStyle != SliderStyle.METRO && thicknessLock.enabled,
                     description = thicknessLock.description, // MetroLoop:
                     title = stringResource(Res.string.slider_track_thickness),
                     valueLabel = settings.sliderTrackThicknessDp.roundToInt().toString(),

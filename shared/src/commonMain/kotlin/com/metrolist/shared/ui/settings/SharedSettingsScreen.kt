@@ -428,7 +428,11 @@ private fun CompactSettingsHome(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = settingsScrolledBarColor(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer),
+                        scrolledContainerColor =
+                            settingsScrolledBarColor(
+                                MaterialTheme.colorScheme.surface,
+                                MaterialTheme.colorScheme.surfaceContainer,
+                            ),
                     ),
                 scrollBehavior = scrollBehavior,
                 expandedTitleStyle = styleTitle?.first,
@@ -516,7 +520,11 @@ private fun CompactSettingsDetail(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = settingsScrolledBarColor(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer),
+                        scrolledContainerColor =
+                            settingsScrolledBarColor(
+                                MaterialTheme.colorScheme.surface,
+                                MaterialTheme.colorScheme.surfaceContainer,
+                            ),
                     ),
                 scrollBehavior = scrollBehavior,
                 expandedTitleStyle = styleTitle?.first,
@@ -1556,6 +1564,7 @@ internal fun connectedShape(
 )
 
 private val DEFAULT_ROW_ICON_SIZE = 24.dp
+
 // Value labels are measured before the weighted title, so cap them to a share of the row to keep titles readable at high density.
 private fun Modifier.settingsValueWidth() =
     layout { measurable, constraints ->
