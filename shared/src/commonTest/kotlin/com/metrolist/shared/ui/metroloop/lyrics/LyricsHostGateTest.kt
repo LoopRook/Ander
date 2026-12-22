@@ -122,12 +122,8 @@ class LyricsHostGateTest {
     // ---- MetroLoop: T131 which devices host the fork styles --------------------------------------------------------------
 
     @Test
-    fun everyWindowShapeButATvHostsTheForkStyles() {
-        // Width x height in dp: upright phone, sideways phone, tablet both ways, unfolded foldable, both split-screen shapes.
-        val windows = listOf(411 to 891, 891 to 411, 800 to 1280, 1280 to 800, 673 to 841, 411 to 420, 640 to 360)
-        for ((width, height) in windows) {
-            assertTrue(isLyricsStyleHost(isTv = false), "${width}x$height")
-        }
+    fun everyDeviceButATvHostsTheForkStyles() {
+        assertTrue(isLyricsStyleHost(isTv = false))
         assertFalse(isLyricsStyleHost(isTv = true))
     }
 }

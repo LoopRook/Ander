@@ -39,7 +39,9 @@ import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.settings.setMetroLoopCrossfadeSwitch
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow
+import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
+import com.metrolist.shared.ui.metroloop.layout.metroLoopSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.lyrics.readyLyricsStyles
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -366,7 +368,9 @@ internal fun metroLoopRowLock(
     // The same gate the player uses for the MetroLoop layout (phone, not TV), and portrait where the override is portrait-only.
     val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
-    val smallestWidthDp = with(density) { minOf(windowSize.width, windowSize.height).toDp().value }
+    val deviceSmallest = LocalDeviceSmallestWidthDp.current
+    val smallestWidthDp =
+        with(density) { metroLoopSmallestWidthDp(deviceSmallest, windowSize.width.toDp().value, windowSize.height.toDp().value) }
     val device =
         MetroLoopDevice(
             phone = isMetroLoopPhone(metroLoopLayout = true, isTv = LocalIsTv.current, smallestWidthDp = smallestWidthDp),

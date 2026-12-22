@@ -529,7 +529,7 @@ internal fun MetroLoopPlayer.scene(
     usesCanvasThumbnail: Boolean,
     canvasTall: Boolean,
 ): MetroLoopScene {
-    val portrait = useMetroLoopPortraitLayout(style.phone, useLandscapeLayout)
+    val portrait = useMetroLoopPortraitLayout(style.phone, useLandscapeLayout, style.sideways)
     val castAvailable =
         !isTv && !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
     val plan = planMetroLoopActions(isListenTogetherGuest, castAvailable, showVideoButton)

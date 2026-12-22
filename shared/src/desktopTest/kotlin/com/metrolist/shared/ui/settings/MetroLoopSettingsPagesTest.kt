@@ -25,6 +25,7 @@ import com.metrolist.shared.settings.isOverriddenByMetroLoop
 import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright
 import com.metrolist.shared.ui.metroloop.home.anderHomeUpright
+import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -132,7 +133,7 @@ class MetroLoopSettingsPagesTest {
                 touch = true,
                 desktopUi = false,
                 desktopLayout = deskMode,
-                landscape = size > height,
+                landscape = isSidewaysWindow(size, height),
                 smallestScreenWidthDp = smallestScreenWidthDp,
             )
         return composed(ready = { it.worded() }, size = size, height = height, upright = upright) {
@@ -434,6 +435,8 @@ class MetroLoopSettingsPagesTest {
                 bar.map { registry.pageOf(it) },
                 "$style",
             )
+            assertEquals(SettingsPageId.MINI_PLAYER_STYLE, registry.pageOf("playVideosInMiniPlayer"))
+            assertEquals(SettingsPageId.ANDER_HOME_TABS, registry.pageOf("voiceSearch"))
         }
     }
 

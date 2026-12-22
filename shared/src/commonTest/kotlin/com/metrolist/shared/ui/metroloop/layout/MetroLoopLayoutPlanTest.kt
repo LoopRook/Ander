@@ -15,8 +15,10 @@ class MetroLoopLayoutPlanTest {
     @Test
     fun metroLoopLayoutAppliesOnlyToPortraitPhones() {
         val phone = isMetroLoopPhone(metroLoopLayout = true, isTv = false, smallestWidthDp = 411f)
-        assertTrue(useMetroLoopPortraitLayout(phone, useLandscapeLayout = false))
-        assertFalse(useMetroLoopPortraitLayout(phone, useLandscapeLayout = true))
+        assertTrue(useMetroLoopPortraitLayout(phone, useLandscapeLayout = false, sidewaysWindow = false))
+        assertFalse(useMetroLoopPortraitLayout(phone, useLandscapeLayout = true, sidewaysWindow = true))
+        // T131: a wide but short split-screen window (500 x 350) is sideways although the player keeps one column
+        assertFalse(useMetroLoopPortraitLayout(phone, useLandscapeLayout = false, sidewaysWindow = true))
         assertFalse(isMetroLoopPhone(metroLoopLayout = false, isTv = false, smallestWidthDp = 411f))
         assertFalse(isMetroLoopPhone(metroLoopLayout = true, isTv = true, smallestWidthDp = 411f))
     }
@@ -131,5 +133,11 @@ class MetroLoopLayoutPlanTest {
         assertNull(metroLoopCodecLabel(null, null, 128_000))
         assertNull(metroLoopCodecLabel("", "audio/mp4", 128_000))
         assertNull(metroLoopCodecLabel(" , ", null, null))
+    }
+
+    @Test
+    fun aTabletsNarrowSplitScreenPaneIsStillATablet() {
+        assertEquals(800f, metroLoopSmallestWidthDp(deviceSmallestWidthDp = 800f, windowWidthDp = 400f, windowHeightDp = 800f))
+        assertEquals(400f, metroLoopSmallestWidthDp(deviceSmallestWidthDp = null, windowWidthDp = 400f, windowHeightDp = 800f))
     }
 }

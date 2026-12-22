@@ -26,7 +26,9 @@ import com.metrolist.shared.ui.metroloop.immersive.immersiveHidesStatusBar
 import com.metrolist.shared.ui.metroloop.immersive.movingCoverShown
 import com.metrolist.shared.ui.metroloop.immersive.rememberMetroLoopImmersive
 import com.metrolist.shared.ui.metroloop.immersive.rememberVideoCoverChange
+import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
+import com.metrolist.shared.ui.metroloop.layout.metroLoopSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.layout.metroLoopArtworkShape
 import com.metrolist.shared.ui.metroloop.lyrics.LyricsBackdrop
 import com.metrolist.shared.ui.metroloop.lyrics.LyricsBackdropDriver
@@ -60,6 +62,8 @@ internal data class MetroLoopStyle(
     val immersiveCapable: Boolean,
     /** The MetroLoop title motion follows the same resolver gate; reduced motion or a zero scale disables it. */
     val motionEnabled: Boolean,
+    /** MetroLoop: T131 the window is wider than tall. */
+    val sideways: Boolean,
 ) {
     /** The artwork card's own corner shape in the MetroLoop layout, or null so Metrolist keeps its shape. */
     val artworkShape get() = metroLoopArtworkShape(phone)
@@ -90,14 +94,16 @@ internal fun rememberMetroLoopStyle(
         isMetroLoopPhone(
             style.metroLoopLayout,
             isTv,
-            with(LocalDensity.current) { minOf(windowSize.width, windowSize.height).toDp().value },
+            with(LocalDensity.current) {
+                metroLoopSmallestWidthDp(LocalDeviceSmallestWidthDp.current, windowSize.width.toDp().value, windowSize.height.toDp().value)
+            },
         )
     val motionEnabled =
         motionEnabled(
             rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f,
             rememberReducedMotion(),
         )
-    return MetroLoopStyle(style, phone, style.immersiveArtwork && phone && !isLandscape, motionEnabled)
+    return MetroLoopStyle(style, phone, style.immersiveArtwork && phone && !isLandscape, motionEnabled, isLandscape)
 }
 
 /**

@@ -387,6 +387,7 @@ import com.metrolist.shared.ui.metroloop.home.bar.rememberLiveBackdrop // MetroL
 import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow // MetroLoop: T131
 import com.metrolist.shared.ui.metroloop.home.rememberHomeLook // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
+import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp // MetroLoop: T131
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
@@ -1241,6 +1242,7 @@ fun MetrolistApp(
             LocalListenTogetherManager provides listenTogetherManager,
             LocalIsTv provides isAndroidTv,
             LocalAnderHomeUpright provides homeUprightPhone, // MetroLoop: T123 Settings reads it
+            LocalDeviceSmallestWidthDp provides LocalConfiguration.current.smallestScreenWidthDp.toFloat(), // MetroLoop: T131
             LocalUseDesktopUi provides useDesktopUi,
             LocalContextMenuAnchor provides menuAnchor,
             LocalMouseScrollFactors provides rememberMouseScrollFactors(),
