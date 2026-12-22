@@ -463,7 +463,6 @@ class MusicService :
     private lateinit var playbackRestoreJob: Job
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootChildrenLimit = ConcurrentHashMap<MediaSession.ControllerInfo, Int>()
-    private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private val automotivePlaybackRequestGate =
         AutomotivePlaybackRequestGate { songs, startIndex, queueTitle, shuffleModeEnabled, playlistPage, songPlaybackMode, replacement ->
             val intent = automotivePlaybackIntent(songPlaybackMode)
@@ -570,6 +569,7 @@ class MusicService :
     private val _shuffleModeEnabled = MutableStateFlow(false)
     val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
     private val carConnected = MutableStateFlow(false)
+    private var carPicksWatch: Job? = null // MetroLoop: T137
 
     val isQueueLoading: StateFlow<Boolean> get() = queueCoordinator.isQueueLoading
     val isReconnecting = MutableStateFlow(false)
@@ -1968,10 +1968,12 @@ class MusicService :
                 listOf(song?.id, song?.id?.let(SongLikeState::isLiked), repeatMode, shuffle, guestLocked)
             }.combine(snapshotFlow { Settings.shared.replaceSystemPreviousWithLike }) { state, likeFirst ->
                 state to likeFirst
+            }.combine(carConnected) { (state, likeFirst), inCar ->
+                Triple(state, likeFirst, inCar) // MetroLoop: T137
             }.distinctUntilChanged()
-                .collect { (_, likeFirst) ->
+                .collect { (_, likeFirst, inCar) ->
                     mediaSession?.setMediaButtonPreferences(
-                        createMediaButtonPreferences(likeFirst, createRadioButton(startRadioLabel), createAddToPlaylistButton()),
+                        createMediaButtonPreferences(likeFirst, inCar, createRadioButton(startRadioLabel), createAddToPlaylistButton()),
                     )
                 }
         }
@@ -3313,27 +3315,34 @@ class MusicService :
 
     private fun createMediaButtonPreferences(
         likeFirst: Boolean,
-        vararg extraButtons: CommandButton,
+        inCar: Boolean = false,
+        radioButton: CommandButton? = null,
+        addToPlaylistButton: CommandButton? = null,
     ): ImmutableList<CommandButton> {
         val likeButton = createLikeButton(likeFirst)
+        val previousButton =
+            if (likeFirst && likeButton.isEnabled && media3Player?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) == true) {
+                CommandButton
+                    .Builder(CommandButton.ICON_PREVIOUS)
+                    .setCustomIconResId(R.drawable.ic_notification_skip_previous)
+                    .setDisplayName(getString(R.string.previous))
+                    .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
+                    .build()
+            } else {
+                null
+            }
+        // MetroLoop: T137 the order decides which two stand beside play in the car.
         return ImmutableList.copyOf(
-            buildList {
-                add(likeButton)
-                if (likeFirst && likeButton.isEnabled && media3Player?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) == true) {
-                    add(
-                        CommandButton
-                            .Builder(CommandButton.ICON_PREVIOUS)
-                            .setCustomIconResId(R.drawable.ic_notification_skip_previous)
-                            .setDisplayName(getString(R.string.previous))
-                            .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
-                            .setSlots(CommandButton.SLOT_OVERFLOW)
-                            .build(),
-                    )
-                }
-                add(createRepeatButton())
-                add(createShuffleButton())
-                addAll(extraButtons)
-            },
+            mediaButtonOrder(
+                inCar = inCar,
+                like = likeButton,
+                previous = previousButton,
+                repeat = createRepeatButton(),
+                shuffle = createShuffleButton(),
+                radio = radioButton,
+                addToPlaylist = addToPlaylistButton,
+            ),
         )
     }
 
@@ -3529,12 +3538,7 @@ class MusicService :
         if (intent?.action == ACTION_REFRESH_AUTOMOTIVE_LIBRARY) {
             mediaSession?.let { session ->
                 for (browser in session.getSubscribedControllers(AutomotiveMediaIds.ROOT)) {
-                    val count =
-                        automotiveLibrary
-                            .rootChildren(
-                                automotiveRootBrowsableOnly[browser] ?: true,
-                                automotiveRootChildrenLimit[browser] ?: 4,
-                            ).size
+                    val count = automotiveLibrary.rootChildren(automotiveRootChildrenLimit[browser] ?: 4).size
                     session.notifyChildrenChanged(browser, AutomotiveMediaIds.ROOT, count, null)
                 }
                 session.notifyChildrenChanged(
@@ -3544,7 +3548,7 @@ class MusicService :
                 )
                 session.notifyChildrenChanged(
                     AutomotiveMediaIds.COLLECTIONS,
-                    automotiveLibrary.rootChildren(browsableOnly = true, childLimit = Int.MAX_VALUE).size,
+                    automotiveLibrary.libraryChildren().size, // MetroLoop: T137
                     null,
                 )
             }
@@ -4495,7 +4499,6 @@ class MusicService :
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ) {
-            automotiveRootBrowsableOnly.remove(controller)
             automotiveRootChildrenLimit.remove(controller)
             if (session.connectedControllers.none { it != controller && it.packageName == controller.packageName }) {
                 MediaArtworkProvider.controllerPackages -= controller.packageName
@@ -4637,12 +4640,25 @@ class MusicService :
         ): ListenableFuture<LibraryResult<MediaItem>> {
             val browsableOnly =
                 params?.extras?.getBoolean(MediaConstants.EXTRA_KEY_ROOT_CHILDREN_BROWSABLE_ONLY, true) ?: true
-            automotiveRootBrowsableOnly[browser] = browsableOnly
             automotiveRootChildrenLimit[browser] =
                 params?.extras?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 4)?.takeIf { it > 0 } ?: 4
             serviceScope.launch {
                 (application as App).startup.await()
                 automotiveLibrary.refreshLikedSongs()
+            }
+            // MetroLoop: T137 a car connected: bring the day's picks up to date behind the tabs, and tell the car when they change.
+            if (session.isAutoCompanionController(browser) || session.isAutomotiveController(browser) || browser.uid == Process.myUid()) {
+                if (carPicksWatch == null) {
+                    carPicksWatch =
+                        serviceScope.launch {
+                            (application as App).startup.await()
+                            automotiveLibrary.observePicks { folder, count -> mediaSession?.notifyChildrenChanged(folder, count, null) }
+                        }
+                }
+                serviceScope.launch {
+                    (application as App).startup.await()
+                    automotiveLibrary.refreshPicks()
+                }
             }
             PlaybackEventLog.info(
                 PlaybackEventKind.PLAYER,
@@ -4653,7 +4669,7 @@ class MusicService :
                         "maxCommandsForMediaItems" to browser.maxCommandsForMediaItems.toString(),
                     ),
             )
-            return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
+            return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, anderCarRootParams(params)))
         }
 
         override fun onGetChildren(
@@ -4675,7 +4691,6 @@ class MusicService :
                             parentId = parentId,
                             page = page,
                             pageSize = pageSize,
-                            rootBrowsableOnly = automotiveRootBrowsableOnly[browser] ?: true,
                             rootChildLimit = automotiveRootChildrenLimit[browser] ?: 4,
                         )
                     Timber.tag(TAG).d(

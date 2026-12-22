@@ -602,6 +602,25 @@ the search button), and the floating
 | `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
 | `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the area below the back bar, takes the content padding off it, and hides the floating button while the row shows. |
 
+### T137: Ander in Android Auto
+
+Four tabs: Your Mix, Liked, Podcasts, Library; Three for today is the first thing in Library. The tab order, the Library
+order, the cover hints and the button order are pure functions in the fork-only `playback/AnderCarLibrary.kt`, tested by
+`AnderCarLibraryTest`. With Metrolist's own Home the first tab is that Home; with podcasts hidden there is no Podcasts tab.
+
+Your Mix and Three for today come from the `HomePicks` the phone's Home uses, through `HomePicks.carPicks()` (fork-only
+`home/picks/CarPicks.kt`). It only reads the saved day. `SavedPicks.previousMix` and `previousToday` keep the day before
+until the new day's own answers are in. A connecting car, or opening either folder, starts one `HomePicks.refresh()` in the
+background, at most every ten minutes; `observePicks` tells the car when the lists change.
+
+| File | Hook | What it does |
+|---|---|---|
+| `androidApp/.../playback/AutomotiveMediaLibrary.kt` | `// MetroLoop: T137` | The IDs `YOUR_MIX` and `THREE_FOR_TODAY`; `rootChildren` and `libraryChildren` put upstream's `allRootChildren` folders in Ander's order; `anderFolder` gives the five Ander folders their name, tab icon and cover hints; `todayPick`; an album or artist from Three for today is read online though it is not in the library. `rootChildren` lost `browsableOnly`: the tabs are always folders. |
+| `androidApp/.../playback/MusicService.kt` | `// MetroLoop: T137` | `onGetLibraryRoot` starts the refresh and `carPicksWatch`, and answers with `anderCarRootParams`: Media3 sends the car the extras of the result's params, not those of the root item, so upstream's cover hint never arrived. `createMediaButtonPreferences` uses `mediaButtonOrder`: Like, Start radio, then the rest while `carConnected`; upstream's order otherwise, because the phone's notification reads the same list. |
+| `androidApp/src/main/AndroidManifest.xml`, `androidApp/.../car/MetrolistCarAppService.kt` | `// MetroLoop: T137` | "Driver-focused car screens" (beta) start off. They replace the tabs with one long page. The setting still turns them on. |
+| `androidApp/.../car/CarScreens.kt` | `// MetroLoop: T137` | When those screens are on: Your Mix is the first preview, and the songs of the four Ander folders are covers. |
+| `androidApp/src/main/res/drawable/ic_car_*.xml` | New: `your_mix`, `liked`, `podcasts`, `library`, `three_for_today` | Tab icons. Android Auto needs them as Android resources. |
+
 ### T92: no Metrolist crash reporting or support prompt on Android
 
 Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.

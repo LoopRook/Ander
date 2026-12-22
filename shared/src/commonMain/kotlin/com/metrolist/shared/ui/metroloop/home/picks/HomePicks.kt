@@ -125,7 +125,7 @@ private const val MADE_RELEASES = "releases"
 private const val EPOCH_MIX = "mix"
 private const val EPOCH_WEB = "web"
 
-private fun madeKey(kind: PickKind): String = "today:${kind.name}"
+internal fun madeKey(kind: PickKind): String = "today:${kind.name}"
 
 private fun epochKey(kind: PickKind): String = "today:${kind.name}"
 
@@ -175,6 +175,9 @@ internal data class SavedPicks(
     val made: Set<String> = emptySet(),
     val recaps: Map<Int, List<SongItem>> = emptyMap(),
     @Serializable(with = LocalDateIso8601Serializer::class) val recapsOn: LocalDate? = null,
+    /** T137: what the car shows until the new day's own answers are in (see CarPicks.kt). The phone's Home never reads these. */
+    val previousMix: YourMix? = null,
+    val previousToday: List<TodayPick> = emptyList(),
 ) {
     fun mixOf(leaderId: String?): YourMix? = leaderId?.let(mixes::get)
 }
@@ -801,6 +804,8 @@ class HomePicks(
                             hidden = shown?.hidden?.prunedOn(today).orEmpty(),
                             recaps = shown?.recaps.orEmpty(),
                             recapsOn = shown?.recapsOn,
+                            previousMix = shown?.carMix(),
+                            previousToday = shown?.carToday().orEmpty(),
                         )
                     save(created)
                     record = created
@@ -1660,7 +1665,30 @@ class HomePicks(
             web = web,
             sample = sample,
             made = made,
+            previousMix = saved.previousMix?.let { it.copy(songs = playable(it.songs)) },
+            previousToday = saved.previousToday.filter(::pickAllowed),
         )
+    }
+
+    /**
+     * T137: Your Mix and Three for today for the car, read from the same saved day the phone's Home draws. It never asks the
+     * network: until [refresh] has the new day's answers, the day before stands in for them.
+     */
+    fun carPicks(): CarPicks {
+        if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return CarPicks()
+        val saved =
+            readSaved()
+                ?.takeIf { it.account == source.account() && it.language == contentLanguage(settings) }
+                ?.let { filterSaved(it, facts = null) }
+                ?: return CarPicks()
+        // Offline the phone shows a mix of downloaded songs only; the car shows that same one.
+        val offlineSongs =
+            _state.value
+                .takeIf { it.offline }
+                ?.mix
+                ?.songs
+                .orEmpty()
+        return CarPicks(mix = offlineSongs.ifEmpty { saved.carMix()?.songs.orEmpty() }, today = saved.carToday())
     }
 
     private suspend fun savePublished(saved: SavedPicks) {

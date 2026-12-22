@@ -44,6 +44,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.AutomotiveMediaIds
 import com.metrolist.android.playback.MediaArtworkProvider
 import com.metrolist.android.playback.MusicService
+import com.metrolist.android.playback.anderCarCoverFolders
 import com.metrolist.android.playback.squareMediaArtworkUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -63,7 +64,8 @@ private const val MAX_SCREEN_DEPTH = 4
 private const val CONNECT_TIMEOUT_MS = 15_000L
 
 // Root folders whose first page is also shown as a grid on the car home screen.
-private val INLINE_ROOT_FOLDERS = listOf(AutomotiveMediaIds.PINNED_PLAYLISTS, AutomotiveMediaIds.HOME)
+// MetroLoop: T137 Your Mix first; YouTube Music's own Home only when there is no Your Mix.
+private val INLINE_ROOT_FOLDERS = listOf(AutomotiveMediaIds.YOUR_MIX, AutomotiveMediaIds.PINNED_PLAYLISTS, AutomotiveMediaIds.HOME)
 
 internal fun ScreenManager.pushWithinLimit(screen: Screen) {
     if (stackSize >= MAX_SCREEN_DEPTH) pop()
@@ -285,6 +287,7 @@ internal class CarBrowseScreen(
     // The full folders stay in the rows below, so these grids only preview their first page.
     private suspend fun inlineSections(folders: List<MediaItem>): List<Section<*>> =
         INLINE_ROOT_FOLDERS.mapNotNull { id ->
+            if (id == AutomotiveMediaIds.HOME && folders.any { it.mediaId == AutomotiveMediaIds.YOUR_MIX }) return@mapNotNull null
             val folder = folders.firstOrNull { it.mediaId == id } ?: return@mapNotNull null
             // An offline Home must not hide the library rows below it.
             val items =
@@ -309,10 +312,14 @@ internal class CarBrowseScreen(
         more: Boolean,
     ): List<Section<*>> {
         val (browsable, playable) = items.partition { it.mediaMetadata.isBrowsable == true }
-        val rows = playable.map { item -> mediaRow(item) { openMediaItem(media, item) } } + listOfNotNull(if (more) moreRow() else null)
+        val covers = parentId in anderCarCoverFolders // MetroLoop: T137 covers, as in the media browser.
+        val rows =
+            playable.filterNot { covers }.map { item -> mediaRow(item) { openMediaItem(media, item) } } +
+                listOfNotNull(if (more) moreRow() else null)
         return buildList {
+            if (covers && playable.isNotEmpty()) add(GridSection.Builder().setItems(playable.map(::gridItem)).build())
             if (browsable.isNotEmpty()) add(GridSection.Builder().setItems(browsable.map(::gridItem)).build())
-            if (rows.isNotEmpty() || browsable.isEmpty()) {
+            if (rows.isNotEmpty() || items.isEmpty()) {
                 add(
                     RowSection
                         .Builder()
