@@ -365,8 +365,6 @@
     <string name="support_prompt_never_show">Visa aldrig detta igen</string>
     <string name="credits_license_name">Licens</string>
     <string name="credits_license_desc">Metrolist är licensierad under GPL-3.0-licensen.</string>
-    <string name="credits_collaborators_section">Samarbetspartner</string>
-    <string name="credits_leads_section">Projektledare</string>
     <string name="credits_creator_section">Skapare</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
     <!-- Discord Settings -->

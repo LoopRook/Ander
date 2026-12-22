@@ -349,8 +349,6 @@
     <string name="support_prompt_never_show">Tôi không muốn ủng hộ</string>
     <string name="credits_license_name">Giấy phép</string>
     <string name="credits_license_desc">Metrolist được cấp phép theo GPL-3.0</string>
-    <string name="credits_collaborators_section">Cộng tác viên</string>
-    <string name="credits_leads_section">Trưởng nhóm</string>
     <string name="credits_creator_section">Người tạo</string>
     <string name="devmode_already_active" translatable="true">Chế độ nhà phát triển đã được bật</string>
     <!-- Discord Settings -->
@@ -785,7 +783,7 @@
     <string name="eq_disabled">Đã tắt</string>
     <string name="no_profiles">Không có cấu hình bộ chỉnh âm</string>
     <string name="import_profile">Nhập cấu hình</string>
-    <string name="edit_in_metroeq">Chỉnh sửa trong MetroEQ</string>
+    <string name="edit_in_metroeq">Chỉnh sửa trong bộ chỉnh âm</string>
     <string name="system_equalizer">Bộ chỉnh âm hệ thống</string>
     <string name="eq_wizard">Trình hướng dẫn AutoEQ</string>
     <string name="import_from_file">Nhập từ tệp</string>
@@ -812,7 +810,6 @@
     <string name="updates_status_current">Đã cập nhật lên Ander %1$s</string>
     <string name="updates_auto_check">Tự động kiểm tra bản cập nhật</string>
     <string name="updates_notifications">Thông báo cập nhật</string>
-    <string name="updates_nightly_builds">Phiên bản Nightly</string>
     <string name="updates_share_app">Chia sẻ ứng dụng</string>
     <string name="updates_share_apk">Chia sẻ APK ứng dụng</string>
     <string name="updates_share_apk_error">Không thể chuẩn bị APK ứng dụng để chia sẻ.</string>
@@ -2273,7 +2270,6 @@
     <string name="play_on_app">Phát trong Ander</string>
     <string name="re_listen">Nghe lại</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Dự án này ủng hộ Palestine</string>
     <string name="about_play_favorite_song">Bạn có muốn phát bài hát yêu thích của họ không?</string>
     <string name="mini_player_subscribe_artist">Đăng ký nghệ sĩ</string>
     <string name="mini_player_unsubscribe_artist">Hủy đăng ký nghệ sĩ</string>
@@ -2325,7 +2321,7 @@
     <string name="import_error_playlist_tracks_unavailable">Không thể tải các bài hát trong danh sách phát từ %1$s. Hãy xuất danh sách phát rồi dán danh sách bài hát.</string>
     <string name="import_error_album_tracks_unavailable">Không thể tải các bài hát trong album từ %1$s. Hãy xuất album rồi dán danh sách bài hát.</string>
     <string name="audio_boost">Bộ tiền khuếch đại</string>
-    <string name="equalizer_usage_warning">Nhóm Ander không chịu trách nhiệm về việc bạn sử dụng MetroEQ.</string>
+    <string name="equalizer_usage_warning">Nhóm Ander không chịu trách nhiệm về việc bạn sử dụng bộ chỉnh âm.</string>
     <string name="playlist_cover_updated">Đã cập nhật ảnh bìa danh sách phát</string>
     <string name="playlist_cover_removed">Đã xóa ảnh bìa tùy chỉnh</string>
     <string name="login">Đăng nhập</string>

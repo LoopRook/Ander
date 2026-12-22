@@ -355,8 +355,6 @@
     <string name="support_prompt_never_show">다시 표시 안 함</string>
     <string name="credits_license_name">라이선스</string>
     <string name="credits_license_desc">Metrolist는 GPL-3.0 라이선스를 따릅니다</string>
-    <string name="credits_collaborators_section">공동 작업자</string>
-    <string name="credits_leads_section">수석 개발자</string>
     <string name="credits_creator_section">제작자</string>
     <string name="devmode_already_active" translatable="true">개발자 모드가 이미 켜져 있습니다</string>
     <!-- Discord Settings -->
@@ -815,7 +813,7 @@
     <string name="eq_disabled">사용 안 함</string>
     <string name="no_profiles">이퀄라이저 프로필 없음</string>
     <string name="import_profile">프로필 가져오기</string>
-    <string name="edit_in_metroeq">MetroEQ에서 편집</string>
+    <string name="edit_in_metroeq">이퀄라이저에서 편집</string>
     <string name="system_equalizer">시스템 이퀄라이저</string>
     <string name="eq_wizard">AutoEQ 마법사</string>
     <string name="import_from_file">파일에서 가져오기</string>
@@ -844,8 +842,6 @@
     <string name="updates_status_current">업데이트 완료: Ander %1$s</string>
     <string name="updates_auto_check">자동으로 업데이트 확인</string>
     <string name="updates_notifications">업데이트 알림</string>
-    <string name="updates_nightly_builds">Nightly 빌드</string>
-    <string name="updates_nightly_builds_desc">변경 사항이 생길 때마다 새 빌드를 받습니다. Nightly 빌드는 불안정할 수 있습니다.</string>
     <string name="updates_share_app">앱 공유</string>
     <string name="updates_share_apk">앱 APK 공유</string>
     <string name="updates_share_apk_error">공유할 앱 APK를 준비하지 못했습니다.</string>
@@ -2371,7 +2367,6 @@
     <string name="play_on_app">Ander에서 재생</string>
     <string name="re_listen">다시 인식</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">이 프로젝트는 팔레스타인과 함께합니다</string>
     <string name="about_play_favorite_song">이 사람이 가장 좋아하는 노래를 재생할까요?</string>
     <string name="mini_player_subscribe_artist">아티스트 구독</string>
     <string name="mini_player_unsubscribe_artist">아티스트 구독 취소</string>
@@ -2434,7 +2429,7 @@
     <string name="import_error_playlist_tracks_unavailable">%1$s에서 재생목록의 곡을 불러오지 못했습니다. 재생목록을 내보내고 곡 목록을 붙여넣으세요.</string>
     <string name="import_error_album_tracks_unavailable">%1$s에서 앨범의 곡을 불러오지 못했습니다. 앨범을 내보내고 곡 목록을 붙여넣으세요.</string>
     <string name="audio_boost">프리앰프</string>
-    <string name="equalizer_usage_warning">Ander 팀은 MetroEQ 사용에 대해 어떠한 책임도 지지 않습니다.</string>
+    <string name="equalizer_usage_warning">Ander 팀은 이퀄라이저 사용에 대해 어떠한 책임도 지지 않습니다.</string>
     <string name="playlist_cover_updated">재생목록 커버 변경됨</string>
     <string name="playlist_cover_removed">사용자 지정 커버 삭제됨</string>
     <string name="login">로그인</string>

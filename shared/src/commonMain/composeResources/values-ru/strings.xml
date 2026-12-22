@@ -385,8 +385,6 @@
     <string name="support_prompt_never_show">Больше не показывать</string>
     <string name="credits_license_name">Лицензия</string>
     <string name="credits_license_desc">Metrolist распространяется под лицензией GPL-3.0</string>
-    <string name="credits_collaborators_section">Соавторы</string>
-    <string name="credits_leads_section">Ведущие</string>
     <string name="credits_creator_section">Создатель</string>
     <string name="devmode_already_active" translatable="true">Режим разработчика уже активен</string>
     <!-- Discord Settings -->
@@ -891,7 +889,7 @@
     <string name="eq_disabled">Отключён</string>
     <string name="no_profiles">Профилей эквалайзера нет</string>
     <string name="import_profile">Импортировать профиль</string>
-    <string name="edit_in_metroeq">Изменить в MetroEQ</string>
+    <string name="edit_in_metroeq">Изменить в эквалайзере</string>
     <string name="system_equalizer">Системный эквалайзер</string>
     <string name="eq_wizard">Мастер AutoEQ</string>
     <string name="import_from_file">Импортировать из файла</string>
@@ -920,8 +918,6 @@
     <string name="updates_status_current">Обновлено до Ander %1$s</string>
     <string name="updates_auto_check">Автоматически проверять на наличие обновлений</string>
     <string name="updates_notifications">Уведомления об обновлениях</string>
-    <string name="updates_nightly_builds">Ночные сборки</string>
-    <string name="updates_nightly_builds_desc">После каждого изменения будет создаваться новая сборка. Ночные сборки могут быть нестабильными.</string>
     <string name="updates_share_app">Поделиться приложением</string>
     <string name="updates_share_apk">Поделиться APK-файлом приложения</string>
     <string name="updates_share_apk_error">Не удалось подготовить APK-файл приложения для отправки.</string>
@@ -2549,7 +2545,6 @@
     <string name="play_on_app">Воспроизвести в Ander</string>
     <string name="re_listen">Прослушать ещё раз</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Этот проект поддерживает Палестину</string>
     <string name="about_play_favorite_song">Включить любимую песню этого участника?</string>
     <string name="mini_player_subscribe_artist">Подписаться на исполнителя</string>
     <string name="mini_player_unsubscribe_artist">Отписаться от исполнителя</string>
@@ -2628,7 +2623,7 @@
     <string name="import_error_playlist_tracks_unavailable">Не удалось загрузить треки плейлиста из %1$s. Экспортируйте плейлист и вставьте список треков.</string>
     <string name="import_error_album_tracks_unavailable">Не удалось загрузить треки альбома из %1$s. Экспортируйте альбом и вставьте список треков.</string>
     <string name="audio_boost">Предусилитель</string>
-    <string name="equalizer_usage_warning">Команда Ander не несёт ответственности за использование MetroEQ.</string>
+    <string name="equalizer_usage_warning">Команда Ander не несёт ответственности за использование эквалайзера.</string>
     <string name="playlist_cover_updated">Обновлена обложка плейлиста</string>
     <string name="playlist_cover_removed">Удалена обложка плейлиста</string>
     <string name="login">Войти</string>
@@ -2699,7 +2694,7 @@
     <string name="metroeq_custom_profile">Пользовательский профиль</string>
     <string name="metroeq_peak_reduction">Защита от перегрузки: %1$s дБ</string>
     <string name="metroeq_preset_vocal">Вокал</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Эквалайзер</string>
     <string name="metroeq_preset_rock">Рок</string>
     <string name="metroeq_save_as">Сохранить как</string>
     <string name="metroeq_preset_bass">Усиление низких частот</string>

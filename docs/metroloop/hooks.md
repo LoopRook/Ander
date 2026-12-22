@@ -653,11 +653,11 @@ git -C <dir> merge upstream/main
 **Strings (T132).** Never resolve `values*/strings.xml` by hand and never hand-edit them. After the merge, with or without conflicts, let the script write them from upstream's files, then stage them:
 
 ```powershell
-python -I scripts/metroloop/rebrand_strings.py --upstream MERGE_HEAD   # before the merge commit
-git add shared/src/commonMain/composeResources scripts/metroloop/upstream-strings-base.txt
+python -I <dir>/scripts/metroloop/rebrand_strings.py --upstream MERGE_HEAD   # before the merge commit
+git -C <dir> add shared/src/commonMain/composeResources scripts/metroloop/upstream-strings-base.txt
 ```
 
-If the merge already committed (no conflicts), pass the upstream commit instead of `MERGE_HEAD` and commit the result. The script prints any sentence in `OVERRIDES` that upstream reworded: give that entry its new text and run it again. `MetroLoopStringsDriftTest` fails while any strings file is not "upstream + script". See `rebranding.md`.
+If the merge already committed (no conflicts), pass the upstream commit instead of `MERGE_HEAD` and commit the result. If it ends with exit code 4, upstream reworded or removed a sentence in `OVERRIDES`: it prints which; give that entry its new text and run it again (the recorded commit is only updated then). `MetroLoopStringsDriftTest` fails while any strings file is not "upstream + script". See `rebranding.md`.
 
 **Old app icons.** Ander deleted Metrolist's icon drawables, so upstream edits to them show as "deleted by us" conflicts. Keep them deleted:
 

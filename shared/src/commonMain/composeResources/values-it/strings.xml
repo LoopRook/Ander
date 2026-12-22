@@ -375,8 +375,6 @@
     <string name="support_prompt_never_show">Non mostrarmelo più</string>
     <string name="credits_license_name">Licenza</string>
     <string name="credits_license_desc">Metrolist è concesso in licenza sotto GPL-3.0</string>
-    <string name="credits_collaborators_section">Collaboratori</string>
-    <string name="credits_leads_section">Responsabili</string>
     <string name="credits_creator_section">Creatore</string>
     <string name="devmode_already_active" translatable="true">La modalità sviluppatore è già attiva</string>
     <!-- Discord Settings -->
@@ -875,7 +873,7 @@
     <string name="eq_disabled">Disabilitato</string>
     <string name="no_profiles">Nessun profilo equalizzatore</string>
     <string name="import_profile">Importa profilo</string>
-    <string name="edit_in_metroeq">Modifica in MetroEQ</string>
+    <string name="edit_in_metroeq">Modifica nell’equalizzatore</string>
     <string name="system_equalizer">Equalizzatore di sistema</string>
     <string name="eq_wizard">Configurazione guidata AutoEQ</string>
     <string name="import_from_file">Importa da file</string>
@@ -904,8 +902,6 @@
     <string name="updates_status_current">Aggiornato a Ander %1$s</string>
     <string name="updates_auto_check">Controlla automaticamente gli aggiornamenti</string>
     <string name="updates_notifications">Notifiche d'aggiornamento</string>
-    <string name="updates_nightly_builds">Versioni nightly</string>
-    <string name="updates_nightly_builds_desc">Ricevi una nuova versione a ogni cambiamento. Le versioni nightly potrebbero essere instabili.</string>
     <string name="updates_share_app">Condividi app</string>
     <string name="updates_share_apk">Condividi APK app</string>
     <string name="updates_share_apk_error">Impossibile preparare l'APK per la condivisione.</string>
@@ -2508,7 +2504,6 @@
     <string name="play_on_app">Riproduci su Ander</string>
     <string name="re_listen">Riascolta</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Questo progetto supporta la Palestina</string>
     <string name="about_play_favorite_song">Vuoi riprodurre il suo brano preferito?</string>
     <string name="mini_player_subscribe_artist">Iscriviti all'artista</string>
     <string name="mini_player_unsubscribe_artist">Disiscriviti dall'artista</string>
@@ -2584,7 +2579,7 @@
     <string name="import_error_playlist_tracks_unavailable">Impossibile caricare i brani della playlist da %1$s. Esporta la playlist e incolla l'elenco dei brani.</string>
     <string name="import_error_album_tracks_unavailable">Impossibile caricare i brani dell'album da %1$s. Esporta l'album e incolla l'elenco dei brani.</string>
     <string name="audio_boost">Preamplificazione</string>
-    <string name="equalizer_usage_warning">Il team di Ander non si assume alcuna responsabilità per l’uso di MetroEQ.</string>
+    <string name="equalizer_usage_warning">Il team di Ander non si assume alcuna responsabilità per l’uso dell’equalizzatore.</string>
     <string name="playlist_cover_updated">Copertina playlist aggiornata</string>
     <string name="playlist_cover_removed">Copertina playlist rimossa</string>
     <string name="login">Accedi</string>
@@ -2655,7 +2650,7 @@
     <string name="metroeq_custom_profile">Profilo personalizzato</string>
     <string name="metroeq_peak_reduction">Protezione picchi: %1$s dB</string>
     <string name="metroeq_preset_vocal">Voce</string>
-    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq">Equalizzatore</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Salva con nome</string>
     <string name="metroeq_preset_bass">Bassi potenziati</string>

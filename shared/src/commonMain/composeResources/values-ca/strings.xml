@@ -348,8 +348,6 @@
     <string name="sponsor_developer">Patrocina el desenvolupador</string>
     <string name="credits_license_name">Llicència</string>
     <string name="credits_license_desc">Metrolist està sota la llicència GPL-3.0.</string>
-    <string name="credits_collaborators_section">Col·laboradors</string>
-    <string name="credits_leads_section">Responsables</string>
     <string name="credits_creator_section">Creador</string>
     <string name="devmode_already_active" translatable="true">El mode de desenvolupament ja està activat</string>
     <!-- Discord Settings -->
@@ -706,7 +704,7 @@
     <string name="eq_disabled">Deshabilitat</string>
     <string name="no_profiles">Sense perfils d’equalitzador</string>
     <string name="import_profile">Importa perfil</string>
-    <string name="edit_in_metroeq">Edita a MetroEQ</string>
+    <string name="edit_in_metroeq">Edita a l’equalitzador</string>
     <string name="system_equalizer">Equalitzador del sistema</string>
     <string name="eq_wizard">Assistent AutoEQ</string>
     <string name="import_from_file">Importa des del fitxer</string>
@@ -2165,7 +2163,6 @@
     <string name="play_on_app">Reprodueix a Ander</string>
     <string name="re_listen">Reescolta</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Aquest projecte es solidaritza amb Palestina</string>
     <string name="about_play_favorite_song">Vols reproduir la seva cançó preferida?</string>
     <string name="mini_player_subscribe_artist">Subscriu-te a l’artista</string>
     <string name="mini_player_unsubscribe_artist">Cancel·la la subscripció a l’artista</string>
@@ -2216,7 +2213,7 @@
     <string name="import_error_playlist_tracks_unavailable">No s’han pogut carregar les cançons de la llista de reproducció de %1$s. Exporteu la llista de reproducció i enganxeu la llista de cançons.</string>
     <string name="import_error_album_tracks_unavailable">No s’han pogut carregar les cançons de l’àlbum de %1$s. Exporteu l’àlbum i enganxeu la llista de cançons.</string>
     <string name="audio_boost">Preamplificació</string>
-    <string name="equalizer_usage_warning">L’equip d’Ander no es fa responsable de l’ús que facis de MetroEQ.</string>
+    <string name="equalizer_usage_warning">L’equip d’Ander no es fa responsable de l’ús que facis de l’equalitzador.</string>
     <string name="playlist_cover_updated">S’ha actualitzat la portada de la llista de reproducció</string>
     <string name="playlist_cover_removed">S’ha eliminat la portada personalitzada</string>
     <string name="login">Inicia la sessió</string>

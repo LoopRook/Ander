@@ -11,9 +11,13 @@ Ander's own strings live in values/metroloop_strings.xml, which this script does
     python -I scripts/metroloop/rebrand_strings.py --self-test          # check the script's own rules
 
 The Metrolist commit the files come from is recorded in upstream-strings-base.txt (--upstream updates it). What it does:
-removes the icon-picker and licence-line strings from the English base (REMOVED_KEYS), swaps the name "Metrolist" (and "MetroLoop") for
+removes strings Ander deleted (REMOVED_KEYS, REMOVED_EVERYWHERE), swaps the name "Metrolist" (and "MetroLoop") for
 "Ander" (keys in metrolist-name-allowlist.txt keep it), repairs grammar (FIXUPS) and rewrites a few sentences
 (OVERRIDES). Running it twice changes nothing more.
+
+Exit codes: 0 done (or nothing differs); 1 a real failure, or --check found a difference; 3 --check cannot run here (no
+git, or the upstream commit is not in this clone); 4 an OVERRIDES entry no longer matches and needs new wording. The
+base file is written only on 0.
 """
 
 import argparse
@@ -28,51 +32,77 @@ RESOURCES = REPO / "shared" / "src" / "commonMain" / "composeResources"
 ALLOWLIST = HERE / "metrolist-name-allowlist.txt"
 UPSTREAM_BASE = HERE / "upstream-strings-base.txt"
 CANNOT_CHECK = 3  # exit code; MetroLoopStringsDriftTest skips on it
+REWORD = 4  # exit code; the upstream sync goes on to the gate, which fails on it
 RESOURCES_PATH = "shared/src/commonMain/composeResources"
 
-# Strings Ander drops from the English base: Metrolist's icon picker (its icons must not come back, MetroLoopLogoGuardTest) and the licence
-# line that names MetrolistGroup. Every other string Ander does not show stays, unused.
-REMOVED_KEYS = re.compile(r"app_icon_\w+|appearance_app_icon_credit|account_menu_license")
+# Strings Ander drops from the English base: Metrolist's icon picker (its icons must not come back,
+# MetroLoopLogoGuardTest) and the licence line that names MetrolistGroup. The translations keep these, unused.
+REMOVED_KEYS = r"app_icon_\w+|appearance_app_icon_credit|account_menu_license"
+# Deleted by T123 from every language. Every other string Ander does not show stays, unused.
+REMOVED_EVERYWHERE = (
+    "credits_collaborators_section|credits_leads_section|stands_with_palestine|updates_nightly_builds|updates_nightly_builds_desc"
+)
+# Translator comments of the English base that Ander words differently.
+COMMENT_OVERRIDES = {"normalization, MetroEQ and crossfade": "normalization, the equalizer and crossfade"}
 
-# Sentences Ander words differently: (language, key) -> (find, replace, leftover). Applied after the name swap; "" is the
-# English base folder. If "leftover" still matches, Metrolist reworded the string and the entry needs a new "find".
+# Sentences Ander words differently: (language, key) -> (find, replace). Applied after the name swap; "" is the English
+# base folder. Every "find" must match Metrolist's file, or the script says the entry needs new wording.
 _CLASSIC = ("classic_recommendations_desc", "classic_recommendations_desc_desktop")  # no "like Metrolist 13"
 _CLASSIC_CLAUSES = {
     "": ", like Ander 13",
     "cs": ", stejně jako v Anderu 13",
-    "it": ", come in Ander 13",
-    "ko": "Ander 13처럼 ",
-    "ro": ", la fel ca în Ander 13",
-    "ru": ", как в Ander 13",
-    "tr": "Ander 13'teki gibi ",
-    "zh-rCN": "，就像 Ander 13 那样",
     "de": ". Wie bei Ander 13",
     "es": ", como en Ander 13",
     "es-rUS": ", como en Ander 13",
     "fi": ", kuten versiossa 13",  # "like in version 13", the name left out
     "fr": ", comme sur Ander 13",
+    "it": ", come in Ander 13",
+    "ko": "Ander 13처럼 ",
     "lol": ", liek Ander 13",
     "pl": ", tak jak w Ander 13",
     "pt-rBR": ", como no Ander 13",
+    "ro": ", la fel ca în Ander 13",
+    "ru": ", как в Ander 13",
     "sv": ", som Ander 13",
     "te": "Ander 13 లాగా, ",
+    "tr": "Ander 13'teki gibi ",
     "vi": ", giống Ander 13",
+    "zh-rCN": "，就像 Ander 13 那样",
     "zh-rTW": "像 Ander 13 一樣",
 }
-OVERRIDES = {
-    (language, key): (clause, "", r"\b13\b|13처럼")
-    for language, clause in _CLASSIC_CLAUSES.items()
-    for key in _CLASSIC
-}
-OVERRIDES.pop(("tr", "classic_recommendations_desc_desktop"))  # the Turkish desktop sentence never had the clause
+OVERRIDES = {(language, key): (clause, "") for language, clause in _CLASSIC_CLAUSES.items() for key in _CLASSIC}
+del OVERRIDES[("tr", "classic_recommendations_desc_desktop")]  # the Turkish desktop sentence never had the clause
 # The long Swedish sentence words it differently and ends in a full stop, which stays.
-OVERRIDES[("sv", "classic_recommendations_desc")] = (", precis som i Ander 13", "", r"\b13\b")
-for _language in ("", "en"):
-    OVERRIDES[(_language, "metroeq")] = ("MetroEQ", "Equalizer", "MetroEQ")
-    OVERRIDES[(_language, "equalizer_usage_warning")] = ("MetroEQ", "the equalizer", "MetroEQ")
-OVERRIDES[("", "edit_in_metroeq")] = ("MetroEQ", "the equalizer", "MetroEQ")
-OVERRIDES[("", "backup_filename_prefix")] = ("Ander-backup", "ander-backup", "Ander-backup")  # a file name, lower case
-OVERRIDES[("fi", "settings_supported_links_overview")] = ("Youtube", "YouTube", "Youtube")
+OVERRIDES[("sv", "classic_recommendations_desc")] = (", precis som i Ander 13", "")
+
+# Ander calls MetroEQ "the equalizer", in each language's own word. language -> (title, edit, warning); None where
+# Metrolist has no translation that names MetroEQ.
+_EQUALIZER = {
+    "": (("MetroEQ", "Equalizer"), ("MetroEQ", "the equalizer"), ("MetroEQ", "the equalizer")),
+    "ca": (None, ("MetroEQ", "l’equalitzador"), ("de MetroEQ", "de l’equalitzador")),
+    "cs": (("MetroEQ", "Ekvalizér"), ("MetroEQ", "ekvalizéru"), ("MetroEQ", "ekvalizéru")),
+    "de": (("MetroEQ", "Equalizer"), ("In MetroEQ", "Im Equalizer"), ("von MetroEQ", "des Equalizers")),
+    "en": (("MetroEQ", "Equalizer"), None, ("MetroEQ", "the equalizer")),
+    "es": (None, ("MetroEQ", "el ecualizador"), ("de MetroEQ", "del ecualizador")),
+    "es-rUS": (None, ("MetroEQ", "el ecualizador"), ("de MetroEQ", "del ecualizador")),
+    "fr": (("MetroEQ", "Égaliseur"), ("MetroEQ", "l’égaliseur"), ("MetroEQ", "l’égaliseur")),
+    "in": (None, ("MetroEQ", "ekualiser"), ("MetroEQ", "ekualiser")),
+    "it": (("MetroEQ", "Equalizzatore"), ("in MetroEQ", "nell’equalizzatore"), ("di MetroEQ", "dell’equalizzatore")),
+    "ko": (None, ("MetroEQ", "이퀄라이저"), ("MetroEQ", "이퀄라이저")),
+    "lol": (("MetroEQ", "Equalizr"), ("MetroEQ", "teh equalizr"), ("MetroEQ", "teh equalizr")),
+    "pl": (("MetroEQ", "Korektor"), ("MetroEQ", "korektorze"), ("MetroEQ", "korektora")),
+    "pt-rBR": (None, ("MetroEQ", "equalizador"), None),
+    "ro": (("MetroEQ", "Egalizator"), ("MetroEQ", "egalizator"), ("MetroEQ", "egalizatorului")),
+    "ru": (("MetroEQ", "Эквалайзер"), ("MetroEQ", "эквалайзере"), ("MetroEQ", "эквалайзера")),
+    "tr": (None, ("MetroEQ'da", "Ekolayzerde"), ("MetroEQ", "ekolayzer")),
+    "vi": (None, ("MetroEQ", "bộ chỉnh âm"), ("MetroEQ", "bộ chỉnh âm")),
+}
+for _language, _texts in _EQUALIZER.items():
+    for _key, _change in zip(("metroeq", "edit_in_metroeq", "equalizer_usage_warning"), _texts):
+        if _change:
+            OVERRIDES[(_language, _key)] = _change
+OVERRIDES[("", "backup_filename_prefix")] = ("Ander-backup", "ander-backup")  # a file name, lower case
+OVERRIDES[("fi", "settings_supported_links_overview")] = ("Youtube", "YouTube")
 
 NAME = re.compile(r"metrolist|metroloop", re.IGNORECASE)
 ELEMENT = re.compile(r"(<(?P<tag>string|item)(?![\w-])(?P<attrs>[^>]*)>)(?P<text>.*?)(</(?P=tag)>)", re.DOTALL)
@@ -113,8 +143,8 @@ def allowed_keys():
     (for the Kotlin literal test; ignored here)."""
     keys = set()
     for line in ALLOWLIST.read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line and not line.startswith("code:"):
+        line = line.split(" # ")[0].strip()  # as MetroLoopBrandNameTest reads it
+        if line and not line.startswith(("#", "code:")):
             keys.add(line)
     return keys
 
@@ -145,38 +175,64 @@ def self_test():
     assert out == '<!-- Metrolist -->\n<string name="a">Ander <!-- c Metrolist --></string>\n<string name="b">Metrolist</string>', out
     assert transform('<string name="b">Metrolist</string>', "pl", {"pl:b"})[0] == '<string name="b">Metrolist</string>'
     source = '<r>\n    <string name="app_icon_x">X</string>\n    <string name="metroeq">MetroEQ</string>\n</r>\n'
-    out, stale = transform(source, "", set())
-    assert out == '<r>\n    <string name="metroeq">Equalizer</string>\n</r>\n' and not stale, out
+    out = transform(source, "", set())[0]
+    assert out == '<r>\n    <string name="metroeq">Equalizer</string>\n</r>\n', out
     assert transform(out, "", set())[0] == out
-    reworded = '<string name="classic_recommendations_desc">Just like Metrolist version 13</string>'
-    assert transform(reworded, "", set())[1] == ["classic_recommendations_desc"]
+    for text in ("Just like Metrolist 14", "Reworded"):
+        reworded = f'<string name="classic_recommendations_desc">{text}</string>'
+        assert "classic_recommendations_desc" in transform(reworded, "", set(), from_upstream=True)[1]
+    assert "metroeq" in transform("<r></r>", "", set(), from_upstream=True)[1]  # a key Metrolist dropped or renamed
+    commented = '<!-- <string name="metroeq">MetroEQ</string> -->\n<string name="metroeq">MetroEQ</string>\n'
+    assert transform(commented, "", set())[0] == commented.replace('\n<string name="metroeq">MetroEQ<', '\n<string name="metroeq">Equalizer<')
+    heading = '<r>\n    <!-- Icons -->\n    <!-- Translators: x -->\n    <string name="app_icon_x">X</string>\n</r>\n'
+    assert transform(heading, "", set())[0] == "<r>\n    <!-- Icons -->\n</r>\n"
     assert swap("Hrať na Metroliste", "sk") == "Hrať v aplikácii Ander"
     assert swap("Ändra Metrolists inställningar", "sv") == "Ändra inställningarna för Ander"
     assert swap("Skapa Metrolistsäkerhetskopia", "sv") == "Skapa Ander-säkerhetskopia"
     print("self-test ok")
 
 
-# The translator comment on the line above goes with its string.
-ENTRY = r'(?:^[ \t]*<!--(?:(?!-->).)*-->[ \t]*\n)?^[ \t]*<(?P<tag>string|plurals|string-array)\b[^>]*?\bname="(?:%s)"[^>]*?(?:/>|(?<!/)>.*?</(?P=tag)>)[ \t]*\n'
-REMOVED_ENTRY = re.compile(ENTRY % REMOVED_KEYS.pattern, re.MULTILINE | re.DOTALL)
+# The translator comment on the line above goes with its string. Comments are masked first (\x00T3\x00 is a
+# "Translators:" comment, \x00C4\x00 any other), so nothing inside one is ever read or changed.
+COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+MASK = re.compile(r"\x00[TC](\d+)\x00")
 
 
-def transform(source, language, keep):
-    """One file of Metrolist's, as Ander writes it. Returns the text and the OVERRIDES keys that no longer apply."""
-    if not language:  # the translations keep them, unused, as they always have
-        source = REMOVED_ENTRY.sub("", source)
-    text = rewrite(source, language, keep)
+def removed_entry(keys):
+    return re.compile(
+        r"(?:^[ \t]*\x00T\d+\x00[ \t]*\n)?^[ \t]*<(?P<tag>string|plurals|string-array)\b[^>]*?"
+        rf'\bname="(?:{keys})"[^>]*?(?:/>|(?<!/)>.*?</(?P=tag)>)[ \t]*\n',
+        re.MULTILINE | re.DOTALL,
+    )
+
+
+def transform(source, language, keep, from_upstream=False):
+    """One file of Metrolist's, as Ander writes it. Returns the text and, for a file fresh from Metrolist, the
+    OVERRIDES keys that matched nothing."""
+    comments = []
+
+    def mask(match):
+        comment = match.group(0)
+        if not language:
+            for find, replace in COMMENT_OVERRIDES.items():
+                comment = comment.replace(find, replace)
+        comments.append(comment)
+        kind = "T" if re.match(r"<!--\s*Translators:", comment) else "C"
+        return f"\x00{kind}{len(comments) - 1}\x00"
+
+    text = COMMENT.sub(mask, source)
+    removed = REMOVED_EVERYWHERE if language else f"{REMOVED_EVERYWHERE}|{REMOVED_KEYS}"
+    text = rewrite(removed_entry(removed).sub("", text), language, keep)
     stale = []
-    for (override_language, key), (find, replace, leftover) in OVERRIDES.items():
+    for (override_language, key), (find, replace) in OVERRIDES.items():
         if override_language != language:
             continue
-        element = re.search(r'(<string\b[^>]*\bname="%s"[^>]*>)(.*?)(</string>)' % key, text, re.DOTALL)
-        if element:
-            new = element.group(2).replace(find, replace)
-            if re.search(leftover, new):
-                stale.append(key)
-            text = text[: element.start(2)] + new + text[element.end(2) :]
-    return text, stale
+        element = re.search(r'(<string\b[^>]*\bname="%s"[^>]*>)(.*?)(</string>)' % re.escape(key), text, re.DOTALL)
+        if element and find in element.group(2):
+            text = text[: element.start(2)] + element.group(2).replace(find, replace) + text[element.end(2) :]
+        elif from_upstream:
+            stale.append(key)
+    return MASK.sub(lambda m: comments[int(m.group(1))], text), stale
 
 
 def rewrite(source, language, keep):
@@ -184,7 +240,6 @@ def rewrite(source, language, keep):
     its <item>s carry the parent's key: the nearest preceding <plurals name=...>."""
     out = []
     pos = 0
-    plural_key = None
     plural_spans = [(m.start(), m.end(), m.group(1)) for m in re.finditer(r'<plurals\b[^>]*\bname="([^"]+)"[^>]*>.*?</plurals>', source, re.DOTALL)]
     array_spans = [(m.start(), m.end(), m.group(1)) for m in re.finditer(r'<string-array\b[^>]*\bname="([^"]+)"[^>]*>.*?</string-array>', source, re.DOTALL)]
     for m in ELEMENT.finditer(source):
@@ -211,16 +266,20 @@ def language_of(path):
     return path.split("/")[-2][len("values") :].lstrip("-")
 
 
+def normalise(text):
+    return text.lstrip("\ufeff").replace("\r\n", "\n")
+
+
 def git(*arguments):
     result = subprocess.run(["git", "-C", str(REPO), *arguments], capture_output=True)
     if result.returncode:
         sys.exit(f"git {' '.join(arguments)} failed: {result.stderr.decode('utf-8', 'replace').strip()}")
-    return result.stdout.decode("utf-8")
+    return normalise(result.stdout.decode("utf-8"))
 
 
 def read(path):
     with open(path, encoding="utf-8") as handle:  # universal newlines: a CRLF checkout compares equal
-        return handle.read()
+        return normalise(handle.read())
 
 
 def upstream_files(commit):
@@ -234,18 +293,18 @@ def working_files():
 
 
 def cannot_check(commit):
-    """Why --check has nothing to compare with (no git, or a shallow clone without the commit), else None."""
+    """Why --check has nothing to compare with (no git, or the commit is not in this clone), else None."""
     try:
-        if subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True).returncode == 0:
-            return None
-        shallow = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--is-shallow-repository"], capture_output=True)
+        found = subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True)
     except FileNotFoundError:
         return "git is not installed"
-    if shallow.returncode:
-        return "this is not a git checkout"
-    if shallow.stdout.strip() == b"true":
-        return f"this shallow clone does not have Metrolist's commit {commit}"
-    return None  # a full clone without it is a real problem; git says which below
+    return f"Metrolist's commit {commit} is not in this clone" if found.returncode else None
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
 
 
 def main():
@@ -272,30 +331,33 @@ def main():
     current = working_files()
     sources = upstream_files(commit) if commit else current
 
-    problems = []
-    written = 0
+    # Everything is worked out before anything is written, so a failure leaves the files as they were.
+    expected = {}
+    stale = []
     for path, source in sorted(sources.items()):
-        expected, stale = transform(source, language_of(path), keep)
-        problems += [f"{path}: OVERRIDES entry for {key} no longer applies, Metrolist reworded it" for key in stale]
-        if current.get(path) == expected:
-            continue
-        written += 1
-        if args.check:
-            problems.append(f"{path}: not the same as upstream + script")
-        else:
-            (REPO / path).parent.mkdir(parents=True, exist_ok=True)
-            with open(REPO / path, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(expected)
-    for path in sorted(set(current) - set(sources)):
-        problems.append(f"{path}: Metrolist has no such file; delete it")
+        expected[path], unmatched = transform(source, language_of(path), keep, from_upstream=commit is not None)
+        stale += [f"{path}: OVERRIDES entry for {key} matches nothing, Metrolist reworded or removed it" for key in unmatched]
+    if commit:
+        languages = {language_of(path) for path in sources}
+        stale += [f"OVERRIDES: Metrolist has no values-{language} file" for language in sorted({l for l, _ in OVERRIDES} - languages)]
+    extra = [f"{path}: Metrolist has no such file; delete it" for path in sorted(set(current) - set(sources))]
+    differ = [path for path in expected if current.get(path) != expected[path]]
 
+    if args.check:
+        problems = stale + extra + [f"{path}: not the same as upstream + script" for path in differ]
+        print("\n".join(problems + [f"{len(sources)} files, {len(differ)} differ"]))
+        return 1 if problems else 0
+    if extra:
+        print("\n".join(extra + ["nothing written"]))
+        return 1
+    for path in differ:
+        write(REPO / path, expected[path])
+    print("\n".join(stale + [f"{len(sources)} files, {len(differ)} changed"]))
+    if stale:
+        return REWORD
     if args.upstream:
-        with open(UPSTREAM_BASE, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(commit + "\n")
-    for problem in problems:
-        print(problem)
-    print(f"{len(sources)} files, {written} {'differ' if args.check else 'changed'}")
-    return 1 if problems else 0
+        write(UPSTREAM_BASE, commit + "\n")
+    return 0
 
 
 if __name__ == "__main__":

@@ -316,8 +316,6 @@
     <string name="sponsor_developer">Podrži programera</string>
     <string name="credits_license_name">Licenca</string>
     <string name="credits_license_desc">Metrolist je licenciran pod GPL-3.0</string>
-    <string name="credits_collaborators_section">Saradnici</string>
-    <string name="credits_leads_section">Vodiči</string>
     <string name="credits_creator_section">Autor</string>
     <string name="devmode_already_active" translatable="true">Režim za programere je već uključen</string>
     <!-- Discord Settings -->

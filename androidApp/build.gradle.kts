@@ -64,6 +64,10 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
                 .apply {
                     setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
                 }.newDocumentBuilder()
+        fun entries(root: Element): List<Element> = (0 until root.childNodes.length).mapNotNull { root.childNodes.item(it) as? Element }
+
+        fun key(element: Element) = "${element.tagName}/${element.getAttribute("name")}"
+
         val catalogs =
             catalogDirectory
                 .get()
@@ -76,23 +80,23 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
                     File(directory, "strings.xml").takeIf(File::isFile)?.let { file ->
                         val root = builder.parse(file).documentElement
                         // MetroLoop: T132. Ander's own strings (metroloop_*.xml) sit beside upstream's file.
+                        val owners = entries(root).associateTo(mutableMapOf()) { key(it) to file.name }
                         directory
-                            .listFiles { extra -> extra.extension == "xml" && extra.name != file.name }
+                            .listFiles { extra -> extra.name.startsWith("metroloop_") && extra.extension == "xml" }
                             .orEmpty()
                             .sortedBy { it.name }
                             .forEach { extra ->
-                                val added = builder.parse(extra).documentElement.childNodes
-                                for (index in 0 until added.length) {
-                                    root.appendChild(root.ownerDocument.importNode(added.item(index), true))
+                                entries(builder.parse(extra).documentElement).forEach { element ->
+                                    val other = owners.put(key(element), extra.name)
+                                    require(other == null) {
+                                        "${directory.name}: ${key(element)} is in both $other and ${extra.name}"
+                                    }
+                                    root.appendChild(root.ownerDocument.importNode(element, true))
                                 }
                             }
                         directory.name to root
                     }
                 }
-
-        fun entries(root: Element): List<Element> = (0 until root.childNodes.length).mapNotNull { root.childNodes.item(it) as? Element }
-
-        fun key(element: Element) = "${element.tagName}/${element.getAttribute("name")}"
         val base = entries(catalogs.single { it.first == "values" }.second).associateBy(::key)
         require(required.all(base::containsKey)) {
             "Android references missing shared strings: ${required.filterNot(base::containsKey).joinToString()}"

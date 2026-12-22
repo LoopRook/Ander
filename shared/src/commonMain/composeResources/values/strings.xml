@@ -795,9 +795,6 @@
     <string name="credits_license_desc">Metrolist is licensed under GPL-3.0</string>
     <!-- Translators: Confirmation prompt for wanna play favorite song; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Message explaining yeah; retained for translation compatibility but not currently referenced by app code. -->
-    <!-- Translators: Label for credits collaborators section in the About screen. -->
-    <string name="credits_collaborators_section">Collaborators</string>
-    <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
     <!-- Translators: Label for community and info in the About screen. -->
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
@@ -893,7 +890,7 @@
     <string name="settings_playback">Playback</string>
     <!-- Translators: Supporting text beneath the player audio option in the settings. -->
     <string name="settings_player_audio_description">Audio, transitions, queue</string>
-    <!-- Translators: Heading for loudness normalization, MetroEQ and crossfade in the Player settings. -->
+    <!-- Translators: Heading for loudness normalization, the equalizer and crossfade in the Player settings. -->
     <string name="settings_sound">Sound</string>
     <!-- Translators: Supporting text beneath the track transition fade option in the settings. -->
     <string name="track_transition_fade_desc">Fade smoothly between the current and next track</string>
@@ -1855,10 +1852,6 @@
     <string name="updates_auto_check">Automatically check for updates</string>
     <!-- Translators: Imperative action label for notifications in the update settings. -->
     <string name="updates_notifications">Update notifications</string>
-    <!-- Translators: Switch label in the update settings for receiving nightly (daily development) builds instead of stable releases. -->
-    <string name="updates_nightly_builds">Nightly builds</string>
-    <!-- Translators: Description under the nightly builds switch in the update settings. -->
-    <string name="updates_nightly_builds_desc">Get a new build after every change. Nightly builds may be unstable.</string>
     <!-- Translators: Heading for the app sharing section in the update settings. -->
     <string name="updates_share_app">Share app</string>
     <!-- Translators: Action label to share the installed Android app APK from the update settings. -->
@@ -5295,8 +5288,6 @@
     <!-- About screen -->
     <!-- Translators: Imperative action label for buy me a coffee in the About screen. -->
     <!-- Translators: Message explaining want to play their favorite song in the About screen. -->
-    <!-- Translators: Message explaining project stands with Palestine in the About screen. -->
-    <string name="stands_with_palestine">This project stands with Palestine</string>
     <!-- Translators: Snackbar shown after long-pressing a contributor in the About screen. -->
     <string name="about_play_favorite_song">Do you want to play their favorite song?</string>
     <!-- Translators: Label for about mini player follow artist in the mini player. -->

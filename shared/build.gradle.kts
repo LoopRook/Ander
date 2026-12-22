@@ -554,6 +554,12 @@ val reflectionFreeTestSuites =
     )
 
 tasks.named<Test>("desktopTest") {
+    // MetroLoop: T132. MetroLoopStringsDriftTest runs these, so a change to them must rerun the tests.
+    inputs
+        .files(
+            listOf("rebrand_strings.py", "upstream-strings-base.txt", "metrolist-name-allowlist.txt")
+                .map { rootProject.file("scripts/metroloop/$it") },
+        ).withPathSensitivity(PathSensitivity.RELATIVE)
     filter { reflectionFreeTestSuites.forEach(::excludeTestsMatching) }
     systemProperty("metrolist.test.withoutReflection", "true")
     systemProperty("io.ktor.development", "true")

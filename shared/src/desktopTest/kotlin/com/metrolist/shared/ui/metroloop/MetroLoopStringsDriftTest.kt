@@ -2,7 +2,7 @@
  * MetroLoop (Metrolist fork), GPL-3.0.
  * MetroLoop: T132. Every strings.xml in the values folders is Metrolist's file run through
  * scripts/metroloop/rebrand_strings.py. This fails when one was edited by hand or a sync skipped the script. It is
- * skipped, with the reason, where it cannot run: no Python, no git, or a shallow clone without Metrolist's commit.
+ * skipped, with the reason, where it cannot run: no Python, no git, or a clone without Metrolist's commit.
  */
 
 package com.metrolist.shared.ui.metroloop
@@ -35,7 +35,7 @@ class MetroLoopStringsDriftTest {
 
     @Test
     fun stringsAreUpstreamPlusTheScript() {
-        val python = listOf("python3", "python").firstOrNull(::isPython3)
+        val python = listOf("python3", "python", "py").firstOrNull(::isPython3)
         skipUnless(python != null, "no Python 3 on the PATH")
         val process =
             ProcessBuilder(python!!, "-I", "scripts/metroloop/rebrand_strings.py", "--check")

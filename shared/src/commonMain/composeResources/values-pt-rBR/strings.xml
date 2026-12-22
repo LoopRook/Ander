@@ -375,8 +375,6 @@
     <string name="support_prompt_never_show">Não mostrar isso novamente</string>
     <string name="credits_license_name">Licença</string>
     <string name="credits_license_desc">Metrolist é licenciado sob a GPL-3.0</string>
-    <string name="credits_collaborators_section">Colaboradores</string>
-    <string name="credits_leads_section">Líderes</string>
     <string name="credits_creator_section">Criador</string>
     <string name="devmode_already_active" translatable="true">O modo de desenvolvedor já está ativo</string>
     <!-- Discord Settings -->
@@ -875,7 +873,7 @@
     <string name="eq_disabled">Desativado</string>
     <string name="no_profiles">Sem perfis de equalizador</string>
     <string name="import_profile">Importar perfil</string>
-    <string name="edit_in_metroeq">Editar no MetroEQ</string>
+    <string name="edit_in_metroeq">Editar no equalizador</string>
     <string name="system_equalizer">Equalizador do sistema</string>
     <string name="eq_wizard">Assistente AutoEQ</string>
     <string name="import_from_file">Importar do arquivo</string>
@@ -904,8 +902,6 @@
     <string name="updates_status_current">Atualizado para o Ander %1$s</string>
     <string name="updates_auto_check">Automaticamente buscar por atualizações</string>
     <string name="updates_notifications">Notificações de atualização</string>
-    <string name="updates_nightly_builds">Versões nightly</string>
-    <string name="updates_nightly_builds_desc">Receba uma nova versão após cada alteração. As versões Nightly podem ser instáveis.</string>
     <string name="updates_share_app">Compartilhar app</string>
     <string name="updates_share_apk">Compartilhar o APK do app</string>
     <string name="updates_share_apk_error">Não foi possível preparar o APK do app para compartilhar.</string>
@@ -2362,7 +2358,6 @@
     <string name="play_on_app">Reproduzir no Ander</string>
     <string name="re_listen">Ouvir novamente</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Este projeto está com a Palestina</string>
     <string name="about_play_favorite_song">Você quer tocar a música favorita deles?</string>
     <string name="mini_player_subscribe_artist">Inscrever-se no artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar inscrição no artista</string>

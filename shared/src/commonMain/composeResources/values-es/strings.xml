@@ -375,8 +375,6 @@
     <string name="support_prompt_never_show">No vuelvas a mostrar esto nunca más</string>
     <string name="credits_license_name">Licencia</string>
     <string name="credits_license_desc">Metrolist se distribuye bajo la licencia GPL-3.0</string>
-    <string name="credits_collaborators_section">Colaboradores</string>
-    <string name="credits_leads_section">Líderes</string>
     <string name="credits_creator_section">Creador</string>
     <string name="devmode_already_active" translatable="true">Modo desarrollador ya activo</string>
     <!-- Discord Settings -->
@@ -863,7 +861,7 @@
     <string name="eq_disabled">Deshabilitado</string>
     <string name="no_profiles">No hay perfiles de ecualizador</string>
     <string name="import_profile">Importar perfil</string>
-    <string name="edit_in_metroeq">Editar en MetroEQ</string>
+    <string name="edit_in_metroeq">Editar en el ecualizador</string>
     <string name="system_equalizer">Ecualizador del sistema</string>
     <string name="eq_wizard">Asistente AutoEQ</string>
     <string name="import_from_file">Importar desde archivo</string>
@@ -2386,7 +2384,6 @@
     <string name="play_on_app">Reproducir en Ander</string>
     <string name="re_listen">Escuchar de nuevo</string>
     <!-- About screen -->
-    <string name="stands_with_palestine">Este proyecto está con Palestina</string>
     <string name="about_play_favorite_song">¿Quieres poner su canción favorita?</string>
     <string name="mini_player_subscribe_artist">Suscribirse al artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar suscripción al artista</string>
@@ -2446,7 +2443,7 @@
     <string name="import_error_playlist_tracks_unavailable">No se pudieron cargar las canciones de la lista de reproducción de %1$s. Exporta la lista de reproducción y pega la lista de canciones.</string>
     <string name="import_error_album_tracks_unavailable">No se pudieron cargar las canciones del álbum de %1$s. Exporta el álbum y pega la lista de canciones.</string>
     <string name="audio_boost">Preamplificador</string>
-    <string name="equalizer_usage_warning">El equipo de Ander no asume ninguna responsabilidad por el uso que hagas de MetroEQ.</string>
+    <string name="equalizer_usage_warning">El equipo de Ander no asume ninguna responsabilidad por el uso que hagas del ecualizador.</string>
     <string name="playlist_cover_updated">Se ha actualizado la portada de la lista de reproducción</string>
     <string name="playlist_cover_removed">Se ha eliminado la portada personalizada</string>
     <string name="login">Iniciar sesión</string>

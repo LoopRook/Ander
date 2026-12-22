@@ -324,8 +324,6 @@
     <string name="sponsor_developer">विकासकर्तालाई प्रायोजन गर्नुहोस्</string>
     <string name="credits_license_name">लाइसेन्स</string>
     <string name="credits_license_desc">मेट्रोलिस्ट GPL-3.0 लाइसेन्स अन्तर्गत लाइसेन्स गरिएको छ</string>
-    <string name="credits_collaborators_section">सहयोगीहरू</string>
-    <string name="credits_leads_section">प्रमुखहरू</string>
     <string name="credits_creator_section">निर्माता</string>
     <string name="devmode_already_active" translatable="true">डेभलपर मोड पहिले नै सक्रिय छ</string>
     <!-- Discord Settings -->
