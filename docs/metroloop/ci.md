@@ -79,7 +79,7 @@ It requires a tag of the form `vMAJOR.MINOR.PATCH` whose version equals `appVers
 release's; anything else fails before building. It writes the `versionCode` into the release body for the updater. The tag is the version the updater
 compares against, so a mismatch would ship an APK that never updates.
 
-It then decodes the keystore, builds `:androidApp:assembleRelease` with the same environment
+It then decodes the keystore, builds `:androidApp:assembleStandardRelease` (Metrolist's `standard` flavor; the `foss` flavor is not shipped) with the same environment
 variables `androidApp/build.gradle.kts` reads (`KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
 `KEY_PASSWORD`), verifies the APK with `apksigner`, and publishes a GitHub release containing:
 
