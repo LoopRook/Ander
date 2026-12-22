@@ -236,8 +236,8 @@
     <string name="auto_load_more">Ladda fler låtar automatiskt</string>
     <string name="auto_load_more_desc">Lägg automatiskt till liknande låtar i radio- och mixköer när de närmar sig slutet</string>
     <string name="classic_recommendations">Klassiska rekommendationer</string>
-    <string name="classic_recommendations_desc">Skapa snabbval utifrån din egen lyssningshistorik och spela upp ditt personliga YouTube-kö-innehåll i ordning, precis som i Ander 13.</string>
-    <string name="classic_recommendations_desc_desktop">Spela upp ditt personliga YouTube-innehåll i tur och ordning, som Ander 13</string>
+    <string name="classic_recommendations_desc">Skapa snabbval utifrån din egen lyssningshistorik och spela upp ditt personliga YouTube-kö-innehåll i ordning.</string>
+    <string name="classic_recommendations_desc_desktop">Spela upp ditt personliga YouTube-innehåll i tur och ordning</string>
     <string name="skip_silence">Hoppa över tystnad</string>
     <string name="audio_normalization">Ljudnormalisering</string>
     <string name="auto_skip_next_on_error">Hoppa automatiskt till nästa låt när ett fel uppstår</string>

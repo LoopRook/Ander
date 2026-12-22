@@ -236,8 +236,8 @@
     <string name="auto_load_more">Ähnliche Songs automatisch laden</string>
     <string name="auto_load_more_desc">Automatisch ähnliche Songs zu Radio- oder Mixwarteschlangen hinzufügen, wenn sie sich dem Ende nähern</string>
     <string name="classic_recommendations">Klassische Empfehlungen</string>
-    <string name="classic_recommendations_desc">Baue die Kurzwahl basierend auf deinem eigenen Hörverlauf und spiele deine persönliche YouTube „Als nächstes“ der Reihe nach ab. Wie bei Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Spiele deine Persönliche YouTube „Als nächstes“ der Reihe nach ab. Wie bei Ander 13</string>
+    <string name="classic_recommendations_desc">Baue die Kurzwahl basierend auf deinem eigenen Hörverlauf und spiele deine persönliche YouTube „Als nächstes“ der Reihe nach ab</string>
+    <string name="classic_recommendations_desc_desktop">Spiele deine Persönliche YouTube „Als nächstes“ der Reihe nach ab</string>
     <string name="skip_silence">Stille überspringen</string>
     <string name="audio_normalization">Audio-Normalisierung</string>
     <string name="auto_skip_next_on_error">Bei Fehlern zum nächsten Song springen</string>

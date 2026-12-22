@@ -236,8 +236,8 @@
     <string name="auto_load_more">Auto-add similar songz</string>
     <string name="auto_load_more_desc">Auto-add similar songz to radio an mix kyooz when dey near teh end</string>
     <string name="classic_recommendations">Classic recommendationz</string>
-    <string name="classic_recommendations_desc">Maek kwik pickz frum ur own lissenin histry an play ur purrsonal YouTube up next in order, liek Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Play ur purrsonal YouTube up next in order, liek Ander 13</string>
+    <string name="classic_recommendations_desc">Maek kwik pickz frum ur own lissenin histry an play ur purrsonal YouTube up next in order</string>
+    <string name="classic_recommendations_desc_desktop">Play ur purrsonal YouTube up next in order</string>
     <string name="skip_silence">Skip teh silence</string>
     <string name="audio_normalization">Audio normalization</string>
     <string name="auto_skip_next_on_error">Skip to next song on error</string>

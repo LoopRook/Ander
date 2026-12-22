@@ -256,8 +256,8 @@
     <string name="auto_load_more">Automatycznie dodawaj podobne utwory</string>
     <string name="auto_load_more_desc">Automatycznie dodaje podobne utwory do kolejek radia i składanek, gdy dobiegają końca</string>
     <string name="classic_recommendations">Klasyczne rekomendacje</string>
-    <string name="classic_recommendations_desc">Tworzy Szybki wybór na podstawie Twojej historii słuchania i odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei, tak jak w Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei, tak jak w Ander 13</string>
+    <string name="classic_recommendations_desc">Tworzy Szybki wybór na podstawie Twojej historii słuchania i odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei</string>
+    <string name="classic_recommendations_desc_desktop">Odtwarza spersonalizowaną kolejkę Następne z YouTube po kolei</string>
     <string name="skip_silence">Pomiń ciszę</string>
     <string name="audio_normalization">Normalizacja audio</string>
     <string name="auto_skip_next_on_error">Przejdź do następnego utworu w przypadku wystąpienia błędu</string>

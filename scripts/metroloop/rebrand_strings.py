@@ -27,6 +27,7 @@ REPO = HERE.parent.parent
 RESOURCES = REPO / "shared" / "src" / "commonMain" / "composeResources"
 ALLOWLIST = HERE / "metrolist-name-allowlist.txt"
 UPSTREAM_BASE = HERE / "upstream-strings-base.txt"
+CANNOT_CHECK = 3  # exit code; MetroLoopStringsDriftTest skips on it
 RESOURCES_PATH = "shared/src/commonMain/composeResources"
 
 # Strings Ander drops from the English base: Metrolist's icon picker (its icons must not come back, MetroLoopLogoGuardTest) and the licence
@@ -45,6 +46,18 @@ _CLASSIC_CLAUSES = {
     "ru": ", как в Ander 13",
     "tr": "Ander 13'teki gibi ",
     "zh-rCN": "，就像 Ander 13 那样",
+    "de": ". Wie bei Ander 13",
+    "es": ", como en Ander 13",
+    "es-rUS": ", como en Ander 13",
+    "fi": ", kuten versiossa 13",  # "like in version 13", the name left out
+    "fr": ", comme sur Ander 13",
+    "lol": ", liek Ander 13",
+    "pl": ", tak jak w Ander 13",
+    "pt-rBR": ", como no Ander 13",
+    "sv": ", som Ander 13",
+    "te": "Ander 13 లాగా, ",
+    "vi": ", giống Ander 13",
+    "zh-rTW": "像 Ander 13 一樣",
 }
 OVERRIDES = {
     (language, key): (clause, "", r"\b13\b|13처럼")
@@ -52,6 +65,8 @@ OVERRIDES = {
     for key in _CLASSIC
 }
 OVERRIDES.pop(("tr", "classic_recommendations_desc_desktop"))  # the Turkish desktop sentence never had the clause
+# The long Swedish sentence words it differently and ends in a full stop, which stays.
+OVERRIDES[("sv", "classic_recommendations_desc")] = (", precis som i Ander 13", "", r"\b13\b")
 for _language in ("", "en"):
     OVERRIDES[(_language, "metroeq")] = ("MetroEQ", "Equalizer", "MetroEQ")
     OVERRIDES[(_language, "equalizer_usage_warning")] = ("MetroEQ", "the equalizer", "MetroEQ")
@@ -218,6 +233,21 @@ def working_files():
     return {p.relative_to(REPO).as_posix(): read(p) for p in sorted((REPO / RESOURCES_PATH).glob("values*/strings.xml"))}
 
 
+def cannot_check(commit):
+    """Why --check has nothing to compare with (no git, or a shallow clone without the commit), else None."""
+    try:
+        if subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True).returncode == 0:
+            return None
+        shallow = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--is-shallow-repository"], capture_output=True)
+    except FileNotFoundError:
+        return "git is not installed"
+    if shallow.returncode:
+        return "this is not a git checkout"
+    if shallow.stdout.strip() == b"true":
+        return f"this shallow clone does not have Metrolist's commit {commit}"
+    return None  # a full clone without it is a real problem; git says which below
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
@@ -235,6 +265,10 @@ def main():
         commit = git("rev-parse", "--verify", f"{args.upstream}^{{commit}}").strip()
     elif args.check:
         commit = read(UPSTREAM_BASE).strip()
+        reason = cannot_check(commit)
+        if reason:
+            print(f"not checked: {reason}")
+            return CANNOT_CHECK
     current = working_files()
     sources = upstream_files(commit) if commit else current
 

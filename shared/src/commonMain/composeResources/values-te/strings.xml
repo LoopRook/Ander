@@ -235,8 +235,8 @@
     <string name="persistent_queue_desc">యాప్ తెరిచినప్పుడు మీ ముందున్న క్యూను పునరుద్ధరించండి</string>
     <string name="auto_load_more">స్వయంగా మరిన్ని పాటలను జోడిస్తుంది</string>
     <string name="auto_load_more_desc">రేడియో, మిక్స్ క్యూలు ముగింపుకు చేరుకున్నప్పుడు స్వయంగా ఇలాంటి పాటలను జోడించండి</string>
-    <string name="classic_recommendations_desc">Ander 13 లాగా, మీరు వింటున్న పాటల నుండి మీ త్వరిత ఎంపికను చేర్చండి, మరియు మీ YouTube నుండి తర్వాత వచ్చే పాటలను వినండి</string>
-    <string name="classic_recommendations_desc_desktop">Ander 13 లాగా, మీ YouTube నుండి తర్వాత వచ్చే పాటలను వినండి</string>
+    <string name="classic_recommendations_desc">మీరు వింటున్న పాటల నుండి మీ త్వరిత ఎంపికను చేర్చండి, మరియు మీ YouTube నుండి తర్వాత వచ్చే పాటలను వినండి</string>
+    <string name="classic_recommendations_desc_desktop">మీ YouTube నుండి తర్వాత వచ్చే పాటలను వినండి</string>
     <string name="skip_silence">నిశ్శబ్దాన్ని దాటవేయి</string>
     <string name="audio_normalization">ఆడియో సాధారణీకరణ</string>
     <string name="auto_skip_next_on_error">లోపం వచ్చినప్పుడు తరవాత పాటకు దాటేస్తుంది</string>

@@ -32,7 +32,9 @@ The script:
 
 To change the words of a Metrolist string, add it to `OVERRIDES` and run the script again. Ander's own strings go in
 `values/metroloop_strings.xml`. The Metrolist commit the files come from is in `scripts/metroloop/upstream-strings-base.txt`.
-`MetroLoopStringsDriftTest` runs `--check` in the desktop tests (it needs Python on the PATH and a full git history).
+`MetroLoopStringsDriftTest` runs `--check` in the desktop tests. It is skipped, not failed, without Python or git, or in a
+shallow clone that lacks Metrolist's commit. GitHub's desktop job in `ci.yml` uses such a clone, so there it is skipped; it
+runs on a full clone (local builds and the weekly upstream sync).
 
 `MetroLoopBrandNameTest` (`shared/src/desktopTest/.../ui/metroloop/`) fails when any string in any language still says
 Metrolist or MetroLoop, except the keys in `scripts/metroloop/metrolist-name-allowlist.txt`. That file is short, every

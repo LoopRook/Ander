@@ -246,8 +246,8 @@
     <string name="auto_load_more">Adicionar músicas similares automaticamente</string>
     <string name="auto_load_more_desc">Automaticamente adiciona músicas similares a fila do Rádio e Mix quando estiverem próximas de acabar</string>
     <string name="classic_recommendations">Recomendações clássicas</string>
-    <string name="classic_recommendations_desc">Monte as Seleções rápidas a partir do seu próprio histórico de reprodução e reproduza o seu YouTube pessoal em sequência, como no Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Reproduza seu YouTube pessoal em sequência, como no Ander 13</string>
+    <string name="classic_recommendations_desc">Monte as Seleções rápidas a partir do seu próprio histórico de reprodução e reproduza o seu YouTube pessoal em sequência</string>
+    <string name="classic_recommendations_desc_desktop">Reproduza seu YouTube pessoal em sequência</string>
     <string name="skip_silence">Pular silêncio</string>
     <string name="audio_normalization">Normalização do áudio</string>
     <string name="auto_skip_next_on_error">Pulare para a próxima música quando haver um erro</string>

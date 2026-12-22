@@ -220,8 +220,8 @@
     <string name="auto_load_more">Tự động tải thêm bài hát</string>
     <string name="auto_load_more_desc">Tự động thêm các bài hát tương tự vào hàng đợi đài phát và mix khi gần hết</string>
     <string name="classic_recommendations">Gợi ý kinh điển</string>
-    <string name="classic_recommendations_desc">Tạo Lựa chọn nhanh từ những bài bạn đã nghe và phát các bài trên Youtube cá nhân của bạn sau đó, giống Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Phát các bài trên Youtube cá nhân của bạn sau đó, giống Ander 13</string>
+    <string name="classic_recommendations_desc">Tạo Lựa chọn nhanh từ những bài bạn đã nghe và phát các bài trên Youtube cá nhân của bạn sau đó</string>
+    <string name="classic_recommendations_desc_desktop">Phát các bài trên Youtube cá nhân của bạn sau đó</string>
     <string name="skip_silence">Bỏ qua khoảng lặng</string>
     <string name="audio_normalization">Chuẩn hoá âm lượng</string>
     <string name="auto_skip_next_on_error">Tự động chuyển sang bài hát tiếp theo khi xảy ra lỗi</string>

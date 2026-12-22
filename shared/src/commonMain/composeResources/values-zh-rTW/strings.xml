@@ -227,8 +227,8 @@
     <string name="auto_load_more">自動載入更多歌曲</string>
     <string name="auto_load_more_desc">電台與合輯即將播完時，自動增加近似歌曲</string>
     <string name="classic_recommendations">經典推薦</string>
-    <string name="classic_recommendations_desc">從聆聽紀錄中建議歌曲快選並且像 Ander 13 一樣依照順序播放私人 YouTube 上的下一首</string>
-    <string name="classic_recommendations_desc_desktop">像 Ander 13 一樣依照順序接下來播放私人 YouTube 上的歌曲</string>
+    <string name="classic_recommendations_desc">從聆聽紀錄中建議歌曲快選並且依照順序播放私人 YouTube 上的下一首</string>
+    <string name="classic_recommendations_desc_desktop">依照順序接下來播放私人 YouTube 上的歌曲</string>
     <string name="skip_silence">跳過無聲片段</string>
     <string name="audio_normalization">音量標準化</string>
     <string name="auto_skip_next_on_error">發生錯誤時自動跳到下一首</string>

@@ -246,8 +246,8 @@
     <string name="auto_load_more">Ajouter automatiquement des titres similaires</string>
     <string name="auto_load_more_desc">Ajoute automatiquement des titres similaires lorsque les files d'attente des radios et mix arrivent à leur fin</string>
     <string name="classic_recommendations">Recommandations classiques</string>
-    <string name="classic_recommendations_desc">Créez des sélections rapides à partir de votre historique d'écoute et écoutez vos vidéos YouTube préférées les unes après les autres, comme sur Ander 13</string>
-    <string name="classic_recommendations_desc_desktop">Écoutez vos vidéos YouTube préférées les unes après les autres, comme sur Ander 13</string>
+    <string name="classic_recommendations_desc">Créez des sélections rapides à partir de votre historique d'écoute et écoutez vos vidéos YouTube préférées les unes après les autres</string>
+    <string name="classic_recommendations_desc_desktop">Écoutez vos vidéos YouTube préférées les unes après les autres</string>
     <string name="skip_silence">Sauter les silences</string>
     <string name="audio_normalization">Normalisation audio</string>
     <string name="auto_skip_next_on_error">Passer au titre suivant en cas d'erreur</string>
