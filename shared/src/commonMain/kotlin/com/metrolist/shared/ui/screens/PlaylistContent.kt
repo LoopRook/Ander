@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +97,7 @@ import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.isDesktop
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -121,6 +123,32 @@ internal fun LazyListState.preparePlaylistSearch(
         requestScrollToItem(0)
     } else {
         requestScrollToItem(unfilteredState.firstVisibleItemIndex, unfilteredState.firstVisibleItemScrollOffset)
+    }
+}
+
+/** Reapplies a restored scroll position once songs load, because laying out the empty list first clamps it. */
+@Composable
+private fun RestoreScrollPosition(
+    listState: LazyListState,
+    hasSongs: Boolean,
+) {
+    var pendingPosition by remember(listState) {
+        mutableStateOf(
+            (listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
+                .takeIf { !hasSongs && it != 0 to 0 },
+        )
+    }
+    LaunchedEffect(listState) {
+        // Only scrolling that moves the list sets these, so clamping keeps the restoration pending.
+        snapshotFlow { listState.lastScrolledForward || listState.lastScrolledBackward }.first { it }
+        pendingPosition = null
+    }
+    SideEffect {
+        val (index, offset) = pendingPosition ?: return@SideEffect
+        if (hasSongs) {
+            listState.requestScrollToItem(index, offset)
+            pendingPosition = null
+        }
     }
 }
 
@@ -225,6 +253,7 @@ fun PlaylistContent(
     val setSearchOpen: (Boolean) -> Unit = { if (searchOpen != null) onSearchOpenChange(it) else internalSearchOpen = it }
     var internalSearchQuery by remember(playlist?.id) { mutableStateOf("") }
     val effectiveQuery = onSearchQueryChange?.let { searchQuery } ?: internalSearchQuery
+    RestoreScrollPosition(listState, hasSongs = songs.isNotEmpty())
     val searchListState = rememberLazyListState()
     val activeListState = if (effectiveQuery.isBlank()) listState else searchListState
     val updateQuery: (String) -> Unit = { newQuery ->
@@ -291,7 +320,8 @@ fun PlaylistContent(
 
     Box(modifier.fillMaxSize()) {
         // The header row shows its own title, so the top bar hides the collapsed one beside it.
-        var twoPane by remember { mutableStateOf(false) }
+        // Null until the content is measured, so the first frame of a two-pane layout cannot show the collapsed title.
+        var twoPane by remember { mutableStateOf<Boolean?>(null) }
         val hingeSplit = rememberHingeSplitState()
         CollectionHeaderNavigation(
             if (isSearchOpen) toggleSearch else onBackClick,
@@ -300,7 +330,7 @@ fun PlaylistContent(
                 Box(Modifier.fillMaxWidth()) {
                     AnimatedVisibility(
                         visible =
-                            !twoPane && showCollapsedTitle && !isSearchOpen &&
+                            twoPane == false && showCollapsedTitle && !isSearchOpen &&
                                 !selectionActive &&
                                 loadingHeader == null,
                         enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),

@@ -136,6 +136,7 @@ internal fun SettingsTextDialog(
     onSettingValueChanged: () -> Unit,
 ) {
     val textFieldState = remember(item.id, item.textValue) { TextFieldState(item.textValue.orEmpty()) }
+    val error = item.textError?.invoke(textFieldState.text.toString())
     var secretVisible by remember(item.id) { mutableStateOf(false) }
     SettingsDialogSurface(onDismiss) {
         Column(
@@ -165,6 +166,8 @@ internal fun SettingsTextDialog(
                 OutlinedTextField(
                     state = textFieldState,
                     modifier = Modifier.fillMaxWidth(),
+                    isError = error != null,
+                    supportingText = error?.let { message -> ({ Text(message) }) },
                     placeholder = item.textPlaceholder?.let { placeholder -> ({ Text(placeholder) }) },
                     lineLimits =
                         if (item.multiline) {
@@ -180,6 +183,7 @@ internal fun SettingsTextDialog(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
+                    enabled = error == null,
                     onClick = {
                         item.onTextChanged?.invoke(textFieldState.text.toString())
                         onSettingValueChanged()

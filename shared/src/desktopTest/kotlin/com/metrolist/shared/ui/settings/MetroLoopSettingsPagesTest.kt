@@ -12,6 +12,7 @@ import androidx.compose.ui.use
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.scrobble.ScrobbleProvider
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.settings.MetroLoopOverriddenRow
@@ -461,14 +462,9 @@ class MetroLoopSettingsPagesTest {
 
     @Test
     fun lastFmShowsOnlyWithItsKey() {
-        val sound = assertNotNull(sorted()[SettingsPageId.PLAYER])
-        val both = listOf(SettingsPageId.LAST_FM, SettingsPageId.DISCORD)
-        val registry = SettingsUiRegistry(both.map { sound.copy(id = it) }, listOf(SettingsRootGroupRegistration("Integrations", both)))
-        assertEquals(registry, registry.withoutLastFmUnlessKeyed("key", "secret"))
+        assertEquals(ScrobbleProvider.entries, offeredScrobbleProviders("key", "secret"))
         for ((key, secret) in listOf("" to "", "key" to "", "" to "secret")) {
-            val without = registry.withoutLastFmUnlessKeyed(key, secret)
-            assertEquals(listOf(SettingsPageId.DISCORD), without.pages.map { it.id })
-            assertEquals(listOf(SettingsPageId.DISCORD), without.rootGroups.single().pages)
+            assertEquals(ScrobbleProvider.entries - ScrobbleProvider.LAST_FM, offeredScrobbleProviders(key, secret))
         }
     }
 

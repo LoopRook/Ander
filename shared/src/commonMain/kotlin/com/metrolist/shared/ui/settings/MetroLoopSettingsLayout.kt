@@ -7,6 +7,7 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.metrolist.shared.scrobble.ScrobbleProvider
 
 /** A heading with rows. [rows] are the ids in order; [groups] are the Metrolist groups whose other rows land here too. */
 internal data class SettingsSection(
@@ -226,14 +227,12 @@ private fun SettingsItemRegistration.worded(layout: SettingsLayout): SettingsIte
     return copy(title = words.title, description = words.subtitle)
 }
 
-/** T107: without its key nobody can sign in to Last.fm, so a build without one does not offer it. */
-internal fun SettingsUiRegistry.withoutLastFmUnlessKeyed(
+/**
+ * T107: without its key nobody can sign in to Last.fm, so a build without one does not offer it. Since T128 the scrobble
+ * services share one page (Metrolist's Scrobbling page), so Last.fm is left out of its service choice.
+ */
+internal fun offeredScrobbleProviders(
     key: String,
     secret: String,
-): SettingsUiRegistry {
-    if (key.isNotBlank() && secret.isNotBlank()) return this
-    return SettingsUiRegistry(
-        pages.filterNot { it.id == SettingsPageId.LAST_FM },
-        rootGroups.map { group -> group.copy(pages = group.pages - SettingsPageId.LAST_FM) },
-    )
-}
+): List<ScrobbleProvider> =
+    ScrobbleProvider.entries.filter { it != ScrobbleProvider.LAST_FM || (key.isNotBlank() && secret.isNotBlank()) }

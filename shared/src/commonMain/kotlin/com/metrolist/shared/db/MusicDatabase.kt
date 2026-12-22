@@ -10,6 +10,7 @@ import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
+import androidx.sqlite.SQLiteDriver
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.daos.ImportTrackMatchDao
 import com.metrolist.shared.db.daos.PendingScrobbleDao
@@ -42,8 +43,22 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 
-const val DATABASE_VERSION = 69
+const val DATABASE_VERSION = 72
+
+internal val MIGRATION_71_72_SQL =
+    listOf("ALTER TABLE event ADD COLUMN playlistId TEXT")
+
+internal val MIGRATION_70_71_SQL =
+    listOf(
+        "ALTER TABLE playlist ADD COLUMN importSourceId TEXT",
+        "CREATE UNIQUE INDEX index_playlist_importSourceId ON playlist(importSourceId)",
+    )
+
+internal val MIGRATION_69_70_SQL =
+    listOf("ALTER TABLE event ADD COLUMN utcOffsetMinutes INTEGER")
 
 internal val MIGRATION_68_69_SQL =
     listOf("ALTER TABLE playlist_song_map ADD COLUMN pendingAccountKey TEXT")
@@ -298,4 +313,13 @@ expect object MusicDatabaseConstructor : RoomDatabaseConstructor<MusicDatabase> 
     override fun initialize(): MusicDatabase
 }
 
+internal fun RoomDatabase.Builder<MusicDatabase>.configureMusicDatabase(driver: SQLiteDriver): RoomDatabase.Builder<MusicDatabase> =
+    setDriver(driver)
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .addCallback(LegacyUserLyricsRecovery)
+        .addCallback(SongPlayTimeRecovery)
+        .addMigrations(*DATABASE_MIGRATIONS)
+
 expect fun getDatabaseBuilder(context: Any? = null): RoomDatabase.Builder<MusicDatabase>
+
+internal expect fun Throwable.isDatabaseReadFailure(): Boolean

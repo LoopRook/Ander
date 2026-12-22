@@ -62,7 +62,7 @@ internal class SilenceSkippingSupport(
     private val audioPositionDiagnostics = AudioPositionDiagnostics()
     val playoutTracker = AudioPlayoutTracker()
     val positionDiagnostics: Map<String, String> get() = audioPositionDiagnostics.details
-    val playbackHeadPosition: Long? get() = audioPositionDiagnostics.playbackHeadPosition()
+    val lastOutputOffloaded: Boolean get() = audioPositionDiagnostics.lastOutputOffloaded
 
     // MetroLoop: Automix B4. What the phase lock needs to know about this player's reported position.
     val positionSource: String get() = audioPositionDiagnostics.positionSource
@@ -74,6 +74,8 @@ internal class SilenceSkippingSupport(
     @Volatile
     var audioOutputDetails: Map<String, String> = emptyMap()
         private set
+
+    fun pollPlaybackHead(): PlaybackHeadSample? = audioPositionDiagnostics.pollPlaybackHead()
 
     fun audioDiagnosticDetails(): Map<String, String> = positionDiagnostics + audioOutputDetails + equalizer?.diagnosticDetails().orEmpty()
 
@@ -258,6 +260,7 @@ internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
     private var generation = 0L
     private var pendingInput = AudioProcessor.EMPTY_BUFFER
     private var pendingOutput = AudioProcessor.EMPTY_BUFFER
+    private val passthrough = PassthroughView()
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
@@ -294,7 +297,7 @@ internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
         }
         // A separate cursor keeps upstream from reusing the PCM until downstream drains this view.
         pendingInput = inputBuffer
-        pendingOutput = inputBuffer.duplicate().order(inputBuffer.order())
+        pendingOutput = passthrough.of(inputBuffer)
     }
 
     override fun getOutput(): ByteBuffer {
@@ -349,6 +352,7 @@ internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
     override fun onReset() {
         pendingInput = AudioProcessor.EMPTY_BUFFER
         pendingOutput = AudioProcessor.EMPTY_BUFFER
+        passthrough.reset()
         detector = null
         resetTracking()
     }

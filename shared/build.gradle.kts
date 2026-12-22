@@ -27,7 +27,8 @@ import java.util.Base64
 import java.util.Locale
 import java.util.Properties
 import java.util.zip.ZipFile
-import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.stream.XMLInputFactory
+import javax.xml.stream.XMLStreamConstants
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -42,6 +43,10 @@ compose {
     dependencyCompatibility {
         exclude("io.coil-kt.coil3")
     }
+}
+
+composeCompiler {
+    includeTraceMarkers.set(false)
 }
 
 configurations.matching { it.name.startsWith("desktop") }.configureEach {
@@ -280,11 +285,28 @@ tasks.matching { it.name == "lintAnalyzeAndroidHostTest" || it.name == "generate
 
 val appVersion = providers.gradleProperty("appVersion").get()
 val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").get()
-val bundledLanguageParser =
-    DocumentBuilderFactory
-        .newInstance()
-        .apply { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-        .newDocumentBuilder()
+val bundledLanguageXmlFactory =
+    XMLInputFactory.newInstance().apply {
+        setProperty(XMLInputFactory.SUPPORT_DTD, false)
+        setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
+    }
+
+fun catalogHasEntries(catalog: File): Boolean =
+    catalog.inputStream().buffered().use { stream ->
+        val reader = bundledLanguageXmlFactory.createXMLStreamReader(stream)
+        try {
+            while (reader.hasNext()) {
+                if (reader.next() == XMLStreamConstants.START_ELEMENT) {
+                    val name = reader.localName
+                    if (name == "string" || name == "plurals") return true
+                }
+            }
+            false
+        } finally {
+            reader.close()
+        }
+    }
+
 val bundledLanguageTags =
     file("src/commonMain/composeResources")
         .listFiles()
@@ -293,8 +315,7 @@ val bundledLanguageTags =
         .filter { it.isDirectory && it.name.startsWith("values-") && it.name != "values-xml" }
         .filter { directory ->
             val catalog = File(directory, "strings.xml").takeIf(File::isFile) ?: return@filter false
-            val root = bundledLanguageParser.parse(catalog).documentElement
-            root.getElementsByTagName("string").length > 0 || root.getElementsByTagName("plurals").length > 0
+            catalogHasEntries(catalog)
         }.map { directory ->
             val qualifier = directory.name.removePrefix("values-")
             val languageTag =
@@ -338,6 +359,9 @@ kotlin {
         iosTarget.compilations.getByName("main").cinterops.create("playbackObservation") {
             definitionFile.set(project.file("src/iosMain/cinterop/playbackObservation.def"))
         }
+        iosTarget.compilations.getByName("main").cinterops.create("deviceCrypto") {
+            definitionFile.set(project.file("src/iosMain/cinterop/deviceCrypto.def"))
+        }
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
@@ -345,9 +369,9 @@ kotlin {
         }
     }
 
+    // Android compilation accepts any JDK 25: F-Droid builds with Debian's OpenJDK.
     jvmToolchain {
         languageVersion.set(JavaLanguageVersion.of(25))
-        vendor.set(jdkVendor)
     }
     applyDefaultHierarchyTemplate()
 
@@ -358,7 +382,7 @@ kotlin {
         }
         getByName("commonMain") {
             dependencies {
-                implementation("com.github.nyxiereal.glyphmind:glyphmind:0.2.0")
+                implementation("com.github.nyxiereal.glyphmind:glyphmind:0.3.0")
                 api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
                 api(libs.runtime)
                 api(libs.foundation)
@@ -463,6 +487,7 @@ kotlin {
                 implementation(libs.media3.exoplayer)
                 implementation(libs.media3.common)
                 implementation(libs.media3.datasource)
+                implementation(libs.media3.okhttp)
             }
         }
         // Desktop and iOS both render through Skia.
@@ -521,7 +546,12 @@ kotlin {
 }
 
 val reflectionFreeTestSuites =
-    listOf("*LocalDeviceServerTest", "*DeviceConnectManagerIntegrationTest", "*ListenTogetherManagerLifecycleTest")
+    listOf(
+        "*LocalDeviceServerTest",
+        "*DeviceConnectManagerIntegrationTest",
+        "*ListenTogetherManagerLifecycleTest",
+        "*RemoteApiServerTest",
+    )
 
 tasks.named<Test>("desktopTest") {
     filter { reflectionFreeTestSuites.forEach(::excludeTestsMatching) }
@@ -542,30 +572,187 @@ tasks.named<Test>("desktopTest") {
     )
 }
 
-val prepareComposeResourceAliases =
-    tasks.register<Sync>("prepareComposeResourceAliases") {
-        val catalog = layout.projectDirectory.dir("src/commonMain/composeResources")
-        from(catalog)
-        mapOf("in" to "id", "iw" to "he").forEach { (legacy, modern) ->
-            from(catalog.dir("values-$legacy")) { into("values-$modern") }
-        }
-        into(layout.buildDirectory.dir("generated/composeResourceAliases"))
-    }
-
 compose.resources {
     packageOfResClass = "com.metrolist.shared.generated.resources"
     publicResClass = true
-    customDirectory("commonMain", layout.dir(prepareComposeResourceAliases.map { it.destinationDir }))
 }
 
 tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configureEach {
     outputs.cacheIf { true }
+    // Compose repeats the same qualifier sets and paths for every translated string and emits a
+    // distinct `by lazy { ... }` lambda per resource. Pack each (catalogIndex, offset, size) triple
+    // into an ASCII VLQ string literal and delegate through shared helpers so Kotlin, D8 and R8 do
+    // not compile or desugar thousands of per-string lambdas and integer vararg lists.
+    doLast {
+        val catalogs = linkedMapOf<String, Int>()
+        val aliases = mapOf("in" to "id", "iw" to "he")
+        val lazyResource =
+            Regex(
+                """by\s+lazy\s*\{\s*(StringResource|PluralStringResource)\(\s*"([^"]+)",\s*"([^"]+)",\s*setOf\(\n((?: +ResourceItem\(.+\),\n)+) +\)\s*\)\s*\}""",
+            )
+        val item = Regex("""ResourceItem\((setOf\(.*\)), ("[^"]+\.cvr"), (\d+), (\d+)\),""")
+
+        fun appendVlq(
+            value: Long,
+            out: StringBuilder,
+        ) {
+            require(value >= 0L) { "Negative Compose resource value: $value" }
+            var remaining = value
+            while (true) {
+                var chunk = (remaining and 31L).toInt()
+                remaining = remaining ushr 5
+                if (remaining != 0L) chunk = chunk or 32
+                out.append((if (chunk <= 42) chunk + 48 else chunk + 54).toChar())
+                if (remaining == 0L) break
+            }
+        }
+
+        val sources =
+            outputs.files.asFileTree
+                .matching { include("**/String*.commonMain.kt", "**/Plurals*.commonMain.kt") }
+                .sortedBy { it.name }
+        sources.forEach { source ->
+            val code = source.readText()
+            val compact =
+                lazyResource.replace(code) { match ->
+                    val type = match.groupValues[1]
+                    val id = match.groupValues[2]
+                    val key = match.groupValues[3]
+                    val prefix = if (type == "StringResource") "string:" else "plurals:"
+                    check(id == "$prefix$key") { "Unexpected Compose resource id '$id' for key '$key' in ${source.name}" }
+                    val encoded = StringBuilder()
+                    match.groupValues[4].trim().lines().forEach { line ->
+                        val (qualifiers, path, offsetStr, sizeStr) =
+                            requireNotNull(item.matchEntire(line.trim())) { "Unexpected Compose resource in ${source.name}" }
+                                .destructured
+                        val offset = offsetStr.toLong()
+                        val size = sizeStr.toLong()
+                        val typed = qualifiers.replaceFirst("setOf(", "setOf<Qualifier>(")
+
+                        fun appendEntry(locale: String) {
+                            val index = catalogs.getOrPut("$locale to $path") { catalogs.size }
+                            appendVlq(index.toLong(), encoded)
+                            appendVlq(offset, encoded)
+                            appendVlq(size, encoded)
+                        }
+                        // The JVM and Apple platforms can use different names for the same locale.
+                        val legacy = path.substringAfter("values-").substringBefore('/')
+                        val modern = aliases[legacy]
+                        if (modern == null) {
+                            appendEntry(typed)
+                        } else {
+                            val alternate = typed.replace("\"$legacy\"", "\"$modern\"")
+                            check(alternate != typed) { "Missing language qualifier for $path" }
+                            appendEntry(alternate)
+                            appendEntry(typed)
+                        }
+                    }
+                    val helper = if (type == "StringResource") "lazyString" else "lazyPlurals"
+                    "by $helper(\"$key\", \"$encoded\")"
+                }
+            check("ResourceItem(" !in compact) { "Unrecognized Compose string accessor in ${source.name}" }
+            source.writeText(compact)
+        }
+        check(catalogs.isNotEmpty()) { "No Compose string catalogs found" }
+        val first = sources.first()
+        val firstText = first.readText()
+        val extraImports =
+            buildString {
+                appendLine("import org.jetbrains.compose.resources.Qualifier")
+                appendLine("import org.jetbrains.compose.resources.ResourceItem")
+                if ("import org.jetbrains.compose.resources.StringResource" !in firstText) {
+                    appendLine("import org.jetbrains.compose.resources.StringResource")
+                }
+                if ("import org.jetbrains.compose.resources.PluralStringResource" !in firstText) {
+                    appendLine("import org.jetbrains.compose.resources.PluralStringResource")
+                }
+            }.trimEnd()
+        val code =
+            firstText.replace(
+                "import org.jetbrains.compose.resources.ResourceItem",
+                extraImports,
+            )
+        first.writeText(
+            code +
+                """
+
+                private val stringCatalogs = arrayOf<Pair<Set<Qualifier>, String>>(
+                    ${catalogs.keys.joinToString(",\n                    ")}
+                )
+
+                internal fun lazyString(key: String, encoded: String): Lazy<StringResource> =
+                    lazy { StringResource("string:${'$'}key", key, stringItems(encoded)) }
+
+                internal fun lazyPlurals(key: String, encoded: String): Lazy<PluralStringResource> =
+                    lazy { PluralStringResource("plurals:${'$'}key", key, stringItems(encoded)) }
+
+                internal fun stringItems(encoded: String): Set<ResourceItem> {
+                    val items = LinkedHashSet<ResourceItem>()
+                    var i = 0
+                    val length = encoded.length
+                    while (i < length) {
+                        var index = 0
+                        var shift = 0
+                        while (true) {
+                            val c = encoded[i++].code
+                            val digit = if (c >= 97) c - 54 else c - 48
+                            index = index or ((digit and 31) shl shift)
+                            if ((digit and 32) == 0) break
+                            shift += 5
+                        }
+                        var offset = 0L
+                        shift = 0
+                        while (true) {
+                            val c = encoded[i++].code
+                            val digit = if (c >= 97) c - 54 else c - 48
+                            offset = offset or ((digit and 31).toLong() shl shift)
+                            if ((digit and 32) == 0) break
+                            shift += 5
+                        }
+                        var size = 0L
+                        shift = 0
+                        while (true) {
+                            val c = encoded[i++].code
+                            val digit = if (c >= 97) c - 54 else c - 48
+                            size = size or ((digit and 31).toLong() shl shift)
+                            if ((digit and 32) == 0) break
+                            shift += 5
+                        }
+                        val (qualifiers, path) = stringCatalogs[index]
+                        items.add(ResourceItem(qualifiers, path, offset, size))
+                    }
+                    return items
+                }
+                """.trimIndent() + "\n",
+        )
+    }
 }
 
 val localPropertiesFile = rootProject.file("local.properties")
 val localProperties = Properties()
 if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
+}
+
+val lastFmPropertiesFile = rootProject.file("lastfm.properties")
+val lastFmProperties = Properties()
+if (lastFmPropertiesFile.exists()) {
+    lastFmPropertiesFile.inputStream().use { lastFmProperties.load(it) }
+}
+val committedLastFmKey = lastFmProperties.getProperty("LASTFM_API_KEY").orEmpty().trim()
+val committedLastFmSecret = lastFmProperties.getProperty("LASTFM_SECRET").orEmpty().trim()
+
+// Shared BuildConfig is generated once. Gradle expands abbreviations and aggregate tasks
+// before this callback, so mixed builds use the reproducible values for every target.
+val buildsFoss = objects.property<Boolean>()
+gradle.taskGraph.whenReady {
+    val foss = hasTask(":androidApp:compileFossReleaseKotlin")
+    if (foss) {
+        require(committedLastFmKey.isNotEmpty() && committedLastFmSecret.isNotEmpty()) {
+            "lastfm.properties must define LASTFM_API_KEY and LASTFM_SECRET for the FOSS build"
+        }
+    }
+    buildsFoss.set(foss)
 }
 
 val generateBuildConfig =
@@ -576,7 +763,7 @@ val generateBuildConfig =
                 .get()
                 .asFile
 
-        inputs.files(localPropertiesFile)
+        inputs.files(localPropertiesFile, lastFmPropertiesFile)
 
         val lastFmKey =
             providers
@@ -584,7 +771,7 @@ val generateBuildConfig =
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_API_KEY").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse(providers.provider { "" })
+                .orElse(committedLastFmKey)
                 .get()
                 .trim()
         val lastFmSecret =
@@ -593,13 +780,12 @@ val generateBuildConfig =
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_SECRET").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse(providers.provider { "" })
+                .orElse(committedLastFmSecret)
                 .get()
                 .trim()
-        val isIzzyTask = gradle.startParameter.taskNames.any { it.contains("Izzy", ignoreCase = true) }
         val isReleaseTask =
             gradle.startParameter.taskNames.any { name ->
-                name.contains("Izzy", ignoreCase = true) ||
+                name.contains("Foss", ignoreCase = true) ||
                     name.contains("Release", ignoreCase = true) ||
                     name.contains("Benchmark", ignoreCase = true) ||
                     (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
@@ -653,24 +839,14 @@ val generateBuildConfig =
                 "LYPRIO_HMAC_KEY must be a base64-encoded 32-byte key"
             }
         }
-        inputs.property("lastFmKey", lastFmKey)
-        inputs.property("lastFmSecret", lastFmSecret)
-        // shortcut: BuildConfig is per invocation, so an Izzy build leaves Lyprio out of every APK it assembles; build Izzy alone.
-        inputs.property("lyprioBaseUrl", if (isIzzyTask) "" else lyprioBaseUrl)
-        inputs.property("lyprioHmacKey", if (isIzzyTask) "" else lyprioHmacKey)
-        val sourceRevision =
-            providers
-                .gradleProperty("metrolist.sourceRevision")
-                .orElse(providers.environmentVariable("GITHUB_SHA"))
-                .map(String::trim)
-                .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
-                .orElse("")
-                .get()
+        inputs.property("lastFmKey", buildsFoss.map { if (it) committedLastFmKey else lastFmKey })
+        inputs.property("lastFmSecret", buildsFoss.map { if (it) committedLastFmSecret else lastFmSecret })
+        inputs.property("lyprioBaseUrl", buildsFoss.map { if (it) "" else lyprioBaseUrl })
+        inputs.property("lyprioHmacKey", buildsFoss.map { if (it) "" else lyprioHmacKey })
         inputs.property("appVersion", appVersion)
-        inputs.property("sourceRevision", sourceRevision)
         inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 
-        inputs.property("debug", debugValue)
+        inputs.property("debug", buildsFoss.map { metrolistDebugProp ?: xcodeDebug ?: (!it && !isReleaseTask) })
 
         outputs.dir(outputDir)
         outputs.cacheIf { false }
@@ -693,7 +869,6 @@ val generateBuildConfig =
                     const val LYPRIO_BASE_URL = "${inputs.properties["lyprioBaseUrl"]}"
                     const val LYPRIO_HMAC_KEY = "${inputs.properties["lyprioHmacKey"]}"
                     const val APP_VERSION = "${inputs.properties["appVersion"]}"
-                    const val SOURCE_REVISION = "${inputs.properties["sourceRevision"]}"
                     const val BUNDLED_LANGUAGE_TAGS = "${inputs.properties["bundledLanguageTags"]}"
                     const val DEBUG = ${inputs.properties["debug"]}
                 }
@@ -907,10 +1082,11 @@ tasks.withType<KotlinNativeSimulatorTest>().configureEach {
 
 tasks.withType<Test>().configureEach {
     jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
+    val androidHostTest = name == "testAndroidHostTest"
     javaLauncher.set(
         javaToolchainService.launcherFor {
             languageVersion.set(JavaLanguageVersion.of(25))
-            vendor.set(jdkVendor)
+            if (!androidHostTest) vendor.set(jdkVendor)
         },
     )
     inputs.property("runLiveLyricsTests", runLiveLyricsTests)

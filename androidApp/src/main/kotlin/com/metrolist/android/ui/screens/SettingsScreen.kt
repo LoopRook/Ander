@@ -67,6 +67,7 @@ import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.QuickFontManager
 import com.metrolist.android.utils.SentryManager
+import com.metrolist.android.utils.isAndroidCrashReportingAvailable
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.HomeViewModel
@@ -193,7 +194,7 @@ fun SettingsScreen(
         )
     }
     val appIconChoices =
-        AppIcon.entries.map { icon ->
+        AppIcon.entries.map { icon -> // MetroLoop: T95 Ander's own icons, no regional filter
             SettingsChoice(
                 id = icon.name,
                 label = stringResource(icon.labelRes),
@@ -431,6 +432,7 @@ fun SettingsScreen(
                     availablePages = availablePages,
                     initialPage = initialPage,
                     externalPages = setOf(SettingsPageId.SUPPORTED_LINKS),
+                    crashReportingAvailable = isAndroidCrashReportingAvailable(),
                     onPageChanged = { page ->
                         if (page != currentPage) {
                             currentPage?.let(pageViewModels::clearKey)
@@ -580,6 +582,14 @@ fun SettingsScreen(
                                     requireDownloadNotifications { SharedPreferences.shared.autoDownloadSavedCollections = true }
                                 } else {
                                     SharedPreferences.shared.autoDownloadSavedCollections = false
+                                }
+                            }
+
+                            SettingsChangeEffect.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS -> {
+                                if (value == true) {
+                                    requireDownloadNotifications { SharedPreferences.shared.autoDownloadPlaylistAdditions = true }
+                                } else {
+                                    SharedPreferences.shared.autoDownloadPlaylistAdditions = false
                                 }
                             }
 

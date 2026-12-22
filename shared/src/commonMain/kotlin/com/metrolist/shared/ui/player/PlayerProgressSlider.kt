@@ -40,6 +40,7 @@ import com.metrolist.shared.playback.automix.NoPlannedMixWindow // MetroLoop: H1
 import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.settings.ProgressBarStyle // MetroLoop: H10 MetroLoop progress style
 import com.metrolist.shared.ui.components.LiveBadge
+import com.metrolist.shared.ui.components.sliders.MetroProgressTransitionState
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.components.sliders.progressAtPixel
@@ -69,9 +70,9 @@ internal fun PlayerProgressSlider(
     isCasting: Boolean,
     songId: String? = null,
     showTimers: Boolean = true,
-    progressColor: Color? = null,
     timerTextStyle: TextStyle = MaterialTheme.typography.labelMedium,
     isLive: Boolean = false,
+    progressColor: Color? = null, // MetroLoop: H8 the portrait MetroLoop player's light seek bar
 ) {
     val active = LocalPlayerContentActive.current
     val positionActive = LocalPlayerPositionActive.current
@@ -168,6 +169,8 @@ internal fun PlayerProgressSlider(
             stringResource(Res.string.playback_position_time, elapsedText, durationText)
         }
 
+    val metroTransitionState = remember { MetroProgressTransitionState() }
+    val occurrenceId by viewModel.currentTrackOccurrenceId.collectWhilePlayerActive(positionActive)
     key(songId, isLive) {
         // MetroLoop: H10 forward the opt-in MetroLoop bar; Metrolist styles and the stock path stay unchanged.
         // SQUIGGLY draws the squiggly bar, LINEAR the glowing bar, both with the mix marker (T20), anything else stays Metrolist's.
@@ -176,6 +179,8 @@ internal fun PlayerProgressSlider(
         val metroLoopLinear = metroLoopProgress == ProgressBarStyle.LINEAR_GLOW
         val mixWindow = if (metroLoopLinear || metroLoopSquiggly) rememberMetroLoopMixWindow(songId, duration) else null
         PlaybackProgressSlider(
+            songId = occurrenceId,
+            metroTransitionState = metroTransitionState,
             modifier =
                 Modifier
                     .onSizeChanged { trackWidthPx = it.width }
@@ -224,7 +229,7 @@ internal fun PlayerProgressSlider(
             mixWindow = mixWindow, // MetroLoop: H10
             colors =
                 if (isLive) {
-                    val activeColor = progressColor ?: MaterialTheme.colorScheme.primary
+                    val activeColor = progressColor ?: MaterialTheme.colorScheme.primary // MetroLoop: H8
                     val inactiveColor = activeColor.copy(alpha = 0.24f)
                     SliderDefaults.colors(
                         thumbColor = activeColor,
@@ -235,7 +240,7 @@ internal fun PlayerProgressSlider(
                         disabledInactiveTrackColor = inactiveColor,
                     )
                 } else {
-                    val activeColor = progressColor ?: MaterialTheme.colorScheme.primary
+                    val activeColor = progressColor ?: MaterialTheme.colorScheme.primary // MetroLoop: H8
                     val inactive = activeColor.copy(alpha = activeColor.alpha * (77f / 255f))
                     SliderDefaults.colors(
                         thumbColor = activeColor,

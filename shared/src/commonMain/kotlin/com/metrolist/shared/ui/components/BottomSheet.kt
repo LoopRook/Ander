@@ -78,7 +78,6 @@ import com.metrolist.shared.ui.metroloop.morph.SheetSettle // MetroLoop: player 
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.player.LocalPlayerArtworkHandoff
 import com.metrolist.shared.ui.player.PlayerArtworkHandoff
-import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -199,7 +198,7 @@ fun BottomSheet(
     modifier: Modifier = Modifier,
     collapsedHeaderHeight: Dp = state.collapsedBound,
     background: @Composable (BoxScope.() -> Unit) = { },
-    prepareDismissal: (() -> (() -> Unit))? = null,
+    prepareDismissal: (() -> (() -> Unit)?)? = null,
     collapsedContentAlpha: (Float) -> Float = { progress -> 1f - (progress * 4).coerceAtMost(1f) },
     contentAlpha: (Float) -> Float = { progress -> ((progress - 0.15f) * 4).coerceIn(0f, 1f) },
     isCollapsedContentClickable: Boolean = true,
@@ -341,7 +340,7 @@ fun BottomSheet(
                                         0f
                                     } else {
                                         16.dp.toPx() *
-                                            uiEnhanced(1f, 1f - state.progress.coerceIn(0f, 1f))
+                                            (1f - state.progress.coerceIn(0f, 1f))
                                     },
                                 collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
                             )
@@ -359,7 +358,7 @@ fun BottomSheet(
                         } else {
                             BottomSheetClipShape(
                                 progress,
-                                if (state.isSettledExpanded) 0f else 16.dp.toPx() * uiEnhanced(1f, 1f - progress),
+                                if (state.isSettledExpanded) 0f else 16.dp.toPx() * (1f - progress),
                                 collapsedHeaderHeight.toPx(),
                             ).createOutline(size, layoutDirection, this)
                         }
@@ -654,6 +653,29 @@ class BottomSheetState(
             animatable.animateTo(target, spatialSpec)
             if (targetAnchor == DISMISSED_ANCHOR) completeDismissal()
         }
+    }
+
+    private var collapseSeekStart: Dp? = null
+
+    internal val isSeekingCollapse: Boolean
+        get() = collapseSeekStart != null
+
+    /** Holds the sheet [fraction] of the way from where the seek started to the collapsed bound, like a drag. */
+    internal fun seekCollapse(fraction: Float) {
+        val start =
+            collapseSeekStart ?: value.also {
+                collapseSeekStart = it
+                isDragging = true
+            }
+        coroutineScope.launch { animatable.snapTo(start + (collapsedBound - start) * fraction) }
+    }
+
+    /** Ends a [seekCollapse]; a cancelled seek settles back on the current anchor. */
+    internal fun endCollapseSeek(cancelled: Boolean) {
+        if (collapseSeekStart == null) return
+        collapseSeekStart = null
+        isDragging = false
+        if (cancelled) resumeAnimation()
     }
 
     fun snapTo(value: Dp) {

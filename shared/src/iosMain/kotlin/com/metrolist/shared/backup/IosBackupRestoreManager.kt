@@ -151,6 +151,9 @@ class IosBackupRestoreManager(
             val staging = stagingPath.toPath()
             val fs = FileSystem.SYSTEM
             try {
+                fs.read(sourcePath.toPath()) { readBitChordBackupOrNull() }?.let {
+                    return@withContext Result.success(database.importForeignLibrary(it))
+                }
                 fs.createDirectories(staging)
                 val (sourceSize, header) =
                     fileSeekableSource(sourcePath).use { source ->
@@ -243,7 +246,7 @@ class IosBackupRestoreManager(
                     databases.firstNotNullOfOrNull { candidate ->
                         runCatching {
                             BundledSQLiteDriver().open(candidate).use { connection ->
-                                connection.takeIf { it.detectForeignLibraryFamily() != null }?.readForeignLibrary()
+                                connection.readForeignLibraryOrNull()
                             }
                         }.getOrNull()
                     } ?: throw UnsupportedForeignLibraryException()
@@ -272,7 +275,6 @@ class IosBackupRestoreManager(
         try {
             val library =
                 BundledSQLiteDriver().open(path).use { connection ->
-                    if (connection.detectForeignLibraryFamily() == null) throw UnsupportedForeignLibraryException()
                     connection.readForeignLibrary()
                 }
             Result.success(database.importForeignLibrary(library))
@@ -555,26 +557,18 @@ class IosBackupRestoreManager(
         path: String,
         manifest: BackupManifest?,
     ) {
-        withConnection(path, ::validateBackupDatabaseIntegrity)
-        withConnection(path, ::validateBackupDatabaseTriggers)
-        val version = databaseVersion(path)
-        check(version > 0) { "Backup database version is missing or invalid" }
-        requireSupportedBackupDatabaseVersion(version, DATABASE_VERSION)
-        manifest?.databaseVersion?.let { check(it == version) { "Backup database version does not match its manifest" } }
-        if (shouldConvertRestoredDatabase(version, databaseIdentityHash(path), DATABASE_VERSION, databaseIdentityHash(databasePath))) {
-            convertLegacyDatabase(path, version)
-        }
-        validateRoomSchema(path)
-        withConnection(path, ::invalidateRestoredDataRepairs)
-    }
-
-    private suspend fun validateRoomSchema(path: String) {
         val referencePath = temporaryPath("schema-reference")
         val fileManager = NSFileManager.defaultManager
         try {
-            validateAndMigrateBackupDatabase(path, referencePath, BundledSQLiteDriver()) { databasePath ->
-                Room.databaseBuilder<MusicDatabase>(name = databasePath)
-            }
+            prepareRestoredDatabase(
+                path = path,
+                referencePath = referencePath,
+                driver = BundledSQLiteDriver(),
+                backup = withConnection(path, ::readBackupDatabaseInfo),
+                manifest = manifest,
+                currentIdentityHash = runCatching { withConnection(databasePath, ::readRoomIdentityHash) }.getOrNull(),
+                convertLegacy = { version -> convertLegacyDatabase(path, version) },
+            ) { Room.databaseBuilder<MusicDatabase>(name = it) }
         } finally {
             listOf(referencePath, "$referencePath-wal", "$referencePath-shm").forEach {
                 fileManager.removeItemAtPath(it, error = null)
@@ -660,15 +654,6 @@ class IosBackupRestoreManager(
         }
         check(databaseVersion(destination) == DATABASE_VERSION) { "Could not create a current database snapshot" }
     }
-
-    private fun databaseIdentityHash(path: String): String? =
-        runCatching {
-            withConnection(path) { connection ->
-                connection.prepare("SELECT identity_hash FROM room_master_table WHERE id = 42").use {
-                    if (it.step()) it.getText(0) else null
-                }
-            }
-        }.getOrNull()
 
     private fun databaseVersion(path: String): Int =
         withConnection(path) { connection ->
