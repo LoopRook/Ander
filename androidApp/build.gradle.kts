@@ -64,6 +64,7 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
                 .apply {
                     setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
                 }.newDocumentBuilder()
+
         fun entries(root: Element): List<Element> = (0 until root.childNodes.length).mapNotNull { root.childNodes.item(it) as? Element }
 
         fun key(element: Element) = "${element.tagName}/${element.getAttribute("name")}"
