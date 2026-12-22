@@ -63,9 +63,11 @@ class MetroLoopTelemetryGuardTest {
                 }.map { it.relativeTo(android).invariantSeparatorsPath }
         assertEquals(emptyList(), kotlinRefs, "Android production Kotlin must not link or start Sentry")
 
+        // T128: the release-only code now lives in the standardRelease, sentry and foss source sets.
         val releaseRefs =
-            File(sourceRoot, "release/kotlin")
-                .walkTopDown()
+            listOf("standardRelease", "sentry", "foss")
+                .map { File(sourceRoot, "$it/kotlin") }
+                .flatMap { it.walkTopDown() }
                 .filter { it.isFile && it.extension == "kt" }
                 .filter { file ->
                     val text = file.readText()

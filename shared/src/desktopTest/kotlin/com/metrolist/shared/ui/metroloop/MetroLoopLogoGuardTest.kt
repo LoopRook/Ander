@@ -57,7 +57,7 @@ class MetroLoopLogoGuardTest {
 
     private fun scannedFiles(): List<File> {
         val roots =
-            listOf("main", "debug", "release", "benchmark", "izzy").map { File(repo, "androidApp/src/$it") } +
+            listOf("main", "debug", "standardRelease", "sentry", "foss", "benchmark").map { File(repo, "androidApp/src/$it") } +
                 listOf(
                     File(repo, "shared/src/androidMain"),
                     File(repo, "shared/src/commonMain/kotlin"),

@@ -2513,9 +2513,12 @@ class ExoPlaybackPlayer(
         val incomingTracker = silenceSupport.getValue(incoming).playoutTracker
         if (outgoing.audioSessionId == incoming.audioSessionId && outgoingTracker.canFadePcm && incomingTracker.canFadePcm) {
             val duration = durationMs.coerceAtLeast(1L)
+            // MetroLoop: T128 each side's clock runs at its own rate: Automix's tempo factor, and plain speed for a fading-out tail.
             val speed = _playbackSpeed.value
-            outgoingTracker.fade = PcmCrossfade.Fade(false, progress, duration, speed, curve) // MetroLoop: Automix plan curve
-            incomingTracker.fade = PcmCrossfade.Fade(true, progress, duration, speed, curve) // MetroLoop: Automix plan curve
+            val outgoingSpeed = if (tail == null) speed * primaryFactor() else speed
+            val incomingSpeed = if (tail == null) speed * nextFactor() else speed * primaryFactor()
+            outgoingTracker.fade = PcmCrossfade.Fade(false, progress, duration, outgoingSpeed, curve) // MetroLoop: Automix plan curve
+            incomingTracker.fade = PcmCrossfade.Fade(true, progress, duration, incomingSpeed, curve) // MetroLoop: Automix plan curve
         } else {
             outgoingTracker.fade = null
             incomingTracker.fade = null

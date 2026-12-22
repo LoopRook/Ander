@@ -645,7 +645,7 @@ private fun buildIntegrationsRegistry(
             ),
         icon = MetrolistIcons.Outlined.MusicHistory,
         tone = SettingsTone.ROSE,
-        searchTerms = scrobbleProviderNames.values.toList(),
+        searchTerms = offeredScrobblers.map { scrobbleProviderNames.getValue(it) }, // MetroLoop: T128 no Last.fm match without its key
     ) {
         group("scrobbleService", "") {
             choice(

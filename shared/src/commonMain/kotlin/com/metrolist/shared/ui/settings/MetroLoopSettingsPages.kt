@@ -36,6 +36,8 @@ private val playerRowsAnderReplaces =
     mapOf(
         "playerThumbnailStyle" to MetroLoopOverriddenRow.PLAYER_THUMBNAIL_STYLE,
         "playerType" to MetroLoopOverriddenRow.PLAYER_TYPE,
+        // T128: Ander's layout draws its own top bar, whose collapse arrow always shows, so this switch does nothing there.
+        "showPlayerCollapseButton" to MetroLoopOverriddenRow.PLAYER_TYPE,
         "playerActionsAtBottom" to MetroLoopOverriddenRow.PLAYER_ACTIONS_AT_BOTTOM,
         "immersivePlayer" to MetroLoopOverriddenRow.IMMERSIVE_PLAYER,
         "roundedPlayButton" to MetroLoopOverriddenRow.ROUNDED_PLAY_BUTTON,

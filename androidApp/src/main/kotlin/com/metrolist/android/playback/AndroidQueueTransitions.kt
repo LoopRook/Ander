@@ -1159,11 +1159,15 @@ internal class AndroidQueueTransitions(
                 // an episode keeps the swap at the fade's end.
                 // MetroLoop: Automix. A planned mix keeps the swap at its end: its gain curve, tempo nudge and logs run in the
                 // frames below with the incoming track still the next one (T128).
-                if (mix == null &&
-                    player.canFadeOutAfterPromotion &&
-                    player.currentSong.value?.isPodcast != true &&
-                    !nextSong.isPodcast &&
-                    expectedInstanceId == player.currentPlaybackInstanceId &&
+                val earlyPromotion =
+                    mix == null &&
+                        player.canFadeOutAfterPromotion &&
+                        player.currentSong.value?.isPodcast != true &&
+                        !nextSong.isPodcast &&
+                        expectedInstanceId == player.currentPlaybackInstanceId
+                // MetroLoop: T81 the early promotion changes the song here, so it is tagged as a crossfade before the swap.
+                if (earlyPromotion) SkipLatencyLog.noteCommandIfNone(ItemChangeCause.CROSSFADE)
+                if (earlyPromotion &&
                     player.swapToPreloadedQueueNext(
                         token,
                         resource,
