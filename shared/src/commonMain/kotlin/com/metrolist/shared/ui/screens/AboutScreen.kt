@@ -96,6 +96,7 @@ import com.metrolist.shared.ui.settings.settingsCardColor
 import com.metrolist.shared.ui.settings.settingsLookMetrics
 import com.metrolist.shared.ui.settings.settingsLookRow
 import com.metrolist.shared.ui.settings.settingsLookRowShape
+import com.metrolist.shared.ui.settings.settingsScrolledBarColor
 import com.metrolist.shared.ui.settings.settingsShape
 import com.metrolist.shared.ui.utils.toPolygonShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -186,7 +187,7 @@ fun AboutScreen(
                     colors =
                         TopAppBarDefaults.topAppBarColors(
                             containerColor = colorScheme.surface,
-                            scrolledContainerColor = colorScheme.surfaceContainerHigh,
+                            scrolledContainerColor = settingsScrolledBarColor(colorScheme.surface, colorScheme.surfaceContainerHigh),
                         ),
                     scrollBehavior = scrollBehavior,
                 )

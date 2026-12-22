@@ -80,6 +80,7 @@ import com.metrolist.shared.ui.settings.settingsLookRow
 import com.metrolist.shared.ui.settings.settingsLookRowShape
 import com.metrolist.shared.ui.settings.settingsLookTextStyle
 import com.metrolist.shared.ui.settings.settingsLookTitleStyle
+import com.metrolist.shared.ui.settings.settingsScrolledBarColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
@@ -132,7 +133,7 @@ fun SettingsSubScreen(
                     colors =
                         TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            scrolledContainerColor = settingsScrolledBarColor(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainerHigh),
                         ),
                     scrollBehavior = scrollBehavior,
                 )

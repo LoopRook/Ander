@@ -428,7 +428,7 @@ private fun CompactSettingsHome(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor = settingsScrolledBarColor(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer),
                     ),
                 scrollBehavior = scrollBehavior,
                 expandedTitleStyle = styleTitle?.first,
@@ -516,7 +516,7 @@ private fun CompactSettingsDetail(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor = settingsScrolledBarColor(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer),
                     ),
                 scrollBehavior = scrollBehavior,
                 expandedTitleStyle = styleTitle?.first,
