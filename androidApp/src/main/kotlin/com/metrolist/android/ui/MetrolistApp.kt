@@ -128,6 +128,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo // MetroLoop: T131
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
@@ -363,6 +364,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop: T123
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook // MetroLoop: T49
 import com.metrolist.shared.ui.metroloop.home.anderHomeUpright // MetroLoop: T123
+import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow // MetroLoop: T131
 import com.metrolist.shared.ui.metroloop.home.bar.FloatingHomeButton // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBar // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarHomeButtonSize // MetroLoop: T42
@@ -912,7 +914,8 @@ fun MetrolistApp(
                 touch = adaptiveFormFactor == AdaptiveFormFactor.TOUCH,
                 desktopUi = useDesktopUi,
                 desktopLayout = useDesktopLayout,
-                landscape = isLandscape,
+                // MetroLoop: T131 the window shape, as Settings reads it
+                landscape = LocalWindowInfo.current.containerSize.let { isSidewaysWindow(it.width, it.height) },
                 smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
             )
         LaunchedEffect(homeUprightPhone) { playbackViewModel.setHomeLayoutDrawn(homeUprightPhone) }

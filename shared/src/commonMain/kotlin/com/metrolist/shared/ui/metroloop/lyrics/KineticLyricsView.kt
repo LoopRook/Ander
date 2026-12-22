@@ -116,7 +116,7 @@ internal fun KineticLyricsView(params: LyricsHostParams) {
             textColor = params.textColor,
             isCasting = params.isCasting,
             isBuffering = params.isBuffering,
-            hostIsPhonePortrait = false,
+            hostDrawsStyles = false,
             modifier = params.modifier,
         )
         return
@@ -124,8 +124,8 @@ internal fun KineticLyricsView(params: LyricsHostParams) {
     val timeline = remember(blocks) { KineticTimeline(blocks) }
 
     // The player's backdrop gives way to this style's own while the lyrics are open and it really draws here (T31).
-    val hostIsPhonePortrait = rememberLyricsPhonePortraitHost()
-    val ownsBackdrop = uiState.isLyricsVisible && lyricsOwnsBackdropNow(hostIsPhonePortrait, params.lyrics, params.isLoading)
+    val hostDrawsStyles = rememberLyricsStyleHost()
+    val ownsBackdrop = uiState.isLyricsVisible && lyricsOwnsBackdropNow(hostDrawsStyles, params.lyrics, params.isLoading)
     DisposableEffect(ownsBackdrop) {
         if (ownsBackdrop) LyricsBackdropSignal.request(MetroLoopLyricsStyle.KINETIC)
         onDispose { if (ownsBackdrop) LyricsBackdropSignal.release(MetroLoopLyricsStyle.KINETIC) }

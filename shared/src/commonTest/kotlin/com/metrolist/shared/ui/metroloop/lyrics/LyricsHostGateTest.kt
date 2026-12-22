@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T22: which lyrics renderer the host uses. A fork style only ever applies on the portrait phone host, with synced lyrics,
+ * T22, T131: which lyrics renderer the host uses. A fork style only ever applies on a player that hosts it, with synced lyrics,
  * and once its renderer has landed; everything else is Metrolist's own view.
  */
 
@@ -19,13 +19,13 @@ class LyricsHostGateTest {
 
     private fun renderer(
         style: MetroLoopLyricsStyle,
-        portraitPhone: Boolean = true,
+        styleHost: Boolean = true,
         synced: Boolean = true,
         ready: Set<MetroLoopLyricsStyle> = allReady,
-    ) = resolveLyricsRenderer(style, portraitPhone, synced, ready)
+    ) = resolveLyricsRenderer(style, styleHost, synced, ready)
 
     @Test
-    fun eachForkStyleGetsItsOwnRendererOnThePortraitPhoneWithSyncedLyrics() {
+    fun eachForkStyleGetsItsOwnRendererOnAHostWithSyncedLyrics() {
         assertEquals(LyricsRenderer.FLUID, renderer(MetroLoopLyricsStyle.FLUID))
         assertEquals(LyricsRenderer.KINETIC, renderer(MetroLoopLyricsStyle.KINETIC))
         assertEquals(LyricsRenderer.TIMELINE, renderer(MetroLoopLyricsStyle.TIMELINE))
@@ -37,9 +37,9 @@ class LyricsHostGateTest {
     }
 
     @Test
-    fun landscapeTabletsAndTheFullscreenSheetKeepMetrolistsView() {
+    fun aTvAndTheFullscreenSheetKeepMetrolistsView() {
         for (style in MetroLoopLyricsStyle.entries) {
-            assertEquals(LyricsRenderer.METROLIST, renderer(style, portraitPhone = false), style.name)
+            assertEquals(LyricsRenderer.METROLIST, renderer(style, styleHost = false), style.name)
         }
     }
 
@@ -92,10 +92,10 @@ class LyricsHostGateTest {
 
     private fun ownsBackdrop(
         style: MetroLoopLyricsStyle,
-        portraitPhone: Boolean = true,
+        styleHost: Boolean = true,
         synced: Boolean = true,
         ready: Set<MetroLoopLyricsStyle> = allReady,
-    ) = lyricsOwnsBackdrop(style, portraitPhone, synced, ready)
+    ) = lyricsOwnsBackdrop(style, styleHost, synced, ready)
 
     @Test
     fun aDrawingKineticOrTimelineOwnsTheBackdropFluidDoesNot() {
@@ -107,7 +107,7 @@ class LyricsHostGateTest {
     @Test
     fun aStubOrAnyFallbackNeverHidesTheBackdrop() {
         assertFalse(ownsBackdrop(MetroLoopLyricsStyle.KINETIC, ready = emptySet()))
-        assertFalse(ownsBackdrop(MetroLoopLyricsStyle.KINETIC, portraitPhone = false))
+        assertFalse(ownsBackdrop(MetroLoopLyricsStyle.KINETIC, styleHost = false))
         assertFalse(ownsBackdrop(MetroLoopLyricsStyle.KINETIC, synced = false))
         assertFalse(ownsBackdrop(MetroLoopLyricsStyle.METROLIST))
     }
@@ -119,18 +119,15 @@ class LyricsHostGateTest {
         assertEquals(null, drawnForkStyle(MetroLoopLyricsStyle.FLUID, false, true, allReady))
     }
 
-    // ---- the portrait phone host ---------------------------------------------------------------------------------------
+    // ---- MetroLoop: T131 which devices host the fork styles --------------------------------------------------------------
 
     @Test
-    fun aPhoneInPortraitIsTheHost() {
-        assertTrue(isLyricsPhonePortraitHost(isTv = false, smallestWidthDp = 411f, isPortrait = true))
-    }
-
-    @Test
-    fun landscapeTabletsAndTvsAreNot() {
-        assertFalse(isLyricsPhonePortraitHost(isTv = false, smallestWidthDp = 411f, isPortrait = false))
-        assertFalse(isLyricsPhonePortraitHost(isTv = false, smallestWidthDp = 600f, isPortrait = true))
-        assertFalse(isLyricsPhonePortraitHost(isTv = false, smallestWidthDp = 800f, isPortrait = true))
-        assertFalse(isLyricsPhonePortraitHost(isTv = true, smallestWidthDp = 411f, isPortrait = true))
+    fun everyWindowShapeButATvHostsTheForkStyles() {
+        // Width x height in dp: upright phone, sideways phone, tablet both ways, unfolded foldable, both split-screen shapes.
+        val windows = listOf(411 to 891, 891 to 411, 800 to 1280, 1280 to 800, 673 to 841, 411 to 420, 640 to 360)
+        for ((width, height) in windows) {
+            assertTrue(isLyricsStyleHost(isTv = false), "${width}x$height")
+        }
+        assertFalse(isLyricsStyleHost(isTv = true))
     }
 }

@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 class LyricsBackdropGateTest {
     private val ready = MetroLoopLyricsStyle.entries.toSet()
-    private val phonePortrait = isLyricsPhonePortraitHost(isTv = false, smallestWidthDp = 411f, isPortrait = true)
+    private val styleHost = isLyricsStyleHost(isTv = false)
 
     private val syncedLyrics = listOf(LyricsEntry(time = 0, text = "a"), LyricsEntry(time = 4000, text = "b"))
     private val unsyncedLyrics = listOf(LyricsEntry(time = 0, text = "a"), LyricsEntry(time = 0, text = "b"))
@@ -41,7 +41,7 @@ class LyricsBackdropGateTest {
     private fun backdrop(
         style: MetroLoopLyricsStyle,
         lyricsOpen: Boolean = true,
-        host: Boolean = phonePortrait,
+        host: Boolean = styleHost,
         synced: Boolean = true,
         loading: Boolean = false,
         desktop: Boolean = false,
@@ -74,15 +74,11 @@ class LyricsBackdropGateTest {
     }
 
     @Test
-    fun landscapeTabletsAndTheFullscreenSheetKeepThePlayersBackground() {
-        val landscape = isLyricsPhonePortraitHost(isTv = false, smallestWidthDp = 411f, isPortrait = false)
-        val tablet = isLyricsPhonePortraitHost(isTv = false, smallestWidthDp = 800f, isPortrait = true)
-        val tv = isLyricsPhonePortraitHost(isTv = true, smallestWidthDp = 411f, isPortrait = true)
+    fun aTvAndTheFullscreenSheetKeepThePlayersBackground() {
+        val tv = isLyricsStyleHost(isTv = true)
         for (style in listOf(KINETIC, TIMELINE)) {
-            assertNull(backdrop(style, host = landscape), "landscape ${style.name}")
-            assertNull(backdrop(style, host = tablet), "tablet ${style.name}")
             assertNull(backdrop(style, host = tv), "tv ${style.name}")
-            // The fullscreen sheet draws its lyrics through a call that never says it is the portrait phone host.
+            // The fullscreen sheet draws its lyrics through a call that never says it hosts the styles.
             assertNull(backdrop(style, host = false), "fullscreen sheet ${style.name}")
         }
         // And the player's backdrop layer is not composed there (nor in picture-in-picture): even a held request shows nothing.

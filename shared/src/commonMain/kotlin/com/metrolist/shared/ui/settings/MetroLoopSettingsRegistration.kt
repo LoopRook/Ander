@@ -38,6 +38,7 @@ import com.metrolist.shared.settings.metroLoopShowsMatchTempo
 import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.settings.setMetroLoopCrossfadeSwitch
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow
 import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
 import com.metrolist.shared.ui.metroloop.lyrics.readyLyricsStyles
 import org.jetbrains.compose.resources.StringResource
@@ -369,7 +370,7 @@ internal fun metroLoopRowLock(
     val device =
         MetroLoopDevice(
             phone = isMetroLoopPhone(metroLoopLayout = true, isTv = LocalIsTv.current, smallestWidthDp = smallestWidthDp),
-            portrait = windowSize.width <= windowSize.height,
+            portrait = !isSidewaysWindow(windowSize.width, windowSize.height), // MetroLoop: T131 the app's rule
         )
     if (row.isLyricsRow) {
         // The lyrics rows follow the lyrics style, not the player options, and ignore the device: the style is one global setting.

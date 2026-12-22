@@ -71,7 +71,7 @@
     <string name="metroloop_timeline_one_color_desc">The ribbon uses lighter and deeper shades of it.</string>
     <string name="metroloop_lyrics_not_used_by">Not used by the %1$s lyrics style. The classic lyrics view still uses it for unsynced lyrics, landscape and tablets.</string>
     <string name="metroloop_lyrics_preview_full_screen">%1$s fills the whole player, so it can't be shown in this preview. Open the lyrics in the player to see it. Below is the classic lyrics view, which is still used for unsynced lyrics, landscape and tablets.</string>
-    <string name="metroloop_lyrics_preview_not_here">%1$s is drawn on the phone player in portrait. In this window the player shows the classic lyrics view, as below.</string>
+    <string name="metroloop_lyrics_preview_not_here">%1$s is not drawn on TVs. The player shows the classic lyrics view, as below.</string>
     <string name="metroloop_lyrics_fluid">Fluid</string>
     <string name="metroloop_lyrics_kinetic">Kinetic</string>
     <string name="metroloop_lyrics_timeline">Timeline</string>
