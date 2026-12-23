@@ -95,6 +95,7 @@ internal fun DrawScope.ellipseGlow(
     stop: Float,
 ) {
     val radius = rx * stop
+    if (radius <= 0f || ry <= 0f) return // MetroLoop: T133 a window with no size yet
     withTransform({ scale(1f, ry / rx, pivot = Offset(cx, cy)) }) {
         drawCircle(
             brush = Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center = Offset(cx, cy), radius = radius),

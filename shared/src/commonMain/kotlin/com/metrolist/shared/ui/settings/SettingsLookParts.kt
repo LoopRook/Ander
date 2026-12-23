@@ -69,6 +69,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -91,6 +92,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.b.homeBShadow
+import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.toColorScheme
 import com.metrolist.shared.ui.metroloop.library.libraryFill
 import com.metrolist.shared.ui.metroloop.library.onSheet
@@ -211,10 +213,12 @@ fun Modifier.settingsSheetSlice(
     look: HomeLook,
     first: Boolean,
     last: Boolean,
+    /** T133: false where the row has a fill of its own, which no line may cross. */
+    line: Boolean = true,
 ): Modifier {
     val shape = settingsLookRowShape(look, first, last)
     val shadow = homeBShadow(look)
-    val line = look.onSheet().ink.copy(alpha = SEPARATOR_ALPHA)
+    val separator = look.onSheet().ink.copy(alpha = SEPARATOR_ALPHA)
     return this
         .drawBehind {
             if (last) {
@@ -228,10 +232,11 @@ fun Modifier.settingsSheetSlice(
         }.background(look.panel, shape)
         .drawWithContent {
             drawContent()
+            if (!line) return@drawWithContent
             if (first) {
                 drawLine(Color(0x80FFFFFF), Offset(0f, 0.5f), Offset(size.width, 0.5f), strokeWidth = 1f)
             } else {
-                drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+                drawLine(separator, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
             }
         }
 }
@@ -264,18 +269,21 @@ fun Modifier.settingsLookRow(
     last: Boolean,
     pressed: Boolean,
     highlighted: Boolean = false,
+    /** T133: the open page's row in the left pane, filled with [settingsChosenFill]. */
+    chosen: Boolean = false,
 ): Modifier {
     val shape = settingsLookRowShape(look, first, last)
     val fill by animateColorAsState(
         when {
             highlighted -> MaterialTheme.colorScheme.primaryContainer
+            chosen -> settingsChosenFill(look, pressed)
             pressed && look.slate -> look.onSheet().ink.copy(alpha = PRESSED_ALPHA)
             pressed -> look.panel
             else -> Color.Transparent
         },
         label = "settingsLookRow",
     )
-    val base = if (look.slate) settingsSheetSlice(look, first, last) else this
+    val base = if (look.slate) settingsSheetSlice(look, first, last, line = !chosen) else this
     return base.clip(shape).background(fill)
 }
 
@@ -649,8 +657,16 @@ fun settingsSearchSide(classic: Dp): Dp {
     }
 }
 
-/** T133: the fill behind the open page's row in the left pane, the same one a chosen Library filter has. */
-fun settingsChosenFill(look: HomeLook): Color = if (look.slate) look.panelDark else look.ink
+private const val CHOSEN_PRESSED_SHARE = 0.12f
+
+/** T133: the fill behind the open page's row in the left pane, the same one a chosen Library filter has; nearer its ink while [pressed]. */
+fun settingsChosenFill(
+    look: HomeLook,
+    pressed: Boolean = false,
+): Color {
+    val fill = if (look.slate) look.panelDark else look.ink
+    return if (pressed) lerp(fill, readableInk(fill, Color.Black, Color.White), CHOSEN_PRESSED_SHARE) else fill
+}
 
 /** The search box's look: fully round in the page's panel colour in Mural, a square paper panel in Slate. */
 @Composable

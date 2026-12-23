@@ -171,6 +171,7 @@ import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
 import com.metrolist.shared.ui.metroloop.home.bar.SearchInHomeBar
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
+import com.metrolist.shared.ui.metroloop.library.libraryBackEndsSearch // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.library.libraryBackground // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryCellShape // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
@@ -301,16 +302,20 @@ fun LibraryScreen(
     }
     val regularGridFilter = lastRegularLibraryFilter?.let { LibraryFilterType.valueOf(it.name) } ?: LibraryFilterType.ALL
     val isGridView = Settings.shared.libraryGridView(regularGridFilter)
+    var isSearchOpen by remember { mutableStateOf(false) }
     // MetroLoop: T114 Back ends the search before it leaves the filter
     val clearSearch = {
         searchQuery = ""
         viewModel.shared.setSearchQuery("")
+        isSearchOpen = false // MetroLoop: T133
     }
     var isTyping by remember { mutableStateOf(false) }
     val showsPodcasts = selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts
-    BackHandler(enabled = rootActive && libraryLook() != null && searchQuery.isNotEmpty() && !showsPodcasts, onBack = clearSearch)
+    BackHandler(
+        enabled = rootActive && libraryBackEndsSearch(libraryLook() != null, showsPodcasts, isSearchOpen, searchQuery), // MetroLoop: T133
+        onBack = clearSearch,
+    )
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
-    var isSearchOpen by remember { mutableStateOf(false) }
     val hiddenItemVersion by HiddenLibraryItems.version.collectAsStateWithLifecycle()
     var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -330,7 +335,11 @@ fun LibraryScreen(
     // MetroLoop: T114 the search is in the bottom bar; podcasts have nothing to search here
     // MetroLoop: T133 without that bar (sideways, tablets) it is on the page, see LibraryContent
     val searchInBar = libraryLook != null && LocalAnderHomeUpright.current
-    LaunchedEffect(searchInBar) { if (!searchInBar) isTyping = false }
+    LaunchedEffect(searchInBar) {
+        // each search closes with the place it stands in; words already typed go along
+        if (searchInBar) isSearchOpen = false
+        if (!searchInBar) isTyping = false
+    }
     val searchRoom = if (searchInBar) homeBarSearchRoom(LocalDensity.current) else 0.dp
     val searchHint = stringResource(Res.string.search_library)
     val searchFocus = remember { FocusRequester() }

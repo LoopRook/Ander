@@ -43,6 +43,7 @@ class MetroLoopHomeStoredValuesTest {
         assertFalse(settings.metroLoopHomePlayButtonsA)
         assertFalse(settings.metroLoopHomeChipTintA)
         assertEquals(15, settings.metroLoopSampleSeconds)
+        assertEquals(0, settings.metroLoopLibraryCoverWidth)
         assertTrue(settings.metroLoopHomeTintFollowsA)
         for (key in HOME_KEYS) {
             assertNull(map.getIntOrNull(key), key)
@@ -262,6 +263,7 @@ class MetroLoopHomeStoredValuesTest {
         assertEquals("metroloop_home_play_buttons_a", com.metrolist.shared.constants.MetroLoopHomePlayButtonsAKey)
         assertEquals("metroloop_home_chip_tint_a", com.metrolist.shared.constants.MetroLoopHomeChipTintAKey)
         assertEquals("metroloop_sample_seconds", com.metrolist.shared.constants.MetroLoopSampleSecondsKey)
+        assertEquals("metroloop_library_cover_width", com.metrolist.shared.constants.MetroLoopLibraryCoverWidthKey)
         assertEquals("metroloop_home_tint_follows_a", com.metrolist.shared.constants.MetroLoopHomeTintFollowsAKey)
     }
 
@@ -293,6 +295,7 @@ class MetroLoopHomeStoredValuesTest {
                 "metroloop_home_play_buttons_a",
                 "metroloop_home_chip_tint_a",
                 "metroloop_sample_seconds",
+                "metroloop_library_cover_width",
             )
     }
 }

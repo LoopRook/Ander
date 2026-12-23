@@ -128,7 +128,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo // MetroLoop: T131
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
@@ -385,8 +384,10 @@ import com.metrolist.shared.ui.metroloop.home.bar.homeBarSheetOffset // MetroLoo
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarTabsHeight // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeButtonPlace // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.rememberLiveBackdrop // MetroLoop: T41
-import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow // MetroLoop: T131
+import com.metrolist.shared.ui.metroloop.home.homeDrivesTint // MetroLoop: T133
+import com.metrolist.shared.ui.metroloop.home.pageTintColor // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.rememberHomeLook // MetroLoop: T39
+import com.metrolist.shared.ui.metroloop.home.rememberSidewaysWindow // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
@@ -917,12 +918,13 @@ fun MetrolistApp(
                 desktopUi = useDesktopUi,
                 desktopLayout = useDesktopLayout,
                 // MetroLoop: T131 the window shape, as Settings reads it
-                landscape = LocalWindowInfo.current.containerSize.let { isSidewaysWindow(it.width, it.height) },
+                landscape = rememberSidewaysWindow(),
                 smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
             )
         // MetroLoop: T133 the colors and fonts are also worn sideways and on tablets, where the pages, rail and mini player stay classic
         val homeLookShown = anderLookShown(adaptiveFormFactor == AdaptiveFormFactor.TOUCH, useDesktopUi, useDesktopLayout)
         LaunchedEffect(homeLookShown) { playbackViewModel.setHomeLookShown(homeLookShown) }
+        val tintDrivenByHome = homeDrivesTint(homeUprightPhone) // MetroLoop: T133
         val homeLook = // MetroLoop: T39
             rememberHomeLook(
                 lookShown = homeLookShown, // MetroLoop: T133
@@ -931,14 +933,13 @@ fun MetrolistApp(
                 cover =
                     when (Settings.shared.metroLoopHomeStyle) {
                         HomeStyle.HOME_A -> {
-                            HomeCoverTint.mural.color ?: homeCoverColor
+                            pageTintColor(HomeCoverTint.mural.color, tintDrivenByHome, homeCoverColor) // MetroLoop: T133
                         }
 
                         HomeStyle.HOME_B -> {
                             // only while something is loaded: the colour is cleared by Slate's route, which may not be on screen
                             if (Settings.shared.metroLoopHomeThemeB == HomeThemeChoice.FROM_COVER && hasMedia) {
-                                // MetroLoop: T133 without Slate's own Home nothing keeps its settled color up to date
-                                HomeCoverTint.slate.color.takeIf { homeUprightPhone } ?: homeCoverColor
+                                pageTintColor(HomeCoverTint.slate.color, tintDrivenByHome, homeCoverColor) // MetroLoop: T133
                             } else {
                                 homeCoverColor
                             }
