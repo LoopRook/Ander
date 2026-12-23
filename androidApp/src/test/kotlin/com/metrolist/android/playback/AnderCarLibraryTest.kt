@@ -159,6 +159,51 @@ class AnderCarLibraryTest {
         assertFalse(AutomotiveMediaIds.THREE_FOR_TODAY in anderCarLibrary(4, anderHome = false, podcastsHidden = true))
     }
 
+    private fun item(id: String): MediaItem? = runBlocking { library.item(id) }
+
+    private fun shuffleOf(folder: String): MediaItem = MediaItem.Builder().setMediaId(AutomotiveMediaIds.shuffle(folder)).build()
+
+    @Test
+    fun aCarWithRoomForTwoKeepsAndersNameForLiked() {
+        library.rootChildren(4)
+        children(AutomotiveMediaIds.LIKED)
+        assertEquals("Liked", library.queueTitle(shuffleOf(AutomotiveMediaIds.LIKED)))
+
+        library.rootChildren(2)
+
+        assertEquals("Liked", library.queueTitle(shuffleOf(AutomotiveMediaIds.LIKED)))
+    }
+
+    @Test
+    fun yourMixKeepsItsNameWithoutTheTabsBeingRead() {
+        children(AutomotiveMediaIds.YOUR_MIX)
+
+        assertEquals("Your Mix", library.queueTitle(shuffleOf(AutomotiveMediaIds.YOUR_MIX)))
+    }
+
+    @Test
+    fun lookingUpAnAlbumOrArtistAsksForNoNewPicks() {
+        val album = AlbumItem(id = "MPREb_1", title = "Record", thumbnail = null, artists = listOf(ArtistTiny("UC1", "Artist")))
+        picks = CarPicks(today = listOf(TodayPick(PickKind.GO_DEEPER, album, PickReason.FewSongs("Artist", 3))))
+
+        assertEquals("Record", item(AutomotiveMediaIds.album("MPREb_1"))?.mediaMetadata?.title)
+        item(AutomotiveMediaIds.album("MPREb_unknown"))
+        item(AutomotiveMediaIds.artist("UCunknown"))
+
+        assertEquals(0, refreshes)
+    }
+
+    @Test
+    fun aTabThatIsSwitchedOffCannotBeLookedUp() {
+        val tabs = listOf(AutomotiveMediaIds.YOUR_MIX, AutomotiveMediaIds.THREE_FOR_TODAY, AutomotiveMediaIds.PODCASTS)
+        assertTrue(tabs.all { item(it) != null })
+
+        Settings.shared.metroLoopHomeStyle = HomeStyle.METROLIST
+        Settings.shared.hidePodcasts = true
+
+        assertEquals(listOf(null, null, null), tabs.map(::item))
+    }
+
     @Test
     fun songsAndEpisodesAskForCovers() {
         val covers = children(AutomotiveMediaIds.ROOT).dropLast(1) + children(AutomotiveMediaIds.COLLECTIONS).first()
@@ -176,6 +221,11 @@ class AnderCarLibraryTest {
                 .build()
         val answer = anderCarRootParams(asked)
         assertTrue(answer.isRecent)
+        assertFalse(answer.isOffline || answer.isSuggested)
+        assertEquals(
+            MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_LIST_ITEM,
+            answer.extras.getInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE),
+        )
         assertEquals(7, answer.extras.getInt("kept"))
         assertEquals(GRID, answer.extras.getInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE))
         assertEquals(GRID, anderCarRootParams(null).extras.getInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE))
