@@ -261,6 +261,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
+import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
@@ -394,6 +395,10 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
 import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp // MetroLoop: T131
+import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.MiniPlayerDock // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.miniPlayerDocks // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.miniPlayerPlace // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
@@ -460,11 +465,6 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import coil3.compose.AsyncImage as CoilAsyncImage
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
-import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
-import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
-import com.metrolist.shared.ui.metroloop.layout.MiniPlayerDock // MetroLoop: T134
-import com.metrolist.shared.ui.metroloop.layout.miniPlayerDocks // MetroLoop: T134
-import com.metrolist.shared.ui.metroloop.layout.miniPlayerPlace // MetroLoop: T134
 import com.metrolist.shared.ui.navigation.NavigationBackHandler as SideBackHandler // MetroLoop: T58
 
 private const val NAVIGATION_ROUTE_METADATA_KEY = "metrolist:route"
@@ -961,7 +961,12 @@ fun MetrolistApp(
         val homePageLook = homeLook.takeIf { homeUprightPhone }
         val homeBarActive = homePageLook != null // MetroLoop: T40
         // MetroLoop: T134 a card at the bottom end in a low, wide window
-        val miniPlayerWindow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+        val miniPlayerWindow =
+            with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize
+                    .toSize()
+                    .toDpSize()
+            }
         val miniPlayerDocked =
             !homeBarActive && !useDesktopMiniPlayer &&
                 miniPlayerDocks(
