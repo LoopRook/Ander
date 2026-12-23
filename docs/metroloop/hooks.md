@@ -636,6 +636,7 @@ buttons, into a 1080 x 1920 picture (`RecapShare.kt`) that goes to the share she
 | `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" once the title has collapsed). |
 | `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T136` | `RecapStaysUpright()` in `AndroidWrappedScreen`; does nothing on Metrolist's look or a TV. |
 | `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T136` | While a page asks for the full screen (`LocalImmersiveContent`: the recap, the artist photo viewer) Ander's bottom bar, its blurred backdrop and the Home button beside the back arrow are not drawn. Metrolist already hid only the mini player. |
+| `androidApp/.../ui/player/AndroidPlayerPlatform.kt` | `// MetroLoop: T136` | The player frees the screen's orientation only when it had locked it itself (`holdSideways`), so a song started inside the story leaves it upright. |
 | `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` | `// MetroLoop: T136` | Hand December's card to the page; a tap opens `Screen.Wrapped`. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)

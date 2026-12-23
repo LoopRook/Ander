@@ -29,4 +29,20 @@ class RecapUprightTest {
 
     @Test
     fun aScreenThatWasHeldSidewaysIsHeldSidewaysAgain() = staysUprightAndGoesBackTo(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+
+    /** Play on Top songs makes the player, which used to free the screen whatever had locked it. */
+    @Test
+    fun aPlayerThatStartsInsideTheStoryLeavesItUpright() {
+        activity.lockUpright()
+        activity.holdSideways(false)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
+    }
+
+    @Test
+    fun aVideoStillTurnsTheScreenAndFreesItAgain() {
+        activity.holdSideways(true)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, activity.requestedOrientation)
+        activity.holdSideways(false)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, activity.requestedOrientation)
+    }
 }

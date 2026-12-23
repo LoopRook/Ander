@@ -31,3 +31,15 @@ internal fun Activity.lockUpright(): () -> Unit {
     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     return { requestedOrientation = before }
 }
+
+/**
+ * The player's own lock, for a video on the whole screen. It only ends what it began: the player is made when the first song
+ * starts, which can happen inside the story, and must not let the story's screen turn.
+ */
+internal fun Activity.holdSideways(hold: Boolean) {
+    if (hold) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    } else if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+}
