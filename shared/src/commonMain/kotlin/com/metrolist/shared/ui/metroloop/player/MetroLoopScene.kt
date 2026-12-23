@@ -83,8 +83,11 @@ import com.metrolist.shared.ui.metroloop.motion.metroLoopBlurIn
 import com.metrolist.shared.ui.metroloop.title.metroLoopTitleTransform
 import com.metrolist.shared.ui.metroloop.transition.ArtworkChangeTracker
 import com.metrolist.shared.ui.metroloop.transition.MetroLoopArtworkTransition
+import com.metrolist.shared.ui.metroloop.transition.SongChangeBackgroundArtwork
+import com.metrolist.shared.ui.metroloop.transition.SongChangeStage
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionEnabled
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionSlotAvailable
+import com.metrolist.shared.ui.metroloop.transition.changesWholeScreen
 import com.metrolist.shared.ui.metroloop.transition.swipeArtworkMode
 import com.metrolist.shared.ui.metroloop.transition.swipeVisualDirection
 import com.metrolist.shared.ui.player.CANVAS_CROSSFADE_DURATION_MS
@@ -138,6 +141,10 @@ internal class MetroLoopScene(
     val plan: MetroLoopActionPlan,
     /** Remembers whether a track change came from an artwork swipe. */
     val tracker: ArtworkChangeTracker,
+    /** T129: the artwork's song change leads here, and the background follows, as one motion over the whole player. */
+    val stage: SongChangeStage,
+    /** The stage the background follows: [stage], or one that nobody leads in landscape and under Metrolist's FULLSCREEN cover. */
+    private val backgroundStage: SongChangeStage,
     /** Classic and the Ander effects may play: content is active and the lyrics are closed. */
     val transitionOn: Boolean,
     /** The full-bleed layer (FULLSCREEN or Immersive art) hosts the song-change transition like the compact card. */
@@ -175,6 +182,7 @@ internal class MetroLoopScene(
     ) {
         if (player.lyricsBackdropCovers) return
         MetroLoopLiveBackground(
+            stage = backgroundStage,
             artworkUrl = artworkUrl,
             nextArtworkUrl = crossfade.nextArtworkUrl,
             crossfadeProgress = crossfade.progressProvider,
@@ -187,6 +195,16 @@ internal class MetroLoopScene(
             artHeightPx = { player.immersive.artHeightPx.floatValue },
             artShown = { if (player.immersiveCapable) player.immersive.progress.value else 0f },
         )
+    }
+
+    /** T129: Metrolist's blurred artwork background, changing with the artwork. */
+    @Composable
+    fun backgroundArtwork(
+        thumbnailUrl: String,
+        crossfade: PlayerArtworkCrossfade,
+        content: @Composable (String) -> Unit,
+    ) {
+        SongChangeBackgroundArtwork(backgroundStage, thumbnailUrl, crossfade, content)
     }
 
     /**
@@ -232,6 +250,7 @@ internal class MetroLoopScene(
             immersive = player.immersive,
             source =
                 FullBleedTransitionSource(
+                    stage = stage,
                     tracker = tracker,
                     enabled = transitionOn,
                     uiState = uiState,
@@ -265,6 +284,7 @@ internal class MetroLoopScene(
     ): FullBleedTransitionSource? =
         if (fullBleedOn) {
             FullBleedTransitionSource(
+                stage = stage,
                 tracker = tracker,
                 enabled = transitionOn,
                 uiState = uiState,
@@ -349,6 +369,7 @@ internal class MetroLoopScene(
     ) {
         val albumArtDescription = stringResource(Res.string.album_art)
         MetroLoopArtworkTransition(
+            stage = stage,
             tracker = tracker,
             enabled = transitionOn, // shared with the swipe gate
             // The expanded layer runs the one transition while the art is out.
@@ -535,6 +556,10 @@ internal fun MetroLoopPlayer.scene(
     val plan = planMetroLoopActions(isListenTogetherGuest, castAvailable, showVideoButton)
     // The full-bleed layer hosts the song-change transition like the compact card.
     val tracker = remember { ArtworkChangeTracker() }
+    val stage = remember { SongChangeStage() }
+    val unledStage = remember { SongChangeStage() }
+    val wholeScreen = changesWholeScreen(style.style.transition)
+    val backgroundStage = if (useLandscapeLayout || usesFullscreenThumbnail || !wholeScreen) unledStage else stage
     val transitionOn = artworkTransitionEnabled(contentActive, uiState.isLyricsVisible)
     // Video or animated cover on the playing, incoming or outgoing song keeps Metrolist's cover fade, for the stock
     // FULLSCREEN layer and for Immersive's expanded art alike.
@@ -554,8 +579,19 @@ internal fun MetroLoopPlayer.scene(
     // gets the same enabled input, so the render branch and the slide cannot disagree.
     val fullBleedOn = fullBleedTransitionRuns(style.style.transition, fullBleedSlot, enabled = transitionOn)
     val onSwipeNavigate = remember(tracker) { swipeNavigator(tracker) }
-    return remember(this, portrait, plan, tracker, transitionOn, fullBleedSlot, fullBleedOn, onSwipeNavigate) {
-        MetroLoopScene(this, portrait, plan, tracker, transitionOn, fullBleedSlot, fullBleedOn, onSwipeNavigate)
+    return remember(this, portrait, plan, tracker, backgroundStage, transitionOn, fullBleedSlot, fullBleedOn, onSwipeNavigate) {
+        MetroLoopScene(
+            player = this,
+            portrait = portrait,
+            plan = plan,
+            tracker = tracker,
+            stage = stage,
+            backgroundStage = backgroundStage,
+            transitionOn = transitionOn,
+            fullBleedSlot = fullBleedSlot,
+            fullBleedOn = fullBleedOn,
+            onSwipeNavigate = onSwipeNavigate,
+        )
     }
 }
 

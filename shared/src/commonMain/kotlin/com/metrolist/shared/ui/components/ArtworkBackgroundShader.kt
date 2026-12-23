@@ -12,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -230,6 +231,9 @@ internal fun artworkBackdropRequest(
         .apply { if (!supportsNativeBlur()) configurePreparedArtwork() }
         .build()
 
+/** MetroLoop: T129 told the URL once its picture is there to draw. */
+internal val LocalArtworkBackdropShown = staticCompositionLocalOf<((String?) -> Unit)?> { null }
+
 @Composable
 fun BlurredArtworkBackground(
     url: String?,
@@ -252,6 +256,7 @@ fun BlurredArtworkBackground(
             val state by painter.state.collectAsState()
             remember(state) { (state as? AsyncImagePainter.State.Success)?.result?.image?.toImageBitmap() }
         }
+    LocalArtworkBackdropShown.current?.let { LaunchedEffect(url, bitmap != null) { if (bitmap != null) it(url) } } // MetroLoop: T129
     val content: @Composable (ImageBitmap?, Modifier) -> Unit = { image, imageModifier ->
         image?.let {
             BlurredArtworkBackground(
