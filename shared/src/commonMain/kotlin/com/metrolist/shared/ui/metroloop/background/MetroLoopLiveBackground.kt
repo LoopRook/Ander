@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,6 +33,10 @@ import com.metrolist.shared.ui.metroloop.anderfx.rememberAnderFxBackgroundShader
 import com.metrolist.shared.ui.metroloop.anderfx.rememberMistShader
 import com.metrolist.shared.ui.metroloop.anderfx.stillSeconds
 import com.metrolist.shared.ui.metroloop.motionEnabled
+import com.metrolist.shared.ui.metroloop.transition.FollowSongChange
+import com.metrolist.shared.ui.metroloop.transition.FollowingPane
+import com.metrolist.shared.ui.metroloop.transition.SongChangePanes
+import com.metrolist.shared.ui.metroloop.transition.SongChangeStage
 import com.metrolist.shared.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -45,11 +50,15 @@ internal val LiveBackgroundColorEasing = CubicBezierEasing(0.35f, 0f, 0.25f, 1f)
  * With no shader (Android below 13, desktop, iOS) it draws a still
  * gradient made fresh from the same four colours.
  *
+ * MetroLoop: T129. While the artwork plays a song change the old and the new song's background trade places through the same
+ * effect, led by [stage]; otherwise new colours blend in over [MESH_COLOR_TWEEN_MS].
+ *
  * Nothing here recomposes per frame. The clock and colour blend are read in the draw lambda only, and the draw lambda
  * reuses preallocated arrays. The colours come from [extractMeshPalette], off the main thread and cached per URL.
  */
 @Composable
 internal fun MetroLoopLiveBackground(
+    stage: SongChangeStage,
     artworkUrl: String?,
     nextArtworkUrl: String?,
     crossfadeProgress: () -> Float,
@@ -69,6 +78,7 @@ internal fun MetroLoopLiveBackground(
     val mist = if (look == LiveBackgroundLook.MIST) rememberMistShader() else null
     if (mist != null) {
         MistBackground(
+            stage = stage,
             shader = mist,
             artworkUrl = artworkUrl,
             nextArtworkUrl = nextArtworkUrl,
@@ -86,38 +96,26 @@ internal fun MetroLoopLiveBackground(
         return
     }
     val shader = rememberAnderFxBackgroundShader(look)
-    val state = remember(look) { LiveBackgroundState(MeshPaletteCache[artworkUrl] ?: MonoMeshPalette, look.stillSeconds) }
+    val time = remember(look) { mutableFloatStateOf(look.stillSeconds) }
+    val panes = remember(look) { List(2) { LiveBackgroundState(MeshPaletteCache[artworkUrl] ?: MonoMeshPalette) } }
     val runLog = remember(look) { AnderFxRunLog(look.debugName) }
     val context = LocalPlatformContext.current
-
-    val currentFadesOn by rememberUpdatedState(fadesOn)
-    val currentArtworkUrl by rememberUpdatedState(artworkUrl)
-    val currentNextUrl by rememberUpdatedState(nextArtworkUrl)
-    val currentCrossfade by rememberUpdatedState(crossfadeProgress)
-    LaunchedEffect(Unit) {
-        snapshotFlow { resolveMeshArtworkUrl(currentArtworkUrl, currentNextUrl, currentCrossfade()) }
-            .distinctUntilChanged()
-            .collectLatest { url ->
-                val palette =
-                    if (url == null) {
-                        MonoMeshPalette
-                    } else {
-                        MeshPaletteCache[url] ?: extractMeshPalette(context, url)?.also { MeshPaletteCache[url] = it }
-                    }
-                // A failed extraction keeps the colours on screen.
-                if (palette == null || state.targetApplied == palette) return@collectLatest
-                state.retarget(palette)
-                if (currentFadesOn) {
-                    state.blend.snapTo(0f)
-                    state.blend.animateTo(1f, tween(MESH_COLOR_TWEEN_MS, easing = LiveBackgroundColorEasing))
-                } else {
-                    state.blend.snapTo(1f)
-                }
+    FollowSongChange(
+        stage = stage,
+        panes = panes,
+        fadesOn = fadesOn,
+        restUrl = { resolveMeshArtworkUrl(artworkUrl, nextArtworkUrl, crossfadeProgress()) },
+        load = { url ->
+            if (url == null) {
+                MonoMeshPalette
+            } else {
+                MeshPaletteCache[url] ?: extractMeshPalette(context, url)?.also { MeshPaletteCache[url] = it }
             }
-    }
+        },
+    )
 
     LiveBackgroundClock(
-        time = state.time,
+        time = time,
         runLog = runLog,
         moving = motionOn,
         playing = playing,
@@ -126,15 +124,18 @@ internal fun MetroLoopLiveBackground(
         sheetProgress = sheetProgress,
     )
 
-    Canvas(modifier.fillMaxSize()) {
-        blendMeshComponents(state.from, state.to, state.blend.value, state.current)
-        val t = if (motionOn) state.time.floatValue else look.stillSeconds
-        if (shader != null) {
-            shader.draw(this, t, state.current)
-        } else {
-            state.drawGradient(this)
+    SongChangePanes(stage, modifier) { pane ->
+        val state = panes[pane]
+        Canvas(Modifier.fillMaxSize()) {
+            val colors = state.blendNow()
+            val t = if (motionOn) time.floatValue else look.stillSeconds
+            if (shader != null) {
+                shader.draw(this, t, colors)
+            } else {
+                state.drawGradient(this)
+            }
+            if (pane == stage.visiblePane) runLog.recordFrame()
         }
-        runLog.recordFrame()
     }
 }
 
@@ -187,18 +188,19 @@ internal fun LiveBackgroundClock(
     DisposableEffect(runLog) { onDispose { runLog.finish() } }
 }
 
-/** Everything the draw lambda touches, allocated once per composition. */
+/** Everything one pane's draw lambda touches, allocated once per composition. */
 private class LiveBackgroundState(
     initial: MeshPalette,
-    startSeconds: Float,
-) {
+) : FollowingPane<MeshPalette> {
     val from = FloatArray(MESH_SLOT_COUNT * 3)
     val to = FloatArray(MESH_SLOT_COUNT * 3)
     val current = FloatArray(MESH_SLOT_COUNT * 3)
-    val time = mutableFloatStateOf(startSeconds)
     val blend = Animatable(1f)
-    var targetApplied: MeshPalette = initial
-        private set
+    private var target: MeshPalette = initial
+    private var settled = true
+
+    // The colours are plain arrays; a draw reads this to see them replaced.
+    private val version = mutableIntStateOf(0)
 
     private val gradientKey = FloatArray(MESH_SLOT_COUNT * 3)
     private val gradientColors = Array(MESH_SLOT_COUNT) { Color.Black }
@@ -212,12 +214,48 @@ private class LiveBackgroundState(
         initial.writeTo(current)
     }
 
+    override fun shows(look: MeshPalette): Boolean = settled && target == look
+
+    override suspend fun snapTo(look: MeshPalette) {
+        look.writeTo(from)
+        look.writeTo(to)
+        settle(look, done = true)
+    }
+
     /** Starts the next blend from the colours on screen right now. */
-    fun retarget(next: MeshPalette) {
+    override suspend fun fadeTo(look: MeshPalette) {
         blendMeshComponents(from, to, blend.value, current)
         current.copyInto(from)
-        next.writeTo(to)
-        targetApplied = next
+        look.writeTo(to)
+        target = look
+        settled = false
+        blend.snapTo(0f)
+        blend.animateTo(1f, tween(MESH_COLOR_TWEEN_MS, easing = LiveBackgroundColorEasing))
+        settled = true
+    }
+
+    override suspend fun copyFrom(other: FollowingPane<MeshPalette>) {
+        val source = other as LiveBackgroundState
+        blendMeshComponents(source.from, source.to, source.blend.value, to)
+        to.copyInto(from)
+        settle(source.target, source.settled)
+    }
+
+    private suspend fun settle(
+        look: MeshPalette,
+        done: Boolean,
+    ) {
+        target = look
+        settled = done
+        blend.snapTo(1f)
+        version.intValue++
+    }
+
+    /** The colours to draw now, in [current]. */
+    fun blendNow(): FloatArray {
+        version.intValue
+        blendMeshComponents(from, to, blend.value, current)
+        return current
     }
 
     /** No-shader fallback: a still diagonal gradient of the four palette colours, squashed through readable(). */

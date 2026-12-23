@@ -8,10 +8,7 @@ package com.metrolist.shared.ui.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,7 +32,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -197,11 +193,6 @@ internal fun fullscreenTextTop(
  * Text and controls over it stay white, so a scrim in the cover's shadow colour darkens the area from just above
  * [textBounds] down to the bottom, and a lighter one sits under the status bar.
  * [coverAlpha] hides the sharp cover while an animated cover plays over it.
- *
- * With [sharpLayer] set (MetroLoop, song-change transition) the sharp cover is drawn by its own canvas, sized to the
- * cover, with that modifier applied, between the opaque tone below and the blurred continuation, top band and scrim
- * above. The song-change effect therefore moves the cover only, as spec 5.2 asks, and the blur never ripples. Without
- * it everything is drawn by one canvas, exactly as before.
  */
 @Composable
 internal fun FullscreenArtworkBleed(
@@ -211,7 +202,7 @@ internal fun FullscreenArtworkBleed(
     topInset: Int,
     textBounds: Rect?,
     coverAlpha: () -> Float = { 1f },
-    sharpLayer: Modifier? = null, // MetroLoop: T14a song-change effect on the sharp cover only
+    onScrimTone: ((Color) -> Unit)? = null, // MetroLoop: T129 the caller draws the scrim, above its song-change effect
 ) {
     if (artwork == null) return
     if (viewport.width <= 0 || viewport.height <= 0) return
@@ -253,8 +244,14 @@ internal fun FullscreenArtworkBleed(
     }
     val previewAlpha by animateFloatAsState(if (bleed?.preview != null) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     val bleedAlpha by animateFloatAsState(if (bleed?.detail != null) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
+    if (onScrimTone != null) { // MetroLoop: T129
+        val scrimTone = bleed?.tone ?: Color.Black.takeIf { container.height <= detailTop }
+        LaunchedEffect(url, scrimTone) { scrimTone?.let(onScrimTone) }
+    }
 
-    fun DrawScope.drawSharp() {
+    Canvas(Modifier.fillMaxSize()) {
+        val tone = bleed?.tone
+        tone?.let { drawRect(it) }
         translate(left = (size.width - displayWidth) / 2f) {
             translate(top = coverTop) {
                 drawImage(
@@ -263,14 +260,6 @@ internal fun FullscreenArtworkBleed(
                     alpha = coverAlpha(),
                     filterQuality = FilterQuality.High,
                 )
-            }
-        }
-    }
-
-    fun DrawScope.drawContinuation() {
-        val tone = bleed?.tone
-        translate(left = (size.width - displayWidth) / 2f) {
-            translate(top = coverTop) {
                 scale(displayScale, displayScale, pivot = Offset.Zero) {
                     drawBleed(container.width, detailTop, softTop, bleed, previewAlpha, bleedAlpha)
                 }
@@ -290,48 +279,40 @@ internal fun FullscreenArtworkBleed(
         }
         // A viewport too short for a continuation never builds a bleed, so its scrim falls back to plain dark.
         val needsBleed = container.height > detailTop
-        if (tone != null || !needsBleed) {
-            val scrim = lerp(tone ?: Color.Black, Color.Black, SCRIM_DARKEN)
-            val scrimAlpha = if (needsBleed) previewAlpha else 1f
-            val textTop = fullscreenTextTop(textBounds, size.height)
-            val fadeTop = textTop - size.height * SCRIM_FADE
-            drawRect(
-                easedScrim(scrim, fadeTop, textTop, 0f, SCRIM_TEXT_ALPHA),
-                topLeft = Offset(0f, fadeTop),
-                size = Size(size.width, size.height * SCRIM_FADE),
-                alpha = scrimAlpha,
-            )
-            drawRect(
-                easedScrim(scrim, textTop, size.height, SCRIM_TEXT_ALPHA, SCRIM_BOTTOM_ALPHA),
-                topLeft = Offset(0f, textTop),
-                size = Size(size.width, size.height - textTop),
-                alpha = scrimAlpha,
-            )
-            val topFade = inset * SCRIM_TOP_REACH
-            drawRect(
-                easedScrim(scrim, 0f, topFade, SCRIM_TOP_ALPHA, 0f),
-                size = Size(size.width, topFade),
-                alpha = scrimAlpha,
-            )
+        if (onScrimTone == null && (tone != null || !needsBleed)) { // MetroLoop: T129
+            drawFullscreenScrim(tone ?: Color.Black, if (needsBleed) previewAlpha else 1f, inset, textBounds)
         }
     }
+}
 
-    if (sharpLayer == null) {
-        // One canvas keeps the cover, the continuation and the scrim in the order they were always drawn in.
-        Canvas(Modifier.fillMaxSize()) {
-            bleed?.tone?.let { drawRect(it) }
-            drawSharp()
-            drawContinuation()
-        }
-        return
-    }
-    // MetroLoop: T14a the sharp canvas only spans the cover, so the effect layer is as small as the picture it moves.
-    val sharpHeight = with(LocalDensity.current) { min(viewport.height.toFloat(), coverTop + displayArtHeight).toDp() }
-    Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) { bleed?.tone?.let { drawRect(it) } }
-        Canvas(Modifier.fillMaxWidth().height(sharpHeight).then(sharpLayer)) { drawSharp() }
-        Canvas(Modifier.fillMaxSize()) { drawContinuation() }
-    }
+// MetroLoop: T129 its own function, so the song change can draw it above the effect.
+internal fun DrawScope.drawFullscreenScrim(
+    tone: Color,
+    scrimAlpha: Float,
+    inset: Int,
+    textBounds: Rect?,
+) {
+    val scrim = lerp(tone, Color.Black, SCRIM_DARKEN)
+    val textTop = fullscreenTextTop(textBounds, size.height)
+    val fadeTop = textTop - size.height * SCRIM_FADE
+    drawRect(
+        easedScrim(scrim, fadeTop, textTop, 0f, SCRIM_TEXT_ALPHA),
+        topLeft = Offset(0f, fadeTop),
+        size = Size(size.width, size.height * SCRIM_FADE),
+        alpha = scrimAlpha,
+    )
+    drawRect(
+        easedScrim(scrim, textTop, size.height, SCRIM_TEXT_ALPHA, SCRIM_BOTTOM_ALPHA),
+        topLeft = Offset(0f, textTop),
+        size = Size(size.width, size.height - textTop),
+        alpha = scrimAlpha,
+    )
+    val topFade = inset * SCRIM_TOP_REACH
+    drawRect(
+        easedScrim(scrim, 0f, topFade, SCRIM_TOP_ALPHA, 0f),
+        size = Size(size.width, topFade),
+        alpha = scrimAlpha,
+    )
 }
 
 // Many eased stops instead of a linear ramp, so the scrim has no visible start or end line.
