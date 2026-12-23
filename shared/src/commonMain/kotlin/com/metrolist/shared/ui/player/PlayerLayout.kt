@@ -198,7 +198,10 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.lyrics.MetroLoopLyricsHost // MetroLoop: lyrics style
+import com.metrolist.shared.ui.metroloop.layout.SidewaysCodecSpot // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.sidewaysQueueCover // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: T131
+import com.metrolist.shared.ui.metroloop.player.MetroLoopSideways // MetroLoop: T134
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -263,6 +266,7 @@ internal fun TabletPlayerContent(
     isVideoModeResolving: Boolean,
     usesFullscreenThumbnail: Boolean = false,
     usesCanvasThumbnail: Boolean = false,
+    mlSideways: MetroLoopSideways? = null, // MetroLoop: T134
 ) {
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
@@ -277,7 +281,7 @@ internal fun TabletPlayerContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .landscapePlayerInsets(),
+                .then(mlSideways?.insetsModifier ?: Modifier.landscapePlayerInsets()), // MetroLoop: T134
     ) {
         val compactHeight = maxHeight < 720.dp
         val compactWidth = maxWidth < 600.dp
@@ -315,6 +319,17 @@ internal fun TabletPlayerContent(
         val drawerDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
         val contentHorizontalPadding = if (compactWidth) 0.dp else 32.dp
         val contentMaxWidth = if (uiState.isLyricsVisible && !compactWidth) drawerWidth else 760.dp
+        // MetroLoop: T134 the Ander deck while the queue is open beside a phone held sideways
+        val deck = mlSideways?.takeIf { it.deck }
+        val deckSizes = deck?.sizes(minOf(360.dp, maxWidth - horizontalPadding * 2), maxHeight)
+        val mlSwipe =
+            mlSideways?.swipe(
+                swipeEnabled = artworkSwipeEnabled,
+                hasArtwork = currentSong?.displayThumbnail != null,
+                showVideoSurface = showVideoSurface,
+                usesFullscreenThumbnail = false,
+                usesCanvasThumbnail = false,
+            )
 
         Box(
             modifier =
@@ -340,6 +355,23 @@ internal fun TabletPlayerContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.widthIn(max = contentMaxWidth).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (deck != null && deckSizes != null && !showVideoSurface && !uiState.isLyricsVisible) { // MetroLoop: T134
+                            deck.BesideQueue(
+                                sizes = deckSizes,
+                                coverSize = sidewaysQueueCover(this@BoxWithConstraints.maxHeight - verticalPadding * 2, deckSizes),
+                                song = currentSong,
+                                isPlaying = isPlaying,
+                                isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                                duration = duration,
+                                isLiked = isLiked,
+                                onToggleLike = onToggleLike,
+                                onNavigateToAlbum = onNavigateToAlbum,
+                                onNavigateToArtist = onNavigateToArtist,
+                                contentColor = textBackgroundColor,
+                                artworkOverlay = artworkOverlay,
+                            )
+                            return@Box
+                        }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(
                                 modifier =
@@ -352,7 +384,8 @@ internal fun TabletPlayerContent(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val showCastButton =
-                                    !isTv && !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
+                                    !isTv && !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible &&
+                                        deck == null // MetroLoop: T134 in the action row
                                 if (showTopCollapseButton && isTv && onClose != null) {
                                     LandscapePlayerCollapseButton(
                                         isClassic = playerType == PlayerType.CLASSIC,
@@ -367,7 +400,7 @@ internal fun TabletPlayerContent(
                                 }
                                 // Keep the video switch centered when the queue is beside the player.
                                 if (compactWidth) Spacer(Modifier.weight(1f))
-                                if (showVideoButton) {
+                                if (showVideoButton && deck == null) { // MetroLoop: T134 in the player menu
                                     if (playerType == PlayerType.CLASSIC) {
                                         VintageAudioVideoModeSwitcher(
                                             songDescription = stringResource(Res.string.song),
@@ -448,6 +481,7 @@ internal fun TabletPlayerContent(
                             } else if (currentSong?.displayThumbnail != null || showVideoSurface) {
                                 ArtworkSwipeBox(
                                     enabled = artworkSwipeEnabled,
+                                    slideEnabled = mlSwipe?.slideEnabled ?: true, // MetroLoop: T134
                                     sensitivity = artworkSwipeSensitivity,
                                     canNavigatePrevious = uiState.hasPreviousTrack(),
                                     canNavigateNext = uiState.canSkipNext,
@@ -463,6 +497,7 @@ internal fun TabletPlayerContent(
                                     playbackTrackKey = viewModel::currentTrackKey,
                                     onPrevious = viewModel::previousTrackFromSwipe,
                                     onNext = viewModel::nextTrack,
+                                    onSwipeNavigate = mlSwipe?.onNavigate ?: {}, // MetroLoop: T134
                                     modifier =
                                         Modifier
                                             .requiredSize(artworkSize)
@@ -489,7 +524,10 @@ internal fun TabletPlayerContent(
                                         )
                                     },
                                 ) {
-                                    if (!showVideoSurface) {
+                                    val cover = currentSong?.displayThumbnail
+                                    if (!showVideoSurface && mlSideways != null && cover != null) { // MetroLoop: T134
+                                        mlSideways.Cover(cover, artworkSize, RoundedCornerShape(PlayerArtworkCornerRadius), artworkOverlay)
+                                    } else if (!showVideoSurface) {
                                         CrossfadeArtwork(
                                             animate = LocalPlayerContentActive.current,
                                             currentUrl = requireNotNull(currentSong?.displayThumbnail),
@@ -564,15 +602,19 @@ internal fun TabletPlayerContent(
                             )
 
                             Spacer(modifier = Modifier.height(12.dp))
-                            PlayerLikeShareButtons(
-                                isLiked = isLiked,
-                                onLikeClick = onToggleLike,
-                                onShareClick = onShareSong,
-                                onAltShareClick = onAltShareSong,
-                                groupHeight = if (compactWidth) 40.dp else 48.dp,
-                                buttonWidth = if (compactWidth) 48.dp else 56.dp,
-                                iconSize = if (compactWidth) 20.dp else 24.dp,
-                            )
+                            if (deck != null && deckSizes != null) { // MetroLoop: T134
+                                deck.TitleActions(deckSizes, false, isLiked, onToggleLike, onShowLyricsMenu)
+                            } else {
+                                PlayerLikeShareButtons(
+                                    isLiked = isLiked,
+                                    onLikeClick = onToggleLike,
+                                    onShareClick = onShareSong,
+                                    onAltShareClick = onAltShareSong,
+                                    groupHeight = if (compactWidth) 40.dp else 48.dp,
+                                    buttonWidth = if (compactWidth) 48.dp else 56.dp,
+                                    iconSize = if (compactWidth) 20.dp else 24.dp,
+                                )
+                            }
                             Spacer(modifier = Modifier.height(sectionGap))
 
                             Column(
@@ -590,13 +632,18 @@ internal fun TabletPlayerContent(
                                     isCasting = castState.isConnected,
                                     songId = currentSong?.id,
                                     timerTextStyle = MaterialTheme.typography.labelLarge,
+                                    progressColor = textBackgroundColor.takeIf { deck != null }, // MetroLoop: T134
                                     isLive = uiState.isLive,
                                 )
+                                deck?.Codec(SidewaysCodecSpot.SEEK_BAR, textBackgroundColor) // MetroLoop: T134
 
                                 Spacer(modifier = Modifier.height(if (compactHeight) 4.dp else 8.dp))
 
                                 if (!isListenTogetherGuest) {
-                                    if (playerType == PlayerType.VINTAGE || playerType == PlayerType.CLASSIC) {
+                                    if (deck != null && deckSizes != null) { // MetroLoop: T134
+                                        val loading = isPlaybackLoading && LocalPlayerContentActive.current
+                                        deck.Controls(deckSizes, isPlaying, loading, textBackgroundColor, playPauseFocusRequester)
+                                    } else if (playerType == PlayerType.VINTAGE || playerType == PlayerType.CLASSIC) {
                                         VintagePlayerControls(
                                             playPauseFocusRequester = playPauseFocusRequester,
                                             text = vintagePlayerControlsText(),
@@ -686,6 +733,19 @@ internal fun TabletPlayerContent(
                     modifier = Modifier.widthIn(max = minOf(360.dp, contentMaxWidth)).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    if (deck != null && deckSizes != null) { // MetroLoop: T134
+                        deck.ActionRow(
+                            sizes = deckSizes,
+                            isLiked = isLiked,
+                            onToggleLike = onToggleLike,
+                            onLyricsClick = { onIsLyricsVisibleChange(!uiState.isLyricsVisible) },
+                            sleepTimerState = sleepTimerState,
+                            onSleepTimerClick = onShowSleepTimer,
+                            onQueueClick = onOpenQueue,
+                            onMenuClick = onShowPlayerMenu,
+                        )
+                        return@Column
+                    }
                     PlayerBottomControls(
                         sleepTimerState = sleepTimerState,
                         onShowSleepTimer = onShowSleepTimer,
@@ -997,6 +1057,7 @@ internal fun LandscapePlayerContent(
     showTopCollapseButton: Boolean = true,
     // Overlays compact controls on a fullscreen canvas and on the cover beside fullscreen lyrics.
     overlayControls: Boolean = false,
+    mlSideways: MetroLoopSideways? = null, // MetroLoop: T134 the Ander player on a phone held sideways
 ) {
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
@@ -1061,7 +1122,7 @@ internal fun LandscapePlayerContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .landscapePlayerInsets()
+                .then(mlSideways?.insetsModifier ?: Modifier.landscapePlayerInsets()) // MetroLoop: T134
                 .onPreviewKeyEvent {
                     chromeTouches++
                     false
@@ -1115,6 +1176,18 @@ internal fun LandscapePlayerContent(
         val rightPaneWidth = controlWidth - paneStartGap - paneEndGap
         val isClassic = playerType == PlayerType.CLASSIC
         val isVintage = playerType == PlayerType.VINTAGE
+        // MetroLoop: T134 the Ander controls take the place of every player type's; their sizes fit this pane.
+        val deck = mlSideways?.takeIf { it.deck }
+        val deckSizes = deck?.sizes(rightPaneWidth, maxHeight)
+        val mlFullBleed = mlSideways?.fullBleed == true
+        val mlSwipe =
+            mlSideways?.swipe(
+                swipeEnabled = artworkSwipeEnabled,
+                hasArtwork = currentSong?.displayThumbnail != null,
+                showVideoSurface = showVideoSurface,
+                usesFullscreenThumbnail = usesFullscreenThumbnail,
+                usesCanvasThumbnail = usesCanvasThumbnail,
+            )
 
         val overflowButton: @Composable () -> Unit = {
             FilledIconButton(
@@ -1252,7 +1325,18 @@ internal fun LandscapePlayerContent(
                 exit = shrinkVertically() + fadeOut(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (isClassic) {
+                if (deck != null && deckSizes != null) { // MetroLoop: T134
+                    deck.ActionRow(
+                        sizes = deckSizes,
+                        isLiked = isLiked,
+                        onToggleLike = onToggleLike,
+                        onLyricsClick = { onIsLyricsVisibleChange(!uiState.isLyricsVisible) },
+                        sleepTimerState = sleepTimerState,
+                        onSleepTimerClick = onShowSleepTimer,
+                        onQueueClick = onOpenQueue,
+                        onMenuClick = onShowPlayerMenu,
+                    )
+                } else if (isClassic) {
                     VintageClassicBottomBar(
                         queueText = stringResource(Res.string.queue),
                         sleepTimerText = stringResource(Res.string.sleep_timer),
@@ -1433,7 +1517,7 @@ internal fun LandscapePlayerContent(
                         val artworkSize = if (isTv) tvArtworkSize else minOf(maxHeight, maxWidth)
                         // Limit swipes to the artwork lane in landscape.
                         val artworkSwipeEdgePadding =
-                            if (usesFullscreenThumbnail || usesCanvasThumbnail) {
+                            if (usesFullscreenThumbnail || usesCanvasThumbnail || mlFullBleed) { // MetroLoop: T134
                                 0.dp
                             } else {
                                 minOf(
@@ -1464,8 +1548,11 @@ internal fun LandscapePlayerContent(
                                     hostDrawsStyles = rememberLyricsStyleHost(), // MetroLoop: T131
                                 )
                             } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
+                                val stockShape = RoundedCornerShape(PlayerArtworkCornerRadius)
+                                val coverShape = mlSideways?.coverShape(stockShape) ?: stockShape // MetroLoop: T134
                                 ArtworkSwipeBox(
                                     enabled = artworkSwipeEnabled,
+                                    slideEnabled = mlSwipe?.slideEnabled ?: true, // MetroLoop: T134
                                     sensitivity = artworkSwipeSensitivity,
                                     canNavigatePrevious = uiState.hasPreviousTrack(),
                                     canNavigateNext = uiState.canSkipNext,
@@ -1481,11 +1568,12 @@ internal fun LandscapePlayerContent(
                                     playbackTrackKey = viewModel::currentTrackKey,
                                     onPrevious = viewModel::previousTrackFromSwipe,
                                     onNext = viewModel::nextTrack,
+                                    onSwipeNavigate = mlSwipe?.onNavigate ?: {}, // MetroLoop: T134
                                     swipeEdgePadding = artworkSwipeEdgePadding,
                                     fullscreenSwipeState = fullscreenSwipeState,
                                     modifier =
                                         (
-                                            if (usesFullscreenThumbnail || usesCanvasThumbnail) {
+                                            if (usesFullscreenThumbnail || usesCanvasThumbnail || mlFullBleed) { // MetroLoop: T134
                                                 Modifier.fillMaxSize()
                                             } else {
                                                 Modifier.requiredSize(
@@ -1518,12 +1606,16 @@ internal fun LandscapePlayerContent(
                                                 } else {
                                                     Modifier
                                                         .fillMaxSize()
-                                                        .clip(RoundedCornerShape(PlayerArtworkCornerRadius))
+                                                        .clip(coverShape)
                                                 },
                                         )
                                     },
                                 ) {
-                                    if (!showVideoSurface && !usesFullscreenThumbnail && !usesCanvasThumbnail) {
+                                    val showsCard = !showVideoSurface && !usesFullscreenThumbnail && !usesCanvasThumbnail
+                                    val cover = currentSong?.displayThumbnail
+                                    if (showsCard && mlSideways != null && cover != null) { // MetroLoop: T134
+                                        mlSideways.Cover(cover, artworkSize, stockShape, artworkOverlay)
+                                    } else if (showsCard) {
                                         CrossfadeArtwork(
                                             animate = LocalPlayerContentActive.current,
                                             currentUrl = requireNotNull(currentSong?.displayThumbnail),
@@ -1662,7 +1754,10 @@ internal fun LandscapePlayerContent(
                                         Spacer(modifier = Modifier.width(12.dp))
                                     }
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier =
+                                        Modifier.weight(1f).then(deck?.titleBlurIn(currentSong?.id) ?: Modifier), // MetroLoop: T134
+                                ) {
                                     Text(
                                         text = currentSong?.title ?: stringResource(Res.string.unknown),
                                         style =
@@ -1672,6 +1767,7 @@ internal fun LandscapePlayerContent(
                                                 MaterialTheme.typography.headlineSmall
                                             },
                                         color = controlsColor,
+                                        fontWeight = deck?.titleWeight, // MetroLoop: T134
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
@@ -1710,10 +1806,19 @@ internal fun LandscapePlayerContent(
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .padding(vertical = 4.dp),
                                     )
+                                    deck?.Codec(SidewaysCodecSpot.UNDER_ARTIST, controlsColor) // MetroLoop: T134
                                 }
 
                                 Spacer(modifier = Modifier.width(12.dp))
-                                if (isClassic) {
+                                if (deck != null && deckSizes != null) { // MetroLoop: T134
+                                    deck.TitleActions(
+                                        sizes = deckSizes,
+                                        canExpandLyrics = canExpandLyrics && overlayControls,
+                                        isLiked = isLiked,
+                                        onToggleLike = onToggleLike,
+                                        onShowLyricsMenu = onShowLyricsMenu,
+                                    )
+                                } else if (isClassic) {
                                     VintageClassicActionButtons(
                                         isLyricsVisible = uiState.isLyricsVisible,
                                         isLyricsExpanded = false,
@@ -1793,8 +1898,10 @@ internal fun LandscapePlayerContent(
                                 isCasting = castState.isConnected,
                                 songId = currentSong?.id,
                                 timerTextStyle = MaterialTheme.typography.labelLarge,
+                                progressColor = controlsColor.takeIf { deck != null }, // MetroLoop: T134
                                 isLive = uiState.isLive,
                             )
+                            deck?.Codec(SidewaysCodecSpot.SEEK_BAR, controlsColor) // MetroLoop: T134
 
                             if (centerControls) {
                                 Spacer(Modifier.height(if (compactHeight) 12.dp else 24.dp))
@@ -1811,6 +1918,11 @@ internal fun LandscapePlayerContent(
                             ) {
                                 if (!isListenTogetherGuest) {
                                     when {
+                                        deck != null && deckSizes != null -> { // MetroLoop: T134
+                                            val loading = isPlaybackLoading && LocalPlayerContentActive.current
+                                            deck.Controls(deckSizes, isPlaying, loading, controlsColor, playPauseFocusRequester)
+                                        }
+
                                         isClassic -> {
                                             VintageClassicControls(
                                                 playPauseFocusRequester = playPauseFocusRequester,

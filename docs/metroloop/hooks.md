@@ -604,6 +604,41 @@ the search button), and the floating
 | `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
 | `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the area below the back bar, takes the content padding off it, and hides the floating button while the row shows. |
 
+### T134: the Ander player on a phone held sideways (upstream hooks)
+
+A phone held sideways keeps the Ander player inside Metrolist's two-column `LandscapePlayerContent`: controls, action row, heart,
+codec, song-change transitions, live background and Immersive. While the queue is open beside the player, `TabletPlayerContent`
+gets the same deck. The rules and the button sizes are in the fork-only `ui/metroloop/layout/MetroLoopSidewaysPlan.kt`, the drawing
+in `ui/metroloop/player/MetroLoopSideways.kt`.
+
+**Moving the heart or the codec:** change `SidewaysLike` (`TITLE_ROW` or `ACTION_ROW`) or `SidewaysCodec` (`SEEK_BAR` or
+`UNDER_ARTIST`) at the top of `MetroLoopSidewaysPlan.kt`. Nothing else needs to change.
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/player/PlayerScreen.kt` | `// MetroLoop: T134` | `mlSideways = mlScene.rememberSideways(...)` after `mlScene`, passed to both two-column layouts; null on tablets, TVs and in one column. `queueProgress` on `mlScene.immersiveArtwork(...)`: the full-bleed art leaves while the queue comes in. `landscapeOverlayControls` is on for the Ander layout whatever the player type. |
+| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T134` | One defaulted `mlSideways` parameter on `LandscapePlayerContent` and `TabletPlayerContent`. Inside: the insets, the swipe rule, the cover (`Cover`), the title actions, `progressColor` and `Codec`, the controls and the action row. Each is an extra first branch; Metrolist's own branches are unchanged behind it. |
+
+Rules:
+
+- **Which windows:** a phone (smallest width under 600 dp, not a TV) with a window wider than tall, at least 600 dp wide and 320 dp
+  tall, Metrolist's own two-column rule (`playerLayoutMode`). A shorter or narrower sideways window (split screen) keeps one column
+  with Metrolist's controls, as T131 decided. Tablets, desk mode and TV are unchanged.
+- **Layout option off:** the Metrolist layout keeps its own sideways controls, but the chosen song-change transition plays on the cover.
+- **Player menu:** always the last button of the action row, so it does not move when the lyrics open. Cast stands before it; the
+  audio/video switch is in the menu.
+- **Immersive:** `sidewaysArtWidthPx` makes the art as tall as the window, from the window's edge (under a cutout) to the start of the
+  deck's text. A square cover loses a strip at the top and bottom, never at the sides, and fades toward the deck. Right to left it is
+  mirrored. The outer fade is on the whole layer, so a cover sliding in on a song change never shows its edge beside the title. Over Mist it uses the ordinary fade, because Mist's melt follows the upright art.
+- **Queue open:** the deck puts a small cover beside the title (`MetroLoopSideways.BesideQueue`, an early branch in
+  `TabletPlayerContent`), because Metrolist's 160 dp cover above the title leaves a sideways phone no room for the seek bar and the
+  controls. With the lyrics or a video open there it keeps Metrolist's scrolling column. The small cover takes no swipes or taps.
+- **Cutouts:** both columns keep clear of cutouts and bars on every side (`safeDrawing`, as before); only the full-bleed art and the
+  background run under them.
+- **Not changed:** the full-screen lyrics and the moving Canvas cover keep Metrolist's own overlay controls sideways.
+
+Merge note: a new control in Metrolist's `LandscapePlayerContent` shows up in the Ander deck only if it is added to `MetroLoopSideways`.
+
 ### T92: no Metrolist crash reporting or support prompt on Android
 
 Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
