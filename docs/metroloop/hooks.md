@@ -602,6 +602,20 @@ the search button), and the floating
 | `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
 | `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the area below the back bar, takes the content padding off it, and hides the floating button while the row shows. |
 
+### T136: "Your year so far"
+
+Metrolist's Wrapped, drawn as Ander's own pages on Mural and Slate. Everything here does nothing while neither style is on
+(`LocalHomeLook` is null) or in the desktop layout, so Metrolist's Wrapped stays as it is there. The statistics, the page order,
+the listening age, the soundtrack and the share window are still Metrolist's; the pages, the rules (dates, card, playlist,
+timing) and the Home card are fork-only files in `ui/metroloop/recap/`, plus `RecapCardHost.kt` in androidApp. The card shares
+`wrappedCardDismissedYear` with Metrolist's own December card; only a swipe puts Ander's away.
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look: no automatic soundtrack start; the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager; the shared picture takes the look's colors and "<year> so far". `ListeningAgeData`, `playedDays` and `longestStreak` are internal instead of private. |
+| `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" once the title has collapsed). |
+| `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` | `// MetroLoop: T136` | Hand December's card to the page; a tap opens `Screen.Wrapped`. |
+
 ### T92: no Metrolist crash reporting or support prompt on Android
 
 Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
