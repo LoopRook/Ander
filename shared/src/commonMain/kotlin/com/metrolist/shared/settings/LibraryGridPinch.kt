@@ -4,8 +4,9 @@ internal val LibraryGridColumnsRange = 2..5
 
 internal class LibraryGridPinch(
     initialColumns: Int,
+    private val range: IntRange = LibraryGridColumnsRange, // MetroLoop: T133 a wide page has its own
 ) {
-    var columns = initialColumns.coerceIn(LibraryGridColumnsRange)
+    var columns = initialColumns.coerceIn(range)
         private set
 
     private var zoom = 1f
@@ -14,7 +15,7 @@ internal class LibraryGridPinch(
         if (!factor.isFinite() || factor <= 0f) return columns
         zoom *= factor
         while (zoom >= 1.25f) {
-            if (columns == LibraryGridColumnsRange.first) {
+            if (columns == range.first) {
                 zoom = 1f
                 break
             }
@@ -22,7 +23,7 @@ internal class LibraryGridPinch(
             zoom /= 1.25f
         }
         while (zoom <= 0.8f) {
-            if (columns == LibraryGridColumnsRange.last) {
+            if (columns == range.last) {
                 zoom = 1f
                 break
             }

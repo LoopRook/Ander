@@ -22,6 +22,15 @@ class HomeCoverTintTest {
     private val mix = Color(0xFF3333CC)
     private val mix2 = Color(0xFFCCCC33)
 
+    /** T133: sideways and on tablets no Home route moves the settled color, so the playing song's color is used instead. */
+    @Test
+    fun aSettledColorOnlyCountsWhereItsHomeCanBeDrawn() {
+        assertEquals(mix, pageTintColor(settled = mix, drivenByHome = homeDrivesTint(homeUpright = true), song = song))
+        assertEquals(song, pageTintColor(settled = null, drivenByHome = homeDrivesTint(homeUpright = true), song = song))
+        assertEquals(song, pageTintColor(settled = mix, drivenByHome = homeDrivesTint(homeUpright = false), song = song))
+        assertNull(pageTintColor(settled = mix, drivenByHome = homeDrivesTint(homeUpright = false), song = null))
+    }
+
     private fun input(
         rule: CoverTintRule = CoverTintRule.SONG_WHILE_PLAYING,
         play: CoverPlayState = CoverPlayState.PLAYING,

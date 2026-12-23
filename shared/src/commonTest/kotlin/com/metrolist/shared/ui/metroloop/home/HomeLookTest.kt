@@ -165,17 +165,17 @@ class HomeLookTest {
     @Test
     fun theStoredStyleShowsOnAnUprightPhoneAndWideScreensStayMetrolist() {
         // no build flag: a release build draws the style exactly as a test build does
-        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.HOME_A, uprightPhone = false))
-        assertEquals(HomeStyle.HOME_A, activeHomeStyle(HomeStyle.HOME_A, uprightPhone = true))
-        assertEquals(HomeStyle.HOME_B, activeHomeStyle(HomeStyle.HOME_B, uprightPhone = true))
-        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.METROLIST, uprightPhone = true))
+        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.HOME_A, lookShown = false))
+        assertEquals(HomeStyle.HOME_A, activeHomeStyle(HomeStyle.HOME_A, lookShown = true))
+        assertEquals(HomeStyle.HOME_B, activeHomeStyle(HomeStyle.HOME_B, lookShown = true))
+        assertEquals(HomeStyle.METROLIST, activeHomeStyle(HomeStyle.METROLIST, lookShown = true))
     }
 
     @Test
     fun anUprightPhoneThatNeverChoseGetsMural() {
         val settings = Settings(MapSettings())
-        assertEquals(HomeStyle.HOME_A, activeHomeStyle(settings.metroLoopHomeStyle, uprightPhone = true))
-        assertEquals(HomeStyle.METROLIST, activeHomeStyle(settings.metroLoopHomeStyle, uprightPhone = false))
+        assertEquals(HomeStyle.HOME_A, activeHomeStyle(settings.metroLoopHomeStyle, lookShown = true))
+        assertEquals(HomeStyle.METROLIST, activeHomeStyle(settings.metroLoopHomeStyle, lookShown = false))
     }
 
     @Test

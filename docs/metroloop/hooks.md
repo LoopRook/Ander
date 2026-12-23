@@ -587,7 +587,7 @@ Everything here does nothing while neither style is on (`libraryLook()` is null)
 
 | File | Hook | What it does |
 |---|---|---|
-| `shared/.../ui/screens/LibraryContent.kt` | `// MetroLoop: T108` | Wraps the page in `LibraryFrame`; title, filters, second row and sort row as the grid's first items; side margins, gaps and three columns; Slate's sheet behind the grid, starting at the item after the header; `LibraryCell` for each item; the automatic lists leave the grid and stand in the second row. |
+| `shared/.../ui/screens/LibraryContent.kt` | `// MetroLoop: T108` | Wraps the page in `LibraryFrame`; title, filters, second row and sort row as the grid's first items; side margins, gaps and three columns (more on a wide window, T133); Slate's sheet behind the grid, starting at the item after the header; `LibraryCell` for each item; the automatic lists leave the grid and stand in the second row. |
 | `shared/.../ui/components/LibraryItemContainer.kt` | `// MetroLoop: T108` | The cell's touch shape and inset. |
 | `shared/.../ui/components/MediaHeaderActions.kt` | `// MetroLoop: T108` | The compact search field takes the page's shape and colour. |
 | `androidApp/.../ui/screens/LibraryScreen.kt` | `// MetroLoop: T108` | Page background, top padding without a top bar, the buttons beside the title, no floating plus, the podcast side under the same title. |
@@ -660,6 +660,26 @@ old backups still restore; a stored `true` has no effect. Desktop and iOS are un
 | `androidApp/build.gradle.kts` | Removed the `io.sentry.android.gradle` plugin, `sentryAuthToken`, the `sentry { }` upload block and `releaseImplementation(libs.sentry.android.ndk)` | Builds upload no source context, mapping or native symbols to Sentry; release has no Sentry NDK. |
 | `androidApp/src/main/.../ui/MetrolistApp.kt` | `// MetroLoop: T92`: removed the `SupportPrompt()` call and its import | Android never shows Metrolist's support pop-up or counts launches for it. The shared `SupportPrompt.kt` and its stored keys are untouched, and About's credits stay. |
 | `shared/src/desktopTest/.../ui/metroloop/MetroLoopTelemetryGuardTest.kt` | New source guard | Fails if an Android production source regains a Sentry address/SDK call, plugin/upload settings, manifest auto-init, or a `SupportPrompt` call/count. |
+
+### T133: the Ander look sideways and on tablets (landscape Stage 1)
+
+Two rules in `ui/metroloop/home/AnderHomeUpright.kt` now, where there was one. `anderLookShown` (any touch screen; not desk mode, a mouse, a TV or a car) decides the colors and fonts, and with them Library and Settings. `anderHomeUpright` (an upright phone) still decides the Mural and Slate Home pages, Explore and the Ander bar. `LocalHomeLook` holds the look; `LocalAnderHomeUpright` says whether those pages and the bar are drawn. A new hook that needs the bar or a Home page must ask the second one too.
+
+| File | Hook | What it does |
+|---|---|---|
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T133` | `homeLookShown` feeds `rememberHomeLook` and the cover color. `homePageLook` (the look, only while `homeUprightPhone`) replaces `homeLook` for the bar, its paint, the Podcasts/Music button, the account menu extras, the Home button beside a deep page's back arrow (`FloatingHomeButton`) and Home's missing top bar. `rememberSidewaysWindow()` redraws the app only when the window turns. The cover color goes through `pageTintColor`: Home's settled color counts only where `homeDrivesTint` says a Home route can keep it up to date (widen that function when a new layout draws Home). The strips beside a cutout or side buttons take the look's background. Home's entry reads `LocalAnderHomeUpright`, so the classic Home stays sideways. |
+| `androidApp/.../viewmodels/PlaybackViewModel.kt` | `T90` lines | `setHomeLookShown` (was `setHomeLayoutDrawn`): the cover color is taken wherever the look is worn. |
+| `androidApp/.../ui/screens/SearchScreen.kt` | `// MetroLoop: T133` | `exploreLook` is null without the bar: Search stays classic, in the style's colors (Explore scales by width until Stage 3). |
+| `androidApp/.../ui/screens/LibraryScreen.kt` | `// MetroLoop: T133` | `searchInBar`: the bar's search row and the typing overlay only where the bar is drawn; each search closes when the phone turns to the other place, and Back closes an open field before it leaves the filter (`libraryBackEndsSearch`). |
+| `shared/.../ui/screens/LibraryContent.kt` | `// MetroLoop: T133` | `AnderLibraryCells` instead of a fixed number of columns; without the bar, a search button beside the title opens a field on the page. `libraryGridPinch` on a wide page starts at the covers shown, moves one at a time and saves `metroLoopLibraryCoverWidth`; the upright `libraryPinchColumns` stays. |
+| `shared/.../settings/LibraryGridPinch.kt` | `// MetroLoop: T133` | The range is a parameter. |
+| `shared/.../settings/Settings.kt`, `constants/MetroLoopPreferenceKeys.kt` | `// MetroLoop: T133` | Key `metroloop_library_cover_width`, property `metroLoopLibraryCoverWidth` (Int dp, default 0 = never pinched on a wide page). New key, no migration, outside the presets. |
+| `shared/.../ui/listentogether/ListenTogetherSettingsComponents.kt` | `// MetroLoop: T124` line | `ProvideSettingsLook` without the old `twoPanes` argument. |
+| `shared/.../ui/settings/SharedSettingsScreen.kt` | `// MetroLoop: T133` | `ProvideSettingsLook` around the two panes as well; `SettingsLookPaneItem` for the left pane's rows; no card behind the right pane in Mural and Slate. |
+
+Pure rules, each with a test: `libraryColumnCount` (an upright phone keeps the chosen number, wider pages add columns, covers there stay 80 to 240 dp wide), `lowTitleMaxWidth` (the filters keep 200 dp beside the title), `libraryBackgroundScale` (the shorter side, at most 600 dp, so a wide window's background does not grow taller), `settingsChosenFill`, `anderLookShown`. `homeBBackground` stretches its glows across a page wider than its scale and leaves every height alone.
+
+Settings: `sortedForAnder` tells `metrolistHome` (classic Home and bar on screen: their rows show) from `metrolistColors` (no look worn: the Classic look page leads). Sideways in Mural or Slate the first is true and the second false.
 
 ## Untagged changes (found by diff)
 

@@ -23,9 +23,12 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.applyMetroLoopStyle
 import com.metrolist.shared.settings.isOverriddenByMetroLoop
 import com.metrolist.shared.settings.metroLoopStyleOptions
+import com.metrolist.shared.ui.metroloop.home.HomeLookInput
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright
+import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.anderHomeUpright
 import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow
+import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -403,6 +406,30 @@ class MetroLoopSettingsPagesTest {
         )
     }
 
+    /** T133: sideways Mural colors the app over Metrolist's bar: that bar's rows stay with the tabs, the classic look sits low. */
+    @Test
+    fun sidewaysInMuralTheClassicLookSitsLowAndItsBarRowsStay() {
+        Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
+        val mural = resolveHomeLook(HomeLookInput(HomeStyle.HOME_A))
+        val registry =
+            composed(ready = { it.worded() }, size = 700, height = 400) {
+                var inner: SettingsUiRegistry? = null
+                CompositionLocalProvider(LocalHomeLook provides mural) { inner = rememberMetrolistSettingsRegistry(host(), 0) }
+                assertNotNull(inner)
+            }
+        assertEquals(
+            SettingsPageId.ANDER_HOME,
+            registry.rootGroups
+                .first()
+                .pages
+                .first(),
+        )
+        assertTrue(SettingsPageId.APPEARANCE in registry.rootGroups.last().pages)
+        assertNotNull(assertNotNull(registry[SettingsPageId.APPEARANCE]).groups.single().description)
+        assertEquals(SettingsPageId.ANDER_HOME_TABS, registry.pageOf("slimNavigation"))
+        assertEquals(sideways().rows().sorted(), registry.rows().sorted())
+    }
+
     @Test
     fun theThemeNoteShowsWithOurHomesAndThePageLeadsWithMetrolistsHome() {
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
@@ -466,9 +493,9 @@ class MetroLoopSettingsPagesTest {
     }
 
     @Test
-    fun onATabletTheThemeLeadsWhateverTheHomeStyle() {
+    fun inDeskModeTheThemeLeadsWhateverTheHomeStyle() {
         Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
-        val registry = sorted(size = 900, height = 1200)
+        val registry = sorted(size = 900, height = 1200, deskMode = true)
         assertEquals(
             SettingsPageId.APPEARANCE,
             registry.rootGroups

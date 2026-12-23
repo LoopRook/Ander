@@ -424,9 +424,9 @@ to you</item>
     <string name="metroloop_settings_text">Text and display</string>
     <string name="metroloop_settings_text_desc">Fonts, display size, app icon</string>
     <string name="metroloop_settings_theme">Classic look</string>
-    <string name="metroloop_settings_theme_desc">Colors for the full player, tablets and landscape</string>
+    <string name="metroloop_settings_theme_desc">Colors for the full player, and the mini player on a sideways phone or a tablet</string>
     <string name="metroloop_settings_theme_desc_all">Light or dark, and the colors of the whole app</string>
-    <string name="metroloop_settings_theme_note">With Mural or Slate, these colors only reach the full player, and tablets and landscape. To change the look of the app, go to Home.</string>
+    <string name="metroloop_settings_theme_note">With Mural or Slate, these colors only reach the full player, and the mini player on a sideways phone or a tablet. To change the look of the app, go to Home.</string>
     <string name="metroloop_settings_metrolist_bar">Bottom bar and mini player</string>
     <string name="metroloop_settings_metrolist_bar_note">With the phone upright, Mural and Slate use their own bar instead. Some of these apply with the phone sideways, and all of them with the Classic look.</string>
     <string name="metroloop_settings_metrolist_mini">Buttons of the Expressive mini player</string>
