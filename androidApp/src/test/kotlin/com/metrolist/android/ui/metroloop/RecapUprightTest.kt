@@ -1,0 +1,32 @@
+// MetroLoop (Metrolist fork), GPL-3.0.
+package com.metrolist.android.ui.metroloop
+
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** T136: the recap holds the screen upright and then gives back what was there. */
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [34])
+class RecapUprightTest {
+    private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+
+    private fun staysUprightAndGoesBackTo(before: Int) {
+        activity.requestedOrientation = before
+        val unlock = activity.lockUpright()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
+        unlock()
+        assertEquals(before, activity.requestedOrientation)
+    }
+
+    @Test
+    fun aScreenThatTurnsFreelyTurnsAgainAfterTheStory() = staysUprightAndGoesBackTo(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+
+    @Test
+    fun aScreenThatWasHeldSidewaysIsHeldSidewaysAgain() = staysUprightAndGoesBackTo(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+}

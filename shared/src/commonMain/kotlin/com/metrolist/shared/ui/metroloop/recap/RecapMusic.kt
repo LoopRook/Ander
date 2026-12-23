@@ -31,26 +31,67 @@ internal expect fun isPhoneBusy(): Boolean
 @Stable
 internal class RecapMusic(
     private val soundtrack: WrappedSoundtrack,
+    private val controller: PlaybackController,
     private val phoneBusy: () -> Boolean = ::isPhoneBusy,
 ) {
     /** A failure is told only to someone who asked for the music. */
     private var asked by mutableStateOf(false)
 
+    /** A picture was handed to the share sheet; what follows is a short trip and not the end of the story. */
+    private var sharing = false
+    private var goOn: Trip? = null
+
+    /** The commands the user's own player had been given when the story was left. */
+    private class Trip(
+        val commands: Long,
+    )
+
+    init {
+        soundtrack.anySongFirst = true
+        soundtrack.onLeave = ::leave
+    }
+
     val playing: Boolean get() = soundtrack.enabled && !soundtrack.paused
     val loading: Boolean get() = playing && soundtrack.loading
     val ready: Boolean get() = soundtrack.enabled || soundtrack.available
-    val failed: Boolean get() = asked && soundtrack.failed && !soundtrack.enabled
+    val failed: Boolean get() = asked && soundtrack.gaveUp && !soundtrack.enabled
 
     /** Starts the music without a tap, as soon as it can play and the story is [inFront]. */
-    suspend fun startByItself(
-        controller: PlaybackController,
-        inFront: () -> Boolean,
-    ) {
+    suspend fun startByItself(inFront: () -> Boolean) {
         val commands = controller.playbackCommandGeneration
         withTimeoutOrNull(START_WITHIN_MS) { snapshotFlow { soundtrack.available && inFront() }.first { it } } ?: return
         // A tap was quicker, or the user played something of their own meanwhile.
         if (soundtrack.enabled || controller.playbackCommandGeneration != commands) return
         soundtrack.toggle(mayStart = { !phoneBusy() })
+    }
+
+    /** Runs [share], which opens the share sheet. The app chosen there covers the story, which stops the music otherwise. */
+    suspend fun whileSharing(share: suspend () -> Boolean): Boolean {
+        sharing = true
+        var opened = false
+        try {
+            opened = share()
+        } finally {
+            sharing = opened
+        }
+        return opened
+    }
+
+    /** The story is not on the screen any more. On the way to share, the music holds its place and its songs. */
+    private fun leave() {
+        val wasOn = sharing && playing
+        if (sharing) soundtrack.pause() else soundtrack.stop()
+        goOn = if (wasOn) Trip(controller.playbackCommandGeneration) else null
+    }
+
+    /** The story is in front again. The music goes on when it played before, unless the user played something meanwhile. */
+    fun back() {
+        val trip = goOn
+        goOn = null
+        sharing = false
+        if (trip == null || phoneBusy() || controller.playbackCommandGeneration != trip.commands) return
+        // Another app may have ended the music, for example with a video of its own.
+        if (soundtrack.enabled) soundtrack.resume() else soundtrack.toggle(mayStart = { !phoneBusy() })
     }
 
     /** The button: pause, go on, or start. */

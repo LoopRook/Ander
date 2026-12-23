@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.db.MusicDatabase
@@ -131,7 +132,8 @@ internal fun AnderRecap(
     shareImage: suspend (ImageBitmap) -> Boolean,
 ) {
     val scope = rememberCoroutineScope()
-    val music = remember(soundtrack) { RecapMusic(soundtrack) }
+    val music = remember(soundtrack, controller) { RecapMusic(soundtrack, controller) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { music.back() }
     val lead = story.leadSong
     val leadPlaying by remember(controller, lead) {
         controller.presentationState.map { lead != null && it.isPlaying && it.currentSong?.id == lead.id }.distinctUntilChanged()
@@ -153,7 +155,7 @@ internal fun AnderRecap(
     var musicStarted by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(music, controller) {
         if (!musicStarted) {
-            music.startByItself(controller) { inFront }
+            music.startByItself { inFront }
             musicStarted = true
         }
     }
@@ -177,7 +179,7 @@ internal fun AnderRecap(
         save = save.takeIf { songs.isNotEmpty() },
         saveState = saved,
         onBack = onBack,
-        shareImage = shareImage,
+        shareImage = { image -> music.whileSharing { shareImage(image) } },
     )
 }
 

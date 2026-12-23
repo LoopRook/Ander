@@ -62,7 +62,7 @@ fun rememberWrappedSoundtrack(
     }
     LaunchedEffect(soundtrack, chapter, cycleExcerpts) { soundtrack.selectChapter(chapter, cycleExcerpts) }
     LaunchedEffect(soundtrack, chapterSongs) { soundtrack.syncChapterSongs() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { soundtrack.stop() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { soundtrack.onLeave() } // MetroLoop: T136
     DisposableEffect(soundtrack) { onDispose { soundtrack.stop() } }
     return soundtrack
 }
@@ -86,6 +86,19 @@ class WrappedSoundtrack internal constructor(
     /** MetroLoop: T136 on, but held: the song keeps its place and the user's own playback stays paused. */
     var paused by mutableStateOf(false)
         private set
+
+    /** MetroLoop: T136 the last start gave up. [failed] also stays set when only one page's song could not be fetched. */
+    internal var gaveUp by mutableStateOf(false)
+        private set
+
+    /** MetroLoop: T136 what happens when the app is left; Ander's recap keeps its place while a picture is shared. */
+    internal var onLeave: () -> Unit = { stop() }
+
+    /**
+     * MetroLoop: T136 Ander's recap would rather play a song that is there than wait in silence for the page's own: the opening
+     * song goes on while a later page's song downloads, and another song opens when the page's own cannot be fetched.
+     */
+    internal var anySongFirst = false
     private var allowed by mutableStateOf(false)
     private var playback by mutableStateOf(controller.state.value)
     val available: Boolean
@@ -154,18 +167,20 @@ class WrappedSoundtrack internal constructor(
         if (enabled && prepared.isNotEmpty() && !cycleExcerpts) {
             val index = songIndexFor(value) ?: return
             if (index == songIndex) return
-            selectionId++
-            transitionJob?.cancel()
-            transitionJob = null
-            pendingVoice = 0L
-            incoming?.close()
-            incoming = null
-            outgoingGain = 1f
-            updateVolume()
-            loading = player == null
-            songIndex = activeIndex
-            playingSong = sessionSongs.getOrNull(activeIndex)
             val pending = prepared[index]
+            if (!isOpening() || (pending.isCompleted && !pending.isCancelled)) { // MetroLoop: T136
+                selectionId++
+                transitionJob?.cancel()
+                transitionJob = null
+                pendingVoice = 0L
+                incoming?.close()
+                incoming = null
+                outgoingGain = 1f
+                updateVolume()
+                loading = player == null
+                songIndex = activeIndex
+                playingSong = sessionSongs.getOrNull(activeIndex)
+            }
             if (pending.isCompleted) {
                 if (!pending.isCancelled) changeSong(index) else onChapterDownloadFailed()
                 return
@@ -193,8 +208,12 @@ class WrappedSoundtrack internal constructor(
 
     private fun onChapterDownloadFailed() {
         failed = true
+        if (isOpening()) return // MetroLoop: T136
         if (player == null) fail() else loading = false
     }
+
+    /** MetroLoop: T136 the first song is there and about to sound. */
+    private fun isOpening() = anySongFirst && player == null && transitionJob?.isActive == true
 
     internal fun syncChapterSongs() {
         if (!enabled) return
@@ -258,6 +277,7 @@ class WrappedSoundtrack internal constructor(
         }
         if (!available || !mayStart()) return
         failed = false
+        gaveUp = false // MetroLoop: T136
         val session = ++sessionId
         sessionSongs = songs().distinctBy { it.id }.take(12)
         sessionSlots = Semaphore(2)
@@ -281,7 +301,9 @@ class WrappedSoundtrack internal constructor(
                         first.join()
                         if (!enabled || session != sessionId) return@supervisorScope
                         var attempts = 1
-                        while (first.isCancelled && cycleExcerpts && attempts < sessionSongs.size) {
+                        // MetroLoop: T136 a few only, so that without a connection it gives up soon
+                        val most = if (cycleExcerpts) sessionSongs.size else minOf(OPENING_TRIES, sessionSongs.size)
+                        while (first.isCancelled && (cycleExcerpts || anySongFirst) && attempts < most) {
                             failed = true
                             songIndex = (songIndex + 1) % sessionSongs.size
                             first = async { files.prepare(sessionSongs[songIndex]) }
@@ -314,14 +336,18 @@ class WrappedSoundtrack internal constructor(
                         }
                         files.activate()
                         val slots = sessionSlots ?: Semaphore(2).also { sessionSlots = it }
+                        // MetroLoop: T136 the page that shows now and the ones after it first, then the ones before it
+                        val from = if (anySongFirst) songIndexFor(chapter) ?: 0 else 0
                         prepared =
-                            sessionSongs.indices.map { index ->
-                                if (index == songIndex) {
-                                    first
-                                } else {
-                                    async { slots.withPermit { files.prepare(sessionSongs[index]) } }
-                                }
-                            }
+                            sessionSongs.indices
+                                .sortedBy { (it - from).mod(sessionSongs.size) }
+                                .associateWith { index ->
+                                    if (index == songIndex) {
+                                        first
+                                    } else {
+                                        async { slots.withPermit { files.prepare(sessionSongs[index]) } }
+                                    }
+                                }.let { files -> sessionSongs.indices.map(files::getValue) }
                         changeSong(songIndex)
                         // The reader may have moved on while the opening song downloaded.
                         if (!cycleExcerpts) selectChapter(chapter, false)
@@ -493,6 +519,7 @@ class WrappedSoundtrack internal constructor(
     private fun fail() {
         if (!enabled) return
         failed = true
+        gaveUp = true // MetroLoop: T136
         stop()
     }
 
@@ -544,6 +571,9 @@ class WrappedSoundtrack internal constructor(
         if (resumeNormalPlayback) controller.togglePlayPause()
     }
 }
+
+/** MetroLoop: T136 how many songs may be tried before the music gives up. */
+private const val OPENING_TRIES = 3
 
 internal interface WrappedAudioPlayer {
     suspend fun prepare(path: String)

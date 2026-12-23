@@ -20,6 +20,7 @@ import com.metrolist.android.ui.LocalImmersiveContent
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.metroloop.RecapStaysUpright
 import com.metrolist.android.utils.shareImage
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsUiState
@@ -74,6 +75,7 @@ fun AndroidWrappedScreen(onBack: () -> Unit) {
         immersiveContent.value = true
         onDispose { immersiveContent.value = false }
     }
+    RecapStaysUpright() // MetroLoop: T136
     WrappedScreen(
         database = koinInject<MusicDatabase>(),
         playbackController = LocalPlaybackController.current,

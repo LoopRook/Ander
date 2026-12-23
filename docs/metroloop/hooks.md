@@ -618,7 +618,13 @@ timing) and the Home card are fork-only files in `ui/metroloop/recap/`, plus `Re
 The soundtrack plays by default (the owner's decision, 2026-12-23; it used to wait for a tap). `RecapMusic` starts it once, when
 the story is in front. It stays silent, with no message, during a call (`isPhoneBusy`), when nothing can be played within ten
 seconds, or when the user played something meanwhile. A failure is told only after a tap. The button pauses and resumes. Leaving
-the story or the app ends the soundtrack, and the user's own playback goes on if it was playing and nothing else was played.
+the story or the app ends the soundtrack, and the user's own playback goes on if it was playing and nothing else was played. Only
+a trip to share a picture is different: the soundtrack holds its place and its files, and goes on when the story is back in front
+(`RecapMusic.whileSharing`, `back`). The opening song plays as soon as it is there, also when the story has moved on by then; when
+a page's own song cannot be fetched, another one plays.
+
+The story stays upright while it is open (the owner's decision, 2026-12-23): `RecapStaysUpright` in androidApp locks the screen and
+puts back what was asked for before. Android ignores the lock on large screens.
 
 Every page has Share in its header, and the last page has it as a button too. The page is drawn once more, unseen and without its
 buttons, into a 1080 x 1920 picture (`RecapShare.kt`) that goes to the share sheet through Metrolist's `onExport`.
@@ -626,8 +632,9 @@ buttons, into a 1080 x 1920 picture (`RecapShare.kt`) that goes to the share she
 | File | Hook | What it does |
 |---|---|---|
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look the soundtrack is started by `RecapMusic` instead of here (see below); the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The report stands in `FreshEachOpening`, so opening the story again starts at page one (the navigator keeps a closed page's state for its forward history); `Navigator.navigate` reports each opening to `RecapOpenings` (`// MetroLoop: T136` in `NavigationState.kt`). The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can come late (listening age) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. `ListeningAgeData`, `playedDays` and `longestStreak` are internal instead of private. |
-| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.{android,desktop,ios}.kt` | `// MetroLoop: T136` | `pause()` and `resume()` hold the session: the song keeps its place and the user's own playback stays paused until the story closes. `toggle(mayStart)` asks again after the opening download, before the user's playback is touched. The library and player can be handed in, for tests. Metrolist's own Wrapped uses none of it. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.{android,desktop,ios}.kt` | `// MetroLoop: T136` | `pause()` and `resume()` hold the session: the song keeps its place and the user's own playback stays paused until the story closes. `toggle(mayStart)` asks again after the opening download, before the user's playback is touched. The library and player can be handed in, for tests. `onLeave`, `gaveUp` and `anySongFirst` carry the rules above. Metrolist's own Wrapped uses none of it. |
 | `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" once the title has collapsed). |
+| `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T136` | `RecapStaysUpright()` in `AndroidWrappedScreen`; does nothing on Metrolist's look or a TV. |
 | `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T136` | While a page asks for the full screen (`LocalImmersiveContent`: the recap, the artist photo viewer) Ander's bottom bar, its blurred backdrop and the Home button beside the back arrow are not drawn. Metrolist already hid only the mini player. |
 | `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` | `// MetroLoop: T136` | Hand December's card to the page; a tap opens `Screen.Wrapped`. |
 
