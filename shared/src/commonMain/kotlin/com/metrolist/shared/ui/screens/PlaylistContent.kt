@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -87,6 +88,7 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.library.isHeaderRowOnScreen // MetroLoop: T130
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
@@ -425,7 +427,9 @@ fun PlaylistContent(
                     }
                 val haptics = rememberMetrolistHaptics()
                 var dragWasActive by remember { mutableStateOf(false) }
-                val targetThresholdPadding = if (isWide) PaddingValues(0.dp) else contentPadding
+                // MetroLoop: T134 beside a docked mini player both panes run to the window's end and scroll past it, as an album's do
+                val paneBottom = if (LocalMiniPlayerDock.current != null) contentPadding.calculateBottomPadding() else 0.dp
+                val targetThresholdPadding = if (isWide) PaddingValues(bottom = paneBottom) else contentPadding
                 var stableThresholdPadding by remember { mutableStateOf(targetThresholdPadding) }
                 if (!dragWasActive) {
                     stableThresholdPadding = targetThresholdPadding
@@ -460,7 +464,12 @@ fun PlaylistContent(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .padding(contentPadding),
+                                .padding(
+                                    start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
+                                    top = contentPadding.calculateTopPadding(),
+                                    end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
+                                    bottom = contentPadding.calculateBottomPadding() - paneBottom, // MetroLoop: T134
+                                ),
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         AdaptivePanes(
@@ -519,6 +528,7 @@ fun PlaylistContent(
                                                 },
                                         )
                                     }
+                                    Spacer(Modifier.height(paneBottom)) // MetroLoop: T134
                                 }
                             },
                             secondPane = {
@@ -564,6 +574,7 @@ fun PlaylistContent(
                                                             activeListState,
                                                             enabled = reorderableState?.isAnyItemDragging != true,
                                                         ),
+                                                contentPadding = PaddingValues(bottom = paneBottom), // MetroLoop: T134
                                             ) {
                                                 itemsIndexed(displayedSongs, key = {
                                                     index,
