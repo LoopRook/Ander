@@ -264,10 +264,22 @@ internal fun HomeAPodcastSidewaysPage(
                         SidewaysArea(columns.rightUnits, reserve),
                     )
                 when (part.part) {
-                    HomeAPodcastPart.SHOWS -> HomeAShowsSlot(area, context)
-                    HomeAPodcastPart.ALSO -> HomeAAlsoSlot(area, context)
-                    HomeAPodcastPart.NEW_ACCOUNT -> HomeANewAccountSlot(area, context)
-                    HomeAPodcastPart.HOW_LONG -> HomeAHowLongSlot(area, measured)
+                    HomeAPodcastPart.SHOWS -> {
+                        HomeAShowsSlot(area, context)
+                    }
+
+                    HomeAPodcastPart.ALSO -> {
+                        HomeAAlsoSlot(area, context)
+                    }
+
+                    HomeAPodcastPart.NEW_ACCOUNT -> {
+                        HomeANewAccountSlot(area, context)
+                    }
+
+                    HomeAPodcastPart.HOW_LONG -> {
+                        HomeAHowLongSlot(area, measured)
+                    }
+
                     HomeAPodcastPart.TITLE, HomeAPodcastPart.CARRY_ON -> {}
                 }
             }

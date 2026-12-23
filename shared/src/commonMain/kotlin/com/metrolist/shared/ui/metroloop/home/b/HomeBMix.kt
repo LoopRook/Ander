@@ -314,8 +314,7 @@ fun HomeBMix(
                         } else {
                             Modifier.offset(metrics.dp(22f), metrics.dp(554f)).size(metrics.dp(5f), metrics.dp(38f))
                         },
-                    )
-                    .background(look.accent),
+                    ).background(look.accent),
             )
         }
         leaders.forEachIndexed { index, artist ->

@@ -160,8 +160,7 @@ fun HomeBToday(
                     .offset(
                         x = metrics.dp(if (sideways != null) SIDEWAYS_LEFT else HEADING_X),
                         y = metrics.dp(if (sideways != null) 0f else HEADING_Y),
-                    )
-                    .padding(end = metrics.dp(sideways?.let { it.headingReserve + SIDEWAYS_LEFT } ?: PANEL_PAD_X))
+                    ).padding(end = metrics.dp(sideways?.let { it.headingReserve + SIDEWAYS_LEFT } ?: PANEL_PAD_X))
                     .semantics { heading() },
         )
 
@@ -284,31 +283,33 @@ private fun TodayPanelCard(
                     DETAIL_MAX_LINES
                 }
 
-            lines to fitTitleForBudget(
-                maxSp = spot.titleSp,
-                minSp = PANEL_TITLE_MIN_SP,
-                stepSp = TITLE_STEP_SP,
-                maxLines = PANEL_TITLE_MAX_LINES,
-                availableHeight = availableTitleHeightPx(lines),
-                oneLineFloorHeight = oneLineFloorPx,
-            ) { sp, maxLines ->
-                val result =
-                    textMeasurer.measure(
-                        text = pick.item.title,
-                        style =
-                            TextStyle(
-                                fontFamily = fontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = (sp * textScale).sp,
-                                letterSpacing = (-0.05).em,
-                                lineHeight = (sp * TITLE_LINE_HEIGHT_FACTOR * textScale).sp,
-                            ),
-                        maxLines = maxLines,
-                        overflow = TextOverflow.Ellipsis,
-                        constraints = Constraints(maxWidth = titleMaxWidthPx),
-                    )
-                TitleMeasure(height = result.size.height.toFloat(), overflow = result.hasVisualOverflow)
-            }
+            val title =
+                fitTitleForBudget(
+                    maxSp = spot.titleSp,
+                    minSp = PANEL_TITLE_MIN_SP,
+                    stepSp = TITLE_STEP_SP,
+                    maxLines = PANEL_TITLE_MAX_LINES,
+                    availableHeight = availableTitleHeightPx(lines),
+                    oneLineFloorHeight = oneLineFloorPx,
+                ) { sp, maxLines ->
+                    val result =
+                        textMeasurer.measure(
+                            text = pick.item.title,
+                            style =
+                                TextStyle(
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (sp * textScale).sp,
+                                    letterSpacing = (-0.05).em,
+                                    lineHeight = (sp * TITLE_LINE_HEIGHT_FACTOR * textScale).sp,
+                                ),
+                            maxLines = maxLines,
+                            overflow = TextOverflow.Ellipsis,
+                            constraints = Constraints(maxWidth = titleMaxWidthPx),
+                        )
+                    TitleMeasure(height = result.size.height.toFloat(), overflow = result.hasVisualOverflow)
+                }
+            lines to title
         }
 
     val interactionSource = remember { MutableInteractionSource() }

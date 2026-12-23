@@ -156,8 +156,18 @@ private fun NewSidewaysSlab(
     val captionDesc = stringResource(Res.string.metroloop_homeb_new_caption_desc, release.album.title, reason)
     val pictureShape = RoundedCornerShape(if (slate) 2.dp else (26f * scale).dp)
     val captionShape = RoundedCornerShape(if (slate) 2.dp else (20f * scale).dp)
-    val captionShadow = if (slate) homeBShadow(look) else if (look.isDark) CaptionShadowDark else CaptionShadowLight
-    val captionColor = if (slate) look.panel else if (look.isDark) CaptionDark else CaptionLight
+    val captionShadow =
+        when {
+            slate -> homeBShadow(look)
+            look.isDark -> CaptionShadowDark
+            else -> CaptionShadowLight
+        }
+    val captionColor =
+        when {
+            slate -> look.panel
+            look.isDark -> CaptionDark
+            else -> CaptionLight
+        }
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier

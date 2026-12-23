@@ -140,8 +140,20 @@ fun HomeBPage(
     // MetroLoop: T138 a phone held sideways: Your Mix stands on the left, the rest scrolls on the right.
     if (LocalAnderHomeSideways.current) {
         HomeBSidewaysPage(
-            state, look, actions, mixLook, cubeSides, scroll, bottomInset, accountButton,
-            settled, online, busy, failed, onRetry, onExplore,
+            state,
+            look,
+            actions,
+            mixLook,
+            cubeSides,
+            scroll,
+            bottomInset,
+            accountButton,
+            settled,
+            online,
+            busy,
+            failed,
+            onRetry,
+            onExplore,
         )
         return
     }
