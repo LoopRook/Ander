@@ -8,17 +8,22 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import com.metrolist.shared.ui.navigation.NavigationState
+import com.metrolist.shared.ui.navigation.Navigator
+import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -26,7 +31,24 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalComposeUiApi::class)
 class RecapOpeningTest {
     private lateinit var pager: PagerState
-    private var open by mutableStateOf(true)
+    private val navigation =
+        NavigationState(
+            startRoute = Screen.Home,
+            topLevelRoute = mutableStateOf(Screen.Home),
+            backStacks = mapOf(Screen.Home to NavBackStack<NavKey>(Screen.Home)),
+        )
+    private val navigator = Navigator(navigation)
+
+    @BeforeTest
+    fun openTheStory() {
+        RecapOpenings.latest = null
+        navigator.navigate(Screen.Wrapped)
+    }
+
+    @AfterTest
+    fun forgetTheOpening() {
+        RecapOpenings.latest = null
+    }
 
     @Composable
     private fun Story() {
@@ -44,7 +66,9 @@ class RecapOpeningTest {
             ImageComposeScene(400, 800) {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
                     val pages = rememberSaveableStateHolder()
-                    if (open) pages.SaveableStateProvider("recap") { if (fresh) FreshEachOpening { Story() } else Story() }
+                    if (navigation.currentRoute == Screen.Wrapped) {
+                        pages.SaveableStateProvider("recap") { FreshEachOpening(enabled = fresh) { Story() } }
+                    }
                 }
             }
         var now = 0L
@@ -69,9 +93,9 @@ class RecapOpeningTest {
         pager.requestScrollToPage(3)
         frame()
         assertEquals(3, pager.currentPage)
-        open = false
+        navigator.goBack()
         frame()
-        open = true
+        navigator.navigate(Screen.Wrapped)
         frame()
     }
 
@@ -97,7 +121,13 @@ class RecapOpeningTest {
         }
 
     @Test
-    fun anOpenStoryKeepsItsPageWhenAndroidBuildsTheScreenAgain() =
+    fun anOpenStoryKeepsItsPageWhenAndroidBuildsTheScreenAgain() = keepsItsPage {}
+
+    /** Android freed the app's memory in the background, so nothing in this process knows of the opening. */
+    @Test
+    fun anOpenStoryKeepsItsPageWhenAndroidStartsTheAppAgain() = keepsItsPage { RecapOpenings.latest = null }
+
+    private fun keepsItsPage(inBetween: () -> Unit) =
         runBlocking {
             val before = registry()
             var saved = emptyMap<String, List<Any?>>()
@@ -106,6 +136,7 @@ class RecapOpeningTest {
                 frame()
                 saved = before.performSave()
             }
+            inBetween()
             app(registry(saved)) { assertEquals(3, pager.currentPage) }
         }
 }
