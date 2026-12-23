@@ -1,0 +1,145 @@
+// MetroLoop (Metrolist fork), GPL-3.0.
+package com.metrolist.shared.ui.metroloop.recap
+
+import com.metrolist.shared.db.HistoryStatGroup
+import com.metrolist.shared.ui.metroloop.home.a.HomeAPart
+import com.metrolist.shared.ui.metroloop.home.a.HomeASection
+import com.metrolist.shared.ui.metroloop.home.b.HomeBPart
+import com.metrolist.shared.ui.metroloop.home.b.HomeBSection
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RecapRulesTest {
+    private fun song(
+        id: String,
+        plays: Int = 1,
+    ) = HistoryStatGroup(
+        songId = id,
+        title = "Song $id",
+        artists = "Artist",
+        artistNamesJson = null,
+        album = null,
+        albumId = null,
+        thumbnailUrl = null,
+        hasSnapshot = false,
+        playCount = plays,
+        playTimeMs = 0,
+        lastPlayedAt = 0,
+        lastEventId = 0,
+        duration = null,
+    )
+
+    @Test
+    fun theYearRunsFromJanuaryFirstToToday() {
+        val range = recapRange(LocalDate(2026, 12, 22))
+        assertEquals(LocalDate(2026, 1, 1), range.start)
+        assertEquals(LocalDate(2026, 12, 22), range.end)
+        assertEquals(LocalDate(2026, 1, 1), recapRange(LocalDate(2026, 1, 2)).start)
+    }
+
+    @Test
+    fun onNewYearsDayItIsStillTheYearThatEnded() {
+        val range = recapRange(LocalDate(2027, 1, 1))
+        assertEquals(LocalDate(2026, 1, 1), range.start)
+        assertEquals(LocalDate(2026, 12, 31), range.end)
+    }
+
+    @Test
+    fun theCardShowsInDecemberUntilItIsSwipedAwayThatYear() {
+        assertFalse(recapCardDue(LocalDate(2026, 11, 30), dismissedYear = 0))
+        assertTrue(recapCardDue(LocalDate(2026, 12, 1), dismissedYear = 0))
+        assertTrue(recapCardDue(LocalDate(2026, 12, 31), dismissedYear = 2025))
+        assertFalse(recapCardDue(LocalDate(2026, 12, 22), dismissedYear = 2026))
+        assertFalse(recapCardDue(LocalDate(2027, 1, 1), dismissedYear = 0))
+    }
+
+    @Test
+    fun thePlaylistTakesTheFirstFiftySongsInTheirOrder() {
+        val songs = recapPlaylistSongs((1..80).map { song("s$it") })
+        assertEquals((1..50).map { "s$it" }, songs)
+    }
+
+    @Test
+    fun thePlaylistSkipsWhatCannotBePlayedAndDoublesAndFillsUpFromBelow() {
+        val ranked = listOf(song("a"), song("lastfm:x"), song("a"), song("none", plays = 0), song("b"), song("c"))
+        assertEquals(listOf("a", "b"), recapPlaylistSongs(ranked, limit = 2))
+        assertEquals(listOf("a", "b", "c"), recapPlaylistSongs(ranked))
+        assertEquals(emptyList(), recapPlaylistSongs(listOf(song("lastfm:x"))))
+    }
+
+    @Test
+    fun aPageMovesOnAfterTenSecondsAndGoesOnWhereItWasHeld() {
+        assertEquals(10_000, recapTimeLeft(0f, reading = false))
+        assertEquals(2_500, recapTimeLeft(0.75f, reading = false))
+        assertEquals(0, recapTimeLeft(1f, reading = false))
+        assertEquals(40_000, recapTimeLeft(0f, reading = true))
+        assertEquals(20_000, recapTimeLeft(0.5f, reading = true))
+    }
+
+    @Test
+    fun aTapGoesOnAndTheLeadingEdgeGoesBack() {
+        assertEquals(4, recapTapTarget(200f, 392, rightToLeft = false, page = 3, lastPage = 10))
+        assertEquals(2, recapTapTarget(40f, 392, rightToLeft = false, page = 3, lastPage = 10))
+        assertEquals(4, recapTapTarget(40f, 392, rightToLeft = true, page = 3, lastPage = 10))
+        assertEquals(2, recapTapTarget(380f, 392, rightToLeft = true, page = 3, lastPage = 10))
+        assertNull(recapTapTarget(40f, 392, rightToLeft = false, page = 0, lastPage = 10))
+        assertNull(recapTapTarget(200f, 392, rightToLeft = false, page = 10, lastPage = 10))
+    }
+
+    @Test
+    fun timeIsToldInHoursThenMinutesThenPlays() {
+        assertEquals(RecapAmount(206, RecapUnit.HOURS), recapAmount(206 * 3_600_000L + 3_000_000L, 3412))
+        assertEquals(RecapAmount(1, RecapUnit.HOURS), recapAmount(3_600_000L, 20))
+        assertEquals(RecapAmount(59, RecapUnit.MINUTES), recapAmount(3_599_000L, 20))
+        assertEquals(RecapAmount(12, RecapUnit.PLAYS), recapAmount(0, 12))
+    }
+
+    @Test
+    fun onMuralTheCardStandsUnderYourMixAndMovesTheRestDown() {
+        val sections =
+            listOf(
+                HomeASection(HomeAPart.MIX, 0f, 676f),
+                HomeASection(HomeAPart.TODAY, 684f, 512f),
+                HomeASection(HomeAPart.NEW, 1236f, 500f),
+            )
+        val place = placeRecapA(sections)
+        assertEquals(736f, place.top)
+        assertEquals(948f, place.end)
+        assertEquals(sections[0], place.sections[0])
+        // The next heading is 26 under the card, and the parts keep their distance to each other.
+        assertEquals(974f, place.sections[1].top)
+        assertEquals(1526f, place.sections[2].top)
+        assertEquals(sections.map { it.height }, place.sections.map { it.height })
+    }
+
+    @Test
+    fun withoutYourMixTheCardComesFirstUnderTheTopRow() {
+        val today = HomeASection(HomeAPart.TODAY, 100f, 512f)
+        val mural = placeRecapA(listOf(today))
+        assertEquals(100f, mural.top)
+        assertTrue(mural.sections.single().top > mural.end)
+        val slate = placeRecapB(listOf(HomeBSection(HomeBPart.TODAY, 92f, 500f)))
+        assertTrue(slate.top >= 92f)
+        assertTrue(slate.sections.single().top >= slate.end)
+    }
+
+    @Test
+    fun onSlateTheCardStandsUnderYourMixAndMovesTheRestDown() {
+        val sections = listOf(HomeBSection(HomeBPart.MIX, -46f, 692f), HomeBSection(HomeBPart.TODAY, 646f, 500f))
+        val place = placeRecapB(sections)
+        assertEquals(sections[0], place.sections[0])
+        assertEquals(684f, place.top)
+        assertEquals(920f, place.end)
+        assertEquals(place.end, place.sections[1].top)
+    }
+
+    @Test
+    fun aPageThatEndsWithYourMixIsLongEnoughForTheCard() {
+        assertEquals(948f, placeRecapA(listOf(HomeASection(HomeAPart.MIX, 0f, 676f))).end)
+        assertEquals(966f, placeRecapB(listOf(HomeBSection(HomeBPart.MIX, 0f, 692f))).end)
+    }
+}

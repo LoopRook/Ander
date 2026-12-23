@@ -491,4 +491,127 @@ to you</item>
     <string name="folder_import_scanning">Scanning %1$d of %2$d files</string>
     <string name="folder_import_saving">Saving %1$d of %2$d songs</string>
     <string name="folder_import_finished">Folder scan finished</string>
+    <!-- T136: the recap, "Your year so far". The titles with a line break are set in very large type, one short piece to a line. -->
+    <string name="metroloop_recap_title">Your year so far</string>
+    <string name="metroloop_recap_title_three_lines">Your\nyear\nso far</string>
+    <string name="metroloop_recap_title_two_lines">Your year\nso far</string>
+    <string name="metroloop_recap_title_short">Your year</string>
+    <string name="metroloop_recap_year">%1$s so far</string>
+    <string name="metroloop_recap_year_two_lines">%1$s\nso far</string>
+    <string name="metroloop_recap_dates">%1$s to %2$s</string>
+    <!-- Translators: %1$d is the day of the month, %2$s the month name, %3$s the year. -->
+    <string name="metroloop_recap_day">%1$d %2$s</string>
+    <string name="metroloop_recap_day_year">%1$d %2$s %3$s</string>
+    <string name="metroloop_recap_see">See it</string>
+    <string name="metroloop_recap_hide">Hide this card</string>
+    <string name="metroloop_recap_hidden">Your year so far is still in Statistics.</string>
+    <plurals name="metroloop_recap_hours_of_music">
+        <item quantity="one">%1$s hour of music</item>
+        <item quantity="other">%1$s hours of music</item>
+    </plurals>
+    <plurals name="metroloop_recap_minutes_of_music">
+        <item quantity="one">%1$s minute of music</item>
+        <item quantity="other">%1$s minutes of music</item>
+    </plurals>
+    <plurals name="metroloop_recap_hours_label">
+        <item quantity="one">hour of music</item>
+        <item quantity="other">hours of music</item>
+    </plurals>
+    <plurals name="metroloop_recap_minutes_label">
+        <item quantity="one">minute of music</item>
+        <item quantity="other">minutes of music</item>
+    </plurals>
+    <plurals name="metroloop_recap_plays_label">
+        <item quantity="one">play</item>
+        <item quantity="other">plays</item>
+    </plurals>
+    <plurals name="metroloop_recap_hours">
+        <item quantity="one">%1$s hour</item>
+        <item quantity="other">%1$s hours</item>
+    </plurals>
+    <plurals name="metroloop_recap_minutes">
+        <item quantity="one">%1$s minute</item>
+        <item quantity="other">%1$s minutes</item>
+    </plurals>
+    <plurals name="metroloop_recap_plays">
+        <item quantity="one">%1$s play</item>
+        <item quantity="other">%1$s plays</item>
+    </plurals>
+    <plurals name="metroloop_recap_artists">
+        <item quantity="one">%1$s artist</item>
+        <item quantity="other">%1$s artists</item>
+    </plurals>
+    <plurals name="metroloop_recap_albums">
+        <item quantity="one">%1$s album</item>
+        <item quantity="other">%1$s albums</item>
+    </plurals>
+    <plurals name="metroloop_recap_played_by">
+        <item quantity="one">%2$s. Played %1$s time.</item>
+        <item quantity="other">%2$s. Played %1$s times.</item>
+    </plurals>
+    <plurals name="metroloop_recap_plays_by">
+        <item quantity="one">%2$s. %1$s play.</item>
+        <item quantity="other">%2$s. %1$s plays.</item>
+    </plurals>
+    <!-- Translators: under a large number of plays, for the song with the most plays of all. -->
+    <plurals name="metroloop_recap_plays_most">
+        <item quantity="one">play, your most</item>
+        <item quantity="other">plays, your most</item>
+    </plurals>
+    <string name="metroloop_recap_play_with_music">Play with music</string>
+    <string name="metroloop_recap_play_music">Play music</string>
+    <string name="metroloop_recap_pause_music">Pause music</string>
+    <string name="metroloop_recap_music_failed">Try music again</string>
+    <string name="metroloop_recap_music_from">Songs from your year</string>
+    <string name="metroloop_recap_play_song">Play %1$s</string>
+    <string name="metroloop_recap_top_songs">Top songs</string>
+    <string name="metroloop_recap_top_artists">Top artists</string>
+    <string name="metroloop_recap_top_albums">Top albums</string>
+    <string name="metroloop_recap_top_song">Top song</string>
+    <string name="metroloop_recap_top_album">Top album</string>
+    <string name="metroloop_recap_top_artist_time">Top artist, %1$s</string>
+    <string name="metroloop_recap_save">Save as playlist</string>
+    <string name="metroloop_recap_saved">Playlist saved</string>
+    <string name="metroloop_recap_save_failed">Not saved, try again</string>
+    <string name="metroloop_recap_time">Time played</string>
+    <plurals name="metroloop_recap_minutes_a_day">
+        <item quantity="one">%1$s minute a day on average</item>
+        <item quantity="other">%1$s minutes a day on average</item>
+    </plurals>
+    <plurals name="metroloop_recap_minutes_a_day_label">
+        <item quantity="one">minute a day on average</item>
+        <item quantity="other">minutes a day on average</item>
+    </plurals>
+    <string name="metroloop_recap_time_known">Playing time is known for %1$s of %2$s plays.</string>
+    <string name="metroloop_recap_hour">Time of day</string>
+    <string name="metroloop_recap_hour_most">You play the most music around</string>
+    <plurals name="metroloop_recap_plays_then">
+        <item quantity="one">%1$s play in that hour</item>
+        <item quantity="other">%1$s plays in that hour</item>
+    </plurals>
+    <plurals name="metroloop_recap_plays_then_label">
+        <item quantity="one">play in that hour</item>
+        <item quantity="other">plays in that hour</item>
+    </plurals>
+    <string name="metroloop_recap_streak">Longest streak</string>
+    <string name="metroloop_recap_session">Longest session</string>
+    <string name="metroloop_recap_session_on">%1$s on %2$s</string>
+    <string name="metroloop_recap_biggest_day">Biggest day</string>
+    <string name="metroloop_recap_age">Listening age</string>
+    <string name="metroloop_recap_age_average">Your songs are from around %1$s on average.</string>
+    <!-- Translators: %1$s is the first year of a decade, such as 2010. -->
+    <string name="metroloop_recap_age_decade">The %1$ss lead.</string>
+    <string name="metroloop_recap_empty">Nothing here yet. Your year fills in as you play music.</string>
+    <plurals name="metroloop_recap_days_label">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="metroloop_recap_hours_only">
+        <item quantity="one">hour</item>
+        <item quantity="other">hours</item>
+    </plurals>
+    <plurals name="metroloop_recap_minutes_only">
+        <item quantity="one">minute</item>
+        <item quantity="other">minutes</item>
+    </plurals>
 </resources>
