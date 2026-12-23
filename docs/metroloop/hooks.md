@@ -638,6 +638,12 @@ Rules:
   controls. With the lyrics or a video open there it keeps Metrolist's scrolling column. The small cover takes no swipes or taps.
 - **Cutouts:** both columns keep clear of cutouts and bars on every side (`safeDrawing`, as before); only the full-bleed art and the
   background run under them.
+- **Mini player (Android):** in a window at least 600 dp wide and under 480 dp tall on a touch screen, the classic mini player is a
+  card at the bottom end, 45% of the window wide (360 to 480 dp), at its usual height. The rules are in the fork-only
+  `ui/metroloop/layout/MiniPlayerDock.kt`; `MetrolistApp.kt` places it with `miniPlayerPlace` (which also holds upstream's rail offset)
+  and starts the opening bloom at the card. Pages keep the bottom room to scroll past it; the left Settings pane
+  (`SharedSettingsScreen.kt`, `paneBottomInset`) drops it when the card ends beside the pane. Upright phones, full-screen tablets, TV
+  and desk mode keep the full bar.
 - **Not changed:** the full-screen lyrics and the moving Canvas cover keep Metrolist's own overlay controls sideways.
 
 Merge note: a new control in Metrolist's `LandscapePlayerContent` shows up in the Ander deck only if it is added to `MetroLoopSideways`.
