@@ -237,6 +237,19 @@ object HomeCoverTint {
     var songCover: SongCover? by mutableStateOf(null)
 }
 
+/**
+ * MetroLoop: T133 whether this window can show the Home route that keeps [HomeCoverTint]'s settled colors up to date (it runs
+ * [HomeCoverTintDriver]). Today only an upright phone draws Mural's and Slate's Home; a layout that gains one belongs here.
+ */
+fun homeDrivesTint(homeUpright: Boolean): Boolean = homeUpright
+
+/** MetroLoop: T133 the cover color the app wears: Home's [settled] one while Home can move it, otherwise the playing [song]'s. */
+fun pageTintColor(
+    settled: Color?,
+    drivenByHome: Boolean,
+    song: Color?,
+): Color? = settled.takeIf { drivenByHome } ?: song
+
 /** What taking a colour from the cover at [key] (its thumbnail address) gave: [color] is null when it finished with nothing. */
 data class SongCover(
     val key: String,

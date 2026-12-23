@@ -1,7 +1,8 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T124: Settings drawn with Mural's and Slate's own pieces (owner, round 1: Mural rows on the page, Slate one sheet per
- * group). The classic look, tablets, landscape and desktop have no look here and keep every value they had.
+ * group). T133: tablets and sideways phones too, in one pane or two. The classic look, desk mode, TV and desktop have no look
+ * here and keep every value they had.
  */
 
 package com.metrolist.shared.ui.settings
@@ -22,11 +23,8 @@ enum class SettingsLookStyle { CLASSIC, MURAL, SLATE }
 /** The look of the style on screen, or null when Settings keeps the classic look. Only Settings provides it. */
 val LocalSettingsLook = compositionLocalOf<HomeLook?> { null }
 
-/** // MetroLoop: T124 Mural or Slate only on the one-pane phone layout; the two-pane layout keeps the classic look. */
-fun settingsLookFor(
-    look: HomeLook?,
-    twoPanes: Boolean,
-): HomeLook? = look?.takeIf { !twoPanes && settingsLookStyle(it) != SettingsLookStyle.CLASSIC }
+/** // MetroLoop: T124 Mural or Slate wherever the app wears their look, in one pane and (T133) in two. */
+fun settingsLookFor(look: HomeLook?): HomeLook? = look?.takeIf { settingsLookStyle(it) != SettingsLookStyle.CLASSIC }
 
 fun settingsLookStyle(look: HomeLook?): SettingsLookStyle =
     when (look?.style) {

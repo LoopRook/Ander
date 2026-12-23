@@ -72,8 +72,8 @@ fun SettingsSubScreen(
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    // MetroLoop: T124 these pages open from Settings on their own, so they take Settings' look here (none on tablets).
-    ProvideSettingsLook(twoPanes = false) {
+    // MetroLoop: T124 these pages open from Settings on their own, so they take Settings' look here (T133: in two panes too).
+    ProvideSettingsLook {
         SettingsSubScreenFrame(title, onNavigateBack, bottomInset, floatingActionButton, content)
     }
 }

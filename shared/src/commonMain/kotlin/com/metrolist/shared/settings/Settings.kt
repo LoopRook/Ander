@@ -194,6 +194,7 @@ import com.metrolist.shared.constants.MetroLoopHomeTopButtonsBKey // MetroLoop: 
 import com.metrolist.shared.constants.MetroLoopHomeWallBKey // MetroLoop: T39 home style keys
 import com.metrolist.shared.constants.MetroLoopImmersiveArtworkKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopLegacyMasterKey // MetroLoop: style key
+import com.metrolist.shared.constants.MetroLoopLibraryCoverWidthKey // MetroLoop: T133
 import com.metrolist.shared.constants.MetroLoopLiveBackgroundKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopLiveBackgroundLookKey // MetroLoop: T101 background look key
 import com.metrolist.shared.constants.MetroLoopLyricsBlurKey // MetroLoop: lyrics style key
@@ -1298,6 +1299,7 @@ class Settings(
     var metroLoopHomePlayButtonsA by preference(MetroLoopHomePlayButtonsAKey, false) // MetroLoop: T80
     var metroLoopHomeChipTintA by preference(MetroLoopHomeChipTintAKey, false) // MetroLoop: T80
     var metroLoopSampleSeconds by preference(MetroLoopSampleSecondsKey, 15) // MetroLoop: T85, clip length in seconds
+    var metroLoopLibraryCoverWidth by preference(MetroLoopLibraryCoverWidthKey, 0) // MetroLoop: T133, dp, pinched on a wide page
 
     // MetroLoop: T84 "Colour follows what's playing": on = the playing song's cover tints Mural while it plays (the Your Mix
     // cover in front otherwise); off = always the Your Mix cover. Not read for Custom.
