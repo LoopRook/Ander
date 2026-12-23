@@ -120,7 +120,13 @@ class AnderCarLibraryTest {
 
         assertEquals(listOf("Your Mix", "Liked", "Podcasts", "Library"), tabs.map { it.mediaMetadata.title.toString() })
         assertTrue(tabs.all { it.mediaMetadata.isBrowsable == true && it.mediaMetadata.artworkUri?.scheme == "android.resource" })
-        assertFalse((tabs + library.rootItem).any { it.mediaMetadata.title.toString().contains("Metrolist") })
+        assertFalse(
+            (tabs + library.rootItem).any {
+                it.mediaMetadata.title
+                    .toString()
+                    .contains("Metrolist")
+            },
+        )
     }
 
     @Test
