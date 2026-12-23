@@ -5,39 +5,78 @@
 
 package com.metrolist.shared.ui.settings
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.settings.HomeThemeChoice
+import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
+import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
+import com.metrolist.shared.ui.theme.contrastRatio
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class SettingsLookTest {
     private val mural = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_A))
     private val slate = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_B))
 
     @Test
-    fun muralAndSlateAreDrawnOnTheOnePanePhoneLayout() {
-        assertSame(mural, settingsLookFor(mural, twoPanes = false))
-        assertSame(slate, settingsLookFor(slate, twoPanes = false))
+    fun muralAndSlateAreDrawnWhereverTheAppWearsThem() {
+        assertSame(mural, settingsLookFor(mural))
+        assertSame(slate, settingsLookFor(slate))
         assertEquals(SettingsLookStyle.MURAL, settingsLookStyle(mural))
         assertEquals(SettingsLookStyle.SLATE, settingsLookStyle(slate))
     }
 
     @Test
-    fun classicTabletsAndTwoPanesKeepTheClassicLook() {
-        // No look at all: the classic style, a tablet, landscape or desktop (rememberHomeLook gives null there).
-        assertNull(settingsLookFor(null, twoPanes = false))
-        assertNull(settingsLookFor(null, twoPanes = true))
-        assertNull(settingsLookFor(mural, twoPanes = true))
-        assertNull(settingsLookFor(slate, twoPanes = true))
+    fun noLookKeepsTheClassicLook() {
+        // The classic style, desk mode, a TV or desktop (rememberHomeLook gives null there).
+        assertNull(settingsLookFor(null))
         assertEquals(SettingsLookStyle.CLASSIC, settingsLookStyle(null))
+    }
+
+    /** T133: the open page's row in the left pane has to be told apart from the rows around it in every theme. */
+    @Test
+    fun theOpenPageStandsOutInTheLeftPane() {
+        eachLook { look, name ->
+            val around = if (look.style == HomeStyle.HOME_B) look.panel else look.background
+            assertTrue(contrastRatio(settingsChosenFill(look), around) >= 3.0, name)
+        }
+    }
+
+    /** T133: pressing the open page's row changes its fill, and its title still reads on it. */
+    @Test
+    fun theOpenPageShowsAPress() {
+        eachLook { look, name ->
+            val rest = settingsChosenFill(look)
+            val pressed = settingsChosenFill(look, pressed = true)
+            assertTrue(contrastRatio(rest, pressed) >= 1.1, "press seen, $name")
+            assertTrue(contrastRatio(readableInk(rest, Color.Black, Color.White), pressed) >= 4.5, "title, $name")
+        }
+    }
+
+    private fun eachLook(check: (HomeLook, String) -> Unit) {
+        for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
+            for (theme in HomeThemeChoice.entries) {
+                for (dark in listOf(false, true)) {
+                    for (cover in listOf(null, Color(0xFFF5F0E6), Color(0xFF14100C), Color(0xFFCC3333))) {
+                        for (own in listOf(null, Color.White, Color.Black, Color(0xFF1C6B45))) {
+                            val base = HomeLookInput(style = style, themeA = theme, themeB = theme, systemDark = dark, cover = cover)
+                            val input = if (own == null) base else base.copy(backgroundA = own, wallB = own)
+                            check(resolveHomeLook(input), "$style $theme dark=$dark cover=$cover own=$own")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test

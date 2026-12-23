@@ -199,6 +199,9 @@ internal object LyricsBackdrop {
      */
     var kineticDiscCenterYDp: Float? by mutableStateOf(null)
 
+    /** MetroLoop: T131 the same point's x, in window dp; null means the window's middle. */
+    var kineticDiscCenterXDp: Float? by mutableStateOf(null)
+
     private val coversState = derivedStateOf { lyricsBackdropCovers(target, drawn, open) }
     private val lightState = derivedStateOf { lyricsBackdropLightContent(drawn, open) }
 
@@ -225,6 +228,7 @@ internal object LyricsBackdrop {
     /** Test hook. */
     internal fun resetForTest() {
         resetForPlayer()
+        kineticDiscCenterXDp = null
         kineticDiscCenterYDp = null
     }
 }

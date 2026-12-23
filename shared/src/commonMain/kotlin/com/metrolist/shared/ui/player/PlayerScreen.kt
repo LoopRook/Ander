@@ -267,7 +267,7 @@ import com.metrolist.shared.ui.components.usesAdaptiveMonochromePlayerControls
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsPhonePortraitHost // MetroLoop: lyrics style
+import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.player.MetroLoopTopBar // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.metroLoopTitleTransition // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.rememberMetroLoopPlayer // MetroLoop: T17 hooks
@@ -1792,7 +1792,8 @@ fun PlayerScreen(
                                     sheetProgress = { bottomSheetState.progress },
                                 )
                             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
-                                PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
+                                // MetroLoop: T129 PlayerBackgroundArtwork, led by the artwork's song change.
+                                mlScene.backgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
                                     PlayerBlurredArtworkBackground(
                                         thumbnailUrl = backgroundUrl,
                                         alpha = 1f,
@@ -2226,7 +2227,7 @@ fun PlayerScreen(
                                             textColor = textBackgroundColor,
                                             isCasting = castState.isConnected,
                                             isBuffering = castState.isBuffering,
-                                            hostIsPhonePortrait = rememberLyricsPhonePortraitHost(), // MetroLoop: lyrics style
+                                            hostDrawsStyles = rememberLyricsStyleHost(), // MetroLoop: lyrics style
                                         )
                                     } else {
                                         Column(

@@ -36,36 +36,36 @@ class LyricsPreviewTest {
 
     @Test
     fun fluidDrawsInThePreviewWhereThePlayerWouldDrawIt() {
-        assertTrue(lyricsPreviewDrawsStyle(FLUID, ready, hostIsPhonePortrait = true, synced))
-        assertNull(lyricsPreviewNote(FLUID, ready, hostIsPhonePortrait = true))
+        assertTrue(lyricsPreviewDrawsStyle(FLUID, ready, hostDrawsStyles = true, synced))
+        assertNull(lyricsPreviewNote(FLUID, ready, hostDrawsStyles = true))
         // Unsynced lyrics: Metrolist's view, as in the player, and nothing to explain.
-        assertFalse(lyricsPreviewDrawsStyle(FLUID, ready, hostIsPhonePortrait = true, unsynced))
-        assertNull(lyricsPreviewNote(FLUID, ready, hostIsPhonePortrait = true))
+        assertFalse(lyricsPreviewDrawsStyle(FLUID, ready, hostDrawsStyles = true, unsynced))
+        assertNull(lyricsPreviewNote(FLUID, ready, hostDrawsStyles = true))
     }
 
     @Test
     fun kineticAndTimelineKeepMetrolistsPreviewAndSayWhy() {
         for (style in listOf(KINETIC, TIMELINE)) {
-            assertFalse(lyricsPreviewDrawsStyle(style, ready, hostIsPhonePortrait = true, synced), style.name)
-            assertEquals(LyricsPreviewNote.FULL_SCREEN, lyricsPreviewNote(style, ready, hostIsPhonePortrait = true), style.name)
+            assertFalse(lyricsPreviewDrawsStyle(style, ready, hostDrawsStyles = true, synced), style.name)
+            assertEquals(LyricsPreviewNote.FULL_SCREEN, lyricsPreviewNote(style, ready, hostDrawsStyles = true), style.name)
         }
     }
 
     @Test
     fun anyOtherWindowShowsMetrolistsPreviewWithTheReason() {
         for (style in listOf(FLUID, KINETIC, TIMELINE)) {
-            assertFalse(lyricsPreviewDrawsStyle(style, ready, hostIsPhonePortrait = false, synced), style.name)
-            assertEquals(LyricsPreviewNote.NOT_HERE, lyricsPreviewNote(style, ready, hostIsPhonePortrait = false), style.name)
+            assertFalse(lyricsPreviewDrawsStyle(style, ready, hostDrawsStyles = false, synced), style.name)
+            assertEquals(LyricsPreviewNote.NOT_HERE, lyricsPreviewNote(style, ready, hostDrawsStyles = false), style.name)
         }
     }
 
     @Test
     fun metrolistAndStylesWithoutARendererChangeNothing() {
-        assertFalse(lyricsPreviewDrawsStyle(METROLIST, ready, hostIsPhonePortrait = true, synced))
-        assertNull(lyricsPreviewNote(METROLIST, ready, hostIsPhonePortrait = true))
-        assertNull(lyricsPreviewNote(METROLIST, ready, hostIsPhonePortrait = false))
-        assertFalse(lyricsPreviewDrawsStyle(FLUID, emptySet(), hostIsPhonePortrait = true, synced))
-        assertNull(lyricsPreviewNote(KINETIC, emptySet(), hostIsPhonePortrait = true))
+        assertFalse(lyricsPreviewDrawsStyle(METROLIST, ready, hostDrawsStyles = true, synced))
+        assertNull(lyricsPreviewNote(METROLIST, ready, hostDrawsStyles = true))
+        assertNull(lyricsPreviewNote(METROLIST, ready, hostDrawsStyles = false))
+        assertFalse(lyricsPreviewDrawsStyle(FLUID, emptySet(), hostDrawsStyles = true, synced))
+        assertNull(lyricsPreviewNote(KINETIC, emptySet(), hostDrawsStyles = true))
     }
 
     private fun group(id: String) = SettingsGroupRegistration(id = id, title = id, items = emptyList())

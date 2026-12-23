@@ -2,13 +2,13 @@
 package com.metrolist.shared.ui.metroloop.transition
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,17 +24,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.ui.metroloop.SongTransitionKind
 import com.metrolist.shared.ui.metroloop.anderfx.AnderFxRunLog
 import com.metrolist.shared.ui.metroloop.anderfx.SongChangeEffect
+import com.metrolist.shared.ui.metroloop.anderfx.SongChangeFrame
 import com.metrolist.shared.ui.metroloop.anderfx.SongChangeShader
 import com.metrolist.shared.ui.metroloop.anderfx.rememberSongChangeShader
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle
@@ -48,7 +50,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
 /**
@@ -68,12 +69,15 @@ import kotlin.time.TimeSource
  * revealed, not when the session starts. The full-bleed layer uses it to keep the title colours on the visible art.
  * @param active false draws [metrolist] whatever the style is (a caller whose artwork is covered by another transition
  * instance, so only one of them runs per change). Switching it recreates the session state, which is empty at rest.
- * @param effectOnCover false: the shader effect wraps each pane. true: the panes are not wrapped and each [cover] reads
- * [LocalAnderCoverLayer] to put the effect on the one sharp cover layer it wants moved (the full-bleed layer keeps its
- * blurred continuation and top band still, spec 5.2).
+ * @param stage MetroLoop: T129 where this transition announces its changes, so the background changes with it.
+ * @param opaquePanes true for a cover that fills its pane with solid colour: the new pane is then drawn right over the old one,
+ * which saves the offscreen group that see-through panes are summed in.
+ * @param calmTopPx where white text begins on the pane itself, or null when no text sits on it.
+ * @param calmHeadPx how far down white icons sit at the top of the pane itself, or null for none.
  */
 @Composable
 internal fun MetroLoopArtworkTransition(
+    stage: SongChangeStage,
     tracker: ArtworkChangeTracker,
     enabled: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
@@ -85,8 +89,10 @@ internal fun MetroLoopArtworkTransition(
     metrolist: @Composable () -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
     onVisibleArtworkUrl: (String?) -> Unit = {},
-    effectOnCover: Boolean = false,
     active: Boolean = true,
+    opaquePanes: Boolean = false,
+    calmTopPx: (() -> Float)? = null,
+    calmHeadPx: Float? = null,
 ) {
     val style = rememberResolvedStyle().transition
     val kind = if (active) style else SongTransitionKind.METROLIST
@@ -96,7 +102,7 @@ internal fun MetroLoopArtworkTransition(
         }
 
         SongTransitionKind.CLASSIC -> {
-            ClassicArtwork(tracker, enabled, uiState, artworkUrl, artworkReady, positionFlow, modifier, cover, onVisibleArtworkUrl)
+            ClassicArtwork(stage, tracker, enabled, uiState, artworkUrl, artworkReady, positionFlow, modifier, cover, onVisibleArtworkUrl)
         }
 
         SongTransitionKind.WET_INK,
@@ -106,6 +112,7 @@ internal fun MetroLoopArtworkTransition(
         -> {
             val effect = kind.songChangeEffect() ?: return
             AnderFxArtwork(
+                stage = stage,
                 tracker = tracker,
                 enabled = enabled,
                 uiState = uiState,
@@ -116,18 +123,14 @@ internal fun MetroLoopArtworkTransition(
                 modifier = modifier,
                 cover = cover,
                 onVisibleArtworkUrl = onVisibleArtworkUrl,
-                effectOnCover = effectOnCover,
+                opaquePanes = opaquePanes,
+                calmTopPx = calmTopPx,
+                calmHeadPx = calmHeadPx,
                 effect = effect,
             )
         }
     }
 }
-
-/**
- * The modifier a [MetroLoopArtworkTransition] cover applies to the layer the effect moves, when the transition was
- * asked for `effectOnCover`. Plain [Modifier] otherwise, and while no session runs, so an idle cover has no extra layer.
- */
-internal val LocalAnderCoverLayer = staticCompositionLocalOf<Modifier> { Modifier }
 
 private class LastTrack(
     var key: String?,
@@ -137,6 +140,7 @@ private class LastTrack(
 /** Reports each track change with its direction and cause, and each change of the displayed artwork URL. */
 @Composable
 private fun ArtworkChangeEffects(
+    stage: SongChangeStage,
     tracker: ArtworkChangeTracker,
     enabled: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
@@ -156,6 +160,10 @@ private fun ArtworkChangeEffects(
     val currentOnArtworkUrl by rememberUpdatedState(onArtworkUrl)
     val last = remember { LastTrack(trackKey, queueIndex) }
 
+    DisposableEffect(stage, enabled) {
+        if (enabled) stage.lead()
+        onDispose { if (enabled) stage.unlead() }
+    }
     LaunchedEffect(positionFlow, enabled) {
         if (enabled) positionFlow.collect { tracker.onPosition(it, durationMs) }
     }
@@ -191,10 +199,33 @@ private data class ClassicFrame(
 
 private class PendingFlip {
     var job: Job? = null
+
+    /** MetroLoop: T129 what the background follows, from the skip until the new cover has landed. */
+    var change: ClassicChange? = null
+    var slide: Job? = null
+}
+
+/** Classic draws its own panes; this carries the same slide, on the same clock, to the background. */
+private class ClassicChange(
+    override val direction: Int,
+    override val outgoingUrl: String?,
+    private val incoming: () -> String?,
+) : StagedChange {
+    private val progressState = mutableFloatStateOf(0f)
+    override val look: SongChangeLook get() = SongChangeLook.Slide
+    override val progress: Float get() = progressState.floatValue
+    override val incomingUrl: String? get() = incoming()
+
+    suspend fun run() {
+        animate(0f, 1f, animationSpec = tween(CLASSIC_SLIDE_MS, easing = FastOutSlowInEasing)) { value, _ ->
+            progressState.floatValue = value
+        }
+    }
 }
 
 @Composable
 private fun ClassicArtwork(
+    stage: SongChangeStage,
     tracker: ArtworkChangeTracker,
     enabled: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
@@ -213,6 +244,7 @@ private fun ClassicArtwork(
     val currentUrl = rememberUpdatedState(artworkUrl)
 
     ArtworkChangeEffects(
+        stage = stage,
         tracker = tracker,
         enabled = enabled,
         uiState = uiState,
@@ -221,15 +253,30 @@ private fun ClassicArtwork(
         onChange = { changeDirection, source ->
             pending.job?.cancel()
             pending.job = null
+            pending.slide?.cancel()
+            pending.slide = null
             if (selectArtworkDriver(source, mixActive = false) == ArtworkDriver.NONE) {
                 frame = frame.copy(url = currentUrl.value)
+                pending.change?.let(stage::end)
             } else {
                 direction = changeDirection
+                val running = pending.change?.takeIf { stage.change === it }
+                val landed = (running?.progress ?: 0f) >= SONG_CHANGE_VISIBLE_PROGRESS
+                // Until the running slide is halfway, the background still shows the song before it.
+                val outgoingUrl = if (running == null || landed) frame.url else running.outgoingUrl
+                val change = ClassicChange(changeDirection, outgoingUrl) { currentUrl.value }
+                stage.begin(change, fromIncoming = landed)
+                pending.change = change
                 // Rapid skips replace the waiting flip, so only the newest art ever slides in.
                 val flip =
                     scope.launch(start = CoroutineStart.LAZY) {
-                        awaitArtwork({ currentReady.value })
+                        awaitArtwork({ currentReady.value && stage.backgroundReady(currentUrl.value, coverComposed = false) })
                         frame = ClassicFrame(frame.generation + 1, currentUrl.value)
+                        pending.slide =
+                            scope.launch {
+                                change.run()
+                                stage.end(change)
+                            }
                         if (pending.job === coroutineContext[Job]) pending.job = null
                     }
                 pending.job = flip
@@ -240,6 +287,7 @@ private fun ClassicArtwork(
     )
     val currentOnVisible by rememberUpdatedState(onVisibleArtworkUrl)
     LaunchedEffect(frame.url) { currentOnVisible(frame.url) }
+    DisposableEffect(stage) { onDispose { pending.change?.let(stage::end) } }
     AnimatedContent(
         targetState = frame,
         modifier = modifier,
@@ -285,17 +333,22 @@ private class SongChangeController(
     private val scope: CoroutineScope,
     initialUrl: String?,
     private val effect: SongChangeEffect,
+    private val stage: SongChangeStage,
+    override val look: SongChangeLook,
     private val artworkReady: () -> Boolean,
     private val displayedUrl: () -> String?,
     private val crossfade: () -> PlayerArtworkCrossfade,
-) {
+) : StagedChange {
     val urls = mutableStateListOf(initialUrl, initialUrl)
     var shown by mutableIntStateOf(0)
         private set
     var session by mutableStateOf<SongChangeSession?>(null)
         private set
     private val progressState = mutableFloatStateOf(1f)
-    val progress: Float get() = progressState.floatValue
+    override val progress: Float get() = progressState.floatValue
+    override val direction: Int get() = session?.direction ?: 1
+    override val outgoingUrl: String? get() = session?.let { urls[it.outSlot] }
+    override val incomingUrl: String? get() = session?.let { urls[it.inSlot] }
     private val warmTick = mutableIntStateOf(0)
     val warmVersion: Int get() = warmTick.intValue
     private var driveJob: Job? = null
@@ -326,7 +379,7 @@ private class SongChangeController(
     }
 
     fun recordDrawnFrame() {
-        runLog?.recordFrame()
+        runLog?.recordFrame(moving = progressState.floatValue > 0f)
     }
 
     fun onArtworkUrl(url: String?) {
@@ -366,10 +419,13 @@ private class SongChangeController(
     }
 
     /** The new art is ready and sits in the incoming pane. */
-    private fun incomingReady(): Boolean {
+    private fun coverReady(): Boolean {
         val current = session ?: return true
         return artworkReady() && urls[current.inSlot] == displayedUrl()
     }
+
+    /** The new art is ready, and the background has its colours. */
+    private fun incomingReady(): Boolean = coverReady() && stage.backgroundReady(incomingUrl)
 
     private fun beginOrRetarget(
         direction: Int,
@@ -404,6 +460,7 @@ private class SongChangeController(
             finishNow(keepSession = true)
             val inSlot = 1 - outSlot
             setUrl(inSlot, latestUrl)
+            stage.begin(this, fromIncoming = true)
             session = SongChangeSession(outSlot, inSlot, direction, driver)
             progressState.floatValue = 0f
             startRunLog()
@@ -416,6 +473,7 @@ private class SongChangeController(
         setUrl(inSlot, latestUrl)
         session = SongChangeSession(outSlot, inSlot, direction, driver)
         progressState.floatValue = 0f
+        stage.begin(this)
         startRunLog()
         run(planDriverSteps(driver, effect))
     }
@@ -427,8 +485,14 @@ private class SongChangeController(
                 for (step in steps) {
                     when (step) {
                         is DriverStep.WaitForArt -> {
-                            awaitArtwork(::incomingReady, step.maxMs)
+                            val since = TimeSource.Monotonic.markNow()
+                            awaitArtwork(::coverReady, step.maxMs)
+                            // MetroLoop: T129 the background gets ready during the warm-up, so it seldom adds to the wait.
                             warmUpFrames()
+                            if (!incomingReady()) {
+                                awaitArtwork(::incomingReady, step.maxMs - since.elapsedNow().inWholeMilliseconds.toInt())
+                                warmUpFrames()
+                            }
                         }
 
                         is DriverStep.Tween -> {
@@ -459,6 +523,7 @@ private class SongChangeController(
         val outSlot = shown
         session = SongChangeSession(outSlot, 1 - outSlot, direction = 1, driver = ArtworkDriver.MIX)
         progressState.floatValue = 0f
+        stage.begin(this)
         mixProgressLast = 0f
         mixCurrentIsIncoming = false
         mixGate.onMixStart()
@@ -504,17 +569,15 @@ private class SongChangeController(
         }
     }
 
+    /** Which song stays is decided here once, for the cover and the background alike. */
     private fun settle() {
         val current = session
         if (current != null) {
-            shown =
-                if (current.driver == ArtworkDriver.MIX) {
-                    mixGate.onMixEnd(nowMs)
-                    // Decided from the engine's last sample: the new song is current, or the mix was past halfway.
-                    if (mixCurrentIsIncoming || mixProgressLast > MIX_COMPLETED_PROGRESS) current.inSlot else current.outSlot
-                } else {
-                    current.inSlot
-                }
+            val mixed = current.driver == ArtworkDriver.MIX
+            if (mixed) mixGate.onMixEnd(nowMs)
+            val end = songChangeEnd(mixed, progressState.floatValue, mixCurrentIsIncoming, mixProgressLast)
+            shown = if (end.coverKeepsIncoming) current.inSlot else current.outSlot
+            stage.end(this, keepIncoming = end.backgroundKeepsIncoming)
         }
         session = null
         progressState.floatValue = 1f
@@ -540,6 +603,7 @@ private class SongChangeController(
 
 @Composable
 private fun AnderFxArtwork(
+    stage: SongChangeStage,
     tracker: ArtworkChangeTracker,
     enabled: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
@@ -550,24 +614,15 @@ private fun AnderFxArtwork(
     modifier: Modifier,
     cover: @Composable (url: String?, modifier: Modifier) -> Unit,
     onVisibleArtworkUrl: (String?) -> Unit,
-    effectOnCover: Boolean,
+    opaquePanes: Boolean,
+    calmTopPx: (() -> Float)?,
+    calmHeadPx: Float?,
     effect: SongChangeEffect,
 ) {
     val scope = rememberCoroutineScope()
     val currentReady = rememberUpdatedState(artworkReady)
     val currentUrl = rememberUpdatedState(artworkUrl)
     val currentCrossfade = rememberUpdatedState(crossfade)
-    val controller =
-        remember(effect) {
-            SongChangeController(
-                scope = scope,
-                initialUrl = artworkUrl,
-                effect = effect,
-                artworkReady = { currentReady.value },
-                displayedUrl = { currentUrl.value },
-                crossfade = { currentCrossfade.value },
-            )
-        }
     val shader = rememberSongChangeShader(effect)
     // Android only returns a shader on API 33+ with a shader that compiled; elsewhere a plain crossfade is used.
     val renderer =
@@ -577,8 +632,22 @@ private fun AnderFxArtwork(
                 shaderCompiled = shader != null,
             )
         }
+    val controller =
+        remember(effect, shader, stage) {
+            SongChangeController(
+                scope = scope,
+                initialUrl = artworkUrl,
+                effect = effect,
+                stage = stage,
+                look = if (shader != null) SongChangeLook.Shader(shader) else SongChangeLook.Crossfade,
+                artworkReady = { currentReady.value },
+                displayedUrl = { currentUrl.value },
+                crossfade = { currentCrossfade.value },
+            )
+        }
 
     ArtworkChangeEffects(
+        stage = stage,
         tracker = tracker,
         enabled = enabled,
         uiState = uiState,
@@ -596,21 +665,17 @@ private fun AnderFxArtwork(
     LaunchedEffect(enabled) { if (!enabled) controller.finishNow() }
     DisposableEffect(controller) { onDispose { controller.finishNow() } }
 
-    val coverLayers =
-        remember(controller, shader, renderer, effectOnCover) {
-            Array(2) { slot -> Modifier.graphicsLayer { applySongChangeFrame(controller, shader, renderer, slot, effectOnCover) } }
-        }
-    // The summed offscreen group is only for panes that are just the cover. The full-bleed host's pane carries its own
-    // opaque bleed background around the sharp cover, so it keeps the stacked order to avoid adding two backgrounds.
-    val summedPanes = !effectOnCover
+    // The summed offscreen group is for panes that can be see-through; opaque ones are drawn over each other.
+    val summedPanes = !opaquePanes
     val sessionRunning = controller.session != null
+    val coordinates = remember { PaneCoordinates() }
     Box(
         modifier =
             if (sessionRunning && summedPanes) {
                 modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             } else {
                 modifier
-            },
+            }.onPlaced { coordinates.value = it },
     ) {
         for (slot in 0..1) {
             key(slot) {
@@ -623,33 +688,47 @@ private fun AnderFxArtwork(
                             if (controller.warmVersion < 0) return@graphicsLayer
                             if (current != null) {
                                 alpha = controller.slotAlpha(slot, renderer, summed = summedPanes)
-                                if (!effectOnCover) applySongChangeFrame(controller, shader, renderer, slot, effectOnCover)
+                                applySongChangeFrame(
+                                    controller,
+                                    shader,
+                                    renderer,
+                                    slot,
+                                    stage,
+                                    coordinates.value,
+                                    opaquePanes,
+                                    calmTopPx,
+                                    calmHeadPx,
+                                )
                                 if (slot == current.inSlot) controller.recordDrawnFrame()
                             } else {
                                 // A finished session leaves the shown pane whole again, even when a mix ended early
                                 // with that pane at a partial crossfade weight.
                                 alpha = 1f
-                                if (!effectOnCover) renderEffect = null
+                                renderEffect = null
                             }
                         }
-                    CompositionLocalProvider(
-                        LocalAnderCoverLayer provides if (effectOnCover && current != null) coverLayers[slot] else Modifier,
-                    ) {
-                        cover(controller.urls[slot], slotModifier)
-                    }
+                    cover(controller.urls[slot], slotModifier)
                 }
             }
         }
     }
 }
 
-/** Applies the compiled shader once for this pane layer with its own role (old below, new above). */
+private class PaneCoordinates {
+    var value: LayoutCoordinates? = null
+}
+
+/** Applies the compiled shader once for this pane layer with its own role (old below, new above), as its part of the field. */
 private fun GraphicsLayerScope.applySongChangeFrame(
     controller: SongChangeController,
     shader: SongChangeShader?,
     renderer: SongChangeRenderer,
     slot: Int,
-    effectOnCover: Boolean,
+    stage: SongChangeStage,
+    coordinates: LayoutCoordinates?,
+    opaquePanes: Boolean,
+    calmTopPx: (() -> Float)?,
+    calmHeadPx: Float?,
 ) {
     val current = controller.session
     if (renderer != SongChangeRenderer.SHADER || shader == null || current == null) {
@@ -657,10 +736,25 @@ private fun GraphicsLayerScope.applySongChangeFrame(
         return
     }
     if (controller.warmVersion < 0) return
-    if (!effectOnCover && slot != current.outSlot && slot != current.inSlot) return
-    val role = if (slot == current.outSlot) SONG_CHANGE_OLD_ROLE else SONG_CHANGE_NEW_ROLE
-    val progress = controller.progress
-    renderEffect = shader.renderEffect(progress, current.direction, role, size.width, size.height, stacked = effectOnCover)
+    val field = stage.field ?: size
+    val offset = stage.offsetInField(coordinates)
+    renderEffect =
+        shader.renderEffect(
+            SongChangeFrame(
+                progress = controller.progress,
+                direction = current.direction,
+                role = if (slot == current.outSlot) SONG_CHANGE_OLD_ROLE else SONG_CHANGE_NEW_ROLE,
+                widthPx = size.width,
+                heightPx = size.height,
+                stacked = opaquePanes,
+                fieldWidthPx = field.width,
+                fieldHeightPx = field.height,
+                offsetXPx = offset.x,
+                offsetYPx = offset.y,
+                calmTopPx = calmTopPx?.invoke() ?: (field.height * 2f),
+                calmHeadPx = calmHeadPx ?: -field.height,
+            ),
+        )
 }
 
 // endregion
