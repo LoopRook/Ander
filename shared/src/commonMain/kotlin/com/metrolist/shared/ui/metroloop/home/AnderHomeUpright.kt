@@ -6,8 +6,12 @@
 
 package com.metrolist.shared.ui.metroloop.home
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.ui.metroloop.layout.METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP
 
 /** MetroLoop: T131 the one "sideways" rule, for the app and Settings alike: the window (not the device) is wider than tall. */
@@ -15,6 +19,14 @@ fun isSidewaysWindow(
     widthPx: Int,
     heightPx: Int,
 ): Boolean = widthPx > heightPx
+
+/** MetroLoop: T133 [isSidewaysWindow] for the window on screen; the caller is drawn again only when the answer changes. */
+@Composable
+fun rememberSidewaysWindow(): Boolean {
+    val window = LocalWindowInfo.current
+    val sideways = remember(window) { derivedStateOf { window.containerSize.let { isSidewaysWindow(it.width, it.height) } } }
+    return sideways.value
+}
 
 /**
  * MetroLoop: T133 where the app wears Mural's or Slate's colors and fonts, and draws Library and Settings in their pieces: any

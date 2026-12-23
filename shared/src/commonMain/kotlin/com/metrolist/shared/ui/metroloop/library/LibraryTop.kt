@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -190,8 +191,13 @@ fun LibraryTop(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (low) {
-                LibraryTitle(look, Modifier.widthIn(max = 220.dp), low = true)
-                Box(Modifier.weight(1f)) { ChoiceRow(look, filters) }
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val line = maxWidth
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LibraryTitle(look, Modifier.widthIn(max = lowTitleMaxWidth(line)), low = true)
+                        Box(Modifier.weight(1f)) { ChoiceRow(look, filters, side = 8.dp) }
+                    }
+                }
             } else {
                 LibraryTitle(look, Modifier.weight(1f))
             }
@@ -255,6 +261,8 @@ private fun LibraryTitle(
 private fun ChoiceRow(
     look: HomeLook,
     choices: List<LibraryChoice>,
+    // In Slate the buttons start on the sheet's edge below them.
+    side: Dp = if (look.style == HomeStyle.HOME_B) librarySheetSide() else LIBRARY_HEADER_SIDE,
 ) {
     val slate = look.style == HomeStyle.HOME_B
     // Opens with the chosen one in view, its neighbour before it still showing.
@@ -270,8 +278,7 @@ private fun ChoiceRow(
     }
     LazyRow(
         state = state,
-        // In Slate the buttons start on the sheet's edge below them.
-        contentPadding = PaddingValues(horizontal = if (slate) librarySheetSide() else LIBRARY_HEADER_SIDE),
+        contentPadding = PaddingValues(horizontal = side),
         horizontalArrangement = Arrangement.spacedBy(if (slate) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

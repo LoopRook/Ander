@@ -283,9 +283,9 @@ internal fun SharedSettingsRegistryScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .height(
-                                            if (styled) 68.dp else 80.dp,
-                                        ).padding(start = titleStart, end = 8.dp),
+                                        // MetroLoop: T133 grows with a large text size instead of cutting the title
+                                        .heightIn(min = if (styled) 68.dp else 80.dp)
+                                        .padding(start = titleStart, end = 8.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (hasBack) {
@@ -1622,8 +1622,7 @@ private fun SettingsLookPaneItem(
                 .padding(horizontal = metrics.groupSide)
                 .fillMaxWidth()
                 .heightIn(min = metrics.rowMinHeight)
-                .settingsLookRow(look, first, last, pressed)
-                .then(if (selected) Modifier.background(chosenFill, shape) else Modifier)
+                .settingsLookRow(look, first, last, pressed, chosen = selected)
                 .focusOutline(shape)
                 .selectable(
                     selected = selected,

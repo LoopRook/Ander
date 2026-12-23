@@ -65,6 +65,12 @@ class AnderHomeSidewaysTest {
         }
     }
 
+    @Test
+    fun theSidewaysHomeMovesTheCoverColorToo() {
+        assertTrue(homeDrivesTint(homeUpright = false, homeSideways = true))
+        assertFalse(homeDrivesTint(homeUpright = false, homeSideways = false), "tablets and the classic Home")
+    }
+
     private fun near(
         expected: Float,
         actual: Float,
