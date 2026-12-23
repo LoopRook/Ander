@@ -29,6 +29,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -690,18 +691,36 @@ internal fun MetroLoopScene.rememberSideways(
     statusBarTopPadding: Dp,
 ): MetroLoopSideways? {
     if (!useLandscapeLayout || !player.style.twoColumns) return null
-    return MetroLoopSideways(
-        scene = this,
-        viewModel = viewModel,
-        uiState = uiState,
-        crossfade = crossfade,
-        artworkReady = artworkReady,
-        playbackResource = playbackResource,
-        isListenTogetherGuest = isListenTogetherGuest,
-        castAvailable = !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible,
-        isCasting = castState.isConnected,
-        onCastClick = onCastClick,
-        queueBeside = queueBeside,
-        insets = deckInsets(statusBarTopPadding),
-    )
+    val castAvailable = !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
+    val isCasting = castState.isConnected
+    val currentOnCastClick by rememberUpdatedState(onCastClick)
+    val insets = deckInsets(statusBarTopPadding)
+    return remember(
+        this,
+        viewModel,
+        uiState,
+        crossfade,
+        artworkReady,
+        playbackResource,
+        isListenTogetherGuest,
+        castAvailable,
+        isCasting,
+        queueBeside,
+        insets,
+    ) {
+        MetroLoopSideways(
+            scene = this,
+            viewModel = viewModel,
+            uiState = uiState,
+            crossfade = crossfade,
+            artworkReady = artworkReady,
+            playbackResource = playbackResource,
+            isListenTogetherGuest = isListenTogetherGuest,
+            castAvailable = castAvailable,
+            isCasting = isCasting,
+            onCastClick = { currentOnCastClick() },
+            queueBeside = queueBeside,
+            insets = insets,
+        )
+    }
 }

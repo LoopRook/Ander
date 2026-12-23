@@ -7,6 +7,7 @@
 
 package com.metrolist.shared.ui.metroloop.layout
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,13 +75,32 @@ class MetroLoopSidewaysPlanTest {
     @Test
     fun theControlsStayInViewBesideTheOpenQueue() {
         // 304 dp is a 360 dp tall phone without its bars, 347 dp a 411 dp one.
-        for (height in 304..400) {
-            val sizes = sidewaysDeckSizes(360.dp, height.dp, 5)
-            val cover = sidewaysQueueCover(height.dp, sizes)
-            val used = cover + 8.dp + 50.dp + 4.dp + sizes.play + 12.dp + sizes.action + 8.dp
-            assertTrue(used <= height.dp, "$used in $height")
+        for (fontScale in listOf(1f, 1.3f, 2f)) {
+            val density = Density(2.625f, fontScale)
+            for (height in 304..400) {
+                val sizes = sidewaysDeckSizes(360.dp, height.dp, 5)
+                val cover = sidewaysQueueCover(360.dp, height.dp, sizes, density)
+                val used = cover + 8.dp + sidewaysSeekBarHeight(density) + 4.dp + sizes.play + 12.dp + sizes.action + 8.dp
+                assertTrue(used <= height.dp, "$used in $height at $fontScale")
+            }
         }
-        assertEquals(96.dp, sidewaysQueueCover(347.dp, sidewaysDeckSizes(360.dp, 347.dp, 5)))
+        assertEquals(96.dp, sidewaysQueueCover(360.dp, 347.dp, sidewaysDeckSizes(360.dp, 347.dp, 5), Density(2.625f)))
+    }
+
+    @Test
+    fun theSeekBarIsAsTallAsMeasuredOnAPhone() {
+        // 169 px at 420 dpi, from the top of the seek bar to the bottom of the times.
+        assertEquals(169f / 2.625f, sidewaysSeekBarHeight(Density(2.625f)).value, 0.1f)
+    }
+
+    @Test
+    fun theTitleKeepsRoomBesideTheOpenQueue() {
+        for (pane in 224..360) {
+            val sizes = sidewaysDeckSizes(pane.dp, 347.dp, 5)
+            val cover = sidewaysQueueCover(pane.dp, 347.dp, sizes, Density(2.625f))
+            val title = pane.dp - cover - 12.dp - 12.dp - sizes.title
+            assertTrue(title >= 88.dp, "$title in $pane")
+        }
     }
 
     @Test

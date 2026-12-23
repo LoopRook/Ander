@@ -321,7 +321,8 @@ internal fun TabletPlayerContent(
         val contentMaxWidth = if (uiState.isLyricsVisible && !compactWidth) drawerWidth else 760.dp
         // MetroLoop: T134 the Ander deck while the queue is open beside a phone held sideways
         val deck = mlSideways?.takeIf { it.deck }
-        val deckSizes = deck?.sizes(minOf(360.dp, maxWidth - horizontalPadding * 2), maxHeight)
+        val deckWidth = minOf(360.dp, maxWidth - horizontalPadding * 2)
+        val deckSizes = deck?.sizes(deckWidth, maxHeight)
         val mlSwipe =
             mlSideways?.swipe(
                 swipeEnabled = artworkSwipeEnabled,
@@ -358,7 +359,13 @@ internal fun TabletPlayerContent(
                         if (deck != null && deckSizes != null && !showVideoSurface && !uiState.isLyricsVisible) { // MetroLoop: T134
                             deck.BesideQueue(
                                 sizes = deckSizes,
-                                coverSize = sidewaysQueueCover(this@BoxWithConstraints.maxHeight - verticalPadding * 2, deckSizes),
+                                coverSize =
+                                    sidewaysQueueCover(
+                                        paneWidth = deckWidth,
+                                        height = this@BoxWithConstraints.maxHeight - verticalPadding * 2,
+                                        sizes = deckSizes,
+                                        density = LocalDensity.current,
+                                    ),
                                 song = currentSong,
                                 isPlaying = isPlaying,
                                 isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
@@ -601,6 +608,7 @@ internal fun TabletPlayerContent(
                                         .clip(RoundedCornerShape(10.dp))
                                         .padding(vertical = 4.dp),
                             )
+                            deck?.Codec(SidewaysCodecSpot.UNDER_ARTIST, textBackgroundColor, centered = true) // MetroLoop: T134
 
                             Spacer(modifier = Modifier.height(12.dp))
                             if (deck != null && deckSizes != null) { // MetroLoop: T134
@@ -634,9 +642,9 @@ internal fun TabletPlayerContent(
                                     songId = currentSong?.id,
                                     timerTextStyle = MaterialTheme.typography.labelLarge,
                                     progressColor = textBackgroundColor.takeIf { deck != null }, // MetroLoop: T134
+                                    betweenTimes = deck?.betweenTimes(textBackgroundColor), // MetroLoop: T134
                                     isLive = uiState.isLive,
                                 )
-                                deck?.Codec(SidewaysCodecSpot.SEEK_BAR, textBackgroundColor) // MetroLoop: T134
 
                                 Spacer(modifier = Modifier.height(if (compactHeight) 4.dp else 8.dp))
 
@@ -1900,9 +1908,9 @@ internal fun LandscapePlayerContent(
                                 songId = currentSong?.id,
                                 timerTextStyle = MaterialTheme.typography.labelLarge,
                                 progressColor = controlsColor.takeIf { deck != null }, // MetroLoop: T134
+                                betweenTimes = deck?.betweenTimes(controlsColor), // MetroLoop: T134
                                 isLive = uiState.isLive,
                             )
-                            deck?.Codec(SidewaysCodecSpot.SEEK_BAR, controlsColor) // MetroLoop: T134
 
                             if (centerControls) {
                                 Spacer(Modifier.height(if (compactHeight) 12.dp else 24.dp))

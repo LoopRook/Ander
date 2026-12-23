@@ -171,14 +171,18 @@ private fun ImmersiveArtworkPane(
         // With Mist the background behind is that blur already.
         if (!meltsIntoCover) {
             Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        // Sideways the whole layer has this fade ([SideDissolve]).
-                        if (!sideways) drawFade(ImmersiveUnderlayFade)
-                    },
+                if (sideways) {
+                    // Sideways the whole layer has this fade ([SideDissolve]), so it needs no layer of its own here.
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawFade(ImmersiveUnderlayFade)
+                        }
+                },
             ) {
                 Box(
                     Modifier

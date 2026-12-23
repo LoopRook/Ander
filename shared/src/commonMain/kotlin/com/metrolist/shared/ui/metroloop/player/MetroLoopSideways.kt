@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,7 +33,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -66,7 +66,9 @@ import org.jetbrains.compose.resources.stringResource
  * MetroLoop: T134. The Ander player on a phone held sideways, drawn inside Metrolist's LandscapePlayerContent and, while the
  * queue is open beside the player, its TabletPlayerContent. One value for both, so each needs one parameter; null on tablets, TVs
  * and in one column, where nothing of this applies. The rules are in ui/metroloop/layout/MetroLoopSidewaysPlan.kt.
+ * Stable: every property is a value or a stable holder, and the instance is remembered by its inputs, like [MetroLoopScene].
  */
+@Stable
 internal class MetroLoopSideways(
     private val scene: MetroLoopScene,
     private val viewModel: PlayerViewModel,
@@ -168,20 +170,24 @@ internal class MetroLoopSideways(
         )
     }
 
-    /** Call it at each [SidewaysCodecSpot]; it draws at the chosen one only. At the seek bar it goes right after the slider. */
+    /** Call it at each [SidewaysCodecSpot]; it draws at the chosen one only. At the seek bar it is the slider's `betweenTimes`. */
     @Composable
     fun Codec(
         at: SidewaysCodecSpot,
         contentColor: Color,
+        centered: Boolean = at == SidewaysCodecSpot.SEEK_BAR,
     ) {
         if (!deck || at != SidewaysCodec) return
         MetroLoopCodecBadge(
             label = playbackResource?.let { metroLoopCodecLabel(it.codecs, it.mimeType, it.bitrate) },
             contentColor = contentColor,
-            centered = at == SidewaysCodecSpot.SEEK_BAR,
-            modifier = if (at == SidewaysCodecSpot.SEEK_BAR) Modifier.betweenTheTimes() else Modifier,
+            centered = centered,
         )
     }
+
+    /** What the seek bar puts between its times. */
+    @Composable
+    fun betweenTimes(contentColor: Color): @Composable () -> Unit = { Codec(SidewaysCodecSpot.SEEK_BAR, contentColor) }
 
     @Composable
     fun Controls(
@@ -252,6 +258,7 @@ internal class MetroLoopSideways(
                     )
                     PlayerArtistLine(
                         artists = song?.artists,
+                        isExplicit = song?.isExplicit == true,
                         onNavigateToArtist = onNavigateToArtist,
                         iterations = if (active) 1 else 0,
                         style = MaterialTheme.typography.bodyMedium,
@@ -274,9 +281,9 @@ internal class MetroLoopSideways(
                 songId = song?.id,
                 timerTextStyle = MaterialTheme.typography.labelLarge,
                 progressColor = contentColor,
+                betweenTimes = betweenTimes(contentColor),
                 isLive = uiState.isLive,
             )
-            Codec(SidewaysCodecSpot.SEEK_BAR, contentColor)
             if (!isListenTogetherGuest) {
                 Spacer(Modifier.height(4.dp))
                 Controls(sizes, isPlaying, isLoading, contentColor, playPauseFocusRequester = null)
@@ -314,10 +321,3 @@ internal class MetroLoopSideways(
         )
     }
 }
-
-/** Sets a line of text into the row of times just above it, and takes no height itself. */
-private fun Modifier.betweenTheTimes(): Modifier =
-    layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, 0) { placeable.place(0, -placeable.height - 2.dp.roundToPx()) }
-    }

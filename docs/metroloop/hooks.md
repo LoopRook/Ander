@@ -620,7 +620,7 @@ in `ui/metroloop/player/MetroLoopSideways.kt`.
 | File | Hook | What it does |
 |---|---|---|
 | `shared/.../ui/player/PlayerScreen.kt` | `// MetroLoop: T134` | `mlSideways = mlScene.rememberSideways(...)` after `mlScene`, passed to both two-column layouts; null on tablets, TVs and in one column. `queueProgress` on `mlScene.immersiveArtwork(...)`: the full-bleed art leaves while the queue comes in. `landscapeOverlayControls` is on for the Ander layout whatever the player type. |
-| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T134` | One defaulted `mlSideways` parameter on `LandscapePlayerContent` and `TabletPlayerContent`. Inside: the insets, the swipe rule, the cover (`Cover`), the title actions, `progressColor` and `Codec`, the controls and the action row. Each is an extra first branch; Metrolist's own branches are unchanged behind it. |
+| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T134` | One defaulted `mlSideways` parameter on `LandscapePlayerContent` and `TabletPlayerContent`. Inside: the insets, the swipe rule, the cover (`Cover`), the title actions, `progressColor` and `Codec` (in `PlayerProgressSlider`'s `betweenTimes`), the controls and the action row. Each is an extra first branch; Metrolist's own branches are unchanged behind it. |
 
 Rules:
 
@@ -638,11 +638,12 @@ Rules:
   controls. With the lyrics or a video open there it keeps Metrolist's scrolling column. The small cover takes no swipes or taps.
 - **Cutouts:** both columns keep clear of cutouts and bars on every side (`safeDrawing`, as before); only the full-bleed art and the
   background run under them.
-- **Mini player (Android):** in a window at least 600 dp wide and under 480 dp tall on a touch screen, the classic mini player is a
+- **Mini player (Android):** in a window at least 600 dp wide and under 480 dp tall on a touch screen, the mini player (any style) is a
   card at the bottom end, 45% of the window wide (360 to 480 dp), at its usual height. The rules are in the fork-only
   `ui/metroloop/layout/MiniPlayerDock.kt`; `MetrolistApp.kt` places it with `miniPlayerPlace` (which also holds upstream's rail offset)
   and starts the opening bloom at the card. Pages keep the bottom room to scroll past it; the left Settings pane
-  (`SharedSettingsScreen.kt`, `paneBottomInset`) drops it when the card ends beside the pane. Upright phones, full-screen tablets, TV
+  (`SharedSettingsScreen.kt`, `paneBottomInset`) drops it when the card ends beside the pane. A playlist's two panes (`PlaylistContent.kt`)
+  run on beside and under the card instead of stopping above it. Upright phones, full-screen tablets, TV
   and desk mode keep the full bar.
 - **Not changed:** the full-screen lyrics and the moving Canvas cover keep Metrolist's own overlay controls sideways.
 

@@ -2356,7 +2356,7 @@ fun MetrolistApp(
                                     progress = { playerBottomSheetState.progress },
                                     origin = origin@{
                                         val card = miniPlayerEdges.value.takeIf { miniPlayerDocked } // MetroLoop: T134
-                                        if (card != null && miniPlayerWindow.width.value > 0f) {
+                                        if (card != null && miniPlayerWindow.width.value > 0f && maxHeight.value > 0f) {
                                             val centre = with(density) { ((card.start + card.endInclusive) / 2f).toDp() }
                                             return@origin Offset(
                                                 centre / miniPlayerWindow.width,

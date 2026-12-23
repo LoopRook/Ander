@@ -7,9 +7,11 @@
 
 package com.metrolist.shared.ui.metroloop.layout
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.player.PlayerLayoutMode
 import com.metrolist.shared.ui.player.playerLayoutMode
 
@@ -82,12 +84,20 @@ internal fun planSidewaysTitleActions(
 
 /**
  * The cover beside the title while the queue is open. Metrolist's 160 dp cover above the title leaves a sideways phone no room for
- * the controls; this one takes what the seek bar (50), the controls, the action row and the gaps between them (44) leave of [height].
+ * the controls; this one takes what the seek bar, the controls, the action row and the gaps between them (44) leave of [height], and
+ * at most 30% of [paneWidth], so the title keeps its room.
  */
 internal fun sidewaysQueueCover(
+    paneWidth: Dp,
     height: Dp,
     sizes: SidewaysDeckSizes,
-): Dp = (height - 50.dp - sizes.play - sizes.action - 44.dp).coerceIn(56.dp, 96.dp)
+    density: Density,
+): Dp =
+    minOf(height - sidewaysSeekBarHeight(density) - sizes.play - sizes.action - 44.dp, paneWidth * 0.3f)
+        .coerceIn(56.dp, 96.dp)
+
+/** The seek bar with its row of times: 48 dp and a 16.4 dp line, measured on a phone. The line grows with the font size. */
+internal fun sidewaysSeekBarHeight(density: Density): Dp = 48.dp + with(density) { 16.4.sp.toDp() }
 
 /** Button sizes of the sideways deck. */
 internal data class SidewaysDeckSizes(
