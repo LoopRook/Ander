@@ -61,6 +61,49 @@ private val CubeFront =
         slot(314f, 552f, 66f, 40f, rotateY = -30f),
     )
 
+// T138: the same places in the 384 x 337 left column of a phone held sideways, from the approved mockup: the leader, one cover
+// behind it, and in Floating panels and Cubes three front covers beside it where Names has its wheel.
+private const val SIDEWAYS_LEAD_SIZE = 180f
+private val SidewaysLead = slot(120f, 184f, SIDEWAYS_LEAD_SIZE, 10f)
+private val SidewaysBack = slot(44f, 154f, 100f, -70f)
+private val SidewaysHidden = slot(120f, 184f, 60f, -200f, shown = false)
+private val SidewaysFloatingFront =
+    listOf(
+        slot(334f, 50f, 66f, 20f),
+        slot(264f, 150f, 66f, 32f),
+        slot(342f, 160f, 60f, 26f),
+    )
+private val SidewaysCubeFront =
+    listOf(
+        slot(334f, 44f, 48f, 40f, rotateY = 24f),
+        slot(262f, 124f, 48f, 40f, rotateY = -14f),
+        slot(342f, 158f, 48f, 40f, rotateY = -30f),
+    )
+
+/** T138: how wide the name under a sideways front cover may get: narrow enough that no cover or other name stands on it. */
+internal const val MIX_SIDEWAYS_LABEL_WIDTH = 76f
+
+/** T138: [mixSlots] for a phone held sideways. */
+fun mixSidewaysSlots(
+    look: HomeMixLook,
+    count: Int,
+    leader: Int,
+    order: List<Int>,
+): List<CoverSlot> {
+    if (count <= 0) return emptyList()
+    val names = look == HomeMixLook.NAMES
+    return List(count) { index ->
+        val position = if (names) (index - leader + count) % count else order.indexOf(index)
+        when {
+            position == 0 -> SidewaysLead
+            names -> if (position == count - 1) SidewaysBack else SidewaysHidden
+            position in 1..MIX_FRONT_COUNT -> (if (look == HomeMixLook.CUBES) SidewaysCubeFront else SidewaysFloatingFront)[position - 1]
+            position == MIX_FRONT_COUNT + 1 -> SidewaysBack
+            else -> SidewaysHidden
+        }
+    }
+}
+
 /** How many front covers Floating panels and Cubes show. */
 const val MIX_FRONT_COUNT = 3
 

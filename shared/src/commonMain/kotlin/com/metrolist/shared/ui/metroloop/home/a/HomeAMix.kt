@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -86,6 +89,7 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_mix_lead_this
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_led_by
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_play
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_see_songs
+import com.metrolist.shared.generated.resources.metroloop_picks_mix
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBCoverImage
@@ -109,6 +113,10 @@ private const val PRESS_DOWN_MS = 80
 private const val PRESS_UP_MS = 280
 private const val PRESS_SCALE = 0.95f
 private const val REVERT_AFTER_MS = 15_000L
+private const val SIDEWAYS_TITLE_LEFT = 18f
+private const val SIDEWAYS_TITLE_TOP = 16f
+private const val SIDEWAYS_TITLE_WIDTH = 362f
+private const val SIDEWAYS_TITLE_HEIGHT = 92f
 private const val TITLE_LEFT = 20f
 private const val TITLE_TOP = 106f
 private const val TITLE_DROP = 14f
@@ -143,14 +151,15 @@ fun HomeAMix(
     val look = context.look
     val actions = context.actions
     val metrics = area.metrics
+    val pose = if (area.sideways != null) MixASidewaysPose else MixAUprightPose // MetroLoop: T138
     val mix = state.mix
-    val starters = remember(state.leaders, mix) { mixStarterSongs(state, MIX_A_COVERS) }
+    val starters = remember(state.leaders, mix) { mixStarterSongs(state, pose.covers) }
     val people = remember(state.leaders, starters) { state.leaders.ifEmpty { starters.map { it.starterCover() } } }
     val ids = people.map { it.id }
     // The mix's own leader is always one of the covers, even when it is the sixth to ninth artist.
     val mixLeaderHolder = remember(ids) { arrayOfNulls<String>(1) }
     if (mixLeaderHolder[0] == null) mixLeaderHolder[0] = mix?.leaderId
-    val coverIds = mixACoverIds(ids, mixLeaderHolder[0])
+    val coverIds = mixACoverIds(ids, mixLeaderHolder[0], pose.covers)
     val covers = coverIds.mapNotNull { id -> people.firstOrNull { it.id == id } }
     // The part is drawn from the leaders alone; only the numbers and the play button wait for the mix.
     if (covers.isEmpty()) return
@@ -203,10 +212,10 @@ fun HomeAMix(
         order = listOf(index) + order.filter { it != index && it < currentCovers.size }
     }
 
-    val progress: () -> Float = { shrinkProgress(area.scrollUnits()) }
+    val progress: () -> Float = { if (pose.sideways) 0f else shrinkProgress(area.scrollUnits()) }
     Box(Modifier.fillMaxSize()) {
         // Composed first so TalkBack reads the title, the sentence, the numbers and play before the covers; zIndex sets what is drawn on top.
-        MixATitle(look, area, ppu, progress)
+        if (pose.sideways) MixASidewaysTitle(look, area, ppu) else MixATitle(look, area, ppu, progress)
         MixAWhy(
             leader = leader,
             names = covers.map { it.name },
@@ -214,10 +223,11 @@ fun HomeAMix(
             counts = counts,
             look = look,
             area = area,
+            pose = pose,
             starter = starters.isNotEmpty(),
             onSeeSongs = { mix?.let(actions.seeSongs) },
         )
-        MixAPlay(look, area, enabled = counts != null, leaderName = leader.name) {
+        MixAPlay(look, area, pose, enabled = counts != null, leaderName = leader.name) {
             mix?.let { actions.playSongs(it.songs, mixStartIndex(it.songs, leader.id)) }
         }
         covers.forEachIndexed { index, artist ->
@@ -228,6 +238,7 @@ fun HomeAMix(
                     progress = progress,
                     look = look,
                     area = area,
+                    pose = pose,
                     ppu = ppu,
                     canTap = count > 1,
                     isLeader = index == order.first(),
@@ -270,6 +281,7 @@ private fun MixACover(
     progress: () -> Float,
     look: HomeLook,
     area: HomeASlotArea,
+    pose: MixAPose,
     ppu: Float,
     canTap: Boolean,
     isLeader: Boolean,
@@ -283,8 +295,8 @@ private fun MixACover(
         if (position == lastPosition) return@LaunchedEffect
         // Where the cover is drawn right now, and where it now belongs, both at the shrink of this moment.
         val p = progress()
-        val drawn = mixAMoving(mixASlot(p, lastPosition), residual, weight.value)
-        residual = mixAResidual(drawn, mixASlot(p, position))
+        val drawn = mixAMoving(pose.slot(p, lastPosition), residual, weight.value)
+        residual = mixAResidual(drawn, pose.slot(p, position))
         lastPosition = position
         if (animationsOn) {
             weight.snapTo(1f)
@@ -323,13 +335,13 @@ private fun MixACover(
             .size(boxDp)
             .zIndex(if (position == 0) 1f else 2f)
             .graphicsLayer {
-                val slot = mixAMoving(mixASlot(progress(), position), residual, weight.value)
+                val slot = mixAMoving(pose.slot(progress(), position), residual, weight.value)
                 val k = slot.size / COVER_BOX
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = k
                 scaleY = k
                 translationX = slot.x * ppu
-                translationY = (slot.y + mixAPinOffset(area.scrollUnits())) * ppu
+                translationY = (slot.y + if (pose.sideways) 0f else mixAPinOffset(area.scrollUnits())) * ppu
             },
     ) {
         Box(
@@ -339,7 +351,7 @@ private fun MixACover(
                     scaleX = press
                     scaleY = press
                     // The shape follows the slot the cover sits in, and changes the moment it takes a new one.
-                    shape = shapeOf(mixASlot(0f, position).shape)
+                    shape = shapeOf(pose.slot(0f, position).shape)
                     clip = true
                 }.then(tap),
         ) {
@@ -393,6 +405,38 @@ private fun MixATitle(
     )
 }
 
+/** T138: "Your Mix" on one line over the covers' tops, as big as fits the left column. */
+@Composable
+private fun MixASidewaysTitle(
+    look: HomeLook,
+    area: HomeASlotArea,
+    ppu: Float,
+) {
+    val metrics = area.metrics
+    val shadow = if (look.isDark && !look.isCustom) Shadow(Color(0x55000000), Offset(0f, 2f * ppu), 26f * ppu) else null
+    BasicText(
+        stringResource(Res.string.metroloop_picks_mix),
+        modifier =
+            Modifier
+                .offset(metrics.dp(SIDEWAYS_TITLE_LEFT), metrics.dp(SIDEWAYS_TITLE_TOP))
+                .size(metrics.dp(SIDEWAYS_TITLE_WIDTH), metrics.dp(SIDEWAYS_TITLE_HEIGHT))
+                .zIndex(4f)
+                .semantics { heading() },
+        style =
+            TextStyle(
+                color = look.accent,
+                fontFamily = homeFontFamily(),
+                fontWeight = FontWeight.Black,
+                fontSize = 72.sp,
+                letterSpacing = (-0.065).em,
+                shadow = shadow,
+            ),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp, stepSize = 2.sp),
+    )
+}
+
 /**
  * "Led by", the one line about the mix, and "See songs" with the numbers. 254 wide, its bottom edge fixed at 654. The numbers
  * line may take two lines; the block may then grow upward by 13 units (never over a cover), and "With ..." gives way
@@ -406,6 +450,7 @@ private fun MixAWhy(
     counts: Pair<Int, Int>?,
     look: HomeLook,
     area: HomeASlotArea,
+    pose: MixAPose,
     starter: Boolean,
     onSeeSongs: () -> Unit,
 ) {
@@ -461,16 +506,17 @@ private fun MixAWhy(
             color = look.accent,
             fontFamily = font,
             fontWeight = FontWeight.Bold,
-            fontSize = 19.sp,
-            lineHeight = 26.6.sp,
+            fontSize = pose.ledSp.sp,
+            lineHeight = (pose.ledSp * 1.4f).sp,
             letterSpacing = (-0.02).em,
         )
-    val bodyStyle = TextStyle(color = why, fontFamily = font, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp)
-    val widthPx = with(density) { metrics.dp(MIX_A_WHY_WIDTH).roundToPx() }
+    val lineSp = pose.bodySp * 1.4f
+    val bodyStyle = TextStyle(color = why, fontFamily = font, fontWeight = FontWeight.Normal, fontSize = pose.bodySp.sp, lineHeight = lineSp.sp)
+    val widthPx = with(density) { metrics.dp(pose.whyWidth).roundToPx() }
     val ledGap = with(density) { metrics.dp(MIX_A_WHY_LED_GAP).toPx() }
     val numbersGap = with(density) { metrics.dp(MIX_A_WHY_NUMBERS_GAP).toPx() }
-    val available = with(density) { metrics.dp(MIX_A_WHY_MAX_HEIGHT).toPx() }
-    val lineHeight = with(density) { 21.sp.toPx() }
+    val available = with(density) { metrics.dp(pose.whyMaxHeight).toPx() }
+    val lineHeight = with(density) { lineSp.sp.toPx() }
     val widthConstraint = Constraints(maxWidth = widthPx)
     val ledHeight = measurer.measure(AnnotatedString("Ag"), ledStyle, maxLines = 1, constraints = widthConstraint).size.height
     val numbersHeight =
@@ -479,21 +525,21 @@ private fun MixAWhy(
                 numbersText,
                 bodyStyle,
                 overflow = TextOverflow.Ellipsis,
-                maxLines = 2,
+                maxLines = pose.numberLines,
                 constraints = widthConstraint,
             ).size.height
     val oneMixLines = mixAOneMixLines(available, ledHeight + ledGap + numbersGap + numbersHeight.toFloat(), lineHeight)
     val seeSongsWidth =
         measurer.measure(AnnotatedString(seeSongs), bodyStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size.width
     val touch = with(density) { TOUCH_TARGET_DP.dp.roundToPx() }
-    val bottomPx = with(density) { metrics.dp(MIX_A_WHY_BOTTOM).roundToPx() }
+    val bottomPx = with(density) { metrics.dp(pose.whyBottom).roundToPx() }
     val leftPx = with(density) { metrics.dp(MIX_A_WHY_LEFT).roundToPx() }
     Box(Modifier.fillMaxSize().zIndex(3f)) {
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = metrics.dp(MIX_A_WHY_LEFT), bottom = metrics.dp(HOME_A_MIX_HEIGHT - MIX_A_WHY_BOTTOM))
-                .width(metrics.dp(MIX_A_WHY_WIDTH)),
+                .padding(start = metrics.dp(MIX_A_WHY_LEFT), bottom = metrics.dp(area.height - pose.whyBottom))
+                .width(metrics.dp(pose.whyWidth)),
         ) {
             Text(
                 if (starter) {
@@ -510,7 +556,7 @@ private fun MixAWhy(
                 Text(oneMix, style = bodyStyle, maxLines = oneMixLines, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(metrics.dp(MIX_A_WHY_NUMBERS_GAP)))
-            Text(numbersText, style = bodyStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(numbersText, style = bodyStyle, maxLines = pose.numberLines, overflow = TextOverflow.Ellipsis)
         }
     }
     if (counts != null) {
@@ -538,6 +584,7 @@ private fun MixAWhy(
 private fun MixAPlay(
     look: HomeLook,
     area: HomeASlotArea,
+    pose: MixAPose,
     enabled: Boolean,
     leaderName: String,
     onPlay: () -> Unit,
@@ -553,8 +600,8 @@ private fun MixAPlay(
     val press by pressScale(source, area.animationsOn)
     Box(
         Modifier
-            .offset(metrics.dp(MIX_A_PLAY_LEFT), metrics.dp(MIX_A_PLAY_TOP))
-            .size(metrics.dp(MIX_A_PLAY_SIZE))
+            .offset(metrics.dp(pose.playLeft), metrics.dp(pose.playTop))
+            .size(metrics.dp(pose.playSize))
             .zIndex(3f)
             .graphicsLayer {
                 scaleX = press
@@ -565,6 +612,6 @@ private fun MixAPlay(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(metrics.dp(42f)))
+        Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(metrics.dp(pose.playSize / 2f)))
     }
 }

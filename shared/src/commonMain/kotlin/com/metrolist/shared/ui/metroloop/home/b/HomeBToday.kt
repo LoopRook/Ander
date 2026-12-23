@@ -86,7 +86,6 @@ private const val HEADING_Y = 18.2f
 private const val HEADING_SP = 24f
 private const val PANEL_PAD_TOP = 15f
 private const val PANEL_PAD_X = 16f
-private const val PANEL_NEAR_PAD_START = 40f
 private const val PANEL_BACK_LABEL_BOTTOM = 13f
 private const val PANEL_BACK_PIC_GAP = 8f
 private const val DETAIL_GAP_NEAR = 9f
@@ -104,6 +103,18 @@ private val PanelInkSoft = Color(0x99141517)
 private val DarkPanelInk = Color(0xFFF1F1EF)
 private val DarkPanelInkSoft = Color(0x9CF1F1EF)
 
+/** T138: the scene in a sideways page: its [width] in design units and what the round buttons take of the heading's line. */
+class SidewaysToday(
+    val width: Float,
+    val headingReserve: Float,
+)
+
+private const val SIDEWAYS_LEFT = 8f
+private const val SIDEWAYS_SCENE_TOP = 46f
+
+/** The part's height in a sideways page: the heading and the scene. */
+const val HOME_B_TODAY_SIDEWAYS_HEIGHT = SIDEWAYS_SCENE_TOP + TODAY_SIDEWAYS_HEIGHT
+
 @Composable
 fun HomeBToday(
     state: HomePicksState,
@@ -113,9 +124,13 @@ fun HomeBToday(
     sceneHeight: Float,
     scroll: () -> Float,
     actions: HomeBActions,
+    sideways: SidewaysToday? = null, // MetroLoop: T138
 ) {
     if (state.today.isEmpty()) return
-    val spots = remember(state.today) { todayPanels(state.today) }
+    val spots =
+        remember(state.today, sideways?.width) {
+            if (sideways != null) todaySidewaysPanels(state.today, sideways.width) else todayPanels(state.today)
+        }
     if (spots.isEmpty()) return
     val picksByKind = remember(state.today) { state.today.associateBy { it.kind } }
     val animationsOn = LocalHomeBAnimations.current
@@ -126,7 +141,7 @@ fun HomeBToday(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                rotationX = sceneTiltX(sceneTop, sceneHeight, scroll(), animationsOn)
+                rotationX = if (sideways != null) 0f else sceneTiltX(sceneTop, sceneHeight, scroll(), animationsOn)
                 cameraDistance = (TODAY_PERSPECTIVE / ANDROID_CAMERA_UNIT) * metrics.scale * density
                 transformOrigin = TransformOrigin(0.5f, 0.5f)
             },
@@ -142,12 +157,13 @@ fun HomeBToday(
             overflow = TextOverflow.Ellipsis,
             modifier =
                 Modifier
-                    .offset(x = metrics.dp(HEADING_X), y = metrics.dp(HEADING_Y))
-                    .padding(end = metrics.dp(PANEL_PAD_X))
+                    .offset(x = metrics.dp(if (sideways != null) SIDEWAYS_LEFT else HEADING_X), y = metrics.dp(if (sideways != null) 0f else HEADING_Y))
+                    .padding(end = metrics.dp(sideways?.let { it.headingReserve + SIDEWAYS_LEFT } ?: PANEL_PAD_X))
                     .semantics { heading() },
         )
 
-        for (spot in spots) {
+        for (place in spots) {
+            val spot = if (sideways != null) place.copy(x = place.x + SIDEWAYS_LEFT, y = place.y + SIDEWAYS_SCENE_TOP) else place
             val pick = picksByKind[spot.kind] ?: continue
             TodayPanelCard(
                 spot = spot,
@@ -157,6 +173,7 @@ fun HomeBToday(
                 onTap = { handleTodayTap(pick, actions, navigator) },
                 onLongPress = { menuPick = pick },
                 onNotToday = { actions.notToday(pick.kind) },
+                fitDetail = sideways != null,
             )
         }
     }
@@ -182,6 +199,7 @@ private fun TodayPanelCard(
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onNotToday: () -> Unit,
+    fitDetail: Boolean, // MetroLoop: T138 the lower sideways panels drop lines of the reason before it meets the title
 ) {
     val reason = pick.reason.describe()
     val notTodayLabel = stringResource(Res.string.metroloop_picks_not_today)
@@ -192,7 +210,7 @@ private fun TodayPanelCard(
 
     val titleColor = if (spot.dark) DarkPanelInk else PanelInk
     val detailColor = if (spot.dark) DarkPanelInkSoft else PanelInkSoft
-    val padStart = if (spot.kind == PickKind.SOMEWHERE_NEAR) PANEL_NEAR_PAD_START else PANEL_PAD_X
+    val padStart = spot.padStart
     // The boxes are sized in design units, so their text scales with the width too (and still follows the text-size setting).
     val textScale = metrics.scale
     val detailStyle =
@@ -211,46 +229,53 @@ private fun TodayPanelCard(
         with(density) {
             val widthDesign =
                 if (spot.kind == PickKind.COME_BACK) {
-                    spot.w - PANEL_PAD_X - spot.picture - PANEL_BACK_PIC_GAP
+                    spot.w - PANEL_PAD_X - spot.pictureWidth - PANEL_BACK_PIC_GAP
                 } else {
                     spot.w - padStart - PANEL_PAD_X
                 }
             metrics.dp(widthDesign).roundToPx().coerceAtLeast(1)
         }
 
-    val fittedTitle =
-        remember(pick.item.title, reason, spot, titleMaxWidthPx, detailWidthPx, density.density, density.fontScale, fontFamily, textScale) {
-            val detailHeightPx =
+    val (detailLines, fittedTitle) =
+        remember(pick.item.title, reason, spot, titleMaxWidthPx, detailWidthPx, density.density, density.fontScale, fontFamily, textScale, fitDetail) {
+            fun detailHeightPx(lines: Int) =
                 textMeasurer
                     .measure(
                         text = reason,
                         style = detailStyle,
-                        maxLines = DETAIL_MAX_LINES,
+                        maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
                         constraints = Constraints(maxWidth = detailWidthPx),
                     ).size.height
-            val availableTitleHeightPx =
+
+            fun availableTitleHeightPx(lines: Int) =
                 with(density) {
                     if (spot.kind == PickKind.COME_BACK) {
                         val bottomBandPx =
                             maxOf(
                                 metrics.dp(spot.picture).roundToPx(),
-                                detailHeightPx + metrics.dp(PANEL_BACK_LABEL_BOTTOM).roundToPx(),
+                                detailHeightPx(lines) + metrics.dp(PANEL_BACK_LABEL_BOTTOM).roundToPx(),
                             )
                         metrics.dp(spot.h - PANEL_PAD_TOP - TEXT_PIC_CLEARANCE).roundToPx() - bottomBandPx
                     } else {
                         val gap = if (spot.kind == PickKind.SOMEWHERE_NEAR) DETAIL_GAP_NEAR else DETAIL_GAP_DEEPER
-                        metrics.dp(spot.h - spot.picture - PANEL_PAD_TOP - gap - TEXT_PIC_CLEARANCE).roundToPx() - detailHeightPx
+                        metrics.dp(spot.h - spot.picture - PANEL_PAD_TOP - gap - TEXT_PIC_CLEARANCE).roundToPx() - detailHeightPx(lines)
                     }
                 }.coerceAtLeast(0).toFloat()
             val oneLineFloorPx = with(density) { (PANEL_TITLE_MIN_SP * TITLE_LINE_HEIGHT_FACTOR * textScale).sp.toPx() }
+            val lines =
+                if (fitDetail) {
+                    (DETAIL_MAX_LINES downTo 2).firstOrNull { availableTitleHeightPx(it) >= oneLineFloorPx } ?: 1
+                } else {
+                    DETAIL_MAX_LINES
+                }
 
-            fitTitleForBudget(
+            lines to fitTitleForBudget(
                 maxSp = spot.titleSp,
                 minSp = PANEL_TITLE_MIN_SP,
                 stepSp = TITLE_STEP_SP,
                 maxLines = PANEL_TITLE_MAX_LINES,
-                availableHeight = availableTitleHeightPx,
+                availableHeight = availableTitleHeightPx(lines),
                 oneLineFloorHeight = oneLineFloorPx,
             ) { sp, maxLines ->
                 val result =
@@ -301,7 +326,7 @@ private fun TodayPanelCard(
                 url = pick.item.displayThumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.align(Alignment.BottomEnd).size(metrics.dp(spot.picture)),
+                modifier = Modifier.align(Alignment.BottomEnd).size(metrics.dp(spot.pictureWidth), metrics.dp(spot.picture)),
             )
 
             if (spot.kind == PickKind.COME_BACK) {
@@ -327,7 +352,7 @@ private fun TodayPanelCard(
                 Text(
                     text = reason,
                     style = detailStyle,
-                    maxLines = DETAIL_MAX_LINES,
+                    maxLines = detailLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier
@@ -335,7 +360,7 @@ private fun TodayPanelCard(
                             .padding(
                                 start = metrics.dp(PANEL_PAD_X),
                                 bottom = metrics.dp(PANEL_BACK_LABEL_BOTTOM),
-                                end = metrics.dp(spot.picture + PANEL_BACK_PIC_GAP),
+                                end = metrics.dp(spot.pictureWidth + PANEL_BACK_PIC_GAP),
                             ),
                 )
             } else {
@@ -364,7 +389,7 @@ private fun TodayPanelCard(
                     Text(
                         text = reason,
                         style = detailStyle,
-                        maxLines = DETAIL_MAX_LINES,
+                        maxLines = detailLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

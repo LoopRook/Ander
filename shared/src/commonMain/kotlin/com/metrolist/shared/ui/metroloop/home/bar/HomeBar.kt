@@ -128,6 +128,8 @@ data class HomeBarMiniPlayerStyle(
     val style: HomeStyle,
     /** T114: where the player puts how far the song is, for the line the bar draws in Slate. */
     val progress: HomeBarProgress,
+    /** T138: how far the player stands from the sides of its place. */
+    val side: Dp = homeBarSide(style, shape),
 ) {
     /** Slate's player is square, like everything else there. */
     val square: Boolean get() = style == HomeStyle.HOME_B
@@ -180,6 +182,7 @@ fun <T> HomeBar(
     searchRoom: Dp = 0.dp,
     searchShown: () -> Float = { 0f },
     progress: HomeBarProgress? = null,
+    side: Dp = homeBarSide(look.style, shape), // MetroLoop: T138 the sideways bar has its own
     modifier: Modifier = Modifier,
 ) {
     val latestTabsShown = rememberUpdatedState(tabsShown)
@@ -207,7 +210,6 @@ fun <T> HomeBar(
                 HomeBarShape.EDGE -> RoundedCornerShape(topStart = corner, topEnd = corner)
             }
         }
-    val horizontalMargin = homeBarSide(look.style, shape)
     val outerBottomPadding = if (shape == HomeBarShape.FLOATING) safeSystemBottom + HomeBarFloatingBottomMargin else 0.dp
     val shadowColor = if (look.isDark) ShadowDarkColor else ShadowLightColor
     val activeTabColor = remember(look, paint, material) { homeBarActiveTabColor(look, paint, material) }
@@ -218,7 +220,7 @@ fun <T> HomeBar(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(start = horizontalMargin, end = horizontalMargin, bottom = outerBottomPadding)
+                .padding(start = side, end = side, bottom = outerBottomPadding)
                 .graphicsLayer {
                     alpha = homeBarAlphaForProgress(sheetProgress(), motion::collapsedAlpha)
                 }.layout { measurable, constraints ->

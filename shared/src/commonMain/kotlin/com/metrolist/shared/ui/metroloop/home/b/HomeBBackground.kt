@@ -65,6 +65,32 @@ fun Modifier.homeBBackground(
     }
 
 /**
+ * T138: the wall for a whole sideways [window], seen from an element at [at] in it: one screen of the room, lit from the top
+ * middle and settling into the floor, and it stands still.
+ */
+internal fun DrawScope.drawHomeBSidewaysWall(
+    look: HomeBRoom,
+    window: IntSize,
+    at: Offset,
+) {
+    val width = window.width.toFloat()
+    val height = window.height.toFloat()
+    drawRect(look.background)
+    if (width <= 0f || height <= 0f) return
+    clipRect {
+        translate(-at.x, -at.y) {
+            drawRect(
+                brush = Brush.verticalGradient(SIDEWAYS_FLOOR_FROM to look.background, 1f to look.floor, startY = 0f, endY = height),
+                size = Size(width, height),
+            )
+            ellipseGlow(look.wallLight, width / 2f, height * 0.12f, width * 0.55f, height * 0.9f, GLOW_STOP)
+        }
+    }
+}
+
+private const val SIDEWAYS_FLOOR_FROM = 0.45f
+
+/**
  * T112: a background that stands still behind the page, so the page can fade out over it under the clock, and is drawn moved
  * up by what was [scrolled], so it still goes along with the page. It is recorded once, [height] pixels tall, so scrolling only
  * moves the recording. Below that it is the deep colour.

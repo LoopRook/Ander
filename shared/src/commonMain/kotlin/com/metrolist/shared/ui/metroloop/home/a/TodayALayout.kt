@@ -32,6 +32,73 @@ const val TODAY_BUTTON_RADIUS = 26f
 const val TODAY_BUTTON_SIDE = 24f
 const val TODAY_BUTTON_MAX_WIDTH = 160f
 
+/** T138: the card's sizes that differ when the phone is held sideways, in design units and sp. */
+class TodayACardSize(
+    val width: Float,
+    val height: Float,
+    val side: Float,
+    val headingLeft: Float,
+    /** The card's top under the part's top. */
+    val top: Float,
+    val radius: Float,
+    val topLineTop: Float,
+    val bottomPad: Float,
+    val titleSp: Float,
+    val titleLines: Int,
+    val reasonLines: Int,
+    val textGap: Float,
+    val buttonsGap: Float,
+    val buttonHeight: Float,
+)
+
+/** The measured upright card. */
+val TodayAUprightCard =
+    TodayACardSize(
+        width = TODAY_CARD_WIDTH,
+        height = TODAY_A_CARD_HEIGHT,
+        side = TODAY_CARD_SIDE,
+        headingLeft = HOME_A_SIDE_PADDING,
+        top = HOME_A_HEADING_HEIGHT + HOME_A_HEADING_GAP,
+        radius = TODAY_CARD_RADIUS,
+        topLineTop = TODAY_TOP_LINE_TOP,
+        bottomPad = TODAY_CARD_PAD,
+        titleSp = TODAY_TITLE_SP,
+        titleLines = TODAY_TITLE_MAX_LINES,
+        reasonLines = TODAY_REASON_MAX_LINES,
+        textGap = TODAY_TEXT_GAP,
+        buttonsGap = TODAY_BUTTONS_GAP,
+        buttonHeight = TODAY_BUTTON_HEIGHT,
+    )
+
+private const val SIDEWAYS_CARD_HEIGHT = 246f
+private const val SIDEWAYS_CARD_TOP = 46f
+private const val SIDEWAYS_CARD_MAX = 440f
+
+/** The part's height sideways: the heading and the card. */
+const val TODAY_A_SIDEWAYS_HEIGHT = SIDEWAYS_CARD_TOP + SIDEWAYS_CARD_HEIGHT
+
+/** T138: the wide, low card of the mockup, in a column [column] units wide. Large text ([fontScale]) leaves the reason one line. */
+fun todayASidewaysCard(
+    column: Float,
+    fontScale: Float,
+): TodayACardSize =
+    TodayACardSize(
+        width = minOf(column - TODAY_CARD_SIDE, SIDEWAYS_CARD_MAX),
+        height = SIDEWAYS_CARD_HEIGHT,
+        side = 0f,
+        headingLeft = 8f,
+        top = SIDEWAYS_CARD_TOP,
+        radius = TODAY_CARD_RADIUS,
+        topLineTop = 16f,
+        bottomPad = 16f,
+        titleSp = 36f,
+        titleLines = 2,
+        reasonLines = if (fontScale > 1.1f) 1 else 2,
+        textGap = 3f,
+        buttonsGap = 10f,
+        buttonHeight = 48f,
+    )
+
 /** How long a dismissed card waits for its replacement before the deck drops it. */
 const val TODAY_NOT_TODAY_TIMEOUT_MS = 10_000L
 

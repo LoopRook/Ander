@@ -1,0 +1,172 @@
+/*
+ * MetroLoop (Metrolist fork), GPL-3.0.
+ * T138: Mural's and Slate's Home and Search on a phone held sideways. Your Mix (or Carry on) stands still in a left column and
+ * the rest scrolls in a right one. The rules here are pure: where that is drawn, how wide the columns are, and how big things
+ * get. Upright (T123, [anderHomeUpright]) uses nothing of this.
+ */
+
+package com.metrolist.shared.ui.metroloop.home
+
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
+import com.metrolist.shared.ui.metroloop.layout.METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP
+
+/**
+ * MetroLoop: T138 a phone held sideways with touch and the side rail. Tablets, foldables opened up, desk mode and a TV are not
+ * a phone here, and a narrow split window that keeps the bottom bar has no room for two columns: all of those stay as T133
+ * leaves them. Never true together with [anderHomeUpright].
+ */
+fun anderHomeSideways(
+    navigationRail: Boolean,
+    touch: Boolean,
+    desktopUi: Boolean,
+    desktopLayout: Boolean,
+    landscape: Boolean,
+    smallestScreenWidthDp: Int,
+): Boolean =
+    navigationRail &&
+        anderLookShown(touch, desktopUi, desktopLayout) &&
+        landscape &&
+        smallestScreenWidthDp < METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP
+
+/** MetroLoop: T138 [anderHomeSideways] as the app worked it out for this window. False where nobody provides it. */
+val LocalAnderHomeSideways: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/** The approved mockup's page beside the rail (891 x 411 dp less a 96 wide rail), and the left column's share of it. */
+private const val SIDEWAYS_PAGE_WIDTH = 795f
+const val SIDEWAYS_LEFT_WIDTH = 384f
+const val SIDEWAYS_RIGHT_WIDTH = SIDEWAYS_PAGE_WIDTH - SIDEWAYS_LEFT_WIDTH
+
+/** The left column's height in the mockup: from the top of the screen to the mini player. */
+const val SIDEWAYS_LEFT_HEIGHT = 337f
+
+/** The window height the mockup was drawn for; the shorter side of the phone, so its width when held upright. */
+private const val SIDEWAYS_WINDOW_HEIGHT = 411f
+
+/** The mockup's content starts under a status bar this tall, so only a taller one moves it down. */
+private const val SIDEWAYS_STATUS_BAND = 24f
+
+/** The rail's width in the mockup. */
+const val SIDEWAYS_RAIL_WIDTH = 96f
+
+/** The mini player: its height, and the gap under it and at its sides. */
+const val SIDEWAYS_BAR_SIDE = 12f
+const val SIDEWAYS_BAR_BOTTOM = 10f
+
+/** The most a column's text follows the phone's text size: the left column cannot scroll, so it has to fit. */
+private const val SIDEWAYS_MAX_FONT = 1.3f
+
+/** The two columns, in dp, and what one design unit is in each. */
+data class SidewaysColumns(
+    val left: Float,
+    val right: Float,
+    val leftScale: Float,
+    val rightScale: Float,
+    /** How far down everything starts, for a status bar taller than the mockup's. */
+    val top: Float,
+) {
+    /** The right column's width in its own design units: wider than the mockup's 411 on a long phone. */
+    val rightUnits: Float get() = if (rightScale > 0f) right / rightScale else SIDEWAYS_RIGHT_WIDTH
+}
+
+/**
+ * The biggest a design unit gets: what it is on the same phone held upright, whose width is this window's height. A long
+ * phone gets more room, not bigger things.
+ */
+fun sidewaysScaleCap(windowHeightDp: Float): Float = (windowHeightDp / SIDEWAYS_WINDOW_HEIGHT).coerceAtLeast(0f)
+
+/**
+ * Splits a page of [widthDp] by [heightDp] as the mockup does. [bottomDp] is what the mini player takes from the bottom, also
+ * while nothing plays, so Your Mix does not change size when a song starts. The left column has to fit above it.
+ */
+fun sidewaysColumns(
+    widthDp: Float,
+    heightDp: Float,
+    statusBarDp: Float,
+    bottomDp: Float,
+): SidewaysColumns {
+    val left = widthDp * SIDEWAYS_LEFT_WIDTH / SIDEWAYS_PAGE_WIDTH
+    val right = widthDp - left
+    val cap = sidewaysScaleCap(heightDp)
+    val rightScale = minOf(cap, right / SIDEWAYS_RIGHT_WIDTH)
+    // A small phone draws the band under the status bar smaller too, but its status bar is as tall as any.
+    val top = maxOf(0f, statusBarDp - SIDEWAYS_STATUS_BAND * minOf(1f, rightScale))
+    val room = (heightDp - top - bottomDp).coerceAtLeast(0f)
+    return SidewaysColumns(
+        left = left,
+        right = right,
+        leftScale = minOf(cap, left / SIDEWAYS_LEFT_WIDTH, room / SIDEWAYS_LEFT_HEIGHT),
+        rightScale = rightScale,
+        top = top,
+    )
+}
+
+/**
+ * The text size factor for a column at [scale] on a phone set to [fontScale]: the style's plain sp sizes shrink with a column
+ * smaller than drawn, never grow with a bigger one, and follow the phone's setting up to [SIDEWAYS_MAX_FONT].
+ */
+fun sidewaysFontScale(
+    fontScale: Float,
+    scale: Float,
+): Float = minOf(fontScale, SIDEWAYS_MAX_FONT) * minOf(1f, scale)
+
+/** One part of the right column: [top] and [height] in design units. */
+data class SidewaysPart<T>(
+    val part: T,
+    val top: Float,
+    val height: Float,
+) {
+    val end: Float get() = top + height
+}
+
+/** Where a part's heading line starts under the top of the screen, beside the two round buttons. */
+const val SIDEWAYS_HEADING_TOP = 36f
+
+/** Where a part with no room for the buttons in its own first line starts: below them. */
+const val SIDEWAYS_BELOW_BUTTONS = 82f
+
+/** The two round buttons at the right column's top: their size, the space between them, and the gap to the screen's edge. */
+const val SIDEWAYS_BUTTON = 48f
+const val SIDEWAYS_BUTTON_GAP = 8f
+const val SIDEWAYS_BUTTONS_RIGHT = 12f
+private const val SIDEWAYS_BUTTONS_TOP = 26f
+
+/** A finger needs 48 dp, however small the column is drawn. */
+fun sidewaysButtonDp(scale: Float): Float = SIDEWAYS_BUTTON * maxOf(1f, scale)
+
+/** What the two round buttons take of the first heading's line, in design units: more on a small phone, where they stay 48 dp. */
+fun sidewaysButtonsWidth(scale: Float): Float {
+    if (scale <= 0f) return 0f
+    return 2 * sidewaysButtonDp(scale) / scale + SIDEWAYS_BUTTON_GAP + SIDEWAYS_BUTTONS_RIGHT
+}
+
+/** How far down the round buttons start, in dp. Where they are big for their column they start higher, to end above the parts. */
+fun sidewaysButtonsTopDp(scale: Float): Float =
+    minOf(SIDEWAYS_BUTTONS_TOP * scale, SIDEWAYS_BELOW_BUTTONS * scale - sidewaysButtonDp(scale)).coerceAtLeast(0f)
+
+/** A part waiting for its place: [heading] is how far under its top its heading line is, or null when it has none to share. */
+data class SidewaysPiece<T>(
+    val part: T,
+    val height: Float,
+    val gap: Float,
+    val heading: Float?,
+)
+
+/**
+ * Stacks [pieces] in the right column. The first one's heading stands on the buttons' line; a first part without such a line
+ * goes below the buttons. After that each part keeps its gap.
+ */
+fun <T> sidewaysStack(pieces: List<SidewaysPiece<T>>): List<SidewaysPart<T>> {
+    val out = ArrayList<SidewaysPart<T>>(pieces.size)
+    pieces.forEach { piece ->
+        val before = out.lastOrNull()
+        val top =
+            when {
+                before != null -> before.end + piece.gap
+                piece.heading != null -> SIDEWAYS_HEADING_TOP - piece.heading
+                else -> SIDEWAYS_BELOW_BUTTONS
+            }
+        out += SidewaysPart(piece.part, top, piece.height)
+    }
+    return out
+}

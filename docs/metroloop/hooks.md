@@ -640,6 +640,22 @@ Pure rules, each with a test: `libraryColumnCount` (an upright phone keeps the c
 
 Settings: `sortedForAnder` tells `metrolistHome` (classic Home and bar on screen: their rows show) from `metrolistColors` (no look worn: the Classic look page leads). Sideways in Mural or Slate the first is true and the second false.
 
+### T138: Mural and Slate Home and Search on a phone held sideways (landscape Stage 3)
+
+A third rule, `anderHomeSideways` in `ui/metroloop/home/AnderHomeSideways.kt`: a phone (smallest width under the tablet limit), wider than tall, with touch and the side rail. It is never true together with `anderHomeUpright`. `LocalAnderHomeSideways` hands it down; `HomeAPage`, `HomeBPage`, the two podcast pages and `ExplorePage` branch on it in their first lines, so the routes call them as before. Tablets, opened foldables, desk mode, a TV, and a phone that keeps the bottom bar stay as T133 leaves them.
+
+| File | Hook | What it does |
+|---|---|---|
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T138` | `homeSideways`, `sidewaysOn`, `sidewaysLook`; `homeOwnLook` (upright or sideways) feeds the paint, the mini player's style, the Podcasts/Music button, the account menu extras and Home's missing top bar. The sideways mini player has its own bottom and insets, and leaves its right half to the search field on Search. The rail hides while the keyboard is up on Search. One wall is drawn behind the rail, the page and the strip beside a cutout on Home and Search. |
+| `androidApp/.../ui/Navigation.kt`, `shared/.../ui/navigation/AdaptiveNavigationScaffold.kt` | `// MetroLoop: T138` | Optional `customRail` in place of Metrolist's rail; null (the default) changes nothing. |
+| `androidApp/.../ui/components/MiniPlayer.kt` | `// MetroLoop: T119, T138` | The side margin comes from `HomeBarMiniPlayerStyle.side`; its default is the old value. |
+| `androidApp/.../ui/screens/SearchScreen.kt` | `// MetroLoop: T138` | The style's own Search page sideways too; the field's room only while typing. |
+| `shared/.../ui/screens/SearchContent.kt` | `// MetroLoop: T138` | Sideways with the keyboard up, `SidewaysAnswers` (two columns) instead of the suggestion and recents lists. |
+
+New files: `home/SidewaysFrame.kt` (the two columns and the wall), `home/SidewaysNew.kt`, `home/a/HomeASidewaysPage.kt`, `home/b/HomeBSidewaysPage.kt`, `home/bar/SidewaysBar.kt` (rail, mini player panel, search field), `explore/ExploreSideways.kt`.
+
+Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), `sidewaysScaleCap` (a design unit is never bigger than on the same phone upright, so a longer phone gets room, not bigger things), `sidewaysFontScale`, `sidewaysStack`, `sidewaysPlayerEnd`, `exploreSidewaysScale`. The left column cannot scroll, so it also shrinks to end above the mini player, whose room is kept while nothing plays.
+
 ## Untagged changes (found by diff)
 
 Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify them with `git diff upstream/main...HEAD --stat`.

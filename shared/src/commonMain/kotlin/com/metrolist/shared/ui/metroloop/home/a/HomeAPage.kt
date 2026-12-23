@@ -38,6 +38,7 @@ import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
@@ -71,6 +72,14 @@ fun HomeAPage(
     // T109: opens Search from "More to explore" after the last part; null leaves that part out.
     onExplore: (() -> Unit)? = null,
 ) {
+    // MetroLoop: T138 a phone held sideways: Your Mix stands on the left, the rest scrolls on the right.
+    if (LocalAnderHomeSideways.current) {
+        HomeASidewaysPage(
+            state, look, actions, topRow, topRowActions, scroll, bottomInset, animationsOn, accountButton,
+            settled, online, busy, failed, onRetry, onExplore,
+        )
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeAMetrics(maxWidth.value) }

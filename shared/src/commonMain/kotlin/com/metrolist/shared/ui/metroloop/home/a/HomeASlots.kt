@@ -55,6 +55,17 @@ class HomeASlotArea(
     val metrics: HomeAMetrics,
     val scrollUnits: () -> Float,
     val animationsOn: Boolean,
+    /** T138: null upright; on a phone held sideways, how the part draws itself there. */
+    val sideways: SidewaysArea? = null,
+)
+
+/**
+ * T138: what a part needs to know in a sideways page: the column's [width] in design units, and how much of its first line the
+ * two round buttons take ([headingReserve], 0 for a part further down).
+ */
+class SidewaysArea(
+    val width: Float,
+    val headingReserve: Float = 0f,
 )
 
 /** What every music slot gets besides its [HomeASlotArea]: the picks, the colours and the actions. */
@@ -83,7 +94,23 @@ class HomeAPodcastContext(
     val animationsOn: Boolean = true,
     /** T77: how many lines the empty How long message and Try label really take (measured by the page). */
     val emptyLines: AEmptyLines = AEmptyLines(1),
-)
+) {
+    /** T138: the sideways page knows its scale, and so the lines, only once it has split its columns. */
+    internal fun with(lines: AEmptyLines) =
+        HomeAPodcastContext(
+            state,
+            look,
+            actions,
+            showsLook,
+            inputs,
+            onShowsOrder,
+            playButtons,
+            chipTint,
+            swipes,
+            animationsOn,
+            lines,
+        )
+}
 
 /**
  * The plain labelled box a slot draws until its part is built: the part's name in the look's ink on a faint panel that

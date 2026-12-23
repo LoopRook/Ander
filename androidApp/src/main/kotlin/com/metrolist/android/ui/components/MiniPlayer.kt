@@ -383,11 +383,8 @@ fun MiniPlayer(
                     },
                 ).then(
                     if (inHomeBar) { // MetroLoop: T40
-                        val sidePadding = // MetroLoop: T119 as the bar it sits in
-                            homeBarSide(
-                                homeBarStyle?.style ?: HomeStyle.HOME_A,
-                                homeBarStyle?.shape ?: HomeBarShape.FLOATING,
-                            )
+                        // MetroLoop: T119, T138 as the bar it sits in
+                        val sidePadding = homeBarStyle?.side ?: homeBarSide(HomeStyle.HOME_A, HomeBarShape.FLOATING)
                         Modifier.padding(horizontal = sidePadding)
                     } else if (isModern || isExpressiveMiniPlayer) {
                         Modifier

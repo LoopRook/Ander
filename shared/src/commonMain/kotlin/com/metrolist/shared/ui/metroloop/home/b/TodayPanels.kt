@@ -27,7 +27,14 @@ data class PanelSpot(
     val dark: Boolean,
     val titleSp: Float,
     val picture: Float,
+    /** T138: sideways the big panel's picture is wider than tall, and the back panel shows more of its start. */
+    val pictureWidth: Float = picture,
+    val padStart: Float = if (kind == PickKind.SOMEWHERE_NEAR) NEAR_PAD_START else PANEL_PAD_START,
 )
+
+/** Go deeper covers the first units of Somewhere near, so its text starts further in. */
+private const val NEAR_PAD_START = 40f
+private const val PANEL_PAD_START = 16f
 
 /** What tapping a "Three for today" panel does, following design doc section 3.3. */
 enum class TodayTap {
@@ -126,6 +133,33 @@ fun todaySceneHeight(picks: List<TodayPick>): Float {
     val spots = todayPanels(picks)
     if (spots.size == ALL_SPOTS.size) return TODAY_SCENE_FULL_HEIGHT
     return (spots.maxOfOrNull { it.y + it.h } ?: 0f) + SCENE_BOTTOM_MARGIN
+}
+
+/** T138: the scene in a sideways page's right column: this high, and drawn no wider than this. */
+const val TODAY_SIDEWAYS_HEIGHT = 246f
+private const val TODAY_SIDEWAYS_MAX = 420f
+
+/**
+ * T138: the panels in a scene [column] units wide, back to front, each still over the last one's corner. The places belong to the
+ * scene, not to the kinds: with fewer picks the big front panel and then the dark one are filled first, so nothing is left open.
+ */
+fun todaySidewaysPanels(
+    picks: List<TodayPick>,
+    column: Float,
+): List<PanelSpot> {
+    val w = minOf(column, TODAY_SIDEWAYS_MAX)
+    val present = picks.mapTo(HashSet(picks.size)) { it.kind }
+    val kinds = listOf(PickKind.GO_DEEPER, PickKind.SOMEWHERE_NEAR, PickKind.COME_BACK).filter { it in present }
+    val bigWidth = if (kinds.size == 1) w else w - 138f
+    val spots =
+        kinds.mapIndexed { index, kind ->
+            when (index) {
+                0 -> PanelSpot(kind, 0f, 14f, bigWidth, 224f, 20f, dark = false, titleSp = 34f, picture = 98f, pictureWidth = 162f, padStart = 16f)
+                1 -> PanelSpot(kind, w - 150f, 0f, 150f, 176f, -60f, dark = true, titleSp = 22f, picture = 78f, padStart = 28f)
+                else -> PanelSpot(kind, w - 172f, 140f, 166f, 103f, 80f, dark = false, titleSp = 20f, picture = 50f, padStart = 14f)
+            }
+        }
+    return spots.sortedBy { it.z }
 }
 
 private fun panelStep(
