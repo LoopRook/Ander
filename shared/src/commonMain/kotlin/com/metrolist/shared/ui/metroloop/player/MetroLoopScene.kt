@@ -262,7 +262,8 @@ internal class MetroLoopScene(
             // The card beside the queue has the video then, so the poster stands alone while it leaves (T134).
             posterAlpha = { queueProgress?.let { 1f - it().coerceIn(0f, 1f) } ?: immersivePosterAlpha(isArtworkCover, animationShown) },
             meltsIntoCover =
-                !sideways && player.liveBackgroundVisible && style.backgroundLook == LiveBackgroundLook.MIST && rememberMistShader() != null,
+                !sideways && player.liveBackgroundVisible && style.backgroundLook == LiveBackgroundLook.MIST &&
+                    rememberMistShader() != null,
             video = if (isArtworkCover && queueProgress == null) ({ artworkOverlay(Modifier.fillMaxSize()) }) else null,
             sideWidthPx = sideWidthPx,
         )

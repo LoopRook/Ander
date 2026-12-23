@@ -100,7 +100,10 @@ internal fun MetroLoopImmersiveArtworkLayer(
             .graphicsLayer { alpha = immersiveLayerAlpha(immersive.progress.value) }
             .then(if (sideways) SideDissolve else Modifier),
     ) {
-        val pane: @Composable (String?, Modifier) -> Unit = { url, modifier -> ImmersiveArtworkPane(url, meltsIntoCover, sideways, modifier) }
+        val pane: @Composable (
+            String?,
+            Modifier,
+        ) -> Unit = { url, modifier -> ImmersiveArtworkPane(url, meltsIntoCover, sideways, modifier) }
         val metrolist: @Composable () -> Unit = {
             PlayerBackgroundArtwork(thumbnailUrl, crossfade) { url -> pane(url, Modifier.fillMaxSize()) }
         }

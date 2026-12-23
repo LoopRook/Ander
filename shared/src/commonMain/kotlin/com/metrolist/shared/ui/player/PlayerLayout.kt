@@ -197,9 +197,9 @@ import com.metrolist.shared.ui.components.usesAdaptiveMonochromePlayerControls
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.metroloop.lyrics.MetroLoopLyricsHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.layout.SidewaysCodecSpot // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.layout.sidewaysQueueCover // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.lyrics.MetroLoopLyricsHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: T131
 import com.metrolist.shared.ui.metroloop.player.MetroLoopSideways // MetroLoop: T134
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -384,7 +384,8 @@ internal fun TabletPlayerContent(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val showCastButton =
-                                    !isTv && !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible &&
+                                    !isTv && !isListenTogetherGuest && platform.supportsCasting &&
+                                        Settings.shared.isPlayerCastButtonVisible &&
                                         deck == null // MetroLoop: T134 in the action row
                                 if (showTopCollapseButton && isTv && onClose != null) {
                                     LandscapePlayerCollapseButton(
