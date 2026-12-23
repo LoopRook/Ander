@@ -792,6 +792,7 @@ private fun SlateSummary(page: RecapPageContext) {
             order = 4,
         )
     }
+    if (page.asPicture) return
     val save = page.save
     Row(Modifier.at(sizes, PANEL_LEFT, 700f), horizontalArrangement = Arrangement.spacedBy(sizes.dp(12f))) {
         if (save != null) {

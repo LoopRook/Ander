@@ -91,6 +91,7 @@ internal fun RecapStory.pictures(chapter: WrappedChapter): List<String> =
         WrappedChapter.TRACKS -> songs.take(LIST_ROWS + 1).map { it.thumbnailUrl }
         WrappedChapter.ALBUMS -> albums.take(LIST_ROWS + 1).map { it.thumbnailUrl }
         WrappedChapter.ARTISTS -> artists.take(LIST_ROWS + 1).map { artistCover(it) }
+        WrappedChapter.SUMMARY -> listOf(cover(chapter), songs.firstOrNull()?.thumbnailUrl, albums.firstOrNull()?.thumbnailUrl)
         WrappedChapter.MIX -> artists.take(CROWD_AT_MOST).map { artistCover(it) }
         else -> listOf(cover(chapter))
     }.filterNotNull().distinct()

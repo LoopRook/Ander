@@ -134,7 +134,6 @@ import com.metrolist.shared.generated.resources.days
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.metroloop_recap_empty
 import com.metrolist.shared.generated.resources.metroloop_recap_title
-import com.metrolist.shared.generated.resources.metroloop_recap_year
 import com.metrolist.shared.generated.resources.n_album
 import com.metrolist.shared.generated.resources.n_artist
 import com.metrolist.shared.generated.resources.n_song
@@ -186,7 +185,6 @@ import com.metrolist.shared.ui.metroloop.recap.FreshEachOpening
 import com.metrolist.shared.ui.metroloop.recap.RecapNotice
 import com.metrolist.shared.ui.metroloop.recap.RecapStory
 import com.metrolist.shared.ui.metroloop.recap.recapChapters
-import com.metrolist.shared.ui.metroloop.recap.recapShareColors
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.StatisticsItem
@@ -737,12 +735,7 @@ private fun WrappedReport(
     }
     val motionEnabled = wrappedMotionEnabled()
     var sharing by rememberSaveable { mutableStateOf(false) }
-    val title =
-        if (recapLook != null) {
-            stringResource(Res.string.metroloop_recap_year, range.start.year.toString()) // MetroLoop: T136
-        } else {
-            stringResource(Res.string.wrapped_year, range.start.year.toString())
-        }
+    val title = stringResource(Res.string.wrapped_year, range.start.year.toString())
     val dateLabel = statisticsDateRangeLabel(range)
     val measuredPlays = snapshot.songs.sumOf { it.measuredPlayCount }
     if (sharing) {
@@ -755,7 +748,7 @@ private fun WrappedReport(
             onDismiss = { sharing = false },
             title = title,
             timeLabel = stringResource(Res.string.wrapped_measured_time),
-            imageColors = recapLook?.let(::recapShareColors) ?: wrappedShareColors(), // MetroLoop: T136
+            imageColors = wrappedShareColors(),
             logo = painterResource(Res.drawable.logo),
             footer = shareFooter,
         )
@@ -772,9 +765,7 @@ private fun WrappedReport(
             controller = playbackController,
             database = database,
             bottomPadding = bottomContentPadding,
-            covered = sharing,
             onBack = onBack,
-            onShare = { sharing = true },
             shareImage = onExport,
         )
         return

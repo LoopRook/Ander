@@ -91,8 +91,6 @@ import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import com.metrolist.shared.ui.playback.PlaybackController
-import com.metrolist.shared.ui.statistics.StatisticsImageColors
-import com.metrolist.shared.ui.statistics.StatisticsImageSection
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
 import com.metrolist.shared.ui.theme.contrastRatio
 import com.metrolist.shared.ui.wrapped.WrappedChapter
@@ -128,11 +126,7 @@ internal fun AnderRecap(
     controller: PlaybackController,
     database: MusicDatabase,
     bottomPadding: Dp,
-    /** True while something covers the page, such as the share window: it waits. */
-    covered: Boolean,
     onBack: () -> Unit,
-    /** Opens the window that shares the whole year's card; only the last page does. */
-    onShare: () -> Unit,
     /** Hands a page's picture to the phone's share sheet. */
     shareImage: suspend (ImageBitmap) -> Boolean,
 ) {
@@ -177,13 +171,12 @@ internal fun AnderRecap(
         music = music,
         animationsOn = wrappedMotionEnabled(),
         bottomPadding = bottomPadding,
-        covered = covered || !lifecycle.isAtLeast(Lifecycle.State.RESUMED),
+        covered = !lifecycle.isAtLeast(Lifecycle.State.RESUMED),
         leadPlaying = leadPlaying,
         playLead = lead?.let { song -> { if (leadCurrent) controller.togglePlayPause() else controller.play(song) } },
         save = save.takeIf { songs.isNotEmpty() },
         saveState = saved,
         onBack = onBack,
-        onShare = onShare,
         shareImage = shareImage,
     )
 }
@@ -204,7 +197,6 @@ internal fun RecapPages(
     save: (() -> Unit)?,
     saveState: RecapSave,
     onBack: () -> Unit,
-    onShare: () -> Unit,
     shareImage: suspend (ImageBitmap) -> Boolean,
 ) {
     val slate = look.style == HomeStyle.HOME_B
@@ -229,6 +221,12 @@ internal fun RecapPages(
     // The page that is being made into a picture; the pages wait for it.
     var sharing by remember { mutableStateOf<WrappedChapter?>(null) }
     var shareFailed by remember { mutableStateOf<WrappedChapter?>(null) }
+
+    fun shareAsPicture(chapter: WrappedChapter) {
+        if (sharing != null) return
+        shareFailed = null
+        sharing = chapter
+    }
     val waiting = covered || sharing != null || (held && !scrolling)
     LaunchedEffect(settled, chapters.lastIndex, waiting, reading, pager.isScrollInProgress, animationsOn) {
         if (progressChapter != settled) {
@@ -303,7 +301,7 @@ internal fun RecapPages(
                     playLead = playLead,
                     save = save,
                     saveState = saveState,
-                    share = onShare,
+                    share = { shareAsPicture(chapter) },
                 )
             Box(
                 Modifier
@@ -362,8 +360,7 @@ internal fun RecapPages(
             onBack = onBack,
             share =
                 RecapShareButton(waiting = sharing != null, failed = shareFailed == onPage) {
-                    shareFailed = null
-                    if (onPage == WrappedChapter.SUMMARY) onShare() else sharing = onPage
+                    shareAsPicture(onPage)
                 },
             modifier = Modifier.padding(top = shift),
         )
@@ -592,23 +589,3 @@ internal fun RecapNotice(
         RecapHeader(0, 0, { 0f }, look, slate, sizes, null, false, onBack, null, Modifier.padding(top = shift))
     }
 }
-
-/** The colors of the picture that is shared. */
-internal fun recapShareColors(look: HomeLook): StatisticsImageColors {
-    val light = StatisticsImageSection(look.panel, panelInk(look.panel), panelInk(look.panel), panelInk(look.panel))
-    val dark = StatisticsImageSection(look.panelDark, Color.White, Color.White, Color.White)
-    val hero = if (look.isDark) look.panel else look.panelDark
-    return StatisticsImageColors(
-        background = look.background,
-        glow = if (look.style == HomeStyle.HOME_B) look.wallLight else look.backgroundTop,
-        content = look.ink,
-        muted = look.inkSoft,
-        accent = look.ink,
-        heroContainer = hero,
-        heroContent = panelInk(hero),
-        sections = listOf(light, dark, light),
-        artworkPlaceholder = mixSrgb(look.ink, look.background, 0.16f),
-    )
-}
-
-private fun panelInk(panel: Color): Color = if (contrastRatio(Color.White, panel) >= 4.5) Color.White else Color(0xFF141517)

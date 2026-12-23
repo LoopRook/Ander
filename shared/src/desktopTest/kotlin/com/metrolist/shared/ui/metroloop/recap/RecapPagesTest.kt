@@ -51,7 +51,6 @@ class RecapPagesTest {
     private val withoutAge = all - WrappedChapter.LISTENING_AGE
     private lateinit var pager: PagerState
     private var story by mutableStateOf(story(all))
-    private var yearShared = 0
     private val shared = mutableListOf<ImageBitmap>()
     private var sheet: CompletableDeferred<Boolean>? = null
 
@@ -114,6 +113,9 @@ class RecapPagesTest {
 
         suspend fun tapShare() = tap(Offset(345f, 82f))
 
+        /** The last page's own button, beside Save as playlist, on both looks. */
+        suspend fun tapSharePill() = tap(Offset(310f, 745f))
+
         private suspend fun tap(at: Offset) {
             scene.sendPointerEvent(PointerEventType.Press, at, timeMillis = nowMs, type = PointerType.Touch)
             run(FRAME_MS)
@@ -166,7 +168,6 @@ class RecapPagesTest {
                                     save = {},
                                     saveState = RecapSave.READY,
                                     onBack = {},
-                                    onShare = { yearShared++ },
                                     shareImage = ::share,
                                 )
                             }
@@ -258,11 +259,10 @@ class RecapPagesTest {
         }
 
     @Test
-    fun everyPageButTheLastIsSharedAsAStoryPicture() =
+    fun everyPageIsSharedAsAStoryPicture() =
         open(all) {
             shared.clear()
-            yearShared = 0
-            for (chapter in all - WrappedChapter.SUMMARY) {
+            for (chapter in all) {
                 goTo(chapter)
                 tapShare()
                 on(chapter)
@@ -273,18 +273,16 @@ class RecapPagesTest {
                 assertTrue(colors.size > 20, "$chapter: the picture has only ${colors.size} colors")
                 shared.clear()
             }
-            assertEquals(0, yearShared)
         }
 
     @Test
-    fun theLastPageSharesTheYearsCard() =
+    fun theLastPagesOwnButtonSharesTheSamePicture() =
         open(all) {
             shared.clear()
-            yearShared = 0
             goTo(WrappedChapter.SUMMARY)
-            tapShare()
-            assertEquals(1, yearShared)
-            assertEquals(0, shared.size)
+            tapSharePill()
+            val image = shared.single()
+            assertEquals(1080 to 1920, image.width to image.height)
         }
 
     @Test

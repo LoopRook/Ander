@@ -760,6 +760,7 @@ private fun MuralSummary(page: RecapPageContext) {
         Modifier.at(sizes, SIDE, 690f).width(sizes.dp(TITLE_WIDTH)),
         FontWeight.Bold,
     )
+    if (page.asPicture) return
     val save = page.save
     Row(Modifier.at(sizes, SIDE, 728f), horizontalArrangement = Arrangement.spacedBy(sizes.dp(10f))) {
         if (save != null) {
