@@ -77,10 +77,10 @@ private const val SIDEWAYS_CARD_MAX = 440f
 /** The part's height sideways: the heading and the card. */
 const val TODAY_A_SIDEWAYS_HEIGHT = SIDEWAYS_CARD_TOP + SIDEWAYS_CARD_HEIGHT
 
-/** T138: the wide, low card of the mockup, in a column [column] units wide. Large text ([fontScale]) leaves the reason one line. */
+/** T138: the wide, low card of the mockup, in a column [column] units wide. Large text ([textFactor]) leaves the reason one line. */
 fun todayASidewaysCard(
     column: Float,
-    fontScale: Float,
+    textFactor: Float,
 ): TodayACardSize =
     TodayACardSize(
         width = minOf(column - TODAY_CARD_SIDE, SIDEWAYS_CARD_MAX),
@@ -93,7 +93,7 @@ fun todayASidewaysCard(
         bottomPad = 16f,
         titleSp = 36f,
         titleLines = 2,
-        reasonLines = if (fontScale > 1.1f) 1 else 2,
+        reasonLines = if (textFactor > 1.1f) 1 else 2,
         textGap = 3f,
         buttonsGap = 10f,
         buttonHeight = 48f,

@@ -46,6 +46,8 @@ class MixAPose(
     val whyWidth: Float,
     val whyBottom: Float,
     val whyMaxHeight: Float,
+    /** How far below [whyBottom] the text may reach when large text needs it. */
+    val whySlide: Float,
     val ledSp: Float,
     val bodySp: Float,
     val numberLines: Int,
@@ -74,7 +76,8 @@ val MixASidewaysPose =
         covers = 4,
         whyWidth = 274f,
         whyBottom = 328f,
-        whyMaxHeight = 46f,
+        whyMaxHeight = 46f, // up to the leader's cover
+        whySlide = 7f,
         ledSp = 17f,
         bodySp = 13.5f,
         numberLines = 1,
@@ -185,6 +188,7 @@ val MixAUprightPose =
         whyWidth = MIX_A_WHY_WIDTH,
         whyBottom = MIX_A_WHY_BOTTOM,
         whyMaxHeight = MIX_A_WHY_MAX_HEIGHT,
+        whySlide = 0f,
         ledSp = 19f,
         bodySp = 15f,
         numberLines = 2,
@@ -192,6 +196,28 @@ val MixAUprightPose =
         playTop = MIX_A_PLAY_TOP,
         playSize = MIX_A_PLAY_SIZE,
     )
+
+/** Where the text block ends, how tall it may get, and what its text sizes are multiplied by. */
+data class MixAWhyPlace(
+    val bottom: Float,
+    val maxHeight: Float,
+    val text: Float,
+)
+
+/**
+ * T138: the block for [text] units of lines and [gaps] between them. Sideways the cover right above it does not move, so large
+ * text first reaches further down and then gets smaller. Upright nothing changes.
+ */
+fun mixAWhyPlace(
+    pose: MixAPose,
+    text: Float,
+    gaps: Float,
+): MixAWhyPlace {
+    if (!pose.sideways) return MixAWhyPlace(pose.whyBottom, pose.whyMaxHeight, 1f)
+    val slide = (text + gaps - pose.whyMaxHeight).coerceIn(0f, pose.whySlide)
+    val room = pose.whyMaxHeight + slide
+    return MixAWhyPlace(pose.whyBottom + slide, room, if (text > 0f) minOf(1f, (room - gaps) / text) else 1f)
+}
 
 /**
  * How many lines "With ..." may take (0 to [wanted]) so the block stays within [available] height. "Led by" and the

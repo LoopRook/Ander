@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -76,7 +76,7 @@ internal fun exploreSidewaysScale(
 /** The left part's width in dp: the mockup's share, so a longer phone gives both sides more room. */
 internal fun exploreSidewaysLeft(pageWidthDp: Float): Float = pageWidthDp * MOODS_AT / PAGE_WIDTH
 
-/** Two parts side by side that scroll on their own: [left] keeps its place on the page for the life of the app. */
+/** Two parts side by side that scroll on their own: both keep their place for the life of the app. */
 @Composable
 internal fun ExploreSidewaysColumns(
     leftWidth: Dp,
@@ -86,7 +86,8 @@ internal fun ExploreSidewaysColumns(
 ) {
     val ways = rememberScrollState(ExploreHolder.scrollValue)
     LaunchedEffect(ways) { snapshotFlow { ways.value }.collect { ExploreHolder.scrollValue = it } }
-    val moods = rememberScrollState()
+    val moods = rememberScrollState(ExploreHolder.moodsScrollValue)
+    LaunchedEffect(moods) { snapshotFlow { moods.value }.collect { ExploreHolder.moodsScrollValue = it } }
     Row(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -118,6 +119,23 @@ private sealed interface Answer {
     ) : Answer
 }
 
+/** One key per name, in order, the same while the name stays; a name that is there twice gets a number. */
+internal fun answerKeys(names: List<String>): List<String> {
+    val seen = HashMap<String, Int>()
+    return names.map { name ->
+        val before = seen[name] ?: 0
+        seen[name] = before + 1
+        "$before $name"
+    }
+}
+
+private val Answer.name: String
+    get() =
+        when (this) {
+            is Answer.Item -> "item ${item.id}"
+            is Answer.Words -> "words $words"
+        }
+
 /**
  * The answers above the keyboard, in two columns: what was found first, then the words to search for. Slate lists them on its
  * white panel. [bottom] is the room of the field and the keyboard.
@@ -137,6 +155,9 @@ fun SidewaysAnswers(
 ) {
     val answers = remember(items, words) { items.map { Answer.Item(it) } + words.map { Answer.Words(it) } }
     if (answers.isEmpty()) return
+    val pairs = remember(answers) { answers.chunked(2) }
+    // A pair goes by its first answer, whose key no other has.
+    val keys = remember(answers) { answerKeys(answers.map { it.name }).chunked(2) { it.first() } }
     val slate = look.isSlate
     val inks = remember(look) { if (slate) look.onSheet() else look }
     val family = homeFontFamily()
@@ -154,7 +175,7 @@ fun SidewaysAnswers(
                     .clipToBounds(),
             contentPadding = if (slate) PaddingValues(horizontal = 12.dp, vertical = 4.dp) else PaddingValues(),
         ) {
-            items(answers.chunked(2)) { pair ->
+            itemsIndexed(pairs, key = { index, _ -> keys[index] }) { _, pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { answer ->
                         AnswerRow(

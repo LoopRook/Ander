@@ -183,6 +183,7 @@ fun <T> HomeBar(
     searchShown: () -> Float = { 0f },
     progress: HomeBarProgress? = null,
     side: Dp = homeBarSide(look.style, shape), // MetroLoop: T138 the sideways bar has its own
+    pageColor: Color = look.background, // MetroLoop: T138 what the page stands on, under the bar's blurred copy
     modifier: Modifier = Modifier,
 ) {
     val latestTabsShown = rememberUpdatedState(tabsShown)
@@ -287,7 +288,7 @@ fun <T> HomeBar(
                         Modifier
                     },
                 ).clip(barShape)
-                .drawBackdrop(backdrop, paint, pageColor = look.background)
+                .drawBackdrop(backdrop, paint, pageColor = pageColor)
                 .background(paint.base)
         Box(modifier = materialModifier) {
             if (material == HomeBarMaterial.ACRYLIC && paint.liveBlur > 0.dp) {

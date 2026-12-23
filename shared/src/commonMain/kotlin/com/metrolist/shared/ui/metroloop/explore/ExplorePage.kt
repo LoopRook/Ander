@@ -81,7 +81,6 @@ import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.scrolledPx
-import com.metrolist.shared.ui.metroloop.home.sidewaysWall
 import com.metrolist.shared.ui.metroloop.library.LibraryIconButton
 import com.metrolist.shared.ui.metroloop.library.libraryBackground
 import com.metrolist.shared.ui.metroloop.library.librarySheet
@@ -125,9 +124,11 @@ fun ExplorePage(
     val family = homeFontFamily()
     val fontScale = LocalDensity.current.fontScale
     val sideways = LocalAnderHomeSideways.current // MetroLoop: T138
-    val wall = if (sideways) Modifier.sidewaysWall(look, status.animationsOn) else Modifier.libraryBackground(look)
+    // MetroLoop: T138 sideways the app draws the wall, behind the rail too
+    val wall = if (sideways) Modifier else Modifier.libraryBackground(look)
     BoxWithConstraints(modifier.fillMaxSize().then(wall)) {
         val scale = if (sideways) exploreSidewaysScale(maxWidth.value, maxHeight.value) else maxWidth.value / DESIGN_WIDTH
+        val pageWidth = maxWidth
         val leftWidth = if (sideways) exploreSidewaysLeft(maxWidth.value).dp else maxWidth
         val sizes = remember(scale, fontScale, family) { ExploreScale(scale, fontScale, family) }
         AnimatedContent(
@@ -141,7 +142,7 @@ fun ExplorePage(
             val content = list?.let { listContent(it, state, picks) }
             if (sideways) {
                 if (content == null) {
-                    SidewaysWaysIn(state, picks, look, sizes, status, actions, leftWidth)
+                    SidewaysWaysIn(state, picks, look, sizes, status, actions, leftWidth, (pageWidth - leftWidth) / scale)
                 } else {
                     SidewaysFullList(content, look, sizes, status, actions, leftWidth)
                 }
@@ -198,6 +199,7 @@ private fun SidewaysWaysIn(
     status: ExploreStatus,
     actions: ExploreActions,
     leftWidth: Dp,
+    moodsWidth: Dp,
 ) {
     val moods = moodsShown(state, picks)
     val top = sidewaysTop()
@@ -216,7 +218,7 @@ private fun SidewaysWaysIn(
                     sizes,
                     Modifier.padding(top = top + sizes.dp(36f), bottom = sizes.dp(if (look.isSlate) 8f else 0f)),
                 )
-                Moods(moods, picks, look, sizes, status, actions, SidewaysMoods)
+                Moods(moods, picks, look, sizes, status, actions, SidewaysMoods, moodsWidth.value)
             }
         },
     )
@@ -286,8 +288,9 @@ private fun Moods(
     status: ExploreStatus,
     actions: ExploreActions,
     mural: MuralMoodSizes,
+    column: Float = DESIGN_WIDTH,
 ) {
-    MoodCoversAhead(moods, picks, look, sizes)
+    MoodCoversAhead(moods, picks, look, sizes, moodCoverSize(look.isSlate, column, mural))
     // Other moods start afresh at the chosen one: a wheel left where it was would point at another name.
     key(moods) {
         if (look.isSlate) {
@@ -299,6 +302,13 @@ private fun Moods(
     }
 }
 
+/** Width and height in design units of the cover a mood shows in a column [column] units wide. */
+internal fun moodCoverSize(
+    slate: Boolean,
+    column: Float,
+    mural: MuralMoodSizes,
+): Pair<Float, Float> = if (slate) 150f to 150f else column - 24f to mural.card
+
 /**
  * Fetches the card cover of every other mood that has been read, the nearest first and at the size the card shows it. Only
  * the near ones are kept in memory, as Mural's are as wide as the page; the rest wait on disk.
@@ -309,19 +319,13 @@ private fun MoodCoversAhead(
     picks: Map<String, MoodPicks>,
     look: HomeLook,
     sizes: ExploreScale,
+    card: Pair<Float, Float>,
 ) {
     val context = LocalPlatformContext.current
-    val (width, height) =
-        with(LocalDensity.current) {
-            if (look.isSlate) {
-                sizes.dp(150f).roundToPx() to sizes.dp(150f).roundToPx()
-            } else {
-                sizes.dp(DESIGN_WIDTH - 24f).roundToPx() to sizes.dp(260f).roundToPx()
-            }
-        }
-    val asked = remember(width) { mutableMapOf<String, Boolean>() }
+    val (width, height) = with(LocalDensity.current) { sizes.dp(card.first).roundToPx() to sizes.dp(card.second).roundToPx() }
+    val asked = remember(width, height) { mutableMapOf<String, Boolean>() }
     val chosen = ExploreHolder.mood
-    LaunchedEffect(moods, picks, width, chosen) {
+    LaunchedEffect(moods, picks, width, height, chosen) {
         val at = moods.indexOfFirst { it.title == chosen }.coerceAtLeast(0)
         moods.withIndex().sortedBy { abs(it.index - at) }.forEach { (index, mood) ->
             // The card fetches its own.

@@ -34,7 +34,6 @@ import com.metrolist.shared.ui.metroloop.explore.MoreToExplore
 import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
-import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_BELOW_BUTTONS
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_BUTTON
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_WIDTH
@@ -49,9 +48,9 @@ import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
+import com.metrolist.shared.ui.metroloop.home.sidewaysBelowButtons
 import com.metrolist.shared.ui.metroloop.home.sidewaysButtonsWidth
 import com.metrolist.shared.ui.metroloop.home.sidewaysStack
-import com.metrolist.shared.ui.metroloop.home.sidewaysWall
 import org.jetbrains.compose.resources.stringResource
 
 /** The upright parts bring a side padding of 20; moved this far out they line up with the column's own headings at 8. */
@@ -62,7 +61,10 @@ private const val PART_GAP = 34f
 private val NoScroll: () -> Float = { 0f }
 
 /** The music side's right column: every upright part but Your Mix, with the sideways heights of the two that have their own. */
-fun homeASidewaysParts(sections: List<HomeASection>): List<SidewaysPart<HomeAPart>> =
+fun homeASidewaysParts(
+    sections: List<HomeASection>,
+    scale: Float,
+): List<SidewaysPart<HomeAPart>> =
     sidewaysStack(
         sections.filter { it.part != HomeAPart.MIX }.map {
             when (it.part) {
@@ -72,6 +74,7 @@ fun homeASidewaysParts(sections: List<HomeASection>): List<SidewaysPart<HomeAPar
                 else -> SidewaysPiece(it.part, it.height, PART_GAP, heading = null)
             }
         },
+        scale,
     )
 
 @Composable
@@ -107,14 +110,18 @@ internal fun HomeASidewaysPage(
     fun parts(scale: Float) =
         homeASidewaysParts(
             drawn.map { if (it.part == HomeAPart.WEB) it.copy(height = petalsBlockHeight(density.fontScale, scale)) else it },
+            scale,
         )
 
-    fun end(scale: Float) = parts(scale).lastOrNull()?.end ?: SIDEWAYS_BELOW_BUTTONS
+    fun end(
+        columns: SidewaysColumns,
+        stack: List<SidewaysPart<HomeAPart>>,
+    ) = stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)
     SidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
-        modifier = Modifier.sidewaysWall(look, animationsOn),
-        rightEnd = { end(it.rightScale) + moreHeight + HOME_A_END_MARGIN },
+        parts = { parts(it.rightScale) },
+        rightEnd = { columns, stack -> end(columns, stack) + moreHeight + HOME_A_END_MARGIN },
         firstButton = { touch, scale -> HomeASidewaysAction(topRow.action, touch, (SIDEWAYS_BUTTON * scale).dp, topRowActions) },
         accountButton = accountButton,
         left =
@@ -129,11 +136,10 @@ internal fun HomeASidewaysPage(
             } else {
                 null
             },
-    ) { columns ->
+    ) { columns, stack ->
         val metrics = HomeAMetrics(columns.rightScale)
         val pxPerUnit = density.density * metrics.scale
         val scrollUnits: () -> Float = { if (pxPerUnit > 0f) scroll.value / pxPerUnit else 0f }
-        val stack = parts(columns.rightScale)
         stack.forEachIndexed { index, part ->
             val own = part.part == HomeAPart.TODAY || part.part == HomeAPart.NEW
             val shift = if (own) 0f else UPRIGHT_PART_SHIFT
@@ -181,25 +187,29 @@ internal fun HomeASidewaysPage(
                 notice,
                 look,
                 metrics.scale,
-                Modifier.padding(top = metrics.dp(SIDEWAYS_BELOW_BUTTONS)),
+                Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))),
                 onRetry = onRetry,
                 retryEnabled = !busy,
             )
         }
         if (onExplore != null && moreHeight > 0f) {
-            MoreToExplore(state, look, metrics.scale, onExplore, Modifier.offset(y = metrics.dp(end(columns.rightScale))))
+            MoreToExplore(state, look, metrics.scale, onExplore, Modifier.offset(y = metrics.dp(end(columns, stack))))
         }
     }
 }
 
 /** The podcast side's right column. Your shows comes first; with no show followed the new account part takes its place. */
-fun homeAPodcastSidewaysParts(sections: List<HomeAPodcastSection>): List<SidewaysPart<HomeAPodcastPart>> {
+fun homeAPodcastSidewaysParts(
+    sections: List<HomeAPodcastSection>,
+    scale: Float,
+): List<SidewaysPart<HomeAPodcastPart>> {
     val order = listOf(HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO, HomeAPodcastPart.HOW_LONG)
     return sidewaysStack(
         order.mapNotNull { part -> sections.firstOrNull { it.part == part } }.map {
             // The new account part's heading may take two lines, so it goes under the buttons.
             SidewaysPiece(it.part, it.height, PART_GAP, heading = if (it.part == HomeAPodcastPart.NEW_ACCOUNT) null else 0f)
         },
+        scale,
     )
 }
 
@@ -218,17 +228,17 @@ internal fun HomeAPodcastSidewaysPage(
     val density = LocalDensity.current
     val animationsOn = context.animationsOn
     // The How long panel is as tall as its measured text needs, as upright.
-    val rightParts: @Composable (SidewaysColumns) -> Pair<AEmptyLines, List<HomeAPodcastSection>> = { columns ->
+    val rightParts: @Composable (SidewaysColumns) -> Pair<AEmptyLines, List<SidewaysPart<HomeAPodcastPart>>> = { columns ->
         val metrics = HomeAMetrics(columns.rightScale)
         val lines = rememberAEmptyLines(ShowsMetrics(metrics.scale, density.fontScale), metrics)
-        lines to sections(metrics, lines)
+        lines to homeAPodcastSidewaysParts(sections(metrics, lines), metrics.scale)
     }
     SidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
-        modifier = Modifier.sidewaysWall(look, animationsOn),
-        rightEnd = { columns ->
-            (homeAPodcastSidewaysParts(rightParts(columns).second).lastOrNull()?.end ?: SIDEWAYS_BELOW_BUTTONS) + HOME_A_END_MARGIN
+        parts = rightParts,
+        rightEnd = { columns, (_, stack) ->
+            (stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)) + HOME_A_END_MARGIN
         },
         firstButton = { touch, scale -> HomeASidewaysAction(topRow.action, touch, (SIDEWAYS_BUTTON * scale).dp, topRowActions) },
         accountButton = accountButton,
@@ -240,13 +250,12 @@ internal fun HomeAPodcastSidewaysPage(
                 HomeAPodcastSidewaysTitle(look, metrics)
             }
         },
-    ) { columns ->
+    ) { columns, (lines, stack) ->
         val metrics = HomeAMetrics(columns.rightScale)
         val pxPerUnit = density.density * metrics.scale
         val scrollUnits: () -> Float = { if (pxPerUnit > 0f) scroll.value / pxPerUnit else 0f }
-        val (lines, parts) = rightParts(columns)
         val measured = remember(context, lines) { context.with(lines) }
-        homeAPodcastSidewaysParts(parts).forEachIndexed { index, part ->
+        stack.forEachIndexed { index, part ->
             Box(
                 Modifier
                     .offset(y = metrics.dp(part.top))

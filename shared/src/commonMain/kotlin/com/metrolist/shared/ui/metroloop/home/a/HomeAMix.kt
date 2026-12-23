@@ -501,7 +501,7 @@ private fun MixAWhy(
                 if (start >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = look.ink), start, start + seeSongs.length)
             }
         }
-    val ledStyle =
+    val ledDrawn =
         TextStyle(
             color = look.accent,
             fontFamily = font,
@@ -510,42 +510,52 @@ private fun MixAWhy(
             lineHeight = (pose.ledSp * 1.4f).sp,
             letterSpacing = (-0.02).em,
         )
-    val lineSp = pose.bodySp * 1.4f
-    val bodyStyle =
+    val bodyDrawn =
         TextStyle(
             color = why,
             fontFamily = font,
             fontWeight = FontWeight.Normal,
             fontSize = pose.bodySp.sp,
-            lineHeight = lineSp.sp,
+            lineHeight = (pose.bodySp * 1.4f).sp,
         )
     val widthPx = with(density) { metrics.dp(pose.whyWidth).roundToPx() }
     val ledGap = with(density) { metrics.dp(MIX_A_WHY_LED_GAP).toPx() }
     val numbersGap = with(density) { metrics.dp(MIX_A_WHY_NUMBERS_GAP).toPx() }
-    val available = with(density) { metrics.dp(pose.whyMaxHeight).toPx() }
-    val lineHeight = with(density) { lineSp.sp.toPx() }
     val widthConstraint = Constraints(maxWidth = widthPx)
-    val ledHeight = measurer.measure(AnnotatedString("Ag"), ledStyle, maxLines = 1, constraints = widthConstraint).size.height
-    val numbersHeight =
+
+    fun ledTall(style: TextStyle) = measurer.measure(AnnotatedString("Ag"), style, maxLines = 1, constraints = widthConstraint).size.height
+
+    fun numbersTall(style: TextStyle) =
         measurer
             .measure(
                 numbersText,
-                bodyStyle,
+                style,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = pose.numberLines,
                 constraints = widthConstraint,
             ).size.height
+
+    // MetroLoop: T138 sideways the block keeps clear of the cover above it, whatever the text size and the font.
+    val unit = with(density) { metrics.dp(1f).toPx() }
+    val drawnText = if (pose.sideways && unit > 0f) (ledTall(ledDrawn) + numbersTall(bodyDrawn)) / unit else 0f
+    val place = mixAWhyPlace(pose, drawnText, MIX_A_WHY_LED_GAP + MIX_A_WHY_NUMBERS_GAP)
+    val ledStyle = if (place.text < 1f) ledDrawn.smaller(place.text) else ledDrawn
+    val bodyStyle = if (place.text < 1f) bodyDrawn.smaller(place.text) else bodyDrawn
+    val available = with(density) { metrics.dp(place.maxHeight).toPx() }
+    val lineHeight = with(density) { bodyStyle.lineHeight.toPx() }
+    val ledHeight = ledTall(ledStyle)
+    val numbersHeight = numbersTall(bodyStyle)
     val oneMixLines = mixAOneMixLines(available, ledHeight + ledGap + numbersGap + numbersHeight.toFloat(), lineHeight)
     val seeSongsWidth =
         measurer.measure(AnnotatedString(seeSongs), bodyStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size.width
     val touch = with(density) { TOUCH_TARGET_DP.dp.roundToPx() }
-    val bottomPx = with(density) { metrics.dp(pose.whyBottom).roundToPx() }
+    val bottomPx = with(density) { metrics.dp(place.bottom).roundToPx() }
     val leftPx = with(density) { metrics.dp(MIX_A_WHY_LEFT).roundToPx() }
     Box(Modifier.fillMaxSize().zIndex(3f)) {
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = metrics.dp(MIX_A_WHY_LEFT), bottom = metrics.dp(area.height - pose.whyBottom))
+                .padding(start = metrics.dp(MIX_A_WHY_LEFT), bottom = metrics.dp(area.height - place.bottom))
                 .width(metrics.dp(pose.whyWidth)),
         ) {
             Text(
@@ -585,6 +595,8 @@ private fun MixAWhy(
         )
     }
 }
+
+private fun TextStyle.smaller(by: Float) = copy(fontSize = fontSize * by, lineHeight = lineHeight * by)
 
 /** The round play button: the accent with the play icon, 84 across at (288, 574). It waits while the mix is not ready. */
 @Composable

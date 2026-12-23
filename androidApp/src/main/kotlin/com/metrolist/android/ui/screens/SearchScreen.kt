@@ -178,7 +178,7 @@ fun SearchScreen(
     var isTyping by rememberSaveable { mutableStateOf(false) }
     val showsExplore = exploreLook != null && !isTyping && (query.isEmpty() || isResultsPage)
     // MetroLoop: T114 the field above the keyboard; whenever it is away, the bar's search row stands in for it
-    var isEditing by remember { mutableStateOf(false) }
+    var isEditing by rememberSaveable { mutableStateOf(false) } // MetroLoop: T138 kept like isTyping
 
     LaunchedEffect(isResultsPage) {
         onSearchResultsVisible(isResultsPage)

@@ -110,6 +110,22 @@ fun sidewaysFontScale(
     scale: Float,
 ): Float = minOf(fontScale, SIDEWAYS_MAX_FONT) * minOf(1f, scale)
 
+/**
+ * How much taller than drawn a plain sp size comes out against the column's own units, where [columnFontScale] is the text size
+ * inside the column ([sidewaysFontScale]) at [scale]. A small column's text size is below 1 while its text still follows the
+ * phone's setting, so a rule about large text has to ask this and not the text size itself.
+ */
+fun sidewaysTextFactor(
+    columnFontScale: Float,
+    scale: Float,
+): Float = if (scale > 0f) columnFontScale / scale else 1f
+
+/** The size to ask for, so text drawn at [sp] never takes more units than drawn, for words with something right under them. */
+fun sidewaysFixedSp(
+    sp: Float,
+    textFactor: Float,
+): Float = sp / maxOf(1f, textFactor)
+
 /** One part of the right column: [top] and [height] in design units. */
 data class SidewaysPart<T>(
     val part: T,
@@ -122,7 +138,7 @@ data class SidewaysPart<T>(
 /** Where a part's heading line starts under the top of the screen, beside the two round buttons. */
 const val SIDEWAYS_HEADING_TOP = 36f
 
-/** Where a part with no room for the buttons in its own first line starts: below them. */
+/** Where a part with no room for the buttons in its own first line starts: below them, see [sidewaysBelowButtons]. */
 const val SIDEWAYS_BELOW_BUTTONS = 82f
 
 /** The two round buttons at the right column's top: their size, the space between them, and the gap to the screen's edge. */
@@ -140,6 +156,10 @@ fun sidewaysButtonsWidth(scale: Float): Float {
     return 2 * sidewaysButtonDp(scale) / scale + SIDEWAYS_BUTTON_GAP + SIDEWAYS_BUTTONS_RIGHT
 }
 
+/** [SIDEWAYS_BELOW_BUTTONS] at [scale]: in a very narrow column the 48 dp buttons reach further down than drawn. */
+fun sidewaysBelowButtons(scale: Float): Float =
+    if (scale > 0f) maxOf(SIDEWAYS_BELOW_BUTTONS, sidewaysButtonDp(scale) / scale) else SIDEWAYS_BELOW_BUTTONS
+
 /** How far down the round buttons start, in dp. Where they are big for their column they start higher, to end above the parts. */
 fun sidewaysButtonsTopDp(scale: Float): Float =
     minOf(SIDEWAYS_BUTTONS_TOP * scale, SIDEWAYS_BELOW_BUTTONS * scale - sidewaysButtonDp(scale)).coerceAtLeast(0f)
@@ -153,18 +173,23 @@ data class SidewaysPiece<T>(
 )
 
 /**
- * Stacks [pieces] in the right column. The first one's heading stands on the buttons' line; a first part without such a line
- * goes below the buttons. After that each part keeps its gap.
+ * Stacks [pieces] in the right column at [scale]. The first one's heading stands on the buttons' line; a first part without such
+ * a line goes below the buttons. Where the buttons reach further down than drawn, both go down as much. After that each part
+ * keeps its gap.
  */
-fun <T> sidewaysStack(pieces: List<SidewaysPiece<T>>): List<SidewaysPart<T>> {
+fun <T> sidewaysStack(
+    pieces: List<SidewaysPiece<T>>,
+    scale: Float,
+): List<SidewaysPart<T>> {
+    val below = sidewaysBelowButtons(scale)
     val out = ArrayList<SidewaysPart<T>>(pieces.size)
     pieces.forEach { piece ->
         val before = out.lastOrNull()
         val top =
             when {
                 before != null -> before.end + piece.gap
-                piece.heading != null -> SIDEWAYS_HEADING_TOP - piece.heading
-                else -> SIDEWAYS_BELOW_BUTTONS
+                piece.heading != null -> SIDEWAYS_HEADING_TOP - piece.heading + below - SIDEWAYS_BELOW_BUTTONS
+                else -> below
             }
         out += SidewaysPart(piece.part, top, piece.height)
     }

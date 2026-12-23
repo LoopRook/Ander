@@ -15,6 +15,7 @@ import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.scrobble.ScrobbleProvider
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
+import com.metrolist.shared.settings.MetroLoopDevice
 import com.metrolist.shared.settings.MetroLoopOverriddenRow
 import com.metrolist.shared.settings.MetroLoopPlayerLayout
 import com.metrolist.shared.settings.MetroLoopPresets
@@ -24,8 +25,10 @@ import com.metrolist.shared.settings.applyMetroLoopStyle
 import com.metrolist.shared.settings.isOverriddenByMetroLoop
 import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
+import com.metrolist.shared.ui.metroloop.home.anderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.anderHomeUpright
 import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow
 import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
@@ -99,12 +102,15 @@ class MetroLoopSettingsPagesTest {
         size: Int = 400,
         height: Int = size,
         upright: Boolean = false,
+        ourSideways: Boolean = false,
         content: @Composable () -> T,
     ): T {
         var value: T? = null
         // T123: the app tells Settings whether it draws Mural or Slate right now
         ImageComposeScene(width = size, height = height) {
-            CompositionLocalProvider(LocalAnderHomeUpright provides upright) { value = content() }
+            CompositionLocalProvider(LocalAnderHomeUpright provides upright, LocalAnderHomeSideways provides ourSideways) {
+                value = content()
+            }
         }.use { scene ->
             val end = System.nanoTime() + 20_000_000_000L
             while (value?.let(ready) != true && System.nanoTime() < end) {
@@ -139,13 +145,27 @@ class MetroLoopSettingsPagesTest {
                 landscape = isSidewaysWindow(size, height),
                 smallestScreenWidthDp = smallestScreenWidthDp,
             )
-        return composed(ready = { it.worded() }, size = size, height = height, upright = upright) {
+        // T138: the app gives this only while Mural or Slate is chosen
+        val ourSideways =
+            Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST &&
+                anderHomeSideways(
+                    navigationRail = true,
+                    touch = true,
+                    desktopUi = false,
+                    desktopLayout = deskMode,
+                    landscape = isSidewaysWindow(size, height),
+                    smallestScreenWidthDp = smallestScreenWidthDp,
+                )
+        return composed(ready = { it.worded() }, size = size, height = height, upright = upright, ourSideways = ourSideways) {
             rememberMetrolistSettingsRegistry(host, 0)
         }
     }
 
-    /** T123: a phone held sideways, where Metrolist's screens are drawn whatever the home style. */
-    private fun sideways(host: SharedSettingsHost = host()) = sorted(size = 700, height = 400, host = host)
+    /** A phone held sideways: with Mural or Slate their own Home, rail and mini player (T138), with the Classic look Metrolist's. */
+    private fun sideways() = sorted(size = 700, height = 400)
+
+    /** A tablet, where Metrolist's screens are drawn whatever the home style. */
+    private fun tablet(host: SharedSettingsHost = host()) = sorted(size = 1200, height = 800, host = host)
 
     /** T123: the classic bar's rows, which Mural's and Slate's own bar replaces upright. */
     private val barRows = setOf("slimNavigation", "floatingNavigation", "forceBottomNavBar", "miniPlayerType", "miniPlayerBackground")
@@ -182,6 +202,17 @@ class MetroLoopSettingsPagesTest {
         return isOverriddenByMetroLoop(lock, Settings.shared.metroLoopStyleOptions())
     }
 
+    /**
+     * T138: the same on a phone held sideways. The row that keeps the bottom bar takes our rail away there, and the player is the
+     * classic one but for its progress bar.
+     */
+    private fun withoutEffectSideways(row: String): Boolean {
+        if (row == "forceBottomNavBar") return false
+        val lock = playerRowLocks[row] ?: return classicOnly(row)
+        val device = MetroLoopDevice(phone = true, portrait = false)
+        return isOverriddenByMetroLoop(lock, Settings.shared.metroLoopStyleOptions(), device = device)
+    }
+
     /** T123: the player looks a user can have beside Mural or Slate, the two presets and two Custom mixes. */
     private val playerLooks =
         mapOf(
@@ -196,8 +227,9 @@ class MetroLoopSettingsPagesTest {
         size: Int = 400,
         height: Int = size,
         upright: Boolean = false,
+        ourSideways: Boolean = false,
     ): SettingsUiRegistry =
-        composed(ready = { it.worded() }, size = size, height = height, upright = upright) {
+        composed(ready = { it.worded() }, size = size, height = height, upright = upright, ourSideways = ourSideways) {
             val builder = SettingsUiRegistryBuilder()
             builder.registerAppearanceSettings(host())
             builder.registerPlaybackSettings(host())
@@ -235,7 +267,7 @@ class MetroLoopSettingsPagesTest {
 
     /**
      * T123: upright with Mural or Slate, exactly the rows that do nothing there go (an unlocked player row that went would fail
-     * here); sideways and with the Classic look none.
+     * here), and T138 the same sideways; with the Classic look none.
      */
     @Test
     fun noRowIsLostOrDoubled() =
@@ -245,7 +277,10 @@ class MetroLoopSettingsPagesTest {
                 // T131: some rows are registered only while Mural or Slate is drawn, so each screen has its own "before"
                 val classic = registered().rows()
                 assertTrue(classic.size > 100, "$name $look: only ${classic.size} rows registered")
-                assertEquals(classic.sorted(), sideways().rows().sorted(), "$name $look sideways")
+                val ours = Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
+                val lying = registered(700, 400, ourSideways = ours).rows()
+                val left = if (ours) lying.filterNot(::withoutEffectSideways) else lying
+                assertEquals(left.sorted(), sideways().rows().sorted(), "$name $look sideways")
                 val before = registered(upright = true).rows()
                 val kept =
                     if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) {
@@ -259,7 +294,7 @@ class MetroLoopSettingsPagesTest {
 
     /**
      * T123: the app draws the classic screens on a tablet (also in a narrow split-screen pane, which keeps the tablet's smallest
-     * width), in desk mode or with a mouse, and on a phone held sideways, so no row goes there whatever the home style.
+     * width) and in desk mode or with a mouse, so no row goes there whatever the home style.
      */
     @Test
     fun whereTheClassicScreensAreDrawnNothingIsHidden() {
@@ -270,7 +305,6 @@ class MetroLoopSettingsPagesTest {
                 "tablet, split screen" to ((400 to 750) to { sorted(size = 400, height = 750, smallestScreenWidthDp = 800) }),
                 "tablet, upright" to ((900 to 1200) to { sorted(size = 900, height = 1200) }),
                 "phone, desk mode" to ((400 to 800) to { sorted(deskMode = true) }),
-                "phone, sideways" to ((700 to 400) to { sideways() }),
             )
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
             Settings.shared.metroLoopHomeStyle = style
@@ -333,15 +367,15 @@ class MetroLoopSettingsPagesTest {
                 assertNotNull(upright[SettingsPageId.PLAYER_STYLE]).groups.map { it.id },
                 "$style",
             )
-            // they still work sideways, where Metrolist's screens are drawn
-            // (miniPlayerBackground is only registered for some mini player types)
-            val sideways = sideways().rows()
-            val registered = registered().rows()
-            assertEquals(
-                emptyList(),
-                (bar + anderPlayer + "homeSection:one").filter { it in registered && it !in sideways },
-                "$style sideways",
-            )
+            // T138: sideways our Home, rail and mini player are there too, but the player is the classic one with our progress bar
+            val sideways = sideways()
+            val lying = sideways.rows()
+            val gone = (bar - "forceBottomNavBar") + "homeSection:one" + "sliderStyle" + "sliderThickness"
+            assertEquals(emptyList(), gone.filter { it in lying }, "$style sideways")
+            assertTrue(lying.none { it.startsWith("showExpressiveMiniPlayer") }, "$style sideways")
+            assertNull(sideways[SettingsPageId.ANDER_HOME_SECTIONS], "$style sideways")
+            val stays = (anderPlayer - "sliderStyle" - "sliderThickness") + "forceBottomNavBar" + "playerBackground"
+            assertEquals(emptyList(), stays.filterNot { it in lying }, "$style sideways")
         }
         // with Metrolist's own player the player rows work, so they stay even beside Mural
         Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
@@ -406,13 +440,13 @@ class MetroLoopSettingsPagesTest {
         )
     }
 
-    /** T133: sideways Mural colors the app over Metrolist's bar: that bar's rows stay with the tabs, the classic look sits low. */
+    /** T133: on a tablet Mural colors the app over Metrolist's bar: that bar's rows stay with the tabs, the classic look sits low. */
     @Test
-    fun sidewaysInMuralTheClassicLookSitsLowAndItsBarRowsStay() {
+    fun onATabletInMuralTheClassicLookSitsLowAndItsBarRowsStay() {
         Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
         val mural = resolveHomeLook(HomeLookInput(HomeStyle.HOME_A))
         val registry =
-            composed(ready = { it.worded() }, size = 700, height = 400) {
+            composed(ready = { it.worded() }, size = 1200, height = 800) {
                 var inner: SettingsUiRegistry? = null
                 CompositionLocalProvider(LocalHomeLook provides mural) { inner = rememberMetrolistSettingsRegistry(host(), 0) }
                 assertNotNull(inner)
@@ -427,7 +461,20 @@ class MetroLoopSettingsPagesTest {
         assertTrue(SettingsPageId.APPEARANCE in registry.rootGroups.last().pages)
         assertNotNull(assertNotNull(registry[SettingsPageId.APPEARANCE]).groups.single().description)
         assertEquals(SettingsPageId.ANDER_HOME_TABS, registry.pageOf("slimNavigation"))
-        assertEquals(sideways().rows().sorted(), registry.rows().sorted())
+        assertEquals(tablet().rows().sorted(), registry.rows().sorted())
+    }
+
+    /** T138: a phone held sideways has our Home and rail: the one bar row that still works there stands with the tabs. */
+    @Test
+    fun sidewaysOurHomeKeepsTheBottomBarRowWithTheTabs() {
+        for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
+            Settings.shared.metroLoopHomeStyle = style
+            val registry = sideways()
+            assertEquals(SettingsPageId.ANDER_HOME_TABS, registry.pageOf("forceBottomNavBar"), "$style")
+            assertEquals(SettingsPageId.ANDER_HOME_TABS, registry.pageOf("voiceSearch"), "$style")
+            assertTrue(SettingsPageId.APPEARANCE in registry.rootGroups.last().pages, "$style")
+            assertEquals(listOf("theme"), assertNotNull(registry[SettingsPageId.APPEARANCE]).groups.map { it.id }, "$style")
+        }
     }
 
     @Test
@@ -449,14 +496,14 @@ class MetroLoopSettingsPagesTest {
         assertEquals(1, registry.rootGroups.flatMap { it.pages }.count { it == SettingsPageId.APPEARANCE })
     }
 
-    /** T131: sideways Metrolist's screens are drawn whatever the style, so these sit where they do with its Home. */
+    /** T131: on a tablet Metrolist's screens are drawn whatever the style, so these sit where they do with its Home. */
     @Test
-    fun sidewaysTheBarRowsSitInTheirUsualPlaces() {
+    fun onATabletTheBarRowsSitInTheirUsualPlaces() {
         val bar = listOf("slimNavigation", "floatingNavigation", "forceBottomNavBar", "miniPlayerType", "miniPlayerBackground")
         Settings.shared.miniPlayerType = MiniPlayerType.MODERN
         for (style in HomeStyle.entries) {
             Settings.shared.metroLoopHomeStyle = style
-            val registry = sideways()
+            val registry = tablet()
             assertEquals(
                 List(3) { SettingsPageId.ANDER_HOME_TABS } + List(2) { SettingsPageId.MINI_PLAYER_STYLE },
                 bar.map { registry.pageOf(it) },
@@ -475,9 +522,12 @@ class MetroLoopSettingsPagesTest {
             Settings.shared.miniPlayerType = type
             Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
             assertEquals(listOf("playVideosInMiniPlayer") + ours, sorted().rowsOn(SettingsPageId.MINI_PLAYER_STYLE), "$type")
+            // T138: our mini player is there sideways too
+            assertEquals(listOf("playVideosInMiniPlayer") + ours, sideways().rowsOn(SettingsPageId.MINI_PLAYER_STYLE), "$type sideways")
         }
         Settings.shared.miniPlayerType = MiniPlayerType.EXPRESSIVE
-        assertEquals(SettingsPageId.MINI_PLAYER_STYLE, sideways().pageOf("showExpressiveMiniPlayerNextButton"))
+        val tablet = tablet()
+        assertEquals(SettingsPageId.MINI_PLAYER_STYLE, tablet.pageOf("showExpressiveMiniPlayerNextButton"))
         Settings.shared.metroLoopHomeStyle = HomeStyle.METROLIST
         val registry = sorted()
         assertEquals(SettingsPageId.MINI_PLAYER_STYLE, registry.pageOf("showExpressiveMiniPlayerNextButton"))
@@ -509,8 +559,8 @@ class MetroLoopSettingsPagesTest {
     @Test
     fun aPageThatGoesLeavesTheStack() {
         val open = listOf("ANDER_HOME", "ANDER_HOME_SECTIONS")
-        assertEquals(open, sideways().withoutMissingPages(open))
-        val emptied = sideways(host = host().copy(homeSections = emptyList()))
+        assertEquals(open, tablet().withoutMissingPages(open))
+        val emptied = tablet(host = host().copy(homeSections = emptyList()))
         assertNull(emptied[SettingsPageId.ANDER_HOME_SECTIONS])
         assertEquals(listOf("ANDER_HOME"), emptied.withoutMissingPages(open))
     }
@@ -525,7 +575,7 @@ class MetroLoopSettingsPagesTest {
     @Test
     fun theRowsSitWhereTheApprovedPageShowedThem() {
         Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A
-        val registry = sideways() // T123: every row shows sideways
+        val registry = tablet() // T123, T138: every row shows on a tablet
         assertEquals(
             listOf(
                 "metroloopPlayerStyle",

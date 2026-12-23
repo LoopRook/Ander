@@ -265,6 +265,8 @@ fun BoxScope.SidewaysBar(
         backdrop = backdrop,
         progress = progress,
         side = SIDEWAYS_BAR_SIDE.dp,
+        // The page has no wall of its own to blur; down here the wall has settled into its floor.
+        pageColor = look.floor,
         modifier =
             modifier
                 .align(Alignment.BottomCenter)

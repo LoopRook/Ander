@@ -99,6 +99,7 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
 import com.metrolist.shared.ui.metroloop.home.picks.describe
+import com.metrolist.shared.ui.metroloop.home.sidewaysTextFactor
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
@@ -177,8 +178,8 @@ fun HomeAToday(
     val date = todayDateText(rememberTodayDate())
     // MetroLoop: T138 a phone held sideways has a wide, low card.
     val sideways = area.sideways
-    val fontScale = LocalDensity.current.fontScale
-    val size = remember(sideways?.width, fontScale) { sideways?.let { todayASidewaysCard(it.width, fontScale) } ?: TodayAUprightCard }
+    val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
+    val size = remember(sideways?.width, textFactor) { sideways?.let { todayASidewaysCard(it.width, textFactor) } ?: TodayAUprightCard }
 
     Box(Modifier.fillMaxSize()) {
         Text(

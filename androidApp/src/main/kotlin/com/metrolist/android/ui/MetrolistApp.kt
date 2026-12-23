@@ -15,6 +15,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap // MetroLoop: T138
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -1266,6 +1267,13 @@ fun MetrolistApp(
         }
         val menuAnchor = rememberCursorContextMenuState()
         val navigationMotion = rememberNavigationMotion()
+        // MetroLoop: T138 the wall comes and goes with the page's own fade
+        val sidewaysWallAmount =
+            animateFloatAsState(
+                targetValue = if (sidewaysWallShown) 1f else 0f,
+                animationSpec = if (navigationMotion.enabled) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
+                label = "sidewaysWall",
+            )
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
@@ -1784,7 +1792,7 @@ fun MetrolistApp(
                                 navigationSuiteType = navigationSuiteType,
                                 navigationVisible = shouldShowNavigationBar,
                                 containerColor =
-                                    Color.Transparent.takeIf { sidewaysWallShown } // MetroLoop: T138
+                                    Color.Transparent.takeIf { sidewaysLook != null } // MetroLoop: T138 sidewaysWall fills it
                                         ?: homeLook?.background
                                         ?: if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface, // MetroLoop: T39
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
@@ -1858,8 +1866,8 @@ fun MetrolistApp(
                                         .fillMaxSize()
                                         .then(
                                             // MetroLoop: T138 one wall behind the rail, the page and the room beside a cutout
-                                            if (sidewaysLook != null && sidewaysWallShown) {
-                                                Modifier.sidewaysWall(sidewaysLook, animationsOn = true)
+                                            if (sidewaysLook != null) {
+                                                Modifier.sidewaysWall(sidewaysLook, navigationMotion.enabled) { sidewaysWallAmount.value }
                                             } else {
                                                 Modifier
                                             },

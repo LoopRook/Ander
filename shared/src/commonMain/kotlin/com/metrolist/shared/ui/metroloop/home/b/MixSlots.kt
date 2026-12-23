@@ -69,7 +69,7 @@ private val SidewaysBack = slot(44f, 154f, 100f, -70f)
 private val SidewaysHidden = slot(120f, 184f, 60f, -200f, shown = false)
 private val SidewaysFloatingFront =
     listOf(
-        slot(334f, 50f, 66f, 20f),
+        slot(334f, 48f, 66f, 20f),
         slot(264f, 150f, 66f, 32f),
         slot(342f, 160f, 60f, 26f),
     )
@@ -77,11 +77,17 @@ private val SidewaysCubeFront =
     listOf(
         slot(334f, 44f, 48f, 40f, rotateY = 24f),
         slot(262f, 124f, 48f, 40f, rotateY = -14f),
-        slot(342f, 158f, 48f, 40f, rotateY = -30f),
+        slot(342f, 152f, 48f, 40f, rotateY = -30f),
     )
 
 /** T138: how wide the name under a sideways front cover may get: narrow enough that no cover or other name stands on it. */
 internal const val MIX_SIDEWAYS_LABEL_WIDTH = 76f
+
+/** T138: that name's own line height in sp: the theme's is much taller than the words and would reach the panel under them. */
+internal const val MIX_SIDEWAYS_LABEL_LINE = 15.6f
+
+/** T138: how much lower that shorter line starts, so the words stand where they were drawn. */
+internal const val MIX_SIDEWAYS_LABEL_LOWER = 4.2f
 
 /** T138: [mixSlots] for a phone held sideways. */
 fun mixSidewaysSlots(

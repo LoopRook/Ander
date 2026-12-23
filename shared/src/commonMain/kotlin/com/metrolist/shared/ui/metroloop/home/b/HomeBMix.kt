@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -89,6 +90,8 @@ import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.sidewaysFixedSp
+import com.metrolist.shared.ui.metroloop.home.sidewaysTextFactor
 import com.metrolist.shared.ui.metroloop.home.starterCover
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -119,7 +122,7 @@ private const val SIDEWAYS_WHEEL_WIDTH = 153f
 private const val SIDEWAYS_WHEEL_PAD = 12f
 
 /** T138: what stands elsewhere, or is smaller, when the phone is held sideways. Design units and sp. */
-private class MixBPose(
+internal class MixBPose(
     val width: Float,
     val height: Float,
     val titleLeft: Float,
@@ -127,6 +130,8 @@ private class MixBPose(
     val ledLeft: Float,
     val ledTop: Float,
     val ledSp: Float,
+    /** The line height of "Led by", or 0 to leave it to the theme. */
+    val ledLine: Float,
     val ledWidth: Float,
     val titleFixed: Boolean,
     val infoLeft: Float,
@@ -154,6 +159,7 @@ private val MixBUpright =
         ledLeft = 22f,
         ledTop = 160f,
         ledSp = 16f,
+        ledLine = 0f,
         ledWidth = MIX_WIDTH - 44f,
         titleFixed = false,
         infoLeft = 240f,
@@ -172,15 +178,16 @@ private val MixBUpright =
         playIcon = 44f,
     )
 
-private val MixBSideways =
+internal val MixBSideways =
     MixBPose(
         width = SIDEWAYS_LEFT_WIDTH,
         height = SIDEWAYS_LEFT_HEIGHT,
         titleLeft = 18f,
         titleTop = 16f,
         ledLeft = 20f,
-        ledTop = 69f,
+        ledTop = 71f,
         ledSp = 14f,
+        ledLine = 17.5f,
         ledWidth = 272f, // up to the first front cover
         titleFixed = true,
         infoLeft = 206f,
@@ -198,6 +205,12 @@ private val MixBSideways =
         playSize = 66f,
         playIcon = 30f,
     )
+
+/** The title's size in sp, which is also its line height. */
+internal const val MIX_B_TITLE_SP = 52f
+
+/** T138: how much the info panel grows upwards at [textFactor] ([sidewaysTextFactor]). */
+internal fun MixBPose.infoGrowth(textFactor: Float): Float = infoGrow * maxOf(0f, textFactor - 1f)
 
 private val MoveEasing = CubicBezierEasing(0.22f, 0.8f, 0.26f, 1f)
 private val PanelInk = Color(0xFF141517)
@@ -333,6 +346,7 @@ fun HomeBMix(
                     cubeSides = cubeSides,
                     back = !front && !isLead,
                     labelWidth = if (sideways) MIX_SIDEWAYS_LABEL_WIDTH else LABEL_WIDTH,
+                    sideways = sideways,
                     onTap =
                         if (!slot.shown) {
                             null
@@ -372,7 +386,8 @@ private fun MixTitle(
     val font = homeFontFamily()
     // MetroLoop: T138 sideways the line under the title is close below it, so there the title does not follow the text size.
     val fixed = pose.titleFixed && leader != null
-    val titleSp = if (fixed) 52f / maxOf(1f, LocalDensity.current.fontScale) else 52f
+    val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
+    val titleSp = if (fixed) sidewaysFixedSp(MIX_B_TITLE_SP, textFactor) else MIX_B_TITLE_SP
     Text(
         stringResource(Res.string.metroloop_picks_mix),
         modifier = Modifier.offset(metrics.dp(pose.titleLeft), metrics.dp(pose.titleTop)),
@@ -397,6 +412,7 @@ private fun MixTitle(
         fontFamily = font,
         fontWeight = FontWeight.Normal,
         fontSize = pose.ledSp.sp,
+        lineHeight = if (pose.ledLine > 0f) pose.ledLine.sp else TextUnit.Unspecified,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -413,9 +429,9 @@ private fun MixInfoPanel(
 ) {
     val font = homeFontFamily()
     // MetroLoop: T138 the lower sideways panel grows upwards with the phone's text size; the big number stays as drawn.
-    val fontScale = LocalDensity.current.fontScale
-    val numberSp = if (pose.infoGrow > 0f) pose.infoSp / maxOf(1f, fontScale) else pose.infoSp
-    val grow = pose.infoGrow * maxOf(0f, fontScale - 1f)
+    val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
+    val numberSp = if (pose.infoGrow > 0f) sidewaysFixedSp(pose.infoSp, textFactor) else pose.infoSp
+    val grow = pose.infoGrowth(textFactor)
     Box(
         Modifier
             .offset(metrics.dp(pose.infoLeft), metrics.dp(pose.infoTop - grow))
@@ -562,6 +578,7 @@ private fun MixCover(
     cubeSides: HomeCubeSides,
     back: Boolean,
     labelWidth: Float,
+    sideways: Boolean,
     onTap: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
@@ -629,8 +646,9 @@ private fun MixCover(
         }
     }
     if (mixLook != HomeMixLook.NAMES) {
-        val drop = if (cubes) CUBE_LABEL_DROP else FLOATING_LABEL_DROP
-        MixFrontLabel(artist.name, motion, slot.z, front, look, metrics, ppu, drop, labelWidth)
+        val drop = (if (cubes) CUBE_LABEL_DROP else FLOATING_LABEL_DROP) + if (sideways) MIX_SIDEWAYS_LABEL_LOWER else 0f
+        val line = if (sideways) MIX_SIDEWAYS_LABEL_LINE.sp else TextUnit.Unspecified
+        MixFrontLabel(artist.name, motion, slot.z, front, look, metrics, ppu, drop, labelWidth, line)
     }
 }
 
@@ -646,6 +664,7 @@ private fun MixFrontLabel(
     ppu: Float,
     drop: Float,
     labelWidth: Float,
+    line: TextUnit,
 ) {
     val visible = animateFloatAsState(if (front) 1f else 0f, tween(FADE_MS), label = "mixLabel")
     Text(
@@ -663,6 +682,7 @@ private fun MixFrontLabel(
         fontFamily = homeFontFamily(),
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
+        lineHeight = line,
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
