@@ -205,6 +205,7 @@ private fun MetroLoopLikeButton(
     onToggleLike: () -> Unit,
     squish: Boolean,
     modifier: Modifier = Modifier,
+    size: Dp = MetroLoopRoundButtonSize,
 ) {
     val haptics = rememberMetrolistHaptics()
     MetroLoopRoundButton(
@@ -217,6 +218,7 @@ private fun MetroLoopLikeButton(
         squish = squish,
         active = isLiked,
         modifier = modifier,
+        size = size,
     )
 }
 
@@ -236,10 +238,11 @@ private fun MetroLoopModeButton(
     active: Boolean,
     contentColor: Color,
     squish: Boolean,
+    size: Dp,
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(MetroLoopRoundButtonSize).pressSquish(squish).semantics { selected = active },
+        modifier = Modifier.size(size).pressSquish(squish).semantics { selected = active },
     ) {
         Icon(
             icon,
@@ -268,7 +271,10 @@ fun MetroLoopPlayerControls(
     playButtonSize: Dp,
     modifier: Modifier = Modifier,
     playPauseFocusRequester: FocusRequester? = null,
+    skipButtonSize: Dp = MetroLoopSideControlSize,
+    modeButtonSize: Dp = MetroLoopRoundButtonSize,
 ) {
+    val skipIconSize = minOf(40.dp, skipButtonSize)
     val haptics = rememberMetrolistHaptics()
     val loadingText = stringResource(Res.string.loading)
     val playPauseText = stringResource(if (isPlaying) Res.string.pause else Res.string.play)
@@ -290,19 +296,20 @@ fun MetroLoopPlayerControls(
             active = isShuffleOn,
             contentColor = contentColor,
             squish = squish,
+            size = modeButtonSize,
         )
         IconButton(
             onClick = {
                 haptics.perform(HapticEvent.PRESS)
                 onSkipPrevious()
             },
-            modifier = Modifier.size(MetroLoopSideControlSize).pressSquish(squish),
+            modifier = Modifier.size(skipButtonSize).pressSquish(squish),
         ) {
             Icon(
                 MetrolistIcons.Rounded.SkipPrevious,
                 contentDescription = stringResource(Res.string.previous),
                 tint = contentColor,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(skipIconSize),
             )
         }
         FilledIconButton(
@@ -336,13 +343,13 @@ fun MetroLoopPlayerControls(
                 haptics.perform(HapticEvent.PRESS)
                 onSkipNext()
             },
-            modifier = Modifier.size(MetroLoopSideControlSize).pressSquish(squish),
+            modifier = Modifier.size(skipButtonSize).pressSquish(squish),
         ) {
             Icon(
                 MetrolistIcons.Rounded.SkipNext,
                 contentDescription = stringResource(Res.string.next),
                 tint = contentColor,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(skipIconSize),
             )
         }
         MetroLoopModeButton(
@@ -355,6 +362,7 @@ fun MetroLoopPlayerControls(
             active = repeatMode != 0,
             contentColor = contentColor,
             squish = squish,
+            size = modeButtonSize,
         )
     }
 }
@@ -373,6 +381,10 @@ fun MetroLoopActionRow(
     onMenuClick: () -> Unit,
     squish: Boolean,
     modifier: Modifier = Modifier,
+    isLiked: Boolean = false,
+    onToggleLike: () -> Unit = {},
+    buttonSize: Dp = MetroLoopRoundButtonSize,
+    gap: Dp = 16.dp,
 ) {
     val haptics = rememberMetrolistHaptics()
     val playerConnection = LocalPlayerSession.current
@@ -384,11 +396,15 @@ fun MetroLoopActionRow(
     val isMuted = volume <= 0.01f
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         plan.row.forEach { action ->
             when (action) {
+                MetroLoopRowAction.LIKE -> {
+                    MetroLoopLikeButton(isLiked = isLiked, onToggleLike = onToggleLike, squish = squish, size = buttonSize)
+                }
+
                 MetroLoopRowAction.LYRICS -> {
                     MetroLoopRoundButton(
                         onClick = {
@@ -398,6 +414,7 @@ fun MetroLoopActionRow(
                         icon = MetrolistIcons.Default.Lyrics,
                         contentDescription = stringResource(Res.string.lyrics),
                         squish = squish,
+                        size = buttonSize,
                         active = isLyricsVisible,
                     )
                 }
@@ -411,6 +428,7 @@ fun MetroLoopActionRow(
                         icon = MetrolistIcons.Default.Bedtime,
                         contentDescription = sleepTimerContentDescription(sleepTimerState),
                         squish = squish,
+                        size = buttonSize,
                         active = sleepTimerState.isActive,
                     )
                 }
@@ -433,6 +451,7 @@ fun MetroLoopActionRow(
                             },
                         contentDescription = stringResource(if (isMuted) Res.string.unmute else Res.string.mute),
                         squish = squish,
+                        size = buttonSize,
                     )
                 }
 
@@ -445,6 +464,7 @@ fun MetroLoopActionRow(
                         icon = MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = stringResource(Res.string.queue),
                         squish = squish,
+                        size = buttonSize,
                     )
                 }
 
@@ -457,6 +477,7 @@ fun MetroLoopActionRow(
                         icon = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
                         contentDescription = stringResource(Res.string.cast),
                         squish = squish,
+                        size = buttonSize,
                         active = isCasting,
                         modifier = Modifier.navigationPopupSource(),
                     )
@@ -471,6 +492,7 @@ fun MetroLoopActionRow(
                         icon = MetrolistIcons.Outlined.Tune,
                         contentDescription = stringResource(Res.string.more_options),
                         squish = squish,
+                        size = buttonSize,
                         modifier = Modifier.navigationPopupSource(),
                     )
                 }
@@ -491,6 +513,7 @@ fun MetroLoopTitleActions(
     modifier: Modifier = Modifier,
     isLiked: Boolean = false,
     onToggleLike: () -> Unit = {},
+    buttonSize: Dp = MetroLoopRoundButtonSize,
 ) {
     val haptics = rememberMetrolistHaptics()
     Row(
@@ -509,6 +532,7 @@ fun MetroLoopTitleActions(
                         icon = if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
                         contentDescription = stringResource(if (isLyricsExpanded) Res.string.collapse else Res.string.expand),
                         squish = squish,
+                        size = buttonSize,
                     )
                 }
 
@@ -521,12 +545,13 @@ fun MetroLoopTitleActions(
                         icon = MetrolistIcons.Default.MoreHoriz,
                         contentDescription = stringResource(Res.string.more_lyrics_options),
                         squish = squish,
+                        size = buttonSize,
                         modifier = Modifier.navigationPopupSource(),
                     )
                 }
 
                 MetroLoopTitleAction.LIKE -> {
-                    MetroLoopLikeButton(isLiked = isLiked, onToggleLike = onToggleLike, squish = squish)
+                    MetroLoopLikeButton(isLiked = isLiked, onToggleLike = onToggleLike, squish = squish, size = buttonSize)
                 }
 
                 MetroLoopTitleAction.PLAYER_MENU -> {
@@ -538,6 +563,7 @@ fun MetroLoopTitleActions(
                         icon = MetrolistIcons.Default.MoreVert,
                         contentDescription = stringResource(Res.string.more_options),
                         squish = squish,
+                        size = buttonSize,
                         modifier = Modifier.navigationPopupSource(),
                     )
                 }
@@ -573,6 +599,7 @@ fun MetroLoopCodecBadge(
     label: MetroLoopCodecLabel?,
     contentColor: Color,
     modifier: Modifier = Modifier,
+    centered: Boolean = true,
 ) {
     if (label == null) return
     val text =
@@ -584,7 +611,7 @@ fun MetroLoopCodecBadge(
         color = contentColor.copy(alpha = 0.75f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Center,
+        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
         modifier = modifier.fillMaxWidth(),
     )
 }

@@ -89,7 +89,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -121,6 +123,8 @@ import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.readableInk // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.softInk // MetroLoop: T133
+import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.paneBottomInset // MetroLoop: T134
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
@@ -613,7 +617,21 @@ private fun SettingsNavigationPane(
     val metrics = settingsLookMetrics()
     val paneSide = if (look == null) 20.dp else 0.dp
     val paneBottom = if (look == null) 16.dp else 0.dp
-    Column(modifier = modifier.padding(start = paneSide, top = 16.dp, end = paneSide, bottom = paneBottom)) {
+    // MetroLoop: T134 no room for the mini player where it is a card that ends beside this pane
+    val dock = LocalMiniPlayerDock.current
+    var paneEdges by remember { mutableStateOf(0f..0f) }
+    val paneInset =
+        if (dock == null) {
+            bottomContentPadding
+        } else {
+            paneBottomInset(paneEdges.start, paneEdges.endInclusive, dock.edges(), bottomContentPadding, dock.clearInset)
+        }
+    val placed =
+        modifier.onGloballyPositioned {
+            val left = it.positionInWindow().x
+            paneEdges = left..(left + it.size.width)
+        }
+    Column(modifier = placed.padding(start = paneSide, top = 16.dp, end = paneSide, bottom = paneBottom)) {
         var query by rememberSaveable { mutableStateOf("") }
         SettingsSearchField(
             query = query,
@@ -626,7 +644,7 @@ private fun SettingsNavigationPane(
             DragScrollableColumn(
                 state = navigationListState,
                 modifier = Modifier.fillMaxSize().desktopArrowScroll(navigationListState),
-                contentPadding = PaddingValues(bottom = bottomContentPadding + 16.dp - paneBottom),
+                contentPadding = PaddingValues(bottom = paneInset + 16.dp - paneBottom),
                 verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
             ) {
                 registry.rootGroups.filter { it.pages.isNotEmpty() }.forEachIndexed { groupIndex, group ->
@@ -663,7 +681,7 @@ private fun SettingsNavigationPane(
                 onResultSelected = onSearchResultSelected,
                 modifier = Modifier.padding(horizontal = if (look == null) 0.dp else 16.dp), // MetroLoop: T133
                 compact = true,
-                contentPadding = PaddingValues(bottom = bottomContentPadding + 16.dp - paneBottom),
+                contentPadding = PaddingValues(bottom = paneInset + 16.dp - paneBottom),
             )
         }
     }

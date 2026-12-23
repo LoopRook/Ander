@@ -12,7 +12,7 @@ package com.metrolist.shared.ui.metroloop.layout
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 
-/** Portrait phones only: tablets and unfolded foldables (smallest width 600 dp and up) keep Metrolist's layouts. */
+/** Phones only: tablets and unfolded foldables (smallest width 600 dp and up) keep Metrolist's layouts. */
 const val METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP = 600
 
 /** Whether the MetroLoop layout may be used on this device at all: a phone, not a TV, with the layout resolved on. */
@@ -23,8 +23,8 @@ fun isMetroLoopPhone(
 ): Boolean = metroLoopLayout && !isTv && smallestWidthDp < METROLOOP_PHONE_MAX_SMALLEST_WIDTH_DP
 
 /**
- * The MetroLoop layout is portrait phone only for now; landscape keeps Metrolist's layouts. MetroLoop: T131 also a window wider
- * than tall that is too small for the two-column player ([sidewaysWindow]), as Home and Settings treat it.
+ * The upright MetroLoop layout. A phone held sideways has its own (T134, MetroLoopSidewaysPlan.kt). MetroLoop: T131 a window wider
+ * than tall that is too small for the two-column player ([sidewaysWindow]) keeps Metrolist's controls, as Home and Settings treat it.
  */
 fun useMetroLoopPortraitLayout(
     metroLoopPhone: Boolean,
@@ -47,6 +47,8 @@ val LocalDeviceSmallestWidthDp: ProvidableCompositionLocal<Float?> = composition
 
 /** What one button of the bottom action row does. */
 enum class MetroLoopRowAction {
+    /** MetroLoop: T134 only in the sideways player, and only if its heart is moved here ([SidewaysLike]). */
+    LIKE,
     LYRICS,
     SLEEP_TIMER,
     MUTE,

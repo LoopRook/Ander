@@ -133,3 +133,34 @@ internal val ImmersiveUnderlayFadeAlphas =
 
 /** The art fades with its progress (lyrics open or close); the card of the earlier rounds is gone. */
 internal fun immersiveLayerAlpha(progress: Float): Float = progress.coerceIn(0f, 1f)
+
+/*
+ * MetroLoop: T134, Immersive on a phone held sideways. The art is as tall as the window and starts at its very edge, under a camera
+ * cutout too, on the cover's side. It ends just inside the deck, so it is a little wider than tall and the cover loses a strip at
+ * the top and bottom, never at the sides. It dissolves toward the deck instead of downward.
+ */
+
+/** The sideways art runs this far past the middle, to where the deck's text starts. */
+internal const val IMMERSIVE_SIDE_OVERLAP_DP = 24f
+
+/** How wide the sideways art is: the cover's half of what the insets leave, plus the inset on its own side. */
+internal fun sidewaysArtWidthPx(
+    windowWidthPx: Float,
+    coverSideInsetPx: Float,
+    deckSideInsetPx: Float,
+    overlapPx: Float,
+): Float {
+    val content = (windowWidthPx - coverSideInsetPx - deckSideInsetPx).coerceAtLeast(0f)
+    return (coverSideInsetPx + content / 2f + overlapPx).coerceIn(0f, windowWidthPx.coerceAtLeast(0f))
+}
+
+internal const val IMMERSIVE_SIDE_FADE_START = 0.62f
+internal const val IMMERSIVE_SIDE_FADE_END = 0.95f
+internal const val IMMERSIVE_SIDE_UNDERLAY_START = 0.74f
+
+/** Opacity of the sharp sideways cover at [fraction] (0 = the window's edge, 1 = the deck). */
+internal fun immersiveSideFadeAlpha(fraction: Float): Float =
+    1f - smootherStep(IMMERSIVE_SIDE_FADE_START, IMMERSIVE_SIDE_FADE_END, fraction)
+
+/** Opacity of its blurred continuation, which carries the dissolve to the end of the art. */
+internal fun immersiveSideUnderlayAlpha(fraction: Float): Float = 1f - smootherStep(IMMERSIVE_SIDE_UNDERLAY_START, 1f, fraction)
