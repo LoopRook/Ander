@@ -612,7 +612,7 @@ timing) and the Home card are fork-only files in `ui/metroloop/recap/`, plus `Re
 
 | File | Hook | What it does |
 |---|---|---|
-| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look: no automatic soundtrack start; the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager; the shared picture takes the look's colors and "<year> so far". `ListeningAgeData`, `playedDays` and `longestStreak` are internal instead of private. |
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look: no automatic soundtrack start; the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can come late (listening age) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. The shared picture takes the look's colors and "<year> so far". `ListeningAgeData`, `playedDays` and `longestStreak` are internal instead of private. |
 | `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" once the title has collapsed). |
 | `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` | `// MetroLoop: T136` | Hand December's card to the page; a tap opens `Screen.Wrapped`. |
 

@@ -184,6 +184,7 @@ import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.recap.AnderRecap
 import com.metrolist.shared.ui.metroloop.recap.RecapNotice
 import com.metrolist.shared.ui.metroloop.recap.RecapStory
+import com.metrolist.shared.ui.metroloop.recap.recapChapters
 import com.metrolist.shared.ui.metroloop.recap.recapShareColors
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -701,6 +702,7 @@ private fun WrappedReport(
         remember(snapshot.songs, snapshot.albums, songYears, albumYears, songAlbumIds, range.start.year) {
             computeListeningAge(snapshot.songs, snapshot.albums, songYears, albumYears, songAlbumIds, range.start.year)
         }
+    val recapLook = LocalHomeLook.current.takeUnless { desktopLayout } // MetroLoop: T136 null on Metrolist's own look
     val chapters =
         buildList {
             val played = snapshot.daily.any { it.playCount > 0 }
@@ -715,11 +717,11 @@ private fun WrappedReport(
             if (state.albums.isNotEmpty()) add(WrappedChapter.ALBUMS)
             if (listeningAge != null) add(WrappedChapter.LISTENING_AGE)
             add(WrappedChapter.SUMMARY)
-        }
-    val pager = rememberPagerState { chapters.size }
+        }.let { if (recapLook != null) recapChapters(it, state.totalTimeMs) else it } // MetroLoop: T136
+    val recapPageCount = remember { mutableIntStateOf(chapters.size) } // MetroLoop: T136 set by RecapPages, with its pages
+    val pager = rememberPagerState { if (recapLook != null) recapPageCount.intValue else chapters.size } // MetroLoop: T136
     val chapterSongs = remember(snapshot, chapters) { wrappedChapterSongs(snapshot, chapters) }
     val soundtrack = rememberWrappedSoundtrack(playbackController, chapterSongs, pager.settledPage, desktopLayout)
-    val recapLook = LocalHomeLook.current.takeUnless { desktopLayout } // MetroLoop: T136 null on Metrolist's own look
     var soundtrackStarted by rememberSaveable { mutableStateOf(false) }
     // The soundtrack starts by itself once, as soon as playback allows it; turning it off is respected.
     LaunchedEffect(soundtrack.available) {
@@ -761,6 +763,7 @@ private fun WrappedReport(
             story = story,
             look = recapLook,
             pager = pager,
+            pageCount = recapPageCount,
             soundtrack = soundtrack,
             controller = playbackController,
             database = database,

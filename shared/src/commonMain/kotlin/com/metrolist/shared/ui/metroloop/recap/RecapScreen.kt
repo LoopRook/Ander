@@ -41,6 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -64,6 +65,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
@@ -115,6 +119,8 @@ internal fun AnderRecap(
     story: RecapStory,
     look: HomeLook,
     pager: PagerState,
+    /** What [pager] counts its pages with; only [RecapPages] sets it. */
+    pageCount: MutableIntState,
     soundtrack: WrappedSoundtrack,
     controller: PlaybackController,
     database: MusicDatabase,
@@ -136,22 +142,27 @@ internal fun AnderRecap(
     val name = stringResource(Res.string.metroloop_recap_year, story.year.toString())
     // Kept over a change in the statistics, so a playlist that was saved is not offered again.
     var saved by remember(story.year) { mutableStateOf(RecapSave.READY) }
+    // A year that was saved before, however long ago, says so.
+    LaunchedEffect(database, story.year) {
+        if (isRecapPlaylistSaved(database, story.year) && saved == RecapSave.READY) saved = RecapSave.SAVED
+    }
+    // Under another app or a system window the pages wait too.
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val save: () -> Unit = {
         if (saved == RecapSave.READY || saved == RecapSave.FAILED) {
             saved = RecapSave.SAVING
-            scope.launch {
-                saved = if (saveRecapPlaylist(database, name, songs).isSuccess) RecapSave.SAVED else RecapSave.FAILED
-            }
+            scope.launchRecapSave(database, story.year, name, songs) { saved = if (it) RecapSave.SAVED else RecapSave.FAILED }
         }
     }
     RecapPages(
         story = story,
         look = look,
         pager = pager,
+        pageCount = pageCount,
         soundtrack = soundtrack,
         animationsOn = wrappedMotionEnabled(),
         bottomPadding = bottomPadding,
-        covered = covered,
+        covered = covered || !lifecycle.isAtLeast(Lifecycle.State.RESUMED),
         leadPlaying = leadPlaying,
         playLead = lead?.let { song -> { if (leadCurrent) controller.togglePlayPause() else controller.play(song) } },
         save = save.takeIf { songs.isNotEmpty() },
@@ -167,6 +178,7 @@ internal fun RecapPages(
     story: RecapStory,
     look: HomeLook,
     pager: PagerState,
+    pageCount: MutableIntState,
     soundtrack: WrappedSoundtrack?,
     animationsOn: Boolean,
     bottomPadding: Dp,
@@ -228,6 +240,10 @@ internal fun RecapPages(
                 },
             ),
         )
+        // Set here, beside the pages' keys and content, and not where the pager is made. What is inside BoxWithConstraints is
+        // composed later than what is around it, so a count from outside is ahead of the pages when a chapter comes late (the
+        // listening age is looked up while the pages show), and the pager then asks for a page that is not there yet.
+        pageCount.intValue = chapters.size
         HorizontalPager(
             state = pager,
             key = { chapters[it].name },

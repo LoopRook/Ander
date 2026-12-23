@@ -6,6 +6,7 @@ import com.metrolist.shared.ui.metroloop.home.a.HomeAPart
 import com.metrolist.shared.ui.metroloop.home.a.HomeASection
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPart
 import com.metrolist.shared.ui.metroloop.home.b.HomeBSection
+import com.metrolist.shared.ui.wrapped.WrappedChapter
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -96,6 +97,13 @@ class RecapRulesTest {
         assertEquals(RecapAmount(1, RecapUnit.HOURS), recapAmount(3_600_000L, 20))
         assertEquals(RecapAmount(59, RecapUnit.MINUTES), recapAmount(3_599_000L, 20))
         assertEquals(RecapAmount(12, RecapUnit.PLAYS), recapAmount(0, 12))
+    }
+
+    @Test
+    fun timePlayedNeedsAWholeMinute() {
+        val all = WrappedChapter.entries.toList()
+        assertEquals(all, recapChapters(all, 60_000L))
+        assertEquals(all - WrappedChapter.TIME, recapChapters(all, 59_999L))
     }
 
     @Test

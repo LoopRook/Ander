@@ -526,9 +526,11 @@ private fun MuralTime(page: RecapPageContext) {
         lift = 18.dp,
     )
     MuralNumber(page.number(story.amount.value), amountLabel(story.amount), page, top = 202f, max = 176f)
+    val counts = page.counts().joinToString(", ")
+    val aDay = story.minutesADay.takeIf { it > 0 }?.let { page.counted(Res.plurals.metroloop_recap_minutes_a_day, it) }
     MuralFacts(
-        page.counted(Res.plurals.metroloop_recap_minutes_a_day, story.minutesADay),
-        page.countsLine(),
+        aDay ?: counts,
+        counts.takeIf { aDay != null },
         page,
         top = 670f,
     )

@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -39,8 +40,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.wrappedStatisticsSnapshot
+import com.metrolist.shared.db.historySongStatistics
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_recap_hide
 import com.metrolist.shared.generated.resources.metroloop_recap_see
@@ -50,9 +54,21 @@ import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /** What the card shows. */
 data class RecapCardFacts(
@@ -69,34 +85,66 @@ class RecapCard(
     val hide: () -> Unit,
 )
 
+/** Today's date, which moves on at midnight while the app is open, as in Statistics. */
+@Composable
+fun rememberToday(): LocalDate {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val today by produceState(Clock.System.todayIn(TimeZone.currentSystemDefault()), lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                val zone = TimeZone.currentSystemDefault()
+                value = Clock.System.todayIn(zone)
+                delay(value.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone) - Clock.System.now())
+            }
+        }
+    }
+    return today
+}
+
+/** The card's facts are read again after this long; until then every visit to Home shows the ones there are. */
+private val FACTS_LAST = 1.hours
+
 /** The card's facts, kept while the app runs so Home shows them at once when it is opened again. */
 object RecapCardHolder {
+    private var source: MusicDatabase? = null
     private var day: LocalDate? = null
+    private var readAt = Instant.DISTANT_PAST
 
     var facts by mutableStateOf<RecapCardFacts?>(null)
         private set
 
-    /** Reads the year up to [today] again; the facts stay empty when nothing was played. */
+    /**
+     * Reads the year up to [today], at most once in [FACTS_LAST]; the facts stay empty when nothing was played. Only the songs are
+     * read, not all of the recap's statistics. Last.fm's plays are left out, because Home does not go online for this card.
+     */
     suspend fun load(
         database: MusicDatabase,
         today: LocalDate,
+        now: Instant = Clock.System.now(),
     ) {
-        if (day != today) facts = null
-        val (since, until) = recapRange(today).epochRange()
-        val year = database.wrappedStatisticsSnapshot(since, until)
-        day = today
-        facts =
-            if (year.totals.playCount == 0) {
-                null
-            } else {
-                RecapCardFacts(
-                    recapAmount(year.totals.playTimeMs, year.totals.playCount),
-                    year.songs
-                        .mapNotNull { it.thumbnailUrl }
-                        .distinct()
-                        .take(2),
-                )
+        if (source !== database || day != today) facts = null
+        if (facts != null && now - readAt < FACTS_LAST) return
+        val (since, until) = recapBounds(today, now)
+        val read =
+            withContext(Dispatchers.Default) {
+                val songs = database.historySongStatistics(since, until, catalogArtistIds = true)
+                if (songs.isEmpty()) {
+                    null
+                } else {
+                    RecapCardFacts(
+                        recapAmount(songs.sumOf { it.playTimeMs }, songs.sumOf { it.playCount }),
+                        songs
+                            .sortedByDescending { it.playTimeMs }
+                            .mapNotNull { it.thumbnailUrl }
+                            .distinct()
+                            .take(2),
+                    )
+                }
             }
+        source = database
+        day = today
+        readAt = now
+        facts = read
     }
 }
 

@@ -441,19 +441,21 @@ private fun SlateTime(page: RecapPageContext) {
             FactText(amountLabel(story.amount), sizes, 16f, PanelSoft, Modifier.width(sizes.dp(290f)))
         }
     }
-    SlateNumber(
-        page,
-        page.number(story.minutesADay),
-        pluralStringResource(Res.plurals.metroloop_recap_minutes_a_day_label, story.minutesADay.toInt()),
-        242f,
-        488f,
-        138f,
-        136f,
-    )
+    if (story.minutesADay > 0) {
+        SlateNumber(
+            page,
+            page.number(story.minutesADay),
+            pluralStringResource(Res.plurals.metroloop_recap_minutes_a_day_label, story.minutesADay.toInt()),
+            242f,
+            488f,
+            138f,
+            136f,
+        )
+    }
     val note = page.timeNote()
     SlatePanel(page, PANEL_LEFT, 584f, 206f, 118f, 3) {
         Column(Modifier.fillMaxSize().padding(horizontal = sizes.dp(16f)), verticalArrangement = Arrangement.Center) {
-            for (line in page.countsLine().split(", ")) FactText(line, sizes, 17f, PanelInk, weight = FontWeight.Bold)
+            for (line in page.counts()) FactText(line, sizes, 17f, PanelInk, weight = FontWeight.Bold)
         }
     }
     note?.let { FactText(it, sizes, 13f, page.look.inkSoft, Modifier.at(sizes, SIDE, 722f).width(sizes.dp(352f)), lines = 2) }

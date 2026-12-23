@@ -14,10 +14,12 @@ import com.metrolist.shared.ui.metroloop.home.a.HomeASection
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPart
 import com.metrolist.shared.ui.metroloop.home.b.HomeBSection
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.wrapped.WrappedChapter
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.minus
+import kotlin.time.Instant
 
 /** "Save as playlist" takes this many of the year's songs (owner). */
 const val RECAP_PLAYLIST_SONGS = 50
@@ -39,6 +41,21 @@ fun recapRange(today: LocalDate): StatisticsDateRange {
     val end = if (today.dayOfYear == 1) today.minus(1, DateTimeUnit.DAY) else today
     return StatisticsDateRange(LocalDate(end.year, 1, 1), end)
 }
+
+/** The first and last moment that count, up to [now], as in the pages themselves. */
+internal fun recapBounds(
+    today: LocalDate,
+    now: Instant,
+): Pair<Long, Long> {
+    val (since, until) = recapRange(today).epochRange()
+    return since to minOf(until, now.toEpochMilliseconds())
+}
+
+/** Metrolist's pages without "Time played" when there is not a whole minute to tell of. */
+internal fun recapChapters(
+    chapters: List<WrappedChapter>,
+    timeMs: Long,
+): List<WrappedChapter> = if (timeMs >= MINUTE_MS) chapters else chapters - WrappedChapter.TIME
 
 /** The Home card shows through December until it is swiped away, which puts it away for that year. */
 fun recapCardDue(

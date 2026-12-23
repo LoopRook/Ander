@@ -280,7 +280,7 @@ internal fun FittedText(
         return measurer.measure(text, style, constraints = Constraints(maxWidth = room)).lineCount <= lines
     }
     val (size, whole, count) =
-        remember(text, room, sizes, max, min, lines, weight) {
+        remember(text, room, sizes, max, min, lines, weight, spacing, lineHeight) {
             val found = fitTextSize(max, min, 2f, ::fits)
             val drawn = measurer.measure(text, style(found), constraints = Constraints(maxWidth = room)).lineCount
             Triple(found, fits(found), drawn.coerceAtMost(lines))
@@ -583,14 +583,14 @@ internal fun YearDots(
 /** How many rows follow the lead in a list. */
 internal const val LIST_ROWS = 4
 
-/** "3,412 plays, 612 artists, 148 albums". */
+/** "3,412 plays", "612 artists", "148 albums". */
 @Composable
-internal fun RecapPageContext.countsLine(): String =
+internal fun RecapPageContext.counts(): List<String> =
     listOfNotNull(
         counted(Res.plurals.metroloop_recap_plays, story.plays.toLong()),
         counted(Res.plurals.metroloop_recap_artists, story.artists.size.toLong()).takeIf { story.artists.isNotEmpty() },
         counted(Res.plurals.metroloop_recap_albums, story.albums.size.toLong()).takeIf { story.albums.isNotEmpty() },
-    ).joinToString(", ")
+    )
 
 /** "206 hours, 3,412 plays". */
 @Composable

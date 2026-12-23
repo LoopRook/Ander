@@ -17,11 +17,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.metroloop.recap.RecapCard
 import com.metrolist.shared.ui.metroloop.recap.RecapCardHolder
 import com.metrolist.shared.ui.metroloop.recap.recapCardDue
+import com.metrolist.shared.ui.metroloop.recap.rememberToday
 import kotlinx.coroutines.CancellationException
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 
 /** The card for Home, or null when it is not December, it was swiped away this year, or nothing was played yet. */
 @Composable
@@ -29,7 +27,7 @@ fun rememberRecapCard(
     database: MusicDatabase,
     open: () -> Unit,
 ): RecapCard? {
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    val today = rememberToday()
     val settings = Settings.shared
     val due = recapCardDue(today, settings.wrappedCardDismissedYear)
     // The statistics are only read while the card can show.
