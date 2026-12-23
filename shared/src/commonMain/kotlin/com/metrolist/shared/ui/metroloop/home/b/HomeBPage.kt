@@ -76,6 +76,11 @@ import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.picks.YourMix
+import com.metrolist.shared.ui.metroloop.recap.RecapCard
+import com.metrolist.shared.ui.metroloop.recap.RecapCardSlate
+import com.metrolist.shared.ui.metroloop.recap.placeRecapB
+import com.metrolist.shared.ui.metroloop.recap.rememberAdmittedRecap
+import com.metrolist.shared.ui.metroloop.recap.rememberRecapSizes
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -135,9 +140,12 @@ fun HomeBPage(
     onRetry: () -> Unit = {},
     // T109: opens Search from "More to explore" after the last part; null leaves that part out.
     onExplore: (() -> Unit)? = null,
+    // T136: December's "Your year so far" card; null when it is not December, was swiped away, or has nothing to tell.
+    recap: RecapCard? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
+        val pageWidth = maxWidth
         val metrics = remember(maxWidth) { homeBMetrics(maxWidth.value) }
         val density = LocalDensity.current
         val fontScale = density.fontScale
@@ -157,7 +165,13 @@ fun HomeBPage(
         var todayShown by remember { mutableFloatStateOf(-1f) }
         val shownToday = if (wantedToday != null && todayShown >= 0f) todayShown else wantedToday
         val drawnLayout = if (shownToday != null) withTodayHeight(layout, shownToday) else layout
-        val placement = homeBPagePlacement(drawnLayout, state, top, realStatusBar.value, metrics.scale)
+        // T136: December's recap card goes under Your Mix and moves the parts below it down.
+        val recapCard = rememberAdmittedRecap(recap, scroll).takeIf { drawnSections(drawnLayout, state).isNotEmpty() }
+        val recapPlace = recapCard?.let { placeRecapB(drawnLayout) }
+        val placement =
+            homeBPagePlacement(recapPlace?.sections ?: drawnLayout, state, top, realStatusBar.value, metrics.scale).let {
+                if (recapPlace == null) it else it.copy(contentEnd = maxOf(it.contentEnd, recapPlace.end + it.statusShift))
+            }
         val scrollUnits: () -> Float = { scroll.value / pxPerUnit }
         // MetroLoop: T90
         val hasParts = placement.sections.isNotEmpty()
@@ -223,6 +237,13 @@ fun HomeBPage(
                 if (onExplore != null && moreHeight > 0f) {
                     MoreToExplore(state, look, metrics.scale, onExplore, Modifier.offset(y = metrics.dp(placement.contentEnd)))
                 }
+                val drawCard: @Composable () -> Unit = {
+                    if (recapCard != null && recapPlace != null) {
+                        val cardTop = metrics.dp(recapPlace.top + placement.statusShift)
+                        RecapCardSlate(recapCard, look, rememberRecapSizes(pageWidth), Modifier.offset(y = cardTop))
+                    }
+                }
+                if (placement.sections.none { it.section.part == HomeBPart.MIX }) drawCard()
                 placement.sections.forEach { drawn ->
                     val sceneTop = drawn.top
                     Box(
@@ -239,6 +260,8 @@ fun HomeBPage(
                             HomeBPart.USED -> HomeBUsed(state, look, metrics, actions, drawn.section.height)
                         }
                     }
+                    // After Your Mix in reading order too.
+                    if (drawn.section.part == HomeBPart.MIX) drawCard()
                 }
                 HomeBTopRow(look, metrics, iconsOnly, placement.topRowTop, actions, accountButton)
             }
