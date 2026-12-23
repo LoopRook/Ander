@@ -20,6 +20,8 @@ internal class AnderFxRunLog(
     private var laterGaps = 0
     private var totalGapNanos = 0L
     private var worstGapNanos = 0L
+    private var movingSinceNanos = -1L
+    private var worstMovingGapNanos = 0L
     private var finished = true
 
     /** Begins a new run. */
@@ -31,6 +33,8 @@ internal class AnderFxRunLog(
         laterGaps = 0
         totalGapNanos = 0L
         worstGapNanos = 0L
+        movingSinceNanos = -1L
+        worstMovingGapNanos = 0L
         finished = false
     }
 
@@ -39,7 +43,8 @@ internal class AnderFxRunLog(
         if (finished) start()
     }
 
-    fun recordFrame() {
+    /** [moving] false while the change still waits for its picture, so a long wait can be told from a dropped frame. */
+    fun recordFrame(moving: Boolean = true) {
         if (finished) return
         val now = clock.elapsedNow().inWholeNanoseconds
         if (frames == 0) {
@@ -50,8 +55,10 @@ internal class AnderFxRunLog(
             totalGapNanos += gap
             laterGaps++
             if (gap > worstGapNanos) worstGapNanos = gap
+            if (moving && gap > worstMovingGapNanos) worstMovingGapNanos = gap
             lastNanos = now
         }
+        if (moving && movingSinceNanos < 0L) movingSinceNanos = now
         frames++
     }
 
@@ -62,7 +69,11 @@ internal class AnderFxRunLog(
         val firstMs = firstFrameNanos.toDouble() / 1_000_000.0
         val averageMs = if (laterGaps > 0) totalGapNanos.toDouble() / laterGaps / 1_000_000.0 else 0.0
         val worstMs = worstGapNanos.toDouble() / 1_000_000.0
-        val message = "$name frames=$frames first=${oneDecimal(firstMs)}ms avg=${oneDecimal(averageMs)}ms worst=${oneDecimal(worstMs)}ms"
+        val movesAtMs = movingSinceNanos.toDouble() / 1_000_000.0
+        val worstMovingMs = worstMovingGapNanos.toDouble() / 1_000_000.0
+        val message =
+            "$name frames=$frames first=${oneDecimal(firstMs)}ms avg=${oneDecimal(averageMs)}ms worst=${oneDecimal(worstMs)}ms " +
+                "movesAt=${oneDecimal(movesAtMs)}ms worstMoving=${oneDecimal(worstMovingMs)}ms"
         if (BuildConfig.DEBUG) YtLogger.d("AnderFx", message)
     }
 
