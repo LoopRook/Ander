@@ -11,9 +11,11 @@ package com.metrolist.shared.ui.metroloop.immersive
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.metroloop.transition.MetroLoopArtworkTransition
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
@@ -79,16 +82,29 @@ internal fun MetroLoopImmersiveArtworkLayer(
     posterAlpha: () -> Float,
     meltsIntoCover: Boolean,
     video: (@Composable () -> Unit)?,
+    // MetroLoop: T134 set on a phone held sideways: the art is this wide, as tall as the window, and fades toward the deck.
+    sideWidthPx: Float? = null,
 ) {
-    val heightDp = with(LocalDensity.current) { artHeightPx.toDp() }
+    val sideways = sideWidthPx != null
+    val box =
+        with(LocalDensity.current) {
+            if (sideWidthPx != null) {
+                Modifier.fillMaxHeight().width(sideWidthPx.toDp())
+            } else {
+                Modifier.fillMaxWidth().height(artHeightPx.toDp())
+            }
+        }
     Box(
-        Modifier
-            .fillMaxWidth()
-            .height(heightDp)
-            .onSizeChanged { immersive.artHeightPx.floatValue = it.height.toFloat() }
-            .graphicsLayer { alpha = immersiveLayerAlpha(immersive.progress.value) },
+        box
+            // Mist reads the height to melt the upright art into its own blur; sideways it draws its plain picture.
+            .onSizeChanged { immersive.artHeightPx.floatValue = if (sideways) 0f else it.height.toFloat() }
+            .graphicsLayer { alpha = immersiveLayerAlpha(immersive.progress.value) }
+            .then(if (sideways) SideDissolve else Modifier),
     ) {
-        val pane: @Composable (String?, Modifier) -> Unit = { url, modifier -> ImmersiveArtworkPane(url, meltsIntoCover, modifier) }
+        val pane: @Composable (
+            String?,
+            Modifier,
+        ) -> Unit = { url, modifier -> ImmersiveArtworkPane(url, meltsIntoCover, sideways, modifier) }
         val metrolist: @Composable () -> Unit = {
             PlayerBackgroundArtwork(thumbnailUrl, crossfade) { url -> pane(url, Modifier.fillMaxSize()) }
         }
@@ -117,7 +133,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
-                        if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade)
+                        if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade, ImmersiveSideFade.takeIf { sideways })
                     },
             ) { video() }
         }
@@ -128,6 +144,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
 private fun ImmersiveArtworkPane(
     url: String?,
     meltsIntoCover: Boolean,
+    sideways: Boolean,
     modifier: Modifier,
 ) {
     if (url == null) {
@@ -136,7 +153,8 @@ private fun ImmersiveArtworkPane(
     }
     // The player's prepared artwork is used when it matches; otherwise the cover loads at about the size of the full-bleed art.
     val window = LocalWindowInfo.current.containerSize
-    val bitmap = rememberHeldArtworkBitmap(url, IntSize(window.width, window.height * 2 / 3))
+    val request = if (sideways) IntSize(window.width * 3 / 5, window.height) else IntSize(window.width, window.height * 2 / 3)
+    val bitmap = rememberHeldArtworkBitmap(url, request)
     // Where the picture is inside the image, worked out off the main thread and cached by URL: a letterboxed cover is cropped to
     // its picture, never its bars. Until it is known the whole cover is drawn, never nothing.
     val content = rememberArtworkContent(url)
@@ -153,13 +171,18 @@ private fun ImmersiveArtworkPane(
         // With Mist the background behind is that blur already.
         if (!meltsIntoCover) {
             Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawFade(ImmersiveUnderlayFade)
-                    },
+                if (sideways) {
+                    // Sideways the whole layer has this fade ([SideDissolve]), so it needs no layer of its own here.
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawFade(ImmersiveUnderlayFade)
+                        }
+                },
             ) {
                 Box(
                     Modifier
@@ -183,7 +206,7 @@ private fun ImmersiveArtworkPane(
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             crop.fill(image.width.toFloat(), image.height.toFloat(), size.width, size.height, picture)
             drawCover(image, crop, size)
-            if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade)
+            if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade, ImmersiveSideFade.takeIf { sideways })
         }
     }
 }
@@ -236,10 +259,40 @@ private val ImmersiveUnderlayFade: Brush =
         endY = 1f,
     )
 
-/** Fades the bottom of what was drawn into the background. Needs an offscreen layer. */
-private fun DrawScope.drawFade(mask: Brush) {
-    withTransform({ scale(size.width, size.height, pivot = Offset.Zero) }) {
-        drawRect(mask, size = Size(1f, 1f), blendMode = BlendMode.DstIn)
+private const val SIDE_STOPS = 20
+
+private fun sideFade(alphaAt: (Float) -> Float): Brush =
+    Brush.horizontalGradient(
+        colorStops = Array(SIDE_STOPS + 1) { i -> (i.toFloat() / SIDE_STOPS).let { it to Color.Black.copy(alpha = alphaAt(it)) } },
+        startX = 0f,
+        endX = 1f,
+    )
+
+/** MetroLoop: T134 the same two masks, toward the deck instead of downward. */
+private val ImmersiveSideFade: Brush = sideFade(::immersiveSideFadeAlpha)
+private val ImmersiveSideUnderlay: Brush = sideFade(::immersiveSideUnderlayAlpha)
+
+/** On the layer, not on each cover: a cover that slides in during a song change must not show its edge beside the title. */
+private val SideDissolve: Modifier =
+    Modifier
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawFade(ImmersiveUnderlayFade, ImmersiveSideUnderlay)
+        }
+
+/** Fades the bottom of what was drawn into the background, or its [side] toward the deck. Needs an offscreen layer. */
+private fun DrawScope.drawFade(
+    mask: Brush,
+    side: Brush? = null,
+) {
+    // Right to left the cover and the deck trade places.
+    val mirrored = side != null && layoutDirection == LayoutDirection.Rtl
+    withTransform({
+        if (mirrored) scale(-1f, 1f)
+        scale(size.width, size.height, pivot = Offset.Zero)
+    }) {
+        drawRect(side ?: mask, size = Size(1f, 1f), blendMode = BlendMode.DstIn)
     }
 }
 
