@@ -33,6 +33,7 @@ class FullBleedTransitionGateTest {
         usesCanvasThumbnail: Boolean = false,
         canvasTall: Boolean = false,
         changeInvolvesVideoCover: Boolean = false,
+        immersive: Boolean = false,
     ) = fullBleedTransitionSlotAvailable(
         usesFullBleedArtwork,
         hasArtwork,
@@ -43,11 +44,19 @@ class FullBleedTransitionGateTest {
         usesCanvasThumbnail,
         canvasTall,
         changeInvolvesVideoCover,
+        immersive,
     )
 
     @Test
     fun aStillCoverInThePortraitFullBleedLayerIsASlot() {
         assertTrue(slot())
+    }
+
+    @Test
+    fun sidewaysOnlyTheImmersiveArtIsASlot() {
+        assertTrue(slot(isLandscape = true, immersive = true))
+        assertFalse(slot(isLandscape = true, immersive = false))
+        assertFalse(slot(isLandscape = true, immersive = true, changeInvolvesVideoCover = true))
     }
 
     @Test

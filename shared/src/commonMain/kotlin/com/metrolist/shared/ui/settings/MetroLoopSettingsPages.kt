@@ -58,17 +58,17 @@ internal data class HiddenSettings(
  * [com.metrolist.shared.ui.metroloop.home.anderHomeSideways]), so it is left out:
  * the classic Home's sections, the classic bar and its Expressive mini player, and each classic player row the Ander
  * player stands in for right now (the same rule that greys it out, [isOverriddenByMetroLoop]). A player row the Ander
- * player does not replace still works and stays. T138: on a phone held [sideways] the player is the classic one apart from the
- * progress bar, so its rows stay, and so does the row that keeps the bottom bar. On a tablet or with the Classic look
- * everything shows.
+ * player does not replace still works and stays. T138: on a phone held [sideways] the Ander player draws only in a window with
+ * room for two columns ([device]), so in a smaller one the player rows stay; the row that keeps the bottom bar always does.
+ * On a tablet or with the Classic look everything shows.
  */
 internal fun hiddenWithOurHome(
     ourHomeOnScreen: Boolean,
     player: MetroLoopStyleOptions,
     sideways: Boolean = false,
+    device: MetroLoopDevice = MetroLoopDevice.PhonePortrait,
 ): HiddenSettings {
     if (!ourHomeOnScreen) return HiddenSettings()
-    val device = MetroLoopDevice.PhonePortrait.copy(portrait = !sideways)
     val replacedPlayerRows = playerRowsAnderReplaces.filterValues { isOverriddenByMetroLoop(it, player, device = device) }.keys
     val barRows = if (sideways) metrolistBarRows - KEEP_BOTTOM_BAR else metrolistBarRows
     return HiddenSettings(
@@ -83,7 +83,8 @@ internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): Sett
     if (!homeSettingsShown(platform)) return this
     val drawn = ourHomeIsDrawn(platform)
     val sideways = LocalAnderHomeSideways.current
-    val hidden = hiddenWithOurHome(drawn, Settings.shared.metroLoopStyleOptions(), sideways)
+    val device = if (sideways) metroLoopDevice() else MetroLoopDevice.PhonePortrait
+    val hidden = hiddenWithOurHome(drawn, Settings.shared.metroLoopStyleOptions(), sideways, device)
     // MetroLoop: T133 on tablets the classic Home and bar are drawn, but in the style's colors: their rows stay, while the
     // classic look's page, which no longer colors the app there, keeps its low place and its note.
     val metrolistColors = !drawn && LocalHomeLook.current == null

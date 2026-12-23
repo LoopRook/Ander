@@ -17,7 +17,8 @@ import com.metrolist.shared.ui.metroloop.transition.playsOnSwipe
  * True while the portrait full-bleed artwork layer (Metrolist's FULLSCREEN thumbnail style, and the Immersive
  * expanded art that reuses it) draws a still cover that the song-change transition can take over.
  *
- * Every term mirrors a branch of `FullscreenThumbnailBackground`: landscape has its own layout, an animated
+ * Every term mirrors a branch of `FullscreenThumbnailBackground`: landscape has its own layout there (not with [immersive],
+ * whose art is ours sideways too, T134), an animated
  * cover or a tall canvas replaces the static bleed, and the video surface and the lyrics view hide the layer.
  * Video and canvas covers keep Metrolist's own cover cross-fade (spec 5.2). The displayed song lags the playing one
  * while a new cover loads, so the terms above describe the song on screen; [changeInvolvesVideoCover] is decided from
@@ -33,10 +34,11 @@ internal fun fullBleedTransitionSlotAvailable(
     usesCanvasThumbnail: Boolean,
     canvasTall: Boolean,
     changeInvolvesVideoCover: Boolean,
+    immersive: Boolean = false,
 ): Boolean =
     usesFullBleedArtwork &&
         hasArtwork &&
-        !isLandscape &&
+        (!isLandscape || immersive) &&
         !lyricsVisible &&
         !showVideoSurface &&
         !animatedCoverPresent &&

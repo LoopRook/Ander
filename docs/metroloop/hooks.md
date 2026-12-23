@@ -607,6 +607,48 @@ the search button), and the floating
 | `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
 | `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the area below the back bar, takes the content padding off it, and hides the floating button while the row shows. |
 
+### T134: the Ander player on a phone held sideways (upstream hooks)
+
+A phone held sideways keeps the Ander player inside Metrolist's two-column `LandscapePlayerContent`: controls, action row, heart,
+codec, song-change transitions, live background and Immersive. While the queue is open beside the player, `TabletPlayerContent`
+gets the same deck. The rules and the button sizes are in the fork-only `ui/metroloop/layout/MetroLoopSidewaysPlan.kt`, the drawing
+in `ui/metroloop/player/MetroLoopSideways.kt`.
+
+**Moving the heart or the codec:** change `SidewaysLike` (`TITLE_ROW` or `ACTION_ROW`) or `SidewaysCodec` (`SEEK_BAR` or
+`UNDER_ARTIST`) at the top of `MetroLoopSidewaysPlan.kt`. Nothing else needs to change.
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/player/PlayerScreen.kt` | `// MetroLoop: T134` | `mlSideways = mlScene.rememberSideways(...)` after `mlScene`, passed to both two-column layouts; null on tablets, TVs and in one column. `queueProgress` on `mlScene.immersiveArtwork(...)`: the full-bleed art leaves while the queue comes in. `landscapeOverlayControls` is on for the Ander layout whatever the player type. |
+| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T134` | One defaulted `mlSideways` parameter on `LandscapePlayerContent` and `TabletPlayerContent`. Inside: the insets, the swipe rule, the cover (`Cover`), the title actions, `progressColor` and `Codec` (in `PlayerProgressSlider`'s `betweenTimes`), the controls and the action row. Each is an extra first branch; Metrolist's own branches are unchanged behind it. |
+
+Rules:
+
+- **Which windows:** a phone (smallest width under 600 dp, not a TV) with a window wider than tall, at least 600 dp wide and 320 dp
+  tall, Metrolist's own two-column rule (`playerLayoutMode`). A shorter or narrower sideways window (split screen) keeps one column
+  with Metrolist's controls, as T131 decided. Tablets, desk mode and TV are unchanged.
+- **Layout option off:** the Metrolist layout keeps its own sideways controls, but the chosen song-change transition plays on the cover.
+- **Player menu:** always the last button of the action row, so it does not move when the lyrics open. Cast stands before it; the
+  audio/video switch is in the menu.
+- **Immersive:** `sidewaysArtWidthPx` makes the art as tall as the window, from the window's edge (under a cutout) to the start of the
+  deck's text. A square cover loses a strip at the top and bottom, never at the sides, and fades toward the deck. Right to left it is
+  mirrored. The outer fade is on the whole layer, so a cover sliding in on a song change never shows its edge beside the title. Over Mist it uses the ordinary fade, because Mist's melt follows the upright art.
+- **Queue open:** the deck puts a small cover beside the title (`MetroLoopSideways.BesideQueue`, an early branch in
+  `TabletPlayerContent`), because Metrolist's 160 dp cover above the title leaves a sideways phone no room for the seek bar and the
+  controls. With the lyrics or a video open there it keeps Metrolist's scrolling column. The small cover takes no swipes or taps.
+- **Cutouts:** both columns keep clear of cutouts and bars on every side (`safeDrawing`, as before); only the full-bleed art and the
+  background run under them.
+- **Mini player (Android):** in a window at least 600 dp wide and under 480 dp tall on a touch screen, the mini player (any style) is a
+  card at the bottom end, 45% of the window wide (360 to 480 dp), at its usual height. The rules are in the fork-only
+  `ui/metroloop/layout/MiniPlayerDock.kt`; `MetrolistApp.kt` places it with `miniPlayerPlace` (which also holds upstream's rail offset)
+  and starts the opening bloom at the card. Pages keep the bottom room to scroll past it; the left Settings pane
+  (`SharedSettingsScreen.kt`, `paneBottomInset`) drops it when the card ends beside the pane. A playlist's two panes (`PlaylistContent.kt`)
+  run on beside and under the card instead of stopping above it. Upright phones, full-screen tablets, TV
+  and desk mode keep the full bar.
+- **Not changed:** the full-screen lyrics and the moving Canvas cover keep Metrolist's own overlay controls sideways.
+
+Merge note: a new control in Metrolist's `LandscapePlayerContent` shows up in the Ander deck only if it is added to `MetroLoopSideways`.
+
 ### T92: no Metrolist crash reporting or support prompt on Android
 
 Android builds never start Sentry, carry no Metrolist Sentry address, and never show Metrolist's support prompt.
@@ -652,18 +694,18 @@ A third rule, `anderHomeSideways` in `ui/metroloop/home/AnderHomeSideways.kt`: a
 
 | File | Hook | What it does |
 |---|---|---|
-| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T138` | `homeSideways`, `sidewaysOn`, `sidewaysLook`; `homeOwnLook` (upright or sideways) feeds the paint, the mini player's style, the Podcasts/Music button, the account menu extras and Home's missing top bar. The sideways mini player has its own bottom and insets, and leaves its right half to the search field on Search. The rail hides while the keyboard is up on Search. One wall (`sidewaysWall`) is drawn behind the rail, the page and the strip beside a cutout; it shows on Home and Search and fades to the plain page color elsewhere. The sideways pages draw none, so a page put anywhere else needs it around it. `homeDrivesTint` counts the sideways Home, as its route keeps the cover color up to date. |
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T138` | `homeSideways`, `sidewaysOn`, `sidewaysLook`; `homeOwnLook` (upright or sideways) feeds the paint, the mini player's style, the Podcasts/Music button, the account menu extras and Home's missing top bar. The sideways mini player is T134's card at the bottom end (always docked, `miniPlayerDocked`) with its own bottom and insets; the search field on Search stands left of it. The rail hides while the keyboard is up on Search. One wall (`sidewaysWall`) is drawn behind the rail, the page and the strip beside a cutout; it shows on Home and Search and fades to the plain page color elsewhere. The sideways pages draw none, so a page put anywhere else needs it around it. `homeDrivesTint` counts the sideways Home, as its route keeps the cover color up to date. |
 | `androidApp/.../ui/Navigation.kt`, `shared/.../ui/navigation/AdaptiveNavigationScaffold.kt` | `// MetroLoop: T138` | Optional `customRail` in place of Metrolist's rail; null (the default) changes nothing. |
 | `androidApp/.../ui/components/MiniPlayer.kt` | `// MetroLoop: T119, T138` | The side margin comes from `HomeBarMiniPlayerStyle.side`; its default is the old value. |
 | `androidApp/.../ui/screens/SearchScreen.kt` | `// MetroLoop: T138` | The style's own Search page sideways too; the field's room only while typing. `isEditing` is saved like `isTyping`. |
-| `androidApp/.../ui/metroloop/ExploreRoute.kt` | `LocalAnderHomeSideways` | No room for the bar's search row sideways: it stands beside the mini player. |
+| `androidApp/.../ui/metroloop/ExploreRoute.kt` | `LocalAnderHomeSideways` | No room for the bar's search row sideways: it stands left of the mini player. |
 | `androidApp/.../ui/metroloop/HomeSearchOverlay.kt` | `// MetroLoop: T138` | `sideways`: the field above the keyboard in the sideways paint. |
-| `shared/.../ui/settings/MetroLoopSettingsPages.kt` | `T138` | `ourHomeIsDrawn` counts the sideways Home, so the classic Home sections, bar and mini player rows are hidden there too. `forceBottomNavBar` stays, with the tabs: it takes our rail and Home away. So do the player rows, as the sideways player is the classic one; only the rows the Ander progress bar replaces go. |
+| `shared/.../ui/settings/MetroLoopSettingsPages.kt` | `T138` | `ourHomeIsDrawn` counts the sideways Home, so the classic Home sections, bar and mini player rows are hidden there too. `forceBottomNavBar` stays, with the tabs: it takes our rail and Home away. The player rows the Ander player replaces go as upright, unless the window is too small for its two columns (`metroLoopDevice().twoColumns`, which also locks them with the Classic look). |
 | `shared/.../ui/screens/SearchContent.kt` | `// MetroLoop: T138` | Sideways with the keyboard up, `SidewaysAnswers` (two columns) instead of the suggestion and recents lists. |
 
 New files: `home/AnderHomeSideways.kt` (the pure rules), `home/SidewaysFrame.kt` (the two columns and the wall), `home/SidewaysNew.kt`, `home/a/HomeASidewaysPage.kt`, `home/b/HomeBSidewaysPage.kt`, `home/bar/SidewaysBar.kt` (rail, mini player panel, search field), `explore/ExploreSideways.kt`.
 
-Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), `sidewaysScaleCap` (a design unit is never bigger than on the same phone upright, so a longer phone gets room, not bigger things), `sidewaysFontScale`, `sidewaysTextFactor` (how large text really is in a small column; ask this, not `fontScale`, inside `SidewaysText`), `sidewaysFixedSp`, `mixAWhyPlace` (Mural's text gives way to the cover above it), `sidewaysStack`, `sidewaysBelowButtons`, `sidewaysButtonsWidth`, `mixSidewaysSlots` (no cover stands on a name), `sidewaysPlayerEnd`, `exploreSidewaysScale`. The left column cannot scroll, so it also shrinks to end above the mini player, whose room is kept while nothing plays.
+Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), `sidewaysScaleCap` (a design unit is never bigger than on the same phone upright, so a longer phone gets room, not bigger things), `sidewaysFontScale`, `sidewaysTextFactor` (how large text really is in a small column; ask this, not `fontScale`, inside `SidewaysText`), `sidewaysFixedSp`, `mixAWhyPlace` (Mural's text gives way to the cover above it), `sidewaysStack`, `sidewaysBelowButtons`, `sidewaysButtonsWidth`, `mixSidewaysSlots` (no cover stands on a name), `sidewaysSearchWidth` (from the rail to a gap before the card; the card never moves), `exploreSidewaysScale`. The left column cannot scroll, so it also shrinks to end above the mini player, whose room is kept while nothing plays.
 
 ## Untagged changes (found by diff)
 

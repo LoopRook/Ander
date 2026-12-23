@@ -220,12 +220,13 @@ internal fun HomeBarSearchRow(
     )
 }
 
-/** T138: the same row standing on a sideways page, beside the mini player. */
+/** T138: the same row standing on a sideways page, left of the mini player. Without [microphone] a narrow one keeps its words. */
 @Composable
 internal fun SidewaysSearchRow(
     row: HomeBarSearch,
     look: HomeLook,
     enabled: Boolean,
+    microphone: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val paint = remember(look) { sidewaysSearchPaint(look) }
@@ -238,6 +239,7 @@ internal fun SidewaysSearchRow(
             .heightIn(min = ROW_HEIGHT)
             .fieldSurface(look, paint, dark = true)
             .clip(searchShape(look)),
+        microphone,
     )
 }
 
@@ -247,6 +249,7 @@ private fun SearchRowBody(
     paint: HomeBarSearchPaint,
     enabled: Boolean,
     modifier: Modifier,
+    microphone: Boolean = true,
 ) {
     val said = row.text.ifEmpty { row.hint }
     val label = stringResource(Res.string.search) + ", " + said
@@ -269,7 +272,7 @@ private fun SearchRowBody(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        SearchEnd(row.onClear, row.onMicrophone, paint, enabled)
+        SearchEnd(row.onClear, row.onMicrophone.takeIf { microphone }, paint, enabled)
     }
 }
 

@@ -204,12 +204,15 @@ class MetroLoopSettingsPagesTest {
 
     /**
      * T138: the same on a phone held sideways. The row that keeps the bottom bar takes our rail away there, and the player is the
-     * classic one but for its progress bar.
+     * Ander one (T134) only with [twoColumns]; a smaller window has the classic one but for its progress bar.
      */
-    private fun withoutEffectSideways(row: String): Boolean {
+    private fun withoutEffectSideways(
+        row: String,
+        twoColumns: Boolean = true,
+    ): Boolean {
         if (row == "forceBottomNavBar") return false
         val lock = playerRowLocks[row] ?: return classicOnly(row)
-        val device = MetroLoopDevice(phone = true, portrait = false)
+        val device = MetroLoopDevice(phone = true, portrait = false, twoColumns = twoColumns)
         return isOverriddenByMetroLoop(lock, Settings.shared.metroLoopStyleOptions(), device = device)
     }
 
@@ -279,8 +282,11 @@ class MetroLoopSettingsPagesTest {
                 assertTrue(classic.size > 100, "$name $look: only ${classic.size} rows registered")
                 val ours = Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
                 val lying = registered(700, 400, ourSideways = ours).rows()
-                val left = if (ours) lying.filterNot(::withoutEffectSideways) else lying
+                val left = if (ours) lying.filterNot { withoutEffectSideways(it) } else lying
                 assertEquals(left.sorted(), sideways().rows().sorted(), "$name $look sideways")
+                val low = registered(700, 300, ourSideways = ours).rows()
+                val leftLow = if (ours) low.filterNot { withoutEffectSideways(it, twoColumns = false) } else low
+                assertEquals(leftLow.sorted(), sorted(size = 700, height = 300).rows().sorted(), "$name $look low sideways")
                 val before = registered(upright = true).rows()
                 val kept =
                     if (Settings.shared.metroLoopHomeStyle == HomeStyle.METROLIST) {
@@ -367,15 +373,18 @@ class MetroLoopSettingsPagesTest {
                 assertNotNull(upright[SettingsPageId.PLAYER_STYLE]).groups.map { it.id },
                 "$style",
             )
-            // T138: sideways our Home, rail and mini player are there too, but the player is the classic one with our progress bar
+            // T138: sideways our Home, rail, mini player and (T134) player are there too
             val sideways = sideways()
             val lying = sideways.rows()
-            val gone = (bar - "forceBottomNavBar") + "homeSection:one" + "sliderStyle" + "sliderThickness"
+            val gone = (bar - "forceBottomNavBar") + "homeSection:one" + anderPlayer
             assertEquals(emptyList(), gone.filter { it in lying }, "$style sideways")
             assertTrue(lying.none { it.startsWith("showExpressiveMiniPlayer") }, "$style sideways")
             assertNull(sideways[SettingsPageId.ANDER_HOME_SECTIONS], "$style sideways")
+            assertEquals(emptyList(), listOf("forceBottomNavBar", "playerBackground").filterNot { it in lying }, "$style sideways")
+            // a window too low for two columns keeps the classic player with our progress bar, so its rows stay
+            val low = sorted(size = 700, height = 300).rows()
             val stays = (anderPlayer - "sliderStyle" - "sliderThickness") + "forceBottomNavBar" + "playerBackground"
-            assertEquals(emptyList(), stays.filterNot { it in lying }, "$style sideways")
+            assertEquals(emptyList(), stays.filterNot { it in low }, "$style low sideways")
         }
         // with Metrolist's own player the player rows work, so they stay even beside Mural
         Settings.shared.metroLoopHomeStyle = HomeStyle.HOME_A

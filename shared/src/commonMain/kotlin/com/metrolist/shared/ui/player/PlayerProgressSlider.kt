@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -73,6 +74,7 @@ internal fun PlayerProgressSlider(
     timerTextStyle: TextStyle = MaterialTheme.typography.labelMedium,
     isLive: Boolean = false,
     progressColor: Color? = null, // MetroLoop: H8 the portrait MetroLoop player's light seek bar
+    betweenTimes: (@Composable () -> Unit)? = null, // MetroLoop: T134 gets the room the two times leave
 ) {
     val active = LocalPlayerContentActive.current
     val positionActive = LocalPlayerPositionActive.current
@@ -262,6 +264,7 @@ internal fun PlayerProgressSlider(
         ) {
             if (isLive) {
                 LiveBadge()
+                betweenTimes?.let { Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { it() } } // MetroLoop: T134
                 Text(
                     text = elapsedText,
                     style = timerTextStyle,
@@ -273,6 +276,7 @@ internal fun PlayerProgressSlider(
                     style = timerTextStyle,
                     color = textBackgroundColor.copy(alpha = 0.75f),
                 )
+                betweenTimes?.let { Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { it() } } // MetroLoop: T134
                 Text(
                     text = durationText,
                     style = timerTextStyle,

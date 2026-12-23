@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.metroloop.home
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPart
@@ -43,11 +44,11 @@ import com.metrolist.shared.ui.metroloop.home.b.homeBSidewaysParts
 import com.metrolist.shared.ui.metroloop.home.b.infoGrowth
 import com.metrolist.shared.ui.metroloop.home.b.mixSidewaysSlots
 import com.metrolist.shared.ui.metroloop.home.b.todaySidewaysPanels
-import com.metrolist.shared.ui.metroloop.home.bar.sidewaysPlayerEnd
-import com.metrolist.shared.ui.metroloop.home.bar.sidewaysSearchStart
+import com.metrolist.shared.ui.metroloop.home.bar.sidewaysSearchWidth
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.PickReason
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
+import com.metrolist.shared.ui.metroloop.layout.miniPlayerDockWidth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -174,15 +175,27 @@ class AnderHomeSidewaysTest {
     }
 
     @Test
-    fun theSearchFieldTakesTheRightHalfBesideThePlayer() {
-        near(0f, sidewaysPlayerEnd(795f, 0f), "no search, the player has the whole row")
-        for (width in listOf(520f, 795f, 950f)) {
-            val playerEnds = width - sidewaysPlayerEnd(width, 1f) - SIDEWAYS_BAR_SIDE
-            near(16f, sidewaysSearchStart(width) - playerEnds, "gap at $width")
-            // Both are as wide as each other.
-            near(playerEnds - SIDEWAYS_BAR_SIDE, width - SIDEWAYS_BAR_SIDE - sidewaysSearchStart(width), "halves at $width")
+    fun theSearchFieldEndsAGapBeforeTheCard() {
+        // From the narrowest window with a rail to the longest phone, with and without a cutout on both sides.
+        for (window in 600..1000 step 10) {
+            for (cutouts in listOf(0f, 48f)) {
+                val room = window - 96f - cutouts
+                val card = miniPlayerDockWidth(window.dp, (room - SIDEWAYS_BAR_SIDE * 2).dp).value
+                val cardStarts = room - SIDEWAYS_BAR_SIDE - card
+                val fieldEnds = SIDEWAYS_BAR_SIDE + sidewaysSearchWidth(room, window.toFloat(), hasMusic = true)
+                near(16f, cardStarts - fieldEnds, "gap at $window less $cutouts")
+            }
         }
-        near(sidewaysPlayerEnd(795f, 1f), sidewaysPlayerEnd(795f, 3f), "an overshooting animation")
+        near(354.05f, sidewaysSearchWidth(795f, 891f, hasMusic = true), "the mockup's phone")
+        near(144f, sidewaysSearchWidth(544f, 640f, hasMusic = true), "a small phone")
+    }
+
+    @Test
+    fun withoutMusicTheSearchFieldIsNeverSmall() {
+        near(354.05f, sidewaysSearchWidth(795f, 891f, hasMusic = false), "it does not move when the music starts")
+        near(320f, sidewaysSearchWidth(544f, 640f, hasMusic = false), "a small phone")
+        near(276f, sidewaysSearchWidth(300f, 640f, hasMusic = false), "never past the row")
+        near(0f, sidewaysSearchWidth(10f, 640f, hasMusic = true), "no room at all")
     }
 
     @Test

@@ -29,16 +29,19 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.generated.resources.Res
@@ -52,6 +55,7 @@ import com.metrolist.shared.ui.metroloop.anderfx.rememberMistShader
 import com.metrolist.shared.ui.metroloop.background.MetroLoopLiveBackground
 import com.metrolist.shared.ui.metroloop.immersive.FullBleedTransitionSource
 import com.metrolist.shared.ui.metroloop.immersive.IMMERSIVE_ART_OVERLAP_DP
+import com.metrolist.shared.ui.metroloop.immersive.IMMERSIVE_SIDE_OVERLAP_DP
 import com.metrolist.shared.ui.metroloop.immersive.MetroLoopImmersiveArtworkLayer
 import com.metrolist.shared.ui.metroloop.immersive.artworkSlideEnabled
 import com.metrolist.shared.ui.metroloop.immersive.artworkTransitionHostsArtwork
@@ -62,6 +66,7 @@ import com.metrolist.shared.ui.metroloop.immersive.fullBleedTransitionSlotAvaila
 import com.metrolist.shared.ui.metroloop.immersive.immersiveCardHidden
 import com.metrolist.shared.ui.metroloop.immersive.immersiveCardTransitionActive
 import com.metrolist.shared.ui.metroloop.immersive.immersivePosterAlpha
+import com.metrolist.shared.ui.metroloop.immersive.sidewaysArtWidthPx
 import com.metrolist.shared.ui.metroloop.immersive.swipeCompactSlot
 import com.metrolist.shared.ui.metroloop.layout.MetroLoopActionPlan
 import com.metrolist.shared.ui.metroloop.layout.MetroLoopActionRow
@@ -136,7 +141,7 @@ internal fun swipeNavigator(tracker: ArtworkChangeTracker): (settleDirection: In
 @Stable
 internal class MetroLoopScene(
     val player: MetroLoopPlayer,
-    /** The MetroLoop layout is portrait phone only; landscape and tablet keep Metrolist's layouts. */
+    /** The upright MetroLoop layout. Sideways see [sideways]; tablets and TVs keep Metrolist's layouts. */
     val portrait: Boolean,
     val plan: MetroLoopActionPlan,
     /** Remembers whether a track change came from an artwork swipe. */
@@ -154,6 +159,9 @@ internal class MetroLoopScene(
     val onSwipeNavigate: (settleDirection: Int) -> Unit,
 ) {
     private val style get() = player.style.style
+
+    /** MetroLoop: T134 the Ander deck in the two-column player of a phone held sideways ([MetroLoopSideways]). */
+    val sideways: Boolean get() = player.style.phone && player.style.twoColumns
 
     /** Immersive and the MetroLoop layout set the cover card's modifiers: bottom fade, and never seen with Immersive. */
     val cardModifier: Modifier
@@ -193,7 +201,7 @@ internal class MetroLoopScene(
             look = style.backgroundLook,
             moving = Settings.shared.metroLoopMovingBackground,
             artHeightPx = { player.immersive.artHeightPx.floatValue },
-            artShown = { if (player.immersiveCapable) player.immersive.progress.value else 0f },
+            artShown = { if (player.immersiveCapable && !sideways) player.immersive.progress.value else 0f },
         )
     }
 
@@ -235,9 +243,11 @@ internal class MetroLoopScene(
         titleTopPx: () -> Float,
         rootHeightPx: () -> Float,
         artworkOverlay: @Composable (Modifier) -> Unit,
+        queueProgress: (() -> Float)? = null, // MetroLoop: T134 set while the queue is open beside the sideways player
     ) {
         if (!(player.immersiveCapable && player.immersiveLayerVisible.value && thumbnailUrl != null && !showVideoSurface)) return
         val density = LocalDensity.current
+        val sideWidthPx = if (sideways) sideArtWidthPx(windowSize.width.toFloat()) else null // MetroLoop: T134
         // Before the first layout pass the window height stands in, so the art is never zero tall.
         val rootHeight = rootHeightPx().let { if (it > 0f) it else windowSize.height.toFloat() }
         // The poster steps aside once the animation is showing, so it never covers it.
@@ -266,13 +276,33 @@ internal class MetroLoopScene(
                     fallbackPx = rootHeight - with(density) { (navigationBarBottomPadding + 296.dp).toPx() },
                     maxPx = rootHeight,
                 ),
-            transitionOn = fullBleedOn,
+            transitionOn = fullBleedOn && queueProgress == null,
             // Only while an animated cover is on screen does the poster step aside. When the song changes to a
             // still the video is gone at once, so the poster is fully there at once, not fading in from nothing.
-            posterAlpha = { immersivePosterAlpha(isArtworkCover, animationShown) },
+            // The card beside the queue has the video then, so the poster stands alone while it leaves (T134).
+            posterAlpha = { queueProgress?.let { 1f - it().coerceIn(0f, 1f) } ?: immersivePosterAlpha(isArtworkCover, animationShown) },
             meltsIntoCover =
-                player.liveBackgroundVisible && style.backgroundLook == LiveBackgroundLook.MIST && rememberMistShader() != null,
-            video = if (isArtworkCover) ({ artworkOverlay(Modifier.fillMaxSize()) }) else null,
+                !sideways && player.liveBackgroundVisible && style.backgroundLook == LiveBackgroundLook.MIST &&
+                    rememberMistShader() != null,
+            video = if (isArtworkCover && queueProgress == null) ({ artworkOverlay(Modifier.fillMaxSize()) }) else null,
+            sideWidthPx = sideWidthPx,
+        )
+    }
+
+    /** MetroLoop: T134 the sideways art's width, from the same insets (cutouts, bars) the two columns keep clear of. */
+    @Composable
+    private fun sideArtWidthPx(windowWidthPx: Float): Float {
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val insets = WindowInsets.safeDrawing
+        val left = insets.getLeft(density, direction).toFloat()
+        val right = insets.getRight(density, direction).toFloat()
+        val coverOnTheLeft = direction == LayoutDirection.Ltr
+        return sidewaysArtWidthPx(
+            windowWidthPx = windowWidthPx,
+            coverSideInsetPx = if (coverOnTheLeft) left else right,
+            deckSideInsetPx = if (coverOnTheLeft) right else left,
+            overlapPx = with(density) { IMMERSIVE_SIDE_OVERLAP_DP.dp.toPx() },
         )
     }
 
@@ -366,6 +396,7 @@ internal class MetroLoopScene(
         artworkReady: Boolean,
         crossfade: PlayerArtworkCrossfade,
         positionFlow: StateFlow<Long>,
+        alone: Boolean = false, // MetroLoop: T134 no full-bleed art is out, whatever Immersive says
     ) {
         val albumArtDescription = stringResource(Res.string.album_art)
         MetroLoopArtworkTransition(
@@ -373,7 +404,7 @@ internal class MetroLoopScene(
             tracker = tracker,
             enabled = transitionOn, // shared with the swipe gate
             // The expanded layer runs the one transition while the art is out.
-            active = immersiveCardTransitionActive(player.immersiveCapable),
+            active = alone || immersiveCardTransitionActive(player.immersiveCapable),
             uiState = uiState,
             artworkUrl = artworkUrl,
             artworkReady = artworkReady,
@@ -528,7 +559,7 @@ internal class MetroLoopScene(
         isVideoModeResolving: Boolean,
         onToggleVideoMode: () -> Unit,
     ): List<PlayerMenuAction> =
-        if (portrait) metroLoopMenuActions(plan, isVideoModeActive, isVideoModeResolving, onToggleVideoMode) else stock
+        if (portrait || sideways) metroLoopMenuActions(plan, isVideoModeActive, isVideoModeResolving, onToggleVideoMode) else stock
 }
 
 /**
@@ -574,6 +605,7 @@ internal fun MetroLoopPlayer.scene(
             usesCanvasThumbnail = usesCanvasThumbnail,
             canvasTall = canvasTall,
             changeInvolvesVideoCover = changeInvolvesMovingCover,
+            immersive = immersiveCapable, // MetroLoop: T134
         )
     // Metrolist style and motion off keep the stock path, so only Classic and the Ander effects wrap the layer. The swipe gate
     // gets the same enabled input, so the render branch and the slide cannot disagree.
@@ -638,3 +670,57 @@ internal fun <S> AnimatedContentTransitionScope<S>.metroLoopTitleTransition(scen
     } else {
         null
     }
+
+/**
+ * MetroLoop: T134. The sideways player's pieces, or null where they do not apply (one column, a tablet, a TV). Remembers the room of
+ * the hidden status bar above both layouts that use it, so opening the queue does not lose it.
+ */
+@Composable
+internal fun MetroLoopScene.rememberSideways(
+    useLandscapeLayout: Boolean,
+    viewModel: PlayerViewModel,
+    uiState: PlayerViewModel.PlayerUiState,
+    crossfade: PlayerArtworkCrossfade,
+    artworkReady: Boolean,
+    playbackResource: PlaybackResource?,
+    isListenTogetherGuest: Boolean,
+    platform: PlayerPlatform,
+    castState: CastState,
+    onCastClick: () -> Unit,
+    queueBeside: Boolean,
+    statusBarTopPadding: Dp,
+): MetroLoopSideways? {
+    if (!useLandscapeLayout || !player.style.twoColumns) return null
+    val castAvailable = !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
+    val isCasting = castState.isConnected
+    val currentOnCastClick by rememberUpdatedState(onCastClick)
+    val insets = deckInsets(statusBarTopPadding)
+    return remember(
+        this,
+        viewModel,
+        uiState,
+        crossfade,
+        artworkReady,
+        playbackResource,
+        isListenTogetherGuest,
+        castAvailable,
+        isCasting,
+        queueBeside,
+        insets,
+    ) {
+        MetroLoopSideways(
+            scene = this,
+            viewModel = viewModel,
+            uiState = uiState,
+            crossfade = crossfade,
+            artworkReady = artworkReady,
+            playbackResource = playbackResource,
+            isListenTogetherGuest = isListenTogetherGuest,
+            castAvailable = castAvailable,
+            isCasting = isCasting,
+            onCastClick = { currentOnCastClick() },
+            queueBeside = queueBeside,
+            insets = insets,
+        )
+    }
+}

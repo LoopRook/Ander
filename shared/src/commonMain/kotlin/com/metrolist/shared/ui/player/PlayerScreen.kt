@@ -272,6 +272,7 @@ import com.metrolist.shared.ui.metroloop.player.MetroLoopTopBar // MetroLoop: T1
 import com.metrolist.shared.ui.metroloop.player.metroLoopTitleTransition // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.rememberMetroLoopPlayer // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.rememberMetroLoopStyle // MetroLoop: T17 hooks
+import com.metrolist.shared.ui.metroloop.player.rememberSideways // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.player.scene // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -1556,7 +1557,9 @@ fun PlayerScreen(
                     !(useLandscapeLayout && (useTabletLayout || landscapeQueueVisible))
             val activeFullscreenSwipeState = fullscreenSwipeState.takeIf { swipesFullscreenBackground }
             val canExpandLandscapeLyrics = supportsLandscapeLyricsExpansion && !landscapeQueueVisible
-            val landscapeOverlayControls = supportsLandscapeOverlayControls && !isTv && playerType == PlayerType.MODERN
+            val landscapeOverlayControls =
+                supportsLandscapeOverlayControls && !isTv &&
+                    (playerType == PlayerType.MODERN || mlStyle.phone) // MetroLoop: T134 the Ander layout has no player type
             val landscapeLyricsExpanded =
                 controlsBesideArtwork && canExpandLandscapeLyrics && uiState.isLyricsVisible && uiState.isLyricsExpanded
             val hasSleepTimerButton =
@@ -1723,6 +1726,22 @@ fun PlayerScreen(
                     usesCanvasThumbnail = usesCanvasThumbnail,
                     canvasTall = currentCanvasLayer?.tall == true,
                 )
+            // MetroLoop: T134 the Ander player inside the two-column layouts of a phone held sideways; null everywhere else.
+            val mlSideways =
+                mlScene.rememberSideways(
+                    useLandscapeLayout = useLandscapeLayout,
+                    viewModel = viewModel,
+                    uiState = uiState,
+                    crossfade = artworkCrossfade,
+                    artworkReady = displaysPlayingSong && replacementArtworkReady,
+                    playbackResource = playbackResource,
+                    isListenTogetherGuest = isListenTogetherGuest,
+                    platform = platform,
+                    castState = castState,
+                    onCastClick = openCastDialog,
+                    queueBeside = landscapeQueueVisible,
+                    statusBarTopPadding = statusBarTopPadding,
+                )
             // Static fullscreen artwork keeps its text and controls white; the artwork background darkens behind them.
             val whiteOverArtwork = staticFullscreenArtwork && !useLandscapeLayout
             // This scope never reads the animated colour while composing, so a SideEffect would keep the previous contrast.
@@ -1859,6 +1878,7 @@ fun PlayerScreen(
                                 titleTopPx = { songTitleTopPx },
                                 rootHeightPx = { playerRootHeightPx },
                                 artworkOverlay = artworkOverlay,
+                                queueProgress = { queueSheetState.progress }.takeIf { landscapeQueueVisible }, // MetroLoop: T134
                             )
                             if (!uiState.isLyricsVisible) {
                                 Box(Modifier.fillMaxSize().clipToBounds()) {
@@ -2118,6 +2138,7 @@ fun PlayerScreen(
                                     isVideoModeResolving = isVideoModeResolving,
                                     usesFullscreenThumbnail = showFullscreenThumbnailBackground,
                                     usesCanvasThumbnail = usesCanvasThumbnail,
+                                    mlSideways = mlSideways, // MetroLoop: T134
                                 )
                             } else {
                                 LandscapePlayerContent(
@@ -2171,6 +2192,7 @@ fun PlayerScreen(
                                     onClose = onTopCollapse,
                                     showTopCollapseButton = showTopCollapseButton,
                                     overlayControls = landscapeOverlayControls,
+                                    mlSideways = mlSideways, // MetroLoop: T134
                                 )
                             }
                         } else {

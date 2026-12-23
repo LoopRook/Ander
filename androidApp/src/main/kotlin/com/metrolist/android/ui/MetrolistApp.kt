@@ -120,8 +120,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -129,6 +130,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
@@ -140,7 +142,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -260,6 +262,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
+import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
@@ -393,7 +396,6 @@ import com.metrolist.shared.ui.metroloop.home.bar.homeBarSide // MetroLoop: T138
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarTabsHeight // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeButtonPlace // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.rememberLiveBackdrop // MetroLoop: T41
-import com.metrolist.shared.ui.metroloop.home.bar.sidewaysPlayerPlace // MetroLoop: T138
 import com.metrolist.shared.ui.metroloop.home.homeDrivesTint // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.pageTintColor // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.rememberHomeLook // MetroLoop: T39
@@ -403,6 +405,10 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: 
 import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
 import com.metrolist.shared.ui.metroloop.home.sidewaysWall // MetroLoop: T138
 import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp // MetroLoop: T131
+import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.MiniPlayerDock // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.miniPlayerDocks // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.miniPlayerPlace // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
@@ -979,6 +985,24 @@ fun MetrolistApp(
         val homeOwnLook = homePageLook ?: sidewaysLook
         // MetroLoop: T40, T138
         val homeBarShape = if (sidewaysOn) HomeBarShape.FLOATING else Settings.shared.metroLoopHomeBarShape
+        // MetroLoop: T134 a card at the bottom end in a low, wide window
+        val miniPlayerWindow =
+            with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize
+                    .toSize()
+                    .toDpSize()
+            }
+        val miniPlayerDocked =
+            !homeBarActive && !useDesktopMiniPlayer &&
+                (
+                    sidewaysOn || // MetroLoop: T138 always, as the search field stands beside it
+                        miniPlayerDocks(
+                            touch = adaptiveFormFactor == AdaptiveFormFactor.TOUCH && !useDesktopUi,
+                            windowWidth = miniPlayerWindow.width,
+                            windowHeight = miniPlayerWindow.height,
+                        )
+                )
+        val miniPlayerEdges = remember { mutableStateOf<ClosedFloatingPointRange<Float>?>(null) }
         val homeBarMaterial = // MetroLoop: T40
             if (homeOwnLook?.style == HomeStyle.HOME_B) {
                 Settings.shared.metroLoopHomeBarMaterialB
@@ -1230,6 +1254,12 @@ fun MetrolistApp(
         val floatingContentInset = if (useFloatingNavBar && shouldShowNavigationBar) floatingNavBarHeight else 0.dp
         val visibleMiniPlayerContentInset =
             (if (shouldRenderMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp) + floatingContentInset
+        val miniPlayerDock = // MetroLoop: T134
+            if (miniPlayerDocked && shouldRenderMiniPlayer) {
+                MiniPlayerDock(miniPlayerEdges::value, clearInset = maxOf(navigationBarBottomPadding, floatingContentInset))
+            } else {
+                null
+            }
         val miniPlayerContentInset = {
             if (homeBarActive) { // MetroLoop: T40
                 maxOf(homeBarLayoutAt(navigationVisibilityProgress.value).contentInset, safeBottomPadding)
@@ -1282,6 +1312,7 @@ fun MetrolistApp(
         val homeBOn = homeOwnLook?.style in homeForkStyles // MetroLoop: T49, T59, T138 style A or B is on
         NavigationContentProvider(
             miniPlayerContentInset,
+            LocalMiniPlayerDock provides miniPlayerDock, // MetroLoop: T134
             LocalTvAppHasFocus provides { tvAppHasFocus },
             LocalTvNavigationFocusFallback provides {
                 shouldShowNavigationBar && useNavigationRail &&
@@ -2299,7 +2330,7 @@ fun MetrolistApp(
                                     }
                                 }
                             }
-                            // MetroLoop: T138 the mini player's panel, and the search field beside it
+                            // MetroLoop: T138 the mini player's panel, and the search field left of it
                             if (sidewaysLook != null && homeBarPaint != null && !immersiveContent.value) {
                                 SidewaysBar(
                                     look = sidewaysLook,
@@ -2316,6 +2347,7 @@ fun MetrolistApp(
                                     search = HomeBarSearchHolder[homeBarSearchPlace].takeIf { !isPlayerExpandedOrExpanding },
                                     searchShown = { homeBarSearchShown.value },
                                     start = miniPlayerRailPadding,
+                                    windowWidth = miniPlayerWindow.width,
                                     modifier =
                                         Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal)),
                                 )
@@ -2414,7 +2446,15 @@ fun MetrolistApp(
                             sheetOverlay =
                                 Modifier.metroLoopBloomOverlay(
                                     progress = { playerBottomSheetState.progress },
-                                    origin = {
+                                    origin = origin@{
+                                        val card = miniPlayerEdges.value.takeIf { miniPlayerDocked } // MetroLoop: T134
+                                        if (card != null && miniPlayerWindow.width.value > 0f && maxHeight.value > 0f) {
+                                            val centre = with(density) { ((card.start + card.endInclusive) / 2f).toDp() }
+                                            return@origin Offset(
+                                                centre / miniPlayerWindow.width,
+                                                miniPlayerHeight.value / 2f / maxHeight.value,
+                                            )
+                                        }
                                         // MetroLoop: T42 Home takes the player's start, so the bloom starts at the player's
                                         // real centre rather than the sheet's.
                                         val homeRoom =
@@ -2479,17 +2519,22 @@ fun MetrolistApp(
                                                         } else {
                                                             false
                                                         }
-                                                    }.then(
-                                                        if (sidewaysOn) { // MetroLoop: T138
-                                                            Modifier.sidewaysPlayerPlace(miniPlayerRailPadding) { homeBarSearchShown.value }
-                                                        } else {
-                                                            Modifier.layout { measurable, constraints ->
-                                                                val start = miniPlayerRailPadding().roundToPx()
-                                                                val child = measurable.measure(constraints.offset(horizontal = -start))
-                                                                layout(child.width + start, child.height) { child.placeRelative(start, 0) }
-                                                            }
-                                                        },
-                                                    ),
+                                                    }.miniPlayerPlace( // MetroLoop: T134 upstream's rail offset, or docked
+                                                        docked = miniPlayerDocked,
+                                                        windowWidth = miniPlayerWindow.width,
+                                                        cardPadding =
+                                                            if (sidewaysOn) { // MetroLoop: T138 as its panel
+                                                                SIDEWAYS_BAR_SIDE.dp
+                                                            } else if (isExpressiveMiniPlayer || isModernMiniPlayer) {
+                                                                ModernMiniPlayerHorizontalPadding
+                                                            } else {
+                                                                0.dp
+                                                            },
+                                                        start = miniPlayerRailPadding,
+                                                    ).onGloballyPositioned {
+                                                        val left = it.positionInWindow().x
+                                                        miniPlayerEdges.value = left..(left + it.size.width)
+                                                    },
                                         )
                                     }
                                 }
