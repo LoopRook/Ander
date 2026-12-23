@@ -14,6 +14,12 @@ data class CarPicks(
     val today: List<TodayPick> = emptyList(),
 )
 
+/** Exactly what the phone's Home shows. */
+internal fun HomePicksState.carPicks(): CarPicks = CarPicks(mix = mix?.songs.orEmpty(), today = today)
+
+/** The saved day, with the day before in the places that are not answered yet. */
+internal fun SavedPicks.carPicks(): CarPicks = CarPicks(mix = carMix()?.songs.orEmpty(), today = carToday())
+
 /** The mix of the day once it is settled; before that the last one that was. */
 internal fun SavedPicks.carMix(): YourMix? {
     val own = mixOf(leaderId)?.takeIf { it.songs.isNotEmpty() }

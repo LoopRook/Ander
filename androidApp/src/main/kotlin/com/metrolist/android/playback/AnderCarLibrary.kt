@@ -7,7 +7,9 @@
 package com.metrolist.android.playback
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import com.metrolist.android.R
@@ -121,6 +123,70 @@ internal fun <T : Any> mediaButtonOrder(
     } else {
         listOfNotNull(like, previous, repeat, shuffle, radio, addToPlaylist)
     }
+
+/**
+ * Clients that place buttons by slot ignore the order above, so in the car Start radio also claims the place beside Next
+ * and Repeat gives it up.
+ */
+internal fun radioButtonSlots(inCar: Boolean): IntArray =
+    if (inCar) intArrayOf(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW) else intArrayOf(CommandButton.SLOT_OVERFLOW)
+
+internal fun repeatButtonSlots(inCar: Boolean): IntArray =
+    if (inCar) intArrayOf(CommandButton.SLOT_OVERFLOW) else intArrayOf(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+
+/** The app's own drawable behind an `android.resource://` address, for the app's own car screens. */
+internal fun carResourceId(
+    uri: Uri?,
+    packageName: String,
+): Int? =
+    uri
+        ?.takeIf { it.scheme == "android.resource" && it.authority == packageName }
+        ?.lastPathSegment
+        ?.toIntOrNull()
+
+internal class CarSections<T>(
+    val grid: List<T>,
+    val rows: List<T>,
+)
+
+/** A folder on the app's own car screens. A cover folder is one grid in its own order; elsewhere folders come first, songs below. */
+internal fun <T> carSections(
+    items: List<T>,
+    covers: Boolean,
+    isFolder: (T) -> Boolean,
+): CarSections<T> {
+    if (covers) return CarSections(grid = items, rows = emptyList())
+    val (folders, songs) = items.partition(isFolder)
+    return CarSections(grid = folders, rows = songs)
+}
+
+/**
+ * Who is browsing Ander for a car. Android Auto never says goodbye, and its connection can time out while the car is still
+ * there, so a car's browser counts until the car itself is gone. The app's own car screens do say goodbye.
+ */
+internal class CarBrowsers<T : Any> {
+    private val browsers = HashMap<T, Boolean>()
+
+    val isEmpty: Boolean get() = browsers.isEmpty()
+
+    fun opened(
+        browser: T,
+        ownScreens: Boolean,
+    ) {
+        browsers[browser] = ownScreens
+    }
+
+    fun closed(
+        browser: T,
+        carConnected: Boolean,
+    ) {
+        if (!carConnected || browsers[browser] == true) browsers.remove(browser)
+    }
+
+    fun carGone() {
+        browsers.values.removeAll { ownScreens -> !ownScreens }
+    }
+}
 
 /** The one [HomePicks] the phone's Home uses, so the car shows the same day. Its holder belongs to the main thread. */
 internal suspend fun carHomePicks(

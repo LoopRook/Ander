@@ -569,7 +569,10 @@ class MusicService :
     private val _shuffleModeEnabled = MutableStateFlow(false)
     val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
     private val carConnected = MutableStateFlow(false)
-    private var carPicksWatch: Job? = null // MetroLoop: T137
+
+    // MetroLoop: T137 the picks are only watched while something shows them in a car.
+    private var carPicksWatch: Job? = null
+    private val carBrowsers = CarBrowsers<MediaSession.ControllerInfo>()
 
     val isQueueLoading: StateFlow<Boolean> get() = queueCoordinator.isQueueLoading
     val isReconnecting = MutableStateFlow(false)
@@ -1069,7 +1072,13 @@ class MusicService :
         serviceScope.launch {
             val disconnectState = AndroidAutoDisconnectState()
             androidAutoConnectionTypes(this@MusicService).collect { type ->
+                val wasConnected = carConnected.value // MetroLoop: T137
                 carConnected.value = type == CAR_CONNECTION_NATIVE || type == CAR_CONNECTION_PROJECTION
+                // MetroLoop: T137
+                if (wasConnected && !carConnected.value) {
+                    carBrowsers.carGone()
+                    stopCarPicksWatchIfUnused()
+                }
                 if (disconnectState.onConnectionTypeChanged(
                         type,
                         isRemotePlayback = castManager.state.value.isConnected || AndroidDeviceConnect.manager.remote.isFollowing,
@@ -1085,6 +1094,13 @@ class MusicService :
                 }
             }
         }
+    }
+
+    // MetroLoop: T137
+    private fun stopCarPicksWatchIfUnused() {
+        if (!carBrowsers.isEmpty) return
+        carPicksWatch?.cancel()
+        carPicksWatch = null
     }
 
     internal fun restorePlaybackParameters() {
@@ -1973,7 +1989,12 @@ class MusicService :
             }.distinctUntilChanged()
                 .collect { (_, likeFirst, inCar) ->
                     mediaSession?.setMediaButtonPreferences(
-                        createMediaButtonPreferences(likeFirst, inCar, createRadioButton(startRadioLabel), createAddToPlaylistButton()),
+                        createMediaButtonPreferences(
+                            likeFirst,
+                            inCar,
+                            createRadioButton(startRadioLabel, inCar),
+                            createAddToPlaylistButton(),
+                        ),
                     )
                 }
         }
@@ -3338,7 +3359,7 @@ class MusicService :
                 inCar = inCar,
                 like = likeButton,
                 previous = previousButton,
-                repeat = createRepeatButton(),
+                repeat = createRepeatButton(inCar),
                 shuffle = createShuffleButton(),
                 radio = radioButton,
                 addToPlaylist = addToPlaylistButton,
@@ -3370,7 +3391,7 @@ class MusicService :
             .setEnabled(player.currentSong.value != null)
             .build()
 
-    private fun createRepeatButton(): CommandButton {
+    private fun createRepeatButton(inCar: Boolean): CommandButton {
         val mode = _repeatMode.value
         val icon =
             when (mode) {
@@ -3395,7 +3416,7 @@ class MusicService :
             .setCustomIconResId(iconRes)
             .setDisplayName(getString(label))
             .setSessionCommand(MediaSessionConstants.CommandToggleRepeat)
-            .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            .setSlots(*repeatButtonSlots(inCar)) // MetroLoop: T137
             .setEnabled(player.currentSong.value != null)
             .build()
     }
@@ -3409,12 +3430,16 @@ class MusicService :
             .setEnabled(player.currentSong.value != null)
             .build()
 
-    private fun createRadioButton(label: String): CommandButton =
+    private fun createRadioButton(
+        label: String,
+        inCar: Boolean,
+    ): CommandButton =
         CommandButton
             .Builder(CommandButton.ICON_RADIO)
             .setCustomIconResId(R.drawable.ic_notification_radio)
             .setDisplayName(label)
             .setSessionCommand(MediaSessionConstants.CommandToggleStartRadio)
+            .setSlots(*radioButtonSlots(inCar)) // MetroLoop: T137
             .setEnabled(player.currentSong.value != null)
             .build()
 
@@ -3546,11 +3571,11 @@ class MusicService :
                     Settings.shared.getAutomotivePinnedPlaylists().size,
                     null,
                 )
-                session.notifyChildrenChanged(
-                    AutomotiveMediaIds.COLLECTIONS,
-                    automotiveLibrary.libraryChildren().size, // MetroLoop: T137
-                    null,
-                )
+                // MetroLoop: T137 a car with room for fewer tabs has more in Library.
+                for (browser in session.getSubscribedControllers(AutomotiveMediaIds.COLLECTIONS)) {
+                    val count = automotiveLibrary.libraryChildren(automotiveRootChildrenLimit[browser] ?: 4).size
+                    session.notifyChildrenChanged(browser, AutomotiveMediaIds.COLLECTIONS, count, null)
+                }
             }
         }
         if (intent?.getStringExtra(EXTRA_WIDGET_COMMAND_TOKEN) == WIDGET_COMMAND_TOKEN) {
@@ -4500,6 +4525,9 @@ class MusicService :
             controller: MediaSession.ControllerInfo,
         ) {
             automotiveRootChildrenLimit.remove(controller)
+            // MetroLoop: T137
+            carBrowsers.closed(controller, carConnected.value)
+            stopCarPicksWatchIfUnused()
             if (session.connectedControllers.none { it != controller && it.packageName == controller.packageName }) {
                 MediaArtworkProvider.controllerPackages -= controller.packageName
             }
@@ -4648,6 +4676,7 @@ class MusicService :
             }
             // MetroLoop: T137 a car connected: bring the day's picks up to date behind the tabs, and tell the car when they change.
             if (session.isAutoCompanionController(browser) || session.isAutomotiveController(browser) || browser.uid == Process.myUid()) {
+                carBrowsers.opened(browser, ownScreens = browser.uid == Process.myUid())
                 if (carPicksWatch == null) {
                     carPicksWatch =
                         serviceScope.launch {

@@ -45,6 +45,8 @@ import com.metrolist.android.playback.AutomotiveMediaIds
 import com.metrolist.android.playback.MediaArtworkProvider
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.anderCarCoverFolders
+import com.metrolist.android.playback.carResourceId
+import com.metrolist.android.playback.carSections
 import com.metrolist.android.playback.squareMediaArtworkUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -311,14 +313,13 @@ internal class CarBrowseScreen(
         items: List<MediaItem>,
         more: Boolean,
     ): List<Section<*>> {
-        val (browsable, playable) = items.partition { it.mediaMetadata.isBrowsable == true }
-        val covers = parentId in anderCarCoverFolders // MetroLoop: T137 covers, as in the media browser.
+        // MetroLoop: T137 covers, as in the media browser.
+        val sections = carSections(items, covers = parentId in anderCarCoverFolders) { it.mediaMetadata.isBrowsable == true }
         val rows =
-            playable.filterNot { covers }.map { item -> mediaRow(item) { openMediaItem(media, item) } } +
+            sections.rows.map { item -> mediaRow(item) { openMediaItem(media, item) } } +
                 listOfNotNull(if (more) moreRow() else null)
         return buildList {
-            if (covers && playable.isNotEmpty()) add(GridSection.Builder().setItems(playable.map(::gridItem)).build())
-            if (browsable.isNotEmpty()) add(GridSection.Builder().setItems(browsable.map(::gridItem)).build())
+            if (sections.grid.isNotEmpty()) add(GridSection.Builder().setItems(sections.grid.map(::gridItem)).build())
             if (rows.isNotEmpty() || items.isEmpty()) {
                 add(
                     RowSection
@@ -350,6 +351,10 @@ internal class CarBrowseScreen(
                 .setTitle(title(item))
                 .setOnClickListener { openMediaItem(media, item) }
         metadata.subtitle?.takeIf { it.isNotBlank() }?.let(builder::setText)
+        // MetroLoop: T137 the tabs and Shuffle carry one of the app's own icons.
+        carResourceId(metadata.artworkUri, carContext.packageName)?.let { icon ->
+            return builder.setImage(carIcon(carContext, icon), GridItem.IMAGE_TYPE_ICON).build()
+        }
         // Grid items must have an image, and some folders such as History have no artwork.
         // Unlike list rows, grid cells do not crop, so ask for a square image.
         val image = item.mediaMetadata.artworkUri?.let { squareMediaArtworkUri(carContext.packageName, it) }

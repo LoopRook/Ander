@@ -2135,6 +2135,56 @@ class HomePicksTest {
         }
 
     @Test
+    fun putAwayOfflineTheCarStillFollowsThePhone() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            now = LocalDateTime(2026, 12, 11, 7, 0).toInstant(zone)
+            source.fail = { it.startsWith("radio:") }
+            picks.refresh()
+
+            fun phone(): CarPicks {
+                val shown = picks.state.value
+                return CarPicks(mix = shown.mix?.songs ?: emptyList(), today = shown.today)
+            }
+            assertTrue(phone().mix != picks.carPicks().mix, "yesterday's mix stands in while online")
+
+            source.offline = true
+            picks.refresh()
+            assertEquals(phone(), picks.carPicks())
+            picks.notToday(PickKind.GO_DEEPER)
+
+            assertEquals(phone(), picks.carPicks())
+        }
+
+    @Test
+    fun theCarHearsOfItsOwnChangesOnly() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val heard = mutableListOf<CarPicks>()
+            val states = mutableListOf<HomePicksState>()
+            val listening =
+                listOf(
+                    launch(Dispatchers.Unconfined) { picks.carUpdates.collect { heard += it } },
+                    launch(Dispatchers.Unconfined) { picks.state.collect { states += it } },
+                )
+            assertEquals(listOf(picks.carPicks()), heard)
+
+            picks.refresh()
+
+            assertTrue(states.size > 1, "Home itself changed")
+            assertEquals(1, heard.size)
+
+            source.offline = true
+            picks.refresh()
+
+            assertEquals(picks.carPicks(), heard.last())
+            assertTrue(heard.size > 1)
+            listening.forEach { it.cancel() }
+        }
+
+    @Test
     fun theCarHasNoPicksWithMetrolistsHome() =
         runTest {
             configureRealistic()

@@ -352,6 +352,7 @@ internal class AutomotiveMediaLibrary(
         val picks = carHomePicks(context, database)
         withContext(Dispatchers.Default) { picks.carPicks() }
     },
+    private val carPickUpdates: suspend () -> Flow<CarPicks> = { carHomePicks(context, database).carUpdates },
     private val refreshCarPicks: () -> Unit = { HomePicksHolder.launch { carHomePicks(context, database).refresh() } },
 ) {
     private data class RemotePlaylistState(
@@ -548,9 +549,16 @@ internal class AutomotiveMediaLibrary(
     private val anderHome: Boolean get() = Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
 
     private fun carFolders(ids: List<String>): List<MediaItem> {
-        val upstream = allRootChildren(browsableOnly = true).associateBy { it.mediaId }
-        return ids.mapNotNull { anderFolder(it) ?: upstream[it] }
+        val folders = allRootChildren(browsableOnly = true).associateBy { it.mediaId }
+        return ids.mapNotNull { folders[it] ?: anderFolder(it) }
     }
+
+    private fun isSwitchedOff(mediaId: String): Boolean =
+        when (mediaId) {
+            AutomotiveMediaIds.YOUR_MIX, AutomotiveMediaIds.THREE_FOR_TODAY -> !anderHome
+            AutomotiveMediaIds.PODCASTS -> Settings.shared.hidePodcasts
+            else -> false
+        }
 
     private fun anderFolder(mediaId: String): MediaItem? {
         val (title, icon) =
@@ -585,14 +593,13 @@ internal class AutomotiveMediaLibrary(
 
     suspend fun observePicks(onChanged: (String, Int) -> Unit) {
         var shown = loadCarPicks()
-        carHomePicks(context, database).state.collect {
-            val latest = loadCarPicks()
+        carPickUpdates().collect { latest ->
             val previous = shown
             shown = latest
-            if (latest.mix.map { it.id } != previous.mix.map { it.id }) {
+            if (latest.mix != previous.mix) {
                 onChanged(AutomotiveMediaIds.YOUR_MIX, latest.mix.size + if (latest.mix.isNotEmpty()) 1 else 0)
             }
-            if (latest.today.map { it.item.id } != previous.today.map { it.item.id }) {
+            if (latest.today != previous.today) {
                 onChanged(AutomotiveMediaIds.THREE_FOR_TODAY, latest.today.size)
             }
         }
@@ -633,7 +640,7 @@ internal class AutomotiveMediaLibrary(
         }
     }
 
-    private suspend fun isTodayPick(itemId: String): Boolean = loadCarPicks().today.any { it.item.id == itemId }
+    private suspend fun isTodayPick(itemId: String): Boolean = anderHome && loadCarPicks().today.any { it.item.id == itemId }
 
     private fun allRootChildren(browsableOnly: Boolean): List<MediaItem> {
         val pins = Settings.shared.getAutomotivePinnedPlaylists()
@@ -653,10 +660,10 @@ internal class AutomotiveMediaLibrary(
                 pins.map(::pinnedPlaylist)
             }
         return pinnedItems +
-            listOf(
+            listOfNotNull(
                 folder(AutomotiveMediaIds.HOME, context.getString(R.string.home)),
                 folder(AutomotiveMediaIds.HISTORY, context.getString(R.string.history)),
-                folder(AutomotiveMediaIds.LIKED, context.getString(R.string.liked_songs)),
+                anderFolder(AutomotiveMediaIds.LIKED), // MetroLoop: T137
                 folder(AutomotiveMediaIds.DOWNLOADS, context.getString(R.string.downloads)),
                 folder(AutomotiveMediaIds.TOP, context.getString(R.string.my_top_100)),
                 folder(AutomotiveMediaIds.CACHED, context.getString(R.string.cached_playlist)),
@@ -670,7 +677,7 @@ internal class AutomotiveMediaLibrary(
                     context.getString(R.string.youtube_playlists),
                     MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS,
                 ),
-                folder(AutomotiveMediaIds.PODCASTS, context.getString(R.string.podcasts)),
+                anderFolder(AutomotiveMediaIds.PODCASTS), // MetroLoop: T137
             )
     }
 
@@ -846,6 +853,7 @@ internal class AutomotiveMediaLibrary(
     }
 
     private suspend fun storedFolderTitle(parentId: String): String? {
+        anderFolder(parentId)?.let { return it.mediaMetadata.title?.toString() } // MetroLoop: T137
         AutomotiveMediaIds.albumId(parentId)?.let {
             return database
                 .dao()
@@ -924,7 +932,9 @@ internal class AutomotiveMediaLibrary(
         invalidateChangedLikeQueues()
         AutomotiveMediaIds.shuffleParent(mediaId)?.let { return shuffleItem(it) }
         if (mediaId == AutomotiveMediaIds.ROOT) return rootItem
-        anderFolder(mediaId)?.let { return it } // MetroLoop: T137
+        // MetroLoop: T137
+        if (isSwitchedOff(mediaId)) return null
+        anderFolder(mediaId)?.let { return it }
         mediaItems[mediaId]?.let { item ->
             val artwork = mediaArtworkUri(context, item.mediaMetadata.artworkUri?.toString())
             return item
@@ -938,15 +948,24 @@ internal class AutomotiveMediaLibrary(
         }
         allRootChildren(browsableOnly = false).firstOrNull { it.mediaId == mediaId }?.let { return it }
         allRootChildren(browsableOnly = true).firstOrNull { it.mediaId == mediaId }?.let { return it }
+        // MetroLoop: T137 read from what is saved; looking something up is no reason to fetch new picks.
+        val pickId = (AutomotiveMediaIds.albumId(mediaId) ?: AutomotiveMediaIds.artistId(mediaId))?.takeIf { anderHome }
+        if (pickId != null) {
+            loadCarPicks()
+                .today
+                .firstOrNull { it.item.id == pickId }
+                ?.let(::todayPick)
+                ?.let { return it }
+        }
         // Browsers can restore a subscription after the service's item cache has been lost.
         val parents =
             when {
                 AutomotiveMediaIds.albumId(mediaId) != null -> {
-                    listOf(AutomotiveMediaIds.THREE_FOR_TODAY, AutomotiveMediaIds.ALBUMS) // MetroLoop: T137
+                    listOf(AutomotiveMediaIds.ALBUMS)
                 }
 
                 AutomotiveMediaIds.artistId(mediaId) != null -> {
-                    listOf(AutomotiveMediaIds.THREE_FOR_TODAY, AutomotiveMediaIds.ARTISTS) // MetroLoop: T137
+                    listOf(AutomotiveMediaIds.ARTISTS)
                 }
 
                 AutomotiveMediaIds.localPlaylistId(mediaId) != null -> {

@@ -8,6 +8,7 @@ package com.metrolist.android.playback
 import android.app.Application
 import android.content.ContextWrapper
 import android.content.res.Resources
+import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -29,6 +30,7 @@ import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.PickReason
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,6 +76,7 @@ class AnderCarLibraryTest {
         }
     private lateinit var database: MusicDatabase
     private var picks = CarPicks()
+    private var updates = emptyList<CarPicks>()
     private var refreshes = 0
     private var now = 1_000_000L
 
@@ -86,6 +89,7 @@ class AnderCarLibraryTest {
             nowMs = { now },
             refreshLikes = { true },
             loadCarPicks = { picks },
+            carPickUpdates = { flowOf(*updates.toTypedArray()) },
             refreshCarPicks = { refreshes++ },
         )
     }
@@ -205,6 +209,84 @@ class AnderCarLibraryTest {
     }
 
     @Test
+    fun theCarHearsOfEveryVisibleChangeAndNothingElse() {
+        val first = CarPicks(listOf(song("a")), listOf(TodayPick(PickKind.GO_DEEPER, song("t"), PickReason.LikedNotRecent)))
+        val otherKind = first.copy(today = first.today.map { it.copy(kind = PickKind.COME_BACK) })
+        val otherTitle = otherKind.copy(mix = listOf(song("a").copy(title = "New name")))
+        picks = first
+        updates = listOf(first, otherKind, otherKind, otherTitle, otherTitle.copy(mix = emptyList()))
+        val told = mutableListOf<Pair<String, Int>>()
+
+        runBlocking { library.observePicks { folder, count -> told += folder to count } }
+
+        assertEquals(
+            listOf(AutomotiveMediaIds.THREE_FOR_TODAY to 1, AutomotiveMediaIds.YOUR_MIX to 2, AutomotiveMediaIds.YOUR_MIX to 0),
+            told,
+        )
+    }
+
+    @Test
+    fun thePicksAreWatchedOnlyWhileACarOrItsScreensAreThere() {
+        val browsers = CarBrowsers<String>()
+        browsers.opened("car", ownScreens = false)
+        browsers.opened("screens", ownScreens = true)
+
+        browsers.closed("car", carConnected = true)
+        browsers.closed("screens", carConnected = true)
+        assertFalse("the car is still connected", browsers.isEmpty)
+        browsers.carGone()
+        assertTrue(browsers.isEmpty)
+
+        browsers.opened("screens", ownScreens = true)
+        browsers.carGone()
+        assertFalse(browsers.isEmpty)
+        browsers.closed("screens", carConnected = false)
+        assertTrue(browsers.isEmpty)
+    }
+
+    @Test
+    fun theAppsOwnCarScreensFindTheTabIconsAndShuffle() {
+        picks = CarPicks(mix = listOf(song("a")))
+        val icons = (children(AutomotiveMediaIds.ROOT) + children(AutomotiveMediaIds.YOUR_MIX).first()).map { it.mediaMetadata.artworkUri }
+
+        assertEquals(
+            listOf(
+                R.drawable.ic_car_your_mix,
+                R.drawable.ic_car_liked,
+                R.drawable.ic_car_podcasts,
+                R.drawable.ic_car_library,
+                R.drawable.shuffle,
+            ),
+            icons.map { carResourceId(it, context.packageName) },
+        )
+        assertEquals(null, carResourceId(Uri.parse("android.resource://another.app/7"), context.packageName))
+        assertEquals(null, carResourceId(Uri.parse("content://${context.packageName}/7"), context.packageName))
+    }
+
+    @Test
+    fun aCoverFolderIsOneGridInItsOwnOrder() {
+        val items = listOf("album/", "artist/", "song")
+
+        val covers = carSections(items, covers = true) { it.endsWith("/") }
+        assertEquals(items to emptyList<String>(), covers.grid to covers.rows)
+        val list = carSections(items.reversed(), covers = false) { it.endsWith("/") }
+        assertEquals(listOf("artist/", "album/") to listOf("song"), list.grid to list.rows)
+    }
+
+    @Test
+    fun theTabsWithoutRoomMoveToLibraryAndHiddenOnesAreGone() {
+        assertEquals(listOf("Your Mix", "Library"), library.rootChildren(2).map { it.mediaMetadata.title.toString() })
+        assertEquals(
+            listOf("Liked", "Podcasts", "Three for today"),
+            library.libraryChildren(2).take(3).map { it.mediaMetadata.title.toString() },
+        )
+        assertEquals(library.libraryChildren(4).size + 2, library.libraryChildren(2).size)
+
+        Settings.shared.hidePodcasts = true
+        assertFalse((library.rootChildren(4) + library.libraryChildren(4)).any { it.mediaId == AutomotiveMediaIds.PODCASTS })
+    }
+
+    @Test
     fun songsAndEpisodesAskForCovers() {
         val covers = children(AutomotiveMediaIds.ROOT).dropLast(1) + children(AutomotiveMediaIds.COLLECTIONS).first()
         assertEquals(4, covers.size)
@@ -282,7 +364,15 @@ class AnderCarLibraryTest {
 
         assertEquals(listOf("like", "radio", "repeat", "shuffle", "playlist"), order(inCar = true))
         assertEquals(listOf("like", "repeat", "shuffle", "radio", "playlist"), order(inCar = false))
-        // Media3 leaves a button out of the car's list unless it may stand in the overflow; Start radio relies on this default.
-        assertEquals(CommandButton.SLOT_OVERFLOW, CommandButton.getDefaultSlot(Player.COMMAND_INVALID, CommandButton.ICON_RADIO))
+        assertEquals(
+            listOf("like", "radio", "previous", "repeat", "shuffle", "playlist"),
+            mediaButtonOrder(true, "like", "previous", "repeat", "shuffle", "radio", "playlist"),
+        )
+        val besideNext = listOf(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+        val overflow = listOf(CommandButton.SLOT_OVERFLOW)
+        assertEquals(besideNext to overflow, radioButtonSlots(true).toList() to repeatButtonSlots(true).toList())
+        assertEquals(overflow to besideNext, radioButtonSlots(false).toList() to repeatButtonSlots(false).toList())
+        // Media3 leaves a button out of the car's list unless it may stand in the overflow; Add to playlist relies on this default.
+        assertEquals(CommandButton.SLOT_OVERFLOW, CommandButton.getDefaultSlot(Player.COMMAND_INVALID, CommandButton.ICON_PLAYLIST_ADD))
     }
 }
