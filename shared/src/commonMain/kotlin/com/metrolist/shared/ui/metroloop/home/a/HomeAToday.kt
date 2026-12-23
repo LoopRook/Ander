@@ -56,18 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.metroloop_homea_month_april
-import com.metrolist.shared.generated.resources.metroloop_homea_month_august
-import com.metrolist.shared.generated.resources.metroloop_homea_month_december
-import com.metrolist.shared.generated.resources.metroloop_homea_month_february
-import com.metrolist.shared.generated.resources.metroloop_homea_month_january
-import com.metrolist.shared.generated.resources.metroloop_homea_month_july
-import com.metrolist.shared.generated.resources.metroloop_homea_month_june
-import com.metrolist.shared.generated.resources.metroloop_homea_month_march
-import com.metrolist.shared.generated.resources.metroloop_homea_month_may
-import com.metrolist.shared.generated.resources.metroloop_homea_month_november
-import com.metrolist.shared.generated.resources.metroloop_homea_month_october
-import com.metrolist.shared.generated.resources.metroloop_homea_month_september
 import com.metrolist.shared.generated.resources.metroloop_homea_open
 import com.metrolist.shared.generated.resources.metroloop_homea_today_counter
 import com.metrolist.shared.generated.resources.metroloop_homea_today_date
@@ -75,13 +63,6 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_new_play_album
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_open_artist
 import com.metrolist.shared.generated.resources.metroloop_picks_not_today
 import com.metrolist.shared.generated.resources.metroloop_picks_today
-import com.metrolist.shared.generated.resources.metroloop_podcast_friday
-import com.metrolist.shared.generated.resources.metroloop_podcast_monday
-import com.metrolist.shared.generated.resources.metroloop_podcast_saturday
-import com.metrolist.shared.generated.resources.metroloop_podcast_sunday
-import com.metrolist.shared.generated.resources.metroloop_podcast_thursday
-import com.metrolist.shared.generated.resources.metroloop_podcast_tuesday
-import com.metrolist.shared.generated.resources.metroloop_podcast_wednesday
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.EpisodeItem
@@ -95,18 +76,18 @@ import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.b.TodayTap
 import com.metrolist.shared.ui.metroloop.home.b.todayTap
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.monthName
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
 import com.metrolist.shared.ui.metroloop.home.picks.describe
+import com.metrolist.shared.ui.metroloop.home.weekdayName
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.delay
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
@@ -472,30 +453,7 @@ private fun rememberTodayDate(): LocalDate {
 /** Short date with no year, ordered by the translation: weekday, day number, month. */
 @Composable
 private fun todayDateText(date: LocalDate): String {
-    val weekday =
-        when (date.dayOfWeek) {
-            DayOfWeek.MONDAY -> stringResource(Res.string.metroloop_podcast_monday)
-            DayOfWeek.TUESDAY -> stringResource(Res.string.metroloop_podcast_tuesday)
-            DayOfWeek.WEDNESDAY -> stringResource(Res.string.metroloop_podcast_wednesday)
-            DayOfWeek.THURSDAY -> stringResource(Res.string.metroloop_podcast_thursday)
-            DayOfWeek.FRIDAY -> stringResource(Res.string.metroloop_podcast_friday)
-            DayOfWeek.SATURDAY -> stringResource(Res.string.metroloop_podcast_saturday)
-            DayOfWeek.SUNDAY -> stringResource(Res.string.metroloop_podcast_sunday)
-        }
-    val month =
-        when (date.month) {
-            Month.JANUARY -> stringResource(Res.string.metroloop_homea_month_january)
-            Month.FEBRUARY -> stringResource(Res.string.metroloop_homea_month_february)
-            Month.MARCH -> stringResource(Res.string.metroloop_homea_month_march)
-            Month.APRIL -> stringResource(Res.string.metroloop_homea_month_april)
-            Month.MAY -> stringResource(Res.string.metroloop_homea_month_may)
-            Month.JUNE -> stringResource(Res.string.metroloop_homea_month_june)
-            Month.JULY -> stringResource(Res.string.metroloop_homea_month_july)
-            Month.AUGUST -> stringResource(Res.string.metroloop_homea_month_august)
-            Month.SEPTEMBER -> stringResource(Res.string.metroloop_homea_month_september)
-            Month.OCTOBER -> stringResource(Res.string.metroloop_homea_month_october)
-            Month.NOVEMBER -> stringResource(Res.string.metroloop_homea_month_november)
-            Month.DECEMBER -> stringResource(Res.string.metroloop_homea_month_december)
-        }
+    val weekday = weekdayName(date.dayOfWeek)
+    val month = monthName(date.month)
     return stringResource(Res.string.metroloop_homea_today_date, weekday, date.day, month)
 }
