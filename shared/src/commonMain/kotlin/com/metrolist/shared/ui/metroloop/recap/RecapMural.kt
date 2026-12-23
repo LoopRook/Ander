@@ -220,14 +220,14 @@ private fun MuralOpening(page: RecapPageContext) {
         FontWeight.ExtraBold,
     )
     FactText(story.datesText(), sizes, 15f, look.inkSoft, Modifier.at(sizes, SIDE, 668f).width(sizes.dp(TITLE_WIDTH)))
-    if (page.soundtrack != null) {
+    if (page.music != null) {
         MuralPill(
-            page.musicLabel(opening = true),
-            if (page.musicOn) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
+            page.music.label(opening = true),
+            if (page.music.playing) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
             page,
-            Modifier.at(sizes, SIDE, 718f).movesWhileWaiting(page.musicLoading, false, page.animationsOn).sized(sizes, 220f, 56f),
-            enabled = page.musicReady,
-            onClick = page.toggleMusic,
+            Modifier.at(sizes, SIDE, 718f).movesWhileWaiting(page.music.loading, false, page.animationsOn).sized(sizes, 220f, 56f),
+            enabled = page.music.ready,
+            onClick = page.music::tap,
         )
     }
 }

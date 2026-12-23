@@ -1399,7 +1399,8 @@ fun MetrolistApp(
                             rememberLiveBackdrop(
                                 material = homeBarMaterial,
                                 blurSupported = homeBarBlurSupported,
-                                barVisible = // MetroLoop: T42, T136
+                                // MetroLoop: T42, T136
+                                barVisible =
                                     !immersiveContent.value &&
                                         (shouldRenderMiniPlayer || shouldShowNavigationBar || homeButtonInBar),
                                 playerOpen = { playerBottomSheetState.progress > 0f },

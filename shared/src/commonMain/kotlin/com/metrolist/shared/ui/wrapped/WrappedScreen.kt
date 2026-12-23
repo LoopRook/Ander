@@ -725,7 +725,7 @@ private fun WrappedReport(
     var soundtrackStarted by rememberSaveable { mutableStateOf(false) }
     // The soundtrack starts by itself once, as soon as playback allows it; turning it off is respected.
     LaunchedEffect(soundtrack.available) {
-        // MetroLoop: T136 Ander's recap starts silent; its own button starts the music.
+        // MetroLoop: T136 Ander's recap starts it by its own rules (RecapMusic).
         if (recapLook == null && !soundtrackStarted && soundtrack.available) {
             soundtrackStarted = true
             soundtrack.toggle()

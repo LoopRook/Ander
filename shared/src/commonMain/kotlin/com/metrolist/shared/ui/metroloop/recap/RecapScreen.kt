@@ -48,6 +48,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,9 +73,6 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.metroloop_recap_music_failed
-import com.metrolist.shared.generated.resources.metroloop_recap_pause_music
-import com.metrolist.shared.generated.resources.metroloop_recap_play_music
 import com.metrolist.shared.generated.resources.metroloop_recap_year
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -131,6 +130,7 @@ internal fun AnderRecap(
     onShare: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val music = remember(soundtrack) { RecapMusic(soundtrack) }
     val lead = story.leadSong
     val leadPlaying by remember(controller, lead) {
         controller.presentationState.map { lead != null && it.isPlaying && it.currentSong?.id == lead.id }.distinctUntilChanged()
@@ -148,6 +148,14 @@ internal fun AnderRecap(
     }
     // Under another app or a system window the pages wait too.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val inFront by rememberUpdatedState(lifecycle.isAtLeast(Lifecycle.State.RESUMED))
+    var musicStarted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(music, controller) {
+        if (!musicStarted) {
+            music.startByItself(controller) { inFront }
+            musicStarted = true
+        }
+    }
     val save: () -> Unit = {
         if (saved == RecapSave.READY || saved == RecapSave.FAILED) {
             saved = RecapSave.SAVING
@@ -159,7 +167,7 @@ internal fun AnderRecap(
         look = look,
         pager = pager,
         pageCount = pageCount,
-        soundtrack = soundtrack,
+        music = music,
         animationsOn = wrappedMotionEnabled(),
         bottomPadding = bottomPadding,
         covered = covered || !lifecycle.isAtLeast(Lifecycle.State.RESUMED),
@@ -172,14 +180,14 @@ internal fun AnderRecap(
     )
 }
 
-/** The pages themselves, with nothing of the app behind them. [soundtrack] is null only where there is no player (pictures). */
+/** The pages themselves, with nothing of the app behind them. [music] is null only where there is no player (pictures). */
 @Composable
 internal fun RecapPages(
     story: RecapStory,
     look: HomeLook,
     pager: PagerState,
     pageCount: MutableIntState,
-    soundtrack: WrappedSoundtrack?,
+    music: RecapMusic?,
     animationsOn: Boolean,
     bottomPadding: Dp,
     covered: Boolean,
@@ -262,10 +270,9 @@ internal fun RecapPages(
                     look = look,
                     sizes = sizes,
                     formatter = formatter,
-                    soundtrack = soundtrack,
+                    music = music,
                     animationsOn = animationsOn,
                     entering = { enter.value },
-                    toggleMusic = { soundtrack?.toggle() },
                     leadPlaying = leadPlaying,
                     playLead = playLead,
                     save = save,
@@ -323,7 +330,7 @@ internal fun RecapPages(
             look = look,
             slate = slate,
             sizes = sizes,
-            soundtrack = soundtrack.takeIf { chapters[pager.currentPage.coerceIn(chapters.indices)] != WrappedChapter.COVER },
+            music = music.takeIf { chapters[pager.currentPage.coerceIn(chapters.indices)] != WrappedChapter.COVER },
             animationsOn = animationsOn,
             onBack = onBack,
             modifier = Modifier.padding(top = shift),
@@ -373,7 +380,7 @@ internal fun RecapHeader(
     look: HomeLook,
     slate: Boolean,
     sizes: RecapSizes,
-    soundtrack: WrappedSoundtrack?,
+    music: RecapMusic?,
     animationsOn: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -422,30 +429,23 @@ internal fun RecapHeader(
         ) {
             Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft, back, Modifier.size(sizes.dp(30f)), tint = look.ink)
         }
-        if (soundtrack != null) {
-            val text =
-                stringResource(
-                    when {
-                        soundtrack.failed -> Res.string.metroloop_recap_music_failed
-                        soundtrack.enabled -> Res.string.metroloop_recap_pause_music
-                        else -> Res.string.metroloop_recap_play_music
-                    },
-                )
+        if (music != null) {
+            val text = music.label(opening = false)
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = sizes.dp(if (slate) 58f else 60f), end = sizes.dp(if (slate) 12f else 20f))
-                    .movesWhileWaiting(soundtrack.enabled && soundtrack.loading, slate, animationsOn)
+                    .movesWhileWaiting(music.loading, slate, animationsOn)
                     .height(sizes.dp(if (slate) 48f else 44f))
-                    .recapButton(null, soundtrack.enabled || soundtrack.available, RoundedCornerShape(if (slate) 2.dp else 24.dp)) {
-                        soundtrack.toggle()
+                    .recapButton(null, music.ready, RoundedCornerShape(if (slate) 2.dp else 24.dp)) {
+                        music.tap()
                     }.then(if (slate) Modifier else Modifier.background(pill))
                     .padding(start = sizes.dp(if (slate) 8f else 13f), end = sizes.dp(if (slate) 8f else 16f)),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    if (soundtrack.enabled) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
+                    if (music.playing) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
                     null,
                     Modifier.size(sizes.dp(20f)),
                     tint = if (slate) look.accent else look.ink,

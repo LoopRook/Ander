@@ -72,12 +72,19 @@ class WrappedSoundtrack internal constructor(
     private val controller: PlaybackController,
     private val songs: () -> List<SongItem>,
     private val scope: CoroutineScope,
+    // MetroLoop: T136 what the files and the sound come from; tests bring their own.
+    private val openLibrary: (() -> Unit) -> WrappedAudioLibrary = ::createWrappedAudioLibrary,
+    private val openPlayer: (() -> Unit, () -> Unit, () -> Unit, Float) -> WrappedAudioPlayer = ::createWrappedAudioPlayer,
 ) {
     var enabled by mutableStateOf(false)
         private set
     var loading by mutableStateOf(false)
         private set
     var failed by mutableStateOf(false)
+        private set
+
+    /** MetroLoop: T136 on, but held: the song keeps its place and the user's own playback stays paused. */
+    var paused by mutableStateOf(false)
         private set
     private var allowed by mutableStateOf(false)
     private var playback by mutableStateOf(controller.state.value)
@@ -225,12 +232,31 @@ class WrappedSoundtrack internal constructor(
         if (!cycleExcerpts) selectChapter(chapter, false)
     }
 
-    fun toggle() {
+    /** MetroLoop: T136 silence without ending the session, so the user's own playback does not start in the middle of the story. */
+    internal fun pause() {
+        if (!enabled || paused) return
+        // While the opening song downloads nothing was paused yet, so there is nothing to hold.
+        if (normalPlayback == null) return stop()
+        paused = true
+        player?.pause()
+        incoming?.pause()
+    }
+
+    /** MetroLoop: T136 goes on where [pause] stopped. */
+    internal fun resume() {
+        if (!enabled || !paused) return
+        paused = false
+        player?.play()
+        incoming?.play()
+    }
+
+    /** MetroLoop: T136 [mayStart] is asked again once the opening song is there; when it says no, nothing was touched. */
+    fun toggle(mayStart: () -> Boolean = { true }) {
         if (enabled) {
             stop()
             return
         }
-        if (!available) return
+        if (!available || !mayStart()) return
         failed = false
         val session = ++sessionId
         sessionSongs = songs().distinctBy { it.id }.take(12)
@@ -245,7 +271,7 @@ class WrappedSoundtrack internal constructor(
             scope.launch {
                 try {
                     val files =
-                        createWrappedAudioLibrary {
+                        openLibrary {
                             scope.launch { if (session == sessionId) stop(resume = false) }
                         }
                     library = files
@@ -265,6 +291,10 @@ class WrappedSoundtrack internal constructor(
                         }
                         if (first.isCancelled) {
                             fail()
+                            return@supervisorScope
+                        }
+                        if (!mayStart()) {
+                            stop(resume = false)
                             return@supervisorScope
                         }
                         normalPlayback = controller.state.value
@@ -356,8 +386,8 @@ class WrappedSoundtrack internal constructor(
                     val voiceTransition = currentCoroutineContext()[Job]
                     pendingVoice = voice
                     val current =
-                        createWrappedAudioPlayer(
-                            onEnded = {
+                        openPlayer(
+                            {
                                 scope.launch {
                                     voiceTransition?.join()
                                     val currentTransition = transitionJob
@@ -369,7 +399,7 @@ class WrappedSoundtrack internal constructor(
                                     }
                                 }
                             },
-                            onFailure = {
+                            {
                                 scope.launch {
                                     if (session == sessionId &&
                                         (activeVoice == voice || pendingVoice == voice)
@@ -378,7 +408,7 @@ class WrappedSoundtrack internal constructor(
                                     }
                                 }
                             },
-                            onInterrupted = {
+                            {
                                 scope.launch {
                                     if (session == sessionId &&
                                         (activeVoice == voice || pendingVoice == voice)
@@ -387,7 +417,7 @@ class WrappedSoundtrack internal constructor(
                                     }
                                 }
                             },
-                            volume = 0f,
+                            0f,
                         )
                     next = current
                     incoming = current
@@ -395,7 +425,7 @@ class WrappedSoundtrack internal constructor(
                     outgoingGain = 1f
                     updateVolume()
                     current.prepare(path)
-                    current.play()
+                    if (!paused) current.play() // MetroLoop: T136
                     playingSong = sessionSongs[index]
                     loading = false
                     val previous = player
@@ -482,6 +512,7 @@ class WrappedSoundtrack internal constructor(
         sessionId++
         enabled = false
         loading = false
+        paused = false // MetroLoop: T136
         job?.cancel()
         job = null
         transitionJob?.cancel()
@@ -518,6 +549,8 @@ internal interface WrappedAudioPlayer {
     suspend fun prepare(path: String)
 
     fun play()
+
+    fun pause() // MetroLoop: T136
 
     fun setVolume(volume: Float)
 

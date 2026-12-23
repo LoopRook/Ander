@@ -263,9 +263,9 @@ private fun SlateOpening(page: RecapPageContext) {
     others.getOrNull(1)?.let {
         SlateCover(it, "", page, 40f, Modifier.at(sizes, 252f, 524f).settles(page, 4).sized(sizes, 124f), lift = true)
     }
-    if (page.soundtrack != null) {
-        val label = page.musicLabel(opening = true)
-        SlatePlay(page, label, page.musicOn, 36f, 540f, 96f, page.musicReady, page.musicLoading, page.toggleMusic)
+    if (page.music != null) {
+        val label = page.music.label(opening = true)
+        SlatePlay(page, label, page.music.playing, 36f, 540f, 96f, page.music.ready, page.music.loading, page.music::tap)
         FactText(label, sizes, 20f, page.look.ink, Modifier.at(sizes, 36f, 656f).width(sizes.dp(330f)), FontWeight.Bold, spacing = -0.045f)
         FactText(
             stringResource(Res.string.metroloop_recap_music_from),

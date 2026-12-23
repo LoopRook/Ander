@@ -141,7 +141,7 @@ class RecapPagesTest {
                                     look = look,
                                     pager = pager,
                                     pageCount = count,
-                                    soundtrack = null,
+                                    music = null,
                                     animationsOn = animationsOn,
                                     bottomPadding = 0.dp,
                                     covered = false,

@@ -177,6 +177,11 @@ private class AndroidWrappedAudioPlayer(
         player.play()
     }
 
+    // MetroLoop: T136
+    override fun pause() {
+        if (!closed) player.pause()
+    }
+
     override fun close() {
         if (closed) return
         closed = true

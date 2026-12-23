@@ -74,10 +74,6 @@ import com.metrolist.shared.generated.resources.metroloop_recap_minutes
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_label
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_of_music
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_only
-import com.metrolist.shared.generated.resources.metroloop_recap_music_failed
-import com.metrolist.shared.generated.resources.metroloop_recap_pause_music
-import com.metrolist.shared.generated.resources.metroloop_recap_play_music
-import com.metrolist.shared.generated.resources.metroloop_recap_play_with_music
 import com.metrolist.shared.generated.resources.metroloop_recap_plays
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_label
 import com.metrolist.shared.generated.resources.metroloop_recap_save
@@ -97,7 +93,6 @@ import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
 import com.metrolist.shared.ui.theme.contrastRatio
-import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -146,11 +141,11 @@ internal class RecapPageContext(
     val look: HomeLook,
     val sizes: RecapSizes,
     val formatter: StatisticsFormatter,
-    val soundtrack: WrappedSoundtrack?,
+    /** Null only where there is no player (pictures). */
+    val music: RecapMusic?,
     val animationsOn: Boolean,
     /** From 0 to 1 while the page comes in; read while drawing. */
     val entering: () -> Float,
-    val toggleMusic: () -> Unit,
     val leadPlaying: Boolean,
     /** Plays the year's first song in the app's own player; null when it cannot be played. */
     val playLead: (() -> Unit)?,
@@ -443,22 +438,6 @@ internal fun daysText(
     first: LocalDate,
     last: LocalDate,
 ): String = if (first == last) dayText(first) else stringResource(Res.string.metroloop_recap_dates, dayText(first), dayText(last))
-
-/** What the soundtrack's button says now. */
-@Composable
-internal fun RecapPageContext.musicLabel(opening: Boolean): String =
-    stringResource(
-        when {
-            soundtrack?.failed == true -> Res.string.metroloop_recap_music_failed
-            soundtrack?.enabled == true -> Res.string.metroloop_recap_pause_music
-            opening -> Res.string.metroloop_recap_play_with_music
-            else -> Res.string.metroloop_recap_play_music
-        },
-    )
-
-internal val RecapPageContext.musicOn: Boolean get() = soundtrack?.enabled == true
-internal val RecapPageContext.musicLoading: Boolean get() = soundtrack?.let { it.enabled && it.loading } == true
-internal val RecapPageContext.musicReady: Boolean get() = soundtrack?.let { it.enabled || it.available } != false
 
 @Composable
 internal fun RecapPageContext.saveLabel(): String =
