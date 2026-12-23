@@ -500,14 +500,36 @@ class KineticViewRulesTest {
 
     // MetroLoop: T131 Pixel 7 Pro sideways: 891 x 411, status bar 24, gesture bar 16
     @Test
-    fun sidewaysTheDarkEdgesLeaveABandOfWashAndStillCoverTheBars() {
+    fun sidewaysTheDarkEdgesFadeSoftlyAndStillCoverTheBars() {
         for ((height, nav) in listOf(411f to 16f, 360f to 48f)) {
             val m = resolveKineticMetrics(891f, height, statusTopDp = 24f, navBottomDp = nav)
             val s = kineticEdgeShadows(24f, nav, m.topClearanceDp, m.bottomClearanceDp, landscapeHeightDp = height)
-            assertTrue(s.topHeightDp + s.bottomHeightDp <= height * 0.6f + 1e-3f, "at $height: ${s.topHeightDp} + ${s.bottomHeightDp}")
-            assertTrue(s.topSolidEnd * s.topHeightDp >= 24f, "status bar at $height")
-            assertTrue((1f - s.bottomSolidStart) * s.bottomHeightDp >= nav, "gesture bar at $height")
+            // the middle of the window stays clear
+            assertTrue(s.topHeightDp <= height / 2f && s.bottomHeightDp <= height / 2f)
+            val top = s.topStops.map { (at, alpha) -> at * s.topHeightDp to alpha }
+            val bottom = s.bottomStops.map { (at, alpha) -> at * s.bottomHeightDp to alpha }
+            for (edge in listOf(top, bottom)) {
+                for ((from, to) in edge.zipWithNext()) {
+                    assertTrue(to.first >= from.first, "stops out of order: $edge")
+                    // no step a viewer reads as a line: at most 1.4% of black per dp (the recorded steps reach 5% here)
+                    assertTrue(abs(to.second - from.second) <= 0.014f * (to.first - from.first) + 1e-4f, "hard edge at $height: $edge")
+                }
+            }
+            assertEquals(0f, top.last().second)
+            assertEquals(0f, bottom.first().second)
+            assertTrue(top.filter { it.first <= 24f }.all { it.second == 1f }, "status bar at $height")
+            assertTrue(bottom.filter { it.first >= s.bottomHeightDp - nav }.all { it.second == 1f }, "gesture bar at $height")
         }
+    }
+
+    @Test
+    fun uprightTheDarkEdgesKeepTheirRecordedThreeSteps() {
+        val s = kineticEdgeShadows(24f, 16f, 112f, 108f)
+        val soft = KineticViewSpec.EDGE_SHADOW_SOFT_ALPHA
+        assertEquals(listOf(0f to 1f, s.topSolidEnd to 1f, s.topSoftEnd to soft, 1f to 0f), s.topStops)
+        assertEquals(listOf(0f to 0f, s.bottomSoftStart to soft, s.bottomSolidStart to 1f, 1f to 1f), s.bottomStops)
+        assertEquals(24f + 112f + 64f, s.topHeightDp)
+        assertEquals(16f + 108f + 76f, s.bottomHeightDp)
     }
 
     @Test

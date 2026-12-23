@@ -168,21 +168,16 @@ internal fun KineticLyricsBackdrop(
                     )
                 val topPx = shadows.topHeightDp * density.density
                 val bottomPx = shadows.bottomHeightDp * density.density
+                // MetroLoop: T131 the stops come with the shadows: the recorded ones upright, one eased fade sideways
                 val top =
                     Brush.verticalGradient(
-                        0f to Color.Black,
-                        shadows.topSolidEnd to Color.Black,
-                        shadows.topSoftEnd to Color.Black.copy(alpha = KineticViewSpec.EDGE_SHADOW_SOFT_ALPHA),
-                        1f to Color.Transparent,
+                        *shadows.topStops.map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }.toTypedArray(),
                         startY = 0f,
                         endY = topPx,
                     )
                 val bottom =
                     Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        shadows.bottomSoftStart to Color.Black.copy(alpha = KineticViewSpec.EDGE_SHADOW_SOFT_ALPHA),
-                        shadows.bottomSolidStart to Color.Black,
-                        1f to Color.Black,
+                        *shadows.bottomStops.map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }.toTypedArray(),
                         startY = size.height - bottomPx,
                         endY = size.height,
                     )
