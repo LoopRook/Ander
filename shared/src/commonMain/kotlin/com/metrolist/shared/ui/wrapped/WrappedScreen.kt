@@ -182,6 +182,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.recap.AnderRecap
+import com.metrolist.shared.ui.metroloop.recap.FreshEachOpening
 import com.metrolist.shared.ui.metroloop.recap.RecapNotice
 import com.metrolist.shared.ui.metroloop.recap.RecapStory
 import com.metrolist.shared.ui.metroloop.recap.recapChapters
@@ -474,42 +475,45 @@ fun WrappedScreen(
                     }
                 }
             } else {
-                WrappedReport(
-                    result,
-                    database,
-                    range,
-                    playbackController,
-                    onExport,
-                    exportLabel,
-                    desktopLayout,
-                    bottomContentPadding,
-                    onBack,
-                    showBackButton,
-                    listOfNotNull(
-                        stringResource(Res.string.wrapped_share_history_note),
-                        stringResource(Res.string.wrapped_share_sync_failed).takeIf { syncFailed },
-                        when {
-                            lastFmLoading || (lastFmLoaded && appliedLastFm !== lastFm) -> {
-                                stringResource(
-                                    Res.string.wrapped_share_lastfm_loading,
-                                )
-                            }
+                // MetroLoop: T136 each opening of Ander's recap starts at its first page
+                FreshEachOpening(enabled = recapLook != null) {
+                    WrappedReport(
+                        result,
+                        database,
+                        range,
+                        playbackController,
+                        onExport,
+                        exportLabel,
+                        desktopLayout,
+                        bottomContentPadding,
+                        onBack,
+                        showBackButton,
+                        listOfNotNull(
+                            stringResource(Res.string.wrapped_share_history_note),
+                            stringResource(Res.string.wrapped_share_sync_failed).takeIf { syncFailed },
+                            when {
+                                lastFmLoading || (lastFmLoaded && appliedLastFm !== lastFm) -> {
+                                    stringResource(
+                                        Res.string.wrapped_share_lastfm_loading,
+                                    )
+                                }
 
-                            lastFmFailed -> {
-                                stringResource(Res.string.wrapped_share_lastfm_failed)
-                            }
+                                lastFmFailed -> {
+                                    stringResource(Res.string.wrapped_share_lastfm_failed)
+                                }
 
-                            lastFmLoaded -> {
-                                stringResource(Res.string.wrapped_share_lastfm_included)
-                            }
+                                lastFmLoaded -> {
+                                    stringResource(Res.string.wrapped_share_lastfm_included)
+                                }
 
-                            else -> {
-                                null
-                            }
-                        },
-                    ).joinToString("\n"),
-                    onHomeCardRetired,
-                )
+                                else -> {
+                                    null
+                                }
+                            },
+                        ).joinToString("\n"),
+                        onHomeCardRetired,
+                    )
+                }
             }
         }
     }
