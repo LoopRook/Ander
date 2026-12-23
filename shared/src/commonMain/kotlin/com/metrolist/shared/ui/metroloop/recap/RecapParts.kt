@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.ContentScale
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -481,7 +484,7 @@ internal fun RecapCover(
 ) {
     Box(
         modifier
-            .then(if (lift > 0.dp) Modifier.shadow(lift, shape, clip = false, ambientColor = Shade, spotColor = Shade) else Modifier)
+            .then(if (lift > 0.dp) Modifier.recapShadow(lift, shape) else Modifier)
             .clip(shape)
             .background(fill),
         contentAlignment = Alignment.Center,
@@ -506,6 +509,23 @@ internal fun RecapCover(
 }
 
 internal val Shade = Color(0x80000000)
+
+/**
+ * The shadow under what is [lift] above the page. The system works its own out from where a thing stands on the screen, which
+ * goes wrong in a picture that is never on it, so there the shadow is painted.
+ */
+@Composable
+internal fun Modifier.recapShadow(
+    lift: Dp,
+    shape: Shape,
+    color: Color = Shade,
+): Modifier =
+    if (LocalRecapPictures.current == null) {
+        shadow(lift, shape, clip = false, ambientColor = color, spotColor = color)
+    } else {
+        val soft = color.copy(alpha = color.alpha * 0.5f)
+        dropShadow(shape, Shadow(radius = lift * 1.6f, color = soft, offset = DpOffset(0.dp, lift * 0.6f)))
+    }
 
 // ---- charts ----
 

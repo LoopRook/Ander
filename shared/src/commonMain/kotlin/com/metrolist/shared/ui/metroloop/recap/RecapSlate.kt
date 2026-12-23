@@ -54,6 +54,7 @@ import com.metrolist.shared.generated.resources.metroloop_recap_year
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.home.b.homeBShadow
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.monthName
 import com.metrolist.shared.ui.metroloop.home.weekdayName
@@ -132,7 +133,8 @@ private fun SlatePanel(
             .at(page.sizes, x, y)
             .settles(page, order)
             .sized(page.sizes, width, height)
-            .homeBPanel(page.look, dark = dark),
+            .then(if (page.asPicture) Modifier.recapShadow(14.dp, SquareShape, homeBShadow(page.look)) else Modifier)
+            .homeBPanel(page.look, dark = dark, lifted = !page.asPicture),
         content = content,
     )
 }

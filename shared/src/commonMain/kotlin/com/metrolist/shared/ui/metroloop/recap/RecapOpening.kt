@@ -7,11 +7,19 @@ package com.metrolist.shared.ui.metroloop.recap
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+
+/**
+ * Saves the value and not the state that holds it. Within one process Android hands back the very object that was saved, and
+ * taking the old screen down would still mark that one as left.
+ */
+private val LeftSaver = Saver<MutableState<Boolean>, Boolean>(save = { it.value }, restore = { mutableStateOf(it) })
 
 /**
  * Forgets what [content] saved once the story was closed. The navigator keeps a closed page's state for its forward history, so
@@ -26,7 +34,7 @@ internal fun FreshEachOpening(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val left = rememberSaveable { mutableStateOf(false) }
+    val left = rememberSaveable(saver = LeftSaver) { mutableStateOf(false) }
     val opening = rememberSaveable { mutableIntStateOf(0) }
     remember {
         if (left.value) {

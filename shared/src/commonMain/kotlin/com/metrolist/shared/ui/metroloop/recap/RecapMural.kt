@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -420,7 +419,7 @@ private fun MuralPerson(
             Modifier
                 .pops(page, 2)
                 .widthIn(min = sizes.dp(206f), max = sizes.dp(312f))
-                .shadow(14.dp, RoundedCornerShape(24.dp), clip = false, ambientColor = Shade, spotColor = Shade)
+                .recapShadow(14.dp, RoundedCornerShape(24.dp))
                 .background(look.panel, RoundedCornerShape(24.dp))
                 .padding(horizontal = sizes.dp(18f), vertical = sizes.dp(15f)),
         ) {
@@ -568,7 +567,7 @@ private fun MuralChartCard(
             .at(sizes, CARD_INSET, top)
             .pops(page, 0)
             .sized(sizes, CARD_WIDTH, height)
-            .shadow(14.dp, CardShape, clip = false, ambientColor = Shade, spotColor = Shade)
+            .recapShadow(14.dp, CardShape)
             .background(page.look.panel, CardShape)
             .padding(sizes.dp(22f)),
     ) { content() }
@@ -654,7 +653,7 @@ private fun MuralDay(page: RecapPageContext) {
             .at(sizes, CARD_INSET, 200f)
             .pops(page, 0)
             .sized(sizes, CARD_WIDTH, 320f)
-            .shadow(18.dp, CardShape, clip = false, ambientColor = Shade, spotColor = Shade)
+            .recapShadow(18.dp, CardShape)
             .background(fill, CardShape)
             .padding(horizontal = sizes.dp(24f), vertical = sizes.dp(22f)),
     ) {
