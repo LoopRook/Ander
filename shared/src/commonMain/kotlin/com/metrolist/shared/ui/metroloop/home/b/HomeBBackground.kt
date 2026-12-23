@@ -35,7 +35,10 @@ private const val SIDE_RX = 470f
 private const val SIDE_RY = 354f
 private const val SIDE_STOP = 0.76f
 
-/** Draws the page background behind everything that follows; [scale] is [HomeBMetrics.scale] times the density. */
+/**
+ * Draws the page background behind everything that follows; [scale] is [HomeBMetrics.scale] times the density. T133: on a page
+ * wider than [scale] stands for (sideways, a tablet) the glows stretch across it, while every height stays with [scale].
+ */
 fun Modifier.homeBBackground(
     room: () -> HomeBRoom,
     scale: Float,
@@ -43,6 +46,7 @@ fun Modifier.homeBBackground(
 ): Modifier =
     drawBackdrop(room, (SIDE_Y + SIDE_RY) * scale, scrolled) { look ->
         val gradientEnd = DEEP_AT * scale
+        val across = maxOf(scale, size.width / HOME_B_DESIGN_WIDTH)
         drawRect(
             brush =
                 Brush.verticalGradient(
@@ -56,8 +60,8 @@ fun Modifier.homeBBackground(
             size = Size(size.width, gradientEnd),
         )
         // The second glow is listed below the first in the mockup, so it is painted first.
-        ellipseGlow(look.background, SIDE_X * scale, SIDE_Y * scale, SIDE_RX * scale, SIDE_RY * scale, SIDE_STOP)
-        ellipseGlow(look.wallLight, GLOW_X * scale, GLOW_Y * scale, GLOW_RX * scale, GLOW_RY * scale, GLOW_STOP)
+        ellipseGlow(look.background, SIDE_X * across, SIDE_Y * scale, SIDE_RX * across, SIDE_RY * scale, SIDE_STOP)
+        ellipseGlow(look.wallLight, GLOW_X * across, GLOW_Y * scale, GLOW_RX * across, GLOW_RY * scale, GLOW_STOP)
     }
 
 /**
@@ -91,6 +95,7 @@ internal fun DrawScope.ellipseGlow(
     stop: Float,
 ) {
     val radius = rx * stop
+    if (radius <= 0f || ry <= 0f) return // MetroLoop: T133 a window with no size yet
     withTransform({ scale(1f, ry / rx, pivot = Offset(cx, cy)) }) {
         drawCircle(
             brush = Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center = Offset(cx, cy), radius = radius),

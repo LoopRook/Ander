@@ -58,7 +58,7 @@
     <string name="metroloop_animated_artwork_mobile_data_desc">Show still artwork instead of animated covers and Canvas videos while on mobile data.</string>
     <string name="metroloop_group_lyrics">Lyrics</string>
     <string name="metroloop_lyrics_style">Lyrics style</string>
-    <string name="metroloop_lyrics_style_desc">Fluid, Kinetic and Timeline redraw the lyrics on the phone player in portrait. Classic keeps the classic lyrics view, and every other screen uses it too. Lyrics settings that a style does not use are locked while it is on.</string>
+    <string name="metroloop_lyrics_style_desc">Fluid, Kinetic and Timeline redraw the lyrics in the player, on phones and tablets. Classic keeps the classic lyrics view, and TVs and the fullscreen player use it too. Lyrics settings that a style does not use are locked while it is on.</string>
     <string name="metroloop_lyrics_blur">Blur unfocused lines</string>
     <string name="metroloop_lyrics_blur_timeline_desc">Timeline has no blurred lines. This blurs the artwork behind the lyrics instead.</string>
     <string name="metroloop_timeline_colors">Timeline colors</string>
@@ -69,9 +69,9 @@
     <string name="metroloop_timeline_colors_one">One color</string>
     <string name="metroloop_timeline_one_color">Pick a color</string>
     <string name="metroloop_timeline_one_color_desc">The ribbon uses lighter and deeper shades of it.</string>
-    <string name="metroloop_lyrics_not_used_by">Not used by the %1$s lyrics style. The classic lyrics view still uses it for unsynced lyrics, landscape and tablets.</string>
-    <string name="metroloop_lyrics_preview_full_screen">%1$s fills the whole player, so it can't be shown in this preview. Open the lyrics in the player to see it. Below is the classic lyrics view, which is still used for unsynced lyrics, landscape and tablets.</string>
-    <string name="metroloop_lyrics_preview_not_here">%1$s is drawn on the phone player in portrait. In this window the player shows the classic lyrics view, as below.</string>
+    <string name="metroloop_lyrics_not_used_by">Not used by the %1$s lyrics style. The classic lyrics view still uses it for unsynced lyrics, TVs and the fullscreen player.</string>
+    <string name="metroloop_lyrics_preview_full_screen">%1$s fills the whole player, so it can't be shown in this preview. Open the lyrics in the player to see it. Below is the classic lyrics view, which is still used for unsynced lyrics, TVs and the fullscreen player.</string>
+    <string name="metroloop_lyrics_preview_not_here">%1$s is not drawn on TVs. The player shows the classic lyrics view, as below.</string>
     <string name="metroloop_lyrics_fluid">Fluid</string>
     <string name="metroloop_lyrics_kinetic">Kinetic</string>
     <string name="metroloop_lyrics_timeline">Timeline</string>
@@ -424,9 +424,9 @@ to you</item>
     <string name="metroloop_settings_text">Text and display</string>
     <string name="metroloop_settings_text_desc">Fonts, display size, app icon</string>
     <string name="metroloop_settings_theme">Classic look</string>
-    <string name="metroloop_settings_theme_desc">Colors for the full player, tablets and landscape</string>
+    <string name="metroloop_settings_theme_desc">Colors for the full player, and the mini player on a sideways phone or a tablet</string>
     <string name="metroloop_settings_theme_desc_all">Light or dark, and the colors of the whole app</string>
-    <string name="metroloop_settings_theme_note">With Mural or Slate, these colors only reach the full player, and tablets and landscape. To change the look of the app, go to Home.</string>
+    <string name="metroloop_settings_theme_note">With Mural or Slate, these colors only reach the full player, and the mini player on a sideways phone or a tablet. To change the look of the app, go to Home.</string>
     <string name="metroloop_settings_metrolist_bar">Bottom bar and mini player</string>
     <string name="metroloop_settings_metrolist_bar_note">With the phone upright, Mural and Slate use their own bar instead. Some of these apply with the phone sideways, and all of them with the Classic look.</string>
     <string name="metroloop_settings_metrolist_mini">Buttons of the Expressive mini player</string>

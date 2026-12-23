@@ -8,8 +8,6 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.MetroLoopDevice
@@ -18,10 +16,9 @@ import com.metrolist.shared.settings.MetroLoopStyleOptions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.isOverriddenByMetroLoop
 import com.metrolist.shared.settings.metroLoopStyleOptions
-import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.*
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright
-import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
+import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import org.jetbrains.compose.resources.stringResource
 
 /** What Mural's and Slate's own bar replaces on an upright phone. */
@@ -76,29 +73,30 @@ internal fun hiddenWithOurHome(
 internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry {
     if (!homeSettingsShown(platform)) return this
     val drawn = ourHomeIsDrawn(platform)
-    // MetroLoop: T123 only where the app draws Mural or Slate right now, by the app's own rule; sideways, on a tablet (also in
-    // split screen) or in desk mode the classic screens are drawn, and every row stays
-    val onScreen = LocalAnderHomeUpright.current && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
-    val hidden = hiddenWithOurHome(onScreen, Settings.shared.metroLoopStyleOptions())
-    return arranged(anderSettingsLayout(metrolistHome = !drawn, hidden = hidden))
+    val hidden = hiddenWithOurHome(drawn, Settings.shared.metroLoopStyleOptions())
+    // MetroLoop: T133 sideways and on tablets the classic Home and bar are drawn, but in the style's colors: their rows stay, while the
+    // classic look's page, which no longer colors the app there, keeps its low place and its note.
+    val metrolistColors = !drawn && LocalHomeLook.current == null
+    return arranged(anderSettingsLayout(metrolistHome = !drawn, metrolistColors = metrolistColors, hidden = hidden))
 }
 
 /**
- * Mural or Slate is chosen and this device draws it. They are drawn on phones only, so on a tablet or a TV Metrolist's look is the
- * app's look whatever the style. The width is the smallest one, so turning the phone changes nothing here.
+ * MetroLoop: T131 Mural or Slate is chosen and the app draws it here, by the app's own rule
+ * ([com.metrolist.shared.ui.metroloop.home.anderHomeUpright]). Sideways, on a tablet (also in split screen), in desk mode or on a TV
+ * the classic screens are drawn: every row stays and Metrolist's look leads. Page order, hidden rows and bar-only rows all ask this.
  */
 @Composable
-internal fun ourHomeIsDrawn(platform: SettingsPlatform): Boolean {
-    val window = LocalWindowInfo.current.containerSize
-    val smallestWidth = with(LocalDensity.current) { minOf(window.width, window.height).toDp().value }
-    val phone = isMetroLoopPhone(metroLoopLayout = true, isTv = LocalIsTv.current, smallestWidthDp = smallestWidth)
-    return homeSettingsShown(platform) && phone && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
-}
+internal fun ourHomeIsDrawn(platform: SettingsPlatform): Boolean =
+    homeSettingsShown(platform) && LocalAnderHomeUpright.current && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
 
-/** With [metrolistHome], Metrolist's look on screen, its theme settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. */
+/**
+ * With [metrolistHome], Metrolist's Home and bar are on screen and their rows stand with the others. With [metrolistColors] its theme
+ * settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note.
+ */
 @Composable
 internal fun anderSettingsLayout(
     metrolistHome: Boolean,
+    metrolistColors: Boolean = metrolistHome,
     hidden: HiddenSettings = HiddenSettings(),
 ): SettingsLayout {
     val more = stringResource(Res.string.metroloop_settings_more)
@@ -305,7 +303,7 @@ internal fun anderSettingsLayout(
             title = stringResource(Res.string.metroloop_settings_theme),
             subtitle =
                 stringResource(
-                    if (metrolistHome) Res.string.metroloop_settings_theme_desc_all else Res.string.metroloop_settings_theme_desc,
+                    if (metrolistColors) Res.string.metroloop_settings_theme_desc_all else Res.string.metroloop_settings_theme_desc,
                 ),
             icon = MetrolistIcons.Outlined.Palette,
             tone = SettingsTone.ORANGE,
@@ -317,7 +315,7 @@ internal fun anderSettingsLayout(
                         stringResource(Res.string.appearance_theme),
                         listOf("themeMode", "materialYou", "themeColor", "dynamicTheme", "paletteStyle"),
                         groups = setOf("theme"),
-                        description = if (metrolistHome) null else stringResource(Res.string.metroloop_settings_theme_note),
+                        description = if (metrolistColors) null else stringResource(Res.string.metroloop_settings_theme_note),
                     ),
                 ) +
                     if (metrolistHome) {
@@ -378,7 +376,7 @@ internal fun anderSettingsLayout(
             listOf(
                 SettingsRootGroupRegistration(
                     stringResource(Res.string.metroloop_settings_look),
-                    if (metrolistHome) listOf(SettingsPageId.APPEARANCE) + look else look,
+                    if (metrolistColors) listOf(SettingsPageId.APPEARANCE) + look else look,
                 ),
                 SettingsRootGroupRegistration(
                     stringResource(Res.string.metroloop_settings_listening),
@@ -390,7 +388,7 @@ internal fun anderSettingsLayout(
                 ),
                 SettingsRootGroupRegistration(
                     stringResource(Res.string.metroloop_settings_app),
-                    if (metrolistHome) app - SettingsPageId.APPEARANCE else app,
+                    if (metrolistColors) app - SettingsPageId.APPEARANCE else app,
                 ),
             ),
         merged =

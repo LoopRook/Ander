@@ -9,6 +9,8 @@ import com.metrolist.shared.settings.LiveBackgroundLook
 
 // Desktop and iOS: no AGSL shader pass. Song change uses a plain crossfade, Bloom draws nothing, the background
 // draws the gradient fallback.
+internal actual fun songChangeShadersSupported(): Boolean = false
+
 @Composable
 internal actual fun rememberSongChangeShader(effect: SongChangeEffect): SongChangeShader? = null
 

@@ -140,9 +140,16 @@ internal fun KineticLyricsBackdrop(
         }
     // The stage publishes where it put the disc; before it has, the recorded anchor (the same point while it is not clamped).
     val centreYDp = LyricsBackdrop.kineticDiscCenterYDp ?: kineticAnchorYDp(metrics, windowHeightDp)
-    val centreX = kineticWashCentreFraction(windowWidthDp / 2f, windowWidthDp)
+    val centreX = kineticWashCentreFraction(LyricsBackdrop.kineticDiscCenterXDp ?: (windowWidthDp / 2f), windowWidthDp)
     val centreY = kineticWashCentreFraction(centreYDp, windowHeightDp)
-    val shadows = kineticEdgeShadows(statusTopDp, navBottomDp, metrics.topClearanceDp, metrics.bottomClearanceDp)
+    val shadows =
+        kineticEdgeShadows(
+            statusTopDp,
+            navBottomDp,
+            metrics.topClearanceDp,
+            metrics.bottomClearanceDp,
+            landscapeHeightDp = windowHeightDp.takeIf { metrics.isLandscape },
+        )
     Box(
         modifier
             .fillMaxSize()
@@ -161,25 +168,22 @@ internal fun KineticLyricsBackdrop(
                     )
                 val topPx = shadows.topHeightDp * density.density
                 val bottomPx = shadows.bottomHeightDp * density.density
+                // MetroLoop: T131 the stops come with the shadows: the recorded ones upright, one eased fade sideways
                 val top =
                     Brush.verticalGradient(
-                        0f to Color.Black,
-                        shadows.topSolidEnd to Color.Black,
-                        shadows.topSoftEnd to Color.Black.copy(alpha = KineticViewSpec.EDGE_SHADOW_SOFT_ALPHA),
-                        1f to Color.Transparent,
+                        *shadows.topStops.map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }.toTypedArray(),
                         startY = 0f,
                         endY = topPx,
                     )
                 val bottom =
                     Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        shadows.bottomSoftStart to Color.Black.copy(alpha = KineticViewSpec.EDGE_SHADOW_SOFT_ALPHA),
-                        shadows.bottomSolidStart to Color.Black,
-                        1f to Color.Black,
+                        *shadows.bottomStops.map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }.toTypedArray(),
                         startY = size.height - bottomPx,
                         endY = size.height,
                     )
                 onDrawBehind {
+                    // MetroLoop: T131 a zero-size pass would give the wash a zero radius, which Android rejects
+                    if (size.minDimension <= 0f) return@onDrawBehind
                     drawRect(KineticBackdropBase)
                     drawRect(wash)
                     drawRect(top, size = Size(size.width, topPx))
@@ -271,6 +275,8 @@ internal fun KineticArtworkDisc(
                         radius = radius,
                     )
                 onDrawBehind {
+                    // MetroLoop: T131 no room, no halo: Android rejects a zero-radius gradient
+                    if (radius <= 0f) return@onDrawBehind
                     val s = if (maxDiameterPx > 0f) diameter / maxDiameterPx else 0f
                     // The halo follows the disc's size through the scale of its radius.
                     scale(s, Offset(centerXPx, centerYPx)) { drawRect(halo) }

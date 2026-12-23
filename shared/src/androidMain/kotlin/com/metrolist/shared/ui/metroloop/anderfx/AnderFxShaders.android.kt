@@ -46,6 +46,8 @@ private fun argb(
 // remembered so the effect falls back without retrying every frame.
 private val songChangeShaders = HashMap<SongChangeEffect, SongChangeShader?>()
 
+internal actual fun songChangeShadersSupported(): Boolean = Build.VERSION.SDK_INT >= ANDER_FX_SHADER_MIN_SDK
+
 @Composable
 internal actual fun rememberSongChangeShader(effect: SongChangeEffect): SongChangeShader? {
     if (Build.VERSION.SDK_INT < ANDER_FX_SHADER_MIN_SDK) return null
@@ -71,49 +73,25 @@ private fun createSongChangeShader(effect: SongChangeEffect): SongChangeShader? 
 private class AndroidSongChangeShader(
     private val shader: RuntimeShader,
 ) : SongChangeShader {
-    private val cached = Array(2) { LayerCache() }
+    // The cover and the background behind it change together, each with an old and a new layer.
+    private val frames = arrayOfNulls<SongChangeFrame>(4)
+    private val effects = arrayOfNulls<RenderEffect>(4)
 
-    private class LayerCache {
-        var paramsSet = false
-        var progress = 0f
-        var direction = 0
-        var width = 0f
-        var height = 0f
-        var stacked = false
-        var effect: RenderEffect? = null
-    }
-
-    override fun renderEffect(
-        progress: Float,
-        direction: Int,
-        role: Int,
-        widthPx: Float,
-        heightPx: Float,
-        stacked: Boolean,
-    ): RenderEffect {
-        val slot = cached[if (role > 0) 1 else 0]
-        val dir = if (direction >= 0) 1 else -1
-        slot.effect?.let {
-            if (
-                slot.paramsSet && slot.progress == progress && slot.direction == dir && slot.width == widthPx &&
-                slot.height == heightPx && slot.stacked == stacked
-            ) {
-                return it
-            }
-        }
-        shader.setFloatUniform("uSize", widthPx, heightPx)
-        shader.setFloatUniform("uProgress", progress)
-        shader.setFloatUniform("uDirection", dir.toFloat())
-        shader.setFloatUniform("uRole", if (role > 0) 1f else 0f)
-        shader.setFloatUniform("uStacked", if (stacked) 1f else 0f)
+    override fun renderEffect(frame: SongChangeFrame): RenderEffect {
+        val slot = (if (frame.role > 0) 1 else 0) + (if (frame.stacked) 2 else 0)
+        effects[slot]?.let { if (frames[slot] == frame) return it }
+        shader.setFloatUniform("uSize", frame.widthPx, frame.heightPx)
+        shader.setFloatUniform("uField", frame.fieldWidthPx, frame.fieldHeightPx)
+        shader.setFloatUniform("uOffset", frame.offsetXPx, frame.offsetYPx)
+        shader.setFloatUniform("uCalmTop", frame.calmTopPx)
+        shader.setFloatUniform("uCalmHead", frame.calmHeadPx)
+        shader.setFloatUniform("uProgress", frame.progress)
+        shader.setFloatUniform("uDirection", if (frame.direction >= 0) 1f else -1f)
+        shader.setFloatUniform("uRole", if (frame.role > 0) 1f else 0f)
+        shader.setFloatUniform("uStacked", if (frame.stacked) 1f else 0f)
         val effect = AndroidRenderEffect.createRuntimeShaderEffect(shader, "uCover").asComposeRenderEffect()
-        slot.paramsSet = true
-        slot.progress = progress
-        slot.direction = dir
-        slot.width = widthPx
-        slot.height = heightPx
-        slot.stacked = stacked
-        slot.effect = effect
+        frames[slot] = frame
+        effects[slot] = effect
         return effect
     }
 }
@@ -233,7 +211,7 @@ internal actual fun rememberMistShader(): MistShader? {
 private fun sharedMistShader(): MistShader? {
     if (!mistShaderResolved) {
         mistShader =
-            runCatching { AndroidMistShader(Array(2) { MistLayer(RuntimeShader(ANDER_FX_MIST_SOURCE)) }) }
+            runCatching { AndroidMistShader(List(MIST_LAYERS) { MistLayer(RuntimeShader(ANDER_FX_MIST_SOURCE)) }) }
                 .onFailure { Log.w(TAG, "Mist shader failed to compile, using gradient: ${it.message}") }
                 .getOrNull()
         mistShaderResolved = true
@@ -251,7 +229,8 @@ private class MistLayer(
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class AndroidMistShader(
-    private val layers: Array<MistLayer>,
+    // All made up front, so no song change compiles one while it draws.
+    private val layers: List<MistLayer>,
 ) : MistShader {
     override fun draw(
         scope: DrawScope,

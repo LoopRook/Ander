@@ -620,6 +620,19 @@ internal fun kineticDisplayEntries(
     }
 }
 
+/** MetroLoop: T131 chosen: how far each dark edge reaches into a sideways window, leaving its middle clear. */
+private const val LANDSCAPE_EDGE_REACH = 0.45f
+private const val EASED_FADE_STEPS = 8
+
+/**
+ * MetroLoop: T131 the smallest the disc is kept in the lyrics area: the recorded minimum upright; none sideways, where the area can
+ * be shorter than it and the disc would spill onto the controls.
+ */
+internal fun kineticDiscFloorDp(
+    metrics: KineticMetrics,
+    disc: KineticDisc,
+): Float = if (metrics.isLandscape) 0f else disc.minDiameterDp
+
 /** The stops of Kinetic's dark system-bar edges (fractions of each box) and the boxes' heights in dp. */
 internal data class KineticEdgeShadows(
     val topHeightDp: Float,
@@ -628,17 +641,49 @@ internal data class KineticEdgeShadows(
     val bottomHeightDp: Float,
     val bottomSoftStart: Float,
     val bottomSolidStart: Float,
-)
+    /** MetroLoop: T131 one long eased fade instead of the recorded two steps. */
+    val eased: Boolean = false,
+) {
+    /** The top box's gradient, as fraction of the box to opacity of black, from the window's edge inwards. */
+    val topStops: List<Pair<Float, Float>>
+        get() =
+            if (eased) {
+                listOf(0f to 1f) + kineticEasedFade(topSolidEnd)
+            } else {
+                listOf(0f to 1f, topSolidEnd to 1f, topSoftEnd to KineticViewSpec.EDGE_SHADOW_SOFT_ALPHA, 1f to 0f)
+            }
+
+    /** The bottom box's gradient, from the stage down to the window's edge. */
+    val bottomStops: List<Pair<Float, Float>>
+        get() =
+            if (eased) {
+                kineticEasedFade(1f - bottomSolidStart).asReversed().map { (at, alpha) -> 1f - at to alpha } + (1f to 1f)
+            } else {
+                listOf(0f to 0f, bottomSoftStart to KineticViewSpec.EDGE_SHADOW_SOFT_ALPHA, bottomSolidStart to 1f, 1f to 1f)
+            }
+}
+
+/** MetroLoop: T131 black at [from] easing to nothing at 1 (smoothstep), flat at both ends so neither shows as a line. */
+private fun kineticEasedFade(from: Float): List<Pair<Float, Float>> =
+    List(EASED_FADE_STEPS + 1) { i ->
+        val t = i / EASED_FADE_STEPS.toFloat()
+        from + (1f - from) * t to 1f - t * t * (3f - 2f * t)
+    }
 
 /**
  * The dark edges behind the system bars: boxes as tall as the bar plus a fade band, with the pure black part covering
  * the bar itself and the fade running toward the stage.
+ *
+ * MetroLoop: T131 sideways ([landscapeHeightDp] is the window height) the short window would show the recorded steps as a band
+ * with hard edges across the wash. There each box is black over the system bar only and then eases out over
+ * [LANDSCAPE_EDGE_REACH] of the height.
  */
 internal fun kineticEdgeShadows(
     statusTopDp: Float,
     navBottomDp: Float,
     topClearanceDp: Float,
     bottomClearanceDp: Float,
+    landscapeHeightDp: Float? = null,
 ): KineticEdgeShadows {
     val status = kineticFiniteOr(statusTopDp, 0f).coerceAtLeast(0f)
     val nav = kineticFiniteOr(navBottomDp, 0f).coerceAtLeast(0f)
@@ -646,6 +691,7 @@ internal fun kineticEdgeShadows(
     val bottomClearance = kineticFiniteOr(bottomClearanceDp, 0f).coerceAtLeast(0f)
     val topExtra = KineticViewSpec.EDGE_SHADOW_TOP_DP
     val bottomExtra = KineticViewSpec.EDGE_SHADOW_BOTTOM_DP
+    if (landscapeHeightDp != null) return kineticEasedEdgeShadows(status, nav, landscapeHeightDp)
     // Opaque black covers the system bar plus the player's header and controls, then the extra band fades into the stage.
     val topCover = status + topClearance
     val bottomCover = nav + bottomClearance
@@ -662,5 +708,24 @@ internal fun kineticEdgeShadows(
         bottomHeightDp = bottomHeight,
         bottomSoftStart = bottomSoft.coerceIn(0.002f, 0.998f),
         bottomSolidStart = maxOf(bottomSolid, bottomSoft + 0.001f).coerceIn(0.003f, 0.999f),
+    )
+}
+
+private fun kineticEasedEdgeShadows(
+    status: Float,
+    nav: Float,
+    windowHeightDp: Float,
+): KineticEdgeShadows {
+    val reach = max(kineticFiniteOr(windowHeightDp, 0f) * LANDSCAPE_EDGE_REACH, 1f)
+    val topSolid = (status / reach).coerceIn(0f, 1f)
+    val bottomSolid = (nav / reach).coerceIn(0f, 1f)
+    return KineticEdgeShadows(
+        topHeightDp = reach,
+        topSolidEnd = topSolid,
+        topSoftEnd = topSolid + (1f - topSolid) / 2f,
+        bottomHeightDp = reach,
+        bottomSoftStart = (1f - bottomSolid) / 2f,
+        bottomSolidStart = 1f - bottomSolid,
+        eased = true,
     )
 }

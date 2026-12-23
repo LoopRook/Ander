@@ -47,4 +47,5 @@ val MetroLoopHomeNewDaysKey = "metroloop_home_new_days" // MetroLoop: T80
 val MetroLoopHomePlayButtonsAKey = "metroloop_home_play_buttons_a" // MetroLoop: T80
 val MetroLoopHomeChipTintAKey = "metroloop_home_chip_tint_a" // MetroLoop: T80
 val MetroLoopSampleSecondsKey = "metroloop_sample_seconds" // MetroLoop: T85, seconds (10, 15, 20, 30), never renumbered
+val MetroLoopLibraryCoverWidthKey = "metroloop_library_cover_width" // MetroLoop: T133, dp, 0 = never pinched on a wide page
 val MetroLoopHomeTintFollowsAKey = "metroloop_home_tint_follows_a" // MetroLoop: T84 "Colour follows what's playing"
