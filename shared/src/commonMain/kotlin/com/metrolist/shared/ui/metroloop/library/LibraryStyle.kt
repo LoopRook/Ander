@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -33,7 +35,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeStyle
@@ -45,19 +49,24 @@ import com.metrolist.shared.ui.metroloop.home.a.topRowFill
 import com.metrolist.shared.ui.metroloop.home.b.homeBBackground
 import com.metrolist.shared.ui.metroloop.home.b.homeBShadow
 import com.metrolist.shared.ui.metroloop.home.b.rememberHomeBRoom
+import com.metrolist.shared.ui.metroloop.home.isSidewaysWindow
 import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.softInk
 import com.metrolist.shared.ui.metroloop.home.toColorScheme
+import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
+import com.metrolist.shared.ui.navigation.heightBreakpoint
 import com.metrolist.shared.ui.theme.contrastRatio
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
+import kotlin.math.roundToInt
 
 private val InkDark = Color(0xFF141517)
 private val InkLight = Color(0xFFF3F3F1)
 private const val DESIGN_WIDTH = 392f
 private const val MIN_FILL_CONTRAST = 1.05
 private val STATUS_BAND = 44.dp
+private val LOW_STATUS_BAND = 16.dp
 
 /** How far the title, filters and sort row stand from the screen's edge. */
 internal val LIBRARY_HEADER_SIDE = 20.dp
@@ -74,8 +83,119 @@ private const val SHADOW_LAYER_ALPHA = 0.05f
 /** Slate's sheet's distance from the screen's edge. */
 internal fun librarySheetSide(): Dp = SHEET_SIDE
 
-/** How many covers stand beside each other until the owner pinches the grid to another number. */
+/** How many covers stand beside each other on an upright phone until the owner pinches the grid to another number. */
 internal const val LIBRARY_COLUMNS = 3
+
+/** The room an upright phone's columns share out, as in Metrolist's own wide grid: a cover never gets narrower than its part of it. */
+private const val COLUMNS_SHARE_DP = 360f
+
+// T133: how narrow and how wide a cover may get on a wide page.
+private const val WIDE_COVER_MIN_DP = 80f
+private const val WIDE_COVER_MAX_DP = 240f
+
+/** T133: a page with room for one more cover than an upright phone shows. */
+internal fun isWideLibraryGrid(
+    width: Dp,
+    gap: Dp,
+): Boolean = width.value + gap.value >= (LIBRARY_COLUMNS + 1) * (COLUMNS_SHARE_DP / LIBRARY_COLUMNS + gap.value)
+
+/** T133: the numbers of covers a pinch can reach on a wide page. */
+internal fun libraryWideColumns(
+    width: Dp,
+    gap: Dp,
+): IntRange {
+    val room = width.value + gap.value
+    val fewest = (room / (WIDE_COVER_MAX_DP + gap.value)).toInt().coerceAtLeast(2)
+    return fewest..(room / (WIDE_COVER_MIN_DP + gap.value)).toInt().coerceAtLeast(fewest)
+}
+
+/** T133: what is saved after a pinch on a wide page: how wide, in dp, one of [columns] covers is there. */
+internal fun libraryCoverWidth(
+    width: Dp,
+    gap: Dp,
+    columns: Int,
+): Int = ((width.value + gap.value) / columns - gap.value).roundToInt()
+
+/**
+ * T133: how many covers fit beside each other in [width] with [gap] between them. An upright phone gets [chosen] (the pinched
+ * number, or [LIBRARY_COLUMNS]). On a wide page ([isWideLibraryGrid]) covers are about [coverWidth] dp wide, as pinched there, or
+ * with none saved (0) about as wide as [chosen] makes them upright.
+ */
+internal fun libraryColumnCount(
+    width: Dp,
+    gap: Dp,
+    chosen: Int,
+    coverWidth: Int = 0,
+): Int {
+    val columns = chosen.coerceAtLeast(1)
+    if (!isWideLibraryGrid(width, gap)) return columns
+    val room = width.value + gap.value
+    val fitting =
+        if (coverWidth > 0) {
+            (room / (coverWidth + gap.value)).roundToInt()
+        } else {
+            maxOf(columns, (room / (COLUMNS_SHARE_DP / columns + gap.value)).toInt())
+        }
+    return fitting.coerceIn(libraryWideColumns(width, gap))
+}
+
+/** T133: the Library's grid, [libraryColumnCount] columns for the room it is given. */
+internal data class AnderLibraryCells(
+    private val chosen: Int,
+    private val coverWidth: Int,
+) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(
+        availableSize: Int,
+        spacing: Int,
+    ): List<Int> {
+        val cells = GridCells.Fixed(libraryColumnCount(availableSize.toDp(), spacing.toDp(), chosen, coverWidth))
+        return with(cells) { calculateCrossAxisCellSizes(availableSize, spacing) }
+    }
+}
+
+/** T133: a phone held sideways (or as low a window): the title and the filters share one line to leave room for covers. */
+@Composable
+internal fun isLowSidewaysWindow(): Boolean {
+    val window = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val low =
+        remember(window, density) {
+            derivedStateOf {
+                val size = window.containerSize
+                val height = with(density) { size.height.toDp() }
+                isSidewaysWindow(size.width, size.height) && height.heightBreakpoint == AdaptiveHeightBreakpoint.COMPACT
+            }
+        }
+    return low.value
+}
+
+// T133: a tablet's page background is drawn no larger than for a page this wide.
+private const val BACKGROUND_MAX_WIDTH_DP = 600f
+
+/**
+ * T133: design units to pixels for the page background. It follows the window's shorter side, up to
+ * [BACKGROUND_MAX_WIDTH_DP]: an upright phone's is its width, as before, and a wide window's heights do not grow with its width.
+ */
+internal fun libraryBackgroundScale(
+    widthPx: Int,
+    heightPx: Int,
+    density: Float,
+): Float = minOf(widthPx.toFloat(), heightPx.toFloat(), BACKGROUND_MAX_WIDTH_DP * density) / DESIGN_WIDTH
+
+private val LOW_TITLE_MAX_WIDTH = 220.dp
+private val LOW_FILTERS_MIN_WIDTH = 200.dp
+private const val LOW_TITLE_MIN_SHARE = 0.35f
+
+/** T133: how wide the title may get where it shares a [line] with the filters: they keep [LOW_FILTERS_MIN_WIDTH], or most of it. */
+internal fun lowTitleMaxWidth(line: Dp): Dp = minOf(LOW_TITLE_MAX_WIDTH, maxOf(line - LOW_FILTERS_MIN_WIDTH, line * LOW_TITLE_MIN_SHARE))
+
+/** T133: whether Back ends the search instead of leaving the filter: a search field that is [open], or words still filtering. */
+fun libraryBackEndsSearch(
+    styled: Boolean,
+    podcasts: Boolean,
+    open: Boolean,
+    query: String,
+): Boolean = styled && !podcasts && (open || query.isNotEmpty())
 
 /** The look the Library is drawn in, or null for Metrolist's own page. */
 @Composable
@@ -100,7 +220,8 @@ internal fun libraryRowGap(
 
 /** The page starts right below the status bar: there is no top bar over it. */
 @Composable
-fun libraryTopPadding(): Dp = maxOf(STATUS_BAND, WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+fun libraryTopPadding(): Dp =
+    maxOf(if (isLowSidewaysWindow()) LOW_STATUS_BAND else STATUS_BAND, WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
 
 /** Slate's look as seen on its white sheet, so text and icons there take the ink that reads on the sheet, not on the wall. */
 internal fun HomeLook.onSheet(): HomeLook {
@@ -182,7 +303,14 @@ fun LibraryFieldOnSheet(content: @Composable () -> Unit) {
 @Composable
 fun Modifier.libraryBackground(look: HomeLook?): Modifier {
     if (look == null) return this
-    val scale = LocalWindowInfo.current.containerSize.width / DESIGN_WIDTH
+    val window = LocalWindowInfo.current
+    val density = LocalDensity.current.density
+    val scaleState =
+        remember(window, density) {
+            derivedStateOf { libraryBackgroundScale(window.containerSize.width, window.containerSize.height, density) }
+        }
+    val scale = scaleState.value
+    if (scale <= 0f) return this // MetroLoop: T133 no window size yet
     if (look.style == HomeStyle.HOME_B) return homeBBackground(rememberHomeBRoom(look, animationsOn = true), scale)
     // Read while drawing, so a fading tint does not rebuild the page.
     val top = animateColorAsState(look.backgroundTop, rememberTintSpec(HomeCoverTint.mural, true), label = "libraryTint")

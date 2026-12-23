@@ -136,17 +136,17 @@ private const val SURFACE_BRIGHT_SHARE = 0.08f
 val LocalHomeLook: ProvidableCompositionLocal<HomeLook?> = compositionLocalOf { null }
 
 /**
- * Resolves the active [HomeLook] from [Settings.shared], or returns null when Metrolist is active, on non-phone
- * layouts.
+ * Resolves the active [HomeLook] from [Settings.shared], or returns null when Metrolist is active or where the
+ * look is not shown ([anderLookShown]).
  */
 @Composable
 fun rememberHomeLook(
-    uprightPhone: Boolean,
+    lookShown: Boolean,
     cover: Color?,
     systemDark: Boolean = isSystemInDarkTheme(),
 ): HomeLook? {
     val settings = Settings.shared
-    val style = activeHomeStyle(settings.metroLoopHomeStyle, uprightPhone)
+    val style = activeHomeStyle(settings.metroLoopHomeStyle, lookShown)
     if (style == HomeStyle.METROLIST) return null
     val input =
         HomeLookInput(

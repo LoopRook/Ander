@@ -32,4 +32,13 @@ class AnderHomeUprightTest {
         assertEquals(false, drawn(411, 380), "split screen, wider than tall")
         assertEquals(true, drawn(411, 411), "square window")
     }
+
+    /** T133: the colors and fonts reach every touch screen; desk mode, a mouse and a TV keep Metrolist's. */
+    @Test
+    fun theLookIsWornOnAnyTouchScreen() {
+        assertEquals(true, anderLookShown(touch = true, desktopUi = false, desktopLayout = false), "phone or tablet, any way round")
+        assertEquals(false, anderLookShown(touch = false, desktopUi = false, desktopLayout = false), "TV or car")
+        assertEquals(false, anderLookShown(touch = true, desktopUi = true, desktopLayout = true), "tablet with a mouse")
+        assertEquals(false, anderLookShown(touch = true, desktopUi = false, desktopLayout = true), "phone in desk mode")
+    }
 }
