@@ -129,7 +129,11 @@ class AnderHomeSidewaysTest {
     fun theFirstHeadingStandsOnTheButtonsLineAndTheRestKeepTheirGaps() {
         val parts =
             sidewaysStack(
-                listOf(SidewaysPiece("a", 100f, 10f, heading = 6f), SidewaysPiece("b", 50f, 20f, heading = 6f), SidewaysPiece("c", 5f, 0f, null)),
+                listOf(
+                    SidewaysPiece("a", 100f, 10f, heading = 6f),
+                    SidewaysPiece("b", 50f, 20f, heading = 6f),
+                    SidewaysPiece("c", 5f, 0f, null),
+                ),
             )
         near(SIDEWAYS_HEADING_TOP - 6f, parts[0].top)
         near(parts[0].end + 20f, parts[1].top)
@@ -208,10 +212,8 @@ class AnderHomeSidewaysTest {
     fun slatesThreeStayInsideTheirColumn() {
         for (count in 1..3) {
             for (column in listOf(380f, 411f, 560f)) {
-                val panels = todaySidewaysPanels(
-                        PickKind.entries.take(count).map { TodayPick(it, song, PickReason.FewSongs("Artist", 2)) },
-                        column,
-                    )
+                val picks = PickKind.entries.take(count).map { TodayPick(it, song, PickReason.FewSongs("Artist", 2)) }
+                val panels = todaySidewaysPanels(picks, column)
                 assertEquals(count, panels.size)
                 panels.forEach { assertTrue(it.x >= 0f && it.x + it.w <= column, "$count in $column: $it") }
             }

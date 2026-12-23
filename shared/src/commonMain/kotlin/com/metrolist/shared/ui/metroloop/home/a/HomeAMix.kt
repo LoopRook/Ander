@@ -511,7 +511,14 @@ private fun MixAWhy(
             letterSpacing = (-0.02).em,
         )
     val lineSp = pose.bodySp * 1.4f
-    val bodyStyle = TextStyle(color = why, fontFamily = font, fontWeight = FontWeight.Normal, fontSize = pose.bodySp.sp, lineHeight = lineSp.sp)
+    val bodyStyle =
+        TextStyle(
+            color = why,
+            fontFamily = font,
+            fontWeight = FontWeight.Normal,
+            fontSize = pose.bodySp.sp,
+            lineHeight = lineSp.sp,
+        )
     val widthPx = with(density) { metrics.dp(pose.whyWidth).roundToPx() }
     val ledGap = with(density) { metrics.dp(MIX_A_WHY_LED_GAP).toPx() }
     val numbersGap = with(density) { metrics.dp(MIX_A_WHY_NUMBERS_GAP).toPx() }
@@ -612,6 +619,11 @@ private fun MixAPlay(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(metrics.dp(pose.playSize / 2f)))
+        Icon(
+            MetrolistIcons.Filled.PlayArrow,
+            contentDescription = null,
+            tint = look.onAccent,
+            modifier = Modifier.size(metrics.dp(pose.playSize / 2f)),
+        )
     }
 }

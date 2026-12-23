@@ -157,7 +157,10 @@ fun HomeBToday(
             overflow = TextOverflow.Ellipsis,
             modifier =
                 Modifier
-                    .offset(x = metrics.dp(if (sideways != null) SIDEWAYS_LEFT else HEADING_X), y = metrics.dp(if (sideways != null) 0f else HEADING_Y))
+                    .offset(
+                        x = metrics.dp(if (sideways != null) SIDEWAYS_LEFT else HEADING_X),
+                        y = metrics.dp(if (sideways != null) 0f else HEADING_Y),
+                    )
                     .padding(end = metrics.dp(sideways?.let { it.headingReserve + SIDEWAYS_LEFT } ?: PANEL_PAD_X))
                     .semantics { heading() },
         )
@@ -237,7 +240,18 @@ private fun TodayPanelCard(
         }
 
     val (detailLines, fittedTitle) =
-        remember(pick.item.title, reason, spot, titleMaxWidthPx, detailWidthPx, density.density, density.fontScale, fontFamily, textScale, fitDetail) {
+        remember(
+            pick.item.title,
+            reason,
+            spot,
+            titleMaxWidthPx,
+            detailWidthPx,
+            density.density,
+            density.fontScale,
+            fontFamily,
+            textScale,
+            fitDetail,
+        ) {
             fun detailHeightPx(lines: Int) =
                 textMeasurer
                     .measure(

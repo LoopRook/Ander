@@ -154,9 +154,51 @@ fun todaySidewaysPanels(
     val spots =
         kinds.mapIndexed { index, kind ->
             when (index) {
-                0 -> PanelSpot(kind, 0f, 14f, bigWidth, 224f, 20f, dark = false, titleSp = 34f, picture = 98f, pictureWidth = 162f, padStart = 16f)
-                1 -> PanelSpot(kind, w - 150f, 0f, 150f, 176f, -60f, dark = true, titleSp = 22f, picture = 78f, padStart = 28f)
-                else -> PanelSpot(kind, w - 172f, 140f, 166f, 103f, 80f, dark = false, titleSp = 20f, picture = 50f, padStart = 14f)
+                0 -> {
+                    PanelSpot(
+                        kind,
+                        0f,
+                        14f,
+                        bigWidth,
+                        224f,
+                        20f,
+                        dark = false,
+                        titleSp = 34f,
+                        picture = 98f,
+                        pictureWidth = 162f,
+                        padStart = 16f,
+                    )
+                }
+
+                1 -> {
+                    PanelSpot(
+                        kind,
+                        w - 150f,
+                        0f,
+                        150f,
+                        176f,
+                        -60f,
+                        dark = true,
+                        titleSp = 22f,
+                        picture = 78f,
+                        padStart = 28f,
+                    )
+                }
+
+                else -> {
+                    PanelSpot(
+                        kind,
+                        w - 172f,
+                        140f,
+                        166f,
+                        103f,
+                        80f,
+                        dark = false,
+                        titleSp = 20f,
+                        picture = 50f,
+                        padStart = 14f,
+                    )
+                }
             }
         }
     return spots.sortedBy { it.z }

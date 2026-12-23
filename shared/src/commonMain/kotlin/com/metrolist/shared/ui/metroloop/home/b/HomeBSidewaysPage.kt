@@ -390,7 +390,11 @@ private fun CarryMinutes(
 ) {
     val description = stringResource(Res.string.metroloop_podcast_dial_desc, number)
     val sp = rememberFittedSp(number, 92f, 30f, metrics.px(PANEL_WIDTH - COVER - PANEL_PAD - 8f), metrics.px(110f), 1, 1f, -0.06f)
-    Box(modifier.size(metrics.dp(PANEL_WIDTH - COVER - 8f), metrics.dp(140f)).semantics(mergeDescendants = true) { contentDescription = description }) {
+    Box(
+        modifier
+            .size(metrics.dp(PANEL_WIDTH - COVER - 8f), metrics.dp(140f))
+            .semantics(mergeDescendants = true) { contentDescription = description },
+    ) {
         Text(
             text = number,
             color = PodcastInk,

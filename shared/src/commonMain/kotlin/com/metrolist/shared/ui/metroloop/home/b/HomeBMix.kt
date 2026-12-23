@@ -510,7 +510,12 @@ private fun MixPlayButton(
             ).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(metrics.dp(pose.playIcon)))
+        Icon(
+            MetrolistIcons.Filled.PlayArrow,
+            contentDescription = null,
+            tint = look.onAccent,
+            modifier = Modifier.size(metrics.dp(pose.playIcon)),
+        )
     }
 }
 
@@ -625,7 +630,8 @@ private fun MixCover(
         }
     }
     if (mixLook != HomeMixLook.NAMES) {
-        MixFrontLabel(artist.name, motion, slot.z, front, look, metrics, ppu, if (cubes) CUBE_LABEL_DROP else FLOATING_LABEL_DROP, labelWidth)
+        val drop = if (cubes) CUBE_LABEL_DROP else FLOATING_LABEL_DROP
+        MixFrontLabel(artist.name, motion, slot.z, front, look, metrics, ppu, drop, labelWidth)
     }
 }
 
