@@ -95,7 +95,6 @@ import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
 import com.metrolist.shared.ui.theme.contrastRatio
-import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -106,6 +105,7 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 internal const val RECAP_DESIGN_WIDTH = 392f
 

@@ -317,8 +317,7 @@ private fun MuralBand(
                 val beside = if (page.asPicture) BESIDE.toPx() else 0f
                 val height = if (toBottom) size.height + BELOW_LAST.toPx() else size.height + 1f
                 drawRect(wash, Offset(-beside, 0f), Size(size.width + 2 * beside, height))
-            }
-            .padding(horizontal = sizes.dp(SIDE)),
+            }.padding(horizontal = sizes.dp(SIDE)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (rank != null) {

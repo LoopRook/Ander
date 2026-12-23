@@ -32,15 +32,15 @@ import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.metrolist.shared.ui.wrapped.ListeningAgeData
 import com.metrolist.shared.ui.wrapped.WrappedChapter
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
 
 private const val FRAME_MS = 20L
 
