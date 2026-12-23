@@ -614,6 +614,7 @@ timing) and the Home card are fork-only files in `ui/metroloop/recap/`, plus `Re
 |---|---|---|
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look: no automatic soundtrack start; the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can come late (listening age) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. The shared picture takes the look's colors and "<year> so far". `ListeningAgeData`, `playedDays` and `longestStreak` are internal instead of private. |
 | `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" once the title has collapsed). |
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T136` | While a page asks for the full screen (`LocalImmersiveContent`: the recap, the artist photo viewer) Ander's bottom bar, its blurred backdrop and the Home button beside the back arrow are not drawn. Metrolist already hid only the mini player. |
 | `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` | `// MetroLoop: T136` | Hand December's card to the page; a tap opens `Screen.Wrapped`. |
 
 ### T92: no Metrolist crash reporting or support prompt on Android

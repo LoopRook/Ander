@@ -545,19 +545,9 @@ to you</item>
         <item quantity="one">%1$s album</item>
         <item quantity="other">%1$s albums</item>
     </plurals>
-    <plurals name="metroloop_recap_played_by">
-        <item quantity="one">%2$s. Played %1$s time.</item>
-        <item quantity="other">%2$s. Played %1$s times.</item>
-    </plurals>
-    <plurals name="metroloop_recap_plays_by">
-        <item quantity="one">%2$s. %1$s play.</item>
-        <item quantity="other">%2$s. %1$s plays.</item>
-    </plurals>
-    <!-- Translators: under a large number of plays, for the song with the most plays of all. -->
-    <plurals name="metroloop_recap_plays_most">
-        <item quantity="one">play, your most</item>
-        <item quantity="other">plays, your most</item>
-    </plurals>
+    <!-- Translators: %1$s is who made it, %2$s how long it was played, such as "5 hours" or "Under 1 minute". -->
+    <string name="metroloop_recap_by">%1$s. %2$s.</string>
+    <string name="metroloop_recap_under_a_minute">Under 1 minute</string>
     <string name="metroloop_recap_play_with_music">Play with music</string>
     <string name="metroloop_recap_play_music">Play music</string>
     <string name="metroloop_recap_pause_music">Pause music</string>

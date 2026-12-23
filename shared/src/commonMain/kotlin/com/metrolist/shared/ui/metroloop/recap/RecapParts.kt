@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.em
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_recap_albums
 import com.metrolist.shared.generated.resources.metroloop_recap_artists
+import com.metrolist.shared.generated.resources.metroloop_recap_by
 import com.metrolist.shared.generated.resources.metroloop_recap_dates
 import com.metrolist.shared.generated.resources.metroloop_recap_day
 import com.metrolist.shared.generated.resources.metroloop_recap_day_year
@@ -84,6 +85,7 @@ import com.metrolist.shared.generated.resources.metroloop_recap_save_failed
 import com.metrolist.shared.generated.resources.metroloop_recap_saved
 import com.metrolist.shared.generated.resources.metroloop_recap_session_on
 import com.metrolist.shared.generated.resources.metroloop_recap_time_known
+import com.metrolist.shared.generated.resources.metroloop_recap_under_a_minute
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.materialSymbol
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -392,9 +394,26 @@ internal fun amountLabel(amount: RecapAmount): String =
 internal fun RecapPageContext.amountText(
     timeMs: Long,
     plays: Int,
-): String {
-    val amount = recapAmount(timeMs, plays)
-    return counted(
+): String = amountText(recapAmount(timeMs, plays))
+
+/** "38 hours", for a row of a ranked list. */
+@Composable
+internal fun RecapPageContext.rankText(
+    timeMs: Long,
+    plays: Int,
+): String = recapRankAmount(timeMs, plays)?.let { amountText(it) } ?: stringResource(Res.string.metroloop_recap_under_a_minute)
+
+/** "Dune Telegraph. 5 hours." */
+@Composable
+internal fun RecapPageContext.byText(
+    artists: String,
+    timeMs: Long,
+    plays: Int,
+): String = stringResource(Res.string.metroloop_recap_by, artists, rankText(timeMs, plays))
+
+@Composable
+private fun RecapPageContext.amountText(amount: RecapAmount): String =
+    counted(
         when (amount.unit) {
             RecapUnit.HOURS -> Res.plurals.metroloop_recap_hours
             RecapUnit.MINUTES -> Res.plurals.metroloop_recap_minutes
@@ -402,7 +421,6 @@ internal fun RecapPageContext.amountText(
         },
         amount.value,
     )
-}
 
 /** "22 December". */
 @Composable

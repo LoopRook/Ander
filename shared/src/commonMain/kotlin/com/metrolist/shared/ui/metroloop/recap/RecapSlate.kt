@@ -38,9 +38,7 @@ import com.metrolist.shared.generated.resources.metroloop_recap_hour_most
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_a_day_label
 import com.metrolist.shared.generated.resources.metroloop_recap_music_from
 import com.metrolist.shared.generated.resources.metroloop_recap_play_song
-import com.metrolist.shared.generated.resources.metroloop_recap_plays_by
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_label
-import com.metrolist.shared.generated.resources.metroloop_recap_plays_most
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_then_label
 import com.metrolist.shared.generated.resources.metroloop_recap_session
 import com.metrolist.shared.generated.resources.metroloop_recap_streak
@@ -339,34 +337,31 @@ private fun SlateRows(
     }
 }
 
+/** How long the first of a list was heard, over the edge of its panel. */
+@Composable
+private fun SlateLeadAmount(
+    timeMs: Long,
+    plays: Int,
+    page: RecapPageContext,
+) {
+    val amount = recapAmount(timeMs, plays)
+    SlateNumber(page, page.number(amount.value), amountLabel(amount), 270f, 218f, 110f, 126f, max = 44f)
+}
+
 @Composable
 private fun SlateSongs(page: RecapPageContext) {
     val songs = page.story.songs
     val lead = songs.first()
     SlateTitle(stringResource(Res.string.metroloop_recap_top_songs), page)
     SlateLead(lead.title, lead.artists, lead.thumbnailUrl, page)
-    // The list is ranked by listening time, so its first song is not always the one with the most plays.
-    val most = lead.playCount >= songs.maxOf { it.playCount }
-    SlateNumber(
-        page,
-        page.number(lead.playCount),
-        pluralStringResource(
-            if (most) Res.plurals.metroloop_recap_plays_most else Res.plurals.metroloop_recap_plays_label,
-            lead.playCount,
-        ),
-        270f,
-        218f,
-        110f,
-        126f,
-        max = 44f,
-    )
+    SlateLeadAmount(lead.playTimeMs, lead.playCount, page)
     page.playLead?.let {
         val label = stringResource(Res.string.metroloop_recap_play_song, lead.title)
         SlatePlay(page, label, page.leadPlaying, 30f, 398f, 76f, onClick = it)
     }
     SlateRows(
         songs.drop(1).take(LIST_ROWS).map {
-            SlateRow(it.thumbnailUrl, it.title, page.counted(Res.plurals.metroloop_recap_plays_by, it.playCount.toLong(), it.artists))
+            SlateRow(it.thumbnailUrl, it.title, page.byText(it.artists, it.playTimeMs, it.playCount))
         },
         page,
     )
@@ -378,19 +373,10 @@ private fun SlateAlbums(page: RecapPageContext) {
     val lead = albums.first()
     SlateTitle(stringResource(Res.string.metroloop_recap_top_albums), page)
     SlateLead(lead.name, lead.artists, lead.thumbnailUrl, page)
-    SlateNumber(
-        page,
-        page.number(lead.playCount),
-        pluralStringResource(Res.plurals.metroloop_recap_plays_label, lead.playCount),
-        270f,
-        218f,
-        110f,
-        126f,
-        max = 44f,
-    )
+    SlateLeadAmount(lead.playTimeMs, lead.playCount, page)
     SlateRows(
         albums.drop(1).take(LIST_ROWS).map {
-            SlateRow(it.thumbnailUrl, it.name, page.counted(Res.plurals.metroloop_recap_plays_by, it.playCount.toLong(), it.artists))
+            SlateRow(it.thumbnailUrl, it.name, page.byText(it.artists, it.playTimeMs, it.playCount))
         },
         page,
     )
@@ -400,13 +386,12 @@ private fun SlateAlbums(page: RecapPageContext) {
 private fun SlateArtists(page: RecapPageContext) {
     val story = page.story
     val lead = story.artists.first()
-    val amount = recapAmount(lead.playTimeMs, lead.playCount)
     SlateTitle(stringResource(Res.string.metroloop_recap_top_artists), page)
     SlateLead(lead.name, null, story.artistCover(lead), page)
-    SlateNumber(page, page.number(amount.value), amountLabel(amount), 270f, 218f, 110f, 126f, max = 44f)
+    SlateLeadAmount(lead.playTimeMs, lead.playCount, page)
     SlateRows(
         story.artists.drop(1).take(LIST_ROWS).map {
-            SlateRow(story.artistCover(it), it.name, page.amountText(it.playTimeMs, it.playCount))
+            SlateRow(story.artistCover(it), it.name, page.rankText(it.playTimeMs, it.playCount))
         },
         page,
     )

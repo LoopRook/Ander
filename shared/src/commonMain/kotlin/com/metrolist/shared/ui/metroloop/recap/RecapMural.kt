@@ -24,7 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -42,9 +44,7 @@ import com.metrolist.shared.generated.resources.metroloop_recap_hour
 import com.metrolist.shared.generated.resources.metroloop_recap_hour_most
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_a_day
 import com.metrolist.shared.generated.resources.metroloop_recap_play_song
-import com.metrolist.shared.generated.resources.metroloop_recap_played_by
 import com.metrolist.shared.generated.resources.metroloop_recap_plays
-import com.metrolist.shared.generated.resources.metroloop_recap_plays_by
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_then
 import com.metrolist.shared.generated.resources.metroloop_recap_session
 import com.metrolist.shared.generated.resources.metroloop_recap_streak
@@ -78,6 +78,9 @@ private const val CARD_WIDTH = 368f
 private const val TITLE_WIDTH = 352f
 private const val BANDS_TOP = 492f
 private const val BAND_HEIGHT = 80f
+
+/** More than any phone has under the last row; the screen cuts it off. */
+private val BELOW_LAST = 1000.dp
 
 private val CardShape = RoundedCornerShape(32.dp)
 private val MediumShape = RoundedCornerShape(20.dp)
@@ -295,16 +298,19 @@ private fun MuralBand(
     page: RecapPageContext,
     coverShape: Shape = SmallShape,
     factFirst: Boolean = false,
+    /** The last row of a full list: its color runs on to the bottom edge of the screen. */
+    toBottom: Boolean = false,
 ) {
     val sizes = page.sizes
     val look = page.look
-    val color = rememberCoverColour(url, look.quietFill())
+    val wash = podcastAWash(rememberCoverColour(url, look.quietFill()), look)
     Row(
         Modifier
             .at(sizes, 0f, top)
             .fillMaxWidth()
             .height(sizes.dp(height))
-            .background(podcastAWash(color, look))
+            // One pixel more than its height, so rounding leaves no line of the page between two rows.
+            .drawBehind { drawRect(wash, size = Size(size.width, if (toBottom) size.height + BELOW_LAST.toPx() else size.height + 1f)) }
             .padding(horizontal = sizes.dp(SIDE)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -343,7 +349,7 @@ private fun MuralSongs(page: RecapPageContext) {
     MuralLead(
         lead.thumbnailUrl,
         lead.title,
-        page.counted(Res.plurals.metroloop_recap_played_by, lead.playCount.toLong(), lead.artists),
+        page.byText(lead.artists, lead.playTimeMs, lead.playCount),
         page,
         button = true,
     )
@@ -352,10 +358,11 @@ private fun MuralSongs(page: RecapPageContext) {
             index + 2,
             song.thumbnailUrl,
             song.title,
-            page.counted(Res.plurals.metroloop_recap_plays_by, song.playCount.toLong(), song.artists),
+            page.byText(song.artists, song.playTimeMs, song.playCount),
             BANDS_TOP + index * BAND_HEIGHT,
             BAND_HEIGHT,
             page,
+            toBottom = index == LIST_ROWS - 1,
         )
     }
 }
@@ -368,7 +375,7 @@ private fun MuralAlbums(page: RecapPageContext) {
     MuralLead(
         lead.thumbnailUrl,
         lead.name,
-        page.counted(Res.plurals.metroloop_recap_played_by, lead.playCount.toLong(), lead.artists),
+        page.byText(lead.artists, lead.playTimeMs, lead.playCount),
         page,
         button = false,
     )
@@ -377,10 +384,11 @@ private fun MuralAlbums(page: RecapPageContext) {
             index + 2,
             album.thumbnailUrl,
             album.name,
-            page.counted(Res.plurals.metroloop_recap_plays_by, album.playCount.toLong(), album.artists),
+            page.byText(album.artists, album.playTimeMs, album.playCount),
             BANDS_TOP + index * BAND_HEIGHT,
             BAND_HEIGHT,
             page,
+            toBottom = index == LIST_ROWS - 1,
         )
     }
 }
@@ -425,7 +433,7 @@ private fun MuralArtists(page: RecapPageContext) {
     MuralPerson(
         story.artistCover(lead),
         lead.name,
-        page.amountText(lead.playTimeMs, lead.playCount),
+        page.rankText(lead.playTimeMs, lead.playCount),
         page,
         x = 110f,
         y = 192f,
@@ -437,10 +445,11 @@ private fun MuralArtists(page: RecapPageContext) {
             index + 2,
             story.artistCover(artist),
             artist.name,
-            page.amountText(artist.playTimeMs, artist.playCount),
+            page.rankText(artist.playTimeMs, artist.playCount),
             BANDS_TOP + index * BAND_HEIGHT,
             BAND_HEIGHT,
             page,
+            toBottom = index == LIST_ROWS - 1,
             coverShape = CircleShape,
         )
     }

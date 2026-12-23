@@ -113,6 +113,15 @@ fun recapAmount(
         else -> RecapAmount(plays.toLong(), RecapUnit.PLAYS)
     }
 
+/**
+ * What a row of a ranked list tells. The lists are ranked by listening time, so a play count beside a name would read as out of
+ * order. Null for a time too short for a whole minute; plays only when no time is known, and those rows come last.
+ */
+internal fun recapRankAmount(
+    timeMs: Long,
+    plays: Int,
+): RecapAmount? = if (timeMs in 1 until MINUTE_MS) null else recapAmount(timeMs, plays)
+
 /** Where the December card goes, and where everything under it moves to. All in design units. */
 data class RecapPlace<T>(
     val top: Float,

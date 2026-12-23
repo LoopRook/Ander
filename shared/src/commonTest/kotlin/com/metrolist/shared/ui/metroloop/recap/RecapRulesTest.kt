@@ -100,6 +100,15 @@ class RecapRulesTest {
     }
 
     @Test
+    fun aRankedRowTellsTimeSoTheOrderCanBeSeen() {
+        // As on the phone: four plays above five, because they were heard for longer.
+        assertEquals(RecapAmount(14, RecapUnit.MINUTES), recapRankAmount(14 * 60_000L, 4))
+        assertEquals(RecapAmount(11, RecapUnit.MINUTES), recapRankAmount(11 * 60_000L, 5))
+        assertNull(recapRankAmount(59_999L, 7))
+        assertEquals(RecapAmount(3, RecapUnit.PLAYS), recapRankAmount(0, 3))
+    }
+
+    @Test
     fun timePlayedNeedsAWholeMinute() {
         val all = WrappedChapter.entries.toList()
         assertEquals(all, recapChapters(all, 60_000L))
