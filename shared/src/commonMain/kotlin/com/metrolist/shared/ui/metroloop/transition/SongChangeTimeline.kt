@@ -106,3 +106,25 @@ internal fun skipOutgoingSlot(
         incomingPaneWasShown(progress, incomingReady) -> runningIncoming
         else -> runningOutgoing
     }
+
+/** What stays on screen when a song change ends. */
+internal data class SongChangeEnd(
+    val coverKeepsIncoming: Boolean,
+    val backgroundKeepsIncoming: Boolean,
+)
+
+/**
+ * MetroLoop: T129. A crossfade can end on either song, and the engine's last sample says which: the new song is current, or
+ * the mix was past halfway. Cover and background then stay on that same song. A skip always ends on the new song; when it is
+ * cut short before halfway, the background keeps its old pane only to fade it to the new song's colours.
+ */
+internal fun songChangeEnd(
+    mixed: Boolean,
+    progress: Float,
+    mixCurrentIsIncoming: Boolean,
+    mixProgress: Float,
+): SongChangeEnd {
+    if (!mixed) return SongChangeEnd(true, progress >= SONG_CHANGE_VISIBLE_PROGRESS)
+    val keepIncoming = mixCurrentIsIncoming || mixProgress > MIX_COMPLETED_PROGRESS
+    return SongChangeEnd(keepIncoming, keepIncoming)
+}

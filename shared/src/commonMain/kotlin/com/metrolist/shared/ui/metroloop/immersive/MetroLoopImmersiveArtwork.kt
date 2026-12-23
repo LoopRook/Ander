@@ -56,7 +56,8 @@ internal fun Modifier.immersiveCardHidden(enabled: Boolean): Modifier = if (!ena
  * The full-bleed artwork. One box as wide as the player and [artHeightPx] tall, anchored at the very top of the screen
  * and drawn behind the controls. Each pane draws its cover centre-cropped to fill the whole box, taken from inside the
  * letterbox bars of the image, so the cover reaches the top edge with no gap. A mask fades the bottom into the background
- * (the Live Background mesh or the blurred art). The song-change transition runs on this box.
+ * (the Live Background mesh or the blurred art). The song-change transition runs on this box and, as one wave with it, on that
+ * background (MetroLoop: T129).
  *
  * A moving cover ([video], an Apple animated cover) is drawn over the still cover in the same box with the same fade,
  * cover-fitted like the still. The still stays underneath as the poster and as the fallback while the video loads, and
@@ -110,6 +111,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = posterAlpha() }) {
             if (transitionOn) {
                 MetroLoopArtworkTransition(
+                    stage = source.stage,
                     tracker = source.tracker,
                     enabled = source.enabled,
                     uiState = source.uiState,

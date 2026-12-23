@@ -385,7 +385,7 @@ The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloo
 | 88–89 | Imports of the full-bleed transition host and source. |
 | 276 | `artworkTransition` parameter that lets the transition take over the static cover. |
 | 382, 395 | Body extracted so the normal path and the transition path draw the same background. |
-| 466 | Classic and the Ander effects take over the static cover; everything else keeps Metrolist's cross-fade. |
+| 466 | Classic and the Ander effects take over the static cover (since T129 with its blurred continuation, one whole-screen pane); everything else keeps Metrolist's cross-fade. |
 | 825 | Made `internal` so the transition panes can load their own cover. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt` (T22, lyrics style)
@@ -454,6 +454,7 @@ Hook calls in the body (find them with `git grep -nE "mlScene|mlStyle|ml\." -- s
 | `&& !ml.lyricsBackdropCovers` on the `LyricsContrastScrim` condition (T31, `// MetroLoop: T31 no scrim`) | No contrast scrim under a lyrics style's own backdrop. |
 | `mlScene.lyricsBackdrop(currentSong?.displayThumbnail)` (T31, after the scrim, before the Immersive art) | The full-screen backdrop of the drawing lyrics style (Kinetic, Timeline): `MetroLoopLyricsBackdropLayer` in `ui/metroloop/lyrics/LyricsBackdrop.kt`. Draws nothing for any other style or case. |
 | `ml.lyricsBackdropLight \|\|` as the first term of the `textBackgroundColor` condition (T31) | Light text, controls and status bar icons over the dark backdrop, whatever the background style; animated by the existing spring. It follows what is drawn, not the target: true while the backdrop is at least half opaque (`LyricsBackdrop.lightContent`), so on a light theme the content stays light while the backdrop fades out and turns dark only once the backdrop is mostly gone. |
+| `mlScene.backgroundArtwork(...)` in place of `PlayerBackgroundArtwork(...)` in the BLURRED_ARTWORK branch (T129) | The blurred artwork background changes with the artwork, through the same effect and clock. At rest, and when no transition leads, it is `PlayerBackgroundArtwork` itself. |
 | `mlScene.immersiveArtwork(...)` | The expanded Immersive artwork layer, above the background and behind the controls. |
 | `artworkTransition = mlScene.fullBleedSource(...)` | Classic and the Ander effects on the FULLSCREEN cover. |
 | `mlScene.deckInsets(...)` | Immersive keeps the room of the hidden status bar. |
@@ -465,6 +466,8 @@ Hook calls in the body (find them with `git grep -nE "mlScene|mlStyle|ml\." -- s
 | `like = mlScene.like(isLiked, toggleDisplayedLike)` inside the `titleActions` call (T21) | The title-row heart while the top bar is not on screen (Immersive, or open lyrics). One tagged line; the call and the host rule (`metroLoopLikeHost`) live in `MetroLoopScene.kt`. |
 | `mlScene.titleActions(...)`, `mlScene.codecBadge(...)`, `mlScene.controls(...)`, `mlScene.actionRow(...)`, `mlScene.menuActions(...)` | MetroLoop title-row menu, codec label, transport controls, action row and menu actions. |
 | `hostDrawsStyles = rememberLyricsStyleHost()` on the `LyricsViewWithPosition` call, plus its import (T22, `// MetroLoop: lyrics style`) | Tells the lyrics hook this player hosts the fork styles (T131: any device but a TV). This is the upright player's call; the sideways and tablet ones are in the `PlayerLayout.kt` section. |
+
+**One song change, one motion (T129).** `SongChangeStage` (remembered in `ml.scene(...)`) links the two: the artwork's transition leads and announces its change there, and the background (`MetroLoopLiveBackground`, `MistBackground`, `SongChangeBackgroundArtwork`) follows in `SongChangePanes` with the same progress and direction. The shaders take the whole background as their field (`uField`, `uOffset`), so the wave runs on from the cover into the background. Nobody leads in landscape, with lyrics open, with video or animated covers, in Metrolist style, or without song-change shaders (Android 12 and older, desktop, iOS; `changesWholeScreen`): there the background keeps its own color fade, and each full-screen pane its own scrim, as before T129. Metrolist's GRADIENT, ANIMATED_GRADIENT, SOLID and LIQUID backgrounds do not follow; they change as upstream has them.
 
 `ArtworkSwipeBox` (top of the file) keeps about 14 tagged edits inside the gesture code: `slideEnabled` and `onSwipeNavigate` parameters, and the places that skip the pane slide. They cannot move without copying Metrolist's gesture code, so they stay.
 
@@ -678,7 +681,8 @@ Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify
 | `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/update/DesktopUpdateManager.kt` | 42 | `API_BASE` points at `LoopRook/Ander`. |
 | `shared/src/commonMain/kotlin/com/metrolist/shared/update/LatestRelease.kt` | 8 | `LATEST_RELEASE_URL` points at `LoopRook/Ander`. |
 | `shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobilePlayerPlatform.kt` | 111 | Adds the no-op `hideStatusBars` parameter (T14b). |
-| `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/FullscreenArtworkBleed.kt` | 155–156, 212–213, 330–345 | `sharpLayer` and `measureContrast` parameters, so the song-change effect moves the sharp cover only (T14a). |
+| `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ArtworkBackgroundShader.kt` | search `MetroLoop: T129` | `LocalArtworkBackdropShown`: `BlurredArtworkBackground(url)` reports when its picture is there, so the song change can wait for it. Null everywhere else. |
+| `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/FullscreenArtworkBleed.kt` | search `MetroLoop: T129` | `onScrimTone` parameter: with it set the bleed reports the scrim's tone and leaves the scrim out, and the full-bleed host draws it above the song-change effect with `drawFullscreenScrim` (upstream's own scrim code, moved into a function without change). On a conflict take upstream's scrim and move it again. T14a's `sharpLayer` is gone (T129). |
 
 Fork-only files (no tags needed, take ours on conflict): everything under `shared/src/*/kotlin/com/metrolist/shared/ui/metroloop/`, `settings/MetroLoopSettingEnums.kt`, `constants/MetroLoopPreferenceKeys.kt`, `ui/settings/MetroLoopSettingsRegistration.kt`, `ui/settings/MetroLoopHomeSettingsRegistration.kt`, `playback/automix/PlannedMixWindow.kt`, and `composeResources/values/metroloop_strings.xml`, `metroloop.properties` (the branding config) and `update/MetroLoopUpdatePolicy.kt`.
 
