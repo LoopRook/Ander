@@ -775,6 +775,7 @@ private fun WrappedReport(
             covered = sharing,
             onBack = onBack,
             onShare = { sharing = true },
+            shareImage = onExport,
         )
         return
     }

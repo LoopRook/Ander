@@ -14,6 +14,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.dp
@@ -30,13 +32,15 @@ import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.metrolist.shared.ui.wrapped.ListeningAgeData
 import com.metrolist.shared.ui.wrapped.WrappedChapter
 import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 
 private const val FRAME_MS = 20L
 
@@ -47,6 +51,15 @@ class RecapPagesTest {
     private val withoutAge = all - WrappedChapter.LISTENING_AGE
     private lateinit var pager: PagerState
     private var story by mutableStateOf(story(all))
+    private var yearShared = 0
+    private val shared = mutableListOf<ImageBitmap>()
+    private var sheet: CompletableDeferred<Boolean>? = null
+
+    /** The phone's share sheet: takes the picture, and stays open as long as [sheet] is not done. */
+    private suspend fun share(image: ImageBitmap): Boolean {
+        shared += image
+        return sheet?.await() ?: true
+    }
 
     private val handlerBefore = Thread.getDefaultUncaughtExceptionHandler()
 
@@ -97,8 +110,11 @@ class RecapPagesTest {
                 crash?.let { throw AssertionError("The pages crashed", it) }
             }
 
-        suspend fun tapForward() {
-            val at = Offset(380f, 812f)
+        suspend fun tapForward() = tap(Offset(380f, 812f))
+
+        suspend fun tapShare() = tap(Offset(345f, 82f))
+
+        private suspend fun tap(at: Offset) {
             scene.sendPointerEvent(PointerEventType.Press, at, timeMillis = nowMs, type = PointerType.Touch)
             run(FRAME_MS)
             scene.sendPointerEvent(PointerEventType.Release, at, timeMillis = nowMs, type = PointerType.Touch)
@@ -150,7 +166,8 @@ class RecapPagesTest {
                                     save = {},
                                     saveState = RecapSave.READY,
                                     onBack = {},
-                                    onShare = {},
+                                    onShare = { yearShared++ },
+                                    shareImage = ::share,
                                 )
                             }
                         }
@@ -238,5 +255,49 @@ class RecapPagesTest {
             story = story(all)
             run(1_000)
             assertEquals(all.size, pager.pageCount)
+        }
+
+    @Test
+    fun everyPageButTheLastIsSharedAsAStoryPicture() =
+        open(all) {
+            shared.clear()
+            yearShared = 0
+            for (chapter in all - WrappedChapter.SUMMARY) {
+                goTo(chapter)
+                tapShare()
+                on(chapter)
+                val image = shared.single()
+                assertEquals(1080 to 1920, image.width to image.height)
+                val pixels = image.toPixelMap()
+                val colors = (0 until 1920 step 12).flatMap { y -> (0 until 1080 step 12).map { x -> pixels[x, y] } }.toSet()
+                assertTrue(colors.size > 20, "$chapter: the picture has only ${colors.size} colors")
+                shared.clear()
+            }
+            assertEquals(0, yearShared)
+        }
+
+    @Test
+    fun theLastPageSharesTheYearsCard() =
+        open(all) {
+            shared.clear()
+            yearShared = 0
+            goTo(WrappedChapter.SUMMARY)
+            tapShare()
+            assertEquals(1, yearShared)
+            assertEquals(0, shared.size)
+        }
+
+    @Test
+    fun thePagesWaitWhileOneIsShared() =
+        open(all) {
+            shared.clear()
+            sheet = CompletableDeferred()
+            goTo(WrappedChapter.TRACKS)
+            tapShare()
+            run(11_000)
+            on(WrappedChapter.TRACKS)
+            assertEquals(1, shared.size)
+            sheet?.complete(true)
+            sheet = null
         }
 }

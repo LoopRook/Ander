@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,6 +82,7 @@ private const val BAND_HEIGHT = 80f
 
 /** More than any phone has under the last row; the screen cuts it off. */
 private val BELOW_LAST = 1000.dp
+private val BESIDE = 100.dp
 
 private val CardShape = RoundedCornerShape(32.dp)
 private val MediumShape = RoundedCornerShape(20.dp)
@@ -310,7 +312,12 @@ private fun MuralBand(
             .fillMaxWidth()
             .height(sizes.dp(height))
             // One pixel more than its height, so rounding leaves no line of the page between two rows.
-            .drawBehind { drawRect(wash, size = Size(size.width, if (toBottom) size.height + BELOW_LAST.toPx() else size.height + 1f)) }
+            .drawBehind {
+                // A picture to share is wider than the page; the band runs on to its edges.
+                val beside = if (page.asPicture) BESIDE.toPx() else 0f
+                val height = if (toBottom) size.height + BELOW_LAST.toPx() else size.height + 1f
+                drawRect(wash, Offset(-beside, 0f), Size(size.width + 2 * beside, height))
+            }
             .padding(horizontal = sizes.dp(SIDE)),
         verticalAlignment = Alignment.CenterVertically,
     ) {

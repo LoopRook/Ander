@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.metroloop.recap
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -93,6 +95,7 @@ import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
 import com.metrolist.shared.ui.theme.contrastRatio
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -103,7 +106,6 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Instant
 
 internal const val RECAP_DESIGN_WIDTH = 392f
 
@@ -153,6 +155,8 @@ internal class RecapPageContext(
     val save: (() -> Unit)?,
     val saveState: RecapSave,
     val share: () -> Unit,
+    /** The page is drawn into a picture to share, wider than the page itself, with nothing to tap. */
+    val asPicture: Boolean = false,
 ) {
     fun number(value: Long): String = formatter.number(value)
 
@@ -482,7 +486,11 @@ internal fun RecapCover(
             .background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        if (url != null) {
+        val pictures = LocalRecapPictures.current
+        val picture = url?.let { pictures?.get(it) }
+        if (picture != null) {
+            Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (url != null && pictures == null) {
             AsyncImage(url, Modifier.fillMaxSize())
         } else {
             Text(

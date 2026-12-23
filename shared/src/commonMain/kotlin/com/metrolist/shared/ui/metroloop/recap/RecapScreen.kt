@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +58,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -73,7 +74,9 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.metroloop_recap_share_failed
 import com.metrolist.shared.generated.resources.metroloop_recap_year
+import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.COVER_SHARE_TOP_A_DARK
@@ -96,6 +99,7 @@ import com.metrolist.shared.ui.wrapped.WrappedChapter
 import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
 import com.metrolist.shared.ui.wrapped.WrappedStatusBarAppearance
 import com.metrolist.shared.ui.wrapped.wrappedMotionEnabled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -127,7 +131,10 @@ internal fun AnderRecap(
     /** True while something covers the page, such as the share window: it waits. */
     covered: Boolean,
     onBack: () -> Unit,
+    /** Opens the window that shares the whole year's card; only the last page does. */
     onShare: () -> Unit,
+    /** Hands a page's picture to the phone's share sheet. */
+    shareImage: suspend (ImageBitmap) -> Boolean,
 ) {
     val scope = rememberCoroutineScope()
     val music = remember(soundtrack) { RecapMusic(soundtrack) }
@@ -177,6 +184,7 @@ internal fun AnderRecap(
         saveState = saved,
         onBack = onBack,
         onShare = onShare,
+        shareImage = shareImage,
     )
 }
 
@@ -197,6 +205,7 @@ internal fun RecapPages(
     saveState: RecapSave,
     onBack: () -> Unit,
     onShare: () -> Unit,
+    shareImage: suspend (ImageBitmap) -> Boolean,
 ) {
     val slate = look.style == HomeStyle.HOME_B
     val chapters = story.chapters
@@ -217,7 +226,10 @@ internal fun RecapPages(
     val reading by remember(pageScroll) { derivedStateOf { pageScroll.isScrollInProgress || pageScroll.value > 0 } }
     val progress = remember { Animatable(0f) }
     var progressChapter by remember { mutableStateOf<WrappedChapter?>(null) }
-    val waiting = covered || (held && !scrolling)
+    // The page that is being made into a picture; the pages wait for it.
+    var sharing by remember { mutableStateOf<WrappedChapter?>(null) }
+    var shareFailed by remember { mutableStateOf<WrappedChapter?>(null) }
+    val waiting = covered || sharing != null || (held && !scrolling)
     LaunchedEffect(settled, chapters.lastIndex, waiting, reading, pager.isScrollInProgress, animationsOn) {
         if (progressChapter != settled) {
             progressChapter = settled
@@ -248,6 +260,20 @@ internal fun RecapPages(
                 },
             ),
         )
+        // Under the pages and invisible.
+        sharing?.let { chapter ->
+            RecapShareCapture(chapter, story, look) { image ->
+                try {
+                    if (image == null || !shareImage(image)) shareFailed = chapter
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    shareFailed = chapter
+                } finally {
+                    sharing = null
+                }
+            }
+        }
         // Set here, beside the pages' keys and content, and not where the pager is made. What is inside BoxWithConstraints is
         // composed later than what is around it, so a count from outside is ahead of the pages when a chapter comes late (the
         // listening age is looked up while the pages show), and the pager then asks for a page that is not there yet.
@@ -323,6 +349,7 @@ internal fun RecapPages(
                 }
             }
         }
+        val onPage = chapters[pager.currentPage.coerceIn(chapters.indices)]
         RecapHeader(
             count = chapters.size,
             current = pager.currentPage,
@@ -330,17 +357,30 @@ internal fun RecapPages(
             look = look,
             slate = slate,
             sizes = sizes,
-            music = music.takeIf { chapters[pager.currentPage.coerceIn(chapters.indices)] != WrappedChapter.COVER },
+            music = music.takeIf { onPage != WrappedChapter.COVER },
             animationsOn = animationsOn,
             onBack = onBack,
+            share =
+                RecapShareButton(waiting = sharing != null, failed = shareFailed == onPage) {
+                    shareFailed = null
+                    if (onPage == WrappedChapter.SUMMARY) onShare() else sharing = onPage
+                },
             modifier = Modifier.padding(top = shift),
         )
     }
 }
 
+/** What the header's Share button shows and does. */
+internal class RecapShareButton(
+    /** True while the picture is made. */
+    val waiting: Boolean,
+    val failed: Boolean,
+    val onClick: () -> Unit,
+)
+
 /** The color a Mural page starts with at the top: the page's cover in it, light or dark enough for the title to read. */
 @Composable
-private fun muralTop(
+internal fun muralTop(
     cover: String?,
     look: HomeLook,
 ): Color {
@@ -356,7 +396,7 @@ private fun muralTop(
 /** The small texts in the header stand on this color too, so it keeps more than the least contrast for text. */
 private const val TITLE_CONTRAST = 6.0
 
-private fun Modifier.muralTint(
+internal fun Modifier.muralTint(
     look: HomeLook,
     tops: List<Color>,
     position: () -> Float,
@@ -371,7 +411,7 @@ private fun Modifier.muralTint(
         drawRect(Brush.verticalGradient(listOf(top, look.background), startY = 0f, endY = fade), size = Size(size.width, fade))
     }
 
-/** One bar per page, the way back, and the soundtrack's button. */
+/** One bar per page, the way back, the soundtrack's button and Share. */
 @Composable
 internal fun RecapHeader(
     count: Int,
@@ -383,6 +423,7 @@ internal fun RecapHeader(
     music: RecapMusic?,
     animationsOn: Boolean,
     onBack: () -> Unit,
+    share: RecapShareButton?,
     modifier: Modifier = Modifier,
 ) {
     val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -429,31 +470,78 @@ internal fun RecapHeader(
         ) {
             Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft, back, Modifier.size(sizes.dp(30f)), tint = look.ink)
         }
-        if (music != null) {
-            val text = music.label(opening = false)
-            Row(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = sizes.dp(if (slate) 58f else 60f), end = sizes.dp(if (slate) 12f else 20f))
-                    .movesWhileWaiting(music.loading, slate, animationsOn)
-                    .height(sizes.dp(if (slate) 48f else 44f))
-                    .recapButton(null, music.ready, RoundedCornerShape(if (slate) 2.dp else 24.dp)) {
-                        music.tap()
-                    }.then(if (slate) Modifier else Modifier.background(pill))
-                    .padding(start = sizes.dp(if (slate) 8f else 13f), end = sizes.dp(if (slate) 8f else 16f)),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
+        // Share keeps its place at the end; the music's button gives way when large text leaves no room for both.
+        Row(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(
+                    start = sizes.dp(HEADER_BUTTONS_FROM),
+                    top = sizes.dp(if (slate) 58f else 60f),
+                    end = sizes.dp(if (slate) 12f else 20f),
+                ),
+            horizontalArrangement = Arrangement.spacedBy(sizes.dp(if (slate) 4f else 8f)),
+        ) {
+            if (music != null) {
+                RecapHeaderButton(
+                    music.label(opening = false),
                     if (music.playing) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
-                    null,
-                    Modifier.size(sizes.dp(20f)),
-                    tint = if (slate) look.accent else look.ink,
+                    look,
+                    slate,
+                    sizes,
+                    enabled = music.ready,
+                    waiting = music.loading,
+                    animationsOn = animationsOn,
+                    modifier = Modifier.weight(1f, fill = false),
+                    onClick = music::tap,
                 )
-                Spacer(Modifier.width(sizes.dp(6f)))
-                FactText(text, sizes, 14f, look.ink, weight = FontWeight.Bold)
+            }
+            if (share != null) {
+                RecapHeaderButton(
+                    stringResource(if (share.failed) Res.string.metroloop_recap_share_failed else Res.string.share),
+                    RecapShareIcon,
+                    look,
+                    slate,
+                    sizes,
+                    enabled = !share.waiting,
+                    waiting = share.waiting,
+                    animationsOn = animationsOn,
+                    tint = look.ink,
+                    onClick = share.onClick,
+                )
             }
         }
+    }
+}
+
+/** Where the way back ends. */
+private const val HEADER_BUTTONS_FROM = 68f
+
+@Composable
+private fun RecapHeaderButton(
+    text: String,
+    icon: ImageVector,
+    look: HomeLook,
+    slate: Boolean,
+    sizes: RecapSizes,
+    enabled: Boolean,
+    waiting: Boolean,
+    animationsOn: Boolean,
+    modifier: Modifier = Modifier,
+    tint: Color = if (slate) look.accent else look.ink,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier
+            .movesWhileWaiting(waiting, slate, animationsOn)
+            .height(sizes.dp(if (slate) 48f else 44f))
+            .recapButton(null, enabled, RoundedCornerShape(if (slate) 2.dp else 24.dp), onClick)
+            .then(if (slate) Modifier else Modifier.background(Color.White.copy(alpha = if (look.isDark) 0.16f else 0.5f)))
+            .padding(start = sizes.dp(if (slate) 8f else 13f), end = sizes.dp(if (slate) 8f else 16f)),
+        horizontalArrangement = Arrangement.spacedBy(sizes.dp(6f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(sizes.dp(20f)), tint = tint)
+        FactText(text, sizes, 14f, look.ink, weight = FontWeight.Bold)
     }
 }
 
@@ -501,7 +589,7 @@ internal fun RecapNotice(
                 lines = 12,
             )
         }
-        RecapHeader(0, 0, { 0f }, look, slate, sizes, null, false, onBack, Modifier.padding(top = shift))
+        RecapHeader(0, 0, { 0f }, look, slate, sizes, null, false, onBack, null, Modifier.padding(top = shift))
     }
 }
 

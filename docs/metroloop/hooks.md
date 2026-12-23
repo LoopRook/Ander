@@ -615,6 +615,9 @@ the story is in front. It stays silent, with no message, during a call (`isPhone
 seconds, or when the user played something meanwhile. A failure is told only after a tap. The button pauses and resumes. Leaving
 the story or the app ends the soundtrack, and the user's own playback goes on if it was playing and nothing else was played.
 
+Every page has Share in its header. The last page opens Metrolist's share window; the others are drawn once more, unseen, into a
+1080 x 1920 picture (`RecapShare.kt`) that goes to the share sheet through the same `onExport`.
+
 | File | Hook | What it does |
 |---|---|---|
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look the soundtrack is started by `RecapMusic` instead of here (see below); the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The report stands in `FreshEachOpening`, so opening the story again starts at page one (the navigator keeps a closed page's state for its forward history). The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can come late (listening age) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. The shared picture takes the look's colors and "<year> so far". `ListeningAgeData`, `playedDays` and `longestStreak` are internal instead of private. |

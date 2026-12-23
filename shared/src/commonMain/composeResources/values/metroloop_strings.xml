@@ -560,6 +560,7 @@ to you</item>
     <string name="metroloop_recap_top_song">Top song</string>
     <string name="metroloop_recap_top_album">Top album</string>
     <string name="metroloop_recap_top_artist_time">Top artist, %1$s</string>
+    <string name="metroloop_recap_share_failed">Try again</string>
     <string name="metroloop_recap_save">Save as playlist</string>
     <string name="metroloop_recap_saved">Playlist saved</string>
     <string name="metroloop_recap_save_failed">Not saved, try again</string>
