@@ -168,4 +168,31 @@ class MetroLoopImmersiveGeometryTest {
         near(IMMERSIVE_MELT_END, immersiveMeltEnd(5000f, IMMERSIVE_ART_OVERLAP_DP))
         assertTrue(immersiveMeltEnd(10f, IMMERSIVE_ART_OVERLAP_DP) > 0f)
     }
+
+    // T134: Immersive on a phone held sideways
+    @Test
+    fun theSidewaysArtEndsWhereTheDeckStartsWhicheverSideTheCutoutIsOn() {
+        assertEquals(469.5f, sidewaysArtWidthPx(891f, coverSideInsetPx = 0f, deckSideInsetPx = 0f, overlapPx = 24f))
+        assertEquals(489.5f, sidewaysArtWidthPx(891f, coverSideInsetPx = 40f, deckSideInsetPx = 0f, overlapPx = 24f))
+        assertEquals(449.5f, sidewaysArtWidthPx(891f, coverSideInsetPx = 0f, deckSideInsetPx = 40f, overlapPx = 24f))
+        assertEquals(0f, sidewaysArtWidthPx(0f, 40f, 40f, 24f))
+    }
+
+    @Test
+    fun theSidewaysCropKeepsTheWholeWidthOfASquareCover() {
+        val crop = ImmersiveCrop()
+        crop.fill(1000f, 1000f, sidewaysArtWidthPx(891f, 0f, 0f, 24f), 411f)
+        assertEquals(0f, crop.left, 0.01f)
+        assertEquals(1000f, crop.width, 0.01f)
+        assertEquals(875.4f, crop.height, 0.1f)
+        assertEquals((1000f - crop.height) / 2f, crop.top, 0.01f)
+    }
+
+    @Test
+    fun theSidewaysArtIsWholeAtTheEdgeAndGoneAtTheDeck() {
+        assertEquals(1f, immersiveSideFadeAlpha(0f))
+        assertEquals(0f, immersiveSideFadeAlpha(1f))
+        assertEquals(0f, immersiveSideUnderlayAlpha(1f))
+        for (i in 0..100) assertTrue(immersiveSideUnderlayAlpha(i / 100f) >= immersiveSideFadeAlpha(i / 100f), "$i")
+    }
 }

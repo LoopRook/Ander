@@ -30,6 +30,7 @@ import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp
 import com.metrolist.shared.ui.metroloop.layout.isMetroLoopPhone
 import com.metrolist.shared.ui.metroloop.layout.metroLoopArtworkShape
 import com.metrolist.shared.ui.metroloop.layout.metroLoopSmallestWidthDp
+import com.metrolist.shared.ui.metroloop.layout.sidewaysTwoColumns
 import com.metrolist.shared.ui.metroloop.lyrics.LyricsBackdrop
 import com.metrolist.shared.ui.metroloop.lyrics.LyricsBackdropDriver
 import com.metrolist.shared.ui.metroloop.motionEnabled
@@ -58,12 +59,14 @@ internal data class MetroLoopStyle(
     val style: ResolvedStyle,
     /** The MetroLoop layout may be used on this device (a phone, not a TV, layout resolved on). */
     val phone: Boolean,
-    /** Immersive Player Mode takes over the artwork area: portrait phone with the option on. */
+    /** Immersive Player Mode takes over the artwork area: a phone, upright or with two columns sideways (T134), option on. */
     val immersiveCapable: Boolean,
     /** The MetroLoop title motion follows the same resolver gate; reduced motion or a zero scale disables it. */
     val motionEnabled: Boolean,
     /** MetroLoop: T131 the window is wider than tall. */
     val sideways: Boolean,
+    /** MetroLoop: T134 a phone held sideways with the two-column player, whatever the layout option says. */
+    val twoColumns: Boolean,
 ) {
     /** The artwork card's own corner shape in the MetroLoop layout, or null so Metrolist keeps its shape. */
     val artworkShape get() = metroLoopArtworkShape(phone)
@@ -90,20 +93,24 @@ internal fun rememberMetroLoopStyle(
     isLandscape: Boolean,
 ): MetroLoopStyle {
     val style = rememberResolvedStyle()
-    val phone =
-        isMetroLoopPhone(
-            style.metroLoopLayout,
-            isTv,
-            with(LocalDensity.current) {
-                metroLoopSmallestWidthDp(LocalDeviceSmallestWidthDp.current, windowSize.width.toDp().value, windowSize.height.toDp().value)
-            },
-        )
+    val (width, height) = with(LocalDensity.current) { windowSize.width.toDp() to windowSize.height.toDp() }
+    val smallestWidthDp = metroLoopSmallestWidthDp(LocalDeviceSmallestWidthDp.current, width.value, height.value)
+    val phone = isMetroLoopPhone(style.metroLoopLayout, isTv, smallestWidthDp)
+    // MetroLoop: T134
+    val twoColumns = sidewaysTwoColumns(isMetroLoopPhone(metroLoopLayout = true, isTv, smallestWidthDp), width, height)
     val motionEnabled =
         motionEnabled(
             rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f,
             rememberReducedMotion(),
         )
-    return MetroLoopStyle(style, phone, style.immersiveArtwork && phone && !isLandscape, motionEnabled, isLandscape)
+    return MetroLoopStyle(
+        style = style,
+        phone = phone,
+        immersiveCapable = style.immersiveArtwork && phone && (!isLandscape || twoColumns),
+        motionEnabled = motionEnabled,
+        sideways = isLandscape,
+        twoColumns = twoColumns,
+    )
 }
 
 /**

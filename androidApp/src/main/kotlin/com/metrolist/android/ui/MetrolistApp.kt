@@ -119,8 +119,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -128,6 +129,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
@@ -139,7 +141,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -259,6 +261,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
+import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
@@ -392,6 +395,10 @@ import com.metrolist.shared.ui.metroloop.home.side.HomeSide // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.HomeSideHolder // MetroLoop: T58
 import com.metrolist.shared.ui.metroloop.home.side.homeSideUse // MetroLoop: T59
 import com.metrolist.shared.ui.metroloop.layout.LocalDeviceSmallestWidthDp // MetroLoop: T131
+import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.MiniPlayerDock // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.miniPlayerDocks // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.miniPlayerPlace // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
@@ -953,6 +960,21 @@ fun MetrolistApp(
         // MetroLoop: T133 the look where Mural's or Slate's own Home page and bar are drawn too; null keeps the classic layout
         val homePageLook = homeLook.takeIf { homeUprightPhone }
         val homeBarActive = homePageLook != null // MetroLoop: T40
+        // MetroLoop: T134 a card at the bottom end in a low, wide window
+        val miniPlayerWindow =
+            with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize
+                    .toSize()
+                    .toDpSize()
+            }
+        val miniPlayerDocked =
+            !homeBarActive && !useDesktopMiniPlayer &&
+                miniPlayerDocks(
+                    touch = adaptiveFormFactor == AdaptiveFormFactor.TOUCH && !useDesktopUi,
+                    windowWidth = miniPlayerWindow.width,
+                    windowHeight = miniPlayerWindow.height,
+                )
+        val miniPlayerEdges = remember { mutableStateOf<ClosedFloatingPointRange<Float>?>(null) }
         val homeBarShape = Settings.shared.metroLoopHomeBarShape // MetroLoop: T40
         val homeBarMaterial = // MetroLoop: T40
             if (homePageLook?.style == HomeStyle.HOME_B) {
@@ -1192,6 +1214,12 @@ fun MetrolistApp(
         val floatingContentInset = if (useFloatingNavBar && shouldShowNavigationBar) floatingNavBarHeight else 0.dp
         val visibleMiniPlayerContentInset =
             (if (shouldRenderMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp) + floatingContentInset
+        val miniPlayerDock = // MetroLoop: T134
+            if (miniPlayerDocked && shouldRenderMiniPlayer) {
+                MiniPlayerDock(miniPlayerEdges::value, clearInset = maxOf(navigationBarBottomPadding, floatingContentInset))
+            } else {
+                null
+            }
         val miniPlayerContentInset = {
             if (homeBarActive) { // MetroLoop: T40
                 maxOf(homeBarLayoutAt(navigationVisibilityProgress.value).contentInset, safeBottomPadding)
@@ -1233,6 +1261,7 @@ fun MetrolistApp(
         val homeBOn = homePageLook?.style in homeForkStyles // MetroLoop: T49, T59 style A or B is on
         NavigationContentProvider(
             miniPlayerContentInset,
+            LocalMiniPlayerDock provides miniPlayerDock, // MetroLoop: T134
             LocalTvAppHasFocus provides { tvAppHasFocus },
             LocalTvNavigationFocusFallback provides {
                 shouldShowNavigationBar && useNavigationRail &&
@@ -2325,7 +2354,15 @@ fun MetrolistApp(
                             sheetOverlay =
                                 Modifier.metroLoopBloomOverlay(
                                     progress = { playerBottomSheetState.progress },
-                                    origin = {
+                                    origin = origin@{
+                                        val card = miniPlayerEdges.value.takeIf { miniPlayerDocked } // MetroLoop: T134
+                                        if (card != null && miniPlayerWindow.width.value > 0f && maxHeight.value > 0f) {
+                                            val centre = with(density) { ((card.start + card.endInclusive) / 2f).toDp() }
+                                            return@origin Offset(
+                                                centre / miniPlayerWindow.width,
+                                                miniPlayerHeight.value / 2f / maxHeight.value,
+                                            )
+                                        }
                                         // MetroLoop: T42 Home takes the player's start, so the bloom starts at the player's
                                         // real centre rather than the sheet's.
                                         val homeRoom =
@@ -2390,10 +2427,19 @@ fun MetrolistApp(
                                                         } else {
                                                             false
                                                         }
-                                                    }.layout { measurable, constraints ->
-                                                        val start = miniPlayerRailPadding().roundToPx()
-                                                        val child = measurable.measure(constraints.offset(horizontal = -start))
-                                                        layout(child.width + start, child.height) { child.placeRelative(start, 0) }
+                                                    }.miniPlayerPlace( // MetroLoop: T134 upstream's rail offset, or docked
+                                                        docked = miniPlayerDocked,
+                                                        windowWidth = miniPlayerWindow.width,
+                                                        cardPadding =
+                                                            if (isExpressiveMiniPlayer || isModernMiniPlayer) {
+                                                                ModernMiniPlayerHorizontalPadding
+                                                            } else {
+                                                                0.dp
+                                                            },
+                                                        start = miniPlayerRailPadding,
+                                                    ).onGloballyPositioned {
+                                                        val left = it.positionInWindow().x
+                                                        miniPlayerEdges.value = left..(left + it.size.width)
                                                     },
                                         )
                                     }
