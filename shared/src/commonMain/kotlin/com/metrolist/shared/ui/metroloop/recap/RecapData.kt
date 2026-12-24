@@ -10,6 +10,7 @@ import com.metrolist.shared.api.lastfm.LastFmListen
 import com.metrolist.shared.db.HistoryArtistCredit
 import com.metrolist.shared.db.HistoryArtistStatistic
 import com.metrolist.shared.db.HistoryKind
+import com.metrolist.shared.db.HistoryPlay
 import com.metrolist.shared.db.HistorySession
 import com.metrolist.shared.db.HistoryStatGroup
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
@@ -149,20 +150,23 @@ private const val DAY_MS = 86_400_000L
 /** YouTube may date a play only to a month. */
 private const val LOOSE_DATE_MS = 31 * DAY_MS
 
+/** The date of the oldest music play until [untilMs] (0 without any), and in `playTime` how many plays there are. */
+internal suspend fun MusicDatabase.oldestMusic(untilMs: Long): HistoryPlay? =
+    dao()
+        .historyPlays(
+            historyStatsQuery(
+                "SELECT COALESCE(MIN(CASE WHEN e.remoteDateLabel IS NULL THEN e.timestamp ELSE e.timestamp + $LOOSE_DATE_MS END), 0) " +
+                    "AS timestamp, COUNT(*) AS playTime",
+                Long.MIN_VALUE,
+                untilMs,
+                catalogArtistIds = true,
+                kind = HistoryKind.MUSIC,
+            ),
+        ).firstOrNull()
+
 private suspend fun MusicDatabase.artistsBefore(sinceMs: Long): HeardBefore? {
     val until = sinceMs - 1
-    val oldest =
-        dao()
-            .historyPlays(
-                historyStatsQuery(
-                    "SELECT COALESCE(MIN(CASE WHEN e.remoteDateLabel IS NULL THEN e.timestamp ELSE e.timestamp + $LOOSE_DATE_MS END), 0) " +
-                        "AS timestamp, COUNT(*) AS playTime",
-                    Long.MIN_VALUE,
-                    until,
-                    catalogArtistIds = true,
-                    kind = HistoryKind.MUSIC,
-                ),
-            ).firstOrNull() ?: return null
+    val oldest = oldestMusic(until) ?: return null
     if (oldest.playTime < HISTORY_PLAYS || oldest.timestamp > sinceMs - HISTORY_DAYS * DAY_MS) return null
     val groups = statGroups(Long.MIN_VALUE, until, catalogArtistIds = true, kind = HistoryKind.MUSIC)
     val metadata = artistMetadata(groups).groupBy { it.songId }

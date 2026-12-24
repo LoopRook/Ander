@@ -186,6 +186,7 @@ import com.metrolist.shared.ui.metroloop.recap.RECAP_TYPE_SETS
 import com.metrolist.shared.ui.metroloop.recap.RecapData
 import com.metrolist.shared.ui.metroloop.recap.RecapNotice
 import com.metrolist.shared.ui.metroloop.recap.RecapStory
+import com.metrolist.shared.ui.metroloop.recap.logRecapTuning
 import com.metrolist.shared.ui.metroloop.recap.recapChapterSongs
 import com.metrolist.shared.ui.metroloop.recap.recapData
 import com.metrolist.shared.ui.metroloop.recap.recapPersonality
@@ -741,6 +742,10 @@ private fun WrappedReport(
                 RecapStory(data, range, listeningAge, personality)
             }
         }
+    // MetroLoop: T139 the numbers behind the personality, for tuning it; debug builds only
+    LaunchedEffect(database, recapData, range, songYears) {
+        recapData?.let { database.logRecapTuning(it, range, songYears) }
+    }
     // MetroLoop: T136 set by RecapPages, with its pages
     val recapPageCount = remember { mutableIntStateOf(recapStory?.chapters?.size ?: 0) }
     val pager = rememberPagerState { if (recapStory != null) recapPageCount.intValue else chapters.size } // MetroLoop: T136

@@ -651,6 +651,10 @@ page. An episode is a song marked as one that also names a show; a music video f
 A personality type is an entry in a year's set in `RecapPersonality.kt` plus its strings. To add a year's set, add it to
 `RECAP_TYPE_SETS`; a year without one uses the latest before it. Only a new kind of number needs code (`RecapSignal`).
 
+For tuning the types, a debug build logs the numbers behind the page while the recap is open (`RecapTuning.kt`): every type's raw
+numbers and score, the types shown, how far the history goes back, plays and hours. It never logs a name, and a release build logs
+nothing. Release years come in late, so the last block is the final one: `adb logcat -d -s RecapTuning`.
+
 Each page plays the song whose cover it shows, or one by the artist or from the album it shows; the podcasts' page keeps the song
 before it. Songs change with a 2.5 second blend. On Android the next song also starts at a strong point, on a beat of the song that
 plays, once both have been analyzed (`RecapBlend`, `RecapAnalyzer`, with Automix's analysis but not its setting). Desktop and

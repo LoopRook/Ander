@@ -174,8 +174,8 @@ internal class RecapPersonality(
     val second: RecapTrait?,
 )
 
-private const val FIRST_FROM = 0.25
-private const val SECOND_FROM = 0.5
+internal const val FIRST_FROM = 0.25
+internal const val SECOND_FROM = 0.5
 
 /** Ranks [types] by what was measured; null when nothing stands out. */
 internal fun recapPersonality(
@@ -188,7 +188,7 @@ internal fun recapPersonality(
     return RecapPersonality(first, ranked.getOrNull(1)?.takeIf { it.score >= SECOND_FROM })
 }
 
-private fun traitOf(
+internal fun traitOf(
     type: RecapType,
     readings: Map<RecapSignal, RecapReading>,
 ): RecapTrait? {
