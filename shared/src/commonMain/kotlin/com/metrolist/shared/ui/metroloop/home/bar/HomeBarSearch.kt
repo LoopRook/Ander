@@ -184,6 +184,10 @@ internal fun homeBarSearchPaint(
 internal fun homeSearchFieldPaint(look: HomeLook): HomeBarSearchPaint =
     searchInks(if (look.style == HomeStyle.HOME_B) look.panel else libraryFill(look).compositeOver(look.background))
 
+/** T138: the field on a sideways page, in the bottom row and above the keyboard. Slate's is its dark panel, like the player beside it. */
+internal fun sidewaysSearchPaint(look: HomeLook): HomeBarSearchPaint =
+    if (look.style == HomeStyle.HOME_B) searchInks(look.panelDark) else homeSearchFieldPaint(look)
+
 private fun searchInks(fill: Color): HomeBarSearchPaint {
     val ink = readableInk(fill, InkDark, InkLight)
     val soft = walkTowards(mixSrgb(ink, fill, SOFT_SHARE), ink) { contrastRatio(it, fill) >= TEXT_CONTRAST }
@@ -203,15 +207,54 @@ internal fun HomeBarSearchRow(
     modifier: Modifier = Modifier,
 ) {
     val paint = remember(look, bar) { homeBarSearchPaint(look, bar) }
-    val said = row.text.ifEmpty { row.hint }
-    val label = stringResource(Res.string.search) + ", " + said
-    Row(
+    SearchRowBody(
+        row,
+        paint,
+        enabled,
         modifier
             .padding(start = rowSide(look), top = ROW_TOP, end = rowSide(look))
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
             .clip(searchShape(look))
-            .background(paint.fill)
+            .background(paint.fill),
+    )
+}
+
+/** T138: the same row standing on a sideways page, left of the mini player. Without [microphone] a narrow one keeps its words. */
+@Composable
+internal fun SidewaysSearchRow(
+    row: HomeBarSearch,
+    look: HomeLook,
+    enabled: Boolean,
+    microphone: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val paint = remember(look) { sidewaysSearchPaint(look) }
+    SearchRowBody(
+        row,
+        paint,
+        enabled,
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = ROW_HEIGHT)
+            .fieldSurface(look, paint, dark = true)
+            .clip(searchShape(look)),
+        microphone,
+    )
+}
+
+@Composable
+private fun SearchRowBody(
+    row: HomeBarSearch,
+    paint: HomeBarSearchPaint,
+    enabled: Boolean,
+    modifier: Modifier,
+    microphone: Boolean = true,
+) {
+    val said = row.text.ifEmpty { row.hint }
+    val label = stringResource(Res.string.search) + ", " + said
+    Row(
+        modifier
             .then(if (enabled) Modifier else Modifier.clearAndSetSemantics {})
             .clickable(enabled = enabled, role = Role.Button, onClick = row.onOpen)
             .semantics { contentDescription = label }
@@ -229,7 +272,7 @@ internal fun HomeBarSearchRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        SearchEnd(row.onClear, row.onMicrophone, paint, enabled)
+        SearchEnd(row.onClear, row.onMicrophone.takeIf { microphone }, paint, enabled)
     }
 }
 
@@ -310,6 +353,19 @@ internal class SentWords {
     }
 }
 
+/** What a field standing on the page is drawn on. */
+private fun Modifier.fieldSurface(
+    look: HomeLook,
+    paint: HomeBarSearchPaint,
+    dark: Boolean,
+): Modifier =
+    if (look.style == HomeStyle.HOME_B) {
+        homeBPanel(look, dark = dark)
+    } else {
+        shadow(FIELD_SHADOW, searchShape(look), ambientColor = FieldShadowColor, spotColor = FieldShadowColor)
+            .background(paint.fill, searchShape(look))
+    }
+
 /** The real field. It floats over the page, right above the keyboard, and looks like the row it came from. */
 @Composable
 fun HomeSearchField(
@@ -322,8 +378,9 @@ fun HomeSearchField(
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
     onMicrophone: (() -> Unit)? = null,
+    sideways: Boolean = false, // MetroLoop: T138
 ) {
-    val paint = remember(look) { homeSearchFieldPaint(look) }
+    val paint = remember(look, sideways) { if (sideways) sidewaysSearchPaint(look) else homeSearchFieldPaint(look) }
     val state = rememberTextFieldState(initialText = query)
     val latestQuery by rememberUpdatedState(query)
     val latestChange by rememberUpdatedState(onQueryChange)
@@ -341,19 +398,11 @@ fun HomeSearchField(
     }
     val text = TextStyle(color = paint.ink, fontSize = 16.sp, lineHeight = 22.sp, fontFamily = homeFontFamily())
     val shape = searchShape(look)
-    val surface =
-        if (look.style == HomeStyle.HOME_B) {
-            Modifier.homeBPanel(look)
-        } else {
-            Modifier
-                .shadow(FIELD_SHADOW, shape, ambientColor = FieldShadowColor, spotColor = FieldShadowColor)
-                .background(paint.fill, shape)
-        }
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
-            .then(surface)
+            .fieldSurface(look, paint, dark = sideways)
             .clip(shape)
             .padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.a.homeABackground
 import com.metrolist.shared.ui.metroloop.home.a.topRowFill
@@ -299,10 +300,13 @@ fun LibraryFieldOnSheet(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLibraryFieldLook provides onSheet, content = content)
 }
 
-/** The page background, the same one Home has; it stays put while the covers scroll over it. */
+/**
+ * The page background, the same one Home has; it stays put while the covers scroll over it. T138: on a phone held sideways the app
+ * draws one wall behind the page and the rail (`sidewaysWall`), so the page adds none.
+ */
 @Composable
 fun Modifier.libraryBackground(look: HomeLook?): Modifier {
-    if (look == null) return this
+    if (look == null || LocalAnderHomeSideways.current) return this
     val window = LocalWindowInfo.current
     val density = LocalDensity.current.density
     val scaleState =

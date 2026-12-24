@@ -77,6 +77,7 @@ import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
@@ -153,6 +154,35 @@ fun HomeBPodcastPage(
                 .date
         }
     val inputs = remember(showsOrder, newDays, today) { ShowsInputs(showsOrder, newDays, today) }
+    // MetroLoop: T138 a phone held sideways: the episode to carry on with stands on the left, the rest scrolls on the right.
+    if (LocalAnderHomeSideways.current) {
+        val fontScale = LocalDensity.current.fontScale
+        val holder = remember(top) { arrayOfNulls<List<PodcastSection>>(1) }
+        Box(Modifier.fillMaxSize()) {
+            HomeBPodcastSidewaysPage(
+                state = page,
+                sections = { scale ->
+                    val layout = stablePodcastSections(holder[0], page, top, page.loading, ShowsMetrics(scale, fontScale), inputs)
+                    holder[0] = layout
+                    drawnPodcastSections(layout, page)
+                },
+                shows = { shift -> ShowsPageContext(inputs, onShowsOrder, swipes, actions, shift) },
+                look = look,
+                actions = actions,
+                swipes = swipes,
+                scroll = scroll,
+                bottomInset = bottomInset,
+                accountButton = accountButton,
+            )
+            PlayedUndoBar(
+                holder = swipes,
+                look = undoBarLookFor(look, 2.dp),
+                bottomInset = bottomInset,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeBMetrics(maxWidth.value) }
@@ -301,6 +331,13 @@ private fun PodcastTopRow(
         }
     }
 }
+
+/** T138: the bookmark alone, for the sideways page. */
+@Composable
+internal fun HomeBSaved(
+    look: HomeLook,
+    onClick: () -> Unit,
+) = SavedButton(look, stringResource(Res.string.metroloop_podcast_saved), onClick, withName = false)
 
 /** The bookmark in ink, with "Saved episodes" beside it when [withName]. At least 48 dp tall and wide. */
 @Composable

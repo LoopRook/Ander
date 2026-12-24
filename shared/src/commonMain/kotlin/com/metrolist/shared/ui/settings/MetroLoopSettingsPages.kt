@@ -17,13 +17,17 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.isOverriddenByMetroLoop
 import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.ui.icons.*
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import org.jetbrains.compose.resources.stringResource
 
-/** What Mural's and Slate's own bar replaces on an upright phone. */
+/** T138: it takes the side rail away, and Mural's and Slate's sideways Home with it, so there it still does something. */
+private const val KEEP_BOTTOM_BAR = "forceBottomNavBar"
+
+/** What Mural's and Slate's own bar replaces on an upright phone; sideways all but [KEEP_BOTTOM_BAR]. */
 private val metrolistBarRows =
-    listOf("slimNavigation", "floatingNavigation", "forceBottomNavBar", "miniPlayerType", "miniPlayerBackground")
+    listOf("slimNavigation", "floatingNavigation", KEEP_BOTTOM_BAR, "miniPlayerType", "miniPlayerBackground")
 
 /**
  * MetroLoop: T123 Metrolist's player rows that a row lock can hand to the Ander player, by row id. The player background is not
@@ -50,20 +54,25 @@ internal data class HiddenSettings(
 
 /**
  * MetroLoop: T123 what does nothing while Mural or Slate is on screen ([ourHomeOnScreen]: chosen, and the app draws it here, see
- * [com.metrolist.shared.ui.metroloop.home.anderHomeUpright]), so it is left out:
+ * [com.metrolist.shared.ui.metroloop.home.anderHomeUpright] and, for [sideways],
+ * [com.metrolist.shared.ui.metroloop.home.anderHomeSideways]), so it is left out:
  * the classic Home's sections, the classic bar and its Expressive mini player, and each classic player row the Ander
  * player stands in for right now (the same rule that greys it out, [isOverriddenByMetroLoop]). A player row the Ander
- * player does not replace still works and stays. Sideways, on a tablet or with the Classic look, everything shows.
+ * player does not replace still works and stays. T138: on a phone held [sideways] the Ander player draws only in a window with
+ * room for two columns ([device]), so in a smaller one the player rows stay; the row that keeps the bottom bar always does.
+ * On a tablet or with the Classic look everything shows.
  */
 internal fun hiddenWithOurHome(
     ourHomeOnScreen: Boolean,
     player: MetroLoopStyleOptions,
+    sideways: Boolean = false,
+    device: MetroLoopDevice = MetroLoopDevice.PhonePortrait,
 ): HiddenSettings {
     if (!ourHomeOnScreen) return HiddenSettings()
-    val replacedPlayerRows =
-        playerRowsAnderReplaces.filterValues { isOverriddenByMetroLoop(it, player, device = MetroLoopDevice.PhonePortrait) }.keys
+    val replacedPlayerRows = playerRowsAnderReplaces.filterValues { isOverriddenByMetroLoop(it, player, device = device) }.keys
+    val barRows = if (sideways) metrolistBarRows - KEEP_BOTTOM_BAR else metrolistBarRows
     return HiddenSettings(
-        rows = metrolistBarRows.toSet() + replacedPlayerRows,
+        rows = barRows.toSet() + replacedPlayerRows,
         groups = setOf("homeSections", "expressiveControls"),
     )
 }
@@ -73,32 +82,45 @@ internal fun hiddenWithOurHome(
 internal fun SettingsUiRegistry.sortedForAnder(platform: SettingsPlatform): SettingsUiRegistry {
     if (!homeSettingsShown(platform)) return this
     val drawn = ourHomeIsDrawn(platform)
-    val hidden = hiddenWithOurHome(drawn, Settings.shared.metroLoopStyleOptions())
-    // MetroLoop: T133 sideways and on tablets the classic Home and bar are drawn, but in the style's colors: their rows stay, while the
+    val sideways = LocalAnderHomeSideways.current
+    val device = if (sideways) metroLoopDevice() else MetroLoopDevice.PhonePortrait
+    val hidden = hiddenWithOurHome(drawn, Settings.shared.metroLoopStyleOptions(), sideways, device)
+    // MetroLoop: T133 on tablets the classic Home and bar are drawn, but in the style's colors: their rows stay, while the
     // classic look's page, which no longer colors the app there, keeps its low place and its note.
     val metrolistColors = !drawn && LocalHomeLook.current == null
-    return arranged(anderSettingsLayout(metrolistHome = !drawn, metrolistColors = metrolistColors, hidden = hidden))
+    return arranged(anderSettingsLayout(metrolistHome = !drawn, metrolistColors = metrolistColors, hidden = hidden, sideways = sideways))
 }
 
 /**
  * MetroLoop: T131 Mural or Slate is chosen and the app draws it here, by the app's own rule
- * ([com.metrolist.shared.ui.metroloop.home.anderHomeUpright]). Sideways, on a tablet (also in split screen), in desk mode or on a TV
- * the classic screens are drawn: every row stays and Metrolist's look leads. Page order, hidden rows and bar-only rows all ask this.
+ * ([com.metrolist.shared.ui.metroloop.home.anderHomeUpright], and T138 for a phone held sideways
+ * [com.metrolist.shared.ui.metroloop.home.anderHomeSideways]). On a tablet (also in split screen), in desk mode or on a TV the
+ * classic screens are drawn: every row stays and Metrolist's look leads. Page order, hidden rows and bar-only rows all ask this.
  */
 @Composable
 internal fun ourHomeIsDrawn(platform: SettingsPlatform): Boolean =
-    homeSettingsShown(platform) && LocalAnderHomeUpright.current && Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
+    homeSettingsShown(platform) &&
+        (LocalAnderHomeUpright.current || LocalAnderHomeSideways.current) &&
+        Settings.shared.metroLoopHomeStyle != HomeStyle.METROLIST
 
 /**
  * With [metrolistHome], Metrolist's Home and bar are on screen and their rows stand with the others. With [metrolistColors] its theme
- * settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note.
+ * settings colour the whole app, so their page leads; otherwise it sits near the bottom with a note. T138: [sideways] the row that
+ * keeps the bottom bar still works beside our Home, so it stands with the tabs and not with what our bar replaces.
  */
 @Composable
 internal fun anderSettingsLayout(
     metrolistHome: Boolean,
     metrolistColors: Boolean = metrolistHome,
     hidden: HiddenSettings = HiddenSettings(),
+    sideways: Boolean = false,
 ): SettingsLayout {
+    val replacedBarRows =
+        when {
+            metrolistHome -> emptyList()
+            sideways -> metrolistBarRows - KEEP_BOTTOM_BAR
+            else -> metrolistBarRows
+        }
     val more = stringResource(Res.string.metroloop_settings_more)
     val appearance = stringResource(Res.string.appearance_title)
     val home =
@@ -202,7 +224,7 @@ internal fun anderSettingsLayout(
                             "showLibraryTab",
                             "voiceSearch",
                             "floatingTopBar",
-                        ) + if (metrolistHome) metrolistBarRows else emptyList(),
+                        ) + (metrolistBarRows - replacedBarRows.toSet()),
                         groups = setOf("tabs"),
                     ),
                 ),
@@ -326,7 +348,7 @@ internal fun anderSettingsLayout(
                             SettingsSection(
                                 "replacedBar",
                                 stringResource(Res.string.metroloop_settings_metrolist_bar),
-                                metrolistBarRows,
+                                replacedBarRows,
                                 description = stringResource(Res.string.metroloop_settings_metrolist_bar_note),
                             ),
                             SettingsSection(
@@ -350,7 +372,7 @@ internal fun anderSettingsLayout(
     return SettingsLayout(
         pages = listOf(home, shows, sections, tabs, player, swipes, text, theme),
         rest = SettingsPageId.ANDER_TEXT to "display",
-        pulled = if (metrolistHome) emptySet() else metrolistBarRows.toSet(),
+        pulled = replacedBarRows.toSet(),
         pulledGroups = if (metrolistHome) emptySet() else setOf("expressiveControls"),
         hidden = hidden, // MetroLoop: T123
         joining = mapOf("playVideosInMiniPlayer" to (SettingsPageId.MINI_PLAYER_STYLE to "style")),

@@ -466,6 +466,9 @@ object ExploreHolder {
     /** The full list on screen, or null for the page itself. */
     var list by mutableStateOf<ExploreList?>(null)
     var scrollValue = 0
+
+    /** T138: the same of the moods' own column on a phone held sideways. */
+    var moodsScrollValue = 0
     private var forced: Job? = null
     private var ahead: Job? = null
 
