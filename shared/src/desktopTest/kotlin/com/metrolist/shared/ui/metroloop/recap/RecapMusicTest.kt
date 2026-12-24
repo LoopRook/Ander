@@ -8,10 +8,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
+import com.metrolist.shared.ui.wrapped.SoundtrackBlend
 import com.metrolist.shared.ui.wrapped.WrappedAudioLibrary
 import com.metrolist.shared.ui.wrapped.WrappedAudioPlayer
 import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -31,7 +33,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecapMusicTest {
     private val own = song("own")
-    private val songs = listOf(song("first"), song("second"))
+    private var songs = listOf(song("first"), song("second"))
 
     private fun song(id: String) = SongItem(id, "Song $id", null, emptyList(), null)
 
@@ -39,6 +41,8 @@ class RecapMusicTest {
         var path = ""
         var sounds = false
         var starts = 0
+        var loudness = 0f
+        var startedAt = 0L
         var closed = false
 
         override suspend fun prepare(path: String) {
@@ -54,7 +58,16 @@ class RecapMusicTest {
             sounds = false
         }
 
-        override fun setVolume(volume: Float) = Unit
+        override suspend fun startAt(positionMs: Long): Boolean {
+            startedAt = positionMs
+            return true
+        }
+
+        override fun positionMs(): Long = 10_000
+
+        override fun setVolume(volume: Float) {
+            loudness = volume
+        }
 
         override fun close() {
             sounds = false
@@ -62,9 +75,44 @@ class RecapMusicTest {
         }
     }
 
+    /** Songs that start five seconds in, on a beat that is [waitMs] away. */
+    private class OnTheBeat(
+        private val waitMs: Long?,
+        override val lengthMs: Long = QUICK_MS,
+    ) : SoundtrackBlend {
+        val ready = mutableListOf<String>()
+        var ends = 0
+
+        override fun songReady(
+            scope: CoroutineScope,
+            song: SongItem,
+            path: String,
+            order: () -> List<String>,
+        ) {
+            ready += song.id
+        }
+
+        override fun startMs(songId: String): Long = 5_000
+
+        override fun waitMs(
+            playingId: String,
+            positionMs: Long,
+        ): Long? = waitMs
+
+        override fun started(
+            elapsedMs: Long,
+            movedMs: Long,
+        ) = Unit
+
+        override fun ended() {
+            ends++
+        }
+    }
+
     private inner class Story(
         private val test: TestScope,
         ownPlaying: Boolean,
+        blend: SoundtrackBlend,
     ) {
         val state = MutableStateFlow(PlaybackUiState(currentSong = own, isPlaying = ownPlaying, queue = listOf(own)))
         var commands = 0L
@@ -140,7 +188,7 @@ class RecapMusicTest {
                 { library },
                 { _, _, _, _ -> Voice().also { voices += it } },
             ).also { it.setAllowed(true) }
-        val music = RecapMusic(soundtrack, controller) { phoneBusy }
+        val music = RecapMusic(soundtrack, controller, blend) { phoneBusy }
         val sounding get() = voices.filter { it.sounds }.map { it.path }
         val ownPlays get() = state.value.isPlaying
 
@@ -167,6 +215,20 @@ class RecapMusicTest {
             settle()
         }
 
+        fun passes(millis: Long) {
+            test.advanceTimeBy(millis)
+            test.runCurrent()
+        }
+
+        /** Lets the change to the next song run until [until], a little at a time. */
+        fun blendUntil(until: () -> Boolean) {
+            while (!until()) {
+                test.advanceTimeBy(20)
+                test.runCurrent()
+                Thread.sleep(2)
+            }
+        }
+
         fun settle() {
             Snapshot.sendApplyNotifications()
             test.runCurrent()
@@ -182,8 +244,9 @@ class RecapMusicTest {
 
     private fun story(
         ownPlaying: Boolean = false,
+        blend: SoundtrackBlend = RecapBlend(QUICK_MS, null),
         test: Story.() -> Unit,
-    ) = runTest { Story(this, ownPlaying).test() }
+    ) = runTest { Story(this, ownPlaying, blend).test() }
 
     @Test
     fun theMusicStartsWhenTheStoryOpens() =
@@ -324,7 +387,7 @@ class RecapMusicTest {
     @Test
     fun aStoryThatWasNotInFrontInTimeStaysSilent() =
         runTest {
-            Story(this, false).run {
+            Story(this, false, RecapBlend(QUICK_MS, null)).run {
                 inFront = false
                 open()
                 advanceTimeBy(10_001)
@@ -471,9 +534,88 @@ class RecapMusicTest {
             assertTrue(ownPlays)
         }
 
+    /** T139: fifteen pages can have fifteen songs. */
+    @Test
+    fun everyPageCanHaveItsOwnSong() {
+        songs = RecapChapter.entries.map { song(it.name) }
+        story {
+            open()
+            soundtrack.selectChapter(songs.lastIndex, false)
+            settle()
+            assertEquals(listOf(songs.last().id), sounding)
+        }
+    }
+
+    @Test
+    fun theNextSongWaitsForTheBeatAndStartsAtItsStrongPoint() {
+        val blend = OnTheBeat(400)
+        story(blend = blend) {
+            open()
+            assertEquals(5_000, voices.single().startedAt)
+            assertEquals(setOf("first", "second"), blend.ready.toSet())
+            soundtrack.selectChapter(1, false)
+            // The page has turned; the song that plays goes on alone until its beat.
+            passes(399)
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1f, voices.first().loudness)
+            passes(2)
+            assertEquals(listOf("first", "second"), sounding)
+            assertEquals(5_000, voices.last().startedAt)
+            settle()
+            assertEquals(listOf("second"), sounding)
+            soundtrack.stop()
+            assertEquals(1, blend.ends)
+        }
+    }
+
+    @Test
+    fun withoutABeatNearbyTheNextSongStartsAtOnce() =
+        story(blend = OnTheBeat(null)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(1)
+            assertEquals(listOf("first", "second"), sounding)
+        }
+
+    /** Pages can be turned faster than a blend takes: the sound must not jump back to a song that was nearly gone. */
+    @Test
+    fun anInterruptedBlendGoesOnFromTheLouderSong() {
+        songs = songs + song("third")
+        story(blend = RecapBlend(400, null)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > voices[0].loudness }
+            val level = voices[1].loudness
+            soundtrack.selectChapter(2, false)
+            assertEquals(listOf(true, false), voices.map { it.closed })
+            assertEquals(level, voices[1].loudness)
+            settle()
+            assertEquals(listOf("third"), sounding)
+            assertEquals(1f, voices.last().loudness)
+        }
+    }
+
+    @Test
+    fun aBlendInterruptedEarlyKeepsTheOldSong() {
+        songs = songs + song("third")
+        story(blend = RecapBlend(2_000, null)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > 0f }
+            assertTrue(voices[0].loudness > voices[1].loudness)
+            soundtrack.selectChapter(2, false)
+            assertEquals(listOf(false, true), voices.map { it.closed })
+        }
+    }
+
     private fun Story.runCatchingShare() {
         var opened = true
         runBlocking { opened = music.whileSharing { false } }
         assertFalse(opened)
+    }
+
+    private companion object {
+        /** A blend that does not hold the tests up. */
+        const val QUICK_MS = 60L
     }
 }

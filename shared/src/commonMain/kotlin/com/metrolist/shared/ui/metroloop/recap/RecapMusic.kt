@@ -17,6 +17,7 @@ import com.metrolist.shared.generated.resources.metroloop_recap_pause_music
 import com.metrolist.shared.generated.resources.metroloop_recap_play_music
 import com.metrolist.shared.generated.resources.metroloop_recap_play_with_music
 import com.metrolist.shared.ui.playback.PlaybackController
+import com.metrolist.shared.ui.wrapped.SoundtrackBlend
 import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,6 +33,7 @@ internal expect fun isPhoneBusy(): Boolean
 internal class RecapMusic(
     private val soundtrack: WrappedSoundtrack,
     private val controller: PlaybackController,
+    blend: SoundtrackBlend = RecapBlend(),
     private val phoneBusy: () -> Boolean = ::isPhoneBusy,
 ) {
     /** A failure is told only to someone who asked for the music. */
@@ -48,6 +50,9 @@ internal class RecapMusic(
 
     init {
         soundtrack.anySongFirst = true
+        // T139: every page can have a song of its own.
+        soundtrack.songLimit = RecapChapter.entries.size
+        soundtrack.blend = blend
         soundtrack.onLeave = ::leave
     }
 
