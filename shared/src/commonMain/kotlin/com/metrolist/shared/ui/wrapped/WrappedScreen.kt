@@ -976,8 +976,10 @@ private fun WrappedReport(
     }
 }
 
-/** Picks the song that belongs to each chapter, so the soundtrack plays what the chapter is about. */
-// MetroLoop: T136 internal for the test that Ander's pages play what they show.
+/**
+ * Picks the song that belongs to each chapter, so the soundtrack plays what the chapter is about.
+ * MetroLoop: T136 internal for the test that Ander's pages play what they show.
+ */
 internal fun wrappedChapterSongs(
     snapshot: HistoryStatisticsSnapshot,
     chapters: List<WrappedChapter>,
