@@ -718,7 +718,8 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 | `androidApp/.../ui/menu/MediaMenuComponents.kt` | `// MetroLoop: T141` | `MenuLookTheme` around the sheet, with the style's corners, color, handle and Slate's wall. The look is `LocalHomeLook`, or `SystemBarAppearance.homeLook` in the player, so the player's menu follows the app's light or dark theme. |
 | `androidApp/.../ui/component/AdaptiveModalBottomSheet.kt` | `// MetroLoop: T141` | Optional `shape`; the default is the old one. |
 | `androidApp/.../ui/menu/PlayerMenu.kt` | `// MetroLoop: T141` | `MenuLookVolume` instead of the volume card; the sides and gaps (`menuSide`, `menuGap`). |
-| `shared/.../ui/menu/SheetMediaMenu.kt` | `// MetroLoop: T141` | `MenuLookHeader` instead of the header; the sides and gaps. |
+| `shared/.../ui/menu/SheetMediaMenu.kt` | `// MetroLoop: T141` | `MenuLookHeader` instead of the header; the sides and gaps, also around T140's lyrics section. |
+| `shared/.../ui/menu/LyricsMenu.kt` | `// MetroLoop: T141` | T140's "Lyrics" section takes the menu's gap, heading style and heading inset (`menuGap`, `menuHeadingStyle`, `menuHeadingInset`). The lyrics menu that opens on its own is unchanged. |
 | `shared/.../ui/components/PlayerMenuComponents.kt` | `// MetroLoop: T141` | One line each hands the group, the tiles and the pair to `MenuLookActionGroup`, `MenuLookTiles` and `MenuLookPair`; the pair's words are measured in the style's size. `playerMenuActionClickable` is `internal`. |
 | `shared/.../ui/components/Material3MenuGroup.kt` | `// MetroLoop: T141` | One line hands the rows to `MenuLookItemGroup`. |
 

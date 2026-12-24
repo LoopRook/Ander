@@ -75,6 +75,9 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.lyrics.LyricsEditorScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.menu.menuGap
+import com.metrolist.shared.ui.metroloop.menu.menuHeadingInset
+import com.metrolist.shared.ui.metroloop.menu.menuHeadingStyle
 import com.metrolist.shared.ui.metroloop.player.LocalLyricsMenuEmbedded
 import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.utils.setText
@@ -394,12 +397,12 @@ fun LyricsMenu(
         }
     }
     if (embedded) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // MetroLoop: T141 the section's gaps and heading follow the menu's style
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(menuGap(12.dp))) {
             Text(
                 text = stringResource(Res.string.lyrics),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
+                style = menuHeadingStyle(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)),
+                modifier = Modifier.padding(start = menuHeadingInset()).semantics { heading() },
             )
             options()
         }
