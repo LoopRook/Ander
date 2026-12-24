@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -556,7 +557,8 @@ fun SpeedDialGridItem(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // MetroLoop: T39: these marks sit on the artwork's dark fade, so they keep their own light colours.
-            CompositionLocalProvider(LocalHomeLook provides null) {
+            // MetroLoop: T140 white for the explicit badge, which otherwise takes the page's text colour.
+            CompositionLocalProvider(LocalHomeLook provides null, LocalContentColor provides Color.White) {
                 if (item is SongItem) {
                     SongStatusBadges(item)
                 } else if (item is AlbumItem && item.isExplicit) {
