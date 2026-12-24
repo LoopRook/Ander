@@ -239,9 +239,13 @@ object HomeCoverTint {
 
 /**
  * MetroLoop: T133 whether this window can show the Home route that keeps [HomeCoverTint]'s settled colors up to date (it runs
- * [HomeCoverTintDriver]). Today only an upright phone draws Mural's and Slate's Home; a layout that gains one belongs here.
+ * [HomeCoverTintDriver]). An upright phone draws Mural's and Slate's Home, and since
+ * T138 a phone held sideways ([anderHomeSideways]); another layout that gains one belongs here.
  */
-fun homeDrivesTint(homeUpright: Boolean): Boolean = homeUpright
+fun homeDrivesTint(
+    homeUpright: Boolean,
+    homeSideways: Boolean = false,
+): Boolean = homeUpright || homeSideways
 
 /** MetroLoop: T133 the cover color the app wears: Home's [settled] one while Home can move it, otherwise the playing [song]'s. */
 fun pageTintColor(

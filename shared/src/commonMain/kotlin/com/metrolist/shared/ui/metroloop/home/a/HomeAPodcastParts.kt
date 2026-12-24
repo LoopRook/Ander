@@ -303,6 +303,100 @@ internal fun PodcastACarryOn(
     }
 }
 
+/**
+ * T138: the same episode on a phone held sideways: one card as tall as the left column, "Carry on" at its top and the title, the
+ * minutes and play at its bottom. Swiping it away marks it played, as upright.
+ */
+@Composable
+internal fun PodcastACarryOnSideways(
+    metrics: HomeAMetrics,
+    context: HomeAPodcastContext,
+) {
+    val episodes = context.state.carryOn
+    SideEffect { PodcastACarryOrderMemory.remember(episodes) }
+    val lead = podcastACarryShown(episodes, PodcastACarryOrderMemory.resolve(episodes)).firstOrNull() ?: return
+    val minutes = wholeMinutes(lead.leftMs)
+    val show = lead.showName()
+    val label =
+        if (show.isBlank()) {
+            stringResource(Res.string.metroloop_homea_carry_on)
+        } else {
+            stringResource(Res.string.metroloop_homea_carry_on_show, show)
+        }
+    Box(
+        Modifier
+            .offset(x = metrics.dp(PODCAST_A_CARRY_LEFT), y = metrics.dp(30f))
+            .size(width = metrics.dp(364f), height = metrics.dp(295f))
+            .clip(RoundedCornerShape(metrics.dp(PODCAST_A_CARRY_RADIUS)))
+            .swipeAwayToPlayed(
+                enabled = canMarkPlayed(lead),
+                resetKey = lead.song.id,
+                thresholdDp = swipeThresholdDp(metrics.scale),
+                animationsOn = context.animationsOn,
+                onPlayed = { context.swipes.markPlayed(lead) },
+            ).markPlayedAction(canMarkPlayed(lead)) { context.swipes.markPlayed(lead) },
+    ) {
+        AsyncImage(
+            url = lead.song.displayThumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.fillMaxSize().background(CardTopShade))
+        Box(Modifier.fillMaxSize().background(CardShade))
+        Text(
+            text = label,
+            color = CardInk,
+            fontFamily = homeFontFamily(),
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = metrics.dp(PODCAST_A_CARRY_PAD), vertical = metrics.dp(18f)),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = metrics.dp(PODCAST_A_CARRY_PAD), end = metrics.dp(98f), bottom = metrics.dp(18f))
+                .semantics(mergeDescendants = true) {},
+        ) {
+            Text(
+                text = lead.song.title,
+                color = CardInk,
+                fontFamily = homeFontFamily(),
+                fontWeight = FontWeight.Black,
+                fontSize = 32.sp,
+                lineHeight = 33.sp,
+                letterSpacing = (-0.045).em,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (minutes != null) {
+                Text(
+                    text = stringResource(Res.string.metroloop_podcast_min_left, minutes),
+                    color = CardInk,
+                    fontFamily = homeFontFamily(),
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = metrics.dp(6f)),
+                )
+            }
+        }
+        PlayCircle(
+            size = 64f,
+            metrics = metrics,
+            episode = lead,
+            action = context.actions,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = metrics.dp(18f), bottom = metrics.dp(18f)),
+        )
+    }
+}
+
+/** T138: keeps the line at the top of the sideways card readable on a light cover. */
+private val CardTopShade = Brush.verticalGradient(0f to Color(0x66000000), 0.3f to Color.Transparent)
+
 @Composable
 internal fun PodcastAAlso(
     area: HomeASlotArea,
@@ -730,7 +824,12 @@ internal fun PodcastAShows(
     val showsMetrics = ShowsMetrics(metrics.scale, LocalDensity.current.fontScale)
     val rowTop = PODCAST_A_ROW_TOP + if (noteDays != null) podcastANoteHeight(showsMetrics) + PODCAST_A_NOTE_GAP else 0f
     Box(Modifier.fillMaxSize()) {
-        PodcastAHeading(stringResource(Res.string.metroloop_podcast_shows_heading), look, metrics)
+        PodcastAHeading(
+            stringResource(Res.string.metroloop_podcast_shows_heading),
+            look,
+            metrics,
+            endReserve = maxOf(PODCAST_A_SIDE, area.sideways?.headingReserve ?: 0f), // MetroLoop: T138
+        )
         if (noteDays != null) {
             Box(Modifier.offset(y = metrics.dp(PODCAST_A_ROW_TOP))) { ShowsNote(noteDays, look, showsMetrics, metrics) }
         }

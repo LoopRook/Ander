@@ -285,13 +285,15 @@ enum class MetroLoopOverriddenRow {
 }
 
 /**
- * The device the settings are shown on, as far as the player's MetroLoop layout cares. The MetroLoop layout and Immersive are
- * portrait phone only (`metroLoopPhone && !isLandscape` in PlayerScreen.kt), so elsewhere the Metrolist rows still take effect.
- * [phone] is the player's own gate: smallest width under 600 dp and not a TV.
+ * The device the settings are shown on, as far as the player's MetroLoop layout cares. The MetroLoop layout and Immersive are for
+ * phones, upright or sideways with the two-column player (T134), so elsewhere the Metrolist rows still take effect.
+ * [phone] is the player's own gate: smallest width under 600 dp and not a TV. [twoColumns]: held sideways, the window has room for
+ * the two-column player (`sidewaysTwoColumns`).
  */
 data class MetroLoopDevice(
     val phone: Boolean,
     val portrait: Boolean,
+    val twoColumns: Boolean = false, // T138
 ) {
     companion object {
         val PhonePortrait = MetroLoopDevice(phone = true, portrait = true)
@@ -301,7 +303,7 @@ data class MetroLoopDevice(
 /**
  * True when the MetroLoop value wins over the Metrolist row at runtime, so the row is shown disabled.
  * [sectionAvailable] is false where the MetroLoop options are not shown (desktop): nothing can be unlocked there.
- * [device] keeps the rows that depend on the portrait-phone layout editable on tablets, TVs and in landscape.
+ * [device] keeps the rows that depend on the phone layout editable on tablets, TVs and in a small sideways window.
  *
  * The conditions mirror the player code. Immersive artwork only applies with the MetroLoop layout, because it needs the
  * MetroLoop phone layout (see `immersiveCapable` in PlayerScreen.kt).
@@ -314,7 +316,7 @@ fun isOverriddenByMetroLoop(
     device: MetroLoopDevice = MetroLoopDevice.PhonePortrait,
 ): Boolean {
     if (!sectionAvailable) return false
-    val layout = options.layout == MetroLoopPlayerLayout.METROLOOP && device.phone && device.portrait
+    val layout = options.layout == MetroLoopPlayerLayout.METROLOOP && device.phone && (device.portrait || device.twoColumns)
     val immersive = layout && options.immersiveArtwork
     val ownProgressBar = options.progress != ProgressBarStyle.METROLIST
     return when (row) {

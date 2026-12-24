@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,8 +30,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +75,7 @@ import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.homeBMetrics
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
@@ -90,6 +96,9 @@ private const val SIDE = 20f
 private const val LIST_FADE_MS = 220
 private const val ACROSS = 3
 private const val NEAR_MOODS = 2
+
+/** T138: Mural's lead card of a full list sideways, which ends above the mini player. */
+private const val SIDEWAYS_LEAD = 190f
 
 /** What the page shows apart from the ways and moods themselves. */
 @Immutable
@@ -114,8 +123,12 @@ fun ExplorePage(
 ) {
     val family = homeFontFamily()
     val fontScale = LocalDensity.current.fontScale
+    val sideways = LocalAnderHomeSideways.current // MetroLoop: T138
     BoxWithConstraints(modifier.fillMaxSize().libraryBackground(look)) {
-        val sizes = remember(maxWidth, fontScale, family) { ExploreScale(maxWidth.value / DESIGN_WIDTH, fontScale, family) }
+        val scale = if (sideways) exploreSidewaysScale(maxWidth.value, maxHeight.value) else maxWidth.value / DESIGN_WIDTH
+        val pageWidth = maxWidth
+        val leftWidth = if (sideways) exploreSidewaysLeft(maxWidth.value).dp else maxWidth
+        val sizes = remember(scale, fontScale, family) { ExploreScale(scale, fontScale, family) }
         AnimatedContent(
             targetState = ExploreHolder.list,
             transitionSpec = {
@@ -125,7 +138,13 @@ fun ExplorePage(
             label = "exploreList",
         ) { list ->
             val content = list?.let { listContent(it, state, picks) }
-            if (content == null) {
+            if (sideways) {
+                if (content == null) {
+                    SidewaysWaysIn(state, picks, look, sizes, status, actions, leftWidth, (pageWidth - leftWidth) / scale)
+                } else {
+                    SidewaysFullList(content, look, sizes, status, actions, leftWidth)
+                }
+            } else if (content == null) {
                 WaysIn(state, picks, look, sizes, status, actions)
             } else {
                 FullList(content, look, sizes, status, actions)
@@ -154,38 +173,8 @@ private fun WaysIn(
     ) {
         PageTitle(stringResource(Res.string.search), look, sizes)
         Spacer(Modifier.height(sizes.dp(6f)))
-        when {
-            state.ways.isNotEmpty() && look.isSlate -> {
-                SlateWays(state.ways, look, sizes, status.animationsOn, actions)
-            }
-
-            state.ways.isNotEmpty() -> {
-                MuralWays(state.ways, look, sizes, status.animationsOn, actions)
-            }
-
-            state.moods.isEmpty() && state.failed && !state.loading -> {
-                HomeEmptyNoticeView(
-                    if (status.online) HomeEmptyNotice.FAILED else HomeEmptyNotice.OFFLINE,
-                    look,
-                    sizes.scale,
-                    Modifier.padding(top = sizes.dp(14f)),
-                    onRetry = actions.retry,
-                    title = if (status.online) stringResource(Res.string.metroloop_explore_failed_title) else null,
-                    line =
-                        stringResource(
-                            if (status.online) Res.string.metroloop_home_empty_failed_line else Res.string.metroloop_explore_offline_line,
-                        ),
-                )
-            }
-
-            // Room for what is coming, so nothing jumps when it arrives.
-            else -> {
-                Spacer(Modifier.height(sizes.dp(if (look.isSlate) 416f else 329f)))
-            }
-        }
-        val moods = remember(state.moods, picks) { moodsWithPlaylists(state.moods, picks) }
-        // A mood that turns out to have no playlist hands the wheel to its neighbour, not back to the first mood.
-        shownMood(state.moods, moods, ExploreHolder.mood).let { if (it != ExploreHolder.mood) ExploreHolder.mood = it }
+        Ways(state, look, sizes, status, actions)
+        val moods = moodsShown(state, picks)
         if (moods.isNotEmpty()) {
             ExploreHeading(
                 stringResource(Res.string.metroloop_explore_mood_heading),
@@ -193,19 +182,130 @@ private fun WaysIn(
                 sizes,
                 Modifier.padding(top = sizes.dp(if (look.isSlate) 30f else 34f), bottom = sizes.dp(if (look.isSlate) 8f else 0f)),
             )
-            MoodCoversAhead(moods, picks, look, sizes)
-            // Other moods start afresh at the chosen one: a wheel left where it was would point at another name.
-            key(moods) {
-                if (look.isSlate) {
-                    val metrics = remember(sizes) { homeBMetrics(sizes.scale * DESIGN_WIDTH) }
-                    SlateMoods(moods, picks, look, sizes, metrics, status.animationsOn, actions)
-                } else {
-                    MuralMoods(moods, picks, look, sizes, status.animationsOn, actions)
-                }
-            }
+            Moods(moods, picks, look, sizes, status, actions, MuralMoodSizes())
         }
     }
 }
+
+/** T138: the same parts side by side, each scrolling on its own. */
+@Composable
+private fun SidewaysWaysIn(
+    state: ExploreState,
+    picks: Map<String, MoodPicks>,
+    look: HomeLook,
+    sizes: ExploreScale,
+    status: ExploreStatus,
+    actions: ExploreActions,
+    leftWidth: Dp,
+    moodsWidth: Dp,
+) {
+    val moods = moodsShown(state, picks)
+    val top = sidewaysTop()
+    ExploreSidewaysColumns(
+        leftWidth = leftWidth,
+        bottom = status.bottomInset + sizes.dp(16f),
+        left = {
+            PageTitle(stringResource(Res.string.search), look, sizes, Modifier.padding(top = top + sizes.dp(16f)), bottom = 4f)
+            Ways(state, look, sizes, status, actions)
+        },
+        right = {
+            if (moods.isNotEmpty()) {
+                ExploreHeading(
+                    stringResource(Res.string.metroloop_explore_mood_heading),
+                    look,
+                    sizes,
+                    Modifier.padding(top = top + sizes.dp(36f), bottom = sizes.dp(if (look.isSlate) 8f else 0f)),
+                )
+                Moods(moods, picks, look, sizes, status, actions, SidewaysMoods, moodsWidth.value)
+            }
+        },
+    )
+}
+
+/** What a status bar taller than the mockup's 24 dp moves a sideways page down. */
+@Composable
+private fun sidewaysTop(): Dp = (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 24.dp).coerceAtLeast(0.dp)
+
+/** The ways in, or what stands there while there are none. */
+@Composable
+private fun Ways(
+    state: ExploreState,
+    look: HomeLook,
+    sizes: ExploreScale,
+    status: ExploreStatus,
+    actions: ExploreActions,
+) {
+    when {
+        state.ways.isNotEmpty() && look.isSlate -> {
+            SlateWays(state.ways, look, sizes, status.animationsOn, actions)
+        }
+
+        state.ways.isNotEmpty() -> {
+            MuralWays(state.ways, look, sizes, status.animationsOn, actions)
+        }
+
+        state.moods.isEmpty() && state.failed && !state.loading -> {
+            HomeEmptyNoticeView(
+                if (status.online) HomeEmptyNotice.FAILED else HomeEmptyNotice.OFFLINE,
+                look,
+                sizes.scale,
+                Modifier.padding(top = sizes.dp(14f)),
+                onRetry = actions.retry,
+                title = if (status.online) stringResource(Res.string.metroloop_explore_failed_title) else null,
+                line =
+                    stringResource(
+                        if (status.online) Res.string.metroloop_home_empty_failed_line else Res.string.metroloop_explore_offline_line,
+                    ),
+            )
+        }
+
+        // Room for what is coming, so nothing jumps when it arrives.
+        else -> {
+            Spacer(Modifier.height(sizes.dp(if (look.isSlate) 416f else 329f)))
+        }
+    }
+}
+
+@Composable
+private fun moodsShown(
+    state: ExploreState,
+    picks: Map<String, MoodPicks>,
+): List<Chip> {
+    val moods = remember(state.moods, picks) { moodsWithPlaylists(state.moods, picks) }
+    // A mood that turns out to have no playlist hands the wheel to its neighbour, not back to the first mood.
+    shownMood(state.moods, moods, ExploreHolder.mood).let { if (it != ExploreHolder.mood) ExploreHolder.mood = it }
+    return moods
+}
+
+@Composable
+private fun Moods(
+    moods: List<Chip>,
+    picks: Map<String, MoodPicks>,
+    look: HomeLook,
+    sizes: ExploreScale,
+    status: ExploreStatus,
+    actions: ExploreActions,
+    mural: MuralMoodSizes,
+    column: Float = DESIGN_WIDTH,
+) {
+    MoodCoversAhead(moods, picks, look, sizes, moodCoverSize(look.isSlate, column, mural))
+    // Other moods start afresh at the chosen one: a wheel left where it was would point at another name.
+    key(moods) {
+        if (look.isSlate) {
+            val metrics = remember(sizes) { homeBMetrics(sizes.scale * DESIGN_WIDTH) }
+            SlateMoods(moods, picks, look, sizes, metrics, status.animationsOn, actions)
+        } else {
+            MuralMoods(moods, picks, look, sizes, status.animationsOn, actions, mural)
+        }
+    }
+}
+
+/** Width and height in design units of the cover a mood shows in a column [column] units wide. */
+internal fun moodCoverSize(
+    slate: Boolean,
+    column: Float,
+    mural: MuralMoodSizes,
+): Pair<Float, Float> = if (slate) 150f to 150f else column - 24f to mural.card
 
 /**
  * Fetches the card cover of every other mood that has been read, the nearest first and at the size the card shows it. Only
@@ -217,19 +317,13 @@ private fun MoodCoversAhead(
     picks: Map<String, MoodPicks>,
     look: HomeLook,
     sizes: ExploreScale,
+    card: Pair<Float, Float>,
 ) {
     val context = LocalPlatformContext.current
-    val (width, height) =
-        with(LocalDensity.current) {
-            if (look.isSlate) {
-                sizes.dp(150f).roundToPx() to sizes.dp(150f).roundToPx()
-            } else {
-                sizes.dp(DESIGN_WIDTH - 24f).roundToPx() to sizes.dp(260f).roundToPx()
-            }
-        }
-    val asked = remember(width) { mutableMapOf<String, Boolean>() }
+    val (width, height) = with(LocalDensity.current) { sizes.dp(card.first).roundToPx() to sizes.dp(card.second).roundToPx() }
+    val asked = remember(width, height) { mutableMapOf<String, Boolean>() }
     val chosen = ExploreHolder.mood
-    LaunchedEffect(moods, picks, width, chosen) {
+    LaunchedEffect(moods, picks, width, height, chosen) {
         val at = moods.indexOfFirst { it.title == chosen }.coerceAtLeast(0)
         moods.withIndex().sortedBy { abs(it.index - at) }.forEach { (index, mood) ->
             // The card fetches its own.
@@ -257,6 +351,8 @@ private fun PageTitle(
     text: String,
     look: HomeLook,
     sizes: ExploreScale,
+    modifier: Modifier = Modifier,
+    bottom: Float = if (look.isSlate) 20f else 14f,
 ) {
     val slate = look.isSlate
     val size =
@@ -270,9 +366,9 @@ private fun PageTitle(
         if (slate) look.ink else look.accent,
         sizes.big(size),
         sizes,
-        Modifier
+        modifier
             .padding(start = sizes.dp(if (slate) 34f else 18f), end = sizes.dp(SIDE))
-            .padding(top = sizes.dp(if (slate) 14f else 6f), bottom = sizes.dp(if (slate) 20f else 14f))
+            .padding(top = sizes.dp(if (slate) 14f else 6f), bottom = sizes.dp(bottom))
             .semantics { heading() },
         weight = if (slate) FontWeight.Bold else FontWeight.Black,
         tracking = if (slate) -0.05f else -0.06f,
@@ -353,9 +449,6 @@ private fun FullList(
 ) {
     val state = rememberLazyListState()
     val slate = look.isSlate
-    val sheet = remember(look) { if (slate) look.onSheet() else look }
-    val rest = content.items.drop(1)
-    val side = librarySide(look)
     val lead = content.items.first()
     // Slate lists on its white sheet, which starts at the first row; the head above it is one item.
     LazyColumn(
@@ -380,28 +473,92 @@ private fun FullList(
                 }
             }
         }
-        if (slate || content.ranked) {
-            itemsIndexed(rest) { index, item ->
-                ExploreRow(
-                    item,
-                    if (content.ranked) index + 2 else null,
-                    look,
-                    sheet.ink,
-                    sheet.inkSoft,
-                    sizes,
-                    actions,
-                    Modifier.padding(horizontal = side),
-                )
+        rest(content, look, sizes, actions)
+    }
+}
+
+/** T138: the lead stands on the left and the rest scrolls on the right. */
+@Composable
+private fun SidewaysFullList(
+    content: ListContent,
+    look: HomeLook,
+    sizes: ExploreScale,
+    status: ExploreStatus,
+    actions: ExploreActions,
+    leftWidth: Dp,
+) {
+    val state = rememberLazyListState()
+    val lead = content.items.first()
+    val top = sidewaysTop()
+    Row(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .width(leftWidth)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(top = top + sizes.dp(8f), bottom = status.bottomInset + sizes.dp(16f)),
+        ) {
+            LibraryIconButton(
+                icon = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                label = stringResource(Res.string.back),
+                tint = look.ink,
+                onClick = ExploreHolder::closeList,
+                modifier = Modifier.padding(start = sizes.dp(8f)),
+            )
+            PageTitle(content.title, look, sizes, bottom = 8f)
+            if (look.isSlate) {
+                SlateLead(lead, content.caption, look, sizes, actions)
+            } else {
+                MuralLeadCard(lead, content.caption, look, sizes, height = SIDEWAYS_LEAD, titleSize = 32f, actions)
             }
-        } else {
-            itemsIndexed(rest.chunked(ACROSS)) { _, row ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = side).padding(bottom = sizes.dp(18f)),
-                    horizontalArrangement = Arrangement.spacedBy(sizes.dp(12f)),
-                ) {
-                    row.forEach { ExploreCell(it, look, look.ink, look.inkSoft, sizes, actions, Modifier.weight(1f)) }
-                    repeat(ACROSS - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+        }
+        LazyColumn(
+            state = state,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .fadeUnderClock { state.scrolledPx() }
+                    .librarySheet(look, state, 0),
+            contentPadding = PaddingValues(top = top + sizes.dp(48f), bottom = status.bottomInset + sizes.dp(36f)),
+        ) {
+            rest(content, look, sizes, actions)
+        }
+    }
+}
+
+/** Everything after the lead: rows in Slate and for a chart, covers three across otherwise. */
+private fun LazyListScope.rest(
+    content: ListContent,
+    look: HomeLook,
+    sizes: ExploreScale,
+    actions: ExploreActions,
+) {
+    val slate = look.isSlate
+    val sheet = if (slate) look.onSheet() else look
+    val rest = content.items.drop(1)
+    val side = librarySide(look)
+    if (slate || content.ranked) {
+        itemsIndexed(rest) { index, item ->
+            ExploreRow(
+                item,
+                if (content.ranked) index + 2 else null,
+                look,
+                sheet.ink,
+                sheet.inkSoft,
+                sizes,
+                actions,
+                Modifier.padding(horizontal = side),
+            )
+        }
+    } else {
+        itemsIndexed(rest.chunked(ACROSS)) { _, row ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = side).padding(bottom = sizes.dp(18f)),
+                horizontalArrangement = Arrangement.spacedBy(sizes.dp(12f)),
+            ) {
+                row.forEach { ExploreCell(it, look, look.ink, look.inkSoft, sizes, actions, Modifier.weight(1f)) }
+                repeat(ACROSS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

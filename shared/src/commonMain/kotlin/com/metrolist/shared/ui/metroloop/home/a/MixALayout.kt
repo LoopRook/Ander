@@ -35,6 +35,57 @@ private val SHRUNK =
         MixASlot(322f, 246f, 64f, MixShapeKind.CAP),
     )
 
+/**
+ * T138: everything that is somewhere else when the phone is held sideways, in design units of the 384 x 337 left column (the
+ * approved mockup's numbers). Upright has the measured numbers of this file and the two tables above.
+ */
+class MixAPose(
+    /** The covers' fixed places, or null for the open and shrunk tables above. */
+    private val fixed: List<MixASlot>?,
+    val covers: Int,
+    val whyWidth: Float,
+    val whyBottom: Float,
+    val whyMaxHeight: Float,
+    /** How far below [whyBottom] the text may reach when large text needs it. */
+    val whySlide: Float,
+    val ledSp: Float,
+    val bodySp: Float,
+    val numberLines: Int,
+    val playLeft: Float,
+    val playTop: Float,
+    val playSize: Float,
+) {
+    val sideways: Boolean get() = fixed != null
+
+    fun slot(
+        progress: Float,
+        position: Int,
+    ): MixASlot = fixed?.get(position) ?: mixASlot(progress, position)
+}
+
+/** T138: the leader, a little under the title, and three around it, all clear of the title, the text and the play button. */
+val MixASidewaysPose =
+    MixAPose(
+        fixed =
+            listOf(
+                MixASlot(98.5f, 93f, 189f, MixShapeKind.COOKIE),
+                MixASlot(18f, 116f, 84f, MixShapeKind.CIRCLE),
+                MixASlot(290f, 92f, 80f, MixShapeKind.FLOWER),
+                MixASlot(296f, 190f, 70f, MixShapeKind.CIRCLE),
+            ),
+        covers = 4,
+        whyWidth = 274f,
+        whyBottom = 328f,
+        whyMaxHeight = 46f, // up to the leader's cover
+        whySlide = 7f,
+        ledSp = 17f,
+        bodySp = 13.5f,
+        numberLines = 1,
+        playLeft = 306f,
+        playTop = 268f,
+        playSize = 62f,
+    )
+
 fun smoothstep(p: Float): Float = p * p * (3f - 2f * p)
 
 /** The shrink, from how far the page is scrolled (design units): smoothstep over [HOME_A_MIX_SHRINK], 0 open and 1 shrunk. */
@@ -129,6 +180,45 @@ const val MIX_A_WHY_MAX_HEIGHT = MIX_A_WHY_BOTTOM - (MIX_A_WHY_TOP - 13f)
 const val MIX_A_WHY_LED_GAP = 1f
 const val MIX_A_WHY_NUMBERS_GAP = 5f
 
+/** The measured upright places. */
+val MixAUprightPose =
+    MixAPose(
+        fixed = null,
+        covers = MIX_A_COVERS,
+        whyWidth = MIX_A_WHY_WIDTH,
+        whyBottom = MIX_A_WHY_BOTTOM,
+        whyMaxHeight = MIX_A_WHY_MAX_HEIGHT,
+        whySlide = 0f,
+        ledSp = 19f,
+        bodySp = 15f,
+        numberLines = 2,
+        playLeft = MIX_A_PLAY_LEFT,
+        playTop = MIX_A_PLAY_TOP,
+        playSize = MIX_A_PLAY_SIZE,
+    )
+
+/** Where the text block ends, how tall it may get, and what its text sizes are multiplied by. */
+data class MixAWhyPlace(
+    val bottom: Float,
+    val maxHeight: Float,
+    val text: Float,
+)
+
+/**
+ * T138: the block for [text] units of lines and [gaps] between them. Sideways the cover right above it does not move, so large
+ * text first reaches further down and then gets smaller. Upright nothing changes.
+ */
+fun mixAWhyPlace(
+    pose: MixAPose,
+    text: Float,
+    gaps: Float,
+): MixAWhyPlace {
+    if (!pose.sideways) return MixAWhyPlace(pose.whyBottom, pose.whyMaxHeight, 1f)
+    val slide = (text + gaps - pose.whyMaxHeight).coerceIn(0f, pose.whySlide)
+    val room = pose.whyMaxHeight + slide
+    return MixAWhyPlace(pose.whyBottom + slide, room, if (text > 0f) minOf(1f, (room - gaps) / text) else 1f)
+}
+
 /**
  * How many lines "With ..." may take (0 to [wanted]) so the block stays within [available] height. "Led by" and the
  * numbers line keep their [fixed] height first (with the gaps); the one-mix line gives way before them. All in one unit.
@@ -147,10 +237,11 @@ fun mixAOneMixLines(
 fun mixACoverIds(
     ids: List<String>,
     mixLeaderId: String?,
+    covers: Int = MIX_A_COVERS,
 ): List<String> {
-    val top = ids.take(MIX_A_COVERS)
+    val top = ids.take(covers)
     if (mixLeaderId == null || mixLeaderId in top || mixLeaderId !in ids) return top
-    return listOf(mixLeaderId) + ids.filter { it != mixLeaderId }.take(MIX_A_COVERS - 1)
+    return listOf(mixLeaderId) + ids.filter { it != mixLeaderId }.take(covers - 1)
 }
 
 /**
