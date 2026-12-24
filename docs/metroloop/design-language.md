@@ -101,6 +101,23 @@ Settings follows the long-list rule of each style (owner, T124 round 1). Code: `
 
 Pages that draw their own rows (About, equalizer, Storage, Android Auto, Devtools, Playback benchmark, Discord, Listen Together, AI setup) use the same pieces: `settingsLookRow`, `SettingsGroupBox`, `SettingsSlider`, `settingsShape`, `settingsRowTitleStyle`. Without a style they draw as before.
 
+## Menus
+
+The sheet that opens from a long press or the three dots, and the player's menu (owner, T141, option A). Code: `ui/metroloop/menu/MenuLook.kt`. The player's menu follows the app's light or dark theme, not the player's colors.
+
+| | Mural | Slate |
+|---|---|---|
+| Sheet | The page color, top corners 32. Dark: the panel color, so the edge shows on the dark page | The wall, light at the top, top corners 2 |
+| Header | Cover 64 with corners 16 (artists keep their shape), name ExtraBold 20 | Square cover 72, name Bold 22 |
+| Name too long | One line that scrolls sideways once | The same |
+| Play and the heart | A 56 circle in the lettering color; the heart in a 48 circle | A 56 red square; the heart bare |
+| Quick actions | A 56 circle with the words below | Square panels, at least 80 high, 8 apart |
+| Two short actions | Pills, at least 52 high | Square panels, at least 52 high |
+| Rows | On the sheet, at least 56 high, the icon in a 44 circle, which starts 20 from the edge | One white panel per group, 12 from the edge, rows at least 56 high with a 1 line between them |
+| Volume and switches | As in Settings | As in Settings |
+
+Row names are Bold 16 and the line under them 13. Groups stand 16 apart.
+
 ## Custom
 
 The owner of the phone picks the colours; the app moves a picked colour lighter or darker only as far as it needs to read.
