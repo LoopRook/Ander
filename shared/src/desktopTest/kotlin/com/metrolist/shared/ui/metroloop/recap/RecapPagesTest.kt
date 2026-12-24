@@ -96,7 +96,8 @@ class RecapPagesTest {
         suspend fun run(millis: Long) =
             repeat((millis / FRAME_MS).toInt()) {
                 nowMs += FRAME_MS
-                scene.render(nowMs * 1_000_000)
+                // Freed right away: a test draws thousands of frames, and the garbage collector does not see their size.
+                scene.render(nowMs * 1_000_000).close()
                 delay(1)
                 crash?.let { throw AssertionError("The pages crashed", it) }
             }
