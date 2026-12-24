@@ -185,21 +185,36 @@ class MenuLookTest {
             scene.render(100_000_000L).toComposeImageBitmap().toPixelMap()
         }
 
-    private fun PixelMap.darkest(xs: IntRange): Float = xs.minOf { x -> (4 until 52).minOf { y -> this[x, y].luminance() } }
+    /** How far the strongest pixel in [xs] stands from [ground], whether it is darker or lighter. */
+    private fun PixelMap.strongest(
+        xs: IntRange,
+        ground: Color,
+    ): Double = xs.maxOf { x -> (4 until 52).maxOf { y -> contrastRatio(this[x, y], ground) } }
 
     @Test
     fun disabledRowDimsItsIconAndWordsAndKeepsItsGround() {
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
-            val page = look(style, HomeThemeChoice.LIGHT)
-            val on = row(page, enabled = true)
-            val off = row(page, enabled = false)
-            // Mural: inside the icon's circle, beside the icon. Slate: on the white panel, between the icon and the words.
-            val ground = if (style == HomeStyle.HOME_A) 13 else 48
-            assertEquals(menuLookFor(page)!!.panel, off[ground, 28], "$style ground of a disabled row")
-            assertEquals(on[ground, 28], off[ground, 28], "$style ground")
-            val icon = if (style == HomeStyle.HOME_A) 19..41 else 16..40
-            assertTrue(off.darkest(icon) > on.darkest(icon) + 0.05f, "$style icon")
-            assertTrue(off.darkest(66..150) > on.darkest(66..150) + 0.05f, "$style words")
+            for (theme in listOf(HomeThemeChoice.LIGHT, HomeThemeChoice.DARK)) {
+                val name = "$style $theme"
+                val page = look(style, theme)
+                val menu = menuLookFor(page)!!
+                val on = row(page, enabled = true)
+                val off = row(page, enabled = false)
+                // Mural: inside the icon's circle, beside the icon. Slate: on the panel, between the icon and the words.
+                val ground = if (style == HomeStyle.HOME_A) 13 else 48
+                assertEquals(menu.panel, off[ground, 28], "$name ground of a disabled row")
+                assertEquals(on[ground, 28], off[ground, 28], "$name ground")
+                // Dark Mural's icon and words are white, the others' dark, so dimming is measured as contrast with the ground.
+                val icon = if (style == HomeStyle.HOME_A) 19..41 else 16..40
+                val iconOn = on.strongest(icon, menu.panel)
+                val iconOff = off.strongest(icon, menu.panel)
+                assertTrue(iconOff in 1.5..(iconOn * 0.8), "$name icon: $iconOn enabled, $iconOff disabled")
+                // Mural's words stand on the sheet itself.
+                val wordsGround = if (style == HomeStyle.HOME_A) menu.background else menu.panel
+                val wordsOn = on.strongest(66..150, wordsGround)
+                val wordsOff = off.strongest(66..150, wordsGround)
+                assertTrue(wordsOff in 1.5..(wordsOn * 0.8), "$name words: $wordsOn enabled, $wordsOff disabled")
+            }
         }
     }
 }
