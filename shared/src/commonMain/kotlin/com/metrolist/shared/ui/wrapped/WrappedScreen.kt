@@ -192,6 +192,7 @@ import com.metrolist.shared.ui.metroloop.recap.logRecapTuning
 import com.metrolist.shared.ui.metroloop.recap.recapChapterSongs
 import com.metrolist.shared.ui.metroloop.recap.recapData
 import com.metrolist.shared.ui.metroloop.recap.recapPersonality
+import com.metrolist.shared.ui.metroloop.recap.recapRange
 import com.metrolist.shared.ui.metroloop.recap.recapReadings
 import com.metrolist.shared.ui.metroloop.recap.recapTypeSet
 import com.metrolist.shared.ui.metroloop.recap.tellsWholeYear
@@ -228,7 +229,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
@@ -344,14 +344,10 @@ fun WrappedScreen(
     bottomContentPadding: Dp = 0.dp,
     showBackButton: Boolean = false,
     onHomeCardRetired: (message: String) -> Unit = {},
-    songMenu: RecapSongMenu = { _, closed -> closed(true) }, // MetroLoop: T143
+    songMenu: RecapSongMenu = { _, story -> story.menuClosed(goOn = true) }, // MetroLoop: T143
 ) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    val range =
-        remember(today) {
-            val end = if (today.dayOfYear == 1) today.minus(1, DateTimeUnit.DAY) else today
-            StatisticsDateRange(LocalDate(end.year, 1, 1), end)
-        }
+    val range = remember(today) { recapRange(today) } // MetroLoop: T143 one rule for both looks
     val lastFmUser =
         Settings.shared.lastFmUsername.takeIf {
             it.isNotBlank() && Settings.shared.lastFmSession.isNotBlank() &&

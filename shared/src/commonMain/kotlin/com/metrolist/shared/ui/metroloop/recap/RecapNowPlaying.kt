@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -72,14 +74,24 @@ import com.metrolist.shared.ui.mobile.MobilePlaylistActions
 import com.metrolist.shared.ui.mobile.rememberMobilePlaylistWorkflow
 import org.jetbrains.compose.resources.stringResource
 
-/** Opens the app's menu for [song] and calls [closed] once it is gone; goOn is false when the user leaves the story from it. */
-typealias RecapSongMenu = (song: SongItem, closed: (goOn: Boolean) -> Unit) -> Unit
+/** Opens the app's menu for the song and tells the story what is done there. */
+typealias RecapSongMenu = (song: SongItem, story: RecapMenuStory) -> Unit
+
+/** What the story that waits under the menu needs to know. */
+interface RecapMenuStory {
+    /** The menu is gone. [goOn] is false when the user leaves the story from it; what they chose has to be started before. */
+    fun menuClosed(goOn: Boolean)
+
+    /** Runs [add], which puts a song into the user's own queue. */
+    fun addToQueue(add: () -> Unit)
+
+    /** The phone's share sheet opened. The story waits until the user is back, whether the menu is still open or not. */
+    fun shareSheetOpened()
+}
 
 /** What the line shows and does. */
 internal class RecapNowPlaying(
     val song: SongItem,
-    /** The pages wait while the menu is open. */
-    val menuOpen: Boolean,
     val openMenu: () -> Unit,
 )
 
@@ -153,7 +165,7 @@ internal fun Modifier.aboveLine(
             page.placeWithLayer(0, 0) {
                 scaleX = fit
                 scaleY = fit
-                transformOrigin = TransformOrigin(0.5f, header.toPx() / page.height)
+                transformOrigin = TransformOrigin(0.5f, header.toPx() / page.height.coerceAtLeast(1))
             }
         }
     }
@@ -196,6 +208,8 @@ internal fun RecapNowPlayingLine(
     slate: Boolean,
     sizes: RecapSizes,
     animationsOn: Boolean,
+    /** The navigation bar's height. */
+    foot: Dp,
     modifier: Modifier = Modifier,
 ) {
     // What it said last, while it goes.
@@ -207,7 +221,14 @@ internal fun RecapNowPlayingLine(
         enter = if (animationsOn) fadeIn(tween(LINE_IN_MS)) + slideInVertically(tween(LINE_IN_MS)) { it / 2 } else EnterTransition.None,
         exit = if (animationsOn) fadeOut(tween(LINE_IN_MS)) + slideOutVertically(tween(LINE_IN_MS)) { it / 2 } else ExitTransition.None,
     ) {
-        last?.let { Line(it, nowPlaying != null, look, slate, sizes) }
+        last?.let {
+            // A tap that just misses the line is not a tap on the page.
+            Box(
+                Modifier
+                    .then(if (nowPlaying != null) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier)
+                    .padding(top = sizes.dp(LINE_ABOVE), bottom = foot),
+            ) { Line(it, nowPlaying != null, look, slate, sizes) }
+        }
     }
 }
 

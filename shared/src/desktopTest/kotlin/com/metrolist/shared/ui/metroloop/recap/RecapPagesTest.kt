@@ -53,6 +53,7 @@ class RecapPagesTest {
     private var story by mutableStateOf(story(all))
     private val shared = mutableListOf<ImageBitmap>()
     private var sheet: CompletableDeferred<Boolean>? = null
+    private var covered by mutableStateOf(false)
     private var nowPlaying by mutableStateOf<RecapNowPlaying?>(null)
 
     /** The phone's share sheet: takes the picture, and stays open as long as [sheet] is not done. */
@@ -112,7 +113,7 @@ class RecapPagesTest {
         /** The end of the line that names the playing song; without the line this is a tap that goes on. */
         suspend fun tapLine() = tap(Offset(350f, 780f))
 
-        private suspend fun tap(at: Offset) {
+        suspend fun tap(at: Offset) {
             scene.sendPointerEvent(PointerEventType.Press, at, timeMillis = nowMs, type = PointerType.Touch)
             run(FRAME_MS)
             scene.sendPointerEvent(PointerEventType.Release, at, timeMillis = nowMs, type = PointerType.Touch)
@@ -158,7 +159,7 @@ class RecapPagesTest {
                                     music = null,
                                     animationsOn = animationsOn,
                                     bottomPadding = 0.dp,
-                                    covered = false,
+                                    covered = covered,
                                     leadPlaying = false,
                                     playLead = {},
                                     save = {},
@@ -287,11 +288,17 @@ class RecapPagesTest {
         open(all) {
             var opened = 0
             goTo(RecapChapter.TRACKS)
-            nowPlaying = RecapNowPlaying(playing, menuOpen = false) { opened++ }
+            nowPlaying = RecapNowPlaying(playing) { opened++ }
             run(400)
             tapLine()
             assertEquals(1, opened)
             on(RecapChapter.TRACKS)
+            // Just beside it, at its corner, and under it.
+            for (at in listOf(Offset(387f, 780f), Offset(384f, 808f), Offset(350f, 816f), Offset(350f, 749f))) {
+                tap(at)
+                assertEquals(1, opened)
+                on(RecapChapter.TRACKS)
+            }
             nowPlaying = null
             run(400)
             tapLine()
@@ -303,9 +310,11 @@ class RecapPagesTest {
     fun thePagesWaitWhileTheSongsMenuIsOpen() =
         open(all) {
             goTo(RecapChapter.TRACKS)
-            nowPlaying = RecapNowPlaying(playing, menuOpen = true) {}
+            nowPlaying = RecapNowPlaying(playing) {}
+            covered = true
             run(11_000)
             on(RecapChapter.TRACKS)
+            covered = false
             nowPlaying = null
         }
 
@@ -315,7 +324,7 @@ class RecapPagesTest {
             shared.clear()
             goTo(RecapChapter.TRACKS)
             tapShare()
-            nowPlaying = RecapNowPlaying(playing, menuOpen = false) {}
+            nowPlaying = RecapNowPlaying(playing) {}
             run(400)
             tapShare()
             nowPlaying = null
