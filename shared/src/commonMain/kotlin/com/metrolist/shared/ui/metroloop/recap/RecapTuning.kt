@@ -21,18 +21,23 @@ import kotlin.time.Instant
 
 private const val TAG = "RecapTuning"
 
-/** Does nothing at all unless [debug]. */
+/** Does nothing at all in a release build. */
 internal suspend fun MusicDatabase.logRecapTuning(
     data: RecapData,
     range: StatisticsDateRange,
     songYears: Map<String, Int>,
-    debug: Boolean = BuildConfig.DEBUG,
-    log: (String) -> Unit = { YtLogger.d(TAG, it) },
 ) {
-    if (!debug) return
+    if (BuildConfig.DEBUG) YtLogger.d(TAG, recapTuning(data, range, songYears).joinToString("\n"))
+}
+
+internal suspend fun MusicDatabase.recapTuning(
+    data: RecapData,
+    range: StatisticsDateRange,
+    songYears: Map<String, Int>,
+): List<String> {
     val (since, until) = range.epochRange()
     val history = withHistoryStatExclusions(untilMs = until) { oldestMusic(until) to oldestMusic(since - 1) }
-    recapTuning(data, range, songYears, history.first, history.second).forEach(log)
+    return recapTuning(data, range, songYears, history.first, history.second)
 }
 
 private fun recapTuning(

@@ -664,7 +664,7 @@ iPhone have the plain blend.
 |---|---|---|
 | `shared/.../db/HistoryStats.kt` | `// MetroLoop: T139` | `HistoryKind` keeps music and podcasts apart; the default counts everything, as before. Some readers are internal instead of private. |
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T139` | With a Home look it loads `recapData` and takes pages and songs from `RecapStory`. |
-| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T139` | `blend` (null: Metrolist's crossfade), `songLimit` (12 unless the recap raises it), `startAt()` and `positionMs()`. An interrupted blend goes on from the louder song. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T139` | `blend` (null: Metrolist's crossfade), `songLimit` (12 unless the recap raises it), `startAt()` and `positionMs()`. An interrupted blend goes on from the louder song, and a pause holds a change that has begun. |
 | `androidApp/.../App.kt` | `// MetroLoop: T139` | Installs `RecapAnalyzer`. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)
