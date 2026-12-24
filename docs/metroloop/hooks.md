@@ -707,6 +707,21 @@ New files: `home/AnderHomeSideways.kt` (the pure rules), `home/SidewaysFrame.kt`
 
 Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), `sidewaysScaleCap` (a design unit is never bigger than on the same phone upright, so a longer phone gets room, not bigger things), `sidewaysFontScale`, `sidewaysTextFactor` (how large text really is in a small column; ask this, not `fontScale`, inside `SidewaysText`), `sidewaysFixedSp`, `mixAWhyPlace` (Mural's text gives way to the cover above it), `sidewaysStack`, `sidewaysBelowButtons`, `sidewaysButtonsWidth`, `mixSidewaysSlots` (no cover stands on a name), `sidewaysCardWidth` (from the right column to the edge gap), `sidewaysSearchWidth` (from the rail to a gap before the card; the card never moves), `exploreSidewaysScale`. The left column cannot scroll, so it also shrinks to end above the mini player, whose room is kept while nothing plays.
 
+### T141: the media menus in Mural and Slate
+
+The menus from a long press or the three dots (songs, albums, artists, playlists, podcasts) and the player's menu. Everything is drawn by `ui/metroloop/menu/MenuLook.kt`, which acts only where `LocalMenuLook` holds a look. Only the Android menu sheet provides it, so About, the equalizer, dialogs outside the sheet, the desktop menus and the Classic look keep Metrolist's pieces. Items, order and behavior are the upstream ones.
+
+| File | Hook | What it does |
+|---|---|---|
+| `androidApp/.../ui/menu/MediaMenuComponents.kt` | `// MetroLoop: T141` | `MenuLookTheme` around the sheet, with the style's corners, color, handle and Slate's wall. The look is `LocalHomeLook`, or `SystemBarAppearance.homeLook` in the player, so the player's menu follows the app's light or dark theme. |
+| `androidApp/.../ui/component/AdaptiveModalBottomSheet.kt` | `// MetroLoop: T141` | Optional `shape`; the default is the old one. |
+| `androidApp/.../ui/menu/PlayerMenu.kt` | `// MetroLoop: T141` | `MenuLookVolume` instead of the volume card; the sides and gaps (`menuSide`, `menuGap`). |
+| `shared/.../ui/menu/SheetMediaMenu.kt` | `// MetroLoop: T141` | `MenuLookHeader` instead of the header; the sides and gaps. |
+| `shared/.../ui/components/PlayerMenuComponents.kt` | `// MetroLoop: T141` | One line each hands the group, the tiles and the pair to `MenuLookActionGroup`, `MenuLookTiles` and `MenuLookPair`; the pair's words are measured in the style's size. `playerMenuActionClickable` is `internal`. |
+| `shared/.../ui/components/Material3MenuGroup.kt` | `// MetroLoop: T141` | One line hands the rows to `MenuLookItemGroup`. |
+
+`menuLookFor` is the pure rule (tested in `MenuLookTest`): no look for Classic; a dark Mural menu is raised to the panel color so its edge shows on the dark page; Slate's small words are moved until they read where the wall is lightest.
+
 ## Untagged changes (found by diff)
 
 Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify them with `git diff upstream/main...HEAD --stat`.
