@@ -20,6 +20,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStream
@@ -176,6 +177,28 @@ private class AndroidWrappedAudioPlayer(
         check(!closed)
         player.play()
     }
+
+    // MetroLoop: T136
+    override fun pause() {
+        if (!closed) player.pause()
+    }
+
+    // MetroLoop: T139
+    override suspend fun startAt(positionMs: Long): Boolean {
+        if (closed) return false
+        player.seekTo(positionMs)
+        // From a file this takes a few hundredths of a second; the state is BUFFERING until then.
+        val ready =
+            withTimeoutOrNull(1_000) {
+                while (!closed && player.playbackState != Player.STATE_READY) delay(5)
+                !closed
+            } == true
+        if (!ready && !closed) player.seekTo(0)
+        return ready
+    }
+
+    // MetroLoop: T139
+    override fun positionMs(): Long? = if (closed) null else player.currentPosition
 
     override fun close() {
         if (closed) return

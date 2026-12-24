@@ -109,6 +109,8 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.metroloop_recap_title
+import com.metrolist.shared.generated.resources.metroloop_recap_title_short
 import com.metrolist.shared.generated.resources.more_options_for
 import com.metrolist.shared.generated.resources.n_album
 import com.metrolist.shared.generated.resources.n_artist
@@ -157,6 +159,7 @@ import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
+import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.acceptsInput
 import com.metrolist.shared.ui.navigation.blockInput
@@ -340,8 +343,11 @@ fun StatisticsScreen(
                     Box(Modifier.fillMaxSize()) {
                         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                         Column(Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+                            // MetroLoop: T136 "Your year so far" is here all year on Mural and Slate.
+                            val recap = LocalHomeLook.current != null
                             val showWrapped =
-                                (today.month == Month.DECEMBER && today.day >= 3) || (today.month == Month.JANUARY && today.day == 1)
+                                recap || (today.month == Month.DECEMBER && today.day >= 3) ||
+                                    (today.month == Month.JANUARY && today.day == 1)
                             CollapsingTopAppBar(
                                 title = stringResource(Res.string.statistics),
                                 navigationIcon = { onNavigateBack?.let { BackButton(it) } },
@@ -354,7 +360,11 @@ fun StatisticsScreen(
                                                 modifier = Modifier.padding(end = 16.dp),
                                             ) {
                                                 val collapsed = scrollBehavior.state.collapsedFraction > 0.5f
-                                                Text(stringResource(if (collapsed) Res.string.wrapped_short else Res.string.wrapped))
+                                                val label = if (collapsed) Res.string.wrapped_short else Res.string.wrapped
+                                                // MetroLoop: T136
+                                                val recapShort = Res.string.metroloop_recap_title_short
+                                                val recapLabel = if (collapsed) recapShort else Res.string.metroloop_recap_title
+                                                Text(stringResource(if (recap) recapLabel else label))
                                             }
                                         }
                                     }

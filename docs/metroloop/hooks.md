@@ -609,6 +609,66 @@ the search button), and the floating
 | `shared/.../ui/components/PlaylistHeaderActions.kt` | `// MetroLoop: T130` | Optional `modifier` and `onAddSong`; the "+" is the row's last item. |
 | `shared/.../ui/screens/PlaylistContent.kt` | `// MetroLoop: T130` | Passes both to the header row (one- and two-pane), measures the row and the area below the back bar, takes the content padding off it, and hides the floating button while the row shows. |
 
+### T136: "Your year so far"
+
+Metrolist's Wrapped, drawn as Ander's own pages on Mural and Slate. Everything here does nothing while neither style is on
+(`LocalHomeLook` is null) or in the desktop layout, so Metrolist's Wrapped stays as it is there. The statistics,
+the listening age and the soundtrack are still Metrolist's; the pages, the rules (dates, card, playlist,
+timing) and the Home card are fork-only files in `ui/metroloop/recap/`, plus `RecapCardHost.kt` in androidApp. The card shares
+`wrappedCardDismissedYear` with Metrolist's own December card; only a swipe puts Ander's away.
+
+The soundtrack plays by default (the owner's decision, 2026-12-23; it used to wait for a tap). `RecapMusic` starts it once, when
+the story is in front. It stays silent, with no message, during a call (`isPhoneBusy`), when nothing can be played within ten
+seconds, or when the user played something meanwhile. A failure is told only after a tap. The button pauses and resumes. Leaving
+the story or the app ends the soundtrack, and the user's own playback goes on if it was playing and nothing else was played. Only
+a trip to share a picture is different: the soundtrack holds its place and its files, and goes on when the story is back in front
+(`RecapMusic.whileSharing`, `back`). The opening song plays as soon as it is there, also when the story has moved on by then; when
+a page's own song cannot be fetched, another one plays.
+
+The story stays upright while it is open (the owner's decision, 2026-12-23): `RecapStaysUpright` in androidApp locks the screen and
+puts back what was asked for before. Android ignores the lock on large screens.
+
+Every page has Share in its header, and the last page has it as a button too. The page is drawn once more, unseen and without its
+buttons, into a 1080 x 1920 picture (`RecapShare.kt`) that goes to the share sheet through Metrolist's `onExport`.
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look the soundtrack is started by `RecapMusic` instead of here (see below); the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The report stands in `FreshEachOpening`, so opening the story again starts at page one (the navigator keeps a closed page's state for its forward history); `Navigator.navigate` reports each opening to `RecapOpenings` (`// MetroLoop: T136` in `NavigationState.kt`). The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can come late (listening age) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. Each page plays the song whose cover it shows (`recapChapterSongs`, from Metrolist's picks). `ListeningAgeData`, `playedDays`, `longestStreak` and `wrappedChapterSongs` are internal instead of private. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.{android,desktop,ios}.kt` | `// MetroLoop: T136` | `pause()` and `resume()` hold the session: the song keeps its place and the user's own playback stays paused until the story closes. `toggle(mayStart)` asks again after the opening download, before the user's playback is touched. The library and player can be handed in, for tests. `onLeave`, `gaveUp` and `anySongFirst` carry the rules above. Metrolist's own Wrapped uses none of it. |
+| `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" once the title has collapsed). |
+| `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T136` | `RecapStaysUpright()` in `AndroidWrappedScreen`; does nothing on Metrolist's look or a TV. |
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T136` | While a page asks for the full screen (`LocalImmersiveContent`: the recap, the artist photo viewer) Ander's bottom bar, its blurred backdrop and the Home button beside the back arrow are not drawn. Metrolist already hid only the mini player. |
+| `androidApp/.../ui/player/AndroidPlayerPlatform.kt` | `// MetroLoop: T136` | The player frees the screen's orientation only when it had locked it itself (`holdSideways`), so a song started inside the story leaves it upright. |
+| `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` | `// MetroLoop: T136` | Hand December's card to the page; a tap opens `Screen.Wrapped`. |
+
+### T139: four more recap pages, podcasts apart, beat-aware music
+
+Month by month, New finds, Top podcasts and Listening personality, on both looks. The pages follow Ander's own `RecapChapter`, not
+`WrappedChapter`, so Metrolist's Wrapped keeps its pages and its numbers. A page without enough data is left out (`recapChapters`).
+
+`recapData` (`RecapData.kt`) reads what Wrapped does not: the months, artists heard for the first time (only with 50 plays or more
+that start 90 days or more before the year), podcasts, hours and sessions. In the recap an episode counts only on the podcasts'
+page. An episode is a song marked as one that also names a show; a music video from a watch-later list is marked too, but is music.
+
+A personality type is an entry in a year's set in `RecapPersonality.kt` plus its strings. To add a year's set, add it to
+`RECAP_TYPE_SETS`; a year without one uses the latest before it. Only a new kind of number needs code (`RecapSignal`).
+
+For tuning the types, a debug build logs the numbers behind the page while the recap is open (`RecapTuning.kt`): every type's raw
+numbers and score, the types shown, how far the history goes back, plays and hours. It never logs a name, and a release build logs
+nothing. Release years come in late, so the last block is the final one: `adb logcat -d -s RecapTuning`.
+
+Each page plays the song whose cover it shows, or one by the artist or from the album it shows; the podcasts' page keeps the song
+before it. Songs change with a 2.5 second blend. On Android the next song also starts at a strong point, on a beat of the song that
+plays, once both have been analyzed (`RecapBlend`, `RecapAnalyzer`, with Automix's analysis but not its setting). Desktop and
+iPhone have the plain blend.
+
+| File | Marker | What it does |
+|---|---|---|
+| `shared/.../db/HistoryStats.kt` | `// MetroLoop: T139` | `HistoryKind` keeps music and podcasts apart; the default counts everything, as before. Some readers are internal instead of private. |
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T139` | With a Home look it loads `recapData` and takes pages and songs from `RecapStory`. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T139` | `blend` (null: Metrolist's crossfade), `songLimit` (12 unless the recap raises it), `startAt()` and `positionMs()`. An interrupted blend goes on from the louder song, and a pause holds a change that has begun. |
+| `androidApp/.../App.kt` | `// MetroLoop: T139` | Installs `RecapAnalyzer`. |
+
 ### T134: the Ander player on a phone held sideways (upstream hooks)
 
 A phone held sideways keeps the Ander player inside Metrolist's two-column `LandscapePlayerContent`: controls, action row, heart,

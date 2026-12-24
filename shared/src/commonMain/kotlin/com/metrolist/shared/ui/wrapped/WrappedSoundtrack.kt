@@ -15,6 +15,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -62,7 +63,7 @@ fun rememberWrappedSoundtrack(
     }
     LaunchedEffect(soundtrack, chapter, cycleExcerpts) { soundtrack.selectChapter(chapter, cycleExcerpts) }
     LaunchedEffect(soundtrack, chapterSongs) { soundtrack.syncChapterSongs() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { soundtrack.stop() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { soundtrack.onLeave() } // MetroLoop: T136
     DisposableEffect(soundtrack) { onDispose { soundtrack.stop() } }
     return soundtrack
 }
@@ -72,6 +73,9 @@ class WrappedSoundtrack internal constructor(
     private val controller: PlaybackController,
     private val songs: () -> List<SongItem>,
     private val scope: CoroutineScope,
+    // MetroLoop: T136 what the files and the sound come from; tests bring their own.
+    private val openLibrary: (() -> Unit) -> WrappedAudioLibrary = ::createWrappedAudioLibrary,
+    private val openPlayer: (() -> Unit, () -> Unit, () -> Unit, Float) -> WrappedAudioPlayer = ::createWrappedAudioPlayer,
 ) {
     var enabled by mutableStateOf(false)
         private set
@@ -79,6 +83,29 @@ class WrappedSoundtrack internal constructor(
         private set
     var failed by mutableStateOf(false)
         private set
+
+    /** MetroLoop: T136 on, but held: the song keeps its place and the user's own playback stays paused. */
+    var paused by mutableStateOf(false)
+        private set
+
+    /** MetroLoop: T136 the last start gave up. [failed] also stays set when only one page's song could not be fetched. */
+    internal var gaveUp by mutableStateOf(false)
+        private set
+
+    /** MetroLoop: T136 what happens when the app is left; Ander's recap keeps its place while a picture is shared. */
+    internal var onLeave: () -> Unit = { stop() }
+
+    /**
+     * MetroLoop: T136 Ander's recap would rather play a song that is there than wait in silence for the page's own: the opening
+     * song goes on while a later page's song downloads, and another song opens when the page's own cannot be fetched.
+     */
+    internal var anySongFirst = false
+
+    /** MetroLoop: T139 how many different songs are fetched at most. */
+    internal var songLimit = 12
+
+    /** MetroLoop: T139 how one song gives way to the next in Ander's recap; null is Metrolist's own short crossfade. */
+    internal var blend: SoundtrackBlend? = null
     private var allowed by mutableStateOf(false)
     private var playback by mutableStateOf(controller.state.value)
     val available: Boolean
@@ -109,6 +136,13 @@ class WrappedSoundtrack internal constructor(
     private var pendingVoice = 0L
     private var outgoingGain = 1f
     private var incomingGain = 0f
+
+    /** MetroLoop: T139 the next song is loaded but waits for its beat; only its change may start it. */
+    private var incomingWaits = false
+
+    /** MetroLoop: T139 how often the music was paused, and what a change that was paused waits for. */
+    private var pauses = 0
+    private var resumed = CompletableDeferred<Unit>()
     var playingSong by mutableStateOf<SongItem?>(null)
         private set
     private var sessionSongs: List<SongItem> = emptyList()
@@ -147,18 +181,18 @@ class WrappedSoundtrack internal constructor(
         if (enabled && prepared.isNotEmpty() && !cycleExcerpts) {
             val index = songIndexFor(value) ?: return
             if (index == songIndex) return
-            selectionId++
-            transitionJob?.cancel()
-            transitionJob = null
-            pendingVoice = 0L
-            incoming?.close()
-            incoming = null
-            outgoingGain = 1f
-            updateVolume()
-            loading = player == null
-            songIndex = activeIndex
-            playingSong = sessionSongs.getOrNull(activeIndex)
             val pending = prepared[index]
+            if (!isOpening() || (pending.isCompleted && !pending.isCancelled)) { // MetroLoop: T136
+                selectionId++
+                transitionJob?.cancel()
+                transitionJob = null
+                endTransition()
+                if (blend == null || index == activeIndex || !pending.isCompleted || pending.isCancelled) outgoingGain = 1f
+                updateVolume()
+                loading = player == null
+                songIndex = activeIndex
+                playingSong = sessionSongs.getOrNull(activeIndex)
+            }
             if (pending.isCompleted) {
                 if (!pending.isCancelled) changeSong(index) else onChapterDownloadFailed()
                 return
@@ -184,10 +218,43 @@ class WrappedSoundtrack internal constructor(
         }
     }
 
+    /** MetroLoop: T139 a song's file, and word of it to [blend]. */
+    private suspend fun WrappedAudioLibrary.fetch(song: SongItem): String {
+        val path = prepare(song)
+        val session = sessionDownloadScope
+        if (session != null) blend?.songReady(session, song, path) { songs().drop(chapter).map { it.id } }
+        return path
+    }
+
     private fun onChapterDownloadFailed() {
         failed = true
+        if (isOpening()) return // MetroLoop: T136
         if (player == null) fail() else loading = false
     }
+
+    /**
+     * MetroLoop: T139 leaves a change that is not finished. A blend lasts long enough to be interrupted often, so whichever song is
+     * the louder one goes on from the level it has; Metrolist's short crossfade returns to the old song.
+     */
+    private fun endTransition() {
+        val next = incoming
+        if (blend != null && next != null && incomingGain > outgoingGain) {
+            player?.close()
+            player = next
+            activeIndex = songIndex
+            activeVoice = pendingVoice
+            outgoingGain = incomingGain
+        } else {
+            next?.close()
+            if (blend == null) outgoingGain = 1f
+        }
+        incoming = null
+        incomingGain = 0f
+        pendingVoice = 0L
+    }
+
+    /** MetroLoop: T136 the first song is there and about to sound. */
+    private fun isOpening() = anySongFirst && player == null && transitionJob?.isActive == true
 
     internal fun syncChapterSongs() {
         if (!enabled) return
@@ -196,7 +263,7 @@ class WrappedSoundtrack internal constructor(
             songs()
                 .distinctBy { it.id }
                 .filter { it.id !in knownIds }
-                .take((12 - sessionSongs.size).coerceAtLeast(0))
+                .take((songLimit - sessionSongs.size).coerceAtLeast(0))
         if (additions.isNotEmpty()) {
             sessionSongs = sessionSongs + additions
             if (prepared.isNotEmpty()) {
@@ -209,7 +276,7 @@ class WrappedSoundtrack internal constructor(
                         additions.map { song ->
                             dlScope.async {
                                 try {
-                                    slots.withPermit { files.prepare(song) }
+                                    slots.withPermit { files.fetch(song) }
                                 } catch (error: CancellationException) {
                                     throw error
                                 } catch (error: Exception) {
@@ -225,15 +292,42 @@ class WrappedSoundtrack internal constructor(
         if (!cycleExcerpts) selectChapter(chapter, false)
     }
 
-    fun toggle() {
+    /** MetroLoop: T136 silence without ending the session, so the user's own playback does not start in the middle of the story. */
+    internal fun pause() {
+        if (!enabled || paused) return
+        // While the opening song downloads nothing was paused yet, so there is nothing to hold.
+        if (normalPlayback == null) return stop()
+        paused = true
+        pauses++
+        resumed = CompletableDeferred()
+        player?.pause()
+        incoming?.pause()
+    }
+
+    /** MetroLoop: T136 goes on where [pause] stopped. */
+    internal fun resume() {
+        if (!enabled || !paused) return
+        paused = false
+        player?.play()
+        if (!incomingWaits) incoming?.play()
+        resumed.complete(Unit)
+    }
+
+    private suspend fun whilePaused() {
+        while (paused) resumed.await()
+    }
+
+    /** MetroLoop: T136 [mayStart] is asked again once the opening song is there; when it says no, nothing was touched. */
+    fun toggle(mayStart: () -> Boolean = { true }) {
         if (enabled) {
             stop()
             return
         }
-        if (!available) return
+        if (!available || !mayStart()) return
         failed = false
+        gaveUp = false // MetroLoop: T136
         val session = ++sessionId
-        sessionSongs = songs().distinctBy { it.id }.take(12)
+        sessionSongs = songs().distinctBy { it.id }.take(songLimit)
         sessionSlots = Semaphore(2)
         sessionDownloadScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         enabled = true
@@ -245,26 +339,34 @@ class WrappedSoundtrack internal constructor(
             scope.launch {
                 try {
                     val files =
-                        createWrappedAudioLibrary {
+                        openLibrary {
                             scope.launch { if (session == sessionId) stop(resume = false) }
                         }
                     library = files
                     supervisorScope {
                         // Normal playback keeps going while the opening song downloads alone, so the switch is immediate.
-                        var first = async { files.prepare(sessionSongs[songIndex]) }
+                        var first = async { files.fetch(sessionSongs[songIndex]) }
+                        val tried = mutableMapOf(songIndex to first) // MetroLoop: T139
                         first.join()
                         if (!enabled || session != sessionId) return@supervisorScope
                         var attempts = 1
-                        while (first.isCancelled && cycleExcerpts && attempts < sessionSongs.size) {
+                        // MetroLoop: T136 a few only, so that without a connection it gives up soon
+                        val most = if (cycleExcerpts) sessionSongs.size else minOf(OPENING_TRIES, sessionSongs.size)
+                        while (first.isCancelled && (cycleExcerpts || anySongFirst) && attempts < most) {
                             failed = true
                             songIndex = (songIndex + 1) % sessionSongs.size
-                            first = async { files.prepare(sessionSongs[songIndex]) }
+                            first = async { files.fetch(sessionSongs[songIndex]) }
+                            tried[songIndex] = first
                             first.join()
                             if (!enabled || session != sessionId) return@supervisorScope
                             attempts++
                         }
                         if (first.isCancelled) {
                             fail()
+                            return@supervisorScope
+                        }
+                        if (!mayStart()) {
+                            stop(resume = false)
                             return@supervisorScope
                         }
                         normalPlayback = controller.state.value
@@ -284,14 +386,20 @@ class WrappedSoundtrack internal constructor(
                         }
                         files.activate()
                         val slots = sessionSlots ?: Semaphore(2).also { sessionSlots = it }
+                        // MetroLoop: T136 the page that shows now and the ones after it first, then the ones before it
+                        val from = if (anySongFirst) songIndexFor(chapter) ?: 0 else 0
                         prepared =
-                            sessionSongs.indices.map { index ->
-                                if (index == songIndex) {
-                                    first
-                                } else {
-                                    async { slots.withPermit { files.prepare(sessionSongs[index]) } }
-                                }
-                            }
+                            sessionSongs.indices
+                                .sortedBy { (it - from).mod(sessionSongs.size) }
+                                .associateWith { index ->
+                                    if (index == songIndex) {
+                                        first
+                                    } else {
+                                        // MetroLoop: T139 a song that failed just now is not fetched again
+                                        tried[index]?.takeIf { anySongFirst }
+                                            ?: async { slots.withPermit { files.fetch(sessionSongs[index]) } }
+                                    }
+                                }.let { files -> sessionSongs.indices.map(files::getValue) }
                         changeSong(songIndex)
                         // The reader may have moved on while the opening song downloaded.
                         if (!cycleExcerpts) selectChapter(chapter, false)
@@ -320,13 +428,12 @@ class WrappedSoundtrack internal constructor(
         if (!enabled || prepared.isEmpty() || (!restart && index == activeIndex && transitionJob?.isActive != true)) return
         val session = sessionId
         val selection = ++selectionId
-        songIndex = index
-        pendingVoice = 0L
-        incoming?.close()
-        incoming = null
         transitionJob?.cancel()
-        outgoingGain = 1f
+        endTransition()
+        songIndex = index
         updateVolume()
+        val outgoingFrom = outgoingGain // MetroLoop: T139 below 1 only when a blend was interrupted
+        val turnedInSilence = paused // MetroLoop: T139
         excerptJob?.cancel()
         transitionJob =
             scope.launch {
@@ -356,8 +463,8 @@ class WrappedSoundtrack internal constructor(
                     val voiceTransition = currentCoroutineContext()[Job]
                     pendingVoice = voice
                     val current =
-                        createWrappedAudioPlayer(
-                            onEnded = {
+                        openPlayer(
+                            {
                                 scope.launch {
                                     voiceTransition?.join()
                                     val currentTransition = transitionJob
@@ -369,7 +476,7 @@ class WrappedSoundtrack internal constructor(
                                     }
                                 }
                             },
-                            onFailure = {
+                            {
                                 scope.launch {
                                     if (session == sessionId &&
                                         (activeVoice == voice || pendingVoice == voice)
@@ -378,7 +485,7 @@ class WrappedSoundtrack internal constructor(
                                     }
                                 }
                             },
-                            onInterrupted = {
+                            {
                                 scope.launch {
                                     if (session == sessionId &&
                                         (activeVoice == voice || pendingVoice == voice)
@@ -387,23 +494,47 @@ class WrappedSoundtrack internal constructor(
                                     }
                                 }
                             },
-                            volume = 0f,
+                            0f,
                         )
                     next = current
                     incoming = current
                     incomingGain = 0f
-                    outgoingGain = 1f
+                    incomingWaits = true // MetroLoop: T139
                     updateVolume()
                     current.prepare(path)
-                    current.play()
                     playingSong = sessionSongs[index]
                     loading = false
                     val previous = player
-                    if (previous != null) {
-                        val start = TimeSource.Monotonic.markNow()
+                    val onBeat = blend?.let { startInto(it, current, previous, sessionSongs[index].id, turnedInSilence) } // MetroLoop: T139
+                    // MetroLoop: T139 a page turned while paused swaps the songs unheard; any other change waits for the music to go on.
+                    val unheard = turnedInSilence && paused
+                    if (previous != null && !unheard) whilePaused()
+                    incomingWaits = false
+                    if (!paused) current.play() // MetroLoop: T136
+                    if (unheard) {
+                        previous?.close()
+                    } else if (previous != null) {
+                        var start = TimeSource.Monotonic.markNow()
+                        var before = 0L // MetroLoop: T139 how much of the blend was heard before a pause
+                        var seenPauses = pauses
+                        val length = (blend?.lengthMs ?: 800L).toFloat()
+                        var measured = onBeat == null
                         do {
-                            val progress = (start.elapsedNow().inWholeMilliseconds / 800f).coerceIn(0f, 1f)
-                            outgoingGain = cos(progress * PI.toFloat() / 2f)
+                            if (pauses != seenPauses) { // MetroLoop: T139
+                                before += start.elapsedNow().inWholeMilliseconds
+                                measured = true
+                                whilePaused()
+                                seenPauses = pauses
+                                start = TimeSource.Monotonic.markNow()
+                            }
+                            val elapsed = before + start.elapsedNow().inWholeMilliseconds
+                            val progress = (elapsed / length).coerceIn(0f, 1f)
+                            if (!measured && elapsed >= SETTLED_MS) {
+                                measured = true
+                                val moved = current.positionMs()?.minus(checkNotNull(onBeat))
+                                if (moved != null) blend?.started(elapsed, moved)
+                            }
+                            outgoingGain = outgoingFrom * cos(progress * PI.toFloat() / 2f)
                             incomingGain = sin(progress * PI.toFloat() / 2f)
                             updateVolume()
                             if (progress == 1f) break
@@ -432,7 +563,7 @@ class WrappedSoundtrack internal constructor(
                 } catch (_: Exception) {
                     if (session == sessionId) fail()
                 } finally {
-                    next?.close()
+                    if (next !== player) next?.close() // MetroLoop: T139 endTransition may have kept it
                     if (session == sessionId && selection == selectionId) {
                         if (incoming === next) incoming = null
                         pendingVoice = 0L
@@ -441,6 +572,36 @@ class WrappedSoundtrack internal constructor(
                     }
                 }
             }
+    }
+
+    /**
+     * MetroLoop: T139 puts [next] at its strong point and holds it for the beat of the song that plays. The page has turned
+     * already; only the sound waits. After a pause it looks for the next beat again. Returns where it starts when it was held for
+     * a beat.
+     */
+    private suspend fun startInto(
+        blend: SoundtrackBlend,
+        next: WrappedAudioPlayer,
+        playing: WrappedAudioPlayer?,
+        songId: String,
+        turnedInSilence: Boolean,
+    ): Long? {
+        val from = blend.startMs(songId) ?: return null
+        if (!next.startAt(from)) return null
+        val playingId = sessionSongs.getOrNull(activeIndex)?.id
+        if (playing == null || playingId == null || (turnedInSilence && paused)) return null
+        var seenPauses = if (paused) null else pauses
+        while (true) {
+            whilePaused()
+            if (seenPauses != pauses) {
+                seenPauses = pauses
+                delay(SETTLED_MS) // The song that plays has to find its pace again, or its position tells the beat wrong.
+                continue
+            }
+            val wait = playing.positionMs()?.let { blend.waitMs(playingId, it) } ?: return null
+            delay(wait)
+            if (seenPauses == pauses) return from
+        }
     }
 
     // Read the report's current chapter songs, so chapters added by a later refresh map to their own song.
@@ -463,6 +624,7 @@ class WrappedSoundtrack internal constructor(
     private fun fail() {
         if (!enabled) return
         failed = true
+        gaveUp = true // MetroLoop: T136
         stop()
     }
 
@@ -482,6 +644,7 @@ class WrappedSoundtrack internal constructor(
         sessionId++
         enabled = false
         loading = false
+        paused = false // MetroLoop: T136
         job?.cancel()
         job = null
         transitionJob?.cancel()
@@ -490,6 +653,7 @@ class WrappedSoundtrack internal constructor(
         excerptJob = null
         prepared.forEach { it.cancel() }
         prepared = emptyList()
+        blend?.ended() // MetroLoop: T139
         sessionDownloadScope?.cancel()
         sessionDownloadScope = null
         sessionSlots = null
@@ -514,10 +678,55 @@ class WrappedSoundtrack internal constructor(
     }
 }
 
+/** MetroLoop: T136 how many songs may be tried before the music gives up. */
+private const val OPENING_TRIES = 3
+
+/** MetroLoop: T139 a new song has found its pace this long after its start. */
+private const val SETTLED_MS = 700L
+
+/** MetroLoop: T139 how one page's song gives way to the next (RecapBlend.kt). */
+internal interface SoundtrackBlend {
+    val lengthMs: Long
+
+    /** [song]'s file is at [path] while [scope] is alive; [order] gives the songs from the page that shows now on. */
+    fun songReady(
+        scope: CoroutineScope,
+        song: SongItem,
+        path: String,
+        order: () -> List<String>,
+    )
+
+    /** Where the song starts; null for its beginning, without waiting for a beat. */
+    fun startMs(songId: String): Long?
+
+    /** How long to hold the next song while [playingId] is at [positionMs]; null for not at all. */
+    fun waitMs(
+        playingId: String,
+        positionMs: Long,
+    ): Long?
+
+    /** [elapsedMs] after its start the song has moved [movedMs]; the difference is this device's start delay. */
+    fun started(
+        elapsedMs: Long,
+        movedMs: Long,
+    )
+
+    /** The music is over and its files are about to go. */
+    fun ended()
+}
+
 internal interface WrappedAudioPlayer {
     suspend fun prepare(path: String)
 
     fun play()
+
+    fun pause() // MetroLoop: T136
+
+    /** MetroLoop: T139 moves a prepared song to [positionMs]; false where that is not supported. */
+    suspend fun startAt(positionMs: Long): Boolean = false
+
+    /** MetroLoop: T139 null where it is not known. */
+    fun positionMs(): Long? = null
 
     fun setVolume(volume: Float)
 

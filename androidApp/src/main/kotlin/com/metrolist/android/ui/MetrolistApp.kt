@@ -1495,8 +1495,10 @@ fun MetrolistApp(
                             rememberLiveBackdrop(
                                 material = homeBarMaterial,
                                 blurSupported = homeBarBlurSupported,
-                                // MetroLoop: T42, T138 the rail has no blur
-                                barVisible = shouldRenderMiniPlayer || (shouldShowNavigationBar && !sidewaysOn) || homeButtonInBar,
+                                // MetroLoop: T42, T136, T138 the rail has no blur
+                                barVisible =
+                                    !immersiveContent.value &&
+                                        (shouldRenderMiniPlayer || (shouldShowNavigationBar && !sidewaysOn) || homeButtonInBar),
                                 playerOpen = { playerBottomSheetState.progress > 0f },
                             )
                         } else {
@@ -1856,39 +1858,42 @@ fun MetrolistApp(
                                 customBottomBar =
                                     if (homePageLook != null && homeBarPaint != null) {
                                         { items, selectedKey, onSelect, itemModifier ->
-                                            HomeBar(
-                                                look = homePageLook,
-                                                shape = homeBarShape,
-                                                material = homeBarMaterial,
-                                                paint = homeBarPaint,
-                                                coverUrl = currentSong?.previewThumbnailUrl,
-                                                hasMusic = shouldRenderMiniPlayer,
-                                                miniPlayerHeight = miniPlayerHeight,
-                                                tabsHeight = homeBarTabsHeight,
-                                                tabsShown = { navigationVisibilityProgress.value },
-                                                systemBottom = homeBarSystemBottom,
-                                                sheetValue = { playerBottomSheetState.value + homeBarSheetOffsetNow() },
-                                                sheetProgress = { playerBottomSheetState.progress },
-                                                items = items,
-                                                selectedKey = selectedKey,
-                                                onSelect = onSelect,
-                                                itemModifier = itemModifier,
-                                                backdrop = homeBarBackdrop, // MetroLoop: T41
-                                                // MetroLoop: T42 the Home tab, kept at the bar's start while the tabs fold
-                                                homeItem =
-                                                    if (homeButtonInBar) {
-                                                        items.firstOrNull { it.key == Screen.Home }
-                                                    } else {
-                                                        null
-                                                    },
-                                                showNames = homeBarNames, // MetroLoop: T48
-                                                sideButton = homeSideButton, // MetroLoop: T58
-                                                // MetroLoop: T114
-                                                search = HomeBarSearchHolder[homeBarSearchPlace],
-                                                searchRoom = homeBarSearchRoom,
-                                                searchShown = { homeBarSearchShown.value },
-                                                progress = homeBarProgress.takeIf { homePageLook.style == HomeStyle.HOME_B },
-                                            )
+                                            // MetroLoop: T136 a full-screen page has no bar, as it has no mini player
+                                            if (!immersiveContent.value) {
+                                                HomeBar(
+                                                    look = homePageLook,
+                                                    shape = homeBarShape,
+                                                    material = homeBarMaterial,
+                                                    paint = homeBarPaint,
+                                                    coverUrl = currentSong?.previewThumbnailUrl,
+                                                    hasMusic = shouldRenderMiniPlayer,
+                                                    miniPlayerHeight = miniPlayerHeight,
+                                                    tabsHeight = homeBarTabsHeight,
+                                                    tabsShown = { navigationVisibilityProgress.value },
+                                                    systemBottom = homeBarSystemBottom,
+                                                    sheetValue = { playerBottomSheetState.value + homeBarSheetOffsetNow() },
+                                                    sheetProgress = { playerBottomSheetState.progress },
+                                                    items = items,
+                                                    selectedKey = selectedKey,
+                                                    onSelect = onSelect,
+                                                    itemModifier = itemModifier,
+                                                    backdrop = homeBarBackdrop, // MetroLoop: T41
+                                                    // MetroLoop: T42 the Home tab, kept at the bar's start while the tabs fold
+                                                    homeItem =
+                                                        if (homeButtonInBar) {
+                                                            items.firstOrNull { it.key == Screen.Home }
+                                                        } else {
+                                                            null
+                                                        },
+                                                    showNames = homeBarNames, // MetroLoop: T48
+                                                    sideButton = homeSideButton, // MetroLoop: T58
+                                                    // MetroLoop: T114
+                                                    search = HomeBarSearchHolder[homeBarSearchPlace],
+                                                    searchRoom = homeBarSearchRoom,
+                                                    searchShown = { homeBarSearchShown.value },
+                                                    progress = homeBarProgress.takeIf { homePageLook.style == HomeStyle.HOME_B },
+                                                )
+                                            }
                                         }
                                     } else {
                                         null
@@ -2354,7 +2359,7 @@ fun MetrolistApp(
                             }
                             // MetroLoop: T42 a deep page that hides its tabs keeps Home beside its own back arrow
                             if (homeBesideBack && !isPlayerExpandedOrExpanding && homePageLook != null &&
-                                homeBarPaint != null
+                                homeBarPaint != null && !immersiveContent.value // MetroLoop: T136
                             ) {
                                 FloatingHomeButton(
                                     item =

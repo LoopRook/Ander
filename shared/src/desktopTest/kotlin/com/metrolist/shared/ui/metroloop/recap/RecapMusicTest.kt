@@ -1,0 +1,732 @@
+// MetroLoop (Metrolist fork), GPL-3.0.
+package com.metrolist.shared.ui.metroloop.recap
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.playback.PlaybackController
+import com.metrolist.shared.ui.playback.PlaybackUiState
+import com.metrolist.shared.ui.wrapped.SoundtrackBlend
+import com.metrolist.shared.ui.wrapped.WrappedAudioLibrary
+import com.metrolist.shared.ui.wrapped.WrappedAudioPlayer
+import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Proxy
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+/** The recap's music starts by itself, pauses and goes on, and gives the user's own playback back. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RecapMusicTest {
+    private val own = song("own")
+    private var songs = listOf(song("first"), song("second"))
+
+    private fun song(id: String) = SongItem(id, "Song $id", null, emptyList(), null)
+
+    private inner class Voice : WrappedAudioPlayer {
+        var path = ""
+        var sounds = false
+        var starts = 0
+        var loudness = 0f
+        var startedAt = 0L
+        var closed = false
+
+        override suspend fun prepare(path: String) {
+            this.path = path
+        }
+
+        override fun play() {
+            sounds = true
+            starts++
+        }
+
+        override fun pause() {
+            sounds = false
+        }
+
+        override suspend fun startAt(positionMs: Long): Boolean {
+            startedAt = positionMs
+            return true
+        }
+
+        override fun positionMs(): Long = 10_000
+
+        override fun setVolume(volume: Float) {
+            loudness = volume
+        }
+
+        override fun close() {
+            sounds = false
+            closed = true
+        }
+    }
+
+    /** Songs that start five seconds in, on a beat that is [waitMs] away. */
+    private class OnTheBeat(
+        private val waitMs: Long?,
+        override val lengthMs: Long = QUICK_MS,
+    ) : SoundtrackBlend {
+        val ready = mutableListOf<String>()
+        var ends = 0
+        var measured = 0
+
+        override fun songReady(
+            scope: CoroutineScope,
+            song: SongItem,
+            path: String,
+            order: () -> List<String>,
+        ) {
+            ready += song.id
+        }
+
+        override fun startMs(songId: String): Long = 5_000
+
+        override fun waitMs(
+            playingId: String,
+            positionMs: Long,
+        ): Long? = waitMs
+
+        override fun started(
+            elapsedMs: Long,
+            movedMs: Long,
+        ) {
+            measured++
+        }
+
+        override fun ended() {
+            ends++
+        }
+    }
+
+    private inner class Story(
+        private val test: TestScope,
+        ownPlaying: Boolean,
+        blend: SoundtrackBlend,
+    ) {
+        val state = MutableStateFlow(PlaybackUiState(currentSong = own, isPlaying = ownPlaying, queue = listOf(own)))
+        var commands = 0L
+        var inFront by mutableStateOf(true)
+        var phoneBusy = false
+        var offline = false
+        var focusRefused = false
+        var download: CompletableDeferred<Unit>? = null
+
+        /** Songs that cannot be fetched, and songs that take until they are let through. */
+        val broken = mutableSetOf<String>()
+        val slow = mutableMapOf<String, CompletableDeferred<Unit>>()
+        val voices = mutableListOf<Voice>()
+        val fetched = mutableListOf<String>()
+
+        val controller =
+            Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PlaybackController::class.java)) { proxy, method, args ->
+                when (method.name) {
+                    "getState", "getPresentationState" -> {
+                        state
+                    }
+
+                    "getPlaybackVolume" -> {
+                        MutableStateFlow(1f)
+                    }
+
+                    "getPlaybackCommandGeneration" -> {
+                        commands
+                    }
+
+                    "togglePlayPause" -> {
+                        commands++
+                        state.value = state.value.copy(isPlaying = !state.value.isPlaying)
+                        null
+                    }
+
+                    "hashCode" -> {
+                        1
+                    }
+
+                    "equals" -> {
+                        proxy === args[0]
+                    }
+
+                    "toString" -> {
+                        "player"
+                    }
+
+                    else -> {
+                        if (method.isDefault) InvocationHandler.invokeDefault(proxy, method, *(args ?: emptyArray())) else null
+                    }
+                }
+            } as PlaybackController
+
+        private val library =
+            object : WrappedAudioLibrary {
+                override suspend fun prepare(song: SongItem): String {
+                    fetched += song.id
+                    download?.await()
+                    slow[song.id]?.await()
+                    check(!offline && song.id !in broken)
+                    return song.id
+                }
+
+                override fun activate() = check(!focusRefused)
+
+                override fun close() = Unit
+            }
+
+        val soundtrack =
+            WrappedSoundtrack(
+                controller,
+                { songs },
+                test.backgroundScope,
+                { library },
+                { _, _, _, _ -> Voice().also { voices += it } },
+            ).also { it.setAllowed(true) }
+        val music = RecapMusic(soundtrack, controller, blend) { phoneBusy }
+        val sounding get() = voices.filter { it.sounds }.map { it.path }
+        val ownPlays get() = state.value.isPlaying
+
+        init {
+            // As rememberWrappedSoundtrack does around the real pages.
+            test.backgroundScope.launch { state.collect { soundtrack.onPlaybackChanged(it) } }
+            test.runCurrent()
+        }
+
+        fun open() {
+            test.backgroundScope.launch { music.startByItself { inFront } }
+            settle()
+        }
+
+        /** Shares a page: the sheet opens, the chosen app covers the story, and the user comes back. */
+        fun share(meanwhile: () -> Unit = {}) {
+            test.backgroundScope.launch { music.whileSharing { true } }
+            settle()
+            soundtrack.onLeave()
+            settle()
+            meanwhile()
+            settle()
+            music.back()
+            settle()
+        }
+
+        /** A change that never ends must fail its test, not hold up all of them. */
+        private fun patience() = TimeSource.Monotonic.markNow() + 20.seconds
+
+        fun passes(millis: Long) {
+            test.advanceTimeBy(millis)
+            test.runCurrent()
+        }
+
+        /** Lets the change to the next song run until [until], a little at a time. */
+        fun blendUntil(until: () -> Boolean) {
+            val limit = patience()
+            while (!until()) {
+                check(limit.hasNotPassedNow()) { "The blend never got there" }
+                test.advanceTimeBy(20)
+                test.runCurrent()
+                Thread.sleep(2)
+            }
+        }
+
+        fun settle() {
+            Snapshot.sendApplyNotifications()
+            test.runCurrent()
+            // The change from one song to the next is timed by the clock on the wall.
+            val limit = patience()
+            while (soundtrack.loading || voices.count { !it.closed } > 1) {
+                check(limit.hasNotPassedNow()) { "The music never settled" }
+                if (download?.isCompleted == false || (voices.all { it.closed } && slow.values.any { !it.isCompleted })) break
+                test.advanceTimeBy(20)
+                Thread.sleep(1)
+            }
+            test.runCurrent()
+        }
+    }
+
+    private fun story(
+        ownPlaying: Boolean = false,
+        blend: SoundtrackBlend = RecapBlend(QUICK_MS, null),
+        test: Story.() -> Unit,
+    ) = runTest { Story(this, ownPlaying, blend).test() }
+
+    @Test
+    fun theMusicStartsWhenTheStoryOpens() =
+        story {
+            open()
+            assertEquals(listOf("first"), sounding)
+            assertTrue(music.playing)
+        }
+
+    @Test
+    fun ownPlaybackWaitsAndGoesOnAfterTheStory() =
+        story(ownPlaying = true) {
+            open()
+            assertFalse(ownPlays)
+            assertEquals(listOf("first"), sounding)
+            soundtrack.stop()
+            assertTrue(ownPlays)
+            assertEquals(emptyList(), sounding)
+        }
+
+    @Test
+    fun ownPlaybackThatWasPausedStaysPaused() =
+        story {
+            open()
+            soundtrack.stop()
+            assertFalse(ownPlays)
+        }
+
+    @Test
+    fun theButtonPausesAndGoesOnWithTheSameSong() =
+        story(ownPlaying = true) {
+            open()
+            music.tap()
+            settle()
+            assertFalse(music.playing)
+            assertEquals(emptyList(), sounding)
+            assertFalse(ownPlays, "the user's own song must not start in the middle of the story")
+            music.tap()
+            settle()
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1, voices.size, "the same voice goes on, not a new one from the start")
+            soundtrack.stop()
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun leavingWhilePausedGivesOwnPlaybackBack() =
+        story(ownPlaying = true) {
+            open()
+            music.tap()
+            soundtrack.stop()
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun aPageTurnedWhilePausedStaysSilentUntilTheMusicGoesOn() =
+        story {
+            open()
+            music.tap()
+            soundtrack.selectChapter(1, false)
+            settle()
+            assertEquals(emptyList(), sounding)
+            music.tap()
+            settle()
+            assertEquals(listOf("second"), sounding)
+        }
+
+    @Test
+    fun aTapWhileTheFirstSongLoadsCallsTheMusicOff() =
+        story(ownPlaying = true) {
+            download = CompletableDeferred()
+            open()
+            assertTrue(music.loading)
+            music.tap()
+            download?.complete(Unit)
+            settle()
+            assertFalse(music.playing)
+            assertTrue(ownPlays)
+            assertEquals(0, voices.size)
+        }
+
+    @Test
+    fun withoutAConnectionItIsSilentAndSaysNothing() =
+        story(ownPlaying = true) {
+            offline = true
+            open()
+            assertFalse(music.playing)
+            assertFalse(music.failed)
+            assertTrue(ownPlays)
+            music.tap()
+            settle()
+            assertTrue(music.failed, "someone who asked for the music is told")
+        }
+
+    @Test
+    fun duringACallNothingStarts() =
+        story {
+            phoneBusy = true
+            open()
+            assertFalse(soundtrack.enabled)
+            assertFalse(music.failed)
+        }
+
+    @Test
+    fun duringACallTheButtonStartsNothingEither() =
+        story {
+            phoneBusy = true
+            music.tap()
+            settle()
+            assertFalse(soundtrack.enabled)
+            phoneBusy = false
+            music.tap()
+            settle()
+            music.tap()
+            phoneBusy = true
+            music.tap()
+            assertEquals(emptyList(), sounding)
+            phoneBusy = false
+            music.tap()
+            assertEquals(listOf("first"), sounding)
+        }
+
+    @Test
+    fun aCallThatComesDuringTheDownloadKeepsItSilent() =
+        story(ownPlaying = true) {
+            download = CompletableDeferred()
+            open()
+            phoneBusy = true
+            download?.complete(Unit)
+            settle()
+            assertFalse(soundtrack.enabled)
+            assertTrue(ownPlays)
+            assertEquals(0L, commands, "the user's own playback was not touched")
+        }
+
+    @Test
+    fun aRefusedAudioFocusIsSilentAndGivesOwnPlaybackBack() =
+        story(ownPlaying = true) {
+            focusRefused = true
+            open()
+            assertEquals(emptyList(), sounding)
+            assertFalse(music.failed)
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun itWaitsUntilTheStoryIsInFrontButNotForLong() =
+        story {
+            inFront = false
+            open()
+            assertFalse(soundtrack.enabled)
+            inFront = true
+            settle()
+            assertEquals(listOf("first"), sounding)
+        }
+
+    @Test
+    fun aStoryThatWasNotInFrontInTimeStaysSilent() =
+        runTest {
+            Story(this, false, RecapBlend(QUICK_MS, null)).run {
+                inFront = false
+                open()
+                advanceTimeBy(10_001)
+                inFront = true
+                settle()
+                assertFalse(soundtrack.enabled)
+            }
+        }
+
+    @Test
+    fun aSongTheUserPlayedMeanwhileIsNotTakenOver() =
+        story {
+            inFront = false
+            open()
+            controller.togglePlayPause()
+            inFront = true
+            settle()
+            assertFalse(soundtrack.enabled)
+            assertTrue(ownPlays)
+        }
+
+    /** The owner's bug: a page whose song cannot be fetched is no reason to say that the music failed after a break. */
+    @Test
+    fun aPageWithoutItsSongIsNoFailureAfterABreak() =
+        story {
+            broken += "second"
+            music.tap()
+            settle()
+            soundtrack.selectChapter(1, false)
+            settle()
+            assertEquals(listOf("first"), sounding, "the last page's song goes on")
+            soundtrack.stop()
+            assertFalse(music.failed)
+        }
+
+    @Test
+    fun onAPageWhoseSongCannotBeFetchedAnotherOnePlays() =
+        story(ownPlaying = true) {
+            broken += "first"
+            open()
+            assertEquals(listOf("second"), sounding)
+            assertEquals(1, fetched.count { it == "first" }, "a song that just failed is not fetched again")
+            soundtrack.stop()
+            music.tap()
+            settle()
+            assertEquals(listOf("second"), sounding)
+            assertFalse(music.failed)
+        }
+
+    /** The owner's bug: the opening song was ready, but the story had moved on, and it was thrown away for one still to come. */
+    @Test
+    fun aSongThatIsReadyPlaysWhileTheNextPagesSongIsFetched() =
+        story {
+            download = CompletableDeferred()
+            slow["second"] = CompletableDeferred()
+            open()
+            soundtrack.selectChapter(1, false)
+            download?.complete(Unit)
+            settle()
+            assertEquals(listOf("first"), sounding)
+            slow.getValue("second").complete(Unit)
+            settle()
+            assertEquals(listOf("second"), sounding)
+        }
+
+    @Test
+    fun afterAShareTheMusicGoesOnWhereItWas() =
+        story(ownPlaying = true) {
+            open()
+            share {
+                assertEquals(emptyList(), sounding)
+                assertFalse(ownPlays, "the user's own song must not start under the share sheet")
+            }
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1, voices.size, "the same voice goes on, nothing is fetched again")
+            assertFalse(music.failed)
+            soundtrack.stop()
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun musicThatWasPausedStaysPausedAfterAShare() =
+        story {
+            open()
+            music.tap()
+            share()
+            assertEquals(emptyList(), sounding)
+            assertFalse(music.failed)
+            music.tap()
+            settle()
+            assertEquals(listOf("first"), sounding)
+        }
+
+    /** The app that was shared to played a video, which takes the sound away from Ander. */
+    @Test
+    fun musicThatAnotherAppEndedStartsAgainAfterAShare() =
+        story {
+            open()
+            share { soundtrack.stop(resume = false) }
+            assertEquals(listOf("first"), sounding)
+            assertFalse(music.failed)
+        }
+
+    @Test
+    fun aSongTheUserPlayedDuringAShareIsNotTakenOver() =
+        story {
+            open()
+            share {
+                soundtrack.stop(resume = false)
+                controller.togglePlayPause()
+            }
+            assertEquals(emptyList(), sounding)
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun duringACallTheMusicWaitsForATapAfterAShare() =
+        story {
+            open()
+            share { phoneBusy = true }
+            assertEquals(emptyList(), sounding)
+            assertFalse(music.failed)
+        }
+
+    /** Leaving any other way still ends the music and gives the user's own playback back, also after an earlier share. */
+    @Test
+    fun leavingWithoutSharingStillEndsTheMusic() =
+        story(ownPlaying = true) {
+            open()
+            share()
+            soundtrack.onLeave()
+            assertTrue(ownPlays)
+            music.back()
+            settle()
+            assertEquals(emptyList(), sounding)
+            assertFalse(music.failed)
+        }
+
+    @Test
+    fun aShareThatDidNotOpenIsNoTrip() =
+        story(ownPlaying = true) {
+            open()
+            runCatchingShare()
+            soundtrack.onLeave()
+            assertTrue(ownPlays)
+        }
+
+    /** T139: fifteen pages can have fifteen songs. */
+    @Test
+    fun everyPageCanHaveItsOwnSong() {
+        songs = RecapChapter.entries.map { song(it.name) }
+        story {
+            open()
+            soundtrack.selectChapter(songs.lastIndex, false)
+            settle()
+            assertEquals(listOf(songs.last().id), sounding)
+        }
+    }
+
+    @Test
+    fun theNextSongWaitsForTheBeatAndStartsAtItsStrongPoint() {
+        val blend = OnTheBeat(400)
+        story(blend = blend) {
+            open()
+            assertEquals(5_000, voices.single().startedAt)
+            assertEquals(setOf("first", "second"), blend.ready.toSet())
+            soundtrack.selectChapter(1, false)
+            // The page has turned; the song that plays goes on alone until its beat.
+            passes(399)
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1f, voices.first().loudness)
+            passes(2)
+            assertEquals(listOf("first", "second"), sounding)
+            assertEquals(5_000, voices.last().startedAt)
+            settle()
+            assertEquals(listOf("second"), sounding)
+            soundtrack.stop()
+            assertEquals(1, blend.ends)
+        }
+    }
+
+    @Test
+    fun withoutABeatNearbyTheNextSongStartsAtOnce() =
+        story(blend = OnTheBeat(null)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(1)
+            assertEquals(listOf("first", "second"), sounding)
+        }
+
+    @Test
+    fun aPauseWhileTheNextSongWaitsForItsBeatHoldsTheChange() =
+        story(blend = OnTheBeat(400)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(200)
+            music.tap()
+            passes(5_000)
+            assertEquals(emptyList(), sounding)
+            assertEquals(listOf(false, false), voices.map { it.closed }, "the song that was heard is still there")
+            assertEquals(1f, voices.first().loudness)
+            music.tap()
+            passes(1)
+            assertEquals(listOf("first"), sounding, "the next song still waits for a beat")
+            // The song that plays finds its pace, and then the beat is looked up again.
+            passes(1_097)
+            assertEquals(listOf("first"), sounding)
+            passes(5)
+            assertEquals(listOf("first", "second"), sounding)
+            settle()
+            assertEquals(listOf("second"), sounding)
+        }
+
+    /** A tap to pause and one to go on, both before the beat came. */
+    @Test
+    fun aShortPauseBeforeTheBeatDoesNotStartTheNextSongEarly() =
+        story(blend = OnTheBeat(400)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(100)
+            music.tap()
+            passes(100)
+            music.tap()
+            passes(250)
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1, voices.sumOf { it.starts } - 1, "only the first song went on")
+            settle()
+            assertEquals(listOf("second"), sounding)
+        }
+
+    @Test
+    fun aPauseInABlendHoldsBothSongsAndIsNoMeasureOfThePhone() {
+        val blend = OnTheBeat(0, lengthMs = 1_200)
+        story(blend = blend) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > 0.1f }
+            music.tap()
+            passes(40)
+            val levels = voices.map { it.loudness }
+            // Longer than the whole blend, on the clock on the wall that it goes by.
+            Thread.sleep(1_300)
+            passes(5_000)
+            assertEquals(emptyList(), sounding)
+            assertEquals(listOf(false, false), voices.map { it.closed })
+            assertEquals(levels, voices.map { it.loudness })
+            music.tap()
+            passes(1)
+            assertEquals(listOf("first", "second"), sounding)
+            assertTrue(voices[1].loudness < 0.9f, "the blend goes on where it was, at ${voices[1].loudness}")
+            settle()
+            assertEquals(listOf("second"), sounding)
+            assertEquals(0, blend.measured)
+        }
+    }
+
+    @Test
+    fun aBlendWithoutAPauseIsMeasuredOnce() {
+        val blend = OnTheBeat(0, lengthMs = 1_000)
+        story(blend = blend) {
+            open()
+            soundtrack.selectChapter(1, false)
+            settle()
+            assertEquals(1, blend.measured)
+        }
+    }
+
+    /** Pages can be turned faster than a blend takes: the sound must not jump back to a song that was nearly gone. */
+    @Test
+    fun anInterruptedBlendGoesOnFromTheLouderSong() {
+        songs = songs + song("third")
+        story(blend = RecapBlend(400, null)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > voices[0].loudness }
+            val level = voices[1].loudness
+            soundtrack.selectChapter(2, false)
+            assertEquals(listOf(true, false), voices.map { it.closed })
+            assertEquals(level, voices[1].loudness)
+            settle()
+            assertEquals(listOf("third"), sounding)
+            assertEquals(1f, voices.last().loudness)
+        }
+    }
+
+    @Test
+    fun aBlendInterruptedEarlyKeepsTheOldSong() {
+        songs = songs + song("third")
+        story(blend = RecapBlend(2_000, null)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > 0f }
+            assertTrue(voices[0].loudness > voices[1].loudness)
+            soundtrack.selectChapter(2, false)
+            assertEquals(listOf(false, true), voices.map { it.closed })
+        }
+    }
+
+    private fun Story.runCatchingShare() {
+        var opened = true
+        runBlocking { opened = music.whileSharing { false } }
+        assertFalse(opened)
+    }
+
+    private companion object {
+        /** A blend that does not hold the tests up. */
+        const val QUICK_MS = 60L
+    }
+}

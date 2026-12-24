@@ -52,6 +52,7 @@ import com.metrolist.android.quicksettings.MusicRecognizerTileService
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.scrobble.LastFmSessionNotification
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
+import com.metrolist.android.ui.metroloop.RecapAnalyzer
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.IconUtils
@@ -86,6 +87,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.ui.metroloop.recap.RecapSongAnalyzer
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import com.metrolist.shared.youtube.playback.PlaybackEventLevel
@@ -353,6 +355,7 @@ class App :
             modules(coreModule, sharedModule, appModule { legacyInstallation })
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
+        RecapSongAnalyzer.installed = RecapAnalyzer(lazy { get() }) // MetroLoop: T139
         get<ClientHealthTracker>()
         hadLegacyInstallationAtStartup = legacyInstallation
         onboardingManager = OnboardingManager(this, hadLegacyInstallationAtStartup)

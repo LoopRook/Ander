@@ -30,11 +30,18 @@ fun Modifier.homeBPanel(
     highlight: Boolean = true,
     /** T57: a colour of its own for the panel (the red play button); null is the look's panel or dark panel. */
     fill: Color? = null,
+    /** T136: false where the caller draws the shadow. */
+    lifted: Boolean = true,
 ): Modifier {
     val shadow = homeBShadow(look)
     return this
-        .shadow(elevation = 14.dp, shape = PanelShape, clip = false, ambientColor = shadow, spotColor = shadow)
-        .background(fill ?: if (dark) look.panelDark else look.panel, PanelShape)
+        .then(
+            if (lifted) {
+                Modifier.shadow(elevation = 14.dp, shape = PanelShape, clip = false, ambientColor = shadow, spotColor = shadow)
+            } else {
+                Modifier
+            },
+        ).background(fill ?: if (dark) look.panelDark else look.panel, PanelShape)
         .then(
             if (highlight) {
                 Modifier.drawWithContent {
