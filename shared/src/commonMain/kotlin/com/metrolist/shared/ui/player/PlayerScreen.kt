@@ -3720,24 +3720,40 @@ fun PlayerScreen(
                     MaterialTheme(colorScheme = playerAppColorScheme) {
                         CompositionLocalProvider(LocalPlayerAppColorScheme provides playerAppColorScheme) {
                             PopupVisibility(visible = showPlayerMenu) {
-                                platform.PlayerMenu(
-                                    viewModel = viewModel,
-                                    hasSleepTimerButton = hasSleepTimerButton,
-                                    onDismiss = { showPlayerMenu = false },
-                                    onNavigateToAlbum = onNavigateToAlbum,
-                                    onNavigateToArtist = onNavigateToArtist,
-                                    onNavigateToListenTogether = onNavigateToListenTogether,
-                                    onShowSongDetails = {
-                                        showPlayerMenu = false
-                                        showSongDetails = true
+                                // MetroLoop: T140 while lyrics are open their options are a section of this menu
+                                mlScene.WithLyricsInMenu(
+                                    isLyricsVisible = uiState.isLyricsVisible,
+                                    lyricsMenu = {
+                                        platform.LyricsMenu(
+                                            viewModel = viewModel,
+                                            onDismiss = { showPlayerMenu = false },
+                                            onShowLyricsOffset = {
+                                                showPlayerMenu = false
+                                                showLyricsOffsetEditor = true
+                                            },
+                                            onOpenLyricsSettings = onOpenLyricsSettings,
+                                        )
                                     },
-                                    // MetroLoop: H8 the audio/video switch moves into the menu (shuffle and repeat sit by the controls).
-                                    extraActions =
-                                        mlScene.menuActions(landscapeMenuActions, isVideoModeActive, isVideoModeResolving) {
+                                ) {
+                                    platform.PlayerMenu(
+                                        viewModel = viewModel,
+                                        hasSleepTimerButton = hasSleepTimerButton,
+                                        onDismiss = { showPlayerMenu = false },
+                                        onNavigateToAlbum = onNavigateToAlbum,
+                                        onNavigateToArtist = onNavigateToArtist,
+                                        onNavigateToListenTogether = onNavigateToListenTogether,
+                                        onShowSongDetails = {
                                             showPlayerMenu = false
-                                            playerConnection?.setVideoMode(!isVideoModeActive)
+                                            showSongDetails = true
                                         },
-                                )
+                                        // MetroLoop: H8 the audio/video switch moves into the menu (shuffle and repeat sit by the controls).
+                                        extraActions =
+                                            mlScene.menuActions(landscapeMenuActions, isVideoModeActive, isVideoModeResolving) {
+                                                showPlayerMenu = false
+                                                playerConnection?.setVideoMode(!isVideoModeActive)
+                                            },
+                                    )
+                                }
                             }
 
                             PopupVisibility(visible = showSongDetails) {

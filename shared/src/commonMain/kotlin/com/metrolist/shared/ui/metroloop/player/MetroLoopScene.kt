@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -468,6 +469,22 @@ internal class MetroLoopScene(
             isLiked = like.isLiked,
             onToggleLike = like.onToggle,
         )
+    }
+
+    /** MetroLoop: T140 gives [playerMenu] the lyrics options while lyrics are open on the upright Ander player. */
+    @Composable
+    fun WithLyricsInMenu(
+        isLyricsVisible: Boolean,
+        lyricsMenu: @Composable () -> Unit,
+        playerMenu: @Composable () -> Unit,
+    ) {
+        val section: (@Composable () -> Unit)? =
+            if (portrait && isLyricsVisible) {
+                { CompositionLocalProvider(LocalLyricsMenuEmbedded provides true, content = lyricsMenu) }
+            } else {
+                null
+            }
+        CompositionLocalProvider(LocalPlayerMenuLyrics provides section, content = playerMenu)
     }
 
     /** The real codec and bitrate when the stream reports them, otherwise nothing. */

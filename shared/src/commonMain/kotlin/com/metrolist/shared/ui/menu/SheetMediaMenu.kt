@@ -54,6 +54,7 @@ import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.metroloop.home.songBadgeTint // MetroLoop: T39
+import com.metrolist.shared.ui.metroloop.player.LocalPlayerMenuLyrics
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
@@ -95,6 +96,10 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
                 )
             },
     )
+    // MetroLoop: T140 the lyrics options lead the player menu while lyrics are open
+    LocalPlayerMenuLyrics.current?.let { lyrics ->
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { lyrics() }
+    }
     model.description?.takeIf(String::isNotBlank)?.let { description ->
         ExpandableText(
             text = description,
