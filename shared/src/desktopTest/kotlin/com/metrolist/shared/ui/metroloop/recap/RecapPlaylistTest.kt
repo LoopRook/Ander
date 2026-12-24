@@ -6,8 +6,6 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
-import com.metrolist.shared.db.getDesktopDatabaseBuilder
-import com.metrolist.shared.db.wrappedStatisticsSnapshot
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
@@ -17,12 +15,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
-import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -55,7 +51,7 @@ class RecapPlaylistTest {
             database.play("s1", LocalDateTime(2025, 12, 31, 12, 0), 500 * 60_000L)
 
             val (since, until) = recapRange(today).epochRange()
-            val songs = recapPlaylistSongs(database.wrappedStatisticsSnapshot(since, until).songs)
+            val songs = recapPlaylistSongs(database.recapData(since, until).snapshot.songs)
             val id = saveRecapPlaylist(database, 2026, "2026 so far", songs).getOrThrow()
 
             val saved = database.dao().playlistSongs(id).first()
@@ -92,7 +88,7 @@ class RecapPlaylistTest {
             database.addSongs(4)
             for (n in 1..4) repeat(5 - n) { database.play("s$n", LocalDateTime(2026, 4, 1 + n, 12 + it, 0), n * n * 60_000L) }
             val (since, until) = recapBounds(today, now)
-            val year = database.wrappedStatisticsSnapshot(since, until)
+            val year = database.recapData(since, until).snapshot
             RecapCardHolder.load(database, today, now)
             val facts = RecapCardHolder.facts
             assertEquals(recapAmount(year.totals.playTimeMs, year.totals.playCount), facts?.amount)
@@ -173,16 +169,4 @@ class RecapPlaylistTest {
     ) {
         dao().insert(Event(songId = songId, timestamp = at, playTime = playTime))
     }
-
-    private fun withTemporaryDatabase(block: suspend CoroutineScope.(MusicDatabase) -> Unit) =
-        runBlocking<Unit> {
-            val directory = Files.createTempDirectory("recap")
-            val database = getDesktopDatabaseBuilder(directory.resolve("music.db").toFile()).build()
-            try {
-                block(database)
-            } finally {
-                database.close()
-                directory.toFile().deleteRecursively()
-            }
-        }
 }

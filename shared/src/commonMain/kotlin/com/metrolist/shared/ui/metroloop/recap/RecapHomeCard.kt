@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.metrolist.shared.db.HistoryKind
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.historySongStatistics
 import com.metrolist.shared.generated.resources.Res
@@ -115,7 +116,8 @@ object RecapCardHolder {
 
     /**
      * Reads the year up to [today], at most once in [FACTS_LAST]; the facts stay empty when nothing was played. Only the songs are
-     * read, not all of the recap's statistics. Last.fm's plays are left out, because Home does not go online for this card.
+     * read, not all of the recap's statistics; podcasts stay out, as in the recap. Last.fm's plays are left out, because Home does
+     * not go online for this card.
      */
     suspend fun load(
         database: MusicDatabase,
@@ -127,7 +129,7 @@ object RecapCardHolder {
         val (since, until) = recapBounds(today, now)
         val read =
             withContext(Dispatchers.Default) {
-                val songs = database.historySongStatistics(since, until, catalogArtistIds = true)
+                val songs = database.historySongStatistics(since, until, catalogArtistIds = true, kind = HistoryKind.MUSIC)
                 if (songs.isEmpty()) {
                     null
                 } else {
