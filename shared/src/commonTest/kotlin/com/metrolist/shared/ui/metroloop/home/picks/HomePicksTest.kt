@@ -2032,6 +2032,168 @@ class HomePicksTest {
         }
 
     @Test
+    fun theCarShowsYesterdayUntilTheNewDayIsAnswered() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val mix = assertNotNull(picks.state.value.mix)
+            val today = picks.state.value.today
+            assertTrue(today.isNotEmpty())
+            assertEquals(CarPicks(mix.songs, today), picks.carPicks())
+
+            // The app starts on a new day and has asked nothing yet; then every request fails.
+            now = LocalDateTime(2026, 12, 11, 7, 0).toInstant(zone)
+            picks = newPicks()
+            assertEquals(CarPicks(mix.songs, today), picks.carPicks())
+            source.fail = { it != "facts" }
+            picks.refresh()
+            assertEquals(LocalDate(2026, 12, 11), savedPicks().day)
+            assertTrue(!picks.state.value.mixSettled, "the phone's Home is still waiting")
+            assertEquals(mix.songs, picks.carPicks().mix)
+            assertEquals(today.map { it.kind }, picks.carPicks().today.map { it.kind })
+            assertEquals(picks.carPicks(), newPicks().carPicks(), "also after a restart")
+
+            // Once the day is answered, the car shows what the phone shows.
+            source.fail = { false }
+            picks.tryAgain()
+            assertTrue(picks.state.value.mixSettled)
+            val newSongs = assertNotNull(picks.state.value.mix).songs
+            assertEquals(newSongs, picks.carPicks().mix)
+            assertEquals(picks.state.value.today, picks.carPicks().today)
+            assertTrue(mix.songs != newSongs)
+        }
+
+    @Test
+    fun aPickPutAwayDoesNotComeBackInTheCar() {
+        fun pick(
+            kind: PickKind,
+            id: String,
+        ) = TodayPick(kind, song(id), PickReason.LikedNotRecent)
+        val yesterday = listOf(pick(PickKind.GO_DEEPER, "a"), pick(PickKind.SOMEWHERE_NEAR, "b"), pick(PickKind.COME_BACK, "c"))
+        val day = LocalDate(2026, 12, 11)
+        val saved = SavedPicks(day = day, account = "account-a", language = "de-DE", previousToday = yesterday)
+
+        assertEquals(yesterday, saved.carToday())
+        assertEquals(listOf("b", "c"), saved.copy(hidden = listOf(NotToday("a", day))).carToday().map { it.item.id })
+        // Answered with nothing today: the phone shows no such pick, so neither does the car.
+        assertEquals(listOf("a", "c"), saved.copy(made = setOf(madeKey(PickKind.SOMEWHERE_NEAR))).carToday().map { it.item.id })
+        // Today's own pick wins, and yesterday's copy of it under another kind goes.
+        val own = listOf(pick(PickKind.COME_BACK, "a"))
+        assertEquals(listOf("b", "a"), saved.copy(today = own).carToday().map { it.item.id })
+    }
+
+    @Test
+    fun offlineTheCarShowsOnlyWhatThePhoneShows() =
+        runTest {
+            configureRealistic(downloads = false)
+            picks.refresh()
+            assertTrue(picks.carPicks().mix.isNotEmpty())
+            assertTrue(picks.carPicks().today.isNotEmpty())
+
+            source.offline = true
+            picks.refresh()
+
+            val phone = picks.state.value
+            assertTrue(phone.offline)
+            assertTrue(
+                phone.mix
+                    ?.songs
+                    .orEmpty()
+                    .isEmpty(),
+                "nothing in this library is downloaded",
+            )
+            assertEquals(CarPicks(emptyList(), phone.today), picks.carPicks())
+        }
+
+    @Test
+    fun notTodayOnANewDayDoesNotBringYesterdaysPickBack() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val yesterday =
+                picks
+                    .carPicks()
+                    .today
+                    .first { it.kind == PickKind.GO_DEEPER }
+
+            now = LocalDateTime(2026, 12, 11, 7, 0).toInstant(zone)
+            picks.refresh()
+            val own =
+                picks
+                    .carPicks()
+                    .today
+                    .first { it.kind == PickKind.GO_DEEPER }
+            assertTrue(own.item.id != yesterday.item.id)
+
+            // The next one cannot be fetched, so the place stays empty, on the phone and in the car.
+            source.fail = { true }
+            picks.notToday(PickKind.GO_DEEPER)
+
+            assertTrue(PickKind.GO_DEEPER !in kindNames())
+            assertEquals(kindNames(), picks.carPicks().today.map { it.kind })
+            assertEquals(kindNames(), newPicks().carPicks().today.map { it.kind }, "also after a restart")
+        }
+
+    @Test
+    fun putAwayOfflineTheCarStillFollowsThePhone() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            now = LocalDateTime(2026, 12, 11, 7, 0).toInstant(zone)
+            source.fail = { it.startsWith("radio:") }
+            picks.refresh()
+
+            fun phone(): CarPicks {
+                val shown = picks.state.value
+                return CarPicks(mix = shown.mix?.songs ?: emptyList(), today = shown.today)
+            }
+            assertTrue(phone().mix != picks.carPicks().mix, "yesterday's mix stands in while online")
+
+            source.offline = true
+            picks.refresh()
+            assertEquals(phone(), picks.carPicks())
+            picks.notToday(PickKind.GO_DEEPER)
+
+            assertEquals(phone(), picks.carPicks())
+        }
+
+    @Test
+    fun theCarHearsOfItsOwnChangesOnly() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            val heard = mutableListOf<CarPicks>()
+            val states = mutableListOf<HomePicksState>()
+            val listening =
+                listOf(
+                    launch(Dispatchers.Unconfined) { picks.carUpdates.collect { heard += it } },
+                    launch(Dispatchers.Unconfined) { picks.state.collect { states += it } },
+                )
+            assertEquals(listOf(picks.carPicks()), heard)
+
+            picks.refresh()
+
+            assertTrue(states.size > 1, "Home itself changed")
+            assertEquals(1, heard.size)
+
+            source.offline = true
+            picks.refresh()
+
+            assertEquals(picks.carPicks(), heard.last())
+            assertTrue(heard.size > 1)
+            listening.forEach { it.cancel() }
+        }
+
+    @Test
+    fun theCarHasNoPicksWithMetrolistsHome() =
+        runTest {
+            configureRealistic()
+            picks.refresh()
+            settings.metroLoopHomeStyle = HomeStyle.METROLIST
+            assertEquals(CarPicks(), picks.carPicks())
+        }
+
+    @Test
     fun aFailedSongDetailsLeavesTheWebUnsettled() =
         runTest {
             configureRealistic()
@@ -2829,8 +2991,13 @@ class HomePicksTest {
         picks.state.value.today
             .map { it.kind }
 
-    private fun configureRealistic(includeOldPlay: Boolean = true) {
-        val facts = factsOf(0, includeOldPlay)
+    private fun configureRealistic(
+        includeOldPlay: Boolean = true,
+        downloads: Boolean = true,
+    ) {
+        val all = factsOf(0, includeOldPlay)
+        val songs = all.songs.map { it.copy(song = it.song.copy(downloadedAt = null), downloaded = false) }
+        val facts = if (downloads) all else ListeningFacts(songs, all.artists, all.coveredSince)
         source.factsValue = facts
         val fresh = (1..40).map { song("fresh-$it", "Fresh $it", "UCfresh", "Fresh Artist") }
         facts.artists.forEach { source.radios[it.id] = fresh }

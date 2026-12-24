@@ -36,11 +36,14 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -125,7 +128,7 @@ private const val MADE_RELEASES = "releases"
 private const val EPOCH_MIX = "mix"
 private const val EPOCH_WEB = "web"
 
-private fun madeKey(kind: PickKind): String = "today:${kind.name}"
+internal fun madeKey(kind: PickKind): String = "today:${kind.name}"
 
 private fun epochKey(kind: PickKind): String = "today:${kind.name}"
 
@@ -175,6 +178,9 @@ internal data class SavedPicks(
     val made: Set<String> = emptySet(),
     val recaps: Map<Int, List<SongItem>> = emptyMap(),
     @Serializable(with = LocalDateIso8601Serializer::class) val recapsOn: LocalDate? = null,
+    /** T137: what the car shows until the new day's own answers are in (see CarPicks.kt). The phone's Home never reads these. */
+    val previousMix: YourMix? = null,
+    val previousToday: List<TodayPick> = emptyList(),
 ) {
     fun mixOf(leaderId: String?): YourMix? = leaderId?.let(mixes::get)
 }
@@ -229,6 +235,12 @@ private data class CacheKey(
     val day: LocalDate,
 )
 
+private data class ShownCar(
+    val account: String,
+    val language: String,
+    val picks: CarPicks,
+)
+
 private class RadioAnswer(
     val songs: List<SongItem>,
     val good: Boolean,
@@ -252,6 +264,12 @@ class HomePicks(
 ) {
     private val _state = MutableStateFlow(HomePicksState())
     val state: StateFlow<HomePicksState> = _state.asStateFlow()
+
+    // T137: what the car shows, set together with [_state], so the saved text is read at most once. Null until it is known.
+    private val shownCar = MutableStateFlow<ShownCar?>(null)
+
+    /** T137: the car's picks each time they change, and only then. */
+    val carUpdates: Flow<CarPicks> = shownCar.filterNotNull().map { it.picks }.distinctUntilChanged()
 
     // T90: true from the start of a refresh until all of it has returned, including the quiet work after `loading` ends.
     private val _busy = MutableStateFlow(false)
@@ -416,6 +434,7 @@ class HomePicks(
             cancelPrefetch()
             invalidateFacts()
             _state.value = HomePicksState()
+            shownCar.value = null
             return
         }
         withContext(dispatcher) {
@@ -458,8 +477,7 @@ class HomePicks(
                 // The saved day stays unfinished for the radio, but offline the downloaded mix is all there is: play it.
                 stateLock.withLock {
                     readSaved()?.let {
-                        setOfflineShown(true)
-                        _state.value = offlineView(it, facts, ask.day)
+                        publishOffline(it, facts, ask.day)
                     }
                 }
                 if (source.online()) reconnectKick()
@@ -485,6 +503,8 @@ class HomePicks(
                         hidden = (current.hidden + NotToday(pick.item.id, current.day)).prunedOn(current.day),
                         today = current.today.filterNot { it == pick },
                         made = current.made - madeKey(kind),
+                        // T137: the day before must not stand in for a pick that was just put away.
+                        previousToday = current.previousToday.filterNot { it.kind == kind },
                     )
                 } ?: return@withContext
             val ask = askFor(hidden)
@@ -792,7 +812,12 @@ class HomePicks(
                 if (saved == null || saved.day.toEpochDays() < today.toEpochDays()) {
                     val shown = saved?.let { filterSaved(it, facts = null) }
                     previous = shown
-                    if (shown != null) publish(shown, loading = true) else _state.value = HomePicksState(loading = true)
+                    if (shown != null) {
+                        publish(shown, loading = true)
+                    } else {
+                        _state.value = HomePicksState(loading = true)
+                        shownCar.value = ShownCar(live.account, live.language, CarPicks())
+                    }
                     val created =
                         SavedPicks(
                             day = today,
@@ -801,6 +826,8 @@ class HomePicks(
                             hidden = shown?.hidden?.prunedOn(today).orEmpty(),
                             recaps = shown?.recaps.orEmpty(),
                             recapsOn = shown?.recapsOn,
+                            previousMix = shown?.carMix(),
+                            previousToday = shown?.carToday().orEmpty(),
                         )
                     save(created)
                     record = created
@@ -832,8 +859,7 @@ class HomePicks(
                 stateLock.withLock {
                     val current = readSaved()
                     if (current != null && askRecordMatches(current, ask)) {
-                        setOfflineShown(true)
-                        _state.value = offlineView(current, facts, current.day)
+                        publishOffline(current, facts, current.day)
                     }
                 }
                 // The connection may have come back while this refresh ran: ask again once it has held.
@@ -1660,7 +1686,27 @@ class HomePicks(
             web = web,
             sample = sample,
             made = made,
+            previousMix = saved.previousMix?.let { it.copy(songs = playable(it.songs)) },
+            previousToday = saved.previousToday.filter(::pickAllowed),
         )
+    }
+
+    /**
+     * T137: Your Mix and Three for today for the car, read from the same saved day the phone's Home draws. It never asks the
+     * network: until [refresh] has the new day's answers, the day before stands in for them. Offline it is what the phone
+     * shows and nothing more. The saved text is only read when nothing has been published yet.
+     */
+    fun carPicks(): CarPicks {
+        if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return CarPicks()
+        if (shownCar.value == null) {
+            val saved = readSaved()?.let { filterSaved(it, facts = null) } ?: return CarPicks()
+            // Something published meanwhile is newer than what was just read.
+            shownCar.compareAndSet(null, ShownCar(saved.account, saved.language, saved.carPicks()))
+        }
+        return shownCar.value
+            ?.takeIf { it.account == source.account() && it.language == contentLanguage(settings) }
+            ?.picks
+            ?: CarPicks()
     }
 
     private suspend fun savePublished(saved: SavedPicks) {
@@ -1687,6 +1733,20 @@ class HomePicks(
                 loading = loading,
                 mixSettled = saved.leaderId?.let { it in saved.mixSettled } == true,
             )
+        // T137: a change made while offline must not bring in the day before; it may not be playable now.
+        val offline = synchronized(memory) { offlineShown && !refreshing }
+        shownCar.value = ShownCar(saved.account, saved.language, if (offline) _state.value.carPicks() else saved.carPicks())
+    }
+
+    private fun publishOffline(
+        saved: SavedPicks,
+        facts: ListeningFacts,
+        today: LocalDate,
+    ) {
+        setOfflineShown(true)
+        val view = offlineView(saved, facts, today)
+        _state.value = view
+        shownCar.value = ShownCar(saved.account, saved.language, view.carPicks())
     }
 
     private fun readSaved(): SavedPicks? =

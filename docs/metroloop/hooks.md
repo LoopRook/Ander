@@ -669,6 +669,28 @@ iPhone have the plain blend.
 | `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T139` | `blend` (null: Metrolist's crossfade), `songLimit` (12 unless the recap raises it), `startAt()` and `positionMs()`. An interrupted blend goes on from the louder song, and a pause holds a change that has begun. |
 | `androidApp/.../App.kt` | `// MetroLoop: T139` | Installs `RecapAnalyzer`. |
 
+### T137: Ander in Android Auto
+
+Four tabs: Your Mix, Liked, Podcasts, Library; Three for today is the first thing in Library. The tab order, the Library
+order, the cover hints and the button order are pure functions in the fork-only `playback/AnderCarLibrary.kt`, tested by
+`AnderCarLibraryTest`. With Metrolist's own Home the first tab is that Home; with podcasts hidden there is no Podcasts tab.
+
+Your Mix and Three for today come from the `HomePicks` the phone's Home uses, through `HomePicks.carPicks()` (fork-only
+`home/picks/CarPicks.kt`). It never asks the network. `HomePicks` sets the car's lists wherever it publishes the phone's, so
+the saved text is read at most once, and `carUpdates` speaks up only when those lists change. `SavedPicks.previousMix` and
+`previousToday` keep the day before until the new day's own answers are in; offline the car shows exactly what the phone
+shows, and `notToday` also drops the day before's pick of that kind. A connecting car, or opening either folder, starts one
+`HomePicks.refresh()` in the background, at most every ten minutes; looking up one album or artist does not. `observePicks`
+tells the car about changes and runs only while `CarBrowsers` knows of a car or of the app's own car screens.
+
+| File | Hook | What it does |
+|---|---|---|
+| `androidApp/.../playback/AutomotiveMediaLibrary.kt` | `// MetroLoop: T137` | The IDs `YOUR_MIX` and `THREE_FOR_TODAY`; `rootChildren` and `libraryChildren` put upstream's `allRootChildren` folders in Ander's order; `anderFolder` gives the five Ander folders their name, tab icon and cover hints, also inside `allRootChildren`, so upstream's "Liked songs" is never built; `item` answers nothing for a tab that is switched off; `todayPick`; an album or artist from Three for today is read online though it is not in the library. `rootChildren` lost `browsableOnly`: the tabs are always folders. |
+| `androidApp/.../playback/MusicService.kt` | `// MetroLoop: T137` | `onGetLibraryRoot` starts the refresh and `carPicksWatch`, and answers with `anderCarRootParams`: Media3 sends the car the extras of the result's params, not those of the root item, so upstream's cover hint never arrived. `createMediaButtonPreferences` uses `mediaButtonOrder`: Like, Start radio, then the rest while `carConnected`; upstream's order otherwise. `radioButtonSlots` and `repeatButtonSlots` say the same to clients that go by slot. The phone's notification follows while a car is connected: Android Auto and the notification read the same platform session, and Media3 fills that only from the shared list, so `setMediaButtonPreferences(controller, ...)` cannot reach the car alone. `carBrowsers` stops `carPicksWatch`. |
+| `androidApp/src/main/AndroidManifest.xml`, `androidApp/.../car/MetrolistCarAppService.kt` | `// MetroLoop: T137` | "Driver-focused car screens" (beta) start off. They replace the tabs with one long page. The setting still turns them on. |
+| `androidApp/.../car/CarScreens.kt` | `// MetroLoop: T137` | When those screens are on: Your Mix is the first preview, and the four Ander folders are one grid of covers in their own order. `gridItem` draws the app's own icons (`carResourceId`) for the tabs and Shuffle. |
+| `androidApp/src/main/res/drawable/ic_car_*.xml` | New: `your_mix`, `liked`, `podcasts`, `library`, `three_for_today` | Tab icons. Android Auto needs them as Android resources. |
+
 ### T134: the Ander player on a phone held sideways (upstream hooks)
 
 A phone held sideways keeps the Ander player inside Metrolist's two-column `LandscapePlayerContent`: controls, action row, heart,
