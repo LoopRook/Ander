@@ -329,6 +329,77 @@ class RecapMusicTest {
         }
 
     @Test
+    fun theSongsMenuHoldsTheMusicAndGivesItBack() =
+        story(ownPlaying = true) {
+            open()
+            assertEquals("first", music.song?.id)
+            music.openMenu()
+            settle()
+            assertEquals(emptyList(), sounding)
+            assertEquals("first", music.song?.id)
+            music.closeMenu(goOn = true)
+            settle()
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1, voices.size)
+            assertFalse(ownPlays)
+        }
+
+    @Test
+    fun theMusicGoesOnAfterASongIsAddedToTheQueue() =
+        story(ownPlaying = true) {
+            open()
+            music.openMenu()
+            state.value = state.value.copy(queue = listOf(own, song("added")))
+            settle()
+            music.closeMenu(goOn = true)
+            settle()
+            assertEquals(listOf("first"), sounding)
+            soundtrack.stop()
+            settle()
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun whatTheUserPlaysFromTheMenuEndsTheMusic() =
+        story(ownPlaying = true) {
+            open()
+            music.openMenu()
+            commands++
+            state.value = PlaybackUiState(currentSong = song("chosen"), isPlaying = true, queue = listOf(song("chosen")))
+            settle()
+            music.closeMenu(goOn = true)
+            settle()
+            assertEquals(emptyList(), sounding)
+            assertEquals(null, music.song)
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun leavingFromTheMenuKeepsTheMusicSilent() =
+        story {
+            open()
+            music.openMenu()
+            music.closeMenu(goOn = false)
+            settle()
+            assertEquals(emptyList(), sounding)
+            assertEquals(null, music.song)
+        }
+
+    @Test
+    fun noSongIsNamedWhileTheMusicIsOff() =
+        story {
+            assertEquals(null, music.song)
+            open()
+            music.tap()
+            assertEquals(null, music.song)
+            music.tap()
+            assertEquals("first", music.song?.id)
+            soundtrack.selectChapter(1, false)
+            settle()
+            assertEquals("second", music.song?.id)
+        }
+
+    @Test
     fun aTapWhileTheFirstSongLoadsCallsTheMusicOff() =
         story(ownPlaying = true) {
             download = CompletableDeferred()

@@ -60,13 +60,13 @@ import com.metrolist.shared.generated.resources.metroloop_recap_podcasts
 import com.metrolist.shared.generated.resources.metroloop_recap_session
 import com.metrolist.shared.generated.resources.metroloop_recap_streak
 import com.metrolist.shared.generated.resources.metroloop_recap_time
-import com.metrolist.shared.generated.resources.metroloop_recap_title_three_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_top_album
 import com.metrolist.shared.generated.resources.metroloop_recap_top_albums
 import com.metrolist.shared.generated.resources.metroloop_recap_top_artist_time
 import com.metrolist.shared.generated.resources.metroloop_recap_top_artists
 import com.metrolist.shared.generated.resources.metroloop_recap_top_song
 import com.metrolist.shared.generated.resources.metroloop_recap_top_songs
+import com.metrolist.shared.generated.resources.metroloop_recap_year_over_two_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_year_two_lines
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -218,7 +218,7 @@ private fun MuralOpening(page: RecapPageContext) {
         )
     }
     FittedText(
-        stringResource(Res.string.metroloop_recap_title_three_lines),
+        story.openingTitle(),
         sizes,
         max = 84f,
         min = 44f,
@@ -330,8 +330,8 @@ private fun MuralBand(
             .height(sizes.dp(height))
             // One pixel more than its height, so rounding leaves no line of the page between two rows.
             .drawBehind {
-                // A picture to share is wider than the page; the band runs on to its edges.
-                val beside = if (page.asPicture) BESIDE.toPx() else 0f
+                // A picture to share is wider than the page, and so is a page made smaller; the band runs on to the edges.
+                val beside = BESIDE.toPx()
                 val height = if (toBottom) size.height + BELOW_LAST.toPx() else size.height + 1f
                 drawRect(wash, Offset(-beside, 0f), Size(size.width + 2 * beside, height))
             }.padding(horizontal = sizes.dp(SIDE)),
@@ -506,7 +506,7 @@ private fun MuralMonths(page: RecapPageContext) {
                 .fillMaxWidth()
                 .height(sizes.dp(row))
                 .drawBehind {
-                    val beside = if (page.asPicture) BESIDE.toPx() else 0f
+                    val beside = BESIDE.toPx()
                     drawRect(wash, Offset(-beside, 0f), Size(size.width + 2 * beside, size.height + 1f))
                 }.padding(horizontal = sizes.dp(SIDE)),
             verticalAlignment = Alignment.CenterVertically,
@@ -533,8 +533,8 @@ private fun MuralMonthLead(
     page: RecapPageContext,
 ) {
     val sizes = page.sizes
-    // A picture to share is wider than the page; the cover runs on past its edges, as requiredSize centers it.
-    val beside = if (page.asPicture) SHARE_PAGE_LEFT + 1f else 0f
+    // As the bands do, the cover runs on past the page's edges; requiredSize centers it.
+    val beside = PAGE_BESIDE
     RecapCover(
         month.song.thumbnailUrl,
         "",
@@ -1017,7 +1017,10 @@ private fun MuralSummary(page: RecapPageContext) {
         )
     }
     FittedText(
-        stringResource(Res.string.metroloop_recap_year_two_lines, story.year.toString()),
+        stringResource(
+            if (story.wholeYear) Res.string.metroloop_recap_year_over_two_lines else Res.string.metroloop_recap_year_two_lines,
+            story.year.toString(),
+        ),
         sizes,
         72f,
         40f,

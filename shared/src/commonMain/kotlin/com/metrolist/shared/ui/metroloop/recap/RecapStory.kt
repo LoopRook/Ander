@@ -58,6 +58,7 @@ internal class RecapStory(
 ) {
     val snapshot: HistoryStatisticsSnapshot = data.snapshot
     val year: Int = range.start.year
+    val wholeYear: Boolean = range.tellsWholeYear()
     val songs = snapshot.songs
     val artists = snapshot.artists
     val albums = snapshot.albums
@@ -135,7 +136,8 @@ internal fun recapSongPlace(chapter: RecapChapter): Int? =
 
 /**
  * Each page's song: the one whose cover the page shows, or one by the artist or from the album it shows. Where that song is only
- * known from Last.fm and cannot be played, another of the year's songs plays. An episode never does: on the podcasts' page the
+ * known from Last.fm and cannot be played, another of the year's songs plays. The top artist's page takes the artist's next song when
+ * their first one was just heard, as the top song or on the page before. An episode never does: on the podcasts' page the
  * song of the page before goes on. Empty when there is nothing to play.
  */
 internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
@@ -148,13 +150,14 @@ internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
     val songs = mutableListOf<SongItem>()
     for (chapter in story.chapters) {
         val place = recapSongPlace(chapter)
+        val heard = setOf(songs.lastOrNull()?.id, songs.getOrNull(story.chapters.indexOf(RecapChapter.TRACKS))?.id)
         songs +=
             when {
                 place != null -> byId[(story.songs.getOrNull(place) ?: story.songs.firstOrNull())?.songId] ?: playable.getOrNull(place)
                 chapter == RecapChapter.MONTHS -> story.fullestMonth?.let { byId[it.song.songId] }
-                chapter == RecapChapter.ARTISTS -> artist
+                chapter == RecapChapter.ARTISTS -> snapshot.songsBy(story.artists.firstOrNull()).firstOrNull { it.id !in heard } ?: artist
                 chapter == RecapChapter.MIX -> second
-                chapter == RecapChapter.FINDS -> snapshot.songBy(story.finds.firstOrNull()?.artist)
+                chapter == RecapChapter.FINDS -> snapshot.songsBy(story.finds.firstOrNull()?.artist).firstOrNull()
                 chapter == RecapChapter.ALBUMS -> album
                 chapter == RecapChapter.PODCASTS -> songs.lastOrNull()
                 else -> top
@@ -163,11 +166,11 @@ internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
     return songs
 }
 
-private fun HistoryStatisticsSnapshot.songBy(artist: HistoryArtistStatistic?): SongItem? =
-    artist?.let { wanted ->
-        songItems.firstOrNull { song ->
-            song.artists.any { if (wanted.id != null) it.id == wanted.id else it.name.equals(wanted.name, ignoreCase = true) }
-        }
+/** The songs by [artist] that can be played, the most heard first. */
+private fun HistoryStatisticsSnapshot.songsBy(artist: HistoryArtistStatistic?): List<SongItem> =
+    songItems.filter { song ->
+        artist != null &&
+            song.artists.any { if (artist.id != null) it.id == artist.id else it.name.equals(artist.name, ignoreCase = true) }
     }
 
 /** The id of a [year]'s playlist. It is fixed, so a year is saved once, whatever the playlist is called by then. */

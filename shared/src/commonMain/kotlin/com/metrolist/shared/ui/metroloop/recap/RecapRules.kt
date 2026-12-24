@@ -42,6 +42,9 @@ fun recapRange(today: LocalDate): StatisticsDateRange {
     return StatisticsDateRange(LocalDate(end.year, 1, 1), end)
 }
 
+/** From December on the year is told as a whole; before that it is the year "so far" (the owner's decision, 2026-12-24). */
+internal fun StatisticsDateRange.tellsWholeYear(): Boolean = end.month == Month.DECEMBER
+
 /** The first and last moment that count, up to [now], as in the pages themselves. */
 internal fun recapBounds(
     today: LocalDate,
@@ -89,18 +92,22 @@ fun recapCardDue(
     dismissedYear: Int,
 ): Boolean = today.month == Month.DECEMBER && dismissedYear != today.year
 
-/** The playlist's songs: the first [limit] of the year's [ranked] songs that can be played, in the same order. */
+/**
+ * The playlist's songs: the first [limit] of the year's [ranked] songs that can be played, in the same order. T143: the songs
+ * the story [played] are always in it, those from further down the year after the others.
+ */
 fun recapPlaylistSongs(
     ranked: List<HistoryStatGroup>,
+    played: List<String> = emptyList(),
     limit: Int = RECAP_PLAYLIST_SONGS,
-): List<String> =
-    ranked
-        .asSequence()
-        .filter { it.isPlayable && it.playCount > 0 }
-        .map { it.songId }
-        .distinct()
-        .take(limit)
-        .toList()
+): List<String> {
+    val songs =
+        ranked
+            .filter { it.isPlayable && it.playCount > 0 }
+            .map { it.songId }
+            .distinct()
+    return (songs.take(limit) + songs.filter { it in played } + played).distinct()
+}
 
 /** How long the page still has when [progress] (0 to 1) of its time is gone. */
 fun recapTimeLeft(

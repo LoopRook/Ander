@@ -617,6 +617,8 @@ the listening age and the soundtrack are still Metrolist's; the pages, the rules
 timing) and the Home card are fork-only files in `ui/metroloop/recap/`, plus `RecapCardHost.kt` in androidApp. The card shares
 `wrappedCardDismissedYear` with Metrolist's own December card; only a swipe puts Ander's away.
 
+The recap says "so far" only before December; from December 1 to January 1 it is "Your year" (`tellsWholeYear`).
+
 The soundtrack plays by default (the owner's decision, 2026-12-23; it used to wait for a tap). `RecapMusic` starts it once, when
 the story is in front. It stays silent, with no message, during a call (`isPhoneBusy`), when nothing can be played within ten
 seconds, or when the user played something meanwhile. A failure is told only after a tap. The button pauses and resumes. Leaving
@@ -635,7 +637,7 @@ buttons, into a 1080 x 1920 picture (`RecapShare.kt`) that goes to the share she
 |---|---|---|
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look the soundtrack is started by `RecapMusic` instead of here (see below); the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The report stands in `FreshEachOpening`, so opening the story again starts at page one (the navigator keeps a closed page's state for its forward history); `Navigator.navigate` reports each opening to `RecapOpenings` (`// MetroLoop: T136` in `NavigationState.kt`). The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can come late (listening age) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. Each page plays the song whose cover it shows (`recapChapterSongs`, from Metrolist's picks). `ListeningAgeData`, `playedDays`, `longestStreak` and `wrappedChapterSongs` are internal instead of private. |
 | `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.{android,desktop,ios}.kt` | `// MetroLoop: T136` | `pause()` and `resume()` hold the session: the song keeps its place and the user's own playback stays paused until the story closes. `toggle(mayStart)` asks again after the opening download, before the user's playback is touched. The library and player can be handed in, for tests. `onLeave`, `gaveUp` and `anySongFirst` carry the rules above. Metrolist's own Wrapped uses none of it. |
-| `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" once the title has collapsed). |
+| `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" from December on, or once the title has collapsed). |
 | `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T136` | `RecapStaysUpright()` in `AndroidWrappedScreen`; does nothing on Metrolist's look or a TV. |
 | `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T136` | While a page asks for the full screen (`LocalImmersiveContent`: the recap, the artist photo viewer) Ander's bottom bar, its blurred backdrop and the Home button beside the back arrow are not drawn. Metrolist already hid only the mini player. |
 | `androidApp/.../ui/player/AndroidPlayerPlatform.kt` | `// MetroLoop: T136` | The player frees the screen's orientation only when it had locked it itself (`holdSideways`), so a song started inside the story leaves it upright. |
@@ -690,6 +692,20 @@ tells the car about changes and runs only while `CarBrowsers` knows of a car or 
 | `androidApp/src/main/AndroidManifest.xml`, `androidApp/.../car/MetrolistCarAppService.kt` | `// MetroLoop: T137` | "Driver-focused car screens" (beta) start off. They replace the tabs with one long page. The setting still turns them on. |
 | `androidApp/.../car/CarScreens.kt` | `// MetroLoop: T137` | When those screens are on: Your Mix is the first preview, and the four Ander folders are one grid of covers in their own order. `gridItem` draws the app's own icons (`carResourceId`) for the tabs and Shuffle. |
 | `androidApp/src/main/res/drawable/ic_car_*.xml` | New: `your_mix`, `liked`, `podcasts`, `library`, `three_for_today` | Tab icons. Android Auto needs them as Android resources. |
+
+### T143: the playing song's line in the recap
+
+While the recap's music plays, a line at the bottom of every page names the song (`RecapNowPlaying.kt`); the pages get a little
+smaller to make room (`aboveLine`), and the shared picture never has it. A tap opens the app's own `SongMenu`
+(`RecapSongMenuHost.kt` in androidApp). The story and its music wait until the menu, or the list of playlists after it, is closed.
+Play and Start radio leave the story; an artist or album opens over it. Save as playlist takes the year's first 50 songs and every
+song the story plays.
+
+| File | Marker | What it does |
+|---|---|---|
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T143` | `songMenu` opens the app's menu; the default opens nothing. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt` | `// MetroLoop: T143` | `playingSong` changes when the next song is heard, not when it is loaded. With `queueMayGrow` songs can be added after the user's own song without ending the soundtrack. |
+| `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T143` | Hands `rememberRecapSongMenu` to the story. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)
 

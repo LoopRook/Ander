@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
@@ -40,6 +42,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val FRAME_MS = 20L
+private val playing = SongItem("s1", "Glass Weather", null, listOf(ArtistTiny(null, "Kestrel Bloom")), null)
 
 /** The pages follow the story: it can have fewer chapters, and one can come or go while it is open. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
@@ -50,6 +53,7 @@ class RecapPagesTest {
     private var story by mutableStateOf(story(all))
     private val shared = mutableListOf<ImageBitmap>()
     private var sheet: CompletableDeferred<Boolean>? = null
+    private var nowPlaying by mutableStateOf<RecapNowPlaying?>(null)
 
     /** The phone's share sheet: takes the picture, and stays open as long as [sheet] is not done. */
     private suspend fun share(image: ImageBitmap): Boolean {
@@ -92,7 +96,8 @@ class RecapPagesTest {
         suspend fun run(millis: Long) =
             repeat((millis / FRAME_MS).toInt()) {
                 nowMs += FRAME_MS
-                scene.render(nowMs * 1_000_000)
+                // Freed right away: a test draws thousands of frames, and the garbage collector does not see their size.
+                scene.render(nowMs * 1_000_000).close()
                 delay(1)
                 crash?.let { throw AssertionError("The pages crashed", it) }
             }
@@ -103,6 +108,9 @@ class RecapPagesTest {
 
         /** The last page's own button, beside Save as playlist, on both looks. */
         suspend fun tapSharePill() = tap(Offset(310f, 745f))
+
+        /** The end of the line that names the playing song; without the line this is a tap that goes on. */
+        suspend fun tapLine() = tap(Offset(350f, 780f))
 
         private suspend fun tap(at: Offset) {
             scene.sendPointerEvent(PointerEventType.Press, at, timeMillis = nowMs, type = PointerType.Touch)
@@ -157,6 +165,7 @@ class RecapPagesTest {
                                     saveState = RecapSave.READY,
                                     onBack = {},
                                     shareImage = ::share,
+                                    nowPlaying = nowPlaying,
                                 )
                             }
                         }
@@ -271,6 +280,47 @@ class RecapPagesTest {
             tapSharePill()
             val image = shared.single()
             assertEquals(1080 to 1920, image.width to image.height)
+        }
+
+    @Test
+    fun aTapOnTheLineOpensTheMenuAndTurnsNoPage() =
+        open(all) {
+            var opened = 0
+            goTo(RecapChapter.TRACKS)
+            nowPlaying = RecapNowPlaying(playing, menuOpen = false) { opened++ }
+            run(400)
+            tapLine()
+            assertEquals(1, opened)
+            on(RecapChapter.TRACKS)
+            nowPlaying = null
+            run(400)
+            tapLine()
+            assertEquals(1, opened)
+            on(all[all.indexOf(RecapChapter.TRACKS) + 1])
+        }
+
+    @Test
+    fun thePagesWaitWhileTheSongsMenuIsOpen() =
+        open(all) {
+            goTo(RecapChapter.TRACKS)
+            nowPlaying = RecapNowPlaying(playing, menuOpen = true) {}
+            run(11_000)
+            on(RecapChapter.TRACKS)
+            nowPlaying = null
+        }
+
+    @Test
+    fun aPictureToShareHasNoLine() =
+        open(all) {
+            shared.clear()
+            goTo(RecapChapter.TRACKS)
+            tapShare()
+            nowPlaying = RecapNowPlaying(playing, menuOpen = false) {}
+            run(400)
+            tapShare()
+            nowPlaying = null
+            val (without, with) = shared.map { it.toPixelMap() }
+            for (y in 0 until 1920 step 6) for (x in 0 until 1080 step 6) assertEquals(without[x, y], with[x, y], "at $x, $y")
         }
 
     @Test
