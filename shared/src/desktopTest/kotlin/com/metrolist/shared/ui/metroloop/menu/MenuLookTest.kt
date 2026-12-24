@@ -5,11 +5,24 @@
 
 package com.metrolist.shared.ui.metroloop.menu
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PlayerMenuActionGroup
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
 import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
@@ -153,6 +166,40 @@ class MenuLookTest {
                     assertTrue(contrastRatio(piece.inkSoft, pieceFill) >= 4.5, "$style soft ink on piece $pieceFill")
                 }
             }
+        }
+    }
+
+    /** The pixels of a menu row 56 high on its sheet, one pixel per dp. */
+    private fun row(
+        look: HomeLook,
+        enabled: Boolean,
+    ): PixelMap =
+        ImageComposeScene(300, 56, Density(1f)) {
+            MenuLookTheme(look) {
+                Box(Modifier.fillMaxSize().background(LocalMenuLook.current!!.background)) {
+                    PlayerMenuActionGroup(listOf(PlayerMenuAction(MetrolistIcons.Outlined.Download, "Download", enabled = enabled) {}))
+                }
+            }
+        }.use { scene ->
+            repeat(5) { scene.render(it * 16_000_000L) }
+            scene.render(100_000_000L).toComposeImageBitmap().toPixelMap()
+        }
+
+    private fun PixelMap.darkest(xs: IntRange): Float = xs.minOf { x -> (4 until 52).minOf { y -> this[x, y].luminance() } }
+
+    @Test
+    fun disabledRowDimsItsIconAndWordsAndKeepsItsGround() {
+        for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
+            val page = look(style, HomeThemeChoice.LIGHT)
+            val on = row(page, enabled = true)
+            val off = row(page, enabled = false)
+            // Mural: inside the icon's circle, beside the icon. Slate: on the white panel, between the icon and the words.
+            val ground = if (style == HomeStyle.HOME_A) 13 else 48
+            assertEquals(menuLookFor(page)!!.panel, off[ground, 28], "$style ground of a disabled row")
+            assertEquals(on[ground, 28], off[ground, 28], "$style ground")
+            val icon = if (style == HomeStyle.HOME_A) 19..41 else 16..40
+            assertTrue(off.darkest(icon) > on.darkest(icon) + 0.05f, "$style icon")
+            assertTrue(off.darkest(66..150) > on.darkest(66..150) + 0.05f, "$style words")
         }
     }
 }

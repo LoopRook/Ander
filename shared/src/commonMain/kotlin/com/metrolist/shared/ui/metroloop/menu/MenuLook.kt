@@ -592,7 +592,6 @@ private fun MenuLookRow(
                 .animateContentSize()
                 .drawBehind { if (slate && !first) drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
                 .heightIn(min = RowMinHeight)
-                .alpha(if (enabled) 1f else DISABLED_ALPHA)
                 .navigationPopupSource(shape)
                 .clip(shape)
                 .clickable(enabled = enabled && press != null, role = Role.Button) { press?.invoke() }
@@ -601,20 +600,22 @@ private fun MenuLookRow(
     ) {
         if (icon != null) {
             if (slate) {
-                icon()
+                Box(Modifier.dimmedUnless(enabled)) { icon() }
                 Spacer(Modifier.width(16.dp))
             } else {
-                Box(Modifier.size(44.dp).background(look.panel, CircleShape), contentAlignment = Alignment.Center) { icon() }
+                Box(Modifier.size(44.dp).background(look.panel, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.dimmedUnless(enabled)) { icon() }
+                }
                 Spacer(Modifier.width(14.dp))
             }
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).dimmedUnless(enabled)) {
             ProvideTextStyle(rowTitleStyle(), title)
             description?.let { ProvideTextStyle(rowTextStyle(), it) }
         }
         trailing?.let {
             Spacer(Modifier.width(8.dp))
-            it()
+            Box(Modifier.dimmedUnless(enabled)) { it() }
         }
     }
 }
