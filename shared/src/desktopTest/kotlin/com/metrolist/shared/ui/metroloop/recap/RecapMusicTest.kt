@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.wrapped.SoundtrackBlend
@@ -223,7 +224,7 @@ class RecapMusicTest {
         }
 
         /** A change that never ends must fail its test, not hold up all of them. */
-        private fun patience() = TimeSource.Monotonic.markNow() + 20.seconds
+        fun patience() = TimeSource.Monotonic.markNow() + 20.seconds
 
         fun passes(millis: Long) {
             test.advanceTimeBy(millis)
@@ -239,6 +240,14 @@ class RecapMusicTest {
                 test.runCurrent()
                 Thread.sleep(2)
             }
+        }
+
+        /** A little time, without waiting for a blend to end. */
+        fun advance() {
+            Snapshot.sendApplyNotifications()
+            test.advanceTimeBy(20)
+            Thread.sleep(2)
+            test.runCurrent()
         }
 
         fun settle() {
@@ -337,7 +346,7 @@ class RecapMusicTest {
             settle()
             assertEquals(emptyList(), sounding)
             assertEquals("first", music.song?.id)
-            music.closeMenu(goOn = true)
+            music.menuClosed(goOn = true)
             settle()
             assertEquals(listOf("first"), sounding)
             assertEquals(1, voices.size)
@@ -349,14 +358,188 @@ class RecapMusicTest {
         story(ownPlaying = true) {
             open()
             music.openMenu()
-            state.value = state.value.copy(queue = listOf(own, song("added")))
+            music.addToQueue { state.value = state.value.copy(queue = listOf(own, song("added"))) }
             settle()
-            music.closeMenu(goOn = true)
+            music.menuClosed(goOn = true)
             settle()
             assertEquals(listOf("first"), sounding)
             soundtrack.stop()
             settle()
             assertTrue(ownPlays)
+        }
+
+    /** With "no duplicates" on, a song that stood before the user's own moves behind it, and theirs gets a lower number. */
+    @Test
+    fun theMusicGoesOnWhenTheAddedSongStoodBeforeTheUsersOwn() =
+        story(ownPlaying = true) {
+            val (added, last) = song("added") to song("last")
+            val entries = listOf(added, own, last).mapIndexed { index, song -> MusicQueueEntry(index.toLong(), song) }
+            state.value = state.value.copy(queue = entries.map { it.song }, queueEntries = entries, currentQueueIndex = 1)
+            open()
+            music.openMenu()
+            val moved = listOf(entries[1], entries[2], MusicQueueEntry(3, added))
+            music.addToQueue {
+                state.value = state.value.copy(queue = moved.map { it.song }, queueEntries = moved, currentQueueIndex = 0)
+            }
+            settle()
+            assertTrue(music.menuOpen)
+            music.menuClosed(goOn = true)
+            settle()
+            assertEquals(listOf("first"), sounding)
+            soundtrack.stop()
+            settle()
+            assertTrue(ownPlays)
+        }
+
+    /** The user's player loads a song that goes into an empty queue, and stays silent. */
+    @Test
+    fun theMusicGoesOnWhenTheQueueWasEmpty() =
+        story {
+            state.value = PlaybackUiState()
+            open()
+            music.openMenu()
+            music.addToQueue {
+                commands++
+                state.value = PlaybackUiState(currentSong = song("added"), queue = listOf(song("added")), isLoading = true)
+            }
+            soundtrack.onPlaybackCommand()
+            settle()
+            music.menuClosed(goOn = true)
+            settle()
+            assertEquals(listOf("first"), sounding)
+            commands++
+            soundtrack.onPlaybackCommand()
+            state.value = state.value.copy(isLoading = false)
+            settle()
+            assertEquals(listOf("first"), sounding)
+            // The user starts it themselves.
+            state.value = state.value.copy(isPlaying = true)
+            settle()
+            assertEquals(emptyList(), sounding)
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun anotherEntryOfTheSameSongIsNotTheUsersPlace() =
+        story(ownPlaying = true) {
+            val entries = listOf(MusicQueueEntry(0, own), MusicQueueEntry(1, own))
+            state.value = state.value.copy(queue = listOf(own, own), queueEntries = entries, currentQueueIndex = 0)
+            open()
+            state.value = state.value.copy(currentQueueIndex = 1)
+            settle()
+            assertEquals(emptyList(), sounding)
+        }
+
+    /** The share sheet and the app chosen there cover the story; the menu may close before or after that. */
+    @Test
+    fun sharingFromTheMenuHoldsTheStoryUntilTheUserIsBack() {
+        for (closesFirst in listOf(true, false)) {
+            story(ownPlaying = true) {
+                open()
+                music.openMenu()
+                music.shareSheetOpened()
+                if (closesFirst) music.menuClosed(goOn = true)
+                settle()
+                assertEquals(emptyList(), sounding)
+                soundtrack.onLeave()
+                settle()
+                assertFalse(ownPlays)
+                assertTrue(music.storyWaits)
+                assertEquals("first", music.song?.id)
+                music.back()
+                if (!closesFirst) {
+                    settle()
+                    assertEquals(emptyList(), sounding)
+                    music.menuClosed(goOn = true)
+                }
+                settle()
+                assertEquals(listOf("first"), sounding)
+                assertFalse(music.storyWaits)
+                assertEquals(1, voices.size)
+                // The next time the app is left, the music ends as always.
+                soundtrack.onLeave()
+                settle()
+                assertTrue(ownPlays)
+            }
+        }
+    }
+
+    @Test
+    fun leavingTheAppWithTheMenuOpenGivesTheUsersMusicBack() =
+        story(ownPlaying = true) {
+            open()
+            music.openMenu()
+            soundtrack.onLeave()
+            settle()
+            assertTrue(ownPlays)
+            music.back()
+            assertTrue(music.storyWaits)
+            music.menuClosed(goOn = true)
+            settle()
+            assertFalse(music.storyWaits)
+            assertEquals(emptyList(), sounding)
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun goingToAnArtistKeepsTheStoryStillAndGivesTheUsersMusicBack() =
+        story(ownPlaying = true) {
+            open()
+            music.openMenu()
+            music.menuClosed(goOn = false)
+            settle()
+            assertTrue(music.storyWaits)
+            assertEquals(emptyList(), sounding)
+            assertTrue(ownPlays)
+            soundtrack.onLeave()
+            music.back()
+            assertFalse(music.storyWaits)
+        }
+
+    /** Turns to the second song and calls [each] while both sound, until only one is left. */
+    private fun Story.blend(each: (first: Voice, second: Voice) -> Unit) {
+        soundtrack.selectChapter(1, false)
+        val limit = patience()
+        do {
+            check(limit.hasNotPassedNow()) { "The blend never ended" }
+            advance()
+            if (voices.size == 2 && !voices[0].closed) each(voices[0], voices[1])
+        } while (voices.size < 2 || voices.any { it.closed }.not())
+    }
+
+    @Test
+    fun theLouderSongIsNamedDuringABlend() =
+        story(blend = RecapBlend(SLOW_MS, null)) {
+            open()
+            val named = mutableSetOf<String?>()
+            blend { first, second ->
+                val song = music.song?.id
+                named += song
+                assertEquals(if (second.loudness >= first.loudness) "second" else "first", song, "${first.loudness} ${second.loudness}")
+            }
+            assertEquals(setOf<String?>("first", "second"), named)
+        }
+
+    @Test
+    fun theMenuCanOpenDuringABlend() =
+        story(blend = RecapBlend(SLOW_MS, null)) {
+            open()
+            var opened = false
+            blend { first, second ->
+                if (!opened && second.loudness > 0.2f) {
+                    opened = true
+                    music.openMenu()
+                    assertEquals("first", music.song?.id)
+                    advance()
+                    assertEquals(emptyList(), sounding)
+                    assertEquals("first", music.song?.id)
+                    music.menuClosed(goOn = true)
+                    assertEquals(listOf("first", "second"), sounding)
+                }
+            }
+            assertTrue(opened)
+            assertEquals(listOf("second"), sounding)
+            assertEquals("second", music.song?.id)
         }
 
     @Test
@@ -367,7 +550,7 @@ class RecapMusicTest {
             commands++
             state.value = PlaybackUiState(currentSong = song("chosen"), isPlaying = true, queue = listOf(song("chosen")))
             settle()
-            music.closeMenu(goOn = true)
+            music.menuClosed(goOn = true)
             settle()
             assertEquals(emptyList(), sounding)
             assertEquals(null, music.song)
@@ -379,7 +562,7 @@ class RecapMusicTest {
         story {
             open()
             music.openMenu()
-            music.closeMenu(goOn = false)
+            music.menuClosed(goOn = false)
             settle()
             assertEquals(emptyList(), sounding)
             assertEquals(null, music.song)
@@ -799,5 +982,6 @@ class RecapMusicTest {
     private companion object {
         /** A blend that does not hold the tests up. */
         const val QUICK_MS = 60L
+        const val SLOW_MS = 400L
     }
 }

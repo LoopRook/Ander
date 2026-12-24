@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T136: the December card on Mural and Slate Home, under Your Mix. A tap opens "Your year so far"; a swipe puts the card
- * away for the year.
+ * T136: the December card on Mural and Slate Home, under Your Mix. A tap opens "Your year"; a swipe puts the card away
+ * for the year.
  */
 
 package com.metrolist.shared.ui.metroloop.recap

@@ -14,7 +14,7 @@ Code names: Mural is `HOME_A` (`home/a/`), Slate is `HOME_B` (`home/b/`). Sizes 
 6. **The cover brings the colour.** Pages are grey; colour comes from the music's own covers.
 7. **Playing is obvious and always looks the same** within a style (see below). Nothing else borrows that look.
 8. **Plain words.** Short headings in sentence case. No em dashes.
-9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it. Touch areas are at least 48 dp.
+9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it; a control that cannot be used is dimmed and exempt from that (WCAG 1.4.3). Touch areas are at least 48 dp.
 10. Every movement has a still version for phones with animations off.
 11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it.
 12. **Search sits by the thumb.** On Search and Library the bar's panel grows by one row, on top, with the search box; while typing, the box sits right above the keyboard. No search box or icon at the top of a page.
@@ -48,6 +48,7 @@ Very large type and big, soft-edged pictures on a light page.
 - **Floating caption:** a white card overlapping the corner of a picture (New this week).
 - **Giant words:** light, 104 (78 for the Search moods), lower case, sliding sideways with the strip. Once on a page at most.
 - **Band that opens:** a colour band with a plus. It opens in place to three covers, a dark "Three more" pill and a link with the count. New covers pop in one after the other (Search).
+- **Now playing line (recap):** a white pill, 56 high, 12 from the sides and 10 above the navigation bar, on light and dark pages alike: a round 40 cover, "Now playing" at 12, the song and artist Bold 15 on one line, three dots. A tap opens the song's menu. The page gets a little smaller so nothing stands under it.
 - **Picture and card:** one cover with a white card over its lower left corner, as a link to another page (More to explore).
 
 The bar is a frosted panel with round corners; the mini player has a round cover with the song's progress as a ring.
@@ -137,6 +138,7 @@ Keep the content, order and words the same. Change how it is built.
 | A few ways to go | Colour bands | Panel group |
 | A choice | Question panel, chosen is white | Panels, chosen is dark and forward |
 | A long list | Rows or a grid on the page | One white sheet |
+| The playing song in the recap | White pill, round cover | Panel, square cover |
 | Open something | It grows in place, same colour | It comes forward and the others move back |
 | Filters | Pills, chosen is black | Small panels, chosen is dark |
 

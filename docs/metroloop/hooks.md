@@ -676,13 +676,14 @@ iPhone have the plain blend.
 While the recap's music plays, a line at the bottom of every page names the song (`RecapNowPlaying.kt`); the pages get a little
 smaller to make room (`aboveLine`), and the shared picture never has it. A tap opens the app's own `SongMenu`
 (`RecapSongMenuHost.kt` in androidApp). The story and its music wait until the menu, or the list of playlists after it, is closed.
-Play and Start radio leave the story; an artist or album opens over it. Save as playlist takes the year's first 50 songs and every
+Under a share sheet opened from the menu they wait until the user is back. Play and Start radio leave the story; an artist or album
+opens over it, the recap's music ends and the user's own goes on, as whenever the story is left (`RecapMenuStory`). Save as playlist takes the year's first 50 songs and every
 song the story plays.
 
 | File | Marker | What it does |
 |---|---|---|
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T143` | `songMenu` opens the app's menu; the default opens nothing. |
-| `shared/.../ui/wrapped/WrappedSoundtrack.kt` | `// MetroLoop: T143` | `playingSong` changes when the next song is heard, not when it is loaded. With `queueMayGrow` songs can be added after the user's own song without ending the soundtrack. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt` | `// MetroLoop: T143` | `playingSong` is the louder song during a blend, not the one that was loaded last. With `queueMayGrow` the user's paused place is their song's entry, whatever its number, so songs can be added to the queue; `addToQueue` also lets their player load the first song of an empty queue. |
 | `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T143` | Hands `rememberRecapSongMenu` to the story. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)

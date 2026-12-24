@@ -5,26 +5,34 @@
 
 package com.metrolist.android.ui.metroloop
 
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.isLikedAsState
+import com.metrolist.shared.ui.metroloop.recap.RecapMenuStory
 import com.metrolist.shared.ui.metroloop.recap.RecapSongMenu
 import com.metrolist.shared.ui.metroloop.recap.rememberRecapPlaylistPicker
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.utils.ShareUrls
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 private class AskedMenu(
     val song: SongItem,
-    val closed: (goOn: Boolean) -> Unit,
+    val story: RecapMenuStory,
 )
 
 /**
@@ -33,13 +41,15 @@ private class AskedMenu(
  */
 @Composable
 internal fun rememberRecapSongMenu(leaveStory: () -> Unit): RecapSongMenu {
+    val context = LocalContext.current
+    val shareText = stringResource(Res.string.share_song)
     val navigator = LocalNavigator.current
     val player = LocalPlayerConnection.current
     var asked by remember { mutableStateOf<AskedMenu?>(null) }
     var picking by remember { mutableStateOf<AskedMenu?>(null) }
     val pickPlaylist =
         rememberRecapPlaylistPicker(koinInject()) {
-            picking?.closed?.invoke(true)
+            picking?.story?.menuClosed(goOn = true)
             picking = null
         }
 
@@ -47,7 +57,7 @@ internal fun rememberRecapSongMenu(leaveStory: () -> Unit): RecapSongMenu {
     fun close(goOn: Boolean) {
         val menu = asked ?: return
         asked = null
-        menu.closed(goOn)
+        menu.story.menuClosed(goOn)
     }
 
     fun open(screen: Screen) {
@@ -70,17 +80,26 @@ internal fun rememberRecapSongMenu(leaveStory: () -> Unit): RecapSongMenu {
                 close(goOn = false)
                 leaveStory()
             },
-            onPlayNext = { player?.addToQueue(song, playNext = true) },
-            onAddToQueue = { player?.addToQueue(song) },
+            onPlayNext = { menu.story.addToQueue { player?.addToQueue(song, playNext = true) } },
+            onAddToQueue = { menu.story.addToQueue { player?.addToQueue(song) } },
             onAddToPlaylist = {
                 picking = asked
                 asked = null
                 pickPlaylist(song)
+            },
+            onShare = {
+                val link =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
+                    }
+                val sheet = Intent.createChooser(link, shareText).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                if (context.startActivitySafely(sheet)) menu.story.shareSheetOpened()
             },
             onLike = { SongLikeState.toggleLike(song) },
             onGoToArtist = { open(Screen.Artist(it)) },
             onGoToAlbum = song.album?.id?.let { id -> { open(Screen.Album(id)) } },
         )
     }
-    return { song, closed -> asked = AskedMenu(song, closed) }
+    return { song, story -> asked = AskedMenu(song, story) }
 }

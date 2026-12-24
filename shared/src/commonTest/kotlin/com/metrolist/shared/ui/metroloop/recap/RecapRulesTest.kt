@@ -50,7 +50,10 @@ class RecapRulesTest {
 
     @Test
     fun itIsTheYearSoFarOnlyBeforeDecember() {
-        for (day in listOf(LocalDate(2026, 1, 2), LocalDate(2026, 11, 30))) assertFalse(recapRange(day).tellsWholeYear(), "$day")
+        for (day in listOf(LocalDate(2026, 1, 2), LocalDate(2026, 11, 30), LocalDate(2027, 1, 2))) {
+            assertFalse(recapRange(day).tellsWholeYear(), "$day")
+        }
+        assertEquals(2027, recapRange(LocalDate(2027, 1, 2)).end.year)
         for (day in listOf(LocalDate(2026, 12, 1), LocalDate(2026, 12, 31), LocalDate(2027, 1, 1))) {
             assertTrue(recapRange(day).tellsWholeYear(), "$day")
         }

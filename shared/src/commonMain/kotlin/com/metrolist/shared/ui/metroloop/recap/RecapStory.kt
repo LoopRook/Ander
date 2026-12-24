@@ -166,7 +166,7 @@ internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
     return songs
 }
 
-/** The songs by [artist] that can be played, the most heard first. */
+/** The songs by [artist] that can be played, the most heard first: `songItems` are in the order of the year's ranking. */
 private fun HistoryStatisticsSnapshot.songsBy(artist: HistoryArtistStatistic?): List<SongItem> =
     songItems.filter { song ->
         artist != null &&

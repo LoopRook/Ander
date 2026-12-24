@@ -174,7 +174,7 @@ internal fun AnderRecap(
         music = music,
         animationsOn = wrappedMotionEnabled(),
         bottomPadding = bottomPadding,
-        covered = !lifecycle.isAtLeast(Lifecycle.State.RESUMED),
+        covered = !lifecycle.isAtLeast(Lifecycle.State.RESUMED) || music.storyWaits,
         leadPlaying = leadPlaying,
         playLead = lead?.let { song -> { if (leadCurrent) controller.togglePlayPause() else controller.play(song) } },
         save = save.takeIf { songs.isNotEmpty() },
@@ -183,10 +183,10 @@ internal fun AnderRecap(
         shareImage = { image -> music.whileSharing { shareImage(image) } },
         nowPlaying =
             music.song?.let { song ->
-                RecapNowPlaying(song, music.menuOpen) {
+                RecapNowPlaying(song) {
                     if (!music.menuOpen) {
                         music.openMenu()
-                        songMenu(song) { goOn -> music.closeMenu(goOn) }
+                        songMenu(song, music)
                     }
                 }
             },
@@ -241,7 +241,7 @@ internal fun RecapPages(
         shareFailed = null
         sharing = chapter
     }
-    val waiting = covered || sharing != null || nowPlaying?.menuOpen == true || (held && !scrolling)
+    val waiting = covered || sharing != null || (held && !scrolling)
     LaunchedEffect(settled, chapters.lastIndex, waiting, reading, pager.isScrollInProgress, animationsOn) {
         if (progressChapter != settled) {
             progressChapter = settled
@@ -391,7 +391,8 @@ internal fun RecapPages(
             slate,
             sizes,
             animationsOn,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = foot),
+            foot,
+            Modifier.align(Alignment.BottomCenter),
         )
     }
 }

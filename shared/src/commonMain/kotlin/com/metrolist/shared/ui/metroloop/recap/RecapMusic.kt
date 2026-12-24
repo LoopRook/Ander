@@ -36,7 +36,7 @@ internal class RecapMusic(
     private val controller: PlaybackController,
     blend: SoundtrackBlend = RecapBlend(),
     private val phoneBusy: () -> Boolean = ::isPhoneBusy,
-) {
+) : RecapMenuStory {
     /** A failure is told only to someone who asked for the music. */
     private var asked by mutableStateOf(false)
 
@@ -44,8 +44,16 @@ internal class RecapMusic(
     private var sharing = false
     private var goOn: Trip? = null
 
-    /** T143: set while the playing song's menu is open; the music holds its place until it closes. */
-    private var held by mutableStateOf<Trip?>(null)
+    /** T143: the playing song's menu is open; the music holds its place until it closes. */
+    var menuOpen by mutableStateOf(false)
+        private set
+
+    /** The user left the story from the menu. It may show for a moment more, and stands still then. */
+    private var left by mutableStateOf(false)
+
+    /** The menu opened the phone's share sheet, and whether the menu was closed meanwhile. */
+    private var menuShares = false
+    private var menuClosedAway = false
 
     /** The commands the user's own player had been given when the story was left. */
     private class Trip(
@@ -67,7 +75,9 @@ internal class RecapMusic(
 
     /** T143: the song that is heard, or that its open menu holds; null while the music is off. */
     val song: SongItem? get() = soundtrack.playingSong.takeIf { playing || menuOpen }
-    val menuOpen: Boolean get() = held != null
+
+    /** The pages wait under the menu, and while the user goes somewhere from it. */
+    val storyWaits: Boolean get() = menuOpen || left
     val failed: Boolean get() = asked && soundtrack.gaveUp && !soundtrack.enabled
 
     /** Starts the music without a tap, as soon as it can play and the story is [inFront]. */
@@ -95,19 +105,47 @@ internal class RecapMusic(
     fun openMenu() {
         if (!playing) return
         soundtrack.pause()
-        held = Trip(controller.playbackCommandGeneration)
+        menuOpen = true
     }
 
-    /** The menu is closed. The music goes on when [goOn], unless the user played something from the menu. */
-    fun closeMenu(goOn: Boolean) {
-        val trip = held ?: return
-        held = null
-        if (goOn && !phoneBusy() && controller.playbackCommandGeneration == trip.commands) soundtrack.resume()
+    override fun menuClosed(goOn: Boolean) {
+        when {
+            !menuOpen -> {
+                Unit
+            }
+
+            !goOn -> {
+                menuOpen = false
+                left = true
+                // As whenever the story is left: the user's own music goes on, unless they just chose something else.
+                soundtrack.stop()
+            }
+
+            // Under the share sheet everything waits until the user is back.
+            menuShares -> {
+                menuClosedAway = true
+            }
+
+            else -> {
+                goOnAfterMenu()
+            }
+        }
+    }
+
+    private fun goOnAfterMenu() {
+        menuOpen = false
+        if (!phoneBusy() && soundtrack.undisturbed()) soundtrack.resume()
+    }
+
+    override fun addToQueue(add: () -> Unit) = soundtrack.addToQueue(add)
+
+    override fun shareSheetOpened() {
+        menuShares = menuOpen
     }
 
     /** The story is not on the screen any more. On the way to share, the music holds its place and its songs. */
     private fun leave() {
-        held = null
+        if (menuShares) return
         val wasOn = sharing && playing
         if (sharing) soundtrack.pause() else soundtrack.stop()
         goOn = if (wasOn) Trip(controller.playbackCommandGeneration) else null
@@ -118,6 +156,12 @@ internal class RecapMusic(
         val trip = goOn
         goOn = null
         sharing = false
+        left = false
+        menuShares = false
+        if (menuClosedAway) {
+            menuClosedAway = false
+            goOnAfterMenu()
+        }
         if (trip == null || phoneBusy() || controller.playbackCommandGeneration != trip.commands) return
         // Another app may have ended the music, for example with a video of its own.
         if (soundtrack.enabled) soundtrack.resume() else soundtrack.toggle(mayStart = { !phoneBusy() })

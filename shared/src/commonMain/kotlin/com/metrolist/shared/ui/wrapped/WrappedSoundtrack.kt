@@ -121,6 +121,9 @@ class WrappedSoundtrack internal constructor(
     private var normalGeneration = 0L
     private var normalCommandGeneration: Long? = null
     private var pausedPositionMs: Long? = null
+
+    /** MetroLoop: T143 a song went into the user's empty queue; from then on only their playing it ends the soundtrack. */
+    private var queueStarts = false
     private var job: Job? = null
     private var player: WrappedAudioPlayer? = null
     private var incoming: WrappedAudioPlayer? = null
@@ -160,11 +163,30 @@ class WrappedSoundtrack internal constructor(
 
     internal fun onPlaybackChanged(value: PlaybackUiState) {
         playback = value
-        if (enabled && (!available || (pausedPositionMs != null && !ownsPausedPlayback()))) stop(resume = false)
+        if (enabled && !undisturbed()) stop(resume = false)
     }
 
     internal fun onPlaybackCommand() {
+        if (queueStarts) return // MetroLoop: T143
         if (enabled && normalCommandGeneration?.let { it != controller.playbackCommandGeneration } == true) stop(resume = false)
+    }
+
+    /**
+     * MetroLoop: T143 runs [add], which puts a song into the user's own queue. Into an empty one their player loads it, with
+     * commands of its own but without a sound; that is no reason to stop, and there is no paused place to give back.
+     */
+    internal fun addToQueue(add: () -> Unit) {
+        if (enabled && normalPlayback != null && controller.state.value.currentSong == null) queueStarts = true
+        add()
+    }
+
+    /** MetroLoop: T143 the user's own playback is still as the soundtrack left it. */
+    internal fun undisturbed(): Boolean {
+        val now = controller.state.value
+        if (queueStarts) {
+            return allowed && !now.isPlaying && !now.sleepTimerState.isActive && !now.sleepTimerState.stopAfterCurrentSong
+        }
+        return available && (pausedPositionMs == null || ownsPausedPlayback())
     }
 
     internal fun updateVolume() {
@@ -512,7 +534,7 @@ class WrappedSoundtrack internal constructor(
                     val unheard = turnedInSilence && paused
                     if (previous != null && !unheard) whilePaused()
                     incomingWaits = false
-                    playingSong = sessionSongs[index] // MetroLoop: T143 named once it is heard, not while it waits for its beat
+                    if (unheard || previous == null) playingSong = sessionSongs[index]
                     if (!paused) current.play() // MetroLoop: T136
                     if (unheard) {
                         previous?.close()
@@ -540,6 +562,7 @@ class WrappedSoundtrack internal constructor(
                             outgoingGain = outgoingFrom * cos(progress * PI.toFloat() / 2f)
                             incomingGain = sin(progress * PI.toFloat() / 2f)
                             updateVolume()
+                            if (incomingGain >= outgoingGain) playingSong = sessionSongs[index] // MetroLoop: T143 the louder song is named
                             if (progress == 1f) break
                             delay(20)
                         } while (true)
@@ -636,15 +659,26 @@ class WrappedSoundtrack internal constructor(
         val current = controller.state.value
         return controller.playbackReplacementGeneration == normalGeneration &&
             normalCommandGeneration == controller.playbackCommandGeneration && !current.isPlaying &&
-            (current.keepsPlaceOf(saved) || (current.currentSong == saved.currentSong && current.queue == saved.queue)) &&
-            current.currentQueueIndex == saved.currentQueueIndex &&
+            (
+                current.keepsPlaceOf(saved) ||
+                    (
+                        current.currentSong == saved.currentSong && current.queue == saved.queue &&
+                            current.currentQueueIndex == saved.currentQueueIndex
+                    )
+            ) &&
             pausedPositionMs?.let { abs(controller.currentPositionMs() - it) <= 1_000L } != false
     }
 
-    /** MetroLoop: T143 the same song at the same place; what comes after it may differ. */
-    private fun PlaybackUiState.keepsPlaceOf(saved: PlaybackUiState): Boolean =
-        queueMayGrow && currentSong?.id == saved.currentSong?.id &&
-            queue.take(currentQueueIndex + 1).map { it.id } == saved.queue.take(saved.currentQueueIndex + 1).map { it.id }
+    /**
+     * MetroLoop: T143 the same song in the same entry of the queue. Its number may differ: adding a song that stood before it moves
+     * that song to a later place.
+     */
+    private fun PlaybackUiState.keepsPlaceOf(saved: PlaybackUiState): Boolean {
+        if (!queueMayGrow || currentSong?.id != saved.currentSong?.id) return false
+        val entry = queueEntries?.getOrNull(currentQueueIndex)?.key
+        val savedEntry = saved.queueEntries?.getOrNull(saved.currentQueueIndex)?.key
+        return entry == null || savedEntry == null || entry == savedEntry
+    }
 
     internal fun stop(resume: Boolean = true) {
         if (!enabled) return
@@ -681,6 +715,7 @@ class WrappedSoundtrack internal constructor(
         normalPlayback = null
         normalCommandGeneration = null
         pausedPositionMs = null
+        queueStarts = false // MetroLoop: T143
         // The normal player stays loaded, preserving duplicate queue entries, radio state and shuffle order.
         if (resumeNormalPlayback) controller.togglePlayPause()
     }
