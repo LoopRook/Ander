@@ -678,7 +678,10 @@ private fun SlateFinds(page: RecapPageContext) {
         max = 58f,
     )
     SlateRows(
-        story.finds.drop(1).take(FIND_ROWS).map { SlateRow(story.artistCover(it.artist), it.artist.name, page.sinceText(it)) },
+        story.finds
+            .drop(1)
+            .take(FIND_ROWS)
+            .map { SlateRow(story.artistCover(it.artist), it.artist.name, page.sinceText(it)) },
         page,
         top = 504f,
     )

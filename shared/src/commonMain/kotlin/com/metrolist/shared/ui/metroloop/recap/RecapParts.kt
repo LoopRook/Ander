@@ -638,8 +638,7 @@ internal fun RecapPageContext.sinceText(find: RecapFind): String =
     stringResource(Res.string.metroloop_recap_since, monthName(find.since), rankText(find.artist.playTimeMs, find.artist.playCount))
 
 @Composable
-internal fun RecapPageContext.episodesText(show: RecapShow): String =
-    counted(Res.plurals.metroloop_recap_episodes, show.episodes.toLong())
+internal fun RecapPageContext.episodesText(show: RecapShow): String = counted(Res.plurals.metroloop_recap_episodes, show.episodes.toLong())
 
 /** "9 hours, 16 episodes". */
 @Composable

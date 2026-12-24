@@ -289,13 +289,17 @@ private fun hours(
 ): RecapReading? {
     val all = data.hourSeconds.sum()
     if (all * 1000 < LEAST_MUSIC_MS) return null
-    val share = data.hourSeconds.filterIndexed { hour, _ -> counts(hour) }.sum().toDouble() / all
+    val counted = data.hourSeconds.filterIndexed { hour, _ -> counts(hour) }
+    val share = counted.sum().toDouble() / all
     return RecapReading(share, listOf(percent(share), RecapNumber.Hour(told)))
 }
 
 /** The time of the songs by any of the five most heard artists. A song by two of them counts once. */
 private fun topArtistsMs(data: RecapData): Long {
-    val top = data.snapshot.artists.take(TOP_ARTISTS).map { it.name.trim().lowercase() }
+    val top =
+        data.snapshot.artists
+            .take(TOP_ARTISTS)
+            .map { it.name.trim().lowercase() }
     return data.snapshot.songs
         .filter { song ->
             val credit = ", ${song.artists.trim().lowercase()}, "

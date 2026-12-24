@@ -158,7 +158,8 @@ class RecapDataTest {
                         LastFmListen("Elsewhere", "Artist 9", null, at + 40 * 86_400_000L, null),
                     ),
                 )
-            assertEquals(listOf("Elsewhere", "Song 1", "Song 2"), year.snapshot.songs.map { it.title }.sorted())
+            val titles = year.snapshot.songs.map { it.title }
+            assertEquals(listOf("Elsewhere", "Song 1", "Song 2"), titles.sorted())
         }
 
     @Test
