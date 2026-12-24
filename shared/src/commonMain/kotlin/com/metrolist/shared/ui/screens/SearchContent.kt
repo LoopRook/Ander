@@ -30,11 +30,13 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -150,6 +152,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.localizedYouTubeRequestError
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.metroloop.explore.SidewaysAnswers
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
+import com.metrolist.shared.ui.metroloop.library.libraryLook
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.acceptsInput
@@ -234,6 +239,9 @@ data class SearchContentText(
     val save: String,
 )
 
+/** MetroLoop: T138 how many recent finds come before the recent words above the keyboard. */
+private const val SIDEWAYS_RECENTS = 6
+
 @Composable
 fun SearchContent(
     uiState: SearchUiState,
@@ -270,6 +278,29 @@ fun SearchContent(
 
     val motion = rememberNavigationMotion()
     val contentState = searchPresentation(query, isQuerySubmitted)
+
+    // MetroLoop: T138 sideways the keyboard leaves room for two lines: the answers stand there in two columns
+    val answersLook = if (LocalAnderHomeSideways.current) libraryLook() else null
+    if (answersLook != null && contentState != SearchPresentation.RESULTS && WindowInsets.ime.getBottom(LocalDensity.current) > 0) {
+        val idle = contentState == SearchPresentation.IDLE
+        SidewaysAnswers(
+            look = answersLook,
+            items =
+                when {
+                    !idle -> searchSuggestions?.visibleRecommendations().orEmpty().filterNot { it.isAiLabeled() }
+                    Settings.shared.hideRecentSearches -> emptyList()
+                    else -> uiState.recentSearchItems.take(SIDEWAYS_RECENTS)
+                },
+            words = if (idle) uiState.searchHistory else searchSuggestions?.queries.orEmpty().ifEmpty { listOf(query) },
+            line = { quickSearchItemSubtitle(it, text) },
+            bottom = contentPadding.calculateBottomPadding(),
+            onItem = onItemClick,
+            onItemMenu = onItemLongClick,
+            onWords = onHistoryItemClick,
+            modifier = modifier,
+        )
+        return
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth.widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED

@@ -46,6 +46,7 @@ internal fun BoxScope.HomeSearchOverlay(
     onKeyboardGone: () -> Unit,
     focusRequester: FocusRequester,
     onMicrophone: (() -> Unit)? = null,
+    sideways: Boolean = false, // MetroLoop: T138
 ) {
     val ime = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -86,6 +87,7 @@ internal fun BoxScope.HomeSearchOverlay(
             onBack = onBack,
             focusRequester = focusRequester,
             onMicrophone = onMicrophone,
+            sideways = sideways,
         )
     }
 }

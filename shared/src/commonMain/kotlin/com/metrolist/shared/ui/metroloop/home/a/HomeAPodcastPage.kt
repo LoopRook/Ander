@@ -47,6 +47,7 @@ import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -103,6 +104,39 @@ fun HomeAPodcastPage(
                 .date
         }
     val inputs = remember(showsOrder, newDays, today) { ShowsInputs(showsOrder, newDays, today) }
+    // MetroLoop: T138 a phone held sideways: Carry on stands on the left, Your shows and the rest scroll on the right.
+    if (LocalAnderHomeSideways.current) {
+        val fontScale = LocalDensity.current.fontScale
+        val holder = remember(placement) { arrayOfNulls<List<HomeAPodcastSection>>(1) }
+        val context =
+            remember(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn) {
+                HomeAPodcastContext(page, look, actions, showsLook, inputs, onShowsOrder, playButtons, chipTint, swipes, animationsOn)
+            }
+        Box(Modifier.fillMaxSize()) {
+            HomeAPodcastSidewaysPage(
+                context = context,
+                sections = { sideways, lines ->
+                    val shows = ShowsMetrics(sideways.scale, fontScale)
+                    val layout = stableHomeAPodcastSections(holder[0], page, placement, page.loading, showsLook, shows, inputs, lines)
+                    holder[0] = layout
+                    drawnHomeAPodcastSections(layout, page)
+                },
+                look = look,
+                topRow = topRow,
+                topRowActions = topRowActions,
+                scroll = scroll,
+                bottomInset = bottomInset,
+                accountButton = accountButton,
+            )
+            PlayedUndoBar(
+                holder = swipes,
+                look = undoBarLookFor(look, 26.dp),
+                bottomInset = bottomInset,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeAMetrics(maxWidth.value) }

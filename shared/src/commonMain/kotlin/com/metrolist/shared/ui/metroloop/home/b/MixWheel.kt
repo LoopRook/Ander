@@ -56,9 +56,9 @@ const val WHEEL_TOP = 470f
 const val WHEEL_WIDTH = 258f
 const val WHEEL_HEIGHT = 206f
 internal const val WHEEL_ROW_HEIGHT = 46f
-private const val ROW_PAD = 38f
-private const val NAME_MAX_SP = 36f
-private const val NAME_MIN_SP = 18f
+internal const val WHEEL_NAME_PAD = 38f
+internal const val WHEEL_NAME_MAX_SP = 36f
+internal const val WHEEL_NAME_MIN_SP = 18f
 
 /** The row of [state] nearest the middle, as a row number. */
 internal fun LazyListState.nearestRow(
@@ -79,8 +79,10 @@ internal fun MixWheel(
     modifier: Modifier = Modifier,
     // T109: the moods on the Search page stand on a narrower wheel with smaller names.
     width: Float = WHEEL_WIDTH,
-    pad: Float = ROW_PAD,
-    maxSp: Float = NAME_MAX_SP,
+    pad: Float = WHEEL_NAME_PAD,
+    maxSp: Float = WHEEL_NAME_MAX_SP,
+    // MetroLoop: T138 the sideways wheel is smaller still.
+    minSp: Float = WHEEL_NAME_MIN_SP,
 ) {
     val density = LocalDensity.current
     val rowPx = with(density) { metrics.dp(WHEEL_ROW_HEIGHT).toPx() }
@@ -114,8 +116,8 @@ internal fun MixWheel(
         ) {
             itemsIndexed(names) { index, name ->
                 val size =
-                    remember(name, maxTextPx, rowPx, density.fontScale) {
-                        fitTextSize(maxSp, NAME_MIN_SP, 2f) { sp ->
+                    remember(name, maxTextPx, rowPx, density.fontScale, maxSp, minSp) {
+                        fitTextSize(maxSp, minSp, 2f) { sp ->
                             val style =
                                 TextStyle(fontFamily = font, fontSize = sp.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.045).em)
                             val measured = measurer.measure(name, style, maxLines = 1, softWrap = false)
