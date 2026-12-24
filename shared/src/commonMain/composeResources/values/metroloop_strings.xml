@@ -555,6 +555,9 @@ to you</item>
     <string name="metroloop_recap_play_music">Play music</string>
     <string name="metroloop_recap_pause_music">Pause music</string>
     <string name="metroloop_recap_music_failed">Try music again</string>
+    <!-- Translators: read aloud by the screen reader for the line that names the playing song. %1$s is the song, %2$s the artist. -->
+    <string name="metroloop_recap_now_playing">Now playing %1$s by %2$s, open menu</string>
+    <string name="metroloop_recap_now_playing_song">Now playing %1$s, open menu</string>
     <string name="metroloop_recap_music_from">Songs from your year</string>
     <string name="metroloop_recap_play_song">Play %1$s</string>
     <string name="metroloop_recap_top_songs">Top songs</string>

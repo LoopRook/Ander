@@ -186,6 +186,7 @@ import com.metrolist.shared.ui.metroloop.recap.FreshEachOpening
 import com.metrolist.shared.ui.metroloop.recap.RECAP_TYPE_SETS
 import com.metrolist.shared.ui.metroloop.recap.RecapData
 import com.metrolist.shared.ui.metroloop.recap.RecapNotice
+import com.metrolist.shared.ui.metroloop.recap.RecapSongMenu
 import com.metrolist.shared.ui.metroloop.recap.RecapStory
 import com.metrolist.shared.ui.metroloop.recap.logRecapTuning
 import com.metrolist.shared.ui.metroloop.recap.recapChapterSongs
@@ -343,6 +344,7 @@ fun WrappedScreen(
     bottomContentPadding: Dp = 0.dp,
     showBackButton: Boolean = false,
     onHomeCardRetired: (message: String) -> Unit = {},
+    songMenu: RecapSongMenu = { _, closed -> closed(true) }, // MetroLoop: T143
 ) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val range =
@@ -526,6 +528,7 @@ fun WrappedScreen(
                             },
                         ).joinToString("\n"),
                         onHomeCardRetired,
+                        songMenu,
                     )
                 }
             }
@@ -560,6 +563,7 @@ private fun WrappedReport(
     showBackButton: Boolean,
     shareFooter: String,
     onHomeCardRetired: (message: String) -> Unit,
+    songMenu: RecapSongMenu,
 ) {
     val formatter = rememberStatisticsFormatter()
     val state =
@@ -799,6 +803,7 @@ private fun WrappedReport(
             bottomPadding = bottomContentPadding,
             onBack = onBack,
             shareImage = onExport,
+            songMenu = songMenu,
         )
         return
     }

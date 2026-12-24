@@ -10,6 +10,7 @@ package com.metrolist.shared.ui.metroloop.recap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -52,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -103,10 +105,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** The height every page is drawn for; a shorter screen scrolls, a taller one has room under it. */
-private const val PAGE_HEIGHT = 806f
+internal const val PAGE_HEIGHT = 806f
 
 /** The bars and buttons at the top end here; a page that is scrolled fades out under them. */
-private const val HEADER_END = 100f
+internal const val HEADER_END = 100f
 
 /** Mural's tint: how much of the cover it takes in light, and how far down it reaches. */
 private const val COVER_SHARE_LIGHT = 0.62f
@@ -128,6 +130,7 @@ internal fun AnderRecap(
     onBack: () -> Unit,
     /** Hands a page's picture to the phone's share sheet. */
     shareImage: suspend (ImageBitmap) -> Boolean,
+    songMenu: RecapSongMenu,
 ) {
     val scope = rememberCoroutineScope()
     val music = remember(soundtrack, controller) { RecapMusic(soundtrack, controller) }
@@ -139,7 +142,7 @@ internal fun AnderRecap(
     val leadCurrent by remember(controller, lead) {
         controller.presentationState.map { lead != null && it.currentSong?.id == lead.id }.distinctUntilChanged()
     }.collectAsState(false)
-    val songs = remember(story) { recapPlaylistSongs(story.songs) }
+    val songs = remember(story) { recapPlaylistSongs(story.songs, played = recapChapterSongs(story).map { it.id }) }
     val name = story.yearText()
     // Kept over a change in the statistics, so a playlist that was saved is not offered again.
     var saved by remember(story.year) { mutableStateOf(RecapSave.READY) }
@@ -178,6 +181,15 @@ internal fun AnderRecap(
         saveState = saved,
         onBack = onBack,
         shareImage = { image -> music.whileSharing { shareImage(image) } },
+        nowPlaying =
+            music.song?.let { song ->
+                RecapNowPlaying(song, music.menuOpen) {
+                    if (!music.menuOpen) {
+                        music.openMenu()
+                        songMenu(song) { goOn -> music.closeMenu(goOn) }
+                    }
+                }
+            },
     )
 }
 
@@ -198,6 +210,8 @@ internal fun RecapPages(
     saveState: RecapSave,
     onBack: () -> Unit,
     shareImage: suspend (ImageBitmap) -> Boolean,
+    /** T143: null while there is no music. */
+    nowPlaying: RecapNowPlaying? = null,
 ) {
     val slate = look.style == HomeStyle.HOME_B
     val chapters = story.chapters
@@ -227,7 +241,7 @@ internal fun RecapPages(
         shareFailed = null
         sharing = chapter
     }
-    val waiting = covered || sharing != null || (held && !scrolling)
+    val waiting = covered || sharing != null || nowPlaying?.menuOpen == true || (held && !scrolling)
     LaunchedEffect(settled, chapters.lastIndex, waiting, reading, pager.isScrollInProgress, animationsOn) {
         if (progressChapter != settled) {
             progressChapter = settled
@@ -248,6 +262,9 @@ internal fun RecapPages(
         val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + bottomPadding
         val direction = LocalLayoutDirection.current
         val pxPerUnit = density.density * sizes.scale
+        // T143: how far the line has come in, 0 to 1, and with it how much the pages give way.
+        val lineIn =
+            animateFloatAsState(if (nowPlaying != null) 1f else 0f, if (animationsOn) tween(LINE_IN_MS) else snap(), label = "now playing")
         val position = { pager.currentPage + pager.currentPageOffsetFraction }
         Box(
             Modifier.fillMaxSize().then(
@@ -306,6 +323,8 @@ internal fun RecapPages(
             Box(
                 Modifier
                     .fillMaxSize()
+                    // Parts of a page run on past its sides; the page beside it stays clear of them.
+                    .clipToBounds()
                     .pointerInput(chapters.size, direction, scroll, pager, animationsOn) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -335,12 +354,14 @@ internal fun RecapPages(
                             }
                         }
                     }.fadeUnderClock(shift + sizes.dp(HEADER_END)) { scroll.value }
-                    .verticalScroll(scroll),
+                    .fadeAboveLine(sizes, foot) { over ->
+                        lineIn.value * ((scroll.maxValue - scroll.value) / over).coerceIn(0f, 1f)
+                    }.verticalScroll(scroll),
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(maxOf(viewport, sizes.dp(PAGE_HEIGHT) + shift + foot))
+                        .aboveLine(sizes, viewport, shift, foot, recapPageEnd(chapter, sizes)) { lineIn.value }
                         .padding(top = shift),
                 ) {
                     if (slate) SlateRecapPage(chapter, page) else MuralRecapPage(chapter, page)
@@ -363,6 +384,14 @@ internal fun RecapPages(
                     shareAsPicture(onPage)
                 },
             modifier = Modifier.padding(top = shift),
+        )
+        RecapNowPlayingLine(
+            nowPlaying,
+            look,
+            slate,
+            sizes,
+            animationsOn,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = foot),
         )
     }
 }

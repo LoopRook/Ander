@@ -16,6 +16,7 @@ import com.metrolist.shared.generated.resources.metroloop_recap_music_failed
 import com.metrolist.shared.generated.resources.metroloop_recap_pause_music
 import com.metrolist.shared.generated.resources.metroloop_recap_play_music
 import com.metrolist.shared.generated.resources.metroloop_recap_play_with_music
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.wrapped.SoundtrackBlend
 import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
@@ -43,6 +44,9 @@ internal class RecapMusic(
     private var sharing = false
     private var goOn: Trip? = null
 
+    /** T143: set while the playing song's menu is open; the music holds its place until it closes. */
+    private var held by mutableStateOf<Trip?>(null)
+
     /** The commands the user's own player had been given when the story was left. */
     private class Trip(
         val commands: Long,
@@ -52,6 +56,7 @@ internal class RecapMusic(
         soundtrack.anySongFirst = true
         // T139: every page can have a song of its own.
         soundtrack.songLimit = RecapChapter.entries.size
+        soundtrack.queueMayGrow = true
         soundtrack.blend = blend
         soundtrack.onLeave = ::leave
     }
@@ -59,6 +64,10 @@ internal class RecapMusic(
     val playing: Boolean get() = soundtrack.enabled && !soundtrack.paused
     val loading: Boolean get() = playing && soundtrack.loading
     val ready: Boolean get() = soundtrack.enabled || soundtrack.available
+
+    /** T143: the song that is heard, or that its open menu holds; null while the music is off. */
+    val song: SongItem? get() = soundtrack.playingSong.takeIf { playing || menuOpen }
+    val menuOpen: Boolean get() = held != null
     val failed: Boolean get() = asked && soundtrack.gaveUp && !soundtrack.enabled
 
     /** Starts the music without a tap, as soon as it can play and the story is [inFront]. */
@@ -82,8 +91,23 @@ internal class RecapMusic(
         return opened
     }
 
+    /** T143: the playing song's menu opens. */
+    fun openMenu() {
+        if (!playing) return
+        soundtrack.pause()
+        held = Trip(controller.playbackCommandGeneration)
+    }
+
+    /** The menu is closed. The music goes on when [goOn], unless the user played something from the menu. */
+    fun closeMenu(goOn: Boolean) {
+        val trip = held ?: return
+        held = null
+        if (goOn && !phoneBusy() && controller.playbackCommandGeneration == trip.commands) soundtrack.resume()
+    }
+
     /** The story is not on the screen any more. On the way to share, the music holds its place and its songs. */
     private fun leave() {
+        held = null
         val wasOn = sharing && playing
         if (sharing) soundtrack.pause() else soundtrack.stop()
         goOn = if (wasOn) Trip(controller.playbackCommandGeneration) else null

@@ -101,6 +101,9 @@ class WrappedSoundtrack internal constructor(
      */
     internal var anySongFirst = false
 
+    /** MetroLoop: T143 Ander's recap opens the song menu, so songs can be added to the user's own queue while the music is on. */
+    internal var queueMayGrow = false
+
     /** MetroLoop: T139 how many different songs are fetched at most. */
     internal var songLimit = 12
 
@@ -502,7 +505,6 @@ class WrappedSoundtrack internal constructor(
                     incomingWaits = true // MetroLoop: T139
                     updateVolume()
                     current.prepare(path)
-                    playingSong = sessionSongs[index]
                     loading = false
                     val previous = player
                     val onBeat = blend?.let { startInto(it, current, previous, sessionSongs[index].id, turnedInSilence) } // MetroLoop: T139
@@ -510,6 +512,7 @@ class WrappedSoundtrack internal constructor(
                     val unheard = turnedInSilence && paused
                     if (previous != null && !unheard) whilePaused()
                     incomingWaits = false
+                    playingSong = sessionSongs[index] // MetroLoop: T143 named once it is heard, not while it waits for its beat
                     if (!paused) current.play() // MetroLoop: T136
                     if (unheard) {
                         previous?.close()
@@ -633,10 +636,15 @@ class WrappedSoundtrack internal constructor(
         val current = controller.state.value
         return controller.playbackReplacementGeneration == normalGeneration &&
             normalCommandGeneration == controller.playbackCommandGeneration && !current.isPlaying &&
-            current.currentSong == saved.currentSong && current.queue == saved.queue &&
+            (current.keepsPlaceOf(saved) || (current.currentSong == saved.currentSong && current.queue == saved.queue)) &&
             current.currentQueueIndex == saved.currentQueueIndex &&
             pausedPositionMs?.let { abs(controller.currentPositionMs() - it) <= 1_000L } != false
     }
+
+    /** MetroLoop: T143 the same song at the same place; what comes after it may differ. */
+    private fun PlaybackUiState.keepsPlaceOf(saved: PlaybackUiState): Boolean =
+        queueMayGrow && currentSong?.id == saved.currentSong?.id &&
+            queue.take(currentQueueIndex + 1).map { it.id } == saved.queue.take(saved.currentQueueIndex + 1).map { it.id }
 
     internal fun stop(resume: Boolean = true) {
         if (!enabled) return

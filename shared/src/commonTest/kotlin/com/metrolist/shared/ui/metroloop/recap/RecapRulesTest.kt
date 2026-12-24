@@ -80,6 +80,13 @@ class RecapRulesTest {
     }
 
     @Test
+    fun thePlaylistHasEverySongTheStoryPlays() {
+        val ranked = (1..80).map { song("s$it") }
+        val songs = recapPlaylistSongs(ranked, played = listOf("s70", "s2", "other", "s61"))
+        assertEquals((1..50).map { "s$it" } + listOf("s61", "s70", "other"), songs)
+    }
+
+    @Test
     fun aPageMovesOnAfterTenSecondsAndGoesOnWhereItWasHeld() {
         assertEquals(10_000, recapTimeLeft(0f, reading = false))
         assertEquals(2_500, recapTimeLeft(0.75f, reading = false))

@@ -671,6 +671,20 @@ iPhone have the plain blend.
 | `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T139` | `blend` (null: Metrolist's crossfade), `songLimit` (12 unless the recap raises it), `startAt()` and `positionMs()`. An interrupted blend goes on from the louder song, and a pause holds a change that has begun. |
 | `androidApp/.../App.kt` | `// MetroLoop: T139` | Installs `RecapAnalyzer`. |
 
+### T143: the playing song's line in the recap
+
+While the recap's music plays, a line at the bottom of every page names the song (`RecapNowPlaying.kt`); the pages get a little
+smaller to make room (`aboveLine`), and the shared picture never has it. A tap opens the app's own `SongMenu`
+(`RecapSongMenuHost.kt` in androidApp). The story and its music wait until the menu, or the list of playlists after it, is closed.
+Play and Start radio leave the story; an artist or album opens over it. Save as playlist takes the year's first 50 songs and every
+song the story plays.
+
+| File | Marker | What it does |
+|---|---|---|
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T143` | `songMenu` opens the app's menu; the default opens nothing. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt` | `// MetroLoop: T143` | `playingSong` changes when the next song is heard, not when it is loaded. With `queueMayGrow` songs can be added after the user's own song without ending the soundtrack. |
+| `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T143` | Hands `rememberRecapSongMenu` to the story. |
+
 ### T134: the Ander player on a phone held sideways (upstream hooks)
 
 A phone held sideways keeps the Ander player inside Metrolist's two-column `LandscapePlayerContent`: controls, action row, heart,
