@@ -533,8 +533,8 @@ private fun MuralMonthLead(
     page: RecapPageContext,
 ) {
     val sizes = page.sizes
-    // A picture to share is wider than the page; the cover runs on to its edges, as requiredSize centers it.
-    val beside = if (page.asPicture) SHARE_PAGE_LEFT else 0f
+    // A picture to share is wider than the page; the cover runs on past its edges, as requiredSize centers it.
+    val beside = if (page.asPicture) SHARE_PAGE_LEFT + 1f else 0f
     RecapCover(
         month.song.thumbnailUrl,
         "",

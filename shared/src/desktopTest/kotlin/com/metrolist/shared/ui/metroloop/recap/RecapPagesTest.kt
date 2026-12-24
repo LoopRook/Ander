@@ -26,8 +26,12 @@ import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.metrolist.shared.ui.wrapped.ListeningAgeData
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -38,7 +42,7 @@ import kotlin.test.assertTrue
 private const val FRAME_MS = 20L
 
 /** The pages follow the story: it can have fewer chapters, and one can come or go while it is open. */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class RecapPagesTest {
     private val all = RecapChapter.entries.toList()
     private val withoutAge = all - RecapChapter.LISTENING_AGE
@@ -63,10 +67,13 @@ class RecapPagesTest {
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Thread.setDefaultUncaughtExceptionHandler { _, error -> crash = crash ?: error }
+        // A cover that is slow to load shows a placeholder, which moves on the main thread. A test has none of its own.
+        Dispatchers.setMain(Dispatchers.Unconfined)
     }
 
     @AfterTest
     fun tearDown() {
+        Dispatchers.resetMain()
         Thread.setDefaultUncaughtExceptionHandler(handlerBefore)
         Settings.replaceSharedForTest(null)
     }
