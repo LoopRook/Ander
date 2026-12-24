@@ -670,8 +670,8 @@ private fun VideoResolutionPage(
         }
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = menuSide(16.dp), vertical = 8.dp), // MetroLoop: T141
+        verticalArrangement = Arrangement.spacedBy(menuGap(12.dp)), // MetroLoop: T141
     ) {
         item {
             Row(

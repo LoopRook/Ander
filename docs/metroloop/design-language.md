@@ -107,14 +107,15 @@ The sheet that opens from a long press or the three dots, and the player's menu 
 
 | | Mural | Slate |
 |---|---|---|
-| Sheet | The page color, top corners 32. Dark: the panel color, so the edge shows on the dark page | The wall, light at the top, top corners 2 |
+| Sheet | The page color, top corners 32. Dark: the panel color, so the edge shows on the dark page; on a dark color of your own, that color a step lighter | The wall, light at the top, top corners 2 |
 | Header | Cover 64 with corners 16 (artists keep their shape), name ExtraBold 20 | Square cover 72, name Bold 22 |
 | Name too long | One line that scrolls sideways once | The same |
-| Play and the heart | A 56 circle in the lettering color; the heart in a 48 circle | A 56 red square; the heart bare |
+| Play and the heart | A 56 circle in the lettering color; the heart in a 48 circle | A 56 red square; the heart bare. In both, the heart is red unless what it stands on hides it, then the ink |
 | Quick actions | A 56 circle with the words below | Square panels, at least 80 high, 8 apart |
 | Two short actions | Pills, at least 52 high | Square panels, at least 52 high |
 | Rows | On the sheet, at least 56 high, the icon in a 44 circle, which starts 20 from the edge | One white panel per group, 12 from the edge, rows at least 56 high with a 1 line between them |
 | Volume and switches | As in Settings | As in Settings |
+| Cannot be used | Only the icon and words dim | The same |
 
 Row names are Bold 16 and the line under them 13. Groups stand 16 apart.
 

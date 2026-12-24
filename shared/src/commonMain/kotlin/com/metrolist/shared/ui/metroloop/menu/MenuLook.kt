@@ -44,13 +44,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -58,6 +61,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -85,9 +89,15 @@ import com.metrolist.shared.ui.menu.MediaMenuExplicitBadge
 import com.metrolist.shared.ui.menu.MediaMenuHeaderAction
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme
+import com.metrolist.shared.ui.metroloop.home.InkA
+import com.metrolist.shared.ui.metroloop.home.InkALight
 import com.metrolist.shared.ui.metroloop.home.TEXT_CONTRAST
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.home.heartOn
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
+import com.metrolist.shared.ui.metroloop.home.moveUntilReadable
+import com.metrolist.shared.ui.metroloop.home.readableInk
+import com.metrolist.shared.ui.metroloop.home.softInk
 import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.metroloop.library.onSheet
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -106,8 +116,8 @@ val LocalMenuLook = compositionLocalOf<HomeLook?> { null }
 
 private val HomeLook.slate: Boolean get() = style == HomeStyle.HOME_B
 
-/** How far dark Mural's circles and pills step from the raised sheet towards the ink. */
-private const val DARK_PIECE_SHARE = 0.08f
+/** How far each layer of a dark Mural menu steps towards the ink from the one below it. */
+private const val RAISE_SHARE = 0.08f
 private const val LINE_ALPHA = 0x22 / 255f
 private const val HANDLE_ALPHA = 0.3f
 private const val DISABLED_ALPHA = 0.6f
@@ -118,29 +128,51 @@ private val MenuSide = 12.dp
 private val MenuGap = 16.dp
 private val PieceGap = 8.dp
 private val RowMinHeight = 56.dp
+private val PairIcon = 22.dp
+private val PairIconGap = 10.dp
 
 /** Mural's icon circles and header start 20 from the screen's edge, 8 inside the sheet's 12. */
 private val MuralInset = 8.dp
 
 /**
- * A home look as its menus wear it, or null where the menus stay Metrolist's. A dark Mural menu takes the panel colour,
- * so its edge shows against the dark page, and its circles and pills step a little lighter in turn. In Slate the header
- * stands where the wall is lightest, so the small words there are moved until they read on it too.
+ * A home look as its menus wear it, or null where the menus stay Metrolist's. A dark Mural menu is raised
+ * from the page ([raisedMural]). In Slate the header stands where the wall is lightest, so the small words and the heart
+ * there have to show on it too.
  */
 fun menuLookFor(look: HomeLook?): HomeLook? =
     when {
         look == null || settingsLookStyle(look) == SettingsLookStyle.CLASSIC -> null
-        look.slate -> look.copy(inkSoft = wallSoftInk(look))
+        look.slate -> look.copy(inkSoft = wallSoftInk(look), heart = heartOn(look.ink, listOf(look.wallLight, look.background)))
         !look.isDark -> look
-        else -> look.copy(background = look.panel, backgroundTop = look.panel, panel = mixSrgb(look.ink, look.panel, DARK_PIECE_SHARE))
+        else -> raisedMural(look)
     }
+
+/**
+ * A dark Mural menu's sheet stands lighter than the page, so its edge shows: the panel color, or for a color of the
+ * owner's own a step from it towards the ink, which keeps its hue. Circles and pills step a little lighter in turn, but only
+ * as far as the words still read on them. On a middle tone the raised sheet may need the dark ink.
+ */
+private fun raisedMural(look: HomeLook): HomeLook {
+    val sheet = if (look.isCustom) mixSrgb(look.ink, look.background, RAISE_SHARE) else look.panel
+    val ink = readableInk(sheet, InkA, InkALight)
+    val piece = walkTowards(mixSrgb(look.ink, sheet, RAISE_SHARE), sheet) { contrastRatio(ink, it) >= TEXT_CONTRAST }
+    val raised = look.copy(background = sheet, backgroundTop = sheet, panel = piece, ink = ink, heart = heartOn(ink, listOf(piece)))
+    if (!look.isCustom) return raised
+    val accent = if (look.accent == look.ink) ink else moveUntilReadable(look.accent, sheet, TEXT_CONTRAST).color
+    return raised.copy(
+        isDark = ink.luminance() > sheet.luminance(),
+        inkSoft = softInk(ink, sheet),
+        accent = accent,
+        onAccent = readableInk(accent, InkA, InkALight),
+    )
+}
 
 private fun wallSoftInk(look: HomeLook): Color =
     walkTowards(look.inkSoft, look.ink) {
         contrastRatio(it, look.wallLight) >= TEXT_CONTRAST && contrastRatio(it, look.background) >= TEXT_CONTRAST
     }
 
-/** Everything a menu sheet draws, in [look]'s colours and font; null leaves the theme alone. */
+/** Everything a menu sheet draws, in [look]'s colors and font; null leaves the theme alone. */
 @Composable
 fun MenuLookTheme(
     look: HomeLook?,
@@ -172,9 +204,11 @@ private fun Modifier.menuWall(
     if (!look.slate) {
         this
     } else {
-        drawBehind {
+        drawWithCache {
             val start = -above.toPx()
-            drawRect(Brush.verticalGradient(listOf(look.wallLight, look.background), startY = start, endY = start + WallLightReach.toPx()))
+            val light =
+                Brush.verticalGradient(listOf(look.wallLight, look.background), startY = start, endY = start + WallLightReach.toPx())
+            onDrawBehind { drawRect(light) }
         }
     }
 
@@ -243,6 +277,16 @@ fun menuPairLabelStyle(classic: TextStyle): TextStyle =
         classic
     }
 
+/** The room between the two actions of a pair. */
+@Composable
+fun menuPairGap(classic: Dp): Dp = if (LocalMenuLook.current != null) PieceGap else classic
+
+/** What a pair's action takes beside its words: both sides, the icon and the gap after it. */
+@Composable
+fun menuPairInset(classic: Dp): Dp = LocalMenuLook.current?.let { pairSide(it) * 2 + PairIcon + PairIconGap } ?: classic
+
+private fun pairSide(look: HomeLook): Dp = if (look.slate) 16.dp else 18.dp
+
 @Composable
 private fun rowTitleStyle(): TextStyle =
     MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp, lineHeight = 21.sp)
@@ -272,6 +316,7 @@ internal fun MenuLookHeader(
     subtitleLinks: AnnotatedString?,
 ) {
     val slate = look.slate
+    val sheet = remember(look) { look.onSheet() }
     val coverSize = if (slate) 72.dp else 64.dp
     val coverShape =
         when {
@@ -305,7 +350,7 @@ internal fun MenuLookHeader(
                         ).then(if (slate) Modifier.homeBPanel(look) else Modifier.clip(coverShape).background(look.panel)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(fallbackIcon, null, Modifier.size(28.dp), tint = if (slate) look.onSheet().ink else look.ink)
+                    Icon(fallbackIcon, null, Modifier.size(28.dp), tint = if (slate) sheet.ink else look.ink)
                 }
             }
         }
@@ -355,6 +400,9 @@ internal fun MenuLookHeader(
     }
 }
 
+/** An action that cannot be used dims its icon and words; the panel, circle or pill they stand on stays whole. */
+private fun Modifier.dimmedUnless(enabled: Boolean): Modifier = if (enabled) this else alpha(DISABLED_ALPHA)
+
 /** Play is the style's own play control (Mural a round one in the ink, Slate the red square); the others stay quiet. */
 @Composable
 private fun MenuLookHeaderButton(
@@ -382,14 +430,22 @@ private fun MenuLookHeaderButton(
                 .size(size)
                 .then(fill)
                 .clip(shape)
-                .clickable(role = if (action.isToggle) Role.Checkbox else Role.Button, onClick = action.onClick)
-                .semantics { if (action.isToggle) toggleableState = ToggleableState(action.isChecked) },
+                .clickable(
+                    enabled = action.enabled,
+                    role = if (action.isToggle) Role.Checkbox else Role.Button,
+                    onClick = action.onClick,
+                ).semantics { if (action.isToggle) toggleableState = ToggleableState(action.isChecked) },
         contentAlignment = Alignment.Center,
     ) {
         if (action.isLoading) {
             ContainedLoadingIndicator(Modifier.size(28.dp), label = action.contentDescription)
         } else {
-            Icon(action.icon, action.contentDescription, Modifier.size(if (action.isPrimary) 32.dp else 26.dp), tint = tint)
+            Icon(
+                imageVector = action.icon,
+                contentDescription = action.contentDescription,
+                modifier = Modifier.dimmedUnless(action.enabled).size(if (action.isPrimary) 32.dp else 26.dp),
+                tint = tint,
+            )
         }
     }
 }
@@ -402,6 +458,7 @@ internal fun MenuLookTiles(
     modifier: Modifier,
 ) {
     val slate = look.slate
+    val sheet = remember(look) { look.onSheet() }
     // Intrinsic height keeps every tile as tall as the one whose words wrap.
     Row(
         modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -409,7 +466,7 @@ internal fun MenuLookTiles(
     ) {
         actions.forEach { action ->
             val shape = RoundedCornerShape(if (slate) 2.dp else 24.dp)
-            val ink = if (slate) look.onSheet().ink else look.ink
+            val ink = if (slate) sheet.ink else look.ink
             val panel = if (slate) Modifier.homeBPanel(look).heightIn(min = 80.dp) else Modifier
             CompositionLocalProvider(LocalContentColor provides ink) {
                 Column(
@@ -417,7 +474,6 @@ internal fun MenuLookTiles(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
                             .then(panel)
                             .playerMenuActionClickable(action, shape)
                             .padding(horizontal = 4.dp, vertical = if (slate) 12.dp else 0.dp),
@@ -426,16 +482,17 @@ internal fun MenuLookTiles(
                     verticalArrangement = if (slate) Arrangement.Center else Arrangement.Top,
                 ) {
                     if (slate) {
-                        PlayerMenuActionIcon(action, Modifier.size(24.dp))
+                        PlayerMenuActionIcon(action, Modifier.dimmedUnless(action.enabled).size(24.dp))
                         Spacer(Modifier.height(6.dp))
                     } else {
                         Box(Modifier.size(56.dp).background(look.panel, CircleShape), contentAlignment = Alignment.Center) {
-                            PlayerMenuActionIcon(action, Modifier.size(24.dp))
+                            PlayerMenuActionIcon(action, Modifier.dimmedUnless(action.enabled).size(24.dp))
                         }
                         Spacer(Modifier.height(8.dp))
                     }
                     Text(
                         text = action.title,
+                        modifier = Modifier.dimmedUnless(action.enabled),
                         style =
                             MaterialTheme.typography.labelLarge.copy(
                                 fontSize = 13.sp,
@@ -461,35 +518,41 @@ internal fun MenuLookPair(
     labelStyle: TextStyle,
 ) {
     val slate = look.slate
+    val sheet = remember(look) { look.onSheet() }
     val shape = if (slate) RoundedCornerShape(2.dp) else CircleShape
     Row(
         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(PieceGap),
     ) {
         actions.forEach { action ->
-            CompositionLocalProvider(LocalContentColor provides if (slate) look.onSheet().ink else look.ink) {
+            CompositionLocalProvider(LocalContentColor provides if (slate) sheet.ink else look.ink) {
                 Row(
                     modifier =
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .heightIn(min = 52.dp)
-                            .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
                             .then(if (slate) Modifier.homeBPanel(look) else Modifier.background(look.panel, shape))
                             .playerMenuActionClickable(action, shape)
-                            .padding(horizontal = if (slate) 16.dp else 18.dp, vertical = 8.dp),
+                            .padding(horizontal = pairSide(look), vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayerMenuActionIcon(action, Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(action.title, style = labelStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    PlayerMenuActionIcon(action, Modifier.dimmedUnless(action.enabled).size(PairIcon))
+                    Spacer(Modifier.width(PairIconGap))
+                    Text(
+                        text = action.title,
+                        modifier = Modifier.dimmedUnless(action.enabled),
+                        style = labelStyle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
     }
 }
 
-/** A group's ground: nothing in Mural, one white panel in Slate, with the panel's own colours, switch and slider inside. */
+/** A group's ground: nothing in Mural, one white panel in Slate, with the panel's own colors, switch and slider inside. */
 @Composable
 private fun MenuLookPanel(
     look: HomeLook,
@@ -587,6 +650,7 @@ internal fun MenuLookItemGroup(
     items: List<Material3MenuItemData>,
     modifier: Modifier,
 ) {
+    if (items.isEmpty()) return
     val haptics = rememberMetrolistHaptics()
     MenuLookPanel(look, modifier) {
         items.forEachIndexed { index, item ->
@@ -623,16 +687,27 @@ fun MenuLookVolume(
         Column(Modifier.fillMaxWidth().padding(horizontal = side, vertical = if (look.slate) 12.dp else 8.dp)) {
             Text(stringResource(Res.string.volume), style = rowTitleStyle())
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val percentSymbol = stringResource(Res.string.percent_symbol)
+                val labelStyle = rowTextStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+                // Always as wide as 100%, so the slider keeps its length while the number changes under the finger.
+                val textMeasurer = rememberTextMeasurer()
+                val labelWidth =
+                    with(LocalDensity.current) {
+                        textMeasurer
+                            .measure(100.toString() + percentSymbol, labelStyle)
+                            .size.width
+                            .toDp()
+                    }
                 val sliderState = rememberSliderState(value = volume)
                 sliderState.value = volume
                 SettingsSlider(sliderState, onVolumeChange, Modifier.weight(1f))
                 Text(
-                    text = (volume.coerceIn(0f, 1f) * 100).roundToInt().toString() + stringResource(Res.string.percent_symbol),
-                    style = rowTextStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                    text = (volume.coerceIn(0f, 1f) * 100).roundToInt().toString() + percentSymbol,
+                    style = labelStyle,
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(start = 12.dp),
+                    modifier = Modifier.padding(start = 12.dp).width(labelWidth),
                 )
             }
         }

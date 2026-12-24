@@ -47,6 +47,8 @@ import com.metrolist.shared.ui.metroloop.menu.LocalMenuLook
 import com.metrolist.shared.ui.metroloop.menu.MenuLookActionGroup
 import com.metrolist.shared.ui.metroloop.menu.MenuLookPair
 import com.metrolist.shared.ui.metroloop.menu.MenuLookTiles
+import com.metrolist.shared.ui.metroloop.menu.menuPairGap
+import com.metrolist.shared.ui.metroloop.menu.menuPairInset
 import com.metrolist.shared.ui.metroloop.menu.menuPairLabelStyle
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -196,8 +198,8 @@ fun PlayerMenuActionPair(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val gap = 2.dp
-        val labelWidth = (maxWidth - gap * (actions.size - 1)) / actions.size - PAIR_LABEL_INSET
+        val gap = menuPairGap(2.dp) // MetroLoop: T141
+        val labelWidth = (maxWidth - gap * (actions.size - 1)) / actions.size - menuPairInset(PAIR_LABEL_INSET) // MetroLoop: T141
         val labelsFit =
             labelWidth > 0.dp &&
                 actions.all { action ->

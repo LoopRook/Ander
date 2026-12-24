@@ -6,6 +6,8 @@
 package com.metrolist.shared.ui.metroloop.menu
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.metrolist.shared.settings.HomeLettering
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -19,16 +21,60 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MenuLookTest {
-    private val customs = listOf(0xFFF6EFE2, 0xFF1D2433, 0xFF0D0D0F, 0xFF808080, 0xFFFFFFFF, 0xFF4A2C33, 0xFFE4354A).map { Color(it) }
+    private val styleRed = Color(0xFFE4354A)
+    private val customs =
+        listOf(
+            0xFFF6EFE2,
+            0xFF1D2433,
+            0xFF0D0D0F,
+            0xFF808080,
+            0xFFFFFFFF,
+            0xFF4A2C33,
+            0xFFE4354A,
+            0xFF20281F,
+            0xFF000000,
+        ).map { Color(it) } +
+            (0x60..0x90 step 2).map { Color(it, it, it) }
 
     private fun look(
         style: HomeStyle,
         theme: HomeThemeChoice,
         custom: Color = customs[0],
-    ): HomeLook = resolveHomeLook(HomeLookInput(style, themeA = theme, themeB = theme, backgroundA = custom, wallB = custom))
+        systemDark: Boolean = false,
+        cover: Color? = null,
+        lettering: HomeLettering = HomeLettering.PLAIN,
+        accent: Color = styleRed,
+    ): HomeLook =
+        resolveHomeLook(
+            HomeLookInput(
+                style = style,
+                themeA = theme,
+                themeB = theme,
+                backgroundA = custom,
+                letteringA = lettering,
+                letteringColorA = accent,
+                wallB = custom,
+                accentB = accent,
+                systemDark = systemDark,
+                cover = cover,
+            ),
+        )
 
+    /** Every theme in a light and a dark system, with no cover, a bright one and a dark one, and every custom color and accent. */
     private fun looks(style: HomeStyle): List<HomeLook> =
-        HomeThemeChoice.entries.map { look(style, it) } + customs.map { look(style, HomeThemeChoice.CUSTOM, it) }
+        listOf(false, true).flatMap { systemDark ->
+            listOf(null, Color(0xFFF2E33A), Color(0xFF10141C)).flatMap { cover ->
+                HomeThemeChoice.entries.map { look(style, it, systemDark = systemDark, cover = cover) }
+            }
+        } + customLooks(style)
+
+    private fun customLooks(style: HomeStyle): List<HomeLook> =
+        customs.map { look(style, HomeThemeChoice.CUSTOM, it) } +
+            customs.flatMap { custom ->
+                listOf(Color(0xFF1C6B45), Color(0xFFFFD54F)).map {
+                    look(style, HomeThemeChoice.CUSTOM, custom, lettering = HomeLettering.OWN, accent = it)
+                }
+            }
 
     @Test
     fun menusStayMetrolistsWithoutAHomeStyle() {
@@ -40,8 +86,8 @@ class MenuLookTest {
     fun lightMuralAndSlateKeepTheirColors() {
         val light = look(HomeStyle.HOME_A, HomeThemeChoice.LIGHT)
         assertEquals(light, menuLookFor(light))
-        // Slate moves only its small words, and only where the light wall needs it (wordsReadOnTheSheetAndItsPieces).
-        looks(HomeStyle.HOME_B).forEach { assertEquals(it, menuLookFor(it)!!.copy(inkSoft = it.inkSoft)) }
+        // Slate moves only its small words and its heart, and only where the light wall needs it (the two tests below).
+        looks(HomeStyle.HOME_B).forEach { assertEquals(it, menuLookFor(it)!!.copy(inkSoft = it.inkSoft, heart = it.heart)) }
     }
 
     @Test
@@ -50,6 +96,46 @@ class MenuLookTest {
         val menu = menuLookFor(page)!!
         assertTrue(contrastRatio(menu.background, page.background) > 1.1)
         assertTrue(contrastRatio(menu.panel, menu.background) > 1.1)
+        assertEquals(page.panel, menu.background)
+        assertEquals(menu, menuLookFor(look(HomeStyle.HOME_A, HomeThemeChoice.SYSTEM, systemDark = true)))
+    }
+
+    @Test
+    fun customDarkMuralMenuStandsLighterThanThePageInItsOwnHue() {
+        val pages = customLooks(HomeStyle.HOME_A).filter { it.isDark }
+        assertTrue(pages.size > customs.size / 2)
+        for (page in pages) {
+            val menu = menuLookFor(page)!!
+            assertTrue(menu.background.luminance() > page.background.luminance(), "sheet ${menu.background} on ${page.background}")
+            assertTrue(menu.panel.luminance() >= menu.background.luminance(), "piece ${menu.panel} on ${menu.background}")
+            assertTrue(contrastRatio(menu.accent, menu.background) >= 4.5, "accent ${menu.accent} on ${menu.background}")
+            assertTrue(contrastRatio(menu.onAccent, menu.accent) >= 4.5, "words on accent ${menu.accent}")
+        }
+        val navy = menuLookFor(look(HomeStyle.HOME_A, HomeThemeChoice.CUSTOM, Color(0xFF1D2433)))!!
+        assertTrue(navy.background.blue > navy.background.green && navy.background.green > navy.background.red)
+    }
+
+    @Test
+    fun heartIsRedWhereItShowsAndElseTheInk() {
+        for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
+            for (page in looks(style)) {
+                val menu = menuLookFor(page)!!
+                // Mural's heart stands in a circle, Slate's bare on the wall.
+                val surfaces = if (style == HomeStyle.HOME_B) listOf(menu.wallLight, menu.background) else listOf(menu.panel)
+                surfaces.forEach { assertTrue(contrastRatio(menu.heart, it) >= 1.7, "$style heart ${menu.heart} on $it") }
+                if (style == HomeStyle.HOME_B || page.isDark) {
+                    val redShows = surfaces.all { contrastRatio(styleRed, it) >= 1.7 }
+                    assertEquals(if (redShows) styleRed else menu.ink, menu.heart, "$style heart on $surfaces")
+                }
+            }
+        }
+        assertEquals(styleRed, menuLookFor(look(HomeStyle.HOME_B, HomeThemeChoice.DARK))!!.heart)
+        assertEquals(styleRed, menuLookFor(look(HomeStyle.HOME_A, HomeThemeChoice.DARK))!!.heart)
+        assertEquals(styleRed, menuLookFor(look(HomeStyle.HOME_B, HomeThemeChoice.CUSTOM, Color(0xFF1D2433)))!!.heart)
+        // Red shows on this wall but not where it is lightest, which is where the menu's heart stands.
+        val bluePage = look(HomeStyle.HOME_B, HomeThemeChoice.CUSTOM, Color(0xFF2B3A55))
+        assertEquals(styleRed, bluePage.heart)
+        assertEquals(bluePage.ink, menuLookFor(bluePage)!!.heart)
     }
 
     @Test
