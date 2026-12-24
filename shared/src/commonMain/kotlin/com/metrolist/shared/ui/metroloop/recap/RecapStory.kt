@@ -60,18 +60,15 @@ internal class RecapStory(
         artist?.thumbnailUrl ?: songs.firstOrNull { artist != null && it.artists.contains(artist.name) }?.thumbnailUrl
 
     /** The cover a page is built around; it also colors Mural's page. */
-    fun cover(chapter: WrappedChapter): String? =
-        when (chapter) {
-            WrappedChapter.COVER, WrappedChapter.TRACKS -> songCover(0)
-            WrappedChapter.TIME -> songCover(1)
-            WrappedChapter.HOURS -> songCover(2)
-            WrappedChapter.STREAK -> songCover(3)
-            WrappedChapter.DAY -> songCover(4)
-            WrappedChapter.LISTENING_AGE -> songCover(5)
-            WrappedChapter.ARTISTS, WrappedChapter.SUMMARY -> artistCover(artists.firstOrNull()) ?: songCover(0)
-            WrappedChapter.MIX -> artistCover(artists.getOrNull(1)) ?: songCover(1)
-            WrappedChapter.ALBUMS -> albums.firstOrNull()?.thumbnailUrl ?: songCover(0)
+    fun cover(chapter: WrappedChapter): String? {
+        val place = recapSongPlace(chapter)
+        return when {
+            place != null -> songCover(place)
+            chapter == WrappedChapter.MIX -> artistCover(artists.getOrNull(1)) ?: songCover(1)
+            chapter == WrappedChapter.ALBUMS -> albums.firstOrNull()?.thumbnailUrl ?: songCover(0)
+            else -> artistCover(artists.firstOrNull()) ?: songCover(0)
         }
+    }
 
     /** The two small covers on the opening page: the next songs whose cover is not already on it. */
     fun openingCovers(): List<String> =
@@ -81,6 +78,32 @@ internal class RecapStory(
             .filter { it != songCover(0) }
             .take(2)
 }
+
+/** Which of the year's songs a page is built around, by its place in the ranking; null for a page about artists or albums. */
+internal fun recapSongPlace(chapter: WrappedChapter): Int? =
+    when (chapter) {
+        WrappedChapter.COVER, WrappedChapter.TRACKS -> 0
+        WrappedChapter.TIME -> 1
+        WrappedChapter.HOURS -> 2
+        WrappedChapter.STREAK -> 3
+        WrappedChapter.DAY -> 4
+        WrappedChapter.LISTENING_AGE -> 5
+        WrappedChapter.ARTISTS, WrappedChapter.MIX, WrappedChapter.ALBUMS, WrappedChapter.SUMMARY -> null
+    }
+
+/**
+ * Each page's song: the one whose cover the page shows. [picks] are Metrolist's, one for each of [chapters]; they stay for the
+ * pages about artists and albums, and where the song is only known from Last.fm and cannot be played.
+ */
+internal fun recapChapterSongs(
+    snapshot: HistoryStatisticsSnapshot,
+    chapters: List<WrappedChapter>,
+    picks: List<SongItem>,
+): List<SongItem> =
+    picks.mapIndexed { index, pick ->
+        val shown = recapSongPlace(chapters[index])?.let { snapshot.songs.getOrNull(it) ?: snapshot.songs.firstOrNull() }
+        snapshot.songItems.firstOrNull { it.id == shown?.songId } ?: pick
+    }
 
 /** The id of a [year]'s playlist. It is fixed, so a year is saved once, whatever the playlist is called by then. */
 internal fun recapPlaylistId(year: Int): String = "LPANDERYEAR$year"

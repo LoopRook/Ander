@@ -184,6 +184,7 @@ import com.metrolist.shared.ui.metroloop.recap.AnderRecap
 import com.metrolist.shared.ui.metroloop.recap.FreshEachOpening
 import com.metrolist.shared.ui.metroloop.recap.RecapNotice
 import com.metrolist.shared.ui.metroloop.recap.RecapStory
+import com.metrolist.shared.ui.metroloop.recap.recapChapterSongs
 import com.metrolist.shared.ui.metroloop.recap.recapChapters
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -722,7 +723,11 @@ private fun WrappedReport(
         }.let { if (recapLook != null) recapChapters(it, state.totalTimeMs) else it } // MetroLoop: T136
     val recapPageCount = remember { mutableIntStateOf(chapters.size) } // MetroLoop: T136 set by RecapPages, with its pages
     val pager = rememberPagerState { if (recapLook != null) recapPageCount.intValue else chapters.size } // MetroLoop: T136
-    val chapterSongs = remember(snapshot, chapters) { wrappedChapterSongs(snapshot, chapters) }
+    val chapterSongs =
+        remember(snapshot, chapters, recapLook != null) {
+            val picks = wrappedChapterSongs(snapshot, chapters)
+            if (recapLook != null) recapChapterSongs(snapshot, chapters, picks) else picks // MetroLoop: T136
+        }
     val soundtrack = rememberWrappedSoundtrack(playbackController, chapterSongs, pager.settledPage, desktopLayout)
     var soundtrackStarted by rememberSaveable { mutableStateOf(false) }
     // The soundtrack starts by itself once, as soon as playback allows it; turning it off is respected.
@@ -972,7 +977,8 @@ private fun WrappedReport(
 }
 
 /** Picks the song that belongs to each chapter, so the soundtrack plays what the chapter is about. */
-private fun wrappedChapterSongs(
+// MetroLoop: T136 internal for the test that Ander's pages play what they show.
+internal fun wrappedChapterSongs(
     snapshot: HistoryStatisticsSnapshot,
     chapters: List<WrappedChapter>,
 ): List<SongItem> {
