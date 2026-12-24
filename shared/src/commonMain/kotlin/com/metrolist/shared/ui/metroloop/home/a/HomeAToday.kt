@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -98,6 +99,7 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
 import com.metrolist.shared.ui.metroloop.home.picks.describe
+import com.metrolist.shared.ui.metroloop.home.sidewaysTextFactor
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
@@ -174,6 +176,10 @@ fun HomeAToday(
     val actions = context.actions
     val navigator = LocalNavigator.current
     val date = todayDateText(rememberTodayDate())
+    // MetroLoop: T138 a phone held sideways has a wide, low card.
+    val sideways = area.sideways
+    val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
+    val size = remember(sideways?.width, textFactor) { sideways?.let { todayASidewaysCard(it.width, textFactor) } ?: TodayAUprightCard }
 
     Box(Modifier.fillMaxSize()) {
         Text(
@@ -188,20 +194,20 @@ fun HomeAToday(
             overflow = TextOverflow.Ellipsis,
             modifier =
                 Modifier
-                    .padding(start = metrics.dp(HOME_A_SIDE_PADDING))
+                    .padding(start = metrics.dp(size.headingLeft), end = metrics.dp(sideways?.headingReserve ?: 0f))
                     .semantics { heading() },
         )
         HorizontalPager(
             state = pagerState,
-            pageSize = PageSize.Fixed(metrics.dp(TODAY_CARD_WIDTH)),
-            contentPadding = PaddingValues(horizontal = metrics.dp(TODAY_CARD_SIDE)),
+            pageSize = PageSize.Fixed(metrics.dp(size.width)),
+            contentPadding = PaddingValues(horizontal = metrics.dp(size.side)),
             pageSpacing = metrics.dp(TODAY_CARD_GAP),
             key = { page -> deck.cards[page].kind },
             modifier =
                 Modifier
-                    .padding(top = metrics.dp(HOME_A_HEADING_HEIGHT + HOME_A_HEADING_GAP))
+                    .padding(top = metrics.dp(size.top))
                     .fillMaxWidth()
-                    .height(metrics.dp(TODAY_A_CARD_HEIGHT)),
+                    .height(metrics.dp(size.height)),
         ) { page ->
             val pick = deck.cards.getOrNull(page) ?: return@HorizontalPager
             TodayCard(
@@ -211,6 +217,7 @@ fun HomeAToday(
                 pendingKind = deck.pendingKind,
                 date = date,
                 metrics = metrics,
+                size = size,
                 actions = actions,
                 navigator = navigator,
                 onNotToday = {
@@ -234,6 +241,7 @@ private fun TodayCard(
     pendingKind: PickKind?,
     date: String,
     metrics: HomeAMetrics,
+    size: TodayACardSize,
     actions: HomeAActions,
     navigator: Navigator,
     onNotToday: () -> Unit,
@@ -265,7 +273,7 @@ private fun TodayCard(
     Box(
         modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(metrics.dp(TODAY_CARD_RADIUS)))
+            .clip(RoundedCornerShape(metrics.dp(size.radius)))
             .background(CardSurface),
     ) {
         AsyncImage(
@@ -279,7 +287,7 @@ private fun TodayCard(
             Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
-                .padding(start = metrics.dp(TODAY_CARD_PAD), top = metrics.dp(TODAY_TOP_LINE_TOP), end = metrics.dp(TODAY_CARD_PAD)),
+                .padding(start = metrics.dp(TODAY_CARD_PAD), top = metrics.dp(size.topLineTop), end = metrics.dp(TODAY_CARD_PAD)),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
@@ -301,20 +309,20 @@ private fun TodayCard(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(start = metrics.dp(TODAY_CARD_PAD), end = metrics.dp(TODAY_CARD_PAD), bottom = metrics.dp(TODAY_CARD_PAD)),
+                .padding(start = metrics.dp(TODAY_CARD_PAD), end = metrics.dp(TODAY_CARD_PAD), bottom = metrics.dp(size.bottomPad)),
         ) {
             Text(
                 text = title,
                 color = CardText,
                 fontFamily = fontFamily,
                 fontWeight = FontWeight.Black,
-                fontSize = TODAY_TITLE_SP.sp,
+                fontSize = size.titleSp.sp,
                 letterSpacing = (-0.05).em,
-                lineHeight = (TODAY_TITLE_SP * TODAY_TITLE_LINE_FACTOR).sp,
-                maxLines = TODAY_TITLE_MAX_LINES,
+                lineHeight = (size.titleSp * TODAY_TITLE_LINE_FACTOR).sp,
+                maxLines = size.titleLines,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(metrics.dp(TODAY_TEXT_GAP)))
+            Spacer(Modifier.height(metrics.dp(size.textGap)))
             Text(
                 text = reason,
                 color = CardReasonText,
@@ -322,11 +330,11 @@ private fun TodayCard(
                 fontWeight = FontWeight.Normal,
                 fontSize = TODAY_REASON_SP.sp,
                 lineHeight = (TODAY_REASON_SP * TODAY_REASON_LINE_FACTOR).sp,
-                maxLines = TODAY_REASON_MAX_LINES,
+                maxLines = size.reasonLines,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(
-                Modifier.padding(top = metrics.dp(TODAY_BUTTONS_GAP)),
+                Modifier.padding(top = metrics.dp(size.buttonsGap)),
                 horizontalArrangement = Arrangement.spacedBy(metrics.dp(10f)),
             ) {
                 CardButton(
@@ -336,6 +344,7 @@ private fun TodayCard(
                     label = actionLabel,
                     enabled = !replacing,
                     metrics = metrics,
+                    height = size.buttonHeight,
                     waiting = PressWaits.key == pick.item.id,
                     onClick = {
                         if (playable) {
@@ -352,6 +361,7 @@ private fun TodayCard(
                     label = notTodayLabel,
                     enabled = pendingKind == null,
                     metrics = metrics,
+                    height = size.buttonHeight,
                     onClick = onNotToday,
                 )
             }
@@ -367,13 +377,14 @@ private fun CardButton(
     label: String,
     enabled: Boolean,
     metrics: HomeAMetrics,
+    height: Float,
     waiting: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
         Modifier
             .movesWhileWaiting(waiting, slate = false)
-            .height(maxOf(metrics.dp(TODAY_BUTTON_HEIGHT), MinimumButtonHeight))
+            .height(maxOf(metrics.dp(height), MinimumButtonHeight))
             .widthIn(min = MinimumButtonHeight, max = metrics.dp(TODAY_BUTTON_MAX_WIDTH))
             .alpha(if (enabled) 1f else DisabledAlpha)
             .clip(RoundedCornerShape(metrics.dp(TODAY_BUTTON_RADIUS)))

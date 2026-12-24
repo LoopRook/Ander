@@ -639,7 +639,7 @@ Rules:
 - **Cutouts:** both columns keep clear of cutouts and bars on every side (`safeDrawing`, as before); only the full-bleed art and the
   background run under them.
 - **Mini player (Android):** in a window at least 600 dp wide and under 480 dp tall on a touch screen, the mini player (any style) is a
-  card at the bottom end, 45% of the window wide (360 to 480 dp), at its usual height. The rules are in the fork-only
+  card at the bottom end, 45% of the window wide (360 to 480 dp; with Mural or Slate on a sideways phone T138's width), at its usual height. The rules are in the fork-only
   `ui/metroloop/layout/MiniPlayerDock.kt`; `MetrolistApp.kt` places it with `miniPlayerPlace` (which also holds upstream's rail offset)
   and starts the opening bloom at the card. Pages keep the bottom room to scroll past it; the left Settings pane
   (`SharedSettingsScreen.kt`, `paneBottomInset`) drops it when the card ends beside the pane. A playlist's two panes (`PlaylistContent.kt`)
@@ -686,7 +686,26 @@ Two rules in `ui/metroloop/home/AnderHomeUpright.kt` now, where there was one. `
 
 Pure rules, each with a test: `libraryColumnCount` (an upright phone keeps the chosen number, wider pages add columns, covers there stay 80 to 240 dp wide), `lowTitleMaxWidth` (the filters keep 200 dp beside the title), `libraryBackgroundScale` (the shorter side, at most 600 dp, so a wide window's background does not grow taller), `settingsChosenFill`, `anderLookShown`. `homeBBackground` stretches its glows across a page wider than its scale and leaves every height alone.
 
-Settings: `sortedForAnder` tells `metrolistHome` (classic Home and bar on screen: their rows show) from `metrolistColors` (no look worn: the Classic look page leads). Sideways in Mural or Slate the first is true and the second false.
+Settings: `sortedForAnder` tells `metrolistHome` (classic Home and bar on screen: their rows show) from `metrolistColors` (no look worn: the Classic look page leads). On a tablet in Mural or Slate the first is true and the second false (T138: on a phone held sideways both are false).
+
+### T138: Mural and Slate Home and Search on a phone held sideways (landscape Stage 3)
+
+A third rule, `anderHomeSideways` in `ui/metroloop/home/AnderHomeSideways.kt`: a phone (smallest width under the tablet limit), wider than tall, with touch and the side rail. It is never true together with `anderHomeUpright`. `LocalAnderHomeSideways` hands it down; `HomeAPage`, `HomeBPage`, the two podcast pages and `ExplorePage` branch on it in their first lines, so the routes call them as before. Tablets, opened foldables, desk mode, a TV, and a phone that keeps the bottom bar stay as T133 leaves them.
+
+| File | Hook | What it does |
+|---|---|---|
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T138` | `homeSideways`, `sidewaysOn`, `sidewaysLook`; `homeOwnLook` (upright or sideways) feeds the paint, the mini player's style, the Podcasts/Music button, the account menu extras and Home's missing top bar. The sideways mini player is a card at the bottom end like T134's (always docked, `miniPlayerDocked`) with its own bottom and insets, but as wide as the page's right column on every page (`sidewaysCardPlace`); the search field on Search stands left of it. The rail hides while the keyboard is up on Search. One wall (`sidewaysWall`) is drawn behind the rail, the page and the strip beside a cutout; it shows on every page with the rail (Home, Search, Library) and fades to the plain page color elsewhere. The sideways pages draw none (`libraryBackground` adds nothing there), so a page put anywhere else needs it around it. `homeDrivesTint` counts the sideways Home, as its route keeps the cover color up to date. |
+| `androidApp/.../ui/Navigation.kt`, `shared/.../ui/navigation/AdaptiveNavigationScaffold.kt` | `// MetroLoop: T138` | Optional `customRail` in place of Metrolist's rail; null (the default) changes nothing. |
+| `androidApp/.../ui/components/MiniPlayer.kt` | `// MetroLoop: T119, T138` | The side margin comes from `HomeBarMiniPlayerStyle.side`; its default is the old value. |
+| `androidApp/.../ui/screens/SearchScreen.kt` | `// MetroLoop: T138` | The style's own Search page sideways too; the field's room only while typing. `isEditing` is saved like `isTyping`. |
+| `androidApp/.../ui/metroloop/ExploreRoute.kt` | `LocalAnderHomeSideways` | No room for the bar's search row sideways: it stands left of the mini player. |
+| `androidApp/.../ui/metroloop/HomeSearchOverlay.kt` | `// MetroLoop: T138` | `sideways`: the field above the keyboard in the sideways paint. |
+| `shared/.../ui/settings/MetroLoopSettingsPages.kt` | `T138` | `ourHomeIsDrawn` counts the sideways Home, so the classic Home sections, bar and mini player rows are hidden there too. `forceBottomNavBar` stays, with the tabs: it takes our rail and Home away. The player rows the Ander player replaces go as upright, unless the window is too small for its two columns (`metroLoopDevice().twoColumns`, which also locks them with the Classic look). |
+| `shared/.../ui/screens/SearchContent.kt` | `// MetroLoop: T138` | Sideways with the keyboard up, `SidewaysAnswers` (two columns) instead of the suggestion and recents lists. |
+
+New files: `home/AnderHomeSideways.kt` (the pure rules), `home/SidewaysFrame.kt` (the two columns and the wall), `home/SidewaysNew.kt`, `home/a/HomeASidewaysPage.kt`, `home/b/HomeBSidewaysPage.kt`, `home/bar/SidewaysBar.kt` (rail, mini player panel, search field), `explore/ExploreSideways.kt`.
+
+Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), `sidewaysScaleCap` (a design unit is never bigger than on the same phone upright, so a longer phone gets room, not bigger things), `sidewaysFontScale`, `sidewaysTextFactor` (how large text really is in a small column; ask this, not `fontScale`, inside `SidewaysText`), `sidewaysFixedSp`, `mixAWhyPlace` (Mural's text gives way to the cover above it), `sidewaysStack`, `sidewaysBelowButtons`, `sidewaysButtonsWidth`, `mixSidewaysSlots` (no cover stands on a name), `sidewaysCardWidth` (from the right column to the edge gap), `sidewaysSearchWidth` (from the rail to a gap before the card; the card never moves), `exploreSidewaysScale`. The left column cannot scroll, so it also shrinks to end above the mini player, whose room is kept while nothing plays.
 
 ## Untagged changes (found by diff)
 

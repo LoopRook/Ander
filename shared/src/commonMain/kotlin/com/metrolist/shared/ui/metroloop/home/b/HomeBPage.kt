@@ -69,6 +69,7 @@ import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -136,6 +137,26 @@ fun HomeBPage(
     // T109: opens Search from "More to explore" after the last part; null leaves that part out.
     onExplore: (() -> Unit)? = null,
 ) {
+    // MetroLoop: T138 a phone held sideways: Your Mix stands on the left, the rest scrolls on the right.
+    if (LocalAnderHomeSideways.current) {
+        HomeBSidewaysPage(
+            state,
+            look,
+            actions,
+            mixLook,
+            cubeSides,
+            scroll,
+            bottomInset,
+            accountButton,
+            settled,
+            online,
+            busy,
+            failed,
+            onRetry,
+            onExplore,
+        )
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val metrics = remember(maxWidth) { homeBMetrics(maxWidth.value) }
@@ -276,6 +297,13 @@ private fun HomeBTopRow(
         }
     }
 }
+
+/** T138: the heart alone, for the sideways page. */
+@Composable
+internal fun HomeBHeart(
+    look: HomeLook,
+    onClick: () -> Unit,
+) = LikedButton(look, stringResource(Res.string.metroloop_home_liked_music), onClick, withName = false)
 
 /** The red heart, with "Liked music" beside it when [withName]. At least 48 dp tall and wide. */
 @Composable

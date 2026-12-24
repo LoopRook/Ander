@@ -132,6 +132,15 @@ fun MetrolistNavigationScaffold(
             itemModifier: @Composable (Screen) -> Modifier,
         ) -> Unit
     )? = null,
+    // MetroLoop: T138
+    customRail: (
+        @Composable (
+            items: List<AdaptiveNavigationItem<Screen>>,
+            selectedKey: Screen?,
+            onSelect: (Screen) -> Unit,
+            itemModifier: @Composable (Screen) -> Modifier,
+        ) -> Unit
+    )? = null,
     // MetroLoop: T41
     pageBackdrop: LiveBackdrop? = null,
     content: @Composable () -> Unit,
@@ -262,6 +271,7 @@ fun MetrolistNavigationScaffold(
                 )
         },
         customBottomBar = customBottomBar, // MetroLoop: T40
+        customRail = customRail, // MetroLoop: T138
         pageBackdrop = pageBackdrop, // MetroLoop: T41
         content = { content() },
     )

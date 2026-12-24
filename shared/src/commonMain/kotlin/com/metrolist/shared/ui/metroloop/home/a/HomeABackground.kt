@@ -9,9 +9,12 @@ package com.metrolist.shared.ui.metroloop.home.a
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntSize
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 
 private const val FADE_LIGHT = 620f
@@ -24,6 +27,21 @@ fun homeABackgroundFade(look: HomeLook): Float =
         look.isDark -> FADE_DARK
         else -> FADE_LIGHT
     }
+
+/**
+ * T138: the same wall for a whole sideways [window], seen from an element at [at] in it. The tint fades out by the window's
+ * bottom, as it does on an upright screen's first page.
+ */
+internal fun DrawScope.drawHomeASidewaysWall(
+    look: HomeLook,
+    top: Color,
+    window: IntSize,
+    at: Offset,
+) {
+    drawRect(look.background)
+    if (homeABackgroundFade(look) <= 0f || window.height <= 0) return
+    drawRect(Brush.verticalGradient(listOf(top, look.background), startY = -at.y, endY = window.height - at.y))
+}
 
 /**
  * Draws the page colour and, unless it is flat, the tint [top] fading into it. [top] is read while drawing, so a tint that
