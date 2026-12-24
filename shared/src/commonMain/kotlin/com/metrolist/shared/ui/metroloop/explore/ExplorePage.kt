@@ -69,6 +69,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
+import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBMetrics
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
@@ -180,7 +181,10 @@ private fun WaysIn(
 
             // Room for what is coming, so nothing jumps when it arrives.
             else -> {
-                Spacer(Modifier.height(sizes.dp(if (look.isSlate) 416f else 329f)))
+                Box(Modifier.height(sizes.dp(if (look.isSlate) 416f else 329f))) {
+                    // MetroLoop: T140
+                    if (state.moods.isEmpty()) HomeLoadingSign(look, sizes.scale, status.animationsOn)
+                }
             }
         }
         val moods = remember(state.moods, picks) { moodsWithPlaylists(state.moods, picks) }

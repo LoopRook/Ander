@@ -76,6 +76,7 @@ import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.state.PlayedProgressWriter
+import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
@@ -191,6 +192,17 @@ fun HomeBPodcastPage(
                 Box(Modifier.fillMaxWidth().offset(y = statusInset)) {
                     // First in the tree, so TalkBack reads it first; drawn over the parts by its depth.
                     PodcastTopRow(look, metrics, iconsOnly, actions, accountButton, Modifier.zIndex(TOP_ROW_Z))
+                    // MetroLoop: T140 first load: the title and the lead shape, where the parts will be
+                    if (!page.loaded && page.loading) {
+                        val shift = if (iconsOnly) PODCAST_ICONS_ONLY_SHIFT else 0f
+                        Box(Modifier.offset(y = metrics.dp(-shift))) { PodcastBareTitle(look, metrics) }
+                        HomeLoadingSign(
+                            look,
+                            metrics.scale,
+                            LocalHomeBAnimations.current,
+                            Modifier.offset(y = metrics.dp(PODCAST_TITLE_CONTENT_TOP - shift)),
+                        )
+                    }
                     sections.forEach { section ->
                         Box(
                             Modifier
