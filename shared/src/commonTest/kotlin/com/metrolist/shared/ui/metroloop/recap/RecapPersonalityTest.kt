@@ -86,6 +86,7 @@ class RecapPersonalityTest {
                 podcasts = podcastMs.takeIf { it > 0 }?.let { recapPodcastYear(timeMs = it) },
                 hourSeconds = hours,
                 sessions = long + List(short) { HistorySession(0, 20, HOUR) },
+                topArtistsMs = songs().take(5).sumOf { it.playTimeMs },
             )
         }
     }
@@ -254,12 +255,13 @@ class RecapPersonalityTest {
         assertNull(recapReadings(data, range, years.entries.take(45).associate { it.key to it.value })[RecapSignal.OLD_MUSIC_SHARE])
     }
 
+    /** Artists known from Last.fm alone were not looked up, so they are not in the sentence either. */
     @Test
-    fun aSongByTwoOfTheTopFiveCountsOnce() {
-        val songs = listOf(recapSong(1, 60 * HOUR).copy(artists = "Artist 1, Artist 2"), recapSong(9, 40 * HOUR))
-        val artists = (1..9).map { HistoryArtistStatistic("Artist $it", 1, 1, null, "a$it") }
-        val totals = HistoryTotals(500, 100 * HOUR)
-        val data = RecapData(HistoryStatisticsSnapshot(songs, artists, emptyList(), totals, emptyList(), emptyList()))
-        assertEquals(0.6, recapReadings(data, range, emptyMap()).getValue(RecapSignal.TOP_ARTISTS_SHARE).value)
+    fun newArtistsAreCountedAmongTheOnesThatWereLookedUp() {
+        val all = listener { artists = 900 }.data(range)
+        val data = RecapData(all.snapshot, finds = (1..200).map(::recapFind), artists = 400)
+        val reading = recapReadings(data, range, emptyMap()).getValue(RecapSignal.NEW_ARTISTS_SHARE)
+        assertEquals(0.5, reading.value)
+        assertEquals(listOf<RecapNumber>(RecapNumber.Count(200), RecapNumber.Count(400)), reading.numbers)
     }
 }

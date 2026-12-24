@@ -78,7 +78,10 @@ class RecapPlaylistTest {
             repeat(3) { database.play("s1", LocalDateTime(2026, 3, 1 + it, 12, 0), 45 * 60_000L) }
             // Later today does not count yet, as in the recap itself.
             database.play("s1", LocalDateTime(2026, 12, 22, 23, 0), 300 * 60_000L)
-            RecapCardHolder.load(database, today, now)
+            // An empty year is not read again at every visit to Home either.
+            RecapCardHolder.load(database, today, now + 59.minutes)
+            assertEquals(null, RecapCardHolder.facts)
+            RecapCardHolder.load(database, today, now + 60.minutes)
             assertEquals(RecapAmount(2, RecapUnit.HOURS), RecapCardHolder.facts?.amount)
         }
 

@@ -53,7 +53,7 @@ class RecapTuningTest {
     fun theLogTellsHowMuchHistoryThereIs() {
         val log = logged(debug = true)
         assertTrue("history starts 2025-03-04" in log, "$log")
-        assertTrue("music plays before the year: 1, new artists: 5" in log, "$log")
+        assertTrue("music plays before the year: 1, new artists: 5 of 8" in log, "$log")
         assertTrue("music: 40 plays, 30.0 hours, 8 artists" in log, "$log")
         assertTrue("podcasts: 27 plays, 21.0 hours" in log, "$log")
         assertTrue("songs with a release year: 8 of 8" in log, "$log")

@@ -124,8 +124,9 @@ object RecapCardHolder {
         today: LocalDate,
         now: Instant = Clock.System.now(),
     ) {
-        if (source !== database || day != today) facts = null
-        if (facts != null && now - readAt < FACTS_LAST) return
+        val known = source === database && day == today
+        if (known && now - readAt < FACTS_LAST) return
+        if (!known) facts = null
         val (since, until) = recapBounds(today, now)
         val read =
             withContext(Dispatchers.Default) {

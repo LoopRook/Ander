@@ -51,7 +51,8 @@ private fun recapTuning(
         add("---- ${range.start} to ${range.end}")
         val start = history?.takeIf { it.playTime > 0 }?.let { Instant.fromEpochMilliseconds(it.timestamp) }
         add("history starts ${start?.toLocalDateTime(TimeZone.currentSystemDefault())?.date ?: "never"}")
-        add("music plays before the year: ${before?.playTime ?: 0}, new artists: ${data.finds?.size ?: "history too short"}")
+        val new = data.finds?.size ?: "history too short"
+        add("music plays before the year: ${before?.playTime ?: 0}, new artists: $new of ${data.artists}")
         add("music: ${totals.playCount} plays, ${hours(totals.playTimeMs)} hours, ${data.snapshot.artists.size} artists")
         add("podcasts: ${data.podcasts?.plays ?: 0} plays, ${hours(data.podcasts?.timeMs ?: 0)} hours")
         add("songs with a release year: ${songs.count { it.songId in songYears }} of ${songs.size}")

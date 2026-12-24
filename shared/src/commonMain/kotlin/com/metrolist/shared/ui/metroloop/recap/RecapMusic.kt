@@ -106,13 +106,18 @@ internal class RecapMusic(
                 soundtrack.pause()
             }
 
+            // During a call the music waits, however it is asked.
+            phoneBusy() -> {
+                Unit
+            }
+
             soundtrack.enabled -> {
                 soundtrack.resume()
             }
 
             else -> {
                 asked = true
-                soundtrack.toggle()
+                soundtrack.toggle(mayStart = { !phoneBusy() })
             }
         }
     }

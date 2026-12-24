@@ -210,6 +210,78 @@ class RecapDataTest {
             assertEquals(listOf("Artist 3 APRIL", "Artist 2 MARCH"), finds.map { "${it.artist.name} ${it.since}" })
         }
 
+    private suspend fun MusicDatabase.name(
+        artist: Int,
+        name: String,
+    ) = dao().upsertArtistEntities(listOf(ArtistEntity(id = "UC$artist", name = name)))
+
+    @Test
+    fun aNewArtistMayHavePartOfAnOldNamesWords() =
+        withTemporaryDatabase { database ->
+            database.addSongs(1, 2, 3)
+            database.name(1, "Oak & Fern, The Pair")
+            database.name(2, "Oak")
+            database.lastYear(9, 50)
+            database.play("s1", 2, 50)
+            database.play("s2", 3, 10)
+            database.play("s3", 4, 5)
+            val year = database.year()
+            assertEquals(listOf("Oak", "Artist 3"), year.finds?.map { it.artist.name })
+            assertEquals(3, year.artists)
+        }
+
+    /** What was heard before is kept, but not when that history itself changes. */
+    @Test
+    fun moreHistoryFromBeforeTheYearIsNoticed() =
+        withTemporaryDatabase { database ->
+            database.addSongs(1, 2, 3)
+            database.lastYear(9, 50)
+            database.play("s2", 3, 10)
+            assertEquals(listOf("Artist 2"), database.year().finds?.map { it.artist.name })
+            database.play("s3", 4, 5)
+            assertEquals(listOf("Artist 2", "Artist 3"), database.year().finds?.map { it.artist.name })
+            database.play("s2", 10, 3, year = 2025)
+            assertEquals(listOf("Artist 3"), database.year().finds?.map { it.artist.name })
+        }
+
+    @Test
+    fun theTopFiveArtistsAreToldApartAndASongByTwoCountsOnce() =
+        withTemporaryDatabase { database ->
+            database.addSongs(1, 2, 3, 4, 5, 6, 7)
+            database.name(1, "Oak")
+            // Not one of the five, though the name begins like the first of them.
+            database.name(7, "Oak, The Tree")
+            database.dao().upsertSongArtists(listOf(SongArtistMap(songId = "s1", artistId = "UC2", position = 1)))
+            for ((song, minutes) in listOf("s1" to 60, "s2" to 50, "s3" to 40, "s4" to 30, "s5" to 20, "s6" to 10, "s7" to 5)) {
+                database.play(song, 3, minutes)
+            }
+            assertEquals(200 * 60_000L, database.year().topArtistsMs)
+        }
+
+    @Test
+    fun artistsFromLastFmAloneAreNotAmongTheOnesLookedUp() =
+        withTemporaryDatabase { database ->
+            database.addSongs(1, 2)
+            database.lastYear(9, 50)
+            database.play("s2", 3, 10)
+            val at = LocalDateTime(2026, 6, 10, 12, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
+            val year = database.year(listOf(LastFmListen("Elsewhere", "Artist 9", null, at, null)))
+            assertEquals(2, year.snapshot.artists.size)
+            assertEquals(1, year.artists)
+            assertEquals(1, year.finds?.size)
+        }
+
+    @Test
+    fun aYearOfPodcastsAloneHasNoMusic() =
+        withTemporaryDatabase { database ->
+            database.addEpisode("e1", 1)
+            database.play("e1", 3, 90)
+            val year = database.year()
+            assertEquals(0, year.snapshot.totals.playCount)
+            assertEquals(0, year.artists)
+            assertEquals(1, year.podcasts?.plays)
+        }
+
     @Test
     fun withoutEnoughHistoryNobodyIsCalledNew() {
         for ((month, plays) in listOf(9 to 49, 11 to 60, 9 to 0)) {

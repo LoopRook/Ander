@@ -8,6 +8,7 @@ import com.metrolist.shared.playback.automix.TrackAnalysis
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** T139: where the next page's song starts, and how long it waits for a beat. */
 class RecapBlendTest {
@@ -60,6 +61,16 @@ class RecapBlendTest {
         // Too late for this beat, so it takes the one after it.
         assertEquals(499L, waitForBeat(playing, 10_191, 60))
         for (position in 0L..5_000L step 7) assertEquals(true, checkNotNull(waitForBeat(playing, position, 60)) in 0..500)
+    }
+
+    @Test
+    fun theStartDelayFollowsWhatIsMeasuredButNoHiccup() {
+        assertEquals(80L, nextStartDelay(60, 700, 580))
+        // Not moved yet, moved too far, and far too slow: none of it is this phone's delay.
+        for (moved in listOf(0L, -40L, 720L, 200L)) assertEquals(60L, nextStartDelay(60, 700, moved))
+        var delay = 60L
+        repeat(20) { delay = nextStartDelay(delay, 700, 550) }
+        assertTrue(delay in 145..150, "$delay")
     }
 
     @Test

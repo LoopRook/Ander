@@ -34,6 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.concurrent.Volatile
 import kotlin.time.Instant
 
 /** A month with music: its song with the most listening time, and how much music there was in all. */
@@ -79,6 +80,10 @@ internal class RecapData(
     /** Seconds of music in each hour of the day. */
     val hourSeconds: List<Long> = List(24) { 0L },
     val sessions: List<HistorySession> = emptyList(),
+    /** The artists [finds] are among: all of the year's, but for those known from Last.fm alone. */
+    val artists: Int = snapshot.artists.size,
+    /** The time of the songs by any of the five most heard artists; a song by two of them counts once. */
+    val topArtistsMs: Long = 0L,
 )
 
 /** Reads the year from [sinceMs] to [untilMs]. */
@@ -96,16 +101,37 @@ internal suspend fun MusicDatabase.recapData(
         withHistoryStatExclusions(sinceMs, untilMs) {
             // One row for a song and a day, so each belongs to one month. Songs known from Last.fm alone are not in here.
             val days = statGroups(sinceMs, untilMs, catalogArtistIds = true, groupByDay = true, kind = HistoryKind.MUSIC)
+            val metadata = artistMetadata(days)
+            val artists = artistStatistics(days, metadata).filter { it.name.isNotBlank() }.sortedByDescending { it.playTimeMs }
             RecapData(
                 snapshot = snapshot,
                 months = recapMonths(days),
-                finds = before?.let { recapFinds(days, artistMetadata(days), it) },
+                finds = before?.let { recapFinds(days, metadata, artists, it) },
                 podcasts = if (Settings.shared.hidePodcasts) null else recapPodcasts(sinceMs, untilMs, pictures),
                 hourSeconds = hourSeconds(sinceMs, untilMs),
                 sessions = listeningSessions(sinceMs, untilMs, catalogArtistIds = true, kind = HistoryKind.MUSIC),
+                artists = artists.distinctBy { nameKey(it.name) }.size,
+                topArtistsMs = topArtistsMs(days, metadata),
             )
         }
     }
+
+/** Artists are told apart by their id, and by name only where a play has no id: "Tyler" is not "Tyler, The Creator". */
+private fun topArtistsMs(
+    days: List<HistoryStatGroup>,
+    metadata: List<HistoryArtistCredit>,
+): Long {
+    val bySong = metadata.groupBy { it.songId }
+    val plays = days.map { group -> group.playTimeMs to group.credits(bySong).mapTo(HashSet()) { it.id } }
+    val times = HashMap<String, Long>()
+    for ((time, ids) in plays) for (id in ids) times[id] = (times[id] ?: 0L) + time
+    val top =
+        times.entries
+            .sortedByDescending { it.value }
+            .take(TOP_ARTISTS)
+            .mapTo(HashSet()) { it.key }
+    return plays.filter { (_, ids) -> ids.any { it in top } }.sumOf { it.first }
+}
 
 private fun HistoryStatGroup.month(): Month =
     Instant.fromEpochMilliseconds(lastPlayedAt).toLocalDateTime(TimeZone.currentSystemDefault()).month
@@ -164,19 +190,32 @@ internal suspend fun MusicDatabase.oldestMusic(untilMs: Long): HistoryPlay? =
             ),
         ).firstOrNull()
 
+/** Who was heard before a year, kept while the app runs: reading many years takes long, and every new play asks again. */
+private class KnownBefore(
+    val database: MusicDatabase,
+    val sinceMs: Long,
+    /** Another number of plays or an older one means that the history before the year has changed. */
+    val plays: HistoryPlay,
+    val heard: HeardBefore,
+)
+
+@Volatile
+private var knownBefore: KnownBefore? = null
+
 private suspend fun MusicDatabase.artistsBefore(sinceMs: Long): HeardBefore? {
     val until = sinceMs - 1
     val oldest = oldestMusic(until) ?: return null
     if (oldest.playTime < HISTORY_PLAYS || oldest.timestamp > sinceMs - HISTORY_DAYS * DAY_MS) return null
+    knownBefore?.takeIf { it.database === this && it.sinceMs == sinceMs && it.plays == oldest }?.let { return it.heard }
     val groups = statGroups(Long.MIN_VALUE, until, catalogArtistIds = true, kind = HistoryKind.MUSIC)
     val metadata = artistMetadata(groups).groupBy { it.songId }
-    val credits = groups.flatMap { it.credits(metadata) }
-    // Without its own list of names a play has them in one text: "A, B" was both A and B.
-    val texts = groups.map { it.artists }.distinct()
-    return HeardBefore(
-        credits.mapTo(HashSet()) { it.id },
-        (credits.map { it.name } + texts + texts.flatMap { it.split(',', '&') }).mapTo(HashSet(), ::nameKey),
-    )
+    val credits = groups.flatMap { it.credits(metadata) } + metadata.values.flatten()
+    // Only a play without a list of names is split: "A, B" was both A and B, but Simon & Garfunkel are not Simon.
+    val unlisted = groups.filter { it.artistNamesJson == null && metadata[it.songId].isNullOrEmpty() }
+    val names = credits.map { it.name } + groups.map { it.artists } + unlisted.flatMap { it.artists.split(',', '&') }
+    val heard = HeardBefore(credits.mapTo(HashSet()) { it.id }, names.mapTo(HashSet(), ::nameKey))
+    knownBefore = KnownBefore(this, sinceMs, oldest, heard)
+    return heard
 }
 
 private fun nameKey(name: String): String = name.trim().lowercase()
@@ -184,6 +223,7 @@ private fun nameKey(name: String): String = name.trim().lowercase()
 private fun recapFinds(
     days: List<HistoryStatGroup>,
     metadata: List<HistoryArtistCredit>,
+    artists: List<HistoryArtistStatistic>,
     before: HeardBefore,
 ): List<RecapFind> {
     val bySong = metadata.groupBy { it.songId }
@@ -195,9 +235,8 @@ private fun recapFinds(
             since[key] = minOf(since[key] ?: month, month)
         }
     }
-    return artistStatistics(days, metadata)
-        .filter { it.name.isNotBlank() && it.id !in before.ids && nameKey(it.name) !in before.names }
-        .sortedByDescending { it.playTimeMs }
+    return artists
+        .filter { it.id !in before.ids && nameKey(it.name) !in before.names }
         .distinctBy { nameKey(it.name) }
         .map { RecapFind(it, since.getValue(nameKey(it.name))) }
 }

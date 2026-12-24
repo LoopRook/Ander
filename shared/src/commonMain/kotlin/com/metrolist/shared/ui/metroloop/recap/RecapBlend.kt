@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import com.metrolist.shared.playback.automix.PlannerConstants as Limits
@@ -93,7 +94,7 @@ internal class RecapBlend(
         elapsedMs: Long,
         movedMs: Long,
     ) {
-        startDelay = (elapsedMs - movedMs).coerceIn(0L, MAX_START_DELAY_MS)
+        startDelay = nextStartDelay(startDelay, elapsedMs, movedMs)
     }
 
     private suspend fun quietly(read: suspend () -> TrackAnalysis?): TrackAnalysis? =
@@ -107,12 +108,23 @@ internal class RecapBlend(
 
     private companion object {
         /** How long this phone takes from "play" to sound; measured at each start and kept for the next. */
+        @Volatile
         var startDelay = 60L
     }
 }
 
 internal const val BLEND_MS = 2_500L
 private const val MAX_START_DELAY_MS = 400L
+
+/** [now] moved a third of the way to what was measured, so one hiccup changes little; what cannot be true changes nothing. */
+internal fun nextStartDelay(
+    now: Long,
+    elapsedMs: Long,
+    movedMs: Long,
+): Long {
+    val measured = elapsedMs - movedMs
+    return if (movedMs <= 0 || measured !in 0..MAX_START_DELAY_MS) now else (2 * now + measured) / 3
+}
 
 /** Beats further apart than this are a silent stretch: nobody waits for one. */
 private const val MAX_WAIT_MS = 1_500L

@@ -39,6 +39,27 @@ class RecapUprightTest {
     }
 
     @Test
+    fun aVideoInsideTheStoryGoesBackToUpright() {
+        val unlock = activity.lockUpright()
+        repeat(2) { activity.holdSideways(true) }
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, activity.requestedOrientation)
+        activity.holdSideways(false)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
+        unlock()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, activity.requestedOrientation)
+    }
+
+    @Test
+    fun aStoryThatEndsUnderAVideoLeavesNothingBehind() {
+        val unlock = activity.lockUpright()
+        activity.holdSideways(true)
+        unlock()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, activity.requestedOrientation)
+        activity.holdSideways(false)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, activity.requestedOrientation)
+    }
+
+    @Test
     fun aVideoStillTurnsTheScreenAndFreesItAgain() {
         activity.holdSideways(true)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, activity.requestedOrientation)

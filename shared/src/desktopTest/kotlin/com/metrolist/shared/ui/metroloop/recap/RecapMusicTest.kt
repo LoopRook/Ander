@@ -84,6 +84,7 @@ class RecapMusicTest {
     ) : SoundtrackBlend {
         val ready = mutableListOf<String>()
         var ends = 0
+        var measured = 0
 
         override fun songReady(
             scope: CoroutineScope,
@@ -104,7 +105,9 @@ class RecapMusicTest {
         override fun started(
             elapsedMs: Long,
             movedMs: Long,
-        ) = Unit
+        ) {
+            measured++
+        }
 
         override fun ended() {
             ends++
@@ -128,6 +131,7 @@ class RecapMusicTest {
         val broken = mutableSetOf<String>()
         val slow = mutableMapOf<String, CompletableDeferred<Unit>>()
         val voices = mutableListOf<Voice>()
+        val fetched = mutableListOf<String>()
 
         val controller =
             Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PlaybackController::class.java)) { proxy, method, args ->
@@ -171,6 +175,7 @@ class RecapMusicTest {
         private val library =
             object : WrappedAudioLibrary {
                 override suspend fun prepare(song: SongItem): String {
+                    fetched += song.id
                     download?.await()
                     slow[song.id]?.await()
                     check(!offline && song.id !in broken)
@@ -360,6 +365,25 @@ class RecapMusicTest {
         }
 
     @Test
+    fun duringACallTheButtonStartsNothingEither() =
+        story {
+            phoneBusy = true
+            music.tap()
+            settle()
+            assertFalse(soundtrack.enabled)
+            phoneBusy = false
+            music.tap()
+            settle()
+            music.tap()
+            phoneBusy = true
+            music.tap()
+            assertEquals(emptyList(), sounding)
+            phoneBusy = false
+            music.tap()
+            assertEquals(listOf("first"), sounding)
+        }
+
+    @Test
     fun aCallThatComesDuringTheDownloadKeepsItSilent() =
         story(ownPlaying = true) {
             download = CompletableDeferred()
@@ -438,6 +462,7 @@ class RecapMusicTest {
             broken += "first"
             open()
             assertEquals(listOf("second"), sounding)
+            assertEquals(1, fetched.count { it == "first" }, "a song that just failed is not fetched again")
             soundtrack.stop()
             music.tap()
             settle()
@@ -585,6 +610,83 @@ class RecapMusicTest {
             passes(1)
             assertEquals(listOf("first", "second"), sounding)
         }
+
+    @Test
+    fun aPauseWhileTheNextSongWaitsForItsBeatHoldsTheChange() =
+        story(blend = OnTheBeat(400)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(200)
+            music.tap()
+            passes(5_000)
+            assertEquals(emptyList(), sounding)
+            assertEquals(listOf(false, false), voices.map { it.closed }, "the song that was heard is still there")
+            assertEquals(1f, voices.first().loudness)
+            music.tap()
+            passes(1)
+            assertEquals(listOf("first"), sounding, "the next song still waits for a beat")
+            // The song that plays finds its pace, and then the beat is looked up again.
+            passes(1_097)
+            assertEquals(listOf("first"), sounding)
+            passes(5)
+            assertEquals(listOf("first", "second"), sounding)
+            settle()
+            assertEquals(listOf("second"), sounding)
+        }
+
+    /** A tap to pause and one to go on, both before the beat came. */
+    @Test
+    fun aShortPauseBeforeTheBeatDoesNotStartTheNextSongEarly() =
+        story(blend = OnTheBeat(400)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(100)
+            music.tap()
+            passes(100)
+            music.tap()
+            passes(250)
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1, voices.sumOf { it.starts } - 1, "only the first song went on")
+            settle()
+            assertEquals(listOf("second"), sounding)
+        }
+
+    @Test
+    fun aPauseInABlendHoldsBothSongsAndIsNoMeasureOfThePhone() {
+        val blend = OnTheBeat(0, lengthMs = 1_200)
+        story(blend = blend) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > 0.1f }
+            music.tap()
+            passes(40)
+            val levels = voices.map { it.loudness }
+            // Longer than the whole blend, on the clock on the wall that it goes by.
+            Thread.sleep(1_300)
+            passes(5_000)
+            assertEquals(emptyList(), sounding)
+            assertEquals(listOf(false, false), voices.map { it.closed })
+            assertEquals(levels, voices.map { it.loudness })
+            music.tap()
+            passes(1)
+            assertEquals(listOf("first", "second"), sounding)
+            assertTrue(voices[1].loudness < 0.9f, "the blend goes on where it was, at ${voices[1].loudness}")
+            settle()
+            assertEquals(listOf("second"), sounding)
+            assertEquals(0, blend.measured)
+        }
+    }
+
+    @Test
+    fun aBlendWithoutAPauseIsMeasuredOnce() {
+        val blend = OnTheBeat(0, lengthMs = 1_000)
+        story(blend = blend) {
+            open()
+            soundtrack.selectChapter(1, false)
+            settle()
+            assertEquals(1, blend.measured)
+        }
+    }
 
     /** Pages can be turned faster than a blend takes: the sound must not jump back to a song that was nearly gone. */
     @Test

@@ -211,7 +211,7 @@ private const val LEAST_MUSIC_MS = HOUR_MS
 private const val LEAST_PLAYS_FOR_VARIETY = 100
 private const val LEAST_DAYS = 60
 private const val LONG_SESSION_MS = 2 * HOUR_MS
-private const val TOP_ARTISTS = 5
+internal const val TOP_ARTISTS = 5
 private const val OLD_AFTER_YEARS = 14
 private const val MORNING_FROM = 5
 private const val MORNING_UNTIL = 10
@@ -246,16 +246,17 @@ internal fun recapReadings(
                 put(RecapSignal.LONG_SESSION_SHARE, RecapReading(share, listOf(RecapNumber.Count(long.size.toLong()))))
             }
             // With five artists or fewer the share is all of it and says nothing.
-            if (snapshot.artists.size > TOP_ARTISTS) {
-                val share = topArtistsMs(data).toDouble() / musicMs
+            if (data.artists > TOP_ARTISTS) {
+                val share = data.topArtistsMs.toDouble() / musicMs
                 put(RecapSignal.TOP_ARTISTS_SHARE, RecapReading(share, listOf(percent(share))))
             }
         }
         val artists = snapshot.artists.size
         if (musicPlays >= LEAST_PLAYS_FOR_VARIETY && artists > 0) {
-            data.finds?.let { finds ->
-                val numbers = listOf(RecapNumber.Count(finds.size.toLong()), RecapNumber.Count(artists.toLong()))
-                put(RecapSignal.NEW_ARTISTS_SHARE, RecapReading(finds.size.toDouble() / artists, numbers))
+            // Out of the artists it was looked up for, which leaves out those known from Last.fm alone.
+            data.finds?.takeIf { data.artists > 0 }?.let { finds ->
+                val numbers = listOf(RecapNumber.Count(finds.size.toLong()), RecapNumber.Count(data.artists.toLong()))
+                put(RecapSignal.NEW_ARTISTS_SHARE, RecapReading(finds.size.toDouble() / data.artists, numbers))
             }
             val variety = artists * 100.0 / musicPlays
             put(RecapSignal.ARTISTS_PER_100_PLAYS, RecapReading(variety, listOf(RecapNumber.Count(artists.toLong()))))
@@ -292,17 +293,4 @@ private fun hours(
     val counted = data.hourSeconds.filterIndexed { hour, _ -> counts(hour) }
     val share = counted.sum().toDouble() / all
     return RecapReading(share, listOf(percent(share), RecapNumber.Hour(told)))
-}
-
-/** The time of the songs by any of the five most heard artists. A song by two of them counts once. */
-private fun topArtistsMs(data: RecapData): Long {
-    val top =
-        data.snapshot.artists
-            .take(TOP_ARTISTS)
-            .map { it.name.trim().lowercase() }
-    return data.snapshot.songs
-        .filter { song ->
-            val credit = ", ${song.artists.trim().lowercase()}, "
-            top.any { ", $it, " in credit }
-        }.sumOf { it.playTimeMs }
 }
