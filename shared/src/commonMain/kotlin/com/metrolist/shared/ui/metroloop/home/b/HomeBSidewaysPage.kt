@@ -51,7 +51,9 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.explore.MoreToExplore
 import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
+import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LOADING_SIGN_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_NEW_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SidewaysColumns
 import com.metrolist.shared.ui.metroloop.home.SidewaysNew
@@ -136,11 +138,14 @@ internal fun HomeBSidewaysPage(
         columns: SidewaysColumns,
         stack: List<SidewaysPart<HomeBPart>>,
     ) = stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)
+    // MetroLoop: T140 first load only: no part yet, and the first refresh has not returned
+    val signing = !settled && notice == null && drawn.isEmpty()
+    val signHeight = if (signing) LOADING_SIGN_HEIGHT else 0f
     SidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
         parts = { homeBSidewaysParts(drawn, it.rightScale) },
-        rightEnd = { columns, stack -> end(columns, stack) + moreHeight + END_MARGIN },
+        rightEnd = { columns, stack -> end(columns, stack) + signHeight + moreHeight + END_MARGIN },
         firstButton = { _, _ -> HomeBHeart(look, actions.openLiked) },
         accountButton = accountButton,
         left =
@@ -191,6 +196,14 @@ internal fun HomeBSidewaysPage(
                 }
             }
         }
+        if (signing) {
+            HomeLoadingSign(
+                look,
+                metrics.scale,
+                LocalHomeBAnimations.current,
+                Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))),
+            )
+        }
         if (notice != null) {
             HomeEmptyNoticeView(
                 notice,
@@ -239,11 +252,14 @@ internal fun HomeBPodcastSidewaysPage(
     accountButton: @Composable (Modifier) -> Unit,
 ) {
     val density = LocalDensity.current
+    // MetroLoop: T140 first load
+    val signing = !state.loaded && state.loading
+    val signHeight = if (signing) LOADING_SIGN_HEIGHT else 0f
     SidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
         parts = { homeBPodcastSidewaysParts(sections(it.rightScale), it.rightScale) },
-        rightEnd = { columns, stack -> (stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)) + END_MARGIN },
+        rightEnd = { columns, stack -> (stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)) + signHeight + END_MARGIN },
         firstButton = { _, _ -> HomeBSaved(look, actions.openSaved) },
         accountButton = accountButton,
         left = { columns ->
@@ -261,6 +277,15 @@ internal fun HomeBPodcastSidewaysPage(
         val pxPerUnit = density.density * metrics.scale
         // The scenes stand upright at the middle of the screen and lean above and below it; here the middle is higher up.
         val scrollUnits: () -> Float = { if (pxPerUnit > 0f) scroll.value / pxPerUnit - MIDDLE_HIGHER else 0f }
+        // MetroLoop: T140 first load: the lead shape, under the buttons
+        if (signing) {
+            HomeLoadingSign(
+                look,
+                metrics.scale,
+                LocalHomeBAnimations.current,
+                Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))),
+            )
+        }
         stack.forEachIndexed { index, part ->
             Box(
                 Modifier

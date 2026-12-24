@@ -68,6 +68,7 @@ import com.metrolist.shared.ui.metroloop.explore.MoreToExplore
 import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
+import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
@@ -239,6 +240,16 @@ fun HomeBPage(
                         Modifier.padding(top = metrics.dp(placement.contentEnd + HOME_EMPTY_GAP), bottom = bottomInset),
                         onRetry = onRetry,
                         retryEnabled = !busy,
+                    )
+                }
+                // MetroLoop: T140 no part yet and nothing to say: the load is still on its way
+                if (!settled && notice == null && !hasParts) {
+                    HomeLoadingSign(
+                        look,
+                        metrics.scale,
+                        LocalHomeBAnimations.current,
+                        // Under the top row: the reserved Your Mix slot makes contentEnd a whole screen down.
+                        Modifier.padding(top = metrics.dp(placement.topRowTop + HOME_B_TOP_ROW_BAND_HEIGHT + HOME_EMPTY_GAP)),
                     )
                 }
                 if (onExplore != null && moreHeight > 0f) {

@@ -129,6 +129,7 @@ import com.metrolist.shared.ui.menu.tempoPitchMenuAction
 import com.metrolist.shared.ui.metroloop.menu.MenuLookVolume
 import com.metrolist.shared.ui.metroloop.menu.menuGap
 import com.metrolist.shared.ui.metroloop.menu.menuSide
+import com.metrolist.shared.ui.metroloop.player.LocalPlayerMenuLyrics
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.acceptsInput
 import com.metrolist.shared.ui.navigation.blockInput
@@ -312,6 +313,8 @@ fun PlayerMenu(
                             onBack = { showPlaybackSpeed = false },
                         )
                     } else {
+                        // MetroLoop: T140 the lyrics options lead the menu while lyrics are open
+                        val lyricsSection = LocalPlayerMenuLyrics.current
                         LazyColumn(
                             modifier =
                                 Modifier
@@ -335,6 +338,10 @@ fun PlayerMenu(
                                             onDismiss()
                                         },
                                 )
+                            }
+
+                            if (lyricsSection != null) {
+                                item { lyricsSection() } // MetroLoop: T140
                             }
 
                             if (extraActions.isNotEmpty()) {

@@ -37,6 +37,7 @@ import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
+import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
@@ -152,6 +153,15 @@ fun HomeAPage(
                             Modifier.padding(top = metrics.dp(HOME_A_TOP_ROW_HEIGHT + HOME_EMPTY_GAP) + statusShift, bottom = bottomInset),
                             onRetry = onRetry,
                             retryEnabled = !busy,
+                        )
+                    }
+                    // MetroLoop: T140 no part yet and nothing to say: the load is still on its way
+                    if (!settled && notice == null && drawn.isEmpty()) {
+                        HomeLoadingSign(
+                            look,
+                            metrics.scale,
+                            animationsOn,
+                            Modifier.padding(top = metrics.dp(HOME_A_TOP_ROW_HEIGHT + HOME_EMPTY_GAP) + statusShift),
                         )
                     }
                     if (onExplore != null && moreHeight > 0f) {

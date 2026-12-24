@@ -59,6 +59,7 @@ import com.metrolist.shared.ui.metroloop.menu.MenuLookHeader
 import com.metrolist.shared.ui.metroloop.menu.menuGap
 import com.metrolist.shared.ui.metroloop.menu.menuHeaderModifier
 import com.metrolist.shared.ui.metroloop.menu.menuSide
+import com.metrolist.shared.ui.metroloop.player.LocalPlayerMenuLyrics
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
@@ -100,6 +101,10 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
                 )
             },
     )
+    // MetroLoop: T140 the lyrics options lead the player menu while lyrics are open
+    LocalPlayerMenuLyrics.current?.let { lyrics ->
+        Box(Modifier.padding(start = menuSide(16.dp), end = menuSide(16.dp), top = menuGap(12.dp))) { lyrics() } // MetroLoop: T141
+    }
     model.description?.takeIf(String::isNotBlank)?.let { description ->
         ExpandableText(
             text = description,
