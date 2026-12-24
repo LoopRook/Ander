@@ -134,6 +134,7 @@ import com.metrolist.shared.generated.resources.days
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.metroloop_recap_empty
 import com.metrolist.shared.generated.resources.metroloop_recap_title
+import com.metrolist.shared.generated.resources.metroloop_recap_title_short
 import com.metrolist.shared.generated.resources.n_album
 import com.metrolist.shared.generated.resources.n_artist
 import com.metrolist.shared.generated.resources.n_song
@@ -192,6 +193,7 @@ import com.metrolist.shared.ui.metroloop.recap.recapData
 import com.metrolist.shared.ui.metroloop.recap.recapPersonality
 import com.metrolist.shared.ui.metroloop.recap.recapReadings
 import com.metrolist.shared.ui.metroloop.recap.recapTypeSet
+import com.metrolist.shared.ui.metroloop.recap.tellsWholeYear
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.StatisticsItem
@@ -435,7 +437,8 @@ fun WrappedScreen(
     }
     NavigationBackHandler(onBack = onBack)
     MaterialTheme(motionScheme = MotionScheme.expressive(), typography = wrappedTypography()) {
-        val title = stringResource(if (recapLook != null) Res.string.metroloop_recap_title else Res.string.wrapped)
+        val recapTitle = if (range.tellsWholeYear()) Res.string.metroloop_recap_title_short else Res.string.metroloop_recap_title
+        val title = stringResource(if (recapLook != null) recapTitle else Res.string.wrapped)
         Surface(Modifier.fillMaxSize().semantics { paneTitle = title }) {
             val result = snapshot
             if (recapLook != null && (loadFailed || result == null || result.totals.playCount == 0)) {

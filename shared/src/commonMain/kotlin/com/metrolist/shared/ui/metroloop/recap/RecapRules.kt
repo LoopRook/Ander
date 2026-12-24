@@ -42,6 +42,9 @@ fun recapRange(today: LocalDate): StatisticsDateRange {
     return StatisticsDateRange(LocalDate(end.year, 1, 1), end)
 }
 
+/** From December on the year is told as a whole; before that it is the year "so far" (the owner's decision, 2026-12-24). */
+internal fun StatisticsDateRange.tellsWholeYear(): Boolean = end.month == Month.DECEMBER
+
 /** The first and last moment that count, up to [now], as in the pages themselves. */
 internal fun recapBounds(
     today: LocalDate,

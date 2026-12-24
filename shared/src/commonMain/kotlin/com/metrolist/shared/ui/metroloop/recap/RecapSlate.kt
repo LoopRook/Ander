@@ -56,14 +56,12 @@ import com.metrolist.shared.generated.resources.metroloop_recap_podcasts
 import com.metrolist.shared.generated.resources.metroloop_recap_session
 import com.metrolist.shared.generated.resources.metroloop_recap_streak
 import com.metrolist.shared.generated.resources.metroloop_recap_time
-import com.metrolist.shared.generated.resources.metroloop_recap_title_three_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_top_album
 import com.metrolist.shared.generated.resources.metroloop_recap_top_albums
 import com.metrolist.shared.generated.resources.metroloop_recap_top_artist_time
 import com.metrolist.shared.generated.resources.metroloop_recap_top_artists
 import com.metrolist.shared.generated.resources.metroloop_recap_top_song
 import com.metrolist.shared.generated.resources.metroloop_recap_top_songs
-import com.metrolist.shared.generated.resources.metroloop_recap_year
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
@@ -246,7 +244,7 @@ private fun SlateOpening(page: RecapPageContext) {
     SlatePanel(page, 16f, 150f, 292f, 438f, 0) {
         Column(Modifier.padding(start = sizes.dp(20f), top = sizes.dp(20f))) {
             FittedText(
-                stringResource(Res.string.metroloop_recap_title_three_lines),
+                story.openingTitle(),
                 sizes,
                 52f,
                 30f,
@@ -968,7 +966,7 @@ private fun SlateTop(
 private fun SlateSummary(page: RecapPageContext) {
     val sizes = page.sizes
     val story = page.story
-    SlateTitle(stringResource(Res.string.metroloop_recap_year, story.year.toString()), page)
+    SlateTitle(story.yearText(), page)
     story.artists.firstOrNull()?.let { artist ->
         SlatePanel(page, PANEL_LEFT, 192f, 264f, 312f, 0) {
             SlateCover(

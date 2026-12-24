@@ -91,7 +91,11 @@ import com.metrolist.shared.generated.resources.metroloop_recap_show_fact
 import com.metrolist.shared.generated.resources.metroloop_recap_since
 import com.metrolist.shared.generated.resources.metroloop_recap_that_month
 import com.metrolist.shared.generated.resources.metroloop_recap_time_known
+import com.metrolist.shared.generated.resources.metroloop_recap_title_three_lines
+import com.metrolist.shared.generated.resources.metroloop_recap_title_two_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_under_a_minute
+import com.metrolist.shared.generated.resources.metroloop_recap_year
+import com.metrolist.shared.generated.resources.metroloop_recap_year_over
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.materialSymbol
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -438,6 +442,15 @@ internal fun dayText(day: LocalDate): String = stringResource(Res.string.metrolo
 
 /** Never broken over two lines. */
 private fun String.keptTogether(): String = replace(' ', '\u00A0')
+
+@Composable
+internal fun RecapStory.openingTitle(): String =
+    stringResource(if (wholeYear) Res.string.metroloop_recap_title_two_lines else Res.string.metroloop_recap_title_three_lines)
+
+/** "Your 2026", or "2026 so far" before December. */
+@Composable
+internal fun RecapStory.yearText(): String =
+    stringResource(if (wholeYear) Res.string.metroloop_recap_year_over else Res.string.metroloop_recap_year, year.toString())
 
 @Composable
 internal fun RecapStory.datesText(): String =

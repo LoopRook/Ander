@@ -60,13 +60,13 @@ import com.metrolist.shared.generated.resources.metroloop_recap_podcasts
 import com.metrolist.shared.generated.resources.metroloop_recap_session
 import com.metrolist.shared.generated.resources.metroloop_recap_streak
 import com.metrolist.shared.generated.resources.metroloop_recap_time
-import com.metrolist.shared.generated.resources.metroloop_recap_title_three_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_top_album
 import com.metrolist.shared.generated.resources.metroloop_recap_top_albums
 import com.metrolist.shared.generated.resources.metroloop_recap_top_artist_time
 import com.metrolist.shared.generated.resources.metroloop_recap_top_artists
 import com.metrolist.shared.generated.resources.metroloop_recap_top_song
 import com.metrolist.shared.generated.resources.metroloop_recap_top_songs
+import com.metrolist.shared.generated.resources.metroloop_recap_year_over_two_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_year_two_lines
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -218,7 +218,7 @@ private fun MuralOpening(page: RecapPageContext) {
         )
     }
     FittedText(
-        stringResource(Res.string.metroloop_recap_title_three_lines),
+        story.openingTitle(),
         sizes,
         max = 84f,
         min = 44f,
@@ -1017,7 +1017,10 @@ private fun MuralSummary(page: RecapPageContext) {
         )
     }
     FittedText(
-        stringResource(Res.string.metroloop_recap_year_two_lines, story.year.toString()),
+        stringResource(
+            if (story.wholeYear) Res.string.metroloop_recap_year_over_two_lines else Res.string.metroloop_recap_year_two_lines,
+            story.year.toString(),
+        ),
         sizes,
         72f,
         40f,

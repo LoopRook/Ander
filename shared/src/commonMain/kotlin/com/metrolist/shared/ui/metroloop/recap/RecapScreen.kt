@@ -76,7 +76,6 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.metroloop_recap_share_failed
-import com.metrolist.shared.generated.resources.metroloop_recap_year
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -141,7 +140,7 @@ internal fun AnderRecap(
         controller.presentationState.map { lead != null && it.currentSong?.id == lead.id }.distinctUntilChanged()
     }.collectAsState(false)
     val songs = remember(story) { recapPlaylistSongs(story.songs) }
-    val name = stringResource(Res.string.metroloop_recap_year, story.year.toString())
+    val name = story.yearText()
     // Kept over a change in the statistics, so a playlist that was saved is not offered again.
     var saved by remember(story.year) { mutableStateOf(RecapSave.READY) }
     // A year that was saved before, however long ago, says so.

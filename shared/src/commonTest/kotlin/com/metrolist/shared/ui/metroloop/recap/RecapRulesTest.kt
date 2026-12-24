@@ -49,6 +49,14 @@ class RecapRulesTest {
     }
 
     @Test
+    fun itIsTheYearSoFarOnlyBeforeDecember() {
+        for (day in listOf(LocalDate(2026, 1, 2), LocalDate(2026, 11, 30))) assertFalse(recapRange(day).tellsWholeYear(), "$day")
+        for (day in listOf(LocalDate(2026, 12, 1), LocalDate(2026, 12, 31), LocalDate(2027, 1, 1))) {
+            assertTrue(recapRange(day).tellsWholeYear(), "$day")
+        }
+    }
+
+    @Test
     fun theCardShowsInDecemberUntilItIsSwipedAwayThatYear() {
         assertFalse(recapCardDue(LocalDate(2026, 11, 30), dismissedYear = 0))
         assertTrue(recapCardDue(LocalDate(2026, 12, 1), dismissedYear = 0))
