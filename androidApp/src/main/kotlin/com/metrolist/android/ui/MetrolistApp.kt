@@ -396,6 +396,7 @@ import com.metrolist.shared.ui.metroloop.home.bar.homeBarSide // MetroLoop: T138
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarTabsHeight // MetroLoop: T40
 import com.metrolist.shared.ui.metroloop.home.bar.homeButtonPlace // MetroLoop: T42
 import com.metrolist.shared.ui.metroloop.home.bar.rememberLiveBackdrop // MetroLoop: T41
+import com.metrolist.shared.ui.metroloop.home.bar.sidewaysCardPlace // MetroLoop: T138
 import com.metrolist.shared.ui.metroloop.home.homeDrivesTint // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.pageTintColor // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.rememberHomeLook // MetroLoop: T39
@@ -1080,8 +1081,8 @@ fun MetrolistApp(
                 }
             }
 
-        // MetroLoop: T138 Home and Search stand on the style's wall, which goes on behind the rail
-        val sidewaysWallShown = sidewaysOn && (currentRoute == Screen.Home || currentRoute == Screen.Search)
+        // MetroLoop: T138 every page with the rail stands on the style's wall, which goes on behind the rail
+        val sidewaysWallShown = sidewaysOn && currentRoute in topLevelRoutes
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val homeForkStyles = setOf(HomeStyle.HOME_A, HomeStyle.HOME_B) // MetroLoop: T59
         val shouldShowTopBar =
@@ -2347,7 +2348,6 @@ fun MetrolistApp(
                                     search = HomeBarSearchHolder[homeBarSearchPlace].takeIf { !isPlayerExpandedOrExpanding },
                                     searchShown = { homeBarSearchShown.value },
                                     start = miniPlayerRailPadding,
-                                    windowWidth = miniPlayerWindow.width,
                                     modifier =
                                         Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal)),
                                 )
@@ -2519,18 +2519,22 @@ fun MetrolistApp(
                                                         } else {
                                                             false
                                                         }
-                                                    }.miniPlayerPlace( // MetroLoop: T134 upstream's rail offset, or docked
-                                                        docked = miniPlayerDocked,
-                                                        windowWidth = miniPlayerWindow.width,
-                                                        cardPadding =
-                                                            if (sidewaysOn) { // MetroLoop: T138 as its panel
-                                                                SIDEWAYS_BAR_SIDE.dp
-                                                            } else if (isExpressiveMiniPlayer || isModernMiniPlayer) {
-                                                                ModernMiniPlayerHorizontalPadding
-                                                            } else {
-                                                                0.dp
-                                                            },
-                                                        start = miniPlayerRailPadding,
+                                                    }.then(
+                                                        if (sidewaysOn) { // MetroLoop: T138 as wide as the page's right column
+                                                            Modifier.sidewaysCardPlace()
+                                                        } else {
+                                                            Modifier.miniPlayerPlace( // MetroLoop: T134 upstream's rail offset, or docked
+                                                                docked = miniPlayerDocked,
+                                                                windowWidth = miniPlayerWindow.width,
+                                                                cardPadding =
+                                                                    if (isExpressiveMiniPlayer || isModernMiniPlayer) {
+                                                                        ModernMiniPlayerHorizontalPadding
+                                                                    } else {
+                                                                        0.dp
+                                                                    },
+                                                                start = miniPlayerRailPadding,
+                                                            )
+                                                        },
                                                     ).onGloballyPositioned {
                                                         val left = it.positionInWindow().x
                                                         miniPlayerEdges.value = left..(left + it.size.width)

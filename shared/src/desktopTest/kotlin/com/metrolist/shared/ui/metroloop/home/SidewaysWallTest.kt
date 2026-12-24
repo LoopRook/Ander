@@ -43,6 +43,7 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBPodcastPage
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
+import com.metrolist.shared.ui.metroloop.library.libraryBackground
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationState
 import com.metrolist.shared.ui.navigation.Navigator
@@ -144,6 +145,10 @@ class SidewaysWallTest {
                 HomeBPodcastPage(shows, look, podcastActions, names, sides, scroll, 76.dp, {})
             }
 
+            "Mural library", "Slate library" -> {
+                Box(Modifier.fillMaxSize().libraryBackground(look))
+            }
+
             else -> {
                 val status = ExploreStatus(online = true, animationsOn = false, bottomInset = 76.dp, searchRoom = 0.dp)
                 ExplorePage(ExploreState(), emptyMap(), look, status, ExploreActions({}, {}, {}, {}, {}))
@@ -158,9 +163,11 @@ class SidewaysWallTest {
                 "Mural" to HomeStyle.HOME_A,
                 "Mural podcasts" to HomeStyle.HOME_A,
                 "Mural search" to HomeStyle.HOME_A,
+                "Mural library" to HomeStyle.HOME_A,
                 "Slate" to HomeStyle.HOME_B,
                 "Slate podcasts" to HomeStyle.HOME_B,
                 "Slate search" to HomeStyle.HOME_B,
+                "Slate library" to HomeStyle.HOME_B,
             )
         for ((name, style) in pages) {
             assertEquals(List(6) { 0 }, edgesOf { Page(name, look(style)) }, name)
@@ -188,7 +195,7 @@ class SidewaysWallTest {
     }
 
     @Test
-    fun awayFromHomeAndSearchThePlainPageColorIsThere() {
+    fun awayFromTheRailThePlainPageColorIsThere() {
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
             val look = look(style)
             val plain = edgesOf { Box(Modifier.fillMaxSize().sidewaysWall(look, animationsOn = false) { 0f }) }

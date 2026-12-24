@@ -71,8 +71,7 @@ import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_BAR_SIDE
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_RAIL_WIDTH
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.readableInk
-import com.metrolist.shared.ui.metroloop.layout.miniPlayerDockWidth
-import com.metrolist.shared.ui.metroloop.layout.miniPlayerPlace
+import com.metrolist.shared.ui.metroloop.home.sidewaysCardWidth
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.theme.contrastRatio
 
@@ -92,19 +91,28 @@ private const val SEARCH_TAPS_FROM = 0.5f
 private const val PILL_CONTRAST = 1.5
 
 /**
- * How wide the search field is in a bottom row [roomDp] wide beside the rail, in a window [windowDp] wide: from the row's start to a
- * gap before the mini player's card ([miniPlayerDockWidth]), which keeps its place at the row's end. Without music a small phone's
+ * How wide the search field is in a window [rowDp] wide without its cutouts, beside a rail that takes [startDp]: from the rail to a
+ * gap before the mini player's card ([sidewaysCardWidth]), which keeps its place at the row's end. Without music a small phone's
  * field grows into the card's empty place.
  */
 fun sidewaysSearchWidth(
-    roomDp: Float,
-    windowDp: Float,
+    rowDp: Float,
+    startDp: Float,
     hasMusic: Boolean,
 ): Float {
-    val row = (roomDp - SIDEWAYS_BAR_SIDE * 2).coerceAtLeast(0f)
-    val beside = (row - miniPlayerDockWidth(windowDp.dp, row.dp).value - SEARCH_GAP).coerceAtLeast(0f)
-    return if (hasMusic) beside else maxOf(beside, minOf(SEARCH_ALONE_WIDTH, row))
+    val room = (rowDp - startDp - SIDEWAYS_BAR_SIDE * 2).coerceAtLeast(0f)
+    val beside = (room - sidewaysCardWidth(rowDp) - SEARCH_GAP).coerceAtLeast(0f)
+    return if (hasMusic) beside else maxOf(beside, minOf(SEARCH_ALONE_WIDTH, room))
 }
+
+/** Puts the mini player, and the panel under it, at the row's end as the card of [sidewaysCardWidth], with its gap on both sides. */
+fun Modifier.sidewaysCardPlace(): Modifier =
+    layout { measurable, constraints ->
+        val row = constraints.maxWidth
+        val width = (sidewaysCardWidth(row.toDp().value) + SIDEWAYS_BAR_SIDE * 2).dp.roundToPx().coerceAtMost(row)
+        val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(row, child.height) { child.placeRelative(row - child.width, 0) }
+    }
 
 /** The side rail. [sideButton] stands before the last tab, as in the bottom bar, and null leaves it out. */
 @Composable
@@ -223,7 +231,7 @@ private fun RailItem(
 
 /**
  * The bottom row beside the rail: the mini player's panel in the bar's own material at its end, and [search] left of it while the
- * page has one. The player itself is the app's sheet, placed by the same [miniPlayerPlace] (T134). [start] is the rail's width.
+ * page has one. The player itself is the app's sheet, placed by the same [sidewaysCardPlace]. [start] is the rail's width.
  */
 @Composable
 fun BoxScope.SidewaysBar(
@@ -241,7 +249,6 @@ fun BoxScope.SidewaysBar(
     search: HomeBarSearch?,
     searchShown: () -> Float,
     start: () -> Dp,
-    windowWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
     // The bar floats a little lower here than upright; told so, it draws the same panel around the sheet.
@@ -271,7 +278,7 @@ fun BoxScope.SidewaysBar(
         modifier =
             modifier
                 .align(Alignment.BottomCenter)
-                .miniPlayerPlace(docked = true, windowWidth, cardPadding = SIDEWAYS_BAR_SIDE.dp, start)
+                .sidewaysCardPlace()
                 .offset(y = lower),
     )
     val latestShown = rememberUpdatedState(searchShown)
@@ -294,9 +301,8 @@ fun BoxScope.SidewaysBar(
             .padding(bottom = systemBottom + SIDEWAYS_BAR_BOTTOM.dp)
             .layout { measurable, constraints ->
                 val startPx = start().roundToPx()
-                val room = (constraints.maxWidth - startPx).coerceAtLeast(0)
                 val fieldPx = startPx + SIDEWAYS_BAR_SIDE.dp.roundToPx()
-                val width = sidewaysSearchWidth(room.toDp().value, windowWidth.value, hasMusic).dp.roundToPx()
+                val width = sidewaysSearchWidth(constraints.maxWidth.toDp().value, start().value, hasMusic).dp.roundToPx()
                 val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                 layout(constraints.maxWidth, child.height) { child.placeRelative(fieldPx, 0) }
             }.graphicsLayer { alpha = searchShown().coerceIn(0f, 1f) * homeBarAlphaForProgress(sheetProgress()) { 1f - it } }

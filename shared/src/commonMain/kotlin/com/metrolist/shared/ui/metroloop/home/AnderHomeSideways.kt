@@ -33,7 +33,7 @@ fun anderHomeSideways(
 val LocalAnderHomeSideways: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
 /** The approved mockup's page beside the rail (891 x 411 dp less a 96 wide rail), and the left column's share of it. */
-private const val SIDEWAYS_PAGE_WIDTH = 795f
+const val SIDEWAYS_PAGE_WIDTH = 795f
 const val SIDEWAYS_LEFT_WIDTH = 384f
 const val SIDEWAYS_RIGHT_WIDTH = SIDEWAYS_PAGE_WIDTH - SIDEWAYS_LEFT_WIDTH
 
@@ -100,6 +100,13 @@ fun sidewaysColumns(
         top = top,
     )
 }
+
+/**
+ * How wide the mini player's card is in a window [rowDp] wide without its cutouts: from the right column's left edge to the gap at
+ * the screen's edge. It asks for the whole row, so the card keeps its width on pages without the rail.
+ */
+fun sidewaysCardWidth(rowDp: Float): Float =
+    ((rowDp - SIDEWAYS_RAIL_WIDTH) * SIDEWAYS_RIGHT_WIDTH / SIDEWAYS_PAGE_WIDTH - SIDEWAYS_BAR_SIDE).coerceAtLeast(0f)
 
 /**
  * The text size factor for a column at [scale] on a phone set to [fontScale]: the style's plain sp sizes shrink with a column

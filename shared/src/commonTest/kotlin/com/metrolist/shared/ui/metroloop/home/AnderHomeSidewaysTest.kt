@@ -6,9 +6,9 @@
 package com.metrolist.shared.ui.metroloop.home
 
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeMixLook
+import com.metrolist.shared.ui.metroloop.explore.exploreSidewaysLeft
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPart
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastPart
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastSection
@@ -48,7 +48,6 @@ import com.metrolist.shared.ui.metroloop.home.bar.sidewaysSearchWidth
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.PickReason
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
-import com.metrolist.shared.ui.metroloop.layout.miniPlayerDockWidth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -175,27 +174,38 @@ class AnderHomeSidewaysTest {
     }
 
     @Test
+    fun theCardIsAsWideAsTheRightColumn() {
+        for (row in 600..1060 step 10) {
+            val page = row - SIDEWAYS_RAIL_WIDTH
+            val column = SIDEWAYS_RAIL_WIDTH + sidewaysColumns(page, 411f, statusBarDp = 24f, bottomDp = 76f).left
+            near(column, row - SIDEWAYS_BAR_SIDE - sidewaysCardWidth(row.toFloat()), "Home's column at $row")
+            near(column, SIDEWAYS_RAIL_WIDTH + exploreSidewaysLeft(page), "Search's column at $row")
+        }
+        near(399f, sidewaysCardWidth(891f), "the mockup's phone")
+        near(269.24f, sidewaysCardWidth(640f), "a small phone")
+        near(0f, sidewaysCardWidth(90f), "no room at all")
+    }
+
+    @Test
     fun theSearchFieldEndsAGapBeforeTheCard() {
-        // From the narrowest window with a rail to the longest phone, with and without a cutout on both sides.
-        for (window in 600..1000 step 10) {
-            for (cutouts in listOf(0f, 48f)) {
-                val room = window - 96f - cutouts
-                val card = miniPlayerDockWidth(window.dp, (room - SIDEWAYS_BAR_SIDE * 2).dp).value
-                val cardStarts = room - SIDEWAYS_BAR_SIDE - card
-                val fieldEnds = SIDEWAYS_BAR_SIDE + sidewaysSearchWidth(room, window.toFloat(), hasMusic = true)
-                near(16f, cardStarts - fieldEnds, "gap at $window less $cutouts")
+        for (row in 600..1060 step 10) {
+            // Beside the rail, and while the rail goes.
+            for (start in listOf(SIDEWAYS_RAIL_WIDTH, 40f, 0f)) {
+                val cardStarts = row - SIDEWAYS_BAR_SIDE - sidewaysCardWidth(row.toFloat())
+                val fieldEnds = start + SIDEWAYS_BAR_SIDE + sidewaysSearchWidth(row.toFloat(), start, hasMusic = true)
+                near(16f, cardStarts - fieldEnds, "gap at $row beside $start")
             }
         }
-        near(354.05f, sidewaysSearchWidth(795f, 891f, hasMusic = true), "the mockup's phone")
-        near(144f, sidewaysSearchWidth(544f, 640f, hasMusic = true), "a small phone")
+        near(356f, sidewaysSearchWidth(891f, 96f, hasMusic = true), "the mockup's phone")
+        near(234.76f, sidewaysSearchWidth(640f, 96f, hasMusic = true), "a small phone")
     }
 
     @Test
     fun withoutMusicTheSearchFieldIsNeverSmall() {
-        near(354.05f, sidewaysSearchWidth(795f, 891f, hasMusic = false), "it does not move when the music starts")
-        near(320f, sidewaysSearchWidth(544f, 640f, hasMusic = false), "a small phone")
-        near(276f, sidewaysSearchWidth(300f, 640f, hasMusic = false), "never past the row")
-        near(0f, sidewaysSearchWidth(10f, 640f, hasMusic = true), "no room at all")
+        near(356f, sidewaysSearchWidth(891f, 96f, hasMusic = false), "it does not move when the music starts")
+        near(320f, sidewaysSearchWidth(640f, 96f, hasMusic = false), "a small phone")
+        near(276f, sidewaysSearchWidth(396f, 96f, hasMusic = false), "never past the row")
+        near(0f, sidewaysSearchWidth(100f, 96f, hasMusic = true), "no room at all")
     }
 
     @Test
@@ -287,6 +297,8 @@ class AnderHomeSidewaysTest {
             assertTrue(it.x >= 0f && it.x + it.size <= SIDEWAYS_LEFT_WIDTH, "$it")
             assertTrue(it.y >= 0f && (it.y + it.size <= pose.playTop || it.x + it.size <= pose.playLeft), "$it")
         }
+        // The title's letters end at 86 (measured in a picture).
+        assertTrue(covers.first().y >= 92f, "the leader has a little room under the title")
         assertTrue(MIX_A_WHY_LEFT + pose.whyWidth <= pose.playLeft, "the text ends before the button")
         assertTrue(pose.playLeft + pose.playSize <= SIDEWAYS_LEFT_WIDTH && pose.playTop + pose.playSize <= SIDEWAYS_LEFT_HEIGHT)
     }

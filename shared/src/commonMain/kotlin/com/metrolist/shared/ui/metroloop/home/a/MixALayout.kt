@@ -63,12 +63,12 @@ class MixAPose(
     ): MixASlot = fixed?.get(position) ?: mixASlot(progress, position)
 }
 
-/** T138: the leader and three around it, all clear of the title, the text and the play button. */
+/** T138: the leader, a little under the title, and three around it, all clear of the title, the text and the play button. */
 val MixASidewaysPose =
     MixAPose(
         fixed =
             listOf(
-                MixASlot(94f, 84f, 198f, MixShapeKind.COOKIE),
+                MixASlot(98.5f, 93f, 189f, MixShapeKind.COOKIE),
                 MixASlot(18f, 116f, 84f, MixShapeKind.CIRCLE),
                 MixASlot(290f, 92f, 80f, MixShapeKind.FLOWER),
                 MixASlot(296f, 190f, 70f, MixShapeKind.CIRCLE),

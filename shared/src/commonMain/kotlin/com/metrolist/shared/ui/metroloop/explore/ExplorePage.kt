@@ -124,9 +124,7 @@ fun ExplorePage(
     val family = homeFontFamily()
     val fontScale = LocalDensity.current.fontScale
     val sideways = LocalAnderHomeSideways.current // MetroLoop: T138
-    // MetroLoop: T138 sideways the app draws the wall, behind the rail too
-    val wall = if (sideways) Modifier else Modifier.libraryBackground(look)
-    BoxWithConstraints(modifier.fillMaxSize().then(wall)) {
+    BoxWithConstraints(modifier.fillMaxSize().libraryBackground(look)) {
         val scale = if (sideways) exploreSidewaysScale(maxWidth.value, maxHeight.value) else maxWidth.value / DESIGN_WIDTH
         val pageWidth = maxWidth
         val leftWidth = if (sideways) exploreSidewaysLeft(maxWidth.value).dp else maxWidth

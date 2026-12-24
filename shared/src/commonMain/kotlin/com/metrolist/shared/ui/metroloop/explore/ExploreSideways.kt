@@ -47,15 +47,13 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_WIDTH
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_PAGE_WIDTH
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.sidewaysScaleCap
 import com.metrolist.shared.ui.metroloop.library.onSheet
-
-/** The mockup's page beside the rail, and where its right half starts. */
-private const val PAGE_WIDTH = 795f
-private const val MOODS_AT = 400f
 
 /** Mural's moods as the mockup sets them sideways: the words and their row, and a lower card. */
 internal data class MuralMoodSizes(
@@ -71,10 +69,10 @@ internal val SidewaysMoods = MuralMoodSizes(word = 70f, row = 80f, card = 170f, 
 internal fun exploreSidewaysScale(
     pageWidthDp: Float,
     windowHeightDp: Float,
-): Float = minOf(sidewaysScaleCap(windowHeightDp), pageWidthDp / PAGE_WIDTH)
+): Float = minOf(sidewaysScaleCap(windowHeightDp), pageWidthDp / SIDEWAYS_PAGE_WIDTH)
 
-/** The left part's width in dp: the mockup's share, so a longer phone gives both sides more room. */
-internal fun exploreSidewaysLeft(pageWidthDp: Float): Float = pageWidthDp * MOODS_AT / PAGE_WIDTH
+/** The left part's width in dp: Home's share, so the mini player's card lines up with the right part on both pages. */
+internal fun exploreSidewaysLeft(pageWidthDp: Float): Float = pageWidthDp * SIDEWAYS_LEFT_WIDTH / SIDEWAYS_PAGE_WIDTH
 
 /** Two parts side by side that scroll on their own: both keep their place for the life of the app. */
 @Composable

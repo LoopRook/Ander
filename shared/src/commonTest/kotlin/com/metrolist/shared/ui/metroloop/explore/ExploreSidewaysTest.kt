@@ -14,7 +14,7 @@ class ExploreSidewaysTest {
     @Test
     fun theMockupPhoneIsDrawnAsItIs() {
         assertEquals(1f, exploreSidewaysScale(795f, 411f), 0.01f)
-        assertEquals(400f, exploreSidewaysLeft(795f), 0.01f)
+        assertEquals(384f, exploreSidewaysLeft(795f), 0.01f)
     }
 
     @Test
@@ -30,8 +30,8 @@ class ExploreSidewaysTest {
                 val scale = exploreSidewaysScale(width.toFloat(), height.toFloat())
                 val left = exploreSidewaysLeft(width.toFloat())
                 assertTrue(scale > 0f && scale <= sidewaysScaleCap(height.toFloat()), "$width x $height: $scale")
-                assertTrue(400f * scale <= left + 0.01f, "$width x $height: the left side")
-                assertTrue(395f * scale <= width - left + 0.01f, "$width x $height: the right side")
+                assertTrue(384f * scale <= left + 0.01f, "$width x $height: the left side")
+                assertTrue(411f * scale <= width - left + 0.01f, "$width x $height: the right side")
             }
         }
     }
@@ -39,8 +39,8 @@ class ExploreSidewaysTest {
     @Test
     fun theCoversFetchedAheadAreAsBigAsTheCard() {
         assertEquals(368f to 260f, moodCoverSize(slate = false, column = 392f, MuralMoodSizes()), "upright")
-        assertEquals(371f to 170f, moodCoverSize(slate = false, column = 395f, SidewaysMoods), "sideways")
-        assertEquals(150f to 150f, moodCoverSize(slate = true, column = 395f, SidewaysMoods), "Slate's square")
+        assertEquals(387f to 170f, moodCoverSize(slate = false, column = 411f, SidewaysMoods), "sideways")
+        assertEquals(150f to 150f, moodCoverSize(slate = true, column = 411f, SidewaysMoods), "Slate's square")
     }
 
     @Test
