@@ -28,6 +28,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** The recap's music starts by itself, pauses and goes on, and gives the user's own playback back. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -215,6 +217,9 @@ class RecapMusicTest {
             settle()
         }
 
+        /** A change that never ends must fail its test, not hold up all of them. */
+        private fun patience() = TimeSource.Monotonic.markNow() + 20.seconds
+
         fun passes(millis: Long) {
             test.advanceTimeBy(millis)
             test.runCurrent()
@@ -222,7 +227,9 @@ class RecapMusicTest {
 
         /** Lets the change to the next song run until [until], a little at a time. */
         fun blendUntil(until: () -> Boolean) {
+            val limit = patience()
             while (!until()) {
+                check(limit.hasNotPassedNow()) { "The blend never got there" }
                 test.advanceTimeBy(20)
                 test.runCurrent()
                 Thread.sleep(2)
@@ -233,7 +240,9 @@ class RecapMusicTest {
             Snapshot.sendApplyNotifications()
             test.runCurrent()
             // The change from one song to the next is timed by the clock on the wall.
+            val limit = patience()
             while (soundtrack.loading || voices.count { !it.closed } > 1) {
+                check(limit.hasNotPassedNow()) { "The music never settled" }
                 if (download?.isCompleted == false || (voices.all { it.closed } && slow.values.any { !it.isCompleted })) break
                 test.advanceTimeBy(20)
                 Thread.sleep(1)
