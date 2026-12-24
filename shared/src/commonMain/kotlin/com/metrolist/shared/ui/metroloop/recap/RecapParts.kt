@@ -71,6 +71,8 @@ import com.metrolist.shared.generated.resources.metroloop_recap_dates
 import com.metrolist.shared.generated.resources.metroloop_recap_day
 import com.metrolist.shared.generated.resources.metroloop_recap_day_year
 import com.metrolist.shared.generated.resources.metroloop_recap_days_label
+import com.metrolist.shared.generated.resources.metroloop_recap_episodes
+import com.metrolist.shared.generated.resources.metroloop_recap_fullest_month
 import com.metrolist.shared.generated.resources.metroloop_recap_hours
 import com.metrolist.shared.generated.resources.metroloop_recap_hours_label
 import com.metrolist.shared.generated.resources.metroloop_recap_hours_of_music
@@ -85,6 +87,9 @@ import com.metrolist.shared.generated.resources.metroloop_recap_save
 import com.metrolist.shared.generated.resources.metroloop_recap_save_failed
 import com.metrolist.shared.generated.resources.metroloop_recap_saved
 import com.metrolist.shared.generated.resources.metroloop_recap_session_on
+import com.metrolist.shared.generated.resources.metroloop_recap_show_fact
+import com.metrolist.shared.generated.resources.metroloop_recap_since
+import com.metrolist.shared.generated.resources.metroloop_recap_that_month
 import com.metrolist.shared.generated.resources.metroloop_recap_time_known
 import com.metrolist.shared.generated.resources.metroloop_recap_under_a_minute
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -123,6 +128,9 @@ internal class RecapSizes(
     val family: FontFamily,
 ) {
     fun dp(design: Float): Dp = (design * scale).dp
+
+    /** How much larger than drawn the facts are: 1 to [FACT_GROWTH]. */
+    val growth: Float = density.fontScale.coerceIn(1f, FACT_GROWTH)
 
     fun title(design: Float): TextUnit = with(density) { (design * scale).dp.toSp() }
 
@@ -243,7 +251,7 @@ internal fun Modifier.recapButton(
 
 // ---- texts ----
 
-private val RecapLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+private val CenteredLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 /**
  * A name or title in the largest size from [max] down to [min] at which it fits [width] and [lines] with no word broken. The
@@ -275,7 +283,7 @@ internal fun FittedText(
             fontSize = sizes.title(design),
             letterSpacing = spacing.em,
             lineHeight = lineHeight.em,
-            lineHeightStyle = RecapLine,
+            lineHeightStyle = CenteredLine,
         )
 
     fun fits(design: Float): Boolean {
@@ -607,6 +615,60 @@ internal fun YearDots(
 
 /** How many rows follow the lead in a list. */
 internal const val LIST_ROWS = 4
+
+/** T139: how many rows follow the lead under New finds and Top podcasts. */
+internal const val FIND_ROWS = 3
+internal const val SHOW_ROWS = 2
+
+/** "Jun". */
+internal fun RecapPageContext.shortMonth(month: Month): String = formatter.month(LocalDate(story.year, month, 1))
+
+/** "June, your fullest month". */
+@Composable
+internal fun fullestText(month: RecapMonth): String = stringResource(Res.string.metroloop_recap_fullest_month, monthName(month.month))
+
+/** "2 hours that month", of the month's song. */
+@Composable
+internal fun RecapPageContext.thatMonthText(month: RecapMonth): String =
+    stringResource(Res.string.metroloop_recap_that_month, rankText(month.song.playTimeMs, month.song.playCount))
+
+/** "Since March, 29 hours". */
+@Composable
+internal fun RecapPageContext.sinceText(find: RecapFind): String =
+    stringResource(Res.string.metroloop_recap_since, monthName(find.since), rankText(find.artist.playTimeMs, find.artist.playCount))
+
+@Composable
+internal fun RecapPageContext.episodesText(show: RecapShow): String =
+    counted(Res.plurals.metroloop_recap_episodes, show.episodes.toLong())
+
+/** "9 hours, 16 episodes". */
+@Composable
+internal fun RecapPageContext.showText(show: RecapShow): String =
+    stringResource(Res.string.metroloop_recap_show_fact, rankText(show.timeMs, 0), episodesText(show))
+
+/** The sentence that explains a listening type. */
+@Composable
+internal fun RecapPageContext.lineText(trait: RecapTrait): String {
+    val numbers =
+        trait.numbers.map {
+            when (it) {
+                is RecapNumber.Percent -> number(it.value) + "%"
+                is RecapNumber.Count -> number(it.value)
+                is RecapNumber.Year -> it.value.toString()
+                is RecapNumber.Hour -> formatter.hour(it.value).keptTogether()
+            }
+        }
+    return when (val line = trait.line) {
+        is RecapLine.Plain -> {
+            stringResource(line.text, *numbers.toTypedArray())
+        }
+
+        is RecapLine.Counted -> {
+            val count = (trait.numbers.first() as RecapNumber.Count).value
+            pluralStringResource(line.text, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), *numbers.toTypedArray())
+        }
+    }
+}
 
 /** "3,412 plays", "612 artists", "148 albums". */
 @Composable

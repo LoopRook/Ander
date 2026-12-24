@@ -94,7 +94,6 @@ import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
 import com.metrolist.shared.ui.theme.contrastRatio
-import com.metrolist.shared.ui.wrapped.WrappedChapter
 import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
 import com.metrolist.shared.ui.wrapped.WrappedStatusBarAppearance
 import com.metrolist.shared.ui.wrapped.wrappedMotionEnabled
@@ -213,18 +212,18 @@ internal fun RecapPages(
     }
     WrappedStatusBarAppearance(!look.isDark)
     var held by remember { mutableStateOf(false) }
-    val scrolls = remember { WrappedChapter.entries.associateWith { ScrollState(0) } }
+    val scrolls = remember { RecapChapter.entries.associateWith { ScrollState(0) } }
     val settled = chapters.getOrNull(pager.settledPage)
     val pageScroll = scrolls.getValue(settled ?: chapters.last())
     val scrolling by remember(pageScroll) { derivedStateOf { pageScroll.isScrollInProgress } }
     val reading by remember(pageScroll) { derivedStateOf { pageScroll.isScrollInProgress || pageScroll.value > 0 } }
     val progress = remember { Animatable(0f) }
-    var progressChapter by remember { mutableStateOf<WrappedChapter?>(null) }
+    var progressChapter by remember { mutableStateOf<RecapChapter?>(null) }
     // The page that is being made into a picture; the pages wait for it.
-    var sharing by remember { mutableStateOf<WrappedChapter?>(null) }
-    var shareFailed by remember { mutableStateOf<WrappedChapter?>(null) }
+    var sharing by remember { mutableStateOf<RecapChapter?>(null) }
+    var shareFailed by remember { mutableStateOf<RecapChapter?>(null) }
 
-    fun shareAsPicture(chapter: WrappedChapter) {
+    fun shareAsPicture(chapter: RecapChapter) {
         if (sharing != null) return
         shareFailed = null
         sharing = chapter
@@ -357,7 +356,7 @@ internal fun RecapPages(
             look = look,
             slate = slate,
             sizes = sizes,
-            music = music.takeIf { onPage != WrappedChapter.COVER },
+            music = music.takeIf { onPage != RecapChapter.COVER },
             animationsOn = animationsOn,
             onBack = onBack,
             share =

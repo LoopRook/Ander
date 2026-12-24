@@ -610,7 +610,7 @@ the search button), and the floating
 ### T136: "Your year so far"
 
 Metrolist's Wrapped, drawn as Ander's own pages on Mural and Slate. Everything here does nothing while neither style is on
-(`LocalHomeLook` is null) or in the desktop layout, so Metrolist's Wrapped stays as it is there. The statistics, the page order,
+(`LocalHomeLook` is null) or in the desktop layout, so Metrolist's Wrapped stays as it is there. The statistics,
 the listening age and the soundtrack are still Metrolist's; the pages, the rules (dates, card, playlist,
 timing) and the Home card are fork-only files in `ui/metroloop/recap/`, plus `RecapCardHost.kt` in androidApp. The card shares
 `wrappedCardDismissedYear` with Metrolist's own December card; only a swipe puts Ander's away.
@@ -638,6 +638,30 @@ buttons, into a 1080 x 1920 picture (`RecapShare.kt`) that goes to the share she
 | `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T136` | While a page asks for the full screen (`LocalImmersiveContent`: the recap, the artist photo viewer) Ander's bottom bar, its blurred backdrop and the Home button beside the back arrow are not drawn. Metrolist already hid only the mini player. |
 | `androidApp/.../ui/player/AndroidPlayerPlatform.kt` | `// MetroLoop: T136` | The player frees the screen's orientation only when it had locked it itself (`holdSideways`), so a song started inside the story leaves it upright. |
 | `androidApp/.../ui/metroloop/HomeARoute.kt`, `HomeBRoute.kt` | `// MetroLoop: T136` | Hand December's card to the page; a tap opens `Screen.Wrapped`. |
+
+### T139: four more recap pages, podcasts apart, beat-aware music
+
+Month by month, New finds, Top podcasts and Listening personality, on both looks. The pages follow Ander's own `RecapChapter`, not
+`WrappedChapter`, so Metrolist's Wrapped keeps its pages and its numbers. A page without enough data is left out (`recapChapters`).
+
+`recapData` (`RecapData.kt`) reads what Wrapped does not: the months, artists heard for the first time (only with 50 plays or more
+that start 90 days or more before the year), podcasts, hours and sessions. In the recap an episode counts only on the podcasts'
+page. An episode is a song marked as one that also names a show; a music video from a watch-later list is marked too, but is music.
+
+A personality type is an entry in a year's set in `RecapPersonality.kt` plus its strings. To add a year's set, add it to
+`RECAP_TYPE_SETS`; a year without one uses the latest before it. Only a new kind of number needs code (`RecapSignal`).
+
+Each page plays the song whose cover it shows, or one by the artist or from the album it shows; the podcasts' page keeps the song
+before it. Songs change with a 2.5 second blend. On Android the next song also starts at a strong point, on a beat of the song that
+plays, once both have been analyzed (`RecapBlend`, `RecapAnalyzer`, with Automix's analysis but not its setting). Desktop and
+iPhone have the plain blend.
+
+| File | Marker | What it does |
+|---|---|---|
+| `shared/.../db/HistoryStats.kt` | `// MetroLoop: T139` | `HistoryKind` keeps music and podcasts apart; the default counts everything, as before. Some readers are internal instead of private. |
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T139` | With a Home look it loads `recapData` and takes pages and songs from `RecapStory`. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T139` | `blend` (null: Metrolist's crossfade), `songLimit` (12 unless the recap raises it), `startAt()` and `positionMs()`. An interrupted blend goes on from the louder song. |
+| `androidApp/.../App.kt` | `// MetroLoop: T139` | Installs `RecapAnalyzer`. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)
 

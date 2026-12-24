@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -33,13 +37,22 @@ import com.metrolist.shared.generated.resources.metroloop_recap_age_average
 import com.metrolist.shared.generated.resources.metroloop_recap_age_decade
 import com.metrolist.shared.generated.resources.metroloop_recap_artists
 import com.metrolist.shared.generated.resources.metroloop_recap_biggest_day
+import com.metrolist.shared.generated.resources.metroloop_recap_finds
 import com.metrolist.shared.generated.resources.metroloop_recap_hour
 import com.metrolist.shared.generated.resources.metroloop_recap_hour_most
+import com.metrolist.shared.generated.resources.metroloop_recap_listening_hours_label
+import com.metrolist.shared.generated.resources.metroloop_recap_listening_minutes_label
+import com.metrolist.shared.generated.resources.metroloop_recap_longest_episode
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_a_day_label
+import com.metrolist.shared.generated.resources.metroloop_recap_months
 import com.metrolist.shared.generated.resources.metroloop_recap_music_from
+import com.metrolist.shared.generated.resources.metroloop_recap_new_artists_label
+import com.metrolist.shared.generated.resources.metroloop_recap_personality_second
+import com.metrolist.shared.generated.resources.metroloop_recap_personality_short
 import com.metrolist.shared.generated.resources.metroloop_recap_play_song
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_label
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_then_label
+import com.metrolist.shared.generated.resources.metroloop_recap_podcasts
 import com.metrolist.shared.generated.resources.metroloop_recap_session
 import com.metrolist.shared.generated.resources.metroloop_recap_streak
 import com.metrolist.shared.generated.resources.metroloop_recap_time
@@ -59,7 +72,6 @@ import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.monthName
 import com.metrolist.shared.ui.metroloop.home.weekdayName
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
-import com.metrolist.shared.ui.wrapped.WrappedChapter
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -79,21 +91,25 @@ private val DarkSoft = Color(0xFFC6C7CA)
 
 @Composable
 internal fun SlateRecapPage(
-    chapter: WrappedChapter,
+    chapter: RecapChapter,
     page: RecapPageContext,
 ) {
     when (chapter) {
-        WrappedChapter.COVER -> SlateOpening(page)
-        WrappedChapter.TIME -> SlateTime(page)
-        WrappedChapter.HOURS -> SlateHours(page)
-        WrappedChapter.TRACKS -> SlateSongs(page)
-        WrappedChapter.STREAK -> SlateStreak(page)
-        WrappedChapter.ARTISTS -> SlateArtists(page)
-        WrappedChapter.MIX -> SlateCrowd(page)
-        WrappedChapter.DAY -> SlateDay(page)
-        WrappedChapter.ALBUMS -> SlateAlbums(page)
-        WrappedChapter.LISTENING_AGE -> SlateAge(page)
-        WrappedChapter.SUMMARY -> SlateSummary(page)
+        RecapChapter.COVER -> SlateOpening(page)
+        RecapChapter.TIME -> SlateTime(page)
+        RecapChapter.HOURS -> SlateHours(page)
+        RecapChapter.TRACKS -> SlateSongs(page)
+        RecapChapter.MONTHS -> SlateMonths(page)
+        RecapChapter.STREAK -> SlateStreak(page)
+        RecapChapter.ARTISTS -> SlateArtists(page)
+        RecapChapter.MIX -> SlateCrowd(page)
+        RecapChapter.FINDS -> SlateFinds(page)
+        RecapChapter.DAY -> SlateDay(page)
+        RecapChapter.ALBUMS -> SlateAlbums(page)
+        RecapChapter.PODCASTS -> SlatePodcasts(page)
+        RecapChapter.LISTENING_AGE -> SlateAge(page)
+        RecapChapter.PERSONALITY -> SlatePersonality(page)
+        RecapChapter.SUMMARY -> SlateSummary(page)
     }
 }
 
@@ -101,11 +117,12 @@ internal fun SlateRecapPage(
 private fun SlateTitle(
     text: String,
     page: RecapPageContext,
+    max: Float = 52f,
 ) {
     FittedText(
         text,
         page.sizes,
-        max = 52f,
+        max = max,
         min = 30f,
         width = 352f,
         lines = 1,
@@ -251,7 +268,7 @@ private fun SlateOpening(page: RecapPageContext) {
             )
         }
         SlateCover(
-            story.cover(WrappedChapter.COVER),
+            story.cover(RecapChapter.COVER),
             story.songs
                 .firstOrNull()
                 ?.title
@@ -286,10 +303,12 @@ private fun SlateLead(
     fact: String?,
     url: String?,
     page: RecapPageContext,
+    height: Float = 272f,
+    coverHeight: Float = 140f,
 ) {
     val sizes = page.sizes
-    SlatePanel(page, PANEL_LEFT, 190f, 320f, 272f, 0) {
-        SlateCover(url, name, page, 80f, Modifier.align(Alignment.BottomEnd).sized(sizes, 180f, 140f))
+    SlatePanel(page, PANEL_LEFT, 190f, 320f, height, 0) {
+        SlateCover(url, name, page, 80f, Modifier.align(Alignment.BottomEnd).sized(sizes, 180f, coverHeight))
         Column(Modifier.padding(start = sizes.dp(20f), top = sizes.dp(20f))) {
             FittedText(name, sizes, 42f, 22f, 226f, 2, PanelInk, weight = FontWeight.Bold, spacing = -0.055f, lineHeight = 0.98f)
             if (fact != null) FactText(fact, sizes, 13f, PanelSoft, Modifier.padding(top = sizes.dp(8f)).width(sizes.dp(226f)))
@@ -308,10 +327,11 @@ private class SlateRow(
 private fun SlateRows(
     rows: List<SlateRow>,
     page: RecapPageContext,
+    top: Float = ROWS_TOP,
 ) {
     if (rows.isEmpty()) return
     val sizes = page.sizes
-    SlatePanel(page, PANEL_LEFT, ROWS_TOP, 368f, rows.size * ROW_HEIGHT, 2) {
+    SlatePanel(page, PANEL_LEFT, top, 368f, rows.size * ROW_HEIGHT, 2) {
         Column {
             rows.forEachIndexed { index, row ->
                 Row(
@@ -406,7 +426,7 @@ private fun SlateTime(page: RecapPageContext) {
     SlateTitle(stringResource(Res.string.metroloop_recap_time), page)
     SlatePanel(page, PANEL_LEFT, 190f, 328f, 346f, 0) {
         SlateCover(
-            story.cover(WrappedChapter.TIME),
+            story.cover(RecapChapter.TIME),
             "",
             page,
             40f,
@@ -484,7 +504,7 @@ private fun SlateHours(page: RecapPageContext) {
         126f,
     )
     SlateCover(
-        page.story.cover(WrappedChapter.HOURS),
+        page.story.cover(RecapChapter.HOURS),
         "",
         page,
         40f,
@@ -500,7 +520,7 @@ private fun SlateStreak(page: RecapPageContext) {
     val days = streakDays(first, last)
     SlateTitle(stringResource(Res.string.metroloop_recap_streak), page)
     SlateCover(
-        page.story.cover(WrappedChapter.STREAK),
+        page.story.cover(RecapChapter.STREAK),
         "",
         page,
         40f,
@@ -541,6 +561,236 @@ private fun SlateStreak(page: RecapPageContext) {
                     lines = 2,
                     spacing = -0.045f,
                 )
+            }
+        }
+    }
+}
+
+private const val MONTHS_TOP = 190f
+private const val MONTHS_HEIGHT = 612f
+private const val MONTH_LEAD = 128f
+
+/** Every month's song on one sheet; the fullest month is a dark panel over it. */
+@Composable
+private fun SlateMonths(page: RecapPageContext) {
+    val sizes = page.sizes
+    val months = page.story.months
+    val fullest = page.story.fullestMonth ?: return
+    SlateTitle(stringResource(Res.string.metroloop_recap_months), page, max = 46f)
+    val row = ((MONTHS_HEIGHT - MONTH_LEAD) / (months.size - 1).coerceAtLeast(1)).coerceAtMost(60f)
+    SlatePanel(page, PANEL_LEFT, MONTHS_TOP, 352f, (months.size - 1) * row + MONTH_LEAD, 0) {
+        Column {
+            for (month in months) {
+                if (month === fullest) {
+                    Spacer(Modifier.height(sizes.dp(MONTH_LEAD)))
+                    continue
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(sizes.dp(row))
+                        .drawBehind {
+                            if (month !== months.last()) {
+                                val line = 1.dp.toPx()
+                                drawRect(PanelInk.copy(alpha = 0.12f), Offset(0f, size.height - line), Size(size.width, line))
+                            }
+                        }.padding(horizontal = sizes.dp(16f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FactText(page.shortMonth(month.month), sizes, 14f, PanelSoft, Modifier.width(sizes.dp(46f)))
+                    FactText(month.song.title, sizes, 16.5f, PanelInk, Modifier.weight(1f), FontWeight.Bold, spacing = -0.035f)
+                    SlateCover(
+                        month.song.thumbnailUrl,
+                        month.song.title,
+                        page,
+                        14f,
+                        Modifier.padding(start = sizes.dp(12f)).sized(sizes, 30f),
+                    )
+                }
+            }
+        }
+    }
+    val leadTop = MONTHS_TOP + months.indexOf(fullest) * row + 2f
+    SlatePanel(page, 24f, leadTop, 356f, 124f, 2, dark = true) {
+        SlateCover(fullest.song.thumbnailUrl, "", page, 40f, Modifier.align(Alignment.TopEnd).sized(sizes, 124f))
+        Column(
+            Modifier.fillMaxHeight().padding(start = sizes.dp(16f)).width(sizes.dp(206f)),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            FactText(fullestText(fullest), sizes, 13f, DarkSoft)
+            FittedText(
+                fullest.song.title,
+                sizes,
+                28f,
+                18f,
+                206f,
+                2,
+                DarkInk,
+                Modifier.padding(vertical = sizes.dp(5f)),
+                FontWeight.Bold,
+                -0.045f,
+                1f,
+            )
+            FactText(page.thatMonthText(fullest), sizes, 13f, DarkSoft)
+        }
+    }
+}
+
+@Composable
+private fun SlateFinds(page: RecapPageContext) {
+    val sizes = page.sizes
+    val story = page.story
+    val lead = story.finds.first()
+    SlateTitle(stringResource(Res.string.metroloop_recap_finds), page)
+    SlatePanel(page, PANEL_LEFT, 190f, 290f, 280f, 0) {
+        SlateCover(
+            story.artistCover(lead.artist),
+            lead.artist.name,
+            page,
+            80f,
+            Modifier.align(Alignment.BottomEnd).sized(sizes, 190f, 142f),
+        )
+        Column(Modifier.padding(start = sizes.dp(20f), top = sizes.dp(20f))) {
+            FactText(page.sinceText(lead), sizes, 13f, PanelSoft, Modifier.width(sizes.dp(206f)))
+            FittedText(
+                lead.artist.name,
+                sizes,
+                42f,
+                22f,
+                206f,
+                2,
+                PanelInk,
+                Modifier.padding(top = sizes.dp(8f)),
+                FontWeight.Bold,
+                -0.055f,
+                0.98f,
+            )
+        }
+    }
+    SlateNumber(
+        page,
+        page.number(story.finds.size),
+        pluralStringResource(Res.plurals.metroloop_recap_new_artists_label, story.finds.size),
+        244f,
+        222f,
+        136f,
+        150f,
+        max = 58f,
+    )
+    SlateRows(
+        story.finds.drop(1).take(FIND_ROWS).map { SlateRow(story.artistCover(it.artist), it.artist.name, page.sinceText(it)) },
+        page,
+        top = 504f,
+    )
+}
+
+@Composable
+private fun SlatePodcasts(page: RecapPageContext) {
+    val sizes = page.sizes
+    val podcasts = page.story.podcasts ?: return
+    val lead = podcasts.shows.first()
+    SlateTitle(stringResource(Res.string.metroloop_recap_podcasts), page)
+    SlateLead(lead.name, page.episodesText(lead), lead.thumbnailUrl, page, height = 262f, coverHeight = 134f)
+    val amount = recapAmount(lead.timeMs, 0)
+    SlateNumber(
+        page,
+        page.number(amount.value),
+        pluralStringResource(
+            if (amount.unit == RecapUnit.HOURS) {
+                Res.plurals.metroloop_recap_listening_hours_label
+            } else {
+                Res.plurals.metroloop_recap_listening_minutes_label
+            },
+            amount.value.toInt(),
+        ),
+        270f,
+        218f,
+        110f,
+        126f,
+        max = 44f,
+    )
+    val rows = podcasts.shows.drop(1).take(SHOW_ROWS)
+    SlateRows(rows.map { SlateRow(it.thumbnailUrl, it.name, page.showText(it)) }, page, top = 484f)
+    val episode = podcasts.episode
+    // With fewer shows the episode moves up.
+    SlatePanel(page, 72f, 646f - (SHOW_ROWS - rows.size) * ROW_HEIGHT, 308f, 128f, 3, dark = true) {
+        SlateCover(episode.thumbnailUrl, "", page, 40f, Modifier.align(Alignment.BottomEnd).sized(sizes, 92f))
+        Column(Modifier.fillMaxHeight().padding(start = sizes.dp(16f)), verticalArrangement = Arrangement.Center) {
+            FactText(stringResource(Res.string.metroloop_recap_longest_episode), sizes, 13f, DarkSoft, Modifier.width(sizes.dp(276f)))
+            FittedText(
+                episode.title,
+                sizes,
+                26f,
+                17f,
+                192f,
+                2,
+                DarkInk,
+                Modifier.padding(vertical = sizes.dp(5f)),
+                FontWeight.Bold,
+                -0.045f,
+                1.02f,
+            )
+            FactText(page.rankText(episode.playTimeMs, episode.playCount), sizes, 13f, DarkSoft, Modifier.width(sizes.dp(192f)))
+        }
+    }
+}
+
+@Composable
+private fun SlatePersonality(page: RecapPageContext) {
+    val sizes = page.sizes
+    val personality = page.story.personality ?: return
+    // Larger text takes its room from the cover, and makes the dark panel taller.
+    val more = sizes.growth - 1f
+    SlateTitle(stringResource(Res.string.metroloop_recap_personality_short), page, max = 44f)
+    SlatePanel(page, PANEL_LEFT, 190f, 330f, 376f, 0) {
+        SlateCover(
+            page.story.cover(RecapChapter.PERSONALITY),
+            "",
+            page,
+            40f,
+            Modifier.align(Alignment.BottomEnd).sized(sizes, 226f, 140f - 100f * more),
+        )
+        Column(Modifier.padding(start = sizes.dp(20f), top = sizes.dp(20f))) {
+            FittedText(
+                stringResource(personality.first.type.name),
+                sizes,
+                84f,
+                36f,
+                294f,
+                2,
+                PanelInk,
+                weight = FontWeight.Bold,
+                spacing = -0.06f,
+                lineHeight = 0.88f,
+            )
+            FactText(
+                page.lineText(personality.first),
+                sizes,
+                16f,
+                PanelInk,
+                Modifier.padding(top = sizes.dp(14f)).width(sizes.dp(250f)),
+                lines = 3,
+            )
+        }
+    }
+    personality.second?.let { second ->
+        SlatePanel(page, 128f, 540f, 252f, 146f + 170f * more, 2, dark = true) {
+            Column(Modifier.padding(horizontal = sizes.dp(18f), vertical = sizes.dp(16f))) {
+                FactText(stringResource(Res.string.metroloop_recap_personality_second), sizes, 14f, DarkSoft)
+                FittedText(
+                    stringResource(second.type.name),
+                    sizes,
+                    38f,
+                    20f,
+                    216f,
+                    1,
+                    DarkInk,
+                    Modifier.padding(top = sizes.dp(6f), bottom = sizes.dp(10f)),
+                    FontWeight.Bold,
+                    -0.045f,
+                    1f,
+                )
+                FactText(page.lineText(second), sizes, 14f, DarkSoft, lines = 3)
             }
         }
     }
@@ -602,7 +852,7 @@ private fun SlateDay(page: RecapPageContext) {
         }
     }
     SlateCover(
-        page.story.cover(WrappedChapter.DAY),
+        page.story.cover(RecapChapter.DAY),
         "",
         page,
         40f,
@@ -628,7 +878,7 @@ private fun SlateAge(page: RecapPageContext) {
     SlateTitle(stringResource(Res.string.metroloop_recap_age), page)
     SlatePanel(page, PANEL_LEFT, 190f, 320f, 372f, 0) {
         SlateCover(
-            page.story.cover(WrappedChapter.LISTENING_AGE),
+            page.story.cover(RecapChapter.LISTENING_AGE),
             "",
             page,
             40f,

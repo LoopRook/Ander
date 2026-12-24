@@ -14,11 +14,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -29,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -40,12 +44,19 @@ import com.metrolist.shared.generated.resources.metroloop_recap_age_average
 import com.metrolist.shared.generated.resources.metroloop_recap_age_decade
 import com.metrolist.shared.generated.resources.metroloop_recap_artists
 import com.metrolist.shared.generated.resources.metroloop_recap_biggest_day
+import com.metrolist.shared.generated.resources.metroloop_recap_finds
 import com.metrolist.shared.generated.resources.metroloop_recap_hour
 import com.metrolist.shared.generated.resources.metroloop_recap_hour_most
+import com.metrolist.shared.generated.resources.metroloop_recap_longest_episode
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_a_day
+import com.metrolist.shared.generated.resources.metroloop_recap_months
+import com.metrolist.shared.generated.resources.metroloop_recap_new_artists_label
+import com.metrolist.shared.generated.resources.metroloop_recap_personality
+import com.metrolist.shared.generated.resources.metroloop_recap_personality_second
 import com.metrolist.shared.generated.resources.metroloop_recap_play_song
 import com.metrolist.shared.generated.resources.metroloop_recap_plays
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_then
+import com.metrolist.shared.generated.resources.metroloop_recap_podcasts
 import com.metrolist.shared.generated.resources.metroloop_recap_session
 import com.metrolist.shared.generated.resources.metroloop_recap_streak
 import com.metrolist.shared.generated.resources.metroloop_recap_time
@@ -62,13 +73,14 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.MixCoverShape
 import com.metrolist.shared.ui.metroloop.home.a.MixShapeKind
+import com.metrolist.shared.ui.metroloop.home.a.lobedCoverPath
 import com.metrolist.shared.ui.metroloop.home.a.podcastAWash
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.monthName
 import com.metrolist.shared.ui.metroloop.home.weekdayName
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
-import com.metrolist.shared.ui.wrapped.WrappedChapter
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val SIDE = 20f
@@ -94,21 +106,25 @@ private fun HomeLook.quietFill(): Color = mixSrgb(ink, background, if (isDark) 0
 
 @Composable
 internal fun MuralRecapPage(
-    chapter: WrappedChapter,
+    chapter: RecapChapter,
     page: RecapPageContext,
 ) {
     when (chapter) {
-        WrappedChapter.COVER -> MuralOpening(page)
-        WrappedChapter.TIME -> MuralTime(page)
-        WrappedChapter.HOURS -> MuralHours(page)
-        WrappedChapter.TRACKS -> MuralSongs(page)
-        WrappedChapter.STREAK -> MuralStreak(page)
-        WrappedChapter.ARTISTS -> MuralArtists(page)
-        WrappedChapter.MIX -> MuralCrowd(page)
-        WrappedChapter.DAY -> MuralDay(page)
-        WrappedChapter.ALBUMS -> MuralAlbums(page)
-        WrappedChapter.LISTENING_AGE -> MuralAge(page)
-        WrappedChapter.SUMMARY -> MuralSummary(page)
+        RecapChapter.COVER -> MuralOpening(page)
+        RecapChapter.TIME -> MuralTime(page)
+        RecapChapter.HOURS -> MuralHours(page)
+        RecapChapter.TRACKS -> MuralSongs(page)
+        RecapChapter.MONTHS -> MuralMonths(page)
+        RecapChapter.STREAK -> MuralStreak(page)
+        RecapChapter.ARTISTS -> MuralArtists(page)
+        RecapChapter.MIX -> MuralCrowd(page)
+        RecapChapter.FINDS -> MuralFinds(page)
+        RecapChapter.DAY -> MuralDay(page)
+        RecapChapter.ALBUMS -> MuralAlbums(page)
+        RecapChapter.PODCASTS -> MuralPodcasts(page)
+        RecapChapter.LISTENING_AGE -> MuralAge(page)
+        RecapChapter.PERSONALITY -> MuralPersonality(page)
+        RecapChapter.SUMMARY -> MuralSummary(page)
     }
 }
 
@@ -116,11 +132,12 @@ internal fun MuralRecapPage(
 private fun MuralTitle(
     text: String,
     page: RecapPageContext,
+    max: Float = 66f,
 ) {
     FittedText(
         text,
         page.sizes,
-        max = 66f,
+        max = max,
         min = 34f,
         width = TITLE_WIDTH,
         lines = 1,
@@ -178,7 +195,7 @@ private fun MuralOpening(page: RecapPageContext) {
     val lead = story.songs.firstOrNull()
     val others = story.openingCovers()
     MuralCover(
-        story.cover(WrappedChapter.COVER),
+        story.cover(RecapChapter.COVER),
         lead?.title.orEmpty(),
         page,
         CardShape,
@@ -241,6 +258,7 @@ private fun MuralLead(
     fact: String,
     page: RecapPageContext,
     button: Boolean,
+    height: Float = 276f,
 ) {
     val sizes = page.sizes
     // Without a picture the name still stands on something dark.
@@ -252,7 +270,7 @@ private fun MuralLead(
         LeadFill,
         Color.White,
         1f,
-        Modifier.at(sizes, CARD_INSET, 196f).pops(page, 0).sized(sizes, CARD_WIDTH, 276f),
+        Modifier.at(sizes, CARD_INSET, 196f).pops(page, 0).sized(sizes, CARD_WIDTH, height),
         18.dp,
     ) {
         Box(Modifier.fillMaxSize().background(LeadShade))
@@ -460,6 +478,272 @@ private fun MuralArtists(page: RecapPageContext) {
     }
 }
 
+private const val MONTHS_TOP = 194f
+private const val MONTHS_END = 795f
+private const val MONTH_LEAD = 128f
+
+/** Every month's song in a band of its own; the fullest month takes a picture across the page. */
+@Composable
+private fun MuralMonths(page: RecapPageContext) {
+    val sizes = page.sizes
+    val look = page.look
+    val months = page.story.months
+    val fullest = page.story.fullestMonth ?: return
+    MuralTitle(stringResource(Res.string.metroloop_recap_months), page, max = 45f)
+    val row = ((MONTHS_END - MONTHS_TOP - MONTH_LEAD) / (months.size - 1).coerceAtLeast(1)).coerceAtMost(64f)
+    var top = MONTHS_TOP
+    for (month in months) {
+        if (month === fullest) {
+            MuralMonthLead(month, top, page)
+            top += MONTH_LEAD
+            continue
+        }
+        val url = month.song.thumbnailUrl
+        val wash = podcastAWash(rememberCoverColour(url, look.quietFill()), look)
+        Row(
+            Modifier
+                .at(sizes, 0f, top)
+                .fillMaxWidth()
+                .height(sizes.dp(row))
+                .drawBehind {
+                    val beside = if (page.asPicture) BESIDE.toPx() else 0f
+                    drawRect(wash, Offset(-beside, 0f), Size(size.width + 2 * beside, size.height + 1f))
+                }.padding(horizontal = sizes.dp(SIDE)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FactText(page.shortMonth(month.month), sizes, 14f, mixSrgb(look.ink, look.inkSoft, 0.35f), Modifier.width(sizes.dp(46f)))
+            FactText(month.song.title, sizes, 17f, look.ink, Modifier.weight(1f), FontWeight.ExtraBold, spacing = -0.035f)
+            MuralCover(
+                url,
+                month.song.title,
+                page,
+                RoundedCornerShape(9.dp),
+                14f,
+                Modifier.padding(start = sizes.dp(12f)).sized(sizes, 30f),
+            )
+        }
+        top += row
+    }
+}
+
+@Composable
+private fun MuralMonthLead(
+    month: RecapMonth,
+    top: Float,
+    page: RecapPageContext,
+) {
+    val sizes = page.sizes
+    // A picture to share is wider than the page; the cover runs on to its edges, as requiredSize centers it.
+    val beside = if (page.asPicture) SHARE_PAGE_LEFT else 0f
+    RecapCover(
+        month.song.thumbnailUrl,
+        "",
+        sizes,
+        RectangleShape,
+        LeadFill,
+        Color.White,
+        1f,
+        Modifier.at(sizes, 0f, top).requiredSize(sizes.dp(RECAP_DESIGN_WIDTH + 2 * beside), sizes.dp(MONTH_LEAD)),
+    ) {
+        Box(Modifier.fillMaxSize().background(MonthShade))
+        Column(Modifier.fillMaxSize().padding(horizontal = sizes.dp(beside + SIDE)), verticalArrangement = Arrangement.Center) {
+            FactText(fullestText(month), sizes, 15f, Color.White)
+            FittedText(
+                month.song.title,
+                sizes,
+                36f,
+                20f,
+                TITLE_WIDTH,
+                1,
+                Color.White,
+                Modifier.padding(vertical = sizes.dp(4f)),
+                FontWeight.ExtraBold,
+                -0.05f,
+                1.05f,
+            )
+            FactText(page.thatMonthText(month), sizes, 15f, Color.White)
+        }
+    }
+}
+
+private val MonthShade = Brush.horizontalGradient(listOf(Color(0xC9000000), Color(0x59000000)))
+
+@Composable
+private fun MuralFinds(page: RecapPageContext) {
+    val sizes = page.sizes
+    val story = page.story
+    val lead = story.finds.first()
+    MuralTitle(stringResource(Res.string.metroloop_recap_finds), page, max = 72f)
+    MuralPerson(
+        story.artistCover(lead.artist),
+        lead.artist.name,
+        page.sinceText(lead),
+        page,
+        x = 140f,
+        y = 196f,
+        size = 238f,
+        cardTop = 416f,
+    )
+    Column(Modifier.at(sizes, SIDE, 200f).width(sizes.dp(118f))) {
+        FittedText(page.number(story.finds.size), sizes, 84f, 34f, 118f, 1, page.look.ink, spacing = -0.075f, lineHeight = 0.9f)
+        FactText(
+            pluralStringResource(Res.plurals.metroloop_recap_new_artists_label, story.finds.size),
+            sizes,
+            19f,
+            page.look.ink,
+            Modifier.padding(top = sizes.dp(8f)),
+            FontWeight.ExtraBold,
+            lines = 3,
+        )
+    }
+    story.finds.drop(1).take(FIND_ROWS).forEachIndexed { index, find ->
+        MuralBand(
+            index + 2,
+            story.artistCover(find.artist),
+            find.artist.name,
+            page.sinceText(find),
+            524f + index * BAND_HEIGHT,
+            BAND_HEIGHT,
+            page,
+            toBottom = index == FIND_ROWS - 1,
+            coverShape = CircleShape,
+        )
+    }
+}
+
+private const val SHOW_BAND = 76f
+
+@Composable
+private fun MuralPodcasts(page: RecapPageContext) {
+    val sizes = page.sizes
+    val look = page.look
+    val podcasts = page.story.podcasts ?: return
+    val lead = podcasts.shows.first()
+    MuralTitle(stringResource(Res.string.metroloop_recap_podcasts), page, max = 57f)
+    MuralLead(lead.thumbnailUrl, lead.name, page.showText(lead), page, button = false, height = 250f)
+    val rows = podcasts.shows.drop(1).take(SHOW_ROWS)
+    rows.forEachIndexed { index, show ->
+        MuralBand(index + 2, show.thumbnailUrl, show.name, page.showText(show), 466f + index * SHOW_BAND, SHOW_BAND, page)
+    }
+    // With fewer shows the episode moves up.
+    val up = (SHOW_ROWS - rows.size) * SHOW_BAND
+    FactText(
+        stringResource(Res.string.metroloop_recap_longest_episode),
+        sizes,
+        22f,
+        look.ink,
+        Modifier.at(sizes, SIDE, 640f - up).width(sizes.dp(TITLE_WIDTH)),
+        FontWeight.ExtraBold,
+    )
+    val episode = podcasts.episode
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier
+            .at(sizes, CARD_INSET, 682f - up)
+            .pops(page, 3)
+            .sized(sizes, CARD_WIDTH, 92f)
+            .recapShadow(14.dp, shape)
+            .background(look.panel, shape)
+            .padding(horizontal = sizes.dp(18f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val ink = if (look.isDark) Color.White else look.ink
+        MuralCover(episode.thumbnailUrl, episode.title, page, SmallShape, 26f, Modifier.sized(sizes, 60f))
+        Column(Modifier.padding(start = sizes.dp(14f)).weight(1f)) {
+            FactText(episode.title, sizes, 19f, ink, weight = FontWeight.ExtraBold, spacing = -0.045f)
+            FactText(
+                page.byText(podcasts.episodeShow, episode.playTimeMs, episode.playCount),
+                sizes,
+                14f,
+                if (look.isDark) ink.copy(alpha = 0.78f) else look.inkSoft,
+            )
+        }
+    }
+}
+
+/** The type's own shape: eight petals, where artists have six. */
+private val EightPetals = GenericShape { size, _ -> addPath(lobedCoverPath(8, 0.035f, size.width)) }
+
+@Composable
+private fun MuralPersonality(page: RecapPageContext) {
+    val sizes = page.sizes
+    val look = page.look
+    val personality = page.story.personality ?: return
+    FactText(
+        stringResource(Res.string.metroloop_recap_personality),
+        sizes,
+        22f,
+        look.ink,
+        Modifier.at(sizes, SIDE, 128f).width(sizes.dp(TITLE_WIDTH)),
+        FontWeight.ExtraBold,
+    )
+    MuralCover(
+        page.story.cover(RecapChapter.PERSONALITY),
+        "",
+        page,
+        EightPetals,
+        40f,
+        Modifier.at(sizes, 96f, 318f).pops(page, 0).sized(sizes, 284f),
+    )
+    FittedText(
+        stringResource(personality.first.type.name),
+        sizes,
+        104f,
+        44f,
+        TITLE_WIDTH,
+        2,
+        look.ink,
+        Modifier.at(sizes, SIDE, 168f),
+        spacing = -0.07f,
+        lineHeight = 0.84f,
+        heading = true,
+    )
+    personality.second?.let { second ->
+        val shape = RoundedCornerShape(24.dp)
+        val ink = if (look.isDark) Color.White else look.ink
+        Column(
+            Modifier
+                .at(sizes, SIDE, 556f)
+                .pops(page, 2)
+                .width(sizes.dp(236f))
+                .recapShadow(14.dp, shape)
+                .background(look.panel, shape)
+                .padding(horizontal = sizes.dp(18f), vertical = sizes.dp(13f)),
+        ) {
+            FactText(
+                stringResource(Res.string.metroloop_recap_personality_second),
+                sizes,
+                14f,
+                if (look.isDark) ink.copy(alpha = 0.78f) else look.inkSoft,
+            )
+            FittedText(
+                stringResource(second.type.name),
+                sizes,
+                27f,
+                16f,
+                200f,
+                1,
+                ink,
+                weight = FontWeight.ExtraBold,
+                spacing = -0.05f,
+                lineHeight = 1.25f,
+            )
+        }
+    }
+    Column(Modifier.at(sizes, SIDE, 668f).width(sizes.dp(TITLE_WIDTH))) {
+        FactText(
+            page.lineText(personality.first),
+            sizes,
+            19f,
+            look.ink,
+            Modifier.heightIn(min = sizes.dp(58f)),
+            FontWeight.ExtraBold,
+            lines = 3,
+        )
+        personality.second?.let { FactText(page.lineText(it), sizes, 15f, look.inkSoft, lines = 2) }
+    }
+}
+
 /** Where each picture of the crowd stands: left, top, size. The first ones are the most played. */
 private val CROWD =
     listOf(
@@ -531,7 +815,7 @@ private fun MuralTime(page: RecapPageContext) {
     val sizes = page.sizes
     MuralTitle(stringResource(Res.string.metroloop_recap_time), page)
     MuralCover(
-        story.cover(WrappedChapter.TIME),
+        story.cover(RecapChapter.TIME),
         "",
         page,
         CardShape,
@@ -575,7 +859,7 @@ private fun MuralChartCard(
 
 /** The color the chart's strongest marks take: the page's cover, moved until it stands off the card. */
 @Composable
-private fun RecapPageContext.markColor(chapter: WrappedChapter): Color =
+private fun RecapPageContext.markColor(chapter: RecapChapter): Color =
     recapMark(rememberCoverColour(story.cover(chapter), look.ink), look.panel, if (look.isDark) Color.White else Color.Black)
 
 @Composable
@@ -609,7 +893,7 @@ private fun MuralHours(page: RecapPageContext) {
         Column {
             HourBars(
                 page,
-                page.markColor(WrappedChapter.HOURS),
+                page.markColor(RecapChapter.HOURS),
                 mixSrgb(cardInk, look.panel, 0.2f),
                 round = true,
                 Modifier.fillMaxWidth().weight(1f),
@@ -631,7 +915,7 @@ private fun MuralStreak(page: RecapPageContext) {
     MuralChartCard(page, top = 392f, height = 236f) {
         YearDots(
             page,
-            lit = page.markColor(WrappedChapter.STREAK),
+            lit = page.markColor(RecapChapter.STREAK),
             played = mixSrgb(cardInk, look.panel, 0.34f),
             off = mixSrgb(cardInk, look.panel, 0.1f),
             round = true,
@@ -646,7 +930,7 @@ private fun MuralDay(page: RecapPageContext) {
     val sizes = page.sizes
     val look = page.look
     val (day, plays) = page.story.biggestDay ?: return
-    val fill = recapDeep(rememberCoverColour(page.story.cover(WrappedChapter.DAY), LeadFill))
+    val fill = recapDeep(rememberCoverColour(page.story.cover(RecapChapter.DAY), LeadFill))
     MuralTitle(stringResource(Res.string.metroloop_recap_biggest_day), page)
     Column(
         Modifier
@@ -662,7 +946,7 @@ private fun MuralDay(page: RecapPageContext) {
         FittedText(monthName(day.month), sizes, 40f, 24f, 200f, 1, Color.White, spacing = -0.055f)
     }
     MuralCover(
-        page.story.cover(WrappedChapter.DAY),
+        page.story.cover(RecapChapter.DAY),
         "",
         page,
         CardShape,
@@ -688,7 +972,7 @@ private fun MuralAge(page: RecapPageContext) {
     val age = page.story.age ?: return
     MuralTitle(stringResource(Res.string.metroloop_recap_age), page)
     MuralCover(
-        page.story.cover(WrappedChapter.LISTENING_AGE),
+        page.story.cover(RecapChapter.LISTENING_AGE),
         "",
         page,
         Petals,

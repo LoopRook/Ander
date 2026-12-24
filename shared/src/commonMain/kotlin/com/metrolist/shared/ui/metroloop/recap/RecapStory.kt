@@ -19,6 +19,7 @@ import com.metrolist.shared.ui.wrapped.ListeningAgeData
 import com.metrolist.shared.ui.wrapped.WrappedChapter
 import com.metrolist.shared.ui.wrapped.longestStreak
 import com.metrolist.shared.ui.wrapped.playedDays
+import com.metrolist.shared.ui.wrapped.wrappedChapterSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -28,13 +29,34 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
+/** The pages in their order. T139: Ander's own list, so Metrolist's Wrapped keeps its own. */
+internal enum class RecapChapter {
+    COVER,
+    TIME,
+    HOURS,
+    TRACKS,
+    MONTHS,
+    STREAK,
+    ARTISTS,
+    MIX,
+    FINDS,
+    DAY,
+    ALBUMS,
+    PODCASTS,
+    LISTENING_AGE,
+    PERSONALITY,
+    SUMMARY,
+}
+
 @Stable
 internal class RecapStory(
-    val snapshot: HistoryStatisticsSnapshot,
+    val data: RecapData,
     val range: StatisticsDateRange,
-    val chapters: List<WrappedChapter>,
     val age: ListeningAgeData?,
+    val personality: RecapPersonality? = null,
+    val chapters: List<RecapChapter> = recapChapters(data, age, personality),
 ) {
+    val snapshot: HistoryStatisticsSnapshot = data.snapshot
     val year: Int = range.start.year
     val songs = snapshot.songs
     val artists = snapshot.artists
@@ -54,18 +76,28 @@ internal class RecapStory(
     /** The lead song as something the player can play; null for one that is only known from Last.fm. */
     val leadSong: SongItem? = songs.firstOrNull()?.let { lead -> snapshot.songItems.firstOrNull { it.id == lead.songId } }
 
+    val months = data.months
+
+    /** The month with the most listening time. */
+    val fullestMonth: RecapMonth? = months.maxWithOrNull(compareBy<RecapMonth> { it.timeMs }.thenBy { it.plays })
+    val finds = data.finds.orEmpty()
+    val podcasts = data.podcasts
+
     private fun songCover(index: Int): String? = (songs.getOrNull(index) ?: songs.firstOrNull())?.thumbnailUrl
 
     fun artistCover(artist: HistoryArtistStatistic?): String? =
         artist?.thumbnailUrl ?: songs.firstOrNull { artist != null && it.artists.contains(artist.name) }?.thumbnailUrl
 
     /** The cover a page is built around; it also colors Mural's page. */
-    fun cover(chapter: WrappedChapter): String? {
+    fun cover(chapter: RecapChapter): String? {
         val place = recapSongPlace(chapter)
         return when {
             place != null -> songCover(place)
-            chapter == WrappedChapter.MIX -> artistCover(artists.getOrNull(1)) ?: songCover(1)
-            chapter == WrappedChapter.ALBUMS -> albums.firstOrNull()?.thumbnailUrl ?: songCover(0)
+            chapter == RecapChapter.MONTHS -> fullestMonth?.song?.thumbnailUrl ?: songCover(0)
+            chapter == RecapChapter.MIX -> artistCover(artists.getOrNull(1)) ?: songCover(1)
+            chapter == RecapChapter.FINDS -> artistCover(finds.firstOrNull()?.artist) ?: songCover(0)
+            chapter == RecapChapter.ALBUMS -> albums.firstOrNull()?.thumbnailUrl ?: songCover(0)
+            chapter == RecapChapter.PODCASTS -> podcasts?.shows?.firstOrNull()?.thumbnailUrl ?: songCover(0)
             else -> artistCover(artists.firstOrNull()) ?: songCover(0)
         }
     }
@@ -79,30 +111,63 @@ internal class RecapStory(
             .take(2)
 }
 
-/** Which of the year's songs a page is built around, by its place in the ranking; null for a page about artists or albums. */
-internal fun recapSongPlace(chapter: WrappedChapter): Int? =
+/** Which of the year's songs a page is built around, by its place in the ranking; null for a page about something else. */
+internal fun recapSongPlace(chapter: RecapChapter): Int? =
     when (chapter) {
-        WrappedChapter.COVER, WrappedChapter.TRACKS -> 0
-        WrappedChapter.TIME -> 1
-        WrappedChapter.HOURS -> 2
-        WrappedChapter.STREAK -> 3
-        WrappedChapter.DAY -> 4
-        WrappedChapter.LISTENING_AGE -> 5
-        WrappedChapter.ARTISTS, WrappedChapter.MIX, WrappedChapter.ALBUMS, WrappedChapter.SUMMARY -> null
+        RecapChapter.COVER, RecapChapter.TRACKS -> 0
+
+        RecapChapter.TIME -> 1
+
+        RecapChapter.HOURS -> 2
+
+        RecapChapter.STREAK -> 3
+
+        RecapChapter.DAY -> 4
+
+        RecapChapter.LISTENING_AGE -> 5
+
+        RecapChapter.PERSONALITY -> 6
+
+        RecapChapter.MONTHS, RecapChapter.ARTISTS, RecapChapter.MIX, RecapChapter.FINDS, RecapChapter.ALBUMS, RecapChapter.PODCASTS,
+        RecapChapter.SUMMARY,
+        -> null
     }
 
 /**
- * Each page's song: the one whose cover the page shows. [picks] are Metrolist's, one for each of [chapters]; they stay for the
- * pages about artists and albums, and where the song is only known from Last.fm and cannot be played.
+ * Each page's song: the one whose cover the page shows, or one by the artist or from the album it shows. Where that song is only
+ * known from Last.fm and cannot be played, another of the year's songs plays. An episode never does: on the podcasts' page the
+ * song of the page before goes on. Empty when there is nothing to play.
  */
-internal fun recapChapterSongs(
-    snapshot: HistoryStatisticsSnapshot,
-    chapters: List<WrappedChapter>,
-    picks: List<SongItem>,
-): List<SongItem> =
-    picks.mapIndexed { index, pick ->
-        val shown = recapSongPlace(chapters[index])?.let { snapshot.songs.getOrNull(it) ?: snapshot.songs.firstOrNull() }
-        snapshot.songItems.firstOrNull { it.id == shown?.songId } ?: pick
+internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
+    val snapshot = story.snapshot
+    val byId = snapshot.songItems.associateBy { it.id }
+    val playable = story.songs.mapNotNull { byId[it.songId] }.ifEmpty { snapshot.songItems }
+    val top = playable.firstOrNull() ?: return emptyList()
+    val (artist, second, album) =
+        wrappedChapterSongs(snapshot, listOf(WrappedChapter.ARTISTS, WrappedChapter.MIX, WrappedChapter.ALBUMS))
+    val songs = mutableListOf<SongItem>()
+    for (chapter in story.chapters) {
+        val place = recapSongPlace(chapter)
+        songs +=
+            when {
+                place != null -> byId[(story.songs.getOrNull(place) ?: story.songs.firstOrNull())?.songId] ?: playable.getOrNull(place)
+                chapter == RecapChapter.MONTHS -> story.fullestMonth?.let { byId[it.song.songId] }
+                chapter == RecapChapter.ARTISTS -> artist
+                chapter == RecapChapter.MIX -> second
+                chapter == RecapChapter.FINDS -> snapshot.songBy(story.finds.firstOrNull()?.artist)
+                chapter == RecapChapter.ALBUMS -> album
+                chapter == RecapChapter.PODCASTS -> songs.lastOrNull()
+                else -> top
+            } ?: top
+    }
+    return songs
+}
+
+private fun HistoryStatisticsSnapshot.songBy(artist: HistoryArtistStatistic?): SongItem? =
+    artist?.let { wanted ->
+        songItems.firstOrNull { song ->
+            song.artists.any { if (wanted.id != null) it.id == wanted.id else it.name.equals(wanted.name, ignoreCase = true) }
+        }
     }
 
 /** The id of a [year]'s playlist. It is fixed, so a year is saved once, whatever the playlist is called by then. */

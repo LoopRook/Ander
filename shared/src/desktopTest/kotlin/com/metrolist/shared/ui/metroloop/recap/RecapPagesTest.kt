@@ -19,18 +19,11 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.db.HistoryAlbumStatistic
-import com.metrolist.shared.db.HistoryArtistStatistic
-import com.metrolist.shared.db.HistoryBucket
-import com.metrolist.shared.db.HistoryStatGroup
-import com.metrolist.shared.db.HistoryStatisticsSnapshot
-import com.metrolist.shared.db.HistoryTotals
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
 import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.metrolist.shared.ui.wrapped.ListeningAgeData
-import com.metrolist.shared.ui.wrapped.WrappedChapter
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -47,8 +40,8 @@ private const val FRAME_MS = 20L
 /** The pages follow the story: it can have fewer chapters, and one can come or go while it is open. */
 @OptIn(ExperimentalComposeUiApi::class)
 class RecapPagesTest {
-    private val all = WrappedChapter.entries.toList()
-    private val withoutAge = all - WrappedChapter.LISTENING_AGE
+    private val all = RecapChapter.entries.toList()
+    private val withoutAge = all - RecapChapter.LISTENING_AGE
     private lateinit var pager: PagerState
     private var story by mutableStateOf(story(all))
     private val shared = mutableListOf<ImageBitmap>()
@@ -78,22 +71,10 @@ class RecapPagesTest {
         Settings.replaceSharedForTest(null)
     }
 
-    private fun story(chapters: List<WrappedChapter>): RecapStory {
-        val songs =
-            (1..6).map {
-                HistoryStatGroup("s$it", "Song $it", "Artist $it", null, null, null, null, true, 9 - it, 200_000L, 0, 0, 200)
-            }
-        val snapshot =
-            HistoryStatisticsSnapshot(
-                songs,
-                (1..6).map { HistoryArtistStatistic("Artist $it", 9 - it, 3_600_000L, null, "a$it") },
-                (1..6).map { HistoryAlbumStatistic("Album $it", "Artist $it", null, 9 - it, 1000, "b$it") },
-                HistoryTotals(40, 7_200_000L),
-                listOf(HistoryBucket("2026-03-01", 18), HistoryBucket("2026-03-02", 22)),
-                listOf(HistoryBucket("09", 18), HistoryBucket("20", 22)),
-            )
-        val age = ListeningAgeData(31, 2013, 2010).takeIf { WrappedChapter.LISTENING_AGE in chapters }
-        return RecapStory(snapshot, recapRange(LocalDate(2026, 12, 22)), chapters, age)
+    private fun story(chapters: List<RecapChapter>): RecapStory {
+        val age = ListeningAgeData(31, 2013, 2010).takeIf { RecapChapter.LISTENING_AGE in chapters }
+        // Pictures that are not there: every page draws without them too.
+        return RecapStory(fullRecapYear(), recapRange(LocalDate(2026, 12, 22)), age, recapNightOwl(), chapters)
     }
 
     private inner class Page(
@@ -123,13 +104,13 @@ class RecapPagesTest {
             run(800)
         }
 
-        suspend fun goTo(chapter: WrappedChapter) {
+        suspend fun goTo(chapter: RecapChapter) {
             pager.requestScrollToPage(story.chapters.indexOf(chapter))
             run(200)
             on(chapter)
         }
 
-        fun on(chapter: WrappedChapter) {
+        fun on(chapter: RecapChapter) {
             assertEquals(story.chapters.size, pager.pageCount)
             assertEquals(chapter, story.chapters[pager.currentPage])
             assertEquals(chapter, story.chapters[pager.settledPage])
@@ -138,7 +119,7 @@ class RecapPagesTest {
 
     /** On both looks, with and without animations. */
     private fun open(
-        chapters: List<WrappedChapter>,
+        chapters: List<RecapChapter>,
         test: suspend Page.() -> Unit,
     ) {
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
@@ -192,7 +173,7 @@ class RecapPagesTest {
                 on(chapter)
                 tapForward()
             }
-            on(WrappedChapter.SUMMARY)
+            on(RecapChapter.SUMMARY)
         }
 
     @Test
@@ -204,50 +185,50 @@ class RecapPagesTest {
                 on(chapter)
                 tapForward()
             }
-            on(WrappedChapter.SUMMARY)
+            on(RecapChapter.SUMMARY)
         }
 
     @Test
     fun aChapterThatComesBeforeTheOneShownKeepsItsPlace() =
         open(withoutAge) {
-            goTo(WrappedChapter.SUMMARY)
+            goTo(RecapChapter.SUMMARY)
             story = story(all)
             run(200)
-            on(WrappedChapter.SUMMARY)
+            on(RecapChapter.SUMMARY)
         }
 
     @Test
     fun aChapterCanGoWhileTheLastPageShows() =
         open(all) {
-            goTo(WrappedChapter.SUMMARY)
+            goTo(RecapChapter.SUMMARY)
             story = story(withoutAge)
             run(200)
-            on(WrappedChapter.SUMMARY)
+            on(RecapChapter.SUMMARY)
         }
 
     @Test
     fun aStoryThatShrinksBelowTheShownPageGoesToItsEnd() =
         open(all) {
-            goTo(WrappedChapter.LISTENING_AGE)
-            story = story(listOf(WrappedChapter.COVER, WrappedChapter.TIME, WrappedChapter.SUMMARY))
+            goTo(RecapChapter.LISTENING_AGE)
+            story = story(listOf(RecapChapter.COVER, RecapChapter.TIME, RecapChapter.SUMMARY))
             run(200)
-            on(WrappedChapter.SUMMARY)
+            on(RecapChapter.SUMMARY)
             story = story(all)
             run(200)
-            on(WrappedChapter.SUMMARY)
+            on(RecapChapter.SUMMARY)
         }
 
     @Test
     fun aShortTimeWithNoWholeMinuteADayDraws() =
-        open(listOf(WrappedChapter.TIME, WrappedChapter.SUMMARY)) {
+        open(listOf(RecapChapter.TIME, RecapChapter.SUMMARY)) {
             assertEquals(0L, story.minutesADay)
-            on(WrappedChapter.TIME)
+            on(RecapChapter.TIME)
         }
 
     @Test
     fun theStoryCanChangeWhileThePagesMove() =
         open(withoutAge) {
-            goTo(WrappedChapter.ALBUMS)
+            goTo(RecapChapter.ALBUMS)
             run(9_900)
             story = story(all)
             run(FRAME_MS)
@@ -279,7 +260,7 @@ class RecapPagesTest {
     fun theLastPagesOwnButtonSharesTheSamePicture() =
         open(all) {
             shared.clear()
-            goTo(WrappedChapter.SUMMARY)
+            goTo(RecapChapter.SUMMARY)
             tapSharePill()
             val image = shared.single()
             assertEquals(1080 to 1920, image.width to image.height)
@@ -290,10 +271,10 @@ class RecapPagesTest {
         open(all) {
             shared.clear()
             sheet = CompletableDeferred()
-            goTo(WrappedChapter.TRACKS)
+            goTo(RecapChapter.TRACKS)
             tapShare()
             run(11_000)
-            on(WrappedChapter.TRACKS)
+            on(RecapChapter.TRACKS)
             assertEquals(1, shared.size)
             sheet?.complete(true)
             sheet = null

@@ -55,7 +55,6 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
 import com.metrolist.shared.ui.utils.configurePreparedArtwork
 import com.metrolist.shared.ui.utils.toImageBitmap
-import com.metrolist.shared.ui.wrapped.WrappedChapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -69,14 +68,14 @@ internal const val SHARE_HEIGHT = 1920
 
 /** The picture is this many design units tall: the page without its header, a little air above it, and the foot. */
 private const val DESIGN_HEIGHT = 800f
-private const val DESIGN_WIDTH = DESIGN_HEIGHT * SHARE_WIDTH / SHARE_HEIGHT
+internal const val SHARE_DESIGN_WIDTH = DESIGN_HEIGHT * SHARE_WIDTH / SHARE_HEIGHT
 
 /** The page stands in the middle and this much higher than on the phone, because the header is not in the picture. */
-private const val PAGE_LEFT = (DESIGN_WIDTH - RECAP_DESIGN_WIDTH) / 2f
+internal const val SHARE_PAGE_LEFT = (SHARE_DESIGN_WIDTH - RECAP_DESIGN_WIDTH) / 2f
 private const val PAGE_UP = 58f
 private const val PAGE_TALL = 870f
 private const val FOOT_TOP = 762f
-private const val FOOT_SIDE = PAGE_LEFT + 20f
+private const val FOOT_SIDE = SHARE_PAGE_LEFT + 20f
 
 private const val COVER_PX = 900
 private const val COVER_WAIT_MS = 8_000L
@@ -85,14 +84,17 @@ private const val COVER_WAIT_MS = 8_000L
 internal val LocalRecapPictures = staticCompositionLocalOf<Map<String, ImageBitmap>?> { null }
 
 /** Every picture [chapter] shows. */
-internal fun RecapStory.pictures(chapter: WrappedChapter): List<String> =
+internal fun RecapStory.pictures(chapter: RecapChapter): List<String> =
     when (chapter) {
-        WrappedChapter.COVER -> listOf(cover(chapter)) + openingCovers()
-        WrappedChapter.TRACKS -> songs.take(LIST_ROWS + 1).map { it.thumbnailUrl }
-        WrappedChapter.ALBUMS -> albums.take(LIST_ROWS + 1).map { it.thumbnailUrl }
-        WrappedChapter.ARTISTS -> artists.take(LIST_ROWS + 1).map { artistCover(it) }
-        WrappedChapter.SUMMARY -> listOf(cover(chapter), songs.firstOrNull()?.thumbnailUrl, albums.firstOrNull()?.thumbnailUrl)
-        WrappedChapter.MIX -> artists.take(CROWD_AT_MOST).map { artistCover(it) }
+        RecapChapter.COVER -> listOf(cover(chapter)) + openingCovers()
+        RecapChapter.TRACKS -> songs.take(LIST_ROWS + 1).map { it.thumbnailUrl }
+        RecapChapter.MONTHS -> months.map { it.song.thumbnailUrl }
+        RecapChapter.FINDS -> finds.take(FIND_ROWS + 1).map { artistCover(it.artist) }
+        RecapChapter.PODCASTS -> podcasts?.run { shows.take(SHOW_ROWS + 1).map { it.thumbnailUrl } + episode.thumbnailUrl }.orEmpty()
+        RecapChapter.ALBUMS -> albums.take(LIST_ROWS + 1).map { it.thumbnailUrl }
+        RecapChapter.ARTISTS -> artists.take(LIST_ROWS + 1).map { artistCover(it) }
+        RecapChapter.SUMMARY -> listOf(cover(chapter), songs.firstOrNull()?.thumbnailUrl, albums.firstOrNull()?.thumbnailUrl)
+        RecapChapter.MIX -> artists.take(CROWD_AT_MOST).map { artistCover(it) }
         else -> listOf(cover(chapter))
     }.filterNotNull().distinct()
 
@@ -139,7 +141,7 @@ private suspend fun loadPictures(
  */
 @Composable
 internal fun RecapShareCapture(
-    chapter: WrappedChapter,
+    chapter: RecapChapter,
     story: RecapStory,
     look: HomeLook,
     onImage: suspend (ImageBitmap?) -> Unit,
@@ -152,7 +154,7 @@ internal fun RecapShareCapture(
     val ready = pictures ?: return
     val layer = rememberGraphicsLayer()
     CompositionLocalProvider(
-        LocalDensity provides Density(SHARE_WIDTH / DESIGN_WIDTH, 1f),
+        LocalDensity provides Density(SHARE_WIDTH / SHARE_DESIGN_WIDTH, 1f),
         LocalRecapPictures provides ready,
     ) {
         Box(
@@ -182,7 +184,7 @@ internal fun RecapShareCapture(
 /** The page on its background, without anything to tap, and the app's name and the year at the foot. */
 @Composable
 private fun RecapShareCard(
-    chapter: WrappedChapter,
+    chapter: RecapChapter,
     story: RecapStory,
     look: HomeLook,
 ) {
@@ -221,7 +223,7 @@ private fun RecapShareCard(
     ) {
         Box(
             Modifier
-                .offset(PAGE_LEFT.dp, (-PAGE_UP).dp)
+                .offset(SHARE_PAGE_LEFT.dp, (-PAGE_UP).dp)
                 .wrapContentSize(Alignment.TopStart, unbounded = true)
                 .size(RECAP_DESIGN_WIDTH.dp, PAGE_TALL.dp),
         ) {
@@ -231,7 +233,7 @@ private fun RecapShareCard(
             Modifier
                 .offset(y = FOOT_TOP.dp)
                 .padding(horizontal = FOOT_SIDE.dp)
-                .width((DESIGN_WIDTH - 2 * FOOT_SIDE).dp)
+                .width((SHARE_DESIGN_WIDTH - 2 * FOOT_SIDE).dp)
                 .height(24.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,

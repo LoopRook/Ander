@@ -14,7 +14,7 @@ import com.metrolist.shared.ui.metroloop.home.a.HomeASection
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPart
 import com.metrolist.shared.ui.metroloop.home.b.HomeBSection
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
-import com.metrolist.shared.ui.wrapped.WrappedChapter
+import com.metrolist.shared.ui.wrapped.ListeningAgeData
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -51,11 +51,37 @@ internal fun recapBounds(
     return since to minOf(until, now.toEpochMilliseconds())
 }
 
-/** Metrolist's pages without "Time played" when there is not a whole minute to tell of. */
+/** Fewer months or new artists than this make no page. */
+private const val LEAST_MONTHS = 3
+private const val LEAST_FINDS = 3
+private const val LEAST_CROWD = 4
+
+/** The pages [data] has something to tell for. The owner approved the order (T139). */
 internal fun recapChapters(
-    chapters: List<WrappedChapter>,
-    timeMs: Long,
-): List<WrappedChapter> = if (timeMs >= MINUTE_MS) chapters else chapters - WrappedChapter.TIME
+    data: RecapData,
+    age: ListeningAgeData?,
+    personality: RecapPersonality?,
+): List<RecapChapter> {
+    val year = data.snapshot
+    val played = year.daily.any { it.playCount > 0 }
+    return RecapChapter.entries.filter { chapter ->
+        when (chapter) {
+            RecapChapter.COVER, RecapChapter.SUMMARY -> true
+            RecapChapter.TIME -> year.totals.playTimeMs >= MINUTE_MS
+            RecapChapter.HOURS -> year.hourly.any { it.playCount > 0 }
+            RecapChapter.TRACKS -> year.songs.isNotEmpty()
+            RecapChapter.MONTHS -> data.months.size >= LEAST_MONTHS
+            RecapChapter.STREAK, RecapChapter.DAY -> played
+            RecapChapter.ARTISTS -> year.artists.isNotEmpty()
+            RecapChapter.MIX -> year.artists.size >= LEAST_CROWD
+            RecapChapter.FINDS -> data.finds.orEmpty().size >= LEAST_FINDS
+            RecapChapter.ALBUMS -> year.albums.isNotEmpty()
+            RecapChapter.PODCASTS -> (data.podcasts?.timeMs ?: 0L) >= HOUR_MS
+            RecapChapter.LISTENING_AGE -> age != null
+            RecapChapter.PERSONALITY -> personality != null
+        }
+    }
+}
 
 /** The Home card shows through December until it is swiped away, which puts it away for that year. */
 fun recapCardDue(
