@@ -38,6 +38,17 @@ private const val SLATE_SIDE = 20f
 private const val SLATE_CORNER = 2f
 internal const val LOADING_SIGN_HEIGHT = 300f
 
+/** True once [LOADING_SIGN_DELAY_MS] have passed since this entered the page. */
+@Composable
+internal fun loadingSignDue(): Boolean {
+    var due by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_SIGN_DELAY_MS)
+        due = true
+    }
+    return due
+}
+
 /**
  * Draws nothing for [LOADING_SIGN_DELAY_MS], then the lead shape. [scale] is the page's design scale. With
  * [animationsOn] false the shape stands still.
@@ -49,12 +60,7 @@ internal fun HomeLoadingSign(
     animationsOn: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(LOADING_SIGN_DELAY_MS)
-        shown = true
-    }
-    if (!shown) return
+    if (!loadingSignDue()) return
     val slate = look.style == HomeStyle.HOME_B
     val label = stringResource(Res.string.loading)
     val side = (if (slate) SLATE_SIDE else MURAL_SIDE) * scale

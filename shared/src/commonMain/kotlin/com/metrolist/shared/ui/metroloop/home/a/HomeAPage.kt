@@ -156,7 +156,7 @@ fun HomeAPage(
                         )
                     }
                     // MetroLoop: T140 no part yet and nothing to say: the load is still on its way
-                    if (notice == null && drawn.isEmpty()) {
+                    if (!settled && notice == null && drawn.isEmpty()) {
                         HomeLoadingSign(
                             look,
                             metrics.scale,

@@ -556,8 +556,8 @@ fun SpeedDialGridItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // MetroLoop: T39: these marks sit on the artwork's dark fade, so they keep their own light colours.
-            // MetroLoop: T140 white for the explicit badge, which otherwise takes the page's text colour.
+            // MetroLoop: T39: these marks sit on the artwork's dark fade, so they keep their own light colors.
+            // MetroLoop: T140 white for the explicit badge, which otherwise takes the page's text color.
             CompositionLocalProvider(LocalHomeLook provides null, LocalContentColor provides Color.White) {
                 if (item is SongItem) {
                     SongStatusBadges(item)

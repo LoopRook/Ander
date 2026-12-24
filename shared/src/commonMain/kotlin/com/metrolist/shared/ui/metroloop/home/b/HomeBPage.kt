@@ -243,7 +243,7 @@ fun HomeBPage(
                     )
                 }
                 // MetroLoop: T140 no part yet and nothing to say: the load is still on its way
-                if (notice == null && !hasParts) {
+                if (!settled && notice == null && !hasParts) {
                     HomeLoadingSign(
                         look,
                         metrics.scale,

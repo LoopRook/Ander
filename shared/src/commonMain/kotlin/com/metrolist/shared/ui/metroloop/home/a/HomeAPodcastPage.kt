@@ -183,10 +183,8 @@ fun HomeAPodcastPage(
                     }
                     // MetroLoop: T140 first load: the lead shape stands where Carry on will
                     if (!page.loaded && page.loading) {
-                        val lead = layout.firstOrNull { it.part == HomeAPodcastPart.CARRY_ON }
-                        if (lead != null) {
-                            HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.offset(y = metrics.dp(lead.top) + statusShift))
-                        }
+                        val top = metrics.dp(homeAPodcastLeadTop(placement)) + statusShift
+                        HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.offset(y = top))
                     }
                     drawn.forEach { section ->
                         Box(

@@ -478,13 +478,7 @@ internal class MetroLoopScene(
         lyricsMenu: @Composable () -> Unit,
         playerMenu: @Composable () -> Unit,
     ) {
-        val section: (@Composable () -> Unit)? =
-            if (portrait && isLyricsVisible) {
-                { CompositionLocalProvider(LocalLyricsMenuEmbedded provides true, content = lyricsMenu) }
-            } else {
-                null
-            }
-        CompositionLocalProvider(LocalPlayerMenuLyrics provides section, content = playerMenu)
+        LyricsSectionForMenu(portrait && isLyricsVisible, lyricsMenu, playerMenu)
     }
 
     /** The real codec and bitrate when the stream reports them, otherwise nothing. */

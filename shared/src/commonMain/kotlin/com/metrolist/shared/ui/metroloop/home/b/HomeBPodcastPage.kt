@@ -81,6 +81,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.loadingSignDue
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.NEWS_DAYS
 import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedUndoBar
@@ -225,7 +226,9 @@ fun HomeBPodcastPage(
                     // MetroLoop: T140 first load: the title and the lead shape, where the parts will be
                     if (!page.loaded && page.loading) {
                         val shift = if (iconsOnly) PODCAST_ICONS_ONLY_SHIFT else 0f
-                        Box(Modifier.offset(y = metrics.dp(-shift))) { PodcastBareTitle(look, metrics) }
+                        if (loadingSignDue()) {
+                            Box(Modifier.offset(y = metrics.dp(-shift))) { PodcastBareTitle(look, metrics) }
+                        }
                         HomeLoadingSign(
                             look,
                             metrics.scale,

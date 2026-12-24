@@ -35,6 +35,7 @@ import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LOADING_SIGN_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_BUTTON
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_WIDTH
@@ -118,11 +119,14 @@ internal fun HomeASidewaysPage(
         columns: SidewaysColumns,
         stack: List<SidewaysPart<HomeAPart>>,
     ) = stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)
+    // MetroLoop: T140 first load only: no part yet, and the first refresh has not returned
+    val signing = !settled && notice == null && drawn.isEmpty()
+    val signHeight = if (signing) LOADING_SIGN_HEIGHT else 0f
     SidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
         parts = { parts(it.rightScale) },
-        rightEnd = { columns, stack -> end(columns, stack) + moreHeight + HOME_A_END_MARGIN },
+        rightEnd = { columns, stack -> end(columns, stack) + signHeight + moreHeight + HOME_A_END_MARGIN },
         firstButton = { touch, scale -> HomeASidewaysAction(topRow.action, touch, (SIDEWAYS_BUTTON * scale).dp, topRowActions) },
         accountButton = accountButton,
         left =
@@ -183,8 +187,7 @@ internal fun HomeASidewaysPage(
                 }
             }
         }
-        // MetroLoop: T140 no part yet and nothing to say: the load is still on its way
-        if (notice == null && drawn.isEmpty()) {
+        if (signing) {
             HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))))
         }
         if (notice != null) {
@@ -238,12 +241,15 @@ internal fun HomeAPodcastSidewaysPage(
         val lines = rememberAEmptyLines(ShowsMetrics(metrics.scale, density.fontScale), metrics)
         lines to homeAPodcastSidewaysParts(sections(metrics, lines), metrics.scale)
     }
+    // MetroLoop: T140 first load
+    val signing = !context.state.loaded && context.state.loading
+    val signHeight = if (signing) LOADING_SIGN_HEIGHT else 0f
     SidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
         parts = rightParts,
         rightEnd = { columns, (_, stack) ->
-            (stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)) + HOME_A_END_MARGIN
+            (stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)) + signHeight + HOME_A_END_MARGIN
         },
         firstButton = { touch, scale -> HomeASidewaysAction(topRow.action, touch, (SIDEWAYS_BUTTON * scale).dp, topRowActions) },
         accountButton = accountButton,
@@ -261,7 +267,7 @@ internal fun HomeAPodcastSidewaysPage(
         val scrollUnits: () -> Float = { if (pxPerUnit > 0f) scroll.value / pxPerUnit else 0f }
         val measured = remember(context, lines) { context.with(lines) }
         // MetroLoop: T140 first load: the lead shape, under the buttons
-        if (!context.state.loaded && context.state.loading) {
+        if (signing) {
             HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))))
         }
         stack.forEachIndexed { index, part ->

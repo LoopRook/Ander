@@ -264,7 +264,7 @@ private fun Ways(
         else -> {
             Box(Modifier.height(sizes.dp(if (look.isSlate) 416f else 329f))) {
                 // MetroLoop: T140
-                if (state.moods.isEmpty()) HomeLoadingSign(look, sizes.scale, status.animationsOn)
+                if (state.loading && state.moods.isEmpty()) HomeLoadingSign(look, sizes.scale, status.animationsOn)
             }
         }
     }

@@ -57,7 +57,7 @@ fun ExplicitBadge(
     Icon(
         imageVector = SongStatusIcons.Explicit,
         contentDescription = stringResource(Res.string.explicit),
-        // MetroLoop: T140 the caller's colour, else the home style's mark colour (T39), else the page's text colour.
+        // MetroLoop: T140 the caller's color, else the home style's mark color (T39), else the page's text color.
         tint = tint.takeOrElse { songBadgeTint().takeOrElse { LocalContentColor.current } },
         modifier = modifier.offset(y = 1.dp).size(13.dp),
     )

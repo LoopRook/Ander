@@ -11,6 +11,7 @@ import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
 import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -20,19 +21,30 @@ class HomeLoadingSignTest {
     @Test
     fun appearsOnlyAfterTheDelay() {
         val look = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_A))
-        val page = ImageComposeScene(400, 400, Density(1f)) { MaterialTheme { HomeLoadingSign(look, 1f, animationsOn = false) } }
+        // The scene's effects run on the test clock, so the delay is stepped through without waiting.
+        val clock = StandardTestDispatcher()
+        val page =
+            ImageComposeScene(400, 400, Density(1f), coroutineContext = clock) {
+                MaterialTheme { HomeLoadingSign(look, 1f, animationsOn = false) }
+            }
         page.use { scene ->
-            fun alpha(atMs: Long) =
-                scene
-                    .render(atMs * 1_000_000L)
+            var frame = 0L
+
+            fun alphaAfter(ms: Long): Float {
+                clock.scheduler.advanceTimeBy(ms)
+                clock.scheduler.runCurrent()
+                // One frame to take the new state, one to draw it.
+                scene.render(++frame * 16_000_000L)
+                clock.scheduler.runCurrent()
+                return scene
+                    .render(++frame * 16_000_000L)
                     .toComposeImageBitmap()
                     .toPixelMap()[200, 150]
                     .alpha
-            assertEquals(0f, alpha(0))
-            Thread.sleep(1_000)
-            // A few frames: one to take the new state, one to draw it.
-            repeat(3) { scene.render((1_000 + it * 16) * 1_000_000L) }
-            assertNotEquals(0f, alpha(1_100))
+            }
+            assertEquals(0f, alphaAfter(0))
+            assertEquals(0f, alphaAfter(200))
+            assertNotEquals(0f, alphaAfter(200))
         }
     }
 }

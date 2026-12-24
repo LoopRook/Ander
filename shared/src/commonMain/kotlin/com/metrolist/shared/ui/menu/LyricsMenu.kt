@@ -174,6 +174,7 @@ fun LyricsMenu(
         )
     }
 
+    val embedded = LocalLyricsMenuEmbedded.current // MetroLoop: T140
     // MetroLoop: T140 the options alone, so the player menu can carry them as its "Lyrics" section.
     val options: @Composable () -> Unit = {
         PlayerMenuPrimaryActions(
@@ -387,9 +388,12 @@ fun LyricsMenu(
                 ),
         )
 
-        SnackbarHost(snackbarHostState)
+        // MetroLoop: T140 an idle host still takes a gap, so as a section it is there only while it has something to show
+        if (!embedded || (onCopied == null && snackbarHostState.currentSnackbarData != null)) {
+            SnackbarHost(snackbarHostState)
+        }
     }
-    if (LocalLyricsMenuEmbedded.current) {
+    if (embedded) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 text = stringResource(Res.string.lyrics),
