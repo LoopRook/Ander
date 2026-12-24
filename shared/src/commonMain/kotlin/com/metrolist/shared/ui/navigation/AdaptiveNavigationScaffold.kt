@@ -318,6 +318,15 @@ fun <T> AdaptiveNavigationScaffold(
             itemModifier: @Composable (T) -> Modifier,
         ) -> Unit
     )? = null,
+    // MetroLoop: T138 optional side rail replacing Metrolist's when non-null
+    customRail: (
+        @Composable (
+            items: List<AdaptiveNavigationItem<T>>,
+            selectedKey: T?,
+            onSelect: (T) -> Unit,
+            itemModifier: @Composable (T) -> Modifier,
+        ) -> Unit
+    )? = null,
     // MetroLoop: T41 the page slot records itself for the blurred bar while non-null
     pageBackdrop: LiveBackdrop? = null,
     content: @Composable () -> Unit,
@@ -370,7 +379,8 @@ fun <T> AdaptiveNavigationScaffold(
     val hasCustomBottomBar = customBottomBar != null && navigationSuiteType.isNavigationBar // MetroLoop: T40
     val floatingBar = !hasCustomBottomBar && floatingNavigation && navigationSuiteType.isNavigationBar // MetroLoop: T40
     val slimBar = !hasCustomBottomBar && !floatingBar && navigationSuiteType.isShortNavigationBar // MetroLoop: T40
-    val customNavigation = desktopRail || hasCustomBottomBar || floatingBar || slimBar // MetroLoop: T40
+    val hasCustomRail = customRail != null && !desktopRail && !navigationSuiteType.isNavigationBar // MetroLoop: T138
+    val customNavigation = desktopRail || hasCustomBottomBar || floatingBar || slimBar || hasCustomRail // MetroLoop: T40, T138
     val density = LocalDensity.current
 
     // Keep the screen under one lookahead parent when navigation preferences or window size change.
@@ -397,6 +407,8 @@ fun <T> AdaptiveNavigationScaffold(
                     onToggleVisibility = onToggleVisibility,
                 )
             }
+            // MetroLoop: T138
+            if (hasCustomRail && navigationVisible) customRail(visibleItems, selectedKey, onSelect, itemModifier)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Box(
                     Modifier

@@ -120,6 +120,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.rememberSongWithAlbum
 import com.metrolist.shared.ui.metroloop.explore.ExploreHolder
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways // MetroLoop: T138
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeUpright // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
 import com.metrolist.shared.ui.metroloop.home.bar.SearchInHomeBar
@@ -171,11 +172,13 @@ fun SearchScreen(
 
     // MetroLoop: T109 with Mural or Slate, Search opens on its own page of things to explore until the box is tapped.
     // MetroLoop: T133 only where the Ander bar holds its search row; sideways and on tablets Search stays classic in the style's colors
-    val exploreLook = libraryLook().takeIf { LocalAnderHomeUpright.current }
+    // MetroLoop: T138 and on a phone held sideways, where the search row stands beside the mini player
+    val sideways = LocalAnderHomeSideways.current
+    val exploreLook = libraryLook().takeIf { LocalAnderHomeUpright.current || sideways }
     var isTyping by rememberSaveable { mutableStateOf(false) }
     val showsExplore = exploreLook != null && !isTyping && (query.isEmpty() || isResultsPage)
     // MetroLoop: T114 the field above the keyboard; whenever it is away, the bar's search row stands in for it
-    var isEditing by remember { mutableStateOf(false) }
+    var isEditing by rememberSaveable { mutableStateOf(false) } // MetroLoop: T138 kept like isTyping
 
     LaunchedEffect(isResultsPage) {
         onSearchResultsVisible(isResultsPage)
@@ -424,7 +427,12 @@ fun SearchScreen(
     }
     val onMicrophone: () -> Unit = { if (voiceSearchEnabled) launchVoiceSearch() else navigator.navigate(Screen.Recognition) }
     val searchHint = stringResource(Res.string.metroloop_explore_box)
-    val searchRoom = if (exploreLook != null) homeBarSearchRoom(density) else 0.dp
+    // MetroLoop: T138 sideways only the field above the keyboard takes room; the row is as high as the mini player
+    val searchRoom =
+        when {
+            exploreLook == null || (sideways && !isEditing) -> 0.dp
+            else -> homeBarSearchRoom(density)
+        }
     SearchInHomeBar(
         place = HomeBarSearchPlace.SEARCH,
         shown = exploreLook != null && !isEditing && (isResultsPage || !showsExplore || ExploreHolder.list == null),
@@ -600,7 +608,9 @@ fun SearchScreen(
                         onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
                         currentSongId = currentSong?.id,
                         isPlaying = isPlaying,
-                        contentPadding = PaddingValues(bottom = bottomOverlayInset + searchRoom + 24.dp), // MetroLoop: T114
+                        // MetroLoop: T114, T138
+                        contentPadding =
+                            PaddingValues(bottom = bottomOverlayInset + searchRoom + if (sideways && isEditing) 6.dp else 24.dp),
                         onArtistClick = { artistId ->
                             dismissKeyboardAndFocus()
                             navigator.navigate(Screen.Artist(artistId))
@@ -681,6 +691,7 @@ fun SearchScreen(
                     },
                     focusRequester = focusRequester,
                     onMicrophone = onMicrophone,
+                    sideways = sideways, // MetroLoop: T138
                 )
             }
         }

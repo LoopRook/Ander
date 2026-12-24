@@ -38,6 +38,7 @@ import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
@@ -78,6 +79,27 @@ fun HomeAPage(
     // T136: December's "Your year so far" card; null when it is not December, was swiped away, or has nothing to tell.
     recap: RecapCard? = null,
 ) {
+    // MetroLoop: T138 a phone held sideways: Your Mix stands on the left, the rest scrolls on the right.
+    if (LocalAnderHomeSideways.current) {
+        HomeASidewaysPage(
+            state,
+            look,
+            actions,
+            topRow,
+            topRowActions,
+            scroll,
+            bottomInset,
+            animationsOn,
+            accountButton,
+            settled,
+            online,
+            busy,
+            failed,
+            onRetry,
+            onExplore,
+        )
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val pageWidth = maxWidth

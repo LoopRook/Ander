@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -350,6 +351,7 @@ internal fun PodcastPlayButton(
     look: HomeLook,
     metrics: HomeBMetrics,
     actions: HomeBPodcastActions,
+    iconSize: Dp = 50.dp,
 ) {
     val description = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
     Box(
@@ -361,7 +363,7 @@ internal fun PodcastPlayButton(
             .clickable(role = Role.Button, onClick = { actions.play(episode.song) }),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(50.dp))
+        Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(iconSize))
     }
 }
 

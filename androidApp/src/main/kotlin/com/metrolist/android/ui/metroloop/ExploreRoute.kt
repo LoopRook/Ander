@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.utils.playSong
@@ -35,6 +36,7 @@ import com.metrolist.shared.ui.metroloop.explore.allowed
 import com.metrolist.shared.ui.metroloop.explore.canShow
 import com.metrolist.shared.ui.metroloop.explore.explorePlayKey
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -146,7 +148,8 @@ internal fun ExploreRoute(
                     online = network.connected,
                     animationsOn = animationsOn,
                     bottomInset = LocalMiniPlayerBottomInset.current,
-                    searchRoom = homeBarSearchRoom(LocalDensity.current),
+                    // MetroLoop: T138 sideways the row stands beside the mini player, inside its room
+                    searchRoom = if (LocalAnderHomeSideways.current) 0.dp else homeBarSearchRoom(LocalDensity.current),
                 ),
             actions = actions,
         )

@@ -93,6 +93,8 @@ class ShowsPageContext(
     val onOrder: (HomeShowsOrderB) -> Unit,
     val swipes: PlayedSwipeHolder,
     val actions: HomeBPodcastActions,
+    /** T138: how far the sort icon moves in for the sideways page's round buttons; 0 upright. */
+    val sortShift: Float = 0f,
 )
 
 @Composable
@@ -121,7 +123,7 @@ fun PodcastShows(
             look = look,
             metrics = metrics,
             top = PODCAST_LIST_HEADING_TOP,
-            endReserve = showsHeadingReserve(shows),
+            endReserve = showsHeadingReserve(shows) + page.sortShift,
         )
         ShowsSortButton(
             order = page.inputs.order,
@@ -129,7 +131,7 @@ fun PodcastShows(
             box = metrics.dp(sort.size),
             glyph = metrics.dp(SHOWS_SORT_GLYPH),
             onClick = { page.onOrder(nextShowsOrder(page.inputs.order)) },
-            modifier = Modifier.offset(x = metrics.dp(sort.left), y = metrics.dp(sort.top)),
+            modifier = Modifier.offset(x = metrics.dp(sort.left - page.sortShift), y = metrics.dp(sort.top)),
         )
         if (noteDays != null) {
             val noteSp = shows.sp(SHOWS_NOTE_SP)

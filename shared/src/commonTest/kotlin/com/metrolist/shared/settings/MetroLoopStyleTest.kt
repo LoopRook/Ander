@@ -410,8 +410,11 @@ class MetroLoopStyleTest {
             listOf(
                 MetroLoopDevice(phone = false, portrait = true), // tablet or TV
                 MetroLoopDevice(phone = false, portrait = false),
-                MetroLoopDevice(phone = true, portrait = false), // phone in landscape
+                MetroLoopDevice(phone = true, portrait = false), // phone in a small sideways window
             )
+        // T138: the two-column player of a phone held sideways is the Ander one, so it locks what the upright one does
+        val sideways = MetroLoopDevice(phone = true, portrait = false, twoColumns = true)
+        assertEquals(overridden(metroLoop), overridden(metroLoop, device = sideways))
         for (device in notPhonePortrait) {
             val rows = overridden(metroLoop, device = device)
             assertEquals(emptySet(), rows.intersect(layoutRows), "$device")

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -82,11 +83,15 @@ import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_HEIGHT
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_WIDTH
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.sidewaysFixedSp
+import com.metrolist.shared.ui.metroloop.home.sidewaysTextFactor
 import com.metrolist.shared.ui.metroloop.home.starterCover
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -108,6 +113,105 @@ private const val BACK_SATURATION = 0.85f
 private const val CUBE_TILT_X = -8f
 private const val CAMERA_UNIT = 72f
 private const val REVERT_AFTER_MS = 15_000L
+
+/** T138: the wheel's own scale sideways, and where it stands. Its middle row is beside the leader's cover. */
+private const val SIDEWAYS_WHEEL_SCALE = 0.62f
+private const val SIDEWAYS_WHEEL_LEFT = 229f
+private const val SIDEWAYS_WHEEL_TOP = 82f
+private const val SIDEWAYS_WHEEL_WIDTH = 153f
+private const val SIDEWAYS_WHEEL_PAD = 12f
+
+/** T138: what stands elsewhere, or is smaller, when the phone is held sideways. Design units and sp. */
+internal class MixBPose(
+    val width: Float,
+    val height: Float,
+    val titleLeft: Float,
+    val titleTop: Float,
+    val ledLeft: Float,
+    val ledTop: Float,
+    val ledSp: Float,
+    /** The line height of "Led by", or 0 to leave it to the theme. */
+    val ledLine: Float,
+    val ledWidth: Float,
+    val titleFixed: Boolean,
+    val infoLeft: Float,
+    val infoTop: Float,
+    val infoWidth: Float,
+    val infoHeight: Float,
+    val infoPadX: Float,
+    val infoPadY: Float,
+    val infoSp: Float,
+    val infoGrow: Float,
+    val infoNewLeft: Float,
+    val infoNewTop: Float,
+    val playLeft: Float,
+    val playTop: Float,
+    val playSize: Float,
+    val playIcon: Float,
+)
+
+private val MixBUpright =
+    MixBPose(
+        width = MIX_WIDTH,
+        height = MIX_HEIGHT,
+        titleLeft = 23.7f,
+        titleTop = 105.4f,
+        ledLeft = 22f,
+        ledTop = 160f,
+        ledSp = 16f,
+        ledLine = 0f,
+        ledWidth = MIX_WIDTH - 44f,
+        titleFixed = false,
+        infoLeft = 240f,
+        infoTop = 374f,
+        infoWidth = 142.3f,
+        infoHeight = 90f,
+        infoPadX = 14f,
+        infoPadY = 12f,
+        infoSp = 40f,
+        infoGrow = 0f,
+        infoNewLeft = 56f,
+        infoNewTop = 3f,
+        playLeft = 18.1f,
+        playTop = 364.4f,
+        playSize = 102.9f,
+        playIcon = 44f,
+    )
+
+internal val MixBSideways =
+    MixBPose(
+        width = SIDEWAYS_LEFT_WIDTH,
+        height = SIDEWAYS_LEFT_HEIGHT,
+        titleLeft = 18f,
+        titleTop = 16f,
+        ledLeft = 20f,
+        ledTop = 71f,
+        ledSp = 14f,
+        ledLine = 17.5f,
+        ledWidth = 272f, // up to the first front cover
+        titleFixed = true,
+        infoLeft = 206f,
+        infoTop = 252f,
+        infoWidth = 146f,
+        infoHeight = 70f,
+        infoPadX = 12f,
+        infoPadY = 8f,
+        infoSp = 34f,
+        infoGrow = 52f,
+        infoNewLeft = 50f,
+        infoNewTop = 2f,
+        playLeft = 12f,
+        playTop = 262f,
+        playSize = 66f,
+        playIcon = 30f,
+    )
+
+/** The title's size in sp, which is also its line height. */
+internal const val MIX_B_TITLE_SP = 52f
+
+/** T138: how much the info panel grows upwards at [textFactor] ([sidewaysTextFactor]). */
+internal fun MixBPose.infoGrowth(textFactor: Float): Float = infoGrow * maxOf(0f, textFactor - 1f)
+
 private val MoveEasing = CubicBezierEasing(0.22f, 0.8f, 0.26f, 1f)
 private val PanelInk = Color(0xFF141517)
 
@@ -121,7 +225,9 @@ fun HomeBMix(
     actions: HomeBActions,
     mixLook: HomeMixLook,
     cubeSides: HomeCubeSides,
+    sideways: Boolean = false, // MetroLoop: T138
 ) {
+    val pose = if (sideways) MixBSideways else MixBUpright
     val mix = state.mix
     // Before any artist can lead, the covers are songs of YouTube's own list.
     val starters = remember(state.leaders, mix) { mixStarterSongs(state, MAX_LEADERS) }
@@ -141,7 +247,10 @@ fun HomeBMix(
     var requested by remember(leaders) { mutableStateOf(mix?.leaderId) }
     val leaderIndex = if (mixLook == HomeMixLook.NAMES) selected else order.firstOrNull() ?: 0
     val leader = leaders.getOrNull(leaderIndex)
-    val slots = remember(mixLook, count, leaderIndex, order) { mixSlots(mixLook, count, leaderIndex, order) }
+    val slots =
+        remember(mixLook, count, leaderIndex, order, sideways) {
+            if (sideways) mixSidewaysSlots(mixLook, count, leaderIndex, order) else mixSlots(mixLook, count, leaderIndex, order)
+        }
     val counts = mixCounts(leader?.id?.takeUnless { starter } ?: mix?.leaderId.orEmpty(), mix, state.mixSettled)
 
     fun lead(index: Int) {
@@ -171,14 +280,14 @@ fun HomeBMix(
 
     // Both rigs lean together with the scroll, easing 250 ms behind it.
     val tilt = remember { Animatable(0f) }
-    LaunchedEffect(sceneTop, animationsOn) {
-        snapshotFlow { sceneTiltX(sceneTop, MIX_HEIGHT, scroll(), animationsOn) }.collectLatest {
+    LaunchedEffect(sceneTop, animationsOn, sideways) {
+        snapshotFlow { if (sideways) 0f else sceneTiltX(sceneTop, MIX_HEIGHT, scroll(), animationsOn) }.collectLatest {
             if (animationsOn) tilt.animateTo(it, tween(FADE_MS, easing = EaseOut)) else tilt.snapTo(0f)
         }
     }
     val rigModifier =
         Modifier
-            .size(metrics.dp(MIX_WIDTH), metrics.dp(MIX_HEIGHT))
+            .size(metrics.dp(pose.width), metrics.dp(pose.height))
             .graphicsLayer {
                 rotationX = tilt.value
                 cameraDistance = camera
@@ -187,31 +296,45 @@ fun HomeBMix(
 
     // Cover rig: title, who leads, wheel, covers.
     Box(rigModifier) {
-        MixTitle(look, metrics, leader, starter)
+        // Sideways the wheel stands beside the cover and names the leader, so only the other looks need the line.
+        MixTitle(look, metrics, pose, leader.takeIf { !sideways || starter || mixLook != HomeMixLook.NAMES }, starter)
         if (mixLook == HomeMixLook.NAMES && leaders.isNotEmpty()) {
             val names = remember(leaders) { leaders.map { it.name } }
             MixWheel(
                 names = names,
                 look = look,
-                metrics = metrics,
+                metrics = if (sideways) HomeBMetrics(metrics.scale * SIDEWAYS_WHEEL_SCALE) else metrics,
                 state = wheelState,
                 onNearest = { selected = it },
                 onSettled = { lead(it) },
                 onTap = { index -> wheelScope.launch { wheelState.animateScrollToItem(index) } },
-                modifier = Modifier.offset(metrics.dp(WHEEL_LEFT), metrics.dp(WHEEL_TOP)),
+                modifier =
+                    if (sideways) {
+                        Modifier.offset(metrics.dp(SIDEWAYS_WHEEL_LEFT), metrics.dp(SIDEWAYS_WHEEL_TOP))
+                    } else {
+                        Modifier.offset(metrics.dp(WHEEL_LEFT), metrics.dp(WHEEL_TOP))
+                    },
+                width = if (sideways) SIDEWAYS_WHEEL_WIDTH / SIDEWAYS_WHEEL_SCALE else WHEEL_WIDTH,
+                pad = if (sideways) SIDEWAYS_WHEEL_PAD / SIDEWAYS_WHEEL_SCALE else WHEEL_NAME_PAD,
+                maxSp = if (sideways) 20f else WHEEL_NAME_MAX_SP,
+                minSp = if (sideways) 14f else WHEEL_NAME_MIN_SP,
             )
             Box(
                 Modifier
-                    .offset(metrics.dp(22f), metrics.dp(554f))
-                    .size(metrics.dp(5f), metrics.dp(38f))
-                    .background(look.accent),
+                    .then(
+                        if (sideways) {
+                            Modifier.offset(metrics.dp(230f), metrics.dp(132f)).size(metrics.dp(4f), metrics.dp(29f))
+                        } else {
+                            Modifier.offset(metrics.dp(22f), metrics.dp(554f)).size(metrics.dp(5f), metrics.dp(38f))
+                        },
+                    ).background(look.accent),
             )
         }
         leaders.forEachIndexed { index, artist ->
             val slot = slots[index]
             val position = if (mixLook == HomeMixLook.NAMES) -1 else order.indexOf(index)
             val front = position in 1..MIX_FRONT_COUNT
-            val isLead = slot.size == MIX_LEAD_SIZE
+            val isLead = index == leaderIndex
             key(artist.id) {
                 MixCover(
                     artist = artist,
@@ -222,6 +345,8 @@ fun HomeBMix(
                     mixLook = mixLook,
                     cubeSides = cubeSides,
                     back = !front && !isLead,
+                    labelWidth = if (sideways) MIX_SIDEWAYS_LABEL_WIDTH else LABEL_WIDTH,
+                    sideways = sideways,
                     onTap =
                         if (!slot.shown) {
                             null
@@ -243,8 +368,8 @@ fun HomeBMix(
 
     // Button rig: the info panel and the red play button, above everything.
     Box(rigModifier) {
-        MixInfoPanel(look, metrics, counts, leader?.name.orEmpty(), onSeeSongs = { mix?.let(actions.seeSongs) })
-        MixPlayButton(look, metrics, enabled = counts != null, leaderName = leader?.name.orEmpty()) {
+        MixInfoPanel(look, metrics, pose, counts, leader?.name.orEmpty(), onSeeSongs = { mix?.let(actions.seeSongs) })
+        MixPlayButton(look, metrics, pose, enabled = counts != null, leaderName = leader?.name.orEmpty()) {
             mix?.let { actions.playSongs(it.songs, mixStartIndex(it.songs, leader?.id)) }
         }
     }
@@ -254,18 +379,23 @@ fun HomeBMix(
 private fun MixTitle(
     look: HomeLook,
     metrics: HomeBMetrics,
+    pose: MixBPose,
     leader: KnownArtist?,
     starter: Boolean,
 ) {
     val font = homeFontFamily()
+    // MetroLoop: T138 sideways the line under the title is close below it, so there the title does not follow the text size.
+    val fixed = pose.titleFixed && leader != null
+    val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
+    val titleSp = if (fixed) sidewaysFixedSp(MIX_B_TITLE_SP, textFactor) else MIX_B_TITLE_SP
     Text(
         stringResource(Res.string.metroloop_picks_mix),
-        modifier = Modifier.offset(metrics.dp(23.7f), metrics.dp(105.4f)),
+        modifier = Modifier.offset(metrics.dp(pose.titleLeft), metrics.dp(pose.titleTop)),
         color = look.ink,
         fontFamily = font,
         fontWeight = FontWeight.Bold,
-        fontSize = 52.sp,
-        lineHeight = 52.sp,
+        fontSize = titleSp.sp,
+        lineHeight = titleSp.sp,
         letterSpacing = (-0.06).em,
         maxLines = 1,
         softWrap = false,
@@ -277,11 +407,12 @@ private fun MixTitle(
         } else {
             stringResource(Res.string.metroloop_homeb_mix_led_by, leader.name)
         },
-        modifier = Modifier.offset(metrics.dp(22f), metrics.dp(160f)).width(metrics.dp(MIX_WIDTH - 44f)),
+        modifier = Modifier.offset(metrics.dp(pose.ledLeft), metrics.dp(pose.ledTop)).width(metrics.dp(pose.ledWidth)),
         color = look.inkSoft,
         fontFamily = font,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
+        fontSize = pose.ledSp.sp,
+        lineHeight = if (pose.ledLine > 0f) pose.ledLine.sp else TextUnit.Unspecified,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -291,17 +422,22 @@ private fun MixTitle(
 private fun MixInfoPanel(
     look: HomeLook,
     metrics: HomeBMetrics,
+    pose: MixBPose,
     counts: Pair<Int, Int>?,
     leaderName: String,
     onSeeSongs: () -> Unit,
 ) {
     val font = homeFontFamily()
+    // MetroLoop: T138 the lower sideways panel grows upwards with the phone's text size; the big number stays as drawn.
+    val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
+    val numberSp = if (pose.infoGrow > 0f) sidewaysFixedSp(pose.infoSp, textFactor) else pose.infoSp
+    val grow = pose.infoGrowth(textFactor)
     Box(
         Modifier
-            .offset(metrics.dp(240f), metrics.dp(374f))
-            .size(metrics.dp(142.3f), metrics.dp(90f))
+            .offset(metrics.dp(pose.infoLeft), metrics.dp(pose.infoTop - grow))
+            .size(metrics.dp(pose.infoWidth), metrics.dp(pose.infoHeight + grow))
             .homeBPanel(look, highlight = false)
-            .padding(horizontal = metrics.dp(14f), vertical = metrics.dp(12f)),
+            .padding(horizontal = metrics.dp(pose.infoPadX), vertical = metrics.dp(pose.infoPadY)),
     ) {
         if (counts == null) {
             // The mix is not ready: one sentence that shrinks, then ends in an ellipsis, so it never leaves the panel.
@@ -322,14 +458,14 @@ private fun MixInfoPanel(
             color = PanelInk,
             fontFamily = font,
             fontWeight = FontWeight.Bold,
-            fontSize = 40.sp,
-            lineHeight = 40.sp,
+            fontSize = numberSp.sp,
+            lineHeight = numberSp.sp,
             letterSpacing = (-0.05).em,
             maxLines = 1,
         )
         Text(
             pluralStringResource(Res.plurals.metroloop_homeb_mix_new_to_you_count, counts.second, counts.second),
-            modifier = Modifier.offset(metrics.dp(56f), metrics.dp(3f)),
+            modifier = Modifier.offset(metrics.dp(pose.infoNewLeft), metrics.dp(pose.infoNewTop)),
             color = PanelInk,
             fontFamily = font,
             fontWeight = FontWeight.Normal,
@@ -362,6 +498,7 @@ private fun MixInfoPanel(
 private fun MixPlayButton(
     look: HomeLook,
     metrics: HomeBMetrics,
+    pose: MixBPose,
     enabled: Boolean,
     leaderName: String,
     onPlay: () -> Unit,
@@ -374,8 +511,8 @@ private fun MixPlayButton(
         }
     Box(
         Modifier
-            .offset(metrics.dp(18.1f), metrics.dp(364.4f))
-            .size(metrics.dp(102.9f))
+            .offset(metrics.dp(pose.playLeft), metrics.dp(pose.playTop))
+            .size(metrics.dp(pose.playSize))
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .homeBPanel(look, highlight = false)
             .background(look.accent, RoundedCornerShape(2.dp))
@@ -388,7 +525,12 @@ private fun MixPlayButton(
             ).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(metrics.dp(44f)))
+        Icon(
+            MetrolistIcons.Filled.PlayArrow,
+            contentDescription = null,
+            tint = look.onAccent,
+            modifier = Modifier.size(metrics.dp(pose.playIcon)),
+        )
     }
 }
 
@@ -435,6 +577,8 @@ private fun MixCover(
     mixLook: HomeMixLook,
     cubeSides: HomeCubeSides,
     back: Boolean,
+    labelWidth: Float,
+    sideways: Boolean,
     onTap: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
@@ -502,7 +646,9 @@ private fun MixCover(
         }
     }
     if (mixLook != HomeMixLook.NAMES) {
-        MixFrontLabel(artist.name, motion, slot.z, front, look, metrics, ppu, if (cubes) CUBE_LABEL_DROP else FLOATING_LABEL_DROP)
+        val drop = (if (cubes) CUBE_LABEL_DROP else FLOATING_LABEL_DROP) + if (sideways) MIX_SIDEWAYS_LABEL_LOWER else 0f
+        val line = if (sideways) MIX_SIDEWAYS_LABEL_LINE.sp else TextUnit.Unspecified
+        MixFrontLabel(artist.name, motion, slot.z, front, look, metrics, ppu, drop, labelWidth, line)
     }
 }
 
@@ -517,16 +663,18 @@ private fun MixFrontLabel(
     metrics: HomeBMetrics,
     ppu: Float,
     drop: Float,
+    labelWidth: Float,
+    line: TextUnit,
 ) {
     val visible = animateFloatAsState(if (front) 1f else 0f, tween(FADE_MS), label = "mixLabel")
     Text(
         name,
         modifier =
             Modifier
-                .width(metrics.dp(LABEL_WIDTH))
+                .width(metrics.dp(labelWidth))
                 .zIndex(z)
                 .graphicsLayer {
-                    translationX = (motion.x.value - LABEL_WIDTH / 2f) * ppu
+                    translationX = (motion.x.value - labelWidth / 2f) * ppu
                     translationY = (motion.y.value + motion.extent.value / 2f + drop) * ppu
                     alpha = visible.value
                 },
@@ -534,6 +682,7 @@ private fun MixFrontLabel(
         fontFamily = homeFontFamily(),
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
+        lineHeight = line,
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -541,8 +690,8 @@ private fun MixFrontLabel(
 }
 
 private const val LABEL_WIDTH = 120f
-private const val FLOATING_LABEL_DROP = 10f
-private const val CUBE_LABEL_DROP = 30f
+internal const val FLOATING_LABEL_DROP = 10f
+internal const val CUBE_LABEL_DROP = 30f
 
 /** The Canvas a cover draws on in the Cubes look: the flat cover when it leads, a cube when it is a front one. */
 @Composable

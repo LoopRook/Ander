@@ -84,7 +84,6 @@ private const val CARD_SIDE = 12f
 private const val OPEN_MS = 500
 private val OpenEasing = CubicBezierEasing(0.2f, 1f, 0.3f, 1f)
 private val PlusEasing = CubicBezierEasing(0.2f, 1.2f, 0.35f, 1f)
-private const val WORD_SP = 78f
 private const val WORD_GAP = 26f
 private const val WORD_FADED = 0.5f
 private const val FADE_MS = 300
@@ -223,6 +222,7 @@ internal fun MuralMoods(
     sizes: ExploreScale,
     animationsOn: Boolean,
     actions: ExploreActions,
+    size: MuralMoodSizes = MuralMoodSizes(), // MetroLoop: T138 smaller sideways
 ) {
     val start = remember(moods) { moods.indexOfFirst { it.title == ExploreHolder.mood }.coerceAtLeast(0) }
     val state = rememberLazyListState(start)
@@ -250,7 +250,7 @@ internal fun MuralMoods(
                 )
                 Box(
                     Modifier
-                        .heightIn(min = sizes.dp(96f))
+                        .heightIn(min = sizes.dp(size.row))
                         .semantics(mergeDescendants = true) { selected = index == chosen }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -262,7 +262,7 @@ internal fun MuralMoods(
                     ExploreText(
                         mood.title.lowercase(),
                         look.ink,
-                        sizes.big(WORD_SP),
+                        sizes.big(size.word),
                         sizes,
                         Modifier.graphicsLayer { alpha = shown },
                         tracking = -0.07f,
@@ -289,8 +289,8 @@ internal fun MuralMoods(
             caption = stringResource(Res.string.metroloop_explore_mood_for, mood.title.lowercase()),
             look = look,
             sizes = sizes,
-            height = 260f,
-            titleSize = 32f,
+            height = size.card,
+            titleSize = size.title,
             actions = actions,
             modifier = if (page == cards.currentPage) Modifier else Modifier.clearAndSetSemantics { },
             side = 0f,

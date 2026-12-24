@@ -484,6 +484,15 @@ private fun ActionCircle(
     }
 }
 
+/** T138: the same circle for the sideways page, which has no row to stand in. */
+@Composable
+internal fun HomeASidewaysAction(
+    action: HomeATopAction,
+    touch: Dp,
+    visual: Dp,
+    actions: HomeATopRowActions,
+) = ActionCircle(action, touch, visual, actions)
+
 /**
  * The pill used without the switch: a 36 dp gradient circle with the glyph, then the name. Its drawn pill is 50 design
  * units tall inside the touch-height box it fills (T79).
