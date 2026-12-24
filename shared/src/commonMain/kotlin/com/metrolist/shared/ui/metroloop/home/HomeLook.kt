@@ -16,8 +16,8 @@ import com.metrolist.shared.ui.metroloop.home.a.fromCoverInk
 import com.metrolist.shared.ui.theme.contrastRatio
 
 /** Style A's two inks. */
-private val InkA = Color(0xFF141416)
-private val InkALight = Color(0xFFFFFFFF)
+internal val InkA = Color(0xFF141416)
+internal val InkALight = Color(0xFFFFFFFF)
 
 /** Style B's two inks. */
 private val InkB = Color(0xFF141517)
@@ -163,7 +163,7 @@ private fun resolveStyleA(input: HomeLookInput): HomeLook {
         panelDark = PanelDarkA,
         accent = accent.color,
         onAccent = readableInk(accent.color, InkA, InkALight),
-        heart = heartOn(background, ink),
+        heart = heartOn(ink, listOf(background)),
         adjusted = theme == HomeThemeChoice.CUSTOM && accent.changed,
         isCustom = theme == HomeThemeChoice.CUSTOM,
     )
@@ -216,7 +216,7 @@ private fun resolveStyleB(input: HomeLookInput): HomeLook {
         panelDark = room.panelDark,
         accent = accent.color,
         onAccent = if (contrastRatio(Color.White, accent.color) >= WHITE_ON_ACCENT_CONTRAST) Color.White else InkB,
-        heart = heartOn(room.wall, ink),
+        heart = heartOn(ink, listOf(room.wall)),
         adjusted = theme == HomeThemeChoice.CUSTOM && accent.changed,
         isCustom = theme == HomeThemeChoice.CUSTOM,
     )
@@ -302,11 +302,11 @@ internal fun softInk(
     }
 }
 
-/** The heart stays the style's red unless the page hides it, in which case it takes the ink. */
-private fun heartOn(
-    background: Color,
+/** The heart stays the style's red unless one of the [surfaces] it stands on hides it, in which case it takes the ink. */
+internal fun heartOn(
     ink: Color,
-): Color = if (contrastRatio(StyleBRed, background) >= CONTROL_CONTRAST) StyleBRed else ink
+    surfaces: List<Color>,
+): Color = if (surfaces.all { contrastRatio(StyleBRed, it) >= CONTROL_CONTRAST }) StyleBRed else ink
 
 /**
  * Whether the phone's status and navigation icons are dark over the page. While no style is on, or while the player is

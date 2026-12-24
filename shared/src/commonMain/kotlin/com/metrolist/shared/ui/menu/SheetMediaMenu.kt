@@ -98,6 +98,7 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
                     isToggle = action.selected != null,
                     isChecked = action.selected == true,
                     isLoading = action.isLoading,
+                    enabled = action.enabled, // MetroLoop: T141
                 )
             },
     )
@@ -257,6 +258,7 @@ fun ExpressiveMediaMenuHeader(
                             FilledTonalIconToggleButton(
                                 checked = action.isChecked,
                                 onCheckedChange = { action.onClick() },
+                                enabled = action.enabled, // MetroLoop: T141
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(CircleShape),
                                 shapes = IconButtonDefaults.toggleableShapes(),
                                 colors =
@@ -281,6 +283,7 @@ fun ExpressiveMediaMenuHeader(
                         action.isPrimary -> {
                             FilledIconButton(
                                 onClick = action.onClick,
+                                enabled = action.enabled, // MetroLoop: T141
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
                                 shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                             ) {
@@ -299,6 +302,7 @@ fun ExpressiveMediaMenuHeader(
                         else -> {
                             FilledTonalIconButton(
                                 onClick = action.onClick,
+                                enabled = action.enabled, // MetroLoop: T141
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
                                 shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                             ) {
@@ -339,4 +343,5 @@ data class MediaMenuHeaderAction(
     val isToggle: Boolean = false,
     val isChecked: Boolean = false,
     val isLoading: Boolean = false,
+    val enabled: Boolean = true, // MetroLoop: T141
 )
