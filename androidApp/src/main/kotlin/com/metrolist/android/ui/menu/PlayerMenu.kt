@@ -126,6 +126,10 @@ import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
+import com.metrolist.shared.ui.metroloop.menu.MenuLookVolume
+import com.metrolist.shared.ui.metroloop.menu.menuGap
+import com.metrolist.shared.ui.metroloop.menu.menuSide
+import com.metrolist.shared.ui.metroloop.player.LocalPlayerMenuLyrics
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.acceptsInput
 import com.metrolist.shared.ui.navigation.blockInput
@@ -309,12 +313,14 @@ fun PlayerMenu(
                             onBack = { showPlaybackSpeed = false },
                         )
                     } else {
+                        // MetroLoop: T140 the lyrics options lead the menu while lyrics are open
+                        val lyricsSection = LocalPlayerMenuLyrics.current
                         LazyColumn(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    .padding(horizontal = menuSide(16.dp)), // MetroLoop: T141
+                            verticalArrangement = Arrangement.spacedBy(menuGap(12.dp)), // MetroLoop: T141
                             contentPadding =
                                 PaddingValues(
                                     bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
@@ -334,11 +340,16 @@ fun PlayerMenu(
                                 )
                             }
 
+                            if (lyricsSection != null) {
+                                item { lyricsSection() } // MetroLoop: T140
+                            }
+
                             if (extraActions.isNotEmpty()) {
                                 item { PlayerMenuActionGroup(actions = extraActions) }
                             }
 
                             item {
+                                if (MenuLookVolume(volume, onVolumeChange)) return@item // MetroLoop: T141
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(28.dp),
@@ -659,8 +670,8 @@ private fun VideoResolutionPage(
         }
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = menuSide(16.dp), vertical = 8.dp), // MetroLoop: T141
+        verticalArrangement = Arrangement.spacedBy(menuGap(12.dp)), // MetroLoop: T141
     ) {
         item {
             Row(

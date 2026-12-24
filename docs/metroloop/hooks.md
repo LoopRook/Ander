@@ -552,6 +552,8 @@ Merge notes: the function and the choice are in `MetroLoopSettingsRegistration.k
 |---|---|
 | `shared/.../ui/components/Badges.kt`, `ui/menu/SheetMediaMenu.kt`, `ui/screens/ArtistScreen.kt`, `androidApp/.../ui/components/HomeScreenItems.kt` | The heart, library, download and explicit icons take `songBadgeTint(...)` instead of `Color.Unspecified`. It is unspecified while no home style is active and in the player, so both are unchanged. |
 | `shared/.../ui/components/SpeedDialGrid.kt` | The marks on a speed dial tile sit on artwork, so they are drawn with `LocalHomeLook` set to null and keep their light colours. |
+| `shared/.../ui/components/Badges.kt`, `SpeedDialGrid.kt` (`// MetroLoop: T140`) | `ExplicitBadge` is tinted with the caller's color, else `songBadgeTint()`, else the text color around it. The speed dial tile provides white, because its badge sits on artwork. |
+| `shared/.../ui/player/PlayerScreen.kt`, `ui/menu/LyricsMenu.kt`, `ui/menu/SheetMediaMenu.kt`, `androidApp/.../ui/menu/PlayerMenu.kt` (`// MetroLoop: T140`) | On the upright Ander player with lyrics open, the lyrics options are a "Lyrics" section of the player menu (`ui/metroloop/player/LyricsInPlayerMenu.kt`): the player provides `LyricsMenu` drawn embedded, and both player menus show it under their header. Whether it is there is decided when the menu opens. On Android the AI translation switch shows only the per-track choice, and the AI rows are left out while AI translation is off (`AndroidPlayerPlatform.kt`). |
 
 ### `androidApp/src/main/kotlin/com/metrolist/android/playback/`: `AndroidPlaybackPlayer.kt`, `AudioPositionDiagnostics.kt`, `SilenceSkippingSupport.kt`, `TimestampAudioOutput.kt` (Automix B4)
 
@@ -768,6 +770,22 @@ A third rule, `anderHomeSideways` in `ui/metroloop/home/AnderHomeSideways.kt`: a
 New files: `home/AnderHomeSideways.kt` (the pure rules), `home/SidewaysFrame.kt` (the two columns and the wall), `home/SidewaysNew.kt`, `home/a/HomeASidewaysPage.kt`, `home/b/HomeBSidewaysPage.kt`, `home/bar/SidewaysBar.kt` (rail, mini player panel, search field), `explore/ExploreSideways.kt`.
 
 Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), `sidewaysScaleCap` (a design unit is never bigger than on the same phone upright, so a longer phone gets room, not bigger things), `sidewaysFontScale`, `sidewaysTextFactor` (how large text really is in a small column; ask this, not `fontScale`, inside `SidewaysText`), `sidewaysFixedSp`, `mixAWhyPlace` (Mural's text gives way to the cover above it), `sidewaysStack`, `sidewaysBelowButtons`, `sidewaysButtonsWidth`, `mixSidewaysSlots` (no cover stands on a name), `sidewaysCardWidth` (from the right column to the edge gap), `sidewaysSearchWidth` (from the rail to a gap before the card; the card never moves), `exploreSidewaysScale`. The left column cannot scroll, so it also shrinks to end above the mini player, whose room is kept while nothing plays.
+
+### T141: the media menus in Mural and Slate
+
+The menus from a long press or the three dots (songs, albums, artists, playlists, podcasts) and the player's menu. Everything is drawn by `ui/metroloop/menu/MenuLook.kt`, which acts only where `LocalMenuLook` holds a look. Only the Android menu sheet provides it, so About, the equalizer, dialogs outside the sheet, the desktop menus and the Classic look keep Metrolist's pieces. Items, order and behavior are the upstream ones.
+
+| File | Hook | What it does |
+|---|---|---|
+| `androidApp/.../ui/menu/MediaMenuComponents.kt` | `// MetroLoop: T141` | `MenuLookTheme` around the sheet, with the style's corners, color, handle and Slate's wall. The look is `LocalHomeLook`, or `SystemBarAppearance.homeLook` in the player, so the player's menu follows the app's light or dark theme. |
+| `androidApp/.../ui/component/AdaptiveModalBottomSheet.kt` | `// MetroLoop: T141` | Optional `shape`; the default is the old one. |
+| `androidApp/.../ui/menu/PlayerMenu.kt` | `// MetroLoop: T141` | `MenuLookVolume` instead of the volume card; the sides and gaps (`menuSide`, `menuGap`), also on the video resolution page. |
+| `shared/.../ui/menu/SheetMediaMenu.kt` | `// MetroLoop: T141` | `MenuLookHeader` instead of the header; the sides and gaps, also around T140's lyrics section. The header's buttons take `enabled` from their action, in every style (Play on an unavailable song). |
+| `shared/.../ui/menu/LyricsMenu.kt` | `// MetroLoop: T141` | T140's "Lyrics" section takes the menu's gap, heading style and heading inset (`menuGap`, `menuHeadingStyle`, `menuHeadingInset`). The lyrics menu that opens on its own is unchanged. |
+| `shared/.../ui/components/PlayerMenuComponents.kt` | `// MetroLoop: T141` | One line each hands the group, the tiles and the pair to `MenuLookActionGroup`, `MenuLookTiles` and `MenuLookPair`; the pair's words are measured in the style's size, gap and inset (`menuPairGap`, `menuPairInset`). `playerMenuActionClickable` is `internal`. |
+| `shared/.../ui/components/Material3MenuGroup.kt` | `// MetroLoop: T141` | One line hands the rows to `MenuLookItemGroup`. |
+
+`menuLookFor` is the pure rule (tested in `MenuLookTest`): no look for Classic; a dark Mural menu is raised to the panel color so its edge shows on the dark page, and a dark color of the owner's own is lifted a step in its own hue; Slate's small words are moved until they read where the wall is lightest; the heart follows `heartOn` for the surface it stands on.
 
 ## Untagged changes (found by diff)
 

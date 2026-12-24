@@ -54,6 +54,12 @@ import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.metroloop.home.songBadgeTint // MetroLoop: T39
+import com.metrolist.shared.ui.metroloop.menu.LocalMenuLook
+import com.metrolist.shared.ui.metroloop.menu.MenuLookHeader
+import com.metrolist.shared.ui.metroloop.menu.menuGap
+import com.metrolist.shared.ui.metroloop.menu.menuHeaderModifier
+import com.metrolist.shared.ui.metroloop.menu.menuSide
+import com.metrolist.shared.ui.metroloop.player.LocalPlayerMenuLyrics
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
@@ -81,7 +87,7 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
         fallbackIcon = model.fallbackIcon,
         isExplicit = model.isExplicit,
         artistId = model.artistId,
-        modifier = Modifier.padding(top = 12.dp),
+        modifier = menuHeaderModifier(Modifier.padding(top = 12.dp)), // MetroLoop: T141
         actions =
             model.headerActions.map { action ->
                 MediaMenuHeaderAction(
@@ -92,9 +98,14 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
                     isToggle = action.selected != null,
                     isChecked = action.selected == true,
                     isLoading = action.isLoading,
+                    enabled = action.enabled, // MetroLoop: T141
                 )
             },
     )
+    // MetroLoop: T140 the lyrics options lead the player menu while lyrics are open
+    LocalPlayerMenuLyrics.current?.let { lyrics ->
+        Box(Modifier.padding(start = menuSide(16.dp), end = menuSide(16.dp), top = menuGap(12.dp))) { lyrics() } // MetroLoop: T141
+    }
     model.description?.takeIf(String::isNotBlank)?.let { description ->
         ExpandableText(
             text = description,
@@ -111,10 +122,10 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
     }
     PlayerMenuPrimaryActions(
         actions = tiles,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.padding(horizontal = menuSide(16.dp), vertical = menuGap(12.dp)), // MetroLoop: T141
     )
     (listOf(spilledTiles) + model.actionGroups).filter { it.isNotEmpty() }.forEach { actions ->
-        val groupModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+        val groupModifier = Modifier.padding(start = menuSide(16.dp), end = menuSide(16.dp), bottom = menuGap(12.dp)) // MetroLoop: T141
         if (actions.size == 2 && actions.all { it.description == null }) {
             PlayerMenuActionPair(actions = actions, modifier = groupModifier)
         } else {
@@ -138,6 +149,22 @@ fun ExpressiveMediaMenuHeader(
     actions: List<MediaMenuHeaderAction> = emptyList(),
     subtitleLinks: AnnotatedString? = null,
 ) {
+    // MetroLoop: T141
+    LocalMenuLook.current?.let { look ->
+        return MenuLookHeader(
+            look,
+            title,
+            subtitle,
+            thumbnail,
+            modifier,
+            thumbnailAspectRatio,
+            fallbackIcon,
+            isExplicit,
+            artistId,
+            actions,
+            subtitleLinks,
+        )
+    }
     Row(
         modifier =
             modifier
@@ -231,6 +258,7 @@ fun ExpressiveMediaMenuHeader(
                             FilledTonalIconToggleButton(
                                 checked = action.isChecked,
                                 onCheckedChange = { action.onClick() },
+                                enabled = action.enabled, // MetroLoop: T141
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(CircleShape),
                                 shapes = IconButtonDefaults.toggleableShapes(),
                                 colors =
@@ -255,6 +283,7 @@ fun ExpressiveMediaMenuHeader(
                         action.isPrimary -> {
                             FilledIconButton(
                                 onClick = action.onClick,
+                                enabled = action.enabled, // MetroLoop: T141
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
                                 shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                             ) {
@@ -273,6 +302,7 @@ fun ExpressiveMediaMenuHeader(
                         else -> {
                             FilledTonalIconButton(
                                 onClick = action.onClick,
+                                enabled = action.enabled, // MetroLoop: T141
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
                                 shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                             ) {
@@ -313,4 +343,5 @@ data class MediaMenuHeaderAction(
     val isToggle: Boolean = false,
     val isChecked: Boolean = false,
     val isLoading: Boolean = false,
+    val enabled: Boolean = true, // MetroLoop: T141
 )

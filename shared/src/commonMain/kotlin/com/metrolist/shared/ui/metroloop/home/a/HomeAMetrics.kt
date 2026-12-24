@@ -243,6 +243,12 @@ fun homeAPodcastPartHasData(
         HomeAPodcastPart.SHOWS -> state.shows.isNotEmpty()
     }
 
+/** MetroLoop: T140 where Carry on will start, known before any layout holds a slot for it. */
+internal fun homeAPodcastLeadTop(placement: HomeAPodcasts): Float {
+    val title = podcastLayout(false, false, null, false, 0f, null, placement).first()
+    return title.end + PODCAST_CARRY_GAP
+}
+
 private fun podcastLayout(
     carryOn: Boolean,
     also: Boolean,

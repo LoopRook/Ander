@@ -43,6 +43,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.metroloop.menu.LocalMenuLook
+import com.metrolist.shared.ui.metroloop.menu.MenuLookActionGroup
+import com.metrolist.shared.ui.metroloop.menu.MenuLookPair
+import com.metrolist.shared.ui.metroloop.menu.MenuLookTiles
+import com.metrolist.shared.ui.metroloop.menu.menuPairGap
+import com.metrolist.shared.ui.metroloop.menu.menuPairInset
+import com.metrolist.shared.ui.metroloop.menu.menuPairLabelStyle
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 
@@ -64,6 +71,7 @@ fun PlayerMenuActionGroup(
     modifier: Modifier = Modifier,
 ) {
     if (actions.isEmpty()) return
+    LocalMenuLook.current?.let { return MenuLookActionGroup(it, actions, modifier) } // MetroLoop: T141
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -133,6 +141,7 @@ fun PlayerMenuPrimaryActions(
     modifier: Modifier = Modifier,
 ) {
     if (actions.isEmpty()) return
+    LocalMenuLook.current?.let { return MenuLookTiles(it, actions, modifier) } // MetroLoop: T141
 
     val appColorScheme = LocalPlayerAppColorScheme.current ?: MaterialTheme.colorScheme
 
@@ -185,12 +194,12 @@ fun PlayerMenuActionPair(
 ) {
     if (actions.isEmpty()) return
 
-    val labelStyle = MaterialTheme.typography.titleSmall
+    val labelStyle = menuPairLabelStyle(MaterialTheme.typography.titleSmall) // MetroLoop: T141
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val gap = 2.dp
-        val labelWidth = (maxWidth - gap * (actions.size - 1)) / actions.size - PAIR_LABEL_INSET
+        val gap = menuPairGap(2.dp) // MetroLoop: T141
+        val labelWidth = (maxWidth - gap * (actions.size - 1)) / actions.size - menuPairInset(PAIR_LABEL_INSET) // MetroLoop: T141
         val labelsFit =
             labelWidth > 0.dp &&
                 actions.all { action ->
@@ -219,6 +228,7 @@ private fun PlayerMenuActionPairRow(
     labelStyle: TextStyle,
     gap: Dp,
 ) {
+    LocalMenuLook.current?.let { return MenuLookPair(it, actions, labelStyle) } // MetroLoop: T141
     Row(
         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(gap),
@@ -267,7 +277,7 @@ private fun connectedRowShape(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.playerMenuActionClickable(
+internal fun Modifier.playerMenuActionClickable( // MetroLoop: T141 not private
     action: PlayerMenuAction,
     shape: Shape,
 ): Modifier =

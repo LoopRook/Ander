@@ -80,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -464,6 +465,13 @@ fun SettingsLookSliderThumb(
     Box(Modifier.size(28.dp).alpha(alpha), contentAlignment = Alignment.Center) { Box(modifier) }
 }
 
+/** Where the filled part of a slider's line starts: at the left, or in a right-to-left language where it ends at the right. */
+internal fun sliderActiveStart(
+    width: Float,
+    fraction: Float,
+    rtl: Boolean,
+): Float = if (rtl) width * (1f - fraction) else 0f
+
 /** The slider's line: thin, in the ink up to the knob. Round ends in Mural, square in Slate. */
 @Composable
 fun SettingsLookSliderTrack(
@@ -482,7 +490,8 @@ fun SettingsLookSliderTrack(
             val radius = CornerRadius(if (slate) 0f else size.height / 2f)
             val inactiveTop = (size.height - inactiveHeight) / 2f
             drawRoundRect(inactive, Offset(0f, inactiveTop), Size(size.width, inactiveHeight), radius)
-            drawRoundRect(active, Offset.Zero, Size(size.width * fraction, size.height), radius)
+            val activeStart = sliderActiveStart(size.width, fraction, rtl = layoutDirection == LayoutDirection.Rtl)
+            drawRoundRect(active, Offset(activeStart, 0f), Size(size.width * fraction, size.height), radius)
         },
     )
 }

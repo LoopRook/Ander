@@ -126,18 +126,15 @@ fun metroLoopLikeHost(
     }
 
 /**
- * While lyrics show, the lyrics-only buttons Metrolist has in that spot stay reachable next to the menu. [likeInTitleRow]
- * adds the heart beside the player menu when the top bar is not there to hold it.
+ * While lyrics show, the full screen button joins the row. MetroLoop: T140 the lyrics options are a section of the player
+ * menu, not a button of their own. [likeInTitleRow] adds the heart beside the menu when the top bar is not there to hold it.
  */
 fun planMetroLoopTitleActions(
     isLyricsVisible: Boolean,
     likeInTitleRow: Boolean = false,
 ): List<MetroLoopTitleAction> =
     buildList {
-        if (isLyricsVisible) {
-            add(MetroLoopTitleAction.LYRICS_EXPAND)
-            add(MetroLoopTitleAction.LYRICS_MENU)
-        }
+        if (isLyricsVisible) add(MetroLoopTitleAction.LYRICS_EXPAND)
         if (likeInTitleRow) add(MetroLoopTitleAction.LIKE)
         add(MetroLoopTitleAction.PLAYER_MENU)
     }
