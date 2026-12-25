@@ -2,6 +2,8 @@
 package com.metrolist.shared.ui.metroloop.player
 
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.nextQueueIndex
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlin.math.abs
@@ -166,5 +168,26 @@ class RestingPosterPlanTest {
         assertNull(next(state(0, repeat = 1)), "this song repeats")
         assertNull(next(state(0), guest = true), "the host picks")
         assertNull(next(state(-1)), "nothing plays")
+    }
+
+    @Test
+    fun afterARestartTheNextLineReadsTheSavedQueue() {
+        // As the phone has it until play is pressed: a song on show, the skip button on, no queue of the player's.
+        val fresh = PlayerViewModel.PlayerUiState(canSkipNext = true)
+        val saved = listOf("One", "Two", "Three").map { SongItem(it, it, null, listOf(ArtistTiny(null, "Band")), null) }
+
+        fun saved(
+            index: Int,
+            repeat: Int = 0,
+        ) = fresh.copy(repeatMode = repeat).withSavedQueue(saved, index)
+        assertNull(next(fresh), "nothing known")
+        assertEquals("Two", next(saved(0)))
+        assertEquals("Band", saved(0).queueItems[1].artists)
+        assertEquals("One", next(saved(2, repeat = 2)), "repeating the queue")
+        assertNull(next(saved(2)), "the last song")
+        assertNull(next(saved(0, repeat = 1)), "this song repeats")
+        assertNull(next(fresh.copy(repeatMode = 2).withSavedQueue(saved.take(1), 0)), "a queue of one")
+        assertNull(next(saved(0), guest = true), "the host picks")
+        assertEquals("Three", next(state(1).withSavedQueue(saved, 0)), "the player's own queue wins")
     }
 }

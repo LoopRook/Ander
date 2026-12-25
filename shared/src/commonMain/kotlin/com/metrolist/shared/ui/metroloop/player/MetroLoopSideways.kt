@@ -53,6 +53,7 @@ import com.metrolist.shared.generated.resources.metroloop_next_song
 import com.metrolist.shared.generated.resources.metroloop_next_up
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.unknown
+import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.nextQueueIndex
@@ -81,6 +82,7 @@ import com.metrolist.shared.ui.player.LocalPlayerPositionActive
 import com.metrolist.shared.ui.player.PlayerArtistLine
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerProgressSlider
+import com.metrolist.shared.ui.player.collectWhilePlayerActive
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.stringResource
@@ -353,7 +355,8 @@ internal class MetroLoopSideways(
             // The room stays while there is no next song, so the buttons above never move.
             if (sizes.next > 0.dp) {
                 Box(Modifier.fillMaxWidth().height(sizes.next)) {
-                    nextUp(uiState, uiState.nextQueueIndex(), isListenTogetherGuest)?.let { song ->
+                    val queue = rememberNextLineQueue(uiState)
+                    nextUp(queue, queue.nextQueueIndex(), isListenTogetherGuest)?.let { song ->
                         SidewaysNextLine(song.title, song.artists, contentColor, onQueueClick, Modifier.fillMaxSize())
                     }
                 }
@@ -489,4 +492,14 @@ internal fun SidewaysNextLine(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/** The queue the Next line reads: the player's own, or the saved one while the player has not started ([withSavedQueue]). */
+@Composable
+private fun rememberNextLineQueue(uiState: PlayerViewModel.PlayerUiState): PlayerViewModel.PlayerUiState {
+    val session = LocalPlayerSession.current
+    if (uiState.queueItems.isNotEmpty() || session == null) return uiState
+    val songs by session.queueSongs.collectWhilePlayerActive()
+    val index by session.currentMediaItemIndex.collectWhilePlayerActive()
+    return remember(uiState, songs, index) { uiState.withSavedQueue(songs, index) }
 }

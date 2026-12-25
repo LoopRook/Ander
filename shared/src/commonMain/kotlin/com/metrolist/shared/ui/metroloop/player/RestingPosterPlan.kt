@@ -8,6 +8,8 @@ package com.metrolist.shared.ui.metroloop.player
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.metroloop.immersive.IMMERSIVE_SIDE_OVERLAP_DP
 import com.metrolist.shared.ui.metroloop.immersive.sidewaysArtWidthPx
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -150,6 +152,32 @@ internal fun nextUp(
 ): PlayerViewModel.QueueItemUiModel? {
     if (isListenTogetherGuest || !state.canSkipNext || state.repeatMode == REPEAT_ONE) return null
     return nextIndex?.let(state.queueItems::getOrNull)?.takeIf { it.title.isNotBlank() }
+}
+
+/**
+ * After a restart Android shows the saved song without its player, and the player's own queue is empty until play is pressed. The Next
+ * line then reads the saved queue: [songs] with [index] playing.
+ */
+internal fun PlayerViewModel.PlayerUiState.withSavedQueue(
+    songs: List<SongItem>,
+    index: Int,
+): PlayerViewModel.PlayerUiState {
+    if (queueItems.isNotEmpty() || songs.isEmpty()) return this
+    return copy(
+        queueItems =
+            songs.map { saved ->
+                val song = SongMetadataState.apply(saved)
+                PlayerViewModel.QueueItemUiModel(
+                    id = song.id,
+                    title = song.title,
+                    artists = song.artists.joinToString(", ") { it.name },
+                    thumbnail = song.thumbnail,
+                    duration = null,
+                )
+            },
+        currentQueueIndex = index,
+        playbackQueueSize = songs.size,
+    )
 }
 
 private const val REPEAT_ONE = 1
