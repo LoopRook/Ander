@@ -581,12 +581,13 @@ internal fun PodcastHeading(
     maxHeight: Float? = null,
     /** The units its box is wide. */
     width: Float = HOME_B_DESIGN_WIDTH,
+    minSp: Float = 14f,
 ) {
     val sp =
         rememberFittedSp(
             text,
             24f,
-            14f,
+            minSp,
             metrics.px((width - 2 * HEADING_SIDE - endReserve).coerceAtLeast(40f)),
             metrics.px(maxHeight ?: 60f),
             1,

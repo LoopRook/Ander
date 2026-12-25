@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -95,6 +97,15 @@ private const val PANEL_PAD_TOP = 15f
 private const val PANEL_PAD_X = 16f
 private const val NUMBER_SP = 54f
 private const val LABEL_ROOM = 16f
+private const val LABEL_SP = 11.5f
+private const val LABEL_LINE = 1.35f
+
+// From the line's top down to its lowest letters; the rest of the line is empty.
+private const val LABEL_LETTERS = 1.25f
+
+// The theme's own 0.5 sp at the drawn size, so the letters come closer as the word gets smaller.
+private const val LABEL_SPACING_EM = 0.5f / LABEL_SP
+private const val WHOLE_MIN_SP = 6f
 private const val RESULT_COVER = 92f
 private const val RESULT_TITLE_SP = 27f
 private const val RESULT_TITLE_WIDTH = 200f
@@ -108,6 +119,8 @@ fun PodcastTime(
     sectionTop: Float,
     scroll: () -> Float,
     actions: HomeBPodcastActions,
+    /** T146: sideways, where the units are small: the heading ends above the panels and the panels' words shrink until they are whole. */
+    wholeWords: Boolean = false,
 ) {
     val animationsOn = LocalHomeBAnimations.current
     var choice by remember { mutableStateOf(PodcastTimeMemory.last) }
@@ -121,7 +134,14 @@ fun PodcastTime(
         actions.choose(panel)
     }
     Box(Modifier.fillMaxSize()) {
-        PodcastHeading(stringResource(Res.string.metroloop_podcast_time_heading), look, metrics, PODCAST_TIME_HEADING_TOP)
+        PodcastHeading(
+            stringResource(Res.string.metroloop_podcast_time_heading),
+            look,
+            metrics,
+            PODCAST_TIME_HEADING_TOP,
+            maxHeight = if (wholeWords) timeHeadingRoom() else null,
+            minSp = if (wholeWords) WHOLE_MIN_SP else 14f,
+        )
         Box(
             Modifier
                 .offset(y = metrics.dp(PODCAST_TIME_SCENE_TOP))
@@ -136,6 +156,7 @@ fun PodcastTime(
                     look = look,
                     metrics = metrics,
                     animationsOn = animationsOn,
+                    wholeWords = wholeWords,
                     onChoose = { choose(panel) },
                 )
             }
@@ -152,6 +173,7 @@ private fun TimePanel(
     look: HomeLook,
     metrics: HomeBMetrics,
     animationsOn: Boolean,
+    wholeWords: Boolean,
     onChoose: () -> Unit,
 ) {
     val chosen = panel == active
@@ -172,14 +194,22 @@ private fun TimePanel(
         )
     val ink = if (chosen) DarkInk else PodcastInk
     val inkSoft = if (chosen) DarkInkSoft else PodcastInkSoft
+    val label = stringResource(Res.string.metroloop_podcast_minutes)
+    val labelSp = if (wholeWords) wholeLabelSp(label, metrics.px(place.width - 2 * PANEL_PAD_X)) else LABEL_SP
+    val labelRoom =
+        if (wholeWords) {
+            maxOf(LABEL_ROOM, with(LocalDensity.current) { (labelSp * LABEL_LETTERS).sp.toDp().value } / metrics.scale)
+        } else {
+            LABEL_ROOM
+        }
     // The number shrinks to the panel's inner width and to the height left above the "minutes" line.
     val numberSp =
         rememberFittedSp(
             text = if (panel == TimeChoice.HOUR_PLUS) "60+" else minutes.toString(),
             maxSp = NUMBER_SP,
-            minSp = 24f,
+            minSp = if (wholeWords) WHOLE_MIN_SP else 24f,
             widthPx = metrics.px(place.width - 2 * PANEL_PAD_X),
-            heightPx = metrics.px(place.height - 2 * PANEL_PAD_TOP - 5f - LABEL_ROOM),
+            heightPx = metrics.px(place.height - 2 * PANEL_PAD_TOP - 5f - labelRoom),
             maxLines = 1,
             lineHeightFactor = 0.92f,
             letterSpacingEm = -0.05f,
@@ -219,18 +249,37 @@ private fun TimePanel(
             )
             Spacer(Modifier.height(metrics.dp(5f)))
             Text(
-                text = stringResource(Res.string.metroloop_podcast_minutes),
+                text = label,
                 color = inkSoft,
                 fontFamily = homeFontFamily(),
                 fontWeight = FontWeight.Medium,
-                fontSize = 11.5.sp,
-                lineHeight = (11.5f * 1.35f).sp,
+                fontSize = labelSp.sp,
+                letterSpacing = if (wholeWords) LABEL_SPACING_EM.em else TextUnit.Unspecified,
+                lineHeight = (labelSp * LABEL_LINE).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
+
+/** The size at which the word under a panel's number fits [widthPx], from the drawn size down. */
+@Composable
+private fun wholeLabelSp(
+    label: String,
+    widthPx: Int,
+): Float =
+    rememberFittedSp(
+        text = label,
+        maxSp = LABEL_SP,
+        minSp = 4f,
+        widthPx = widthPx,
+        heightPx = Int.MAX_VALUE,
+        maxLines = 1,
+        lineHeightFactor = LABEL_LINE,
+        letterSpacingEm = LABEL_SPACING_EM,
+        weight = FontWeight.Medium,
+    )
 
 @Composable
 private fun ResultCard(

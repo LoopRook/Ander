@@ -815,7 +815,7 @@ Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), 
 - **Titles** beside the buttons end at `fixedTitleEnd` and stand on `fixedTitleLine`: Mural's Your Mix is 58 at most, Slate's 52. On Podcasts the `heading` slot draws "Carry on" at the list's scale, level with the list's first heading, and the card starts at `fixedUnderButtons`.
 - **Slate:** with Floating panels or Cubes the front covers stand below the buttons and the info panel moves beside the play button (`MixBSidewaysFronts`). The small Carry on covers have touch areas of 48 dp that stay inside the panel and off the big cover (`carrySwapBox`). Your Mix's title stands a little higher than the buttons' middle, as in the approved drawing, with "Led by" close under it.
 - **Right to left:** the covers of Your Mix are moved by their layers, which do not mirror on their own, so the sideways page mirrors them itself. Upright does not yet (older than T138).
-- **The Podcasts list** starts with "How long have you got?" in both styles (upright keeps its own order), then Your shows, which keeps its sort button on its own heading line.
+- **The Podcasts list** starts with "How long have you got?" in both styles (upright keeps its own order), then Your shows, which keeps its sort button on its own heading line. In Slate that first heading ends above the panels (`timeHeadingRoom`), and the number and "minutes" on them shrink until they are whole (`wholeWords`), so a small phone or large text cuts nothing. Upright does not do this.
 - **Search** has the same split (`exploreSidewaysLeft` is the list's share): the field stands under the left part and the mini player under the right part: the moods, or the rows of a full list.
 
 ### T141: the media menus in Mural and Slate

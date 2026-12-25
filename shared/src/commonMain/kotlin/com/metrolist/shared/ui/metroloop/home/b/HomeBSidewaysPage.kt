@@ -315,7 +315,7 @@ internal fun HomeBPodcastSidewaysPage(
                     }
 
                     PodcastPart.TIME -> {
-                        PodcastTime(state, look, metrics, part.top, scrollUnits, actions)
+                        PodcastTime(state, look, metrics, part.top, scrollUnits, actions, wholeWords = true)
                     }
 
                     PodcastPart.POPULAR -> {

@@ -349,6 +349,14 @@ fun timePanelPlace(
         TimeChoice.HOUR_PLUS -> Place(262f, 16f, 110f, 124f, z)
     }
 
+/** T146: the units from the "How long have you got?" heading's top down to the highest panel, whichever is chosen, less a small gap. */
+fun timeHeadingRoom(): Float {
+    val highest = TimeChoice.entries.minOf { projectPlace(timePanelPlace(it, timePanelZ(it, it)), TIME_ORIGIN_Y).top }
+    return PODCAST_TIME_SCENE_TOP + highest - PODCAST_TIME_HEADING_TOP - TIME_HEADING_GAP
+}
+
+private const val TIME_HEADING_GAP = 1.5f
+
 /** The minutes written big on a time panel. */
 fun timePanelMinutes(panel: TimeChoice): Int = panel.targetMinutes
 
