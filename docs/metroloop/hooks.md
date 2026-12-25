@@ -819,6 +819,7 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 | `androidApp/.../ui/menu/PlayerMenu.kt` | `// MetroLoop: T141` | `MenuLookVolume` instead of the volume card; the sides and gaps (`menuSide`, `menuGap`), also on the video resolution page. |
 | `shared/.../ui/menu/SheetMediaMenu.kt` | `// MetroLoop: T141` | `MenuLookHeader` instead of the header; the sides and gaps, also around T140's lyrics section. The header's buttons take `enabled` from their action, in every style (Play on an unavailable song). |
 | `shared/.../ui/menu/LyricsMenu.kt` | `// MetroLoop: T141` | T140's "Lyrics" section takes the menu's gap, heading style and heading inset (`menuGap`, `menuHeadingStyle`, `menuHeadingInset`). The lyrics menu that opens on its own is unchanged. |
+| `shared/.../ui/menu/LyricsMenu.kt` | `// MetroLoop: T144` | "Copy" has no second line when the first lyrics line is blank or there are no lyrics, so its title stands in the middle of the row. This one also reaches the lyrics menu that opens on its own. |
 | `shared/.../ui/components/PlayerMenuComponents.kt` | `// MetroLoop: T141` | One line each hands the group, the tiles and the pair to `MenuLookActionGroup`, `MenuLookTiles` and `MenuLookPair`; the pair's words are measured in the style's size, gap and inset (`menuPairGap`, `menuPairInset`). `playerMenuActionClickable` is `internal`. |
 | `shared/.../ui/components/Material3MenuGroup.kt` | `// MetroLoop: T141` | One line hands the rows to `MenuLookItemGroup`. |
 

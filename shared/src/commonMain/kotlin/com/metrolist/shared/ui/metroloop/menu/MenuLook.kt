@@ -635,7 +635,10 @@ internal fun MenuLookActionGroup(
                 press = action.onClick,
                 icon = { PlayerMenuActionIcon(action, Modifier.size(menuIconSize(look))) },
                 title = { Text(action.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                description = action.description?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+                description =
+                    action.description
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                 trailing = null,
             )
         }

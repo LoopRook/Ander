@@ -346,16 +346,13 @@ fun LyricsMenu(
                     },
                     Material3MenuItemData(
                         title = { Text(stringResource(Res.string.copy)) },
-                        description = {
-                            Text(
-                                lyricsUiState.lyrics
-                                    .firstOrNull()
-                                    ?.text
-                                    .orEmpty(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
+                        // MetroLoop: T144 no empty line under the title when there are no lyrics
+                        description =
+                            lyricsUiState.lyrics
+                                .firstOrNull()
+                                ?.text
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         icon = {
                             Icon(
                                 imageVector = MetrolistIcons.Outlined.ContentCopy,
