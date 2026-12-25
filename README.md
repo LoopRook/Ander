@@ -2,21 +2,19 @@
   <a href="https://looprook.github.io/Ander/"><img src="branding/readme-card.jpg" alt="Ander: a music app for Android that gets you out of your liked songs." width="840"></a>
 </p>
 
-<p align="center"><b><a href="https://looprook.github.io/Ander/">Try it in your browser</a></b> · <a href="LICENSE">License: GPL-3.0</a></p>
+<p align="center"><b><a href="https://github.com/LoopRook/Ander/releases/latest/download/Ander.apk">Download for Android</a></b> · <a href="https://looprook.github.io/Ander/">Try it in your browser</a> · <a href="LICENSE">License: GPL-3.0</a></p>
 
-Ander plays music from YouTube Music on Android. It's free, has no ads, and is open source. Instead of your liked songs on repeat, it opens on a mix full of songs that are new to you.
+Ander plays music from YouTube Music on Android. It's free and open source, with no ads. Instead of your liked songs on repeat, it opens on a mix full of songs that are new to you.
 
 ## Download
 
-**First release coming soon.**
+**[Download Ander.apk](https://github.com/LoopRook/Ander/releases/latest/download/Ander.apk)**
 
-I haven't put out a release yet. When it's out, installing takes three steps:
-
-1. Download `Ander.apk` from this repository's Releases page on your phone.
+1. On your phone, download `Ander.apk` from the link above or from the [Releases page](https://github.com/LoopRook/Ander/releases/latest).
 2. Open it. If Android asks, allow your browser to install apps.
 3. Open Ander and press play.
 
-Ander runs on Android 7.0 and newer. It isn't on the Play Store. Once it's installed, it checks here for new releases and offers you each update.
+Ander runs on Android 7.0 and newer. It isn't on the Play Store. Once it's installed, it checks here for new releases and offers you each update. To check the file, compare it with `SHA256SUMS` on the release.
 
 ## Home
 
@@ -49,7 +47,7 @@ Ander runs on Android 7.0 and newer. It isn't on the Play Store. Once it's insta
 
 ## Styles
 
-<p>Ander comes in two styles, Mural and Slate, each with a light and a dark version. If you'd rather have Metrolist's home screen, pick Classic in Settings.</p>
+<p>Ander has two styles, Mural and Slate, each in light or dark. If you'd rather have Metrolist's home screen, pick Classic in Settings.</p>
 
 <p align="center">
   <img src="branding/readme/ander-mural-home-light.webp" width="190" alt="Mural, light">
@@ -99,7 +97,7 @@ I built Ander on Metrolist, and it keeps everything Metrolist does:
 - Statistics and a yearly recap
 - Content filters for explicit and AI-generated content
 
-You don't need a YouTube Music account. Signing in brings over your library and history. Your Mix, Three for today and New this week are built from what you play.
+You don't need a YouTube Music account. Sign in to bring over your library and history. Your Mix, Three for today and New this week are built from what you play.
 
 ## More from LoopRook
 
