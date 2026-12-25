@@ -12,10 +12,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,6 +115,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.nothingNewDays
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeAwayToPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeThresholdDp
 import com.metrolist.shared.ui.metroloop.home.podcasts.tryNextChoice
+import com.metrolist.shared.ui.metroloop.home.sidewaysTouch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -304,29 +308,25 @@ internal fun PodcastACarryOn(
 }
 
 /**
- * T138: the same episode on a phone held sideways: one card as tall as the left column, "Carry on" at its top and the title, the
- * minutes and play at its bottom. Swiping it away marks it played, as upright.
+ * T138: the same episode on a phone held sideways: one card from [top] (under the round buttons, T146) to the mini player, the show
+ * at its top and the title, the minutes and play at its bottom. "Carry on" stands above it as a heading. Swiping it away marks it
+ * played, as upright.
  */
 @Composable
 internal fun PodcastACarryOnSideways(
     metrics: HomeAMetrics,
     context: HomeAPodcastContext,
+    top: Float,
 ) {
     val episodes = context.state.carryOn
     SideEffect { PodcastACarryOrderMemory.remember(episodes) }
     val lead = podcastACarryShown(episodes, PodcastACarryOrderMemory.resolve(episodes)).firstOrNull() ?: return
     val minutes = wholeMinutes(lead.leftMs)
     val show = lead.showName()
-    val label =
-        if (show.isBlank()) {
-            stringResource(Res.string.metroloop_homea_carry_on)
-        } else {
-            stringResource(Res.string.metroloop_homea_carry_on_show, show)
-        }
     Box(
         Modifier
-            .offset(x = metrics.dp(PODCAST_A_CARRY_LEFT), y = metrics.dp(30f))
-            .size(width = metrics.dp(364f), height = metrics.dp(295f))
+            .offset(x = metrics.dp(PODCAST_A_CARRY_LEFT), y = metrics.dp(top))
+            .size(width = metrics.dp(364f), height = metrics.dp(CARRY_SIDEWAYS_BOTTOM - top))
             .clip(RoundedCornerShape(metrics.dp(PODCAST_A_CARRY_RADIUS)))
             .swipeAwayToPlayed(
                 enabled = canMarkPlayed(lead),
@@ -345,7 +345,7 @@ internal fun PodcastACarryOnSideways(
         Box(Modifier.fillMaxSize().background(CardTopShade))
         Box(Modifier.fillMaxSize().background(CardShade))
         Text(
-            text = label,
+            text = show,
             color = CardInk,
             fontFamily = homeFontFamily(),
             fontWeight = FontWeight.Bold,
@@ -384,15 +384,25 @@ internal fun PodcastACarryOnSideways(
                 )
             }
         }
+        val touch = sidewaysTouch(CARRY_SIDEWAYS_PLAY, metrics.scale, CARRY_SIDEWAYS_PLAY + 2 * CARRY_SIDEWAYS_PLAY_PAD)
+        val pad = metrics.dp(CARRY_SIDEWAYS_PLAY_PAD - (touch - CARRY_SIDEWAYS_PLAY) / 2f)
         PlayCircle(
-            size = 64f,
+            size = CARRY_SIDEWAYS_PLAY,
             metrics = metrics,
             episode = lead,
             action = context.actions,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = metrics.dp(18f), bottom = metrics.dp(18f)),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = pad, bottom = pad),
+            touch = touch,
         )
     }
 }
+
+/** The sideways card's play button and its room to the card's edges. T146: the touch area grows into that room. */
+internal const val CARRY_SIDEWAYS_PLAY = 64f
+internal const val CARRY_SIDEWAYS_PLAY_PAD = 18f
+
+/** Where the sideways card ends, in the fixed column's units. */
+private const val CARRY_SIDEWAYS_BOTTOM = 325f
 
 /** T138: keeps the line at the top of the sideways card readable on a light cover. */
 private val CardTopShade = Brush.verticalGradient(0f to Color(0x66000000), 0.3f to Color.Transparent)
@@ -778,15 +788,20 @@ private fun PlayCircle(
     episode: Episode,
     action: HomeAPodcastActions,
     modifier: Modifier = Modifier,
+    /** T146: the size of the touch area around the circle, in design units. */
+    touch: Float = size,
 ) {
     val label = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
-            .size(metrics.dp(size))
+            .size(metrics.dp(touch))
+            .semantics { contentDescription = label }
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = { action.play(episode.song) })
+            .padding(metrics.dp((touch - size) / 2f))
             .clip(CircleShape)
             .background(CardInk)
-            .semantics { contentDescription = label }
-            .clickable(role = Role.Button, onClick = { action.play(episode.song) }),
+            .indication(source, LocalIndication.current),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -828,7 +843,6 @@ internal fun PodcastAShows(
             stringResource(Res.string.metroloop_podcast_shows_heading),
             look,
             metrics,
-            endReserve = maxOf(PODCAST_A_SIDE, area.sideways?.headingReserve ?: 0f), // MetroLoop: T138
         )
         if (noteDays != null) {
             Box(Modifier.offset(y = metrics.dp(PODCAST_A_ROW_TOP))) { ShowsNote(noteDays, look, showsMetrics, metrics) }

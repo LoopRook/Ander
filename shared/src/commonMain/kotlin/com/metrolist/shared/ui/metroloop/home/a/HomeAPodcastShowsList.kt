@@ -87,12 +87,6 @@ internal fun podcastAWash(
         else -> mixSrgb(cover, Color(0xFFF3F3F5), 0.26f)
     }
 
-/** T138: how far the sort icon, ending at [right], moves in for the sideways page's buttons; 0 upright and further down. */
-internal fun sidewaysSortShift(
-    area: SidewaysArea?,
-    right: Float,
-): Float = if (area == null || area.headingReserve <= 0f) 0f else maxOf(0f, right - (area.width - area.headingReserve - 14f))
-
 @Composable
 internal fun PodcastAShowsList(
     area: HomeASlotArea,
@@ -107,14 +101,12 @@ internal fun PodcastAShowsList(
     val layout = remember(model, shows, noteDays) { podcastAShowsLayout(model, shows, note = noteDays != null) }
     val today = context.inputs.today
     val sort = podcastASortBox(shows)
-    // MetroLoop: T138 sideways the two round buttons stand at the end of this line, so the sort icon moves in front of them.
-    val sortShift = sidewaysSortShift(area.sideways, HOME_A_DESIGN_WIDTH - PODCAST_A_SIDE)
     Box(Modifier.fillMaxSize()) {
         PodcastAHeading(
             text = stringResource(Res.string.metroloop_podcast_shows_heading),
             look = look,
             metrics = metrics,
-            endReserve = podcastASortReserve(shows) + sortShift,
+            endReserve = podcastASortReserve(shows),
         )
         ShowsSortButton(
             order = context.inputs.order,
@@ -122,7 +114,7 @@ internal fun PodcastAShowsList(
             box = metrics.dp(sort.size),
             glyph = metrics.dp(PODCAST_A_SORT_GLYPH),
             onClick = { context.onShowsOrder(nextShowsOrder(context.inputs.order)) },
-            modifier = Modifier.offset(x = metrics.dp(sort.left - sortShift), y = metrics.dp(sort.top)),
+            modifier = Modifier.offset(x = metrics.dp(sort.left), y = metrics.dp(sort.top)),
         )
         layout.items.forEach { item ->
             Box(Modifier.offset(y = metrics.dp(item.top)).fillMaxWidth().height(metrics.dp(item.height))) {

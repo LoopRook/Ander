@@ -54,6 +54,8 @@ class MixAPose(
     val playLeft: Float,
     val playTop: Float,
     val playSize: Float,
+    /** T146: how big the touch areas of the play button and of a cover may get; 0 leaves them as drawn. */
+    val touchMost: Float = 0f,
 ) {
     val sideways: Boolean get() = fixed != null
 
@@ -84,6 +86,7 @@ val MixASidewaysPose =
         playLeft = 306f,
         playTop = 268f,
         playSize = 62f,
+        touchMost = 74f, // from the button's middle to the screen's edge, and to the cover above it
     )
 
 fun smoothstep(p: Float): Float = p * p * (3f - 2f * p)

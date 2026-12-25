@@ -175,7 +175,7 @@ fun HomeAToday(
             overflow = TextOverflow.Ellipsis,
             modifier =
                 Modifier
-                    .padding(start = metrics.dp(size.headingLeft), end = metrics.dp(sideways?.headingReserve ?: 0f))
+                    .padding(start = metrics.dp(size.headingLeft))
                     .semantics { heading() },
         )
         HorizontalPager(

@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T138: the frame of Mural's and Slate's sideways pages: a left column that stands still, a right one that scrolls with the two
- * round buttons at its top, and the one wall behind the page and the side rail.
+ * T138, T146: the frame of Mural's and Slate's sideways pages: a list that scrolls the whole height beside the rail, a column at the
+ * screen's edge that stands still under the two round buttons, and the one wall behind the page and the side rail.
  */
 
 package com.metrolist.shared.ui.metroloop.home
@@ -53,7 +53,7 @@ import com.metrolist.shared.ui.metroloop.home.b.rememberHomeBRoom
 /**
  * The wall of the whole window, seen through this element. The app draws it once, behind the side rail, the page and the room
  * beside a cutout; the pages have none of their own, so there is no seam and nothing is drawn twice. It stands still while the
- * right column scrolls. [shown] is read while drawing: 0 leaves the plain page color, as other pages have it.
+ * list scrolls. [shown] is read while drawing: 0 leaves the plain page color, as other pages have it.
  */
 @Composable
 fun Modifier.sidewaysWall(
@@ -87,10 +87,11 @@ private fun DrawScope.drawPlain(
 }
 
 /**
- * The two columns. [left] draws in a box of [SIDEWAYS_LEFT_WIDTH] by [SIDEWAYS_LEFT_HEIGHT] design units, or null when it has
- * nothing: then the right column stands in the middle, no bigger than usual. [parts] works out once what the right column holds;
- * [right] places it by design units from the top of the screen, and [rightEnd] is where it ends. They get their scale from [SidewaysColumns]. [firstButton] (the heart, or
- * Saved episodes; it gets its touch size) and the account button stand at the screen's right edge and scroll with that column.
+ * The two columns. [parts] works out once what the list holds; [list] places it by design units from the top of the screen, and
+ * [listEnd] is where it ends. [fixed] draws in a box of [SIDEWAYS_FIXED_WIDTH] by [SIDEWAYS_FIXED_HEIGHT] design units, which ends
+ * above the mini player, or null when it has nothing; the list keeps its place either way, clear of the mini player. They get
+ * their scale from [SidewaysColumns]. [heading] stands left of the round buttons at the list's scale, level with its headings.
+ * [firstButton] (the heart, or Saved episodes; it gets its touch size) and the account button stand at the screen's top right.
  */
 @Composable
 fun <T> SidewaysPage(
@@ -98,11 +99,12 @@ fun <T> SidewaysPage(
     scroll: ScrollState,
     modifier: Modifier = Modifier,
     parts: @Composable (SidewaysColumns) -> T,
-    rightEnd: (SidewaysColumns, T) -> Float,
+    listEnd: (SidewaysColumns, T) -> Float,
     firstButton: @Composable (touch: Dp, scale: Float) -> Unit,
     accountButton: @Composable (Modifier) -> Unit,
-    left: (@Composable BoxScope.(SidewaysColumns) -> Unit)?,
-    right: @Composable BoxScope.(SidewaysColumns, T) -> Unit,
+    heading: (@Composable (SidewaysColumns) -> Unit)? = null,
+    fixed: (@Composable BoxScope.(SidewaysColumns) -> Unit)?,
+    list: @Composable BoxScope.(SidewaysColumns, T) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -113,43 +115,44 @@ fun <T> SidewaysPage(
             remember(maxWidth, maxHeight, statusBar, bottom) {
                 sidewaysColumns(maxWidth.value, maxHeight.value, statusBar.value, bottom.value)
             }
-        if (left != null) {
-            val scale = columns.leftScale
-            Box(
-                Modifier
-                    .offset(x = ((columns.left - SIDEWAYS_LEFT_WIDTH * scale) / 2f).coerceAtLeast(0f).dp, y = columns.top.dp)
-                    .size((SIDEWAYS_LEFT_WIDTH * scale).dp, (SIDEWAYS_LEFT_HEIGHT * scale).dp),
-            ) {
-                SidewaysText(scale) { left(columns) }
-            }
-        }
         val pageHeight = maxHeight
         val content = parts(columns)
-        val end = rightEnd(columns, content)
-        // With nothing on the left the right column stands in the middle, but the buttons keep their corner.
-        val start = if (left != null) columns.left else 0f
-        val inset = if (left != null) 0f else columns.left / 2f
+        val end = listEnd(columns, content)
         Box(
             Modifier
-                .offset(x = start.dp)
-                .width((columns.left + columns.right - start).dp)
+                .width(columns.list.dp)
                 .fillMaxHeight()
                 .fadeUnderClock { scroll.value }
                 .verticalScroll(scroll),
         ) {
+            // T146: nothing stands over the list, so only the system's own bar needs room under its end.
             Box(
                 Modifier
+                    .offset(y = columns.top.dp)
                     .fillMaxWidth()
-                    .height(maxOf(pageHeight, (columns.top + end * columns.rightScale).dp + bottom)),
-            ) {
-                Box(Modifier.offset(inset.dp, columns.top.dp).width(columns.right.dp).fillMaxHeight()) { right(columns, content) }
-                SidewaysButtons(
-                    columns.rightScale,
-                    firstButton,
-                    accountButton,
-                    Modifier.align(Alignment.TopEnd).offset(y = columns.top.dp),
-                )
+                    .height(maxOf(pageHeight, (columns.top + end * columns.listScale).dp + systemBottom)),
+            ) { list(columns, content) }
+        }
+        Box(Modifier.offset(x = columns.list.dp).width(columns.fixed.dp).fillMaxHeight()) {
+            if (fixed != null) {
+                val scale = columns.fixedScale
+                Box(
+                    Modifier
+                        .offset(x = columns.fixedLeft.dp, y = (columns.top + columns.fixedTop).dp)
+                        .size((SIDEWAYS_FIXED_WIDTH * scale).dp, (SIDEWAYS_FIXED_HEIGHT * scale).dp),
+                ) {
+                    SidewaysText(scale) { fixed(columns) }
+                }
             }
+            if (heading != null) {
+                Box(Modifier.offset(y = (columns.top + SIDEWAYS_HEADING_TOP * columns.listScale).dp)) { heading(columns) }
+            }
+            SidewaysButtons(
+                columns.listScale,
+                firstButton,
+                accountButton,
+                Modifier.align(Alignment.TopEnd).offset(y = columns.top.dp),
+            )
         }
     }
 }

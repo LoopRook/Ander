@@ -16,7 +16,7 @@ Code names: Mural is `HOME_A` (`home/a/`), Slate is `HOME_B` (`home/b/`). Sizes 
 8. **Plain words.** Short headings in sentence case. No em dashes.
 9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it; a control that cannot be used is dimmed and exempt from that (WCAG 1.4.3). Touch areas are at least 48 dp.
 10. Every movement has a still version for phones with animations off.
-11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it.
+11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it. On a phone held sideways (T146) nothing scrolls behind the mini player on Home and Podcasts: the list beside the rail runs the whole height, and the mini player stands at the bottom right under the column that stands still (Your Mix, or Carry on), which ends above it. The round buttons stand still at the top of that column. Other sideways pages keep the card at the same place, and what is under it can scroll clear.
 12. **Search sits by the thumb.** On Search and Library the bar's panel grows by one row, on top, with the search box; while typing, the box sits right above the keyboard. No search box or icon at the top of a page.
 13. **What was pressed moves while it loads.** Only after a fifth of a second, only until the music starts or the try fails: Mural bounces, Slate lifts off the wall. Use `movesWhileWaiting` (`PressWait.kt`). Pages that open at once need nothing.
 

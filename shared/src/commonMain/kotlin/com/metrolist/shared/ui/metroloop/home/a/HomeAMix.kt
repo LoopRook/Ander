@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -100,6 +102,7 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.sidewaysTouch
 import com.metrolist.shared.ui.metroloop.home.starterCover
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
@@ -114,9 +117,8 @@ private const val PRESS_UP_MS = 280
 private const val PRESS_SCALE = 0.95f
 private const val REVERT_AFTER_MS = 15_000L
 private const val SIDEWAYS_TITLE_LEFT = 18f
-private const val SIDEWAYS_TITLE_TOP = 16f
-private const val SIDEWAYS_TITLE_WIDTH = 362f
 private const val SIDEWAYS_TITLE_HEIGHT = 92f
+private const val SIDEWAYS_TITLE_SP = 58f
 private const val TITLE_LEFT = 20f
 private const val TITLE_TOP = 106f
 private const val TITLE_DROP = 14f
@@ -215,7 +217,7 @@ fun HomeAMix(
     val progress: () -> Float = { if (pose.sideways) 0f else shrinkProgress(area.scrollUnits()) }
     Box(Modifier.fillMaxSize()) {
         // Composed first so TalkBack reads the title, the sentence, the numbers and play before the covers; zIndex sets what is drawn on top.
-        if (pose.sideways) MixASidewaysTitle(look, area, ppu) else MixATitle(look, area, ppu, progress)
+        if (area.sideways != null) MixASidewaysTitle(look, metrics, area.sideways) else MixATitle(look, area, ppu, progress)
         MixAWhy(
             leader = leader,
             names = covers.map { it.name },
@@ -316,6 +318,8 @@ private fun MixACover(
         }
     val leadingState = stringResource(Res.string.metroloop_homea_mix_leading)
     val boxDp = area.metrics.dp(COVER_BOX)
+    // MetroLoop: T146 what is drawn here is moved by its layer, which does not mirror on its own as the sideways parts beside it do.
+    val mirrored = pose.sideways && LocalLayoutDirection.current == LayoutDirection.Rtl
     val tap =
         if (canTap) {
             Modifier
@@ -340,7 +344,7 @@ private fun MixACover(
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = k
                 scaleY = k
-                translationX = slot.x * ppu
+                translationX = (if (mirrored) COVER_BOX - slot.x - slot.size else slot.x) * ppu
                 translationY = (slot.y + if (pose.sideways) 0f else mixAPinOffset(area.scrollUnits())) * ppu
             },
     ) {
@@ -353,7 +357,7 @@ private fun MixACover(
                     // The shape follows the slot the cover sits in, and changes the moment it takes a new one.
                     shape = shapeOf(pose.slot(0f, position).shape)
                     clip = true
-                }.then(tap),
+                }.then(if (pose.sideways) Modifier else tap),
         ) {
             if (noPicture) {
                 HomeBMissingCover(artist.name, look, RectangleShape, boxDp, Modifier.fillMaxSize())
@@ -366,6 +370,19 @@ private fun MixACover(
                 )
             }
         }
+    }
+    if (pose.sideways) {
+        // MetroLoop: T146 a finger needs 48 dp, so the tap has its own box around the cover's place.
+        val slot = pose.slot(0f, position)
+        val touch = sidewaysTouch(slot.size, area.metrics.scale, pose.touchMost)
+        val out = (touch - slot.size) / 2f
+        Box(
+            Modifier
+                .offset(area.metrics.dp(slot.x - out), area.metrics.dp(slot.y - out))
+                .size(area.metrics.dp(touch))
+                .zIndex(if (position == 0) 1f else 2f)
+                .then(tap),
+        )
     }
 }
 
@@ -405,36 +422,48 @@ private fun MixATitle(
     )
 }
 
-/** T138: "Your Mix" on one line over the covers' tops, as big as fits the left column. */
+/** T138, T146: "Your Mix" on one line beside the round buttons, level with them, as big as fits there. */
 @Composable
 private fun MixASidewaysTitle(
     look: HomeLook,
-    area: HomeASlotArea,
-    ppu: Float,
+    metrics: HomeAMetrics,
+    area: SidewaysArea,
+) = HomeASidewaysTitle(stringResource(Res.string.metroloop_picks_mix), look, metrics, area, Modifier.zIndex(4f))
+
+/** A title of the fixed column, left of the round buttons with its letters' middle on their line. */
+@Composable
+internal fun HomeASidewaysTitle(
+    text: String,
+    look: HomeLook,
+    metrics: HomeAMetrics,
+    area: SidewaysArea,
+    modifier: Modifier = Modifier,
 ) {
-    val metrics = area.metrics
+    val ppu = LocalDensity.current.density * metrics.scale
     val shadow = if (look.isDark && !look.isCustom) Shadow(Color(0x55000000), Offset(0f, 2f * ppu), 26f * ppu) else null
-    BasicText(
-        stringResource(Res.string.metroloop_picks_mix),
-        modifier =
-            Modifier
-                .offset(metrics.dp(SIDEWAYS_TITLE_LEFT), metrics.dp(SIDEWAYS_TITLE_TOP))
-                .size(metrics.dp(SIDEWAYS_TITLE_WIDTH), metrics.dp(SIDEWAYS_TITLE_HEIGHT))
-                .zIndex(4f)
-                .semantics { heading() },
-        style =
-            TextStyle(
-                color = look.accent,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Black,
-                fontSize = 72.sp,
-                letterSpacing = (-0.065).em,
-                shadow = shadow,
-            ),
-        maxLines = 1,
-        softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp, stepSize = 2.sp),
-    )
+    Box(
+        modifier
+            .offset(metrics.dp(SIDEWAYS_TITLE_LEFT), metrics.dp(area.titleLine - SIDEWAYS_TITLE_HEIGHT / 2f))
+            .size(metrics.dp((area.titleEnd - SIDEWAYS_TITLE_LEFT).coerceAtLeast(0f)), metrics.dp(SIDEWAYS_TITLE_HEIGHT)),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicText(
+            text,
+            modifier = Modifier.semantics { heading() },
+            style =
+                TextStyle(
+                    color = look.accent,
+                    fontFamily = homeFontFamily(),
+                    fontWeight = FontWeight.Black,
+                    fontSize = SIDEWAYS_TITLE_SP.sp,
+                    letterSpacing = (-0.065).em,
+                    shadow = shadow,
+                ),
+            maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = SIDEWAYS_TITLE_SP.sp, stepSize = 1.sp),
+        )
+    }
 }
 
 /**
@@ -617,18 +646,22 @@ private fun MixAPlay(
         }
     val source = remember { MutableInteractionSource() }
     val press by pressScale(source, area.animationsOn)
+    // MetroLoop: T146 sideways the touch area may be bigger than the button; upright they are the same.
+    val touch = sidewaysTouch(pose.playSize, metrics.scale, pose.touchMost)
+    val out = (touch - pose.playSize) / 2f
     Box(
         Modifier
-            .offset(metrics.dp(pose.playLeft), metrics.dp(pose.playTop))
-            .size(metrics.dp(pose.playSize))
+            .offset(metrics.dp(pose.playLeft - out), metrics.dp(pose.playTop - out))
+            .size(metrics.dp(touch))
             .zIndex(3f)
+            .clickable(enabled = enabled, interactionSource = source, indication = null, role = Role.Button, onClick = onPlay)
+            .semantics { contentDescription = label }
+            .padding(metrics.dp(out))
             .graphicsLayer {
                 scaleX = press
                 scaleY = press
                 alpha = if (enabled) 1f else 0.4f
-            }.background(look.accent, CircleShape)
-            .clickable(enabled = enabled, interactionSource = source, indication = null, role = Role.Button, onClick = onPlay)
-            .semantics { contentDescription = label },
+            }.background(look.accent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

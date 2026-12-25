@@ -92,7 +92,8 @@ private const val PILL_CONTRAST = 1.5
 
 /**
  * How wide the search field is in a window [rowDp] wide without its cutouts, beside a rail that takes [startDp]: from the rail to a
- * gap before the mini player's card ([sidewaysCardWidth]), which keeps its place at the row's end. Without music a small phone's
+ * gap before the mini player's card ([sidewaysCardWidth]), which keeps its place at the row's end. Beside the rail that is as wide as
+ * the page's left part (T146). Without music a small phone's
  * field grows into the card's empty place.
  */
 fun sidewaysSearchWidth(

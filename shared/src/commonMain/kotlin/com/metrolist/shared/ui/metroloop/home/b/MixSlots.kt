@@ -61,24 +61,29 @@ private val CubeFront =
         slot(314f, 552f, 66f, 40f, rotateY = -30f),
     )
 
-// T138: the same places in the 384 x 337 left column of a phone held sideways, from the approved mockup: the leader, one cover
+// T138: the same places in the 384 x 337 fixed column of a phone held sideways, from the approved mockup: the leader, one cover
 // behind it, and in Floating panels and Cubes three front covers beside it where Names has its wheel.
 private const val SIDEWAYS_LEAD_SIZE = 180f
 private val SidewaysLead = slot(120f, 184f, SIDEWAYS_LEAD_SIZE, 10f)
 private val SidewaysBack = slot(44f, 154f, 100f, -70f)
 private val SidewaysHidden = slot(120f, 184f, 60f, -200f, shown = false)
+
+// T146: below the round buttons, down the column's right side beside the panel (MixBSidewaysFronts).
 private val SidewaysFloatingFront =
     listOf(
-        slot(334f, 48f, 66f, 20f),
+        slot(342f, 118f, 60f, 20f),
         slot(264f, 150f, 66f, 32f),
-        slot(342f, 160f, 60f, 26f),
+        slot(342f, 218f, 60f, 26f),
     )
 private val SidewaysCubeFront =
     listOf(
-        slot(334f, 44f, 48f, 40f, rotateY = 24f),
-        slot(262f, 124f, 48f, 40f, rotateY = -14f),
-        slot(342f, 152f, 48f, 40f, rotateY = -30f),
+        slot(342f, 118f, 48f, 40f, rotateY = 24f),
+        slot(264f, 142f, 48f, 40f, rotateY = -14f),
+        slot(342f, 232f, 48f, 40f, rotateY = -30f),
     )
+
+/** T146: how big a sideways cover's touch area may get: two of them, or one and the round buttons, never meet. */
+internal const val MIX_SIDEWAYS_COVER_TOUCH_MOST = 72f
 
 /** T138: how wide the name under a sideways front cover may get: narrow enough that no cover or other name stands on it. */
 internal const val MIX_SIDEWAYS_LABEL_WIDTH = 76f

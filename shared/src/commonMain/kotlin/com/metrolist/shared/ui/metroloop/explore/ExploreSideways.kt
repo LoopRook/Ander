@@ -47,7 +47,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
-import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_WIDTH
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LIST_WIDTH
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_PAGE_WIDTH
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
@@ -71,8 +71,8 @@ internal fun exploreSidewaysScale(
     windowHeightDp: Float,
 ): Float = minOf(sidewaysScaleCap(windowHeightDp), pageWidthDp / SIDEWAYS_PAGE_WIDTH)
 
-/** The left part's width in dp: Home's share, so the mini player's card lines up with the right part on both pages. */
-internal fun exploreSidewaysLeft(pageWidthDp: Float): Float = pageWidthDp * SIDEWAYS_LEFT_WIDTH / SIDEWAYS_PAGE_WIDTH
+/** The left part's width in dp: Home's list (T146), so the mini player's card stands under the right part on both pages. */
+internal fun exploreSidewaysLeft(pageWidthDp: Float): Float = pageWidthDp * SIDEWAYS_LIST_WIDTH / SIDEWAYS_PAGE_WIDTH
 
 /** Two parts side by side that scroll on their own: both keep their place for the life of the app. */
 @Composable

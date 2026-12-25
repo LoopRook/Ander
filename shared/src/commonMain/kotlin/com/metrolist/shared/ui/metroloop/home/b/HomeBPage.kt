@@ -145,7 +145,7 @@ fun HomeBPage(
     // T136: December's "Your year so far" card; null when it is not December, was swiped away, or has nothing to tell.
     recap: RecapCard? = null,
 ) {
-    // MetroLoop: T138 a phone held sideways: Your Mix stands on the left, the rest scrolls on the right.
+    // MetroLoop: T138 a phone held sideways: the parts scroll on the left, Your Mix stands still on the right (T146).
     if (LocalAnderHomeSideways.current) {
         HomeBSidewaysPage(
             state,

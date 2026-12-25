@@ -85,7 +85,7 @@ private val CaptionReason = Color(0xFF4A4D55)
 private val CaptionShadowLight = Color(0x382A2C33)
 private val CaptionShadowDark = Color(0xAA000000)
 
-/** A heading of the right column: the style's own weight, one line. */
+/** A heading of the list: the style's own weight, one line. */
 @Composable
 internal fun SidewaysHeading(
     text: String,
@@ -107,14 +107,13 @@ internal fun SidewaysHeading(
     )
 }
 
-/** [width] is the column's width in design units and [scale] what one is in dp. The heading may be [headingWidth] wide. */
+/** [width] is the column's width in design units and [scale] what one is in dp. */
 @Composable
 internal fun SidewaysNew(
     releases: List<NewRelease>,
     look: HomeLook,
     scale: Float,
     width: Float,
-    headingWidth: Float,
     actions: HomeBActions,
 ) {
     if (releases.isEmpty()) return
@@ -126,7 +125,7 @@ internal fun SidewaysNew(
         SidewaysHeading(
             stringResource(Res.string.metroloop_homeb_new_heading).replaceFirstChar { it.titlecase() },
             look,
-            Modifier.offset(x = units(LEFT)).width(units(headingWidth)),
+            Modifier.offset(x = units(LEFT)).width(units(width - 2 * LEFT)),
         )
         LazyRow(
             state = listState,

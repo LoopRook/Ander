@@ -8,8 +8,11 @@ package com.metrolist.shared.ui.metroloop.home.b
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -352,15 +355,27 @@ internal fun PodcastPlayButton(
     metrics: HomeBMetrics,
     actions: HomeBPodcastActions,
     iconSize: Dp = 50.dp,
+    /** T146: how much the touch area reaches out of the button on every side, in design units. */
+    touchOut: Float = 0f,
 ) {
     val description = stringResource(Res.string.metroloop_podcast_play, episode.song.title)
+    val source = remember { MutableInteractionSource() }
+    val touch =
+        place.copy(
+            left = place.left - touchOut,
+            top = place.top - touchOut,
+            width = place.width + 2 * touchOut,
+            height = place.height + 2 * touchOut,
+        )
     Box(
         Modifier
-            .podcastDepth(place, originY, metrics)
+            .podcastDepth(touch, originY, metrics)
             .zIndex(place.z)
-            .homeBPanel(look, fill = look.accent)
             .semantics { contentDescription = description }
-            .clickable(role = Role.Button, onClick = { actions.play(episode.song) }),
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = { actions.play(episode.song) })
+            .padding(metrics.dp(touchOut))
+            .homeBPanel(look, fill = look.accent)
+            .indication(source, LocalIndication.current),
         contentAlignment = Alignment.Center,
     ) {
         Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(iconSize))
