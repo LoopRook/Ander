@@ -731,9 +731,10 @@ Rules:
 - **Layout option off:** the Metrolist layout keeps its own sideways controls, but the chosen song-change transition plays on the cover.
 - **Player menu:** always the last button of the action row, so it does not move when the lyrics open. Cast stands before it; the
   audio/video switch is in the menu.
-- **Immersive:** `sidewaysArtWidthPx` makes the art as tall as the window, from the window's edge (under a cutout) to the start of the
-  deck's text. A square cover loses a strip at the top and bottom, never at the sides, and fades toward the deck. Right to left it is
-  mirrored. The outer fade is on the whole layer, so a cover sliding in on a song change never shows its edge beside the title. Over Mist it uses the ordinary fade, because Mist's melt follows the upright art.
+- **Immersive:** `sidewaysArtWidthPx` makes the art as tall as the window and, since T147, as wide as it is tall, from the window's edge
+  (under a cutout). A square cover is shown whole, sharp to three quarters of its width, and fades toward the deck. Right to left it is
+  mirrored. The outer fade is on the whole layer, so a cover sliding in on a song change never shows its edge beside the title. Over Mist
+  it uses the ordinary fade, because Mist's melt follows the upright art.
 - **Queue open:** the deck puts a small cover beside the title (`MetroLoopSideways.BesideQueue`, an early branch in
   `TabletPlayerContent`), because Metrolist's 160 dp cover above the title leaves a sideways phone no room for the seek bar and the
   controls. With the lyrics or a video open there it keeps Metrolist's scrolling column. The small cover takes no swipes or taps.
@@ -749,6 +750,27 @@ Rules:
 - **Not changed:** the full-screen lyrics and the moving Canvas cover keep Metrolist's own overlay controls sideways.
 
 Merge note: a new control in Metrolist's `LandscapePlayerContent` shows up in the Ander deck only if it is added to `MetroLoopSideways`.
+
+### T147: bigger sideways deck, Next line and resting poster (upstream hooks)
+
+| File | Hook | What it does |
+|---|---|---|
+| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T147` | `LandscapePlayerContent`: `titleStyle`, `artistStyle` and `timeStyle` give the bigger words, null keeps Metrolist's. The row of both columns moves down by its bottom padding while there is a Next line. |
+| `shared/.../ui/player/PlayerScreen.kt` | `// MetroLoop: T147` | `mlScene.RunResting(...)` runs the wait; `restingWatch` on the root box sees every touch and key; `controlsAlpha()` in the content's layer; `mlSideways?.RestingPoster(...)` above the content and under the sheets and menus. A new menu or sheet of the player belongs in `menuOpen`. |
+| `shared/.../ui/player/PlayerPlatform.kt`, `androidApp/.../AndroidPlayerPlatform.kt` | `// MetroLoop: T147` | `needsSteadyControls()`: a screen reader, or on Android any enabled accessibility tool (`SteadyControls.kt`). |
+| `shared/.../ui/components/PlayerArtworkPrefetch.kt` | `// MetroLoop: T147` | `nextQueueIndex` is `internal` instead of `private`: the Next line names the song the queue itself would play. |
+| `shared/.../settings/Settings.kt` | `// MetroLoop: T147` | `metroLoopRestingPoster`, on by default, outside the presets. |
+
+Rules:
+
+- **Sizes:** `sidewaysFullDeckSizes` uses the bigger sizes only where the whole deck fits the window's height that way
+  (`sidewaysDeckHeight`, which follows the font size) and the pane is at least 320 dp wide. Everything else, and the deck beside the open
+  queue, keeps T134's sizes.
+- **Next line:** in the room that is left, 40 dp at most. The room is kept while nothing follows, so the buttons do not move. Hidden for
+  a Listen Together guest, while one song repeats, after the last song, and while the rest of a radio is not loaded (`nextUp`).
+- **Status bar:** with Immersive it stays hidden sideways with the lyrics open too (`hidesStatusBarOnly`), and the deck does not keep its
+  room. Before, opening the lyrics would have made the deck smaller.
+- **Resting poster:** `restingAllowed` lists every reason not to show it. See "Resting poster" in design-language.md.
 
 ### T92: no Metrolist crash reporting or support prompt on Android
 
