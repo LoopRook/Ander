@@ -89,7 +89,7 @@ internal class RecapBlend(
     override fun resumeMs(
         songId: String,
         positionMs: Long,
-    ): Long = analyses[songId]?.let { beatBefore(it, positionMs) } ?: positionMs
+    ): Long = analyses[songId]?.let { beatBefore(it, positionMs) } ?: positionMs.coerceAtLeast(0L)
 
     override fun waitMs(
         playingId: String,

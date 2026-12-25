@@ -1,6 +1,7 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
 package com.metrolist.shared.ui.metroloop.recap
 
+import com.metrolist.shared.db.HistoryArtistCredit
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -116,6 +117,50 @@ class RecapSongsTest {
         val gone = year.copy(songItems = year.songItems.map { if (it.id == "s6") it.copy(isUnavailable = true) else it })
         assertEquals("s7", plays(story(gone)).getValue(RecapChapter.ARTISTS).id)
     }
+
+    @Test
+    fun anArtistWhoseOnlySongIsGoneKeepsIt() {
+        val year = recapYear().credit(1, 5).credit(6, 1)
+        val gone = year.copy(songItems = year.songItems.map { if (it.id == "s6") it.copy(isUnavailable = true) else it })
+        assertEquals("s6", plays(story(gone)).getValue(RecapChapter.ARTISTS).id, "it may be on the phone, or be back")
+    }
+
+    /** The second artist's page comes after the top artist's, and must not play the same song again. */
+    @Test
+    fun theSecondArtistsPageDoesNotRepeatThePageBefore() {
+        val songs = plays(story(recapYear().credit(1, 5).credit(6, 1, 2).credit(2, 5).credit(7, 2)))
+        assertEquals("s6", songs.getValue(RecapChapter.ARTISTS).id)
+        assertEquals("s7", songs.getValue(RecapChapter.MIX).id)
+    }
+
+    @Test
+    fun anArtistWithNothingToPlayGetsTheTopSong() =
+        assertEquals("s1", plays(story(recapYear().credit(1, 5))).getValue(RecapChapter.ARTISTS).id)
+
+    /** T145: an id that only stands in for a name says nothing about who it is. */
+    @Test
+    fun aSongWithAStandInIdIsFoundByName() {
+        val year = recapYear().credit(1, 5).credit(7, 1)
+        val named = year.copy(songItems = year.songItems.map { if (it.id == "s6") it.copy(artists = standIn) else it })
+        assertEquals("s6", plays(story(named)).getValue(RecapChapter.ARTISTS).id)
+    }
+
+    /** T145: the statistics' id leads nowhere, and only the library has the artist's name on its own. */
+    @Test
+    fun theLibrarysNamesCountToo() {
+        val year = recapYear().credit(1, 5)
+        val snapshot =
+            year.copy(
+                artists = listOf(year.artists.first().copy(id = "elsewhere")) + year.artists.drop(1),
+                songItems =
+                    year.songItems.map { if (it.id == "s6") it.copy(artists = listOf(ArtistTiny(null, "Artist 1, Guest"))) else it },
+            )
+        val data = RecapData(snapshot, credits = mapOf("s6" to listOf(HistoryArtistCredit("s6", "a1", "Artist 1", null))))
+        val story = RecapStory(data, recapRange(LocalDate(2026, 12, 22)), null, null, RecapChapter.entries.toList())
+        assertEquals("s6", plays(story).getValue(RecapChapter.ARTISTS).id)
+    }
+
+    private val standIn = listOf(ArtistTiny("LAabcdefgh", "Artist 1"))
 
     /** T139: an episode must not start talking. */
     @Test

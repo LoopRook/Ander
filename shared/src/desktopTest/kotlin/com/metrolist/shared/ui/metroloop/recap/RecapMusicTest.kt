@@ -1,18 +1,29 @@
 // MetroLoop (Metrolist fork), GPL-3.0.
 package com.metrolist.shared.ui.metroloop.recap
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.playback.automix.BeatGrid
+import com.metrolist.shared.playback.automix.TrackAnalysis
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.wrapped.SoundtrackBlend
 import com.metrolist.shared.ui.wrapped.WrappedAudioLibrary
 import com.metrolist.shared.ui.wrapped.WrappedAudioPlayer
 import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
+import com.metrolist.shared.ui.wrapped.rememberWrappedSoundtrack
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,6 +59,7 @@ class RecapMusicTest {
         var startedAt = 0L
         var closed = false
         var position = 10_000L
+        var broken = false
 
         override suspend fun prepare(path: String) {
             this.path = path
@@ -67,7 +79,10 @@ class RecapMusicTest {
             return true
         }
 
-        override fun positionMs(): Long? = position.takeUnless { closed }
+        override fun positionMs(): Long? {
+            check(!broken)
+            return position.takeUnless { closed }
+        }
 
         override fun setVolume(volume: Float) {
             loudness = volume
@@ -1089,6 +1104,199 @@ class RecapMusicTest {
             assertEquals(listOf("second"), sounding)
             turnTo(0)
             assertEquals("first" to 5_000L, voices.last().path to voices.last().startedAt)
+        }
+
+    /** T145: whatever the recap's player does, the user's own music comes back. */
+    @Test
+    fun aBrokenPlayerStillGivesOwnPlaybackBack() =
+        story(ownPlaying = true) {
+            open()
+            voices.last().broken = true
+            soundtrack.stop()
+            assertTrue(ownPlays)
+            assertFalse(soundtrack.enabled)
+            assertTrue(voices.last().closed)
+        }
+
+    @Test
+    fun aSongThatEndedJustBeforeTheMusicStoppedStartsAgain() =
+        story(blend = OnTheBeat(0)) {
+            open()
+            voices.last().position = 200_000
+            ends.last()()
+            soundtrack.stop()
+            music.tap()
+            settle()
+            assertEquals(2, voices.size)
+            assertEquals(5_000, voices.last().startedAt)
+        }
+
+    @Test
+    fun twoSongsThatEndInOneBlendBothStartAgain() =
+        story(blend = OnTheBeat(0, SLOW_MS)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > 0.1f }
+            for (n in 0..1) {
+                voices[n].position = 200_000
+                ends[n]()
+            }
+            settle()
+            assertEquals("second" to 5_000L, voices.last().path to voices.last().startedAt)
+            turnTo(0)
+            assertEquals("first" to 5_000L, voices.last().path to voices.last().startedAt)
+        }
+
+    /** The page is turned on in the moment that the quieter song ends. */
+    @Test
+    fun aSongThatEndsAsABlendIsLeftStartsAgain() {
+        songs = songs + song("third")
+        story(blend = OnTheBeat(0, SLOW_MS)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > voices[0].loudness }
+            voices[0].position = 200_000
+            ends[0]()
+            soundtrack.selectChapter(2, false)
+            settle()
+            turnTo(0)
+            assertEquals("first" to 5_000L, voices.last().path to voices.last().startedAt)
+        }
+    }
+
+    @Test
+    fun aSongTurnedPastInSilenceHasNoPlace() {
+        songs = songs + song("third")
+        story(blend = OnTheBeat(0)) {
+            open()
+            voices.last().position = 21_000
+            music.tap()
+            turnTo(1)
+            turnTo(2)
+            music.tap()
+            settle()
+            assertEquals(listOf("third"), sounding)
+            turnTo(1)
+            assertEquals("second" to 5_000L, voices.last().path to voices.last().startedAt)
+            turnTo(0)
+            assertEquals("first" to 21_000L, voices.last().path to voices.last().startedAt)
+        }
+    }
+
+    /** Turned to while the music was paused, and heard after it went on. */
+    @Test
+    fun aSongFirstHeardAfterAPauseHasAPlace() =
+        story(blend = OnTheBeat(0)) {
+            open()
+            music.tap()
+            turnTo(1)
+            music.tap()
+            settle()
+            voices.last().position = 33_000
+            turnTo(0)
+            turnTo(1)
+            assertEquals("second" to 33_000L, voices.last().path to voices.last().startedAt)
+        }
+
+    @Test
+    fun aSongThatDidNotMoveHasNoPlace() =
+        story(blend = OnTheBeat(0)) {
+            open()
+            turnTo(1)
+            voices.last().position = 0
+            turnTo(0)
+            turnTo(1)
+            assertEquals("second" to 5_000L, voices.last().path to voices.last().startedAt)
+        }
+
+    /** Both songs of a blend were heard, whichever goes on. */
+    @Test
+    fun stoppingInABlendKeepsBothPlaces() =
+        story(blend = OnTheBeat(0, SLOW_MS)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            blendUntil { voices.size == 2 && voices[1].loudness > 0.1f }
+            voices[0].position = 21_000
+            voices[1].position = 33_000
+            soundtrack.stop()
+            music.tap()
+            settle()
+            assertEquals("second" to 33_000L, voices.last().path to voices.last().startedAt)
+            turnTo(0)
+            assertEquals("first" to 21_000L, voices.last().path to voices.last().startedAt)
+        }
+
+    /** With the recap's own blend: a new song starts at its strong point, one that comes back on the beat where it stopped. */
+    @Test
+    fun aSongGoesOnFromABeatOfItsOwn() {
+        val beats =
+            object : RecapSongAnalyzer {
+                override suspend fun stored(song: SongItem) =
+                    TrackAnalysis(
+                        trackId = song.id,
+                        durationMs = 180_000,
+                        bpm = 120f,
+                        beatConfidence = 0.5f,
+                        beats = BeatGrid(250, 500f, List(355) { 0 }),
+                        audibleStartMs = 100,
+                        contentEndMs = 178_000,
+                    )
+
+                override suspend fun analyze(
+                    song: SongItem,
+                    path: String,
+                ): TrackAnalysis? = null
+            }
+        story(blend = RecapBlend(QUICK_MS, beats)) {
+            open()
+            voices.last().position = 21_000
+            turnTo(1)
+            assertEquals("second" to 250L, voices.last().path to voices.last().startedAt)
+            turnTo(0)
+            assertEquals("first" to 20_750L, voices.last().path to voices.last().startedAt)
+        }
+    }
+
+    /** T145: the places live in the soundtrack. Late numbers for the same year keep it, another year or Metrolist's Wrapped does not. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun everyStoryHasASoundtrackOfItsOwn() =
+        story {
+            var year by mutableStateOf<Int?>(2026)
+            var pages by mutableStateOf(songs)
+            val seen = mutableListOf<WrappedSoundtrack>()
+            val owner =
+                object : LifecycleOwner {
+                    override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+                }
+            val scene =
+                ImageComposeScene(10, 10) {
+                    CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                        val soundtrack = rememberWrappedSoundtrack(controller, pages, 0, false, story = year)
+                        SideEffect { if (seen.lastOrNull() !== soundtrack) seen += soundtrack }
+                    }
+                }
+            try {
+                var now = 0L
+
+                fun count(): Int {
+                    Snapshot.sendApplyNotifications()
+                    repeat(3) {
+                        now += 20_000_000L
+                        scene.render(now)
+                    }
+                    return seen.size
+                }
+                assertEquals(1, count())
+                pages = pages + song("late")
+                assertEquals(1, count())
+                year = 2027
+                assertEquals(2, count())
+                year = null
+                assertEquals(3, count())
+            } finally {
+                scene.close()
+            }
         }
 
     private fun Story.runCatchingShare() {

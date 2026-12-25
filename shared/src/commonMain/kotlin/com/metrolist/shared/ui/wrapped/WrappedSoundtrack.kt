@@ -25,8 +25,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
@@ -44,10 +46,11 @@ fun rememberWrappedSoundtrack(
     chapterSongs: List<SongItem>,
     chapter: Int,
     cycleExcerpts: Boolean,
+    story: Any? = null, // MetroLoop: T145 another story of Ander's gets a soundtrack of its own, which knows no places yet
 ): WrappedSoundtrack {
     val scope = rememberCoroutineScope()
     val currentSongs by rememberUpdatedState(chapterSongs)
-    val soundtrack = remember(controller) { WrappedSoundtrack(controller, { currentSongs }, scope) }
+    val soundtrack = remember(controller, story) { WrappedSoundtrack(controller, { currentSongs }, scope) }
     LaunchedEffect(soundtrack, controller) {
         controller.wrappedSoundtrackAllowed.collect { soundtrack.setAllowed(it) }
     }
@@ -113,7 +116,10 @@ class WrappedSoundtrack internal constructor(
     /** MetroLoop: T145 a song that was heard before goes on where it stopped; Metrolist's Wrapped starts it again. */
     internal var keepsPlaces = false
     private val places = mutableMapOf<String, Long>()
-    private var endedVoice = 0L
+
+    /** MetroLoop: T145 a song has a place once it was heard, until it ends. Desktop's player tells the end on a thread of its own. */
+    private val heardVoices = mutableSetOf<Long>()
+    private val endedVoices = MutableStateFlow(emptySet<Long>())
     private var allowed by mutableStateOf(false)
     private var playback by mutableStateOf(controller.state.value)
     val available: Boolean
@@ -269,14 +275,14 @@ class WrappedSoundtrack internal constructor(
     private fun endTransition() {
         val next = incoming
         if (blend != null && next != null && incomingGain > outgoingGain) {
-            keepPlace(player, activeIndex, activeVoice)
+            keepPlace(player, activeIndex, activeVoice) // MetroLoop: T145
             player?.close()
             player = next
             activeIndex = songIndex
             activeVoice = pendingVoice
             outgoingGain = incomingGain
         } else {
-            if (!incomingWaits) keepPlace(next, songIndex, pendingVoice)
+            keepPlace(next, songIndex, pendingVoice) // MetroLoop: T145
             next?.close()
             if (blend == null) outgoingGain = 1f
         }
@@ -291,9 +297,14 @@ class WrappedSoundtrack internal constructor(
         index: Int,
         voice: Long,
     ) {
-        if (!keepsPlaces || player == null) return
+        if (!keepsPlaces || player == null || voice !in heardVoices) return
         val song = sessionSongs.getOrNull(index)?.id ?: return
-        if (voice == endedVoice) places.remove(song) else player.positionMs()?.let { places[song] = it }
+        if (voice in endedVoices.value) {
+            places.remove(song)
+        } else {
+            // A player that is broken must not keep [stop] from giving the user's own playback back.
+            runCatching { player.positionMs() }.getOrNull()?.takeIf { it > 0 }?.let { places[song] = it }
+        }
     }
 
     /** MetroLoop: T136 the first song is there and about to sound. */
@@ -353,6 +364,9 @@ class WrappedSoundtrack internal constructor(
         paused = false
         player?.play()
         if (!incomingWaits) incoming?.play()
+        // MetroLoop: T145
+        if (player != null) heardVoices += activeVoice
+        if (incoming != null && !incomingWaits) heardVoices += pendingVoice
         resumed.complete(Unit)
     }
 
@@ -509,8 +523,8 @@ class WrappedSoundtrack internal constructor(
                     val current =
                         openPlayer(
                             {
+                                endedVoices.update { it + voice } // MetroLoop: T145 at once: the song may be left before the launch
                                 scope.launch {
-                                    if (session == sessionId) endedVoice = voice // MetroLoop: T145
                                     voiceTransition?.join()
                                     val currentTransition = transitionJob
                                     if (currentTransition !== voiceTransition) currentTransition?.join()
@@ -555,7 +569,10 @@ class WrappedSoundtrack internal constructor(
                     if (previous != null && !unheard) whilePaused()
                     incomingWaits = false
                     if (unheard || previous == null) playingSong = sessionSongs[index]
-                    if (!paused) current.play() // MetroLoop: T136
+                    if (!paused) { // MetroLoop: T136
+                        current.play()
+                        heardVoices += voice // MetroLoop: T145
+                    }
                     if (unheard) {
                         keepPlace(previous, activeIndex, activeVoice) // MetroLoop: T145
                         previous?.close()
@@ -634,6 +651,7 @@ class WrappedSoundtrack internal constructor(
         songId: String,
         turnedInSilence: Boolean,
     ): Long? {
+        // MetroLoop: T145 a song that was heard before goes on at its place
         val from = places[songId]?.let { blend.resumeMs(songId, it) } ?: blend.startMs(songId) ?: return null
         if (!next.startAt(from)) return null
         val playingId = sessionSongs.getOrNull(activeIndex)?.id
@@ -721,8 +739,12 @@ class WrappedSoundtrack internal constructor(
         sessionDownloadScope?.cancel()
         sessionDownloadScope = null
         sessionSlots = null
-        if (!incomingWaits) keepPlace(incoming, songIndex, pendingVoice) // MetroLoop: T145
+        // MetroLoop: T145
+        keepPlace(incoming, songIndex, pendingVoice)
         keepPlace(player, activeIndex, activeVoice)
+        heardVoices.clear()
+        endedVoices.value = emptySet()
+        incomingWaits = false
         incoming?.close()
         incoming = null
         runCatching { player?.close() }.onFailure { failed = true }

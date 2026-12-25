@@ -326,6 +326,28 @@ class RecapDataTest {
         }
     }
 
+    /** T145: with two ids, their own song still comes before a more heard one that only features them. */
+    @Test
+    fun anArtistWithTwoIdsPlaysTheirOwnSongBeforeAGuestSong() =
+        withTemporaryDatabase { database ->
+            database.dao().upsertArtistEntities(listOf("UCa", "UCb").map { ArtistEntity(id = it, name = "Star") })
+            database.addStar { song ->
+                database.dao().upsertSongArtists(listOf("UCa", "UCb").mapIndexed { place, id -> SongArtistMap(song, id, place) })
+            }
+            database.dao().upsertSongArtists(listOf("UCa", "UCb").mapIndexed { place, id -> SongArtistMap("s2", id, place + 1) })
+            assertEquals("Star" to "s5", database.topArtistsSong())
+        }
+
+    /** T145: song 2 is by somebody else called Star, whom the library knows by another id. */
+    @Test
+    fun aNamesakesSongIsNotTheTopArtists() =
+        withTemporaryDatabase { database ->
+            database.dao().upsertArtistEntities(listOf(ArtistEntity(id = "UCa", name = "Star")))
+            database.addStar { song -> database.dao().upsertSongArtists(listOf(SongArtistMap(song, "UCa", 0))) }
+            database.dao().upsertArtistEntities(listOf(ArtistEntity(id = "UC2", name = "Star", isLocal = true)))
+            assertEquals("Star" to "s5", database.topArtistsSong())
+        }
+
     /** T145: an artist stored as local has an id in the statistics, but none on their songs. */
     @Test
     fun theTopArtistsPageKnowsAnArtistStoredAsLocal() =

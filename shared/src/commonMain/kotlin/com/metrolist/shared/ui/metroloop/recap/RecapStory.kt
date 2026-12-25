@@ -11,6 +11,7 @@ import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.withoutHistoryArtistPlaceholder
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -182,9 +183,11 @@ private fun RecapData.songBy(
     val theirs = snapshot.songItems.filter { song -> credits(song).any { it.isOf(artist) } }
     // Two artists can share a name, so it decides alone only where the id leads nowhere.
     return theirs
-        .ifEmpty { snapshot.songItems.filter { song -> song.artists.any { it.name.isSameName(artist.name) } } }
+        .ifEmpty { snapshot.songItems.filter { song -> credits(song).any { it.name.isSameName(artist.name) } } }
         .minByOrNull { song ->
-            val own = listOf(song.artists, stored(song)).any { all -> all.any { it.isOf(artist) && it.name.isSameName(all.first().name) } }
+            // By name: YouTube gives some artists two ids, and a song can have both.
+            val leads = listOfNotNull(song.artists.firstOrNull(), credits[song.id]?.firstOrNull()?.let { ArtistTiny(it.id, it.name) })
+            val own = credits(song).any { credit -> credit.isOf(artist) && leads.any { it.name.isSameName(credit.name) } }
             val repeats =
                 when (song.id) {
                     before -> 2
@@ -199,9 +202,15 @@ private fun RecapData.songBy(
  * A song's artists with every id they are known by. The song itself is not enough: it has no id for an artist that is stored as
  * local, nor for one that its last play names differently ("A, B" in one piece), and the statistics rank the artist by that id.
  */
-private fun RecapData.credits(song: SongItem): List<ArtistTiny> = song.artists + stored(song)
+private fun RecapData.credits(song: SongItem): List<ArtistTiny> {
+    val stored = credits[song.id].orEmpty().map { ArtistTiny(it.id.realArtistId(), it.name) }
+    val shown = song.artists.map { it.copy(id = it.id.realArtistId()) }
+    // A name without an id would match everyone who is called that; the library may know who it is.
+    return stored + shown.filter { artist -> artist.id != null || stored.none { it.id != null && it.name.isSameName(artist.name) } }
+}
 
-private fun RecapData.stored(song: SongItem): List<ArtistTiny> = credits[song.id].orEmpty().map { ArtistTiny(it.id, it.name) }
+/** Null for an id that only stands in for a name, as in the statistics. */
+private fun String?.realArtistId(): String? = withoutHistoryArtistPlaceholder()?.takeUnless { it.startsWith("LA") }
 
 private fun ArtistTiny.isOf(artist: HistoryArtistStatistic): Boolean =
     if (artist.id != null && id != null) id == artist.id else name.isSameName(artist.name)

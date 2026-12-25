@@ -75,6 +75,13 @@ class RecapBlendTest {
     }
 
     @Test
+    fun aSongWithoutBeatsGoesOnWhereItStoppedAndNeverBeforeItsStart() {
+        val blend = RecapBlend(analyzer = null)
+        assertEquals(21_000L, blend.resumeMs("s", 21_000))
+        assertEquals(0L, blend.resumeMs("s", -5))
+    }
+
+    @Test
     fun theStartDelayFollowsWhatIsMeasuredButNoHiccup() {
         assertEquals(80L, nextStartDelay(60, 700, 580))
         // Not moved yet, moved too far, and far too slow: none of it is this phone's delay.
