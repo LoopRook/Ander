@@ -91,6 +91,7 @@ internal class RecapMusic(
         // T148
         soundtrack.places = kept.places
         soundtrack.restsAtEnd = true
+        soundtrack.mayWake = { !phoneBusy() }
     }
 
     val playing: Boolean get() = soundtrack.enabled && !soundtrack.paused
@@ -99,6 +100,9 @@ internal class RecapMusic(
 
     /** T143: the song that is heard, or that is paused; null while the music is off. */
     val song: SongItem? get() = soundtrack.playingSong
+
+    /** T148: whether the line says that the song is paused; under its menu it says what it said before. */
+    val showsPaused: Boolean get() = !playing && !(menuOpen && menuPaused)
 
     /** The pages wait under the menu, while the user goes somewhere from it, and until the music is there. */
     val storyWaits: Boolean get() = menuOpen || left || awaited
@@ -132,7 +136,11 @@ internal class RecapMusic(
         snapshotFlow { inFront() }.first { it }
         withTimeoutOrNull(PAGES_WAIT_MS) {
             val allowed = withTimeoutOrNull(ALLOWED_WITHIN_MS) { snapshotFlow { soundtrack.available }.first { it } } != null
-            if (allowed) snapshotFlow { soundtrack.playingSong != null || (tried() && !soundtrack.enabled) }.first { it }
+            if (allowed) {
+                snapshotFlow {
+                    soundtrack.playingSong != null || (tried() && (!soundtrack.enabled || soundtrack.paused))
+                }.first { it }
+            }
         }
     }
 
@@ -224,24 +232,27 @@ internal class RecapMusic(
     /** T148: the user is back from where they went from the story. */
     suspend fun comeBack(inFront: () -> Boolean) {
         val commands = kept.away ?: return
+        // Once only: when the app is left before the music is there, that ends it as usual.
+        kept.away = null
         // As after a share: not over what the user played meanwhile.
         if (!phoneBusy() && controller.playbackCommandGeneration == commands) startByItself(inFront)
-        kept.away = null
     }
 
     /** T148: the story starts over from its first page, with its music, also when that was paused or had ended. */
     suspend fun startOver(inFront: () -> Boolean) {
-        asked = true
+        if (!phoneBusy()) asked = true
         kept.places.clear()
-        // The page turns a moment later; the music already belongs to the first one.
-        soundtrack.selectChapter(0, false)
         when {
-            // During a call the story runs without music.
-            phoneBusy() -> Unit
+            // During a call it only gets the first song ready, and the story runs without music.
+            soundtrack.enabled -> {
+                soundtrack.startOver()
+            }
 
-            soundtrack.enabled -> soundtrack.startOver()
-
-            else -> startByItself(inFront)
+            !phoneBusy() -> {
+                // The page turns a moment later; the music already belongs to the first one.
+                soundtrack.selectChapter(0, false)
+                startByItself(inFront)
+            }
         }
     }
 

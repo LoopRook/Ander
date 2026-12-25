@@ -143,7 +143,7 @@ class RecapHeaderTest {
     @Test
     fun theLargestTextOnANarrowPhoneSaysPauseAndPlay() {
         assertEquals(mapOf("Pause" to true, "Watch again" to true), words(HomeStyle.HOME_A, 360, 1.3f, paused = false))
-        assertTrue(words(HomeStyle.HOME_A, 360, 1.3f, paused = true).values.all { it })
+        assertEquals(mapOf("Play" to true, "Watch again" to true), words(HomeStyle.HOME_A, 360, 1.3f, paused = true))
         assertEquals(mapOf("Pause music" to true, "Watch again" to true), words(HomeStyle.HOME_B, 360, 1.3f, paused = false))
     }
 

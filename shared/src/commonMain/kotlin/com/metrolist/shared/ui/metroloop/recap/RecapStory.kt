@@ -325,7 +325,11 @@ internal suspend fun updateRecapPlaylist(
     playlistMutation {
         database.withDatabaseTransaction {
             val dao = database.dao()
-            val playlist = checkNotNull(database.recapPlaylist(year))
+            val playlist = database.recapPlaylist(year)
+            // It was deleted while the recap was open.
+            if (playlist == null) return@withDatabaseTransaction database.addRecapPlaylist(year, name, songIds)
+            // It went to YouTube meanwhile.
+            if (playlist.browseId != null) return@withDatabaseTransaction
             val from = dao.nextPlaylistPosition(playlist.id)
             database.missing(playlist.id, songIds).forEachIndexed { index, id ->
                 dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = from + index))
@@ -364,15 +368,20 @@ internal suspend fun saveRecapPlaylist(
 ): Result<String> =
     playlistMutation {
         require(songIds.isNotEmpty())
-        val playlist = PlaylistEntity(id = recapPlaylistId(year), name = name, isLocal = true)
         database.withDatabaseTransaction {
-            if (database.recapPlaylist(year) == null) {
-                val dao = database.dao()
-                dao.insert(playlist)
-                songIds.forEachIndexed { index, id ->
-                    dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = index))
-                }
-            }
+            if (database.recapPlaylist(year) == null) database.addRecapPlaylist(year, name, songIds)
         }
-        playlist.id
+        recapPlaylistId(year)
     }
+
+private suspend fun MusicDatabase.addRecapPlaylist(
+    year: Int,
+    name: String,
+    songIds: List<String>,
+) {
+    val playlist = PlaylistEntity(id = recapPlaylistId(year), name = name, isLocal = true)
+    dao().insert(playlist)
+    songIds.distinct().forEachIndexed { index, id ->
+        dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = index))
+    }
+}

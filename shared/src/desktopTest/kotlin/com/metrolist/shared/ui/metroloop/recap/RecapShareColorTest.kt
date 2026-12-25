@@ -18,7 +18,10 @@ import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import java.awt.image.BufferedImage
@@ -30,6 +33,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 private const val COVER_SIZE = 3_000
 
@@ -49,20 +53,45 @@ class RecapShareColorTest {
         Settings.replaceSharedForTest(null)
     }
 
-    /** Runs [content] until [done], for 15 seconds at most. */
+    /**
+     * Runs [content] until [done]. The covers are read in their own time, however slow the computer is, while the story's clock
+     * stands still, so the longest wait for a color is never over.
+     */
     private fun show(
         done: () -> Boolean,
         content: @Composable () -> Unit,
-    ) {
-        val scene = ImageComposeScene(392, 800, Density(1f)) { MaterialTheme { content() } }
+    ) = runTest(timeout = 3.minutes) {
+        val scene = ImageComposeScene(392, 800, Density(1f), coroutineContext = coroutineContext) { MaterialTheme { content() } }
         try {
-            val start = System.nanoTime()
-            while (!done() && System.nanoTime() - start < 15_000_000_000L) {
-                scene.render(System.nanoTime() - start).close()
-                Thread.sleep(10)
+            var frame = 0L
+            while (!done()) {
+                scene.render(frame++ * 16_000_000L).close()
+                runCurrent()
+                Thread.sleep(5)
+                ensureActive()
             }
         } finally {
             scene.close()
+        }
+    }
+
+    /** What a page is colored with is waited for, and nothing else. */
+    @Test
+    fun onlyTheCoversThatColorThePageAreWaitedFor() {
+        val story = RecapStory(fullRecapYear(), recapRange(LocalDate(2026, 12, 22)), null, null)
+        val mural = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_A))
+        val slate = resolveHomeLook(HomeLookInput(style = HomeStyle.HOME_B))
+        for (chapter in RecapChapter.entries) assertEquals(emptyList(), story.tintCovers(chapter, slate), "$chapter")
+        // Many faces, and only the page's own cover colors it.
+        for (chapter in listOf(RecapChapter.COVER, RecapChapter.MIX)) {
+            assertEquals(listOfNotNull(story.cover(chapter)), story.tintCovers(chapter, mural), "$chapter")
+            assertEquals(emptyList(), story.tintCovers(chapter, mural.copy(isCustom = true)), "$chapter")
+        }
+        // Every row has the color of its own cover, and the chart that of the page's, whatever the background.
+        for (look in listOf(mural, mural.copy(isCustom = true))) {
+            for (chapter in listOf(RecapChapter.TRACKS, RecapChapter.MONTHS, RecapChapter.HOURS, RecapChapter.DAY)) {
+                assertEquals(story.pictures(chapter).toSet(), story.tintCovers(chapter, look).toSet(), "$chapter")
+            }
         }
     }
 

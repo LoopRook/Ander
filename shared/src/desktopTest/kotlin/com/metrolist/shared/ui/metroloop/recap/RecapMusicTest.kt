@@ -27,6 +27,8 @@ import com.metrolist.shared.ui.wrapped.rememberWrappedSoundtrack
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -51,6 +53,9 @@ class RecapMusicTest {
 
     private fun song(id: String) = SongItem(id, "Song $id", null, emptyList(), null)
 
+    /** Holds every player that is made while it is not done. */
+    private var preparing: CompletableDeferred<Unit>? = null
+
     private inner class Voice : WrappedAudioPlayer {
         var path = ""
         var sounds = false
@@ -65,6 +70,7 @@ class RecapMusicTest {
         override fun durationMs(): Long? = length
 
         override suspend fun prepare(path: String) {
+            preparing?.await()
             this.path = path
         }
 
@@ -1398,6 +1404,97 @@ class RecapMusicTest {
             assertFalse(music.playing)
             assertEquals(emptyList(), sounding)
             assertFalse(music.storyWaits)
+        }
+
+    /** The song that ended is no longer paused by the user, but a call still keeps the story silent. */
+    @Test
+    fun aCallAfterTheLastSongHasEndedKeepsTheStorySilent() {
+        fun rested(leave: Story.() -> Unit) =
+            story {
+                open()
+                soundtrack.selectChapter(1, false)
+                settle()
+                ends.last()()
+                settle()
+                phoneBusy = true
+                leave()
+                assertFalse(music.playing)
+                assertEquals(emptyList(), sounding)
+                assertFalse(music.storyWaits)
+                // After the call the button plays the page's song.
+                phoneBusy = false
+                music.tap()
+                settle()
+                assertTrue(music.playing)
+                assertEquals(listOf("first"), sounding)
+            }
+        rested { watchAgain() }
+        rested {
+            soundtrack.selectChapter(0, false)
+            settle()
+        }
+    }
+
+    /** The song is there and its player is being made: the user's own playback waits already, and nothing sounds yet. */
+    @Test
+    fun aPauseWhileTheFirstSongIsMadeReadyLetsThePagesGoOn() =
+        story {
+            preparing = CompletableDeferred()
+            scope { music.startByItself { inFront } }
+            repeat(5) { advance() }
+            assertTrue(music.storyWaits)
+            music.tap()
+            repeat(3) { advance() }
+            assertTrue(soundtrack.enabled)
+            assertFalse(music.playing)
+            assertFalse(music.storyWaits)
+            preparing?.complete(Unit)
+            settle()
+            assertEquals(emptyList(), sounding)
+        }
+
+    /** The app is left while the music is on its way back: that ends the music, as whenever the app is left. */
+    @Test
+    fun aReturnThatIsCutShortIsNotTriedAgain() =
+        story(ownPlaying = true) {
+            open()
+            music.leaveFor()
+            settle()
+            val (track, again) = rebuilt()
+            download = CompletableDeferred()
+            var back: Job? = null
+            scope {
+                back = currentCoroutineContext()[Job]
+                again.comeBack { true }
+            }
+            repeat(5) { advance() }
+            assertTrue(again.storyWaits)
+            back?.cancel()
+            track.stop()
+            repeat(3) { advance() }
+            assertFalse(again.storyWaits)
+            download?.complete(Unit)
+            scope { again.comeBack { true } }
+            repeat(30) { advance() }
+            assertFalse(again.playing)
+            assertTrue(ownPlays)
+        }
+
+    @Test
+    fun theLineUnderTheMenuSaysWhatItSaidBefore() =
+        story {
+            open()
+            assertFalse(music.showsPaused)
+            music.openMenu()
+            assertFalse(music.showsPaused, "it played")
+            music.menuClosed(goOn = true)
+            settle()
+            music.tap()
+            assertTrue(music.showsPaused)
+            music.openMenu()
+            assertTrue(music.showsPaused, "it was paused")
+            music.menuClosed(goOn = false)
+            assertEquals(null, sound.away, "paused music stays off after a trip")
         }
 
     /** The first page's time is counted from its first song on. */

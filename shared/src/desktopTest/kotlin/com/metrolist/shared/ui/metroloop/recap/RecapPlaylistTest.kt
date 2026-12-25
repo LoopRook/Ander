@@ -150,7 +150,10 @@ class RecapPlaylistTest {
         songs: List<String> = listOf("s1", "s2", "s3", "s4"),
     ) = recapSaveState(this, 2026, wholeYear, if (wholeYear) "Your 2026" else "2026 so far", "2026 so far", songs)
 
-    /** T148: the owner's own changes stay: a song they moved, added or took out before is not touched, only what is missing comes. */
+    /**
+     * T148: the owner's own order and songs stay, and what is missing comes after them. A song of the year that they took out
+     * themselves comes back: nothing tells it from one that was never there.
+     */
     @Test
     fun aSoFarPlaylistIsBroughtUpToDateAndKeepsTheUsersOrder() =
         withTemporaryDatabase { database ->
@@ -170,6 +173,54 @@ class RecapPlaylistTest {
                     .single()
             assertEquals("Your 2026", playlist.name)
             assertEquals(RecapSave.SAVED, database.offers())
+        }
+
+    /** Linked to YouTube, before the recap opened or while it was open. */
+    @Test
+    fun aPlaylistThatIsAlsoOnYouTubeIsLeftAlone() =
+        withTemporaryDatabase { database ->
+            database.addSongs(4)
+            saveRecapPlaylist(database, 2026, "2026 so far", listOf("s1")).getOrThrow()
+            val dao = database.dao()
+            dao.update(
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .copy(browseId = "PLinvented"),
+            )
+            assertEquals(RecapSave.SAVED, database.offers())
+            updateRecapPlaylist(database, 2026, "Your 2026", "2026 so far", listOf("s1", "s2")).getOrThrow()
+            assertEquals(listOf("s1"), database.songsOf(recapPlaylistId(2026)))
+            assertEquals(
+                "2026 so far",
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .name,
+            )
+        }
+
+    @Test
+    fun aPlaylistThatWasDeletedMeanwhileIsMadeAnew() =
+        withTemporaryDatabase { database ->
+            database.addSongs(4)
+            saveRecapPlaylist(database, 2026, "2026 so far", listOf("s1")).getOrThrow()
+            assertEquals(RecapSave.UPDATE, database.offers())
+            val dao = database.dao()
+            dao.delete(dao.allPlaylists().first().single())
+            updateRecapPlaylist(database, 2026, "Your 2026", "2026 so far", listOf("s3", "s2")).getOrThrow()
+            assertEquals(listOf("s3", "s2"), database.songsOf(recapPlaylistId(2026)))
+            assertEquals(
+                "Your 2026",
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .name,
+            )
+            assertEquals(RecapSave.SAVED, database.offers(songs = listOf("s3", "s2")))
         }
 
     @Test

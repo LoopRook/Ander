@@ -370,7 +370,7 @@ fun WrappedScreen(
     var lastFmFailed by remember(range, lastFmUser) { mutableStateOf(false) }
     var lastFmLoaded by remember(range, lastFmUser) { mutableStateOf(false) }
     LaunchedEffect(range, lastFmUser) {
-        if (lastFmUser.isNullOrBlank()) return@LaunchedEffect
+        if (lastFmUser.isNullOrBlank() || visit?.story != null) return@LaunchedEffect // MetroLoop: T148
         lastFmLoading = true
         lastFmFailed = false
         try {
@@ -421,6 +421,7 @@ fun WrappedScreen(
         }
     }
     LaunchedEffect(database, range) {
+        if (visit?.story != null) return@LaunchedEffect // MetroLoop: T148
         syncFailed = false
         try {
             val outcome = withTimeout(30_000) { database.refreshYouTubeHistory() }

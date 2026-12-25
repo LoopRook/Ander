@@ -13,6 +13,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.wrapped.ReleaseYears
 import com.metrolist.shared.ui.wrapped.localReleaseYears
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.AfterTest
@@ -23,8 +27,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val FRAME_MS = 20L
+
 /** T148: what the story waits for before it opens. */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class RecapReadyTest {
     private val today = LocalDate(2026, 12, 22)
 
@@ -34,39 +40,43 @@ class RecapReadyTest {
     @AfterTest
     fun tearDown() = Settings.replaceSharedForTest(null)
 
-    /** Runs [content] until [done] or for [ms]. */
+    /** Runs [content] until [done] or for [ms], on a clock of its own, and tells how long that was. */
     private fun show(
         ms: Long,
         done: () -> Boolean = { false },
         content: @Composable () -> Unit,
-    ) {
-        val scene = ImageComposeScene(392, 800, Density(1f)) { MaterialTheme { content() } }
-        try {
-            val start = System.nanoTime()
-            while (!done() && System.nanoTime() - start < ms * 1_000_000L) {
-                scene.render(System.nanoTime() - start).close()
-                Thread.sleep(10)
+    ): Long {
+        var now = 0L
+        runTest {
+            val scene = ImageComposeScene(392, 800, Density(1f), coroutineContext = coroutineContext) { MaterialTheme { content() } }
+            try {
+                while (!done() && now < ms) {
+                    scene.render(now * 1_000_000L).close()
+                    now += FRAME_MS
+                    advanceTimeBy(FRAME_MS)
+                    runCurrent()
+                }
+            } finally {
+                scene.close()
             }
-        } finally {
-            scene.close()
         }
+        return now
     }
 
     @Test
     fun theStoryOpensAtOnceWhenEverythingIsIn() {
         val visit = RecapVisit(recapRange(today))
-        show(2_000, { visit.story != null }) { FreezeRecap(visit, fullRecapYear(), ReleaseYears(), complete = true) }
+        val openedAfter = show(2_000, { visit.story != null }) { FreezeRecap(visit, fullRecapYear(), ReleaseYears(), complete = true) }
         assertNotNull(visit.story)
+        assertTrue(openedAfter <= 5 * FRAME_MS, "opened after $openedAfter ms")
     }
 
     @Test
     fun theStoryWaitsThreeSecondsForTheOtherPlaysAndNoLonger() {
         val visit = RecapVisit(recapRange(today))
-        val start = System.nanoTime()
-        show(8_000, { visit.story != null }) { FreezeRecap(visit, fullRecapYear(), ReleaseYears(), complete = false) }
-        val openedAfter = (System.nanoTime() - start) / 1_000_000L
+        val openedAfter = show(8_000, { visit.story != null }) { FreezeRecap(visit, fullRecapYear(), ReleaseYears(), complete = false) }
         assertNotNull(visit.story)
-        assertTrue(openedAfter in RECAP_SYNC_WAIT_MS - 50..RECAP_SYNC_WAIT_MS + 3_000, "opened after $openedAfter ms")
+        assertTrue(openedAfter in RECAP_SYNC_WAIT_MS..RECAP_SYNC_WAIT_MS + 5 * FRAME_MS, "opened after $openedAfter ms")
     }
 
     @Test

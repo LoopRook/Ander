@@ -34,11 +34,13 @@ import com.metrolist.shared.ui.metroloop.home.resolveHomeLook
 import com.metrolist.shared.ui.wrapped.ListeningAgeData
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
@@ -47,6 +49,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 private const val FRAME_MS = 20L
 private val playing = SongItem("s1", "Glass Weather", null, listOf(ArtistTiny(null, "Kestrel Bloom")), null)
@@ -69,6 +72,9 @@ class RecapPagesTest {
     private var again = 0
     private var screenReader by mutableStateOf(false)
     private var animated = false
+
+    /** Whether a drawn frame takes its time on the clock too. */
+    private var ownClock = false
 
     /** The phone's share sheet: takes the picture, and stays open as long as [sheet] is not done. */
     private suspend fun share(image: ImageBitmap): Boolean {
@@ -113,7 +119,7 @@ class RecapPagesTest {
                 nowMs += FRAME_MS
                 // Freed right away: a test draws thousands of frames, and the garbage collector does not see their size.
                 scene.render(nowMs * 1_000_000).close()
-                delay(1)
+                delay(if (ownClock) FRAME_MS else 1)
                 crash?.let { throw AssertionError("The pages crashed", it) }
             }
 
@@ -172,6 +178,7 @@ class RecapPagesTest {
     /** On both looks, with and without animations. */
     private fun open(
         chapters: List<RecapChapter>,
+        clock: (suspend CoroutineScope.() -> Unit) -> Unit = { runBlocking { it() } },
         test: suspend Page.() -> Unit,
     ) {
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {
@@ -180,7 +187,7 @@ class RecapPagesTest {
                 turns.clear()
                 animated = animationsOn
                 val look = resolveHomeLook(HomeLookInput(style = style, cover = Color(0xFF9FA8B8)))
-                runBlocking {
+                clock {
                     val scene =
                         ImageComposeScene(392, 820, coroutineContext = coroutineContext) {
                             val shown = story
@@ -519,18 +526,25 @@ class RecapPagesTest {
             assertTrue(third.red > 0.4f, "$third")
         }
 
+    /** On a clock of its own, which the drawn frames move, so that a slow computer changes nothing. */
     @Test
-    fun aShareThatFailedSaysSoOnlyForAWhile() =
-        open(all) {
+    fun aShareThatFailedSaysSoOnlyForAWhile() {
+        ownClock = true
+        open(all, clock = { runTest(timeout = 2.minutes) { it() } }) {
             if (!animated) return@open
             sheet = CompletableDeferred(false)
             goTo(RecapChapter.TIME)
             tapShare()
+            // The page's cover is looked for in its own time.
+            while (!reads("Try again")) {
+                Thread.sleep(5)
+                run(FRAME_MS)
+            }
+            run(2_500)
             assertTrue(reads("Try again"))
-            // On the clock on the wall, which the drawn frames run ahead of.
-            delay(4_200)
-            run(100)
-            assertEquals(false, reads("Try again"))
+            run(2_000)
+            assertFalse(reads("Try again"))
             sheet = null
         }
+    }
 }

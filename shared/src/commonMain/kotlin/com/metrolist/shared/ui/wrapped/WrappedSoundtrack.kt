@@ -125,6 +125,9 @@ class WrappedSoundtrack internal constructor(
     internal var rested by mutableStateOf(false)
         private set
 
+    /** MetroLoop: T148 whether a song that rests may give way to a page's song by itself; not during a call. */
+    internal var mayWake: () -> Boolean = { true }
+
     /** MetroLoop: T148 how loud the last song still is as it fades out. */
     private var endGain = 1f
     private var endJob: Job? = null
@@ -230,7 +233,7 @@ class WrappedSoundtrack internal constructor(
         this.cycleExcerpts = cycleExcerpts
         pendingSelection?.cancel()
         val wakes = rested && !isLastChapter() // MetroLoop: T148 the song rested by itself, so the page before it plays
-        if (wakes) wake()
+        if (wakes) endRest()
         if (enabled && prepared.isNotEmpty() && !cycleExcerpts) {
             val index = songIndexFor(value) ?: return
             if (wakes && index == songIndex) return changeSong(index, restart = true)
@@ -339,6 +342,11 @@ class WrappedSoundtrack internal constructor(
         rested = true
     }
 
+    /** The page's song plays instead of the one that rests, or waits, paused, for the user while the music may not start. */
+    private fun endRest() {
+        if (mayWake()) wake() else rested = false
+    }
+
     private fun wake() {
         rested = false
         paused = false
@@ -353,9 +361,17 @@ class WrappedSoundtrack internal constructor(
         // What plays now is left for good, as if it had ended.
         endedVoices.update { it + activeVoice + pendingVoice }
         places.clear()
-        if (paused) wake()
+        if (paused) endRest()
         changeSong(songIndexFor(0) ?: return, restart = true)
     }
+
+    /** Null while the player does not know it yet, or is broken. */
+    private fun timeLeft(): Long? =
+        runCatching {
+            val length = player?.durationMs()
+            val position = player?.positionMs()
+            if (length == null || position == null) null else length - position
+        }.getOrNull()
 
     private suspend fun fadeAtEnd() {
         while (true) {
@@ -365,7 +381,7 @@ class WrappedSoundtrack internal constructor(
                     if (last &&
                         incoming == null
                     ) {
-                        player?.let { runCatching { it.durationMs()!! - it.positionMs()!! }.getOrNull() }
+                        timeLeft()
                     } else {
                         null
                     }

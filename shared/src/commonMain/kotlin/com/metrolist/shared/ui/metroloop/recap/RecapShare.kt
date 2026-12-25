@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,6 +106,20 @@ internal fun RecapStory.pictures(chapter: RecapChapter): List<String> =
 
 private const val CROWD_AT_MOST = 10
 
+/**
+ * The covers whose colors [chapter] is drawn with. Slate takes none. On Mural the background has the color of the page's cover, unless
+ * the user chose one, and so have the charts; every row of a list has the color of its own cover.
+ */
+internal fun RecapStory.tintCovers(
+    chapter: RecapChapter,
+    look: HomeLook,
+): List<String> =
+    when {
+        look.style == HomeStyle.HOME_B -> emptyList()
+        chapter == RecapChapter.COVER || chapter == RecapChapter.MIX -> listOfNotNull(cover(chapter).takeUnless { look.isCustom })
+        else -> (listOfNotNull(cover(chapter)) + pictures(chapter)).distinct()
+    }
+
 /** A cover that cannot be read is left out: the page then draws what it draws for a song without one. */
 private suspend fun loadPictures(
     context: PlatformContext,
@@ -158,7 +173,13 @@ internal fun RecapShareCapture(
     LaunchedEffect(chapter) { pictures = loadPictures(context, shared.pictures(chapter)) }
     val ready = pictures ?: return
     // T148: a page is tinted with its covers' colors, which take a moment to read.
-    val colored = ready.keys.map { rememberCoverColour(it, Color.Unspecified) }.all { it.isSpecified }
+    val tints =
+        remember(ready, look) {
+            // One that could not be read has no color either.
+            val unread = shared.pictures(chapter) - ready.keys
+            shared.tintCovers(chapter, look) - unread.toSet()
+        }
+    val colored = tints.map { url -> key(url) { rememberCoverColour(url, Color.Unspecified) } }.all { it.isSpecified }
     var waited by remember(chapter) { mutableStateOf(false) }
     LaunchedEffect(chapter) {
         delay(COLOR_WAIT_MS)

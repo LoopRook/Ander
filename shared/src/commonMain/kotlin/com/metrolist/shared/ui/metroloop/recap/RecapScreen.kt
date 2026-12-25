@@ -206,8 +206,16 @@ internal fun AnderRecap(
             }
 
             RecapSave.SAVED -> {
-                music.leaveFor()
-                openPlaylist(recapPlaylistId(story.year))
+                scope.launch {
+                    if (isRecapPlaylistSaved(database, story.year)) {
+                        music.leaveFor()
+                        openPlaylist(recapPlaylistId(story.year))
+                    } else {
+                        // It was deleted meanwhile, so it can be saved again.
+                        behind = false
+                        saved = RecapSave.READY
+                    }
+                }
             }
 
             RecapSave.SAVING, RecapSave.UPDATING -> {
@@ -253,7 +261,7 @@ internal fun AnderRecap(
         shareImage = { image -> music.whileSharing { shareImage(image) } },
         nowPlaying =
             music.song?.let { song ->
-                RecapNowPlaying(song, paused = !music.playing && !music.menuOpen) {
+                RecapNowPlaying(song, paused = music.showsPaused) {
                     if (!music.menuOpen) {
                         music.openMenu()
                         songMenu(song, music)
