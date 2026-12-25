@@ -93,6 +93,13 @@ main{overflow-x:clip}
 .halo img{width:100%;height:100%;object-fit:cover}
 @media (max-width:1219px){.halo .l{display:none}}
 @media (max-width:899px){.halo{display:none}}
+/* download button (first release, v1.0.0): same dark-on-light pill as the picked buttons; red stays for play */
+.get{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:20px 0 6px}
+.dl{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:var(--r);background:var(--on);color:var(--onink);font-weight:700;text-decoration:none;box-shadow:0 14px 24px -8px var(--sh)}
+html[data-style=a] .dl{border-radius:999px;box-shadow:none}
+.dl:hover{filter:brightness(1.12)}
+.dl:active{transform:scale(.97)}
+.req{font-size:15px;color:var(--ink2)}
 .fact{font-size:clamp(17px,1.4vw,19px);line-height:1.45;margin:0 0 14px;max-width:30em}
 .phone{position:relative;overflow:hidden;width:410px;height:838px;border-radius:53px;box-shadow:0 34px 60px -14px var(--sh),0 6px 14px #0003}
 .phone iframe{color-scheme:normal;position:absolute;left:0;top:0;width:410px;height:838px;border:0;transform-origin:0 0;transform:scale(var(--s,1));background:transparent;display:block}
