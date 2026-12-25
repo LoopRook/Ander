@@ -128,7 +128,13 @@ class RecapSongsTest {
     /** The second artist's page comes after the top artist's, and must not play the same song again. */
     @Test
     fun theSecondArtistsPageDoesNotRepeatThePageBefore() {
-        val songs = plays(story(recapYear().credit(1, 5).credit(6, 1, 2).credit(2, 5).credit(7, 2)))
+        val year =
+            recapYear()
+                .credit(1, 5)
+                .credit(6, 1, 2)
+                .credit(2, 5)
+                .credit(7, 2)
+        val songs = plays(story(year))
         assertEquals("s6", songs.getValue(RecapChapter.ARTISTS).id)
         assertEquals("s7", songs.getValue(RecapChapter.MIX).id)
     }
