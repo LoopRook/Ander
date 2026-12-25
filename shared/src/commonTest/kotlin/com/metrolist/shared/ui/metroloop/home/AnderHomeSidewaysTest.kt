@@ -39,6 +39,8 @@ import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_LOWER
 import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_WIDTH
 import com.metrolist.shared.ui.metroloop.home.b.MixBSideways
 import com.metrolist.shared.ui.metroloop.home.b.MixBSidewaysFronts
+import com.metrolist.shared.ui.metroloop.home.b.PODCAST_LIST_HEADING_TOP
+import com.metrolist.shared.ui.metroloop.home.b.PODCAST_TIME_HEADING_TOP
 import com.metrolist.shared.ui.metroloop.home.b.PodcastPart
 import com.metrolist.shared.ui.metroloop.home.b.PodcastSection
 import com.metrolist.shared.ui.metroloop.home.b.TODAY_SIDEWAYS_HEIGHT
@@ -559,17 +561,31 @@ class AnderHomeSidewaysTest {
     }
 
     @Test
+    fun podcastsAskHowLongYouHaveGotFirst() {
+        val mural = HomeAPodcastPart.entries.map { HomeAPodcastSection(it, 0f, 100f) }
+        val slate = PodcastPart.entries.map { PodcastSection(it, 0f, 100f) }
+        val muralList = homeAPodcastSidewaysParts(mural)
+        val slateList = homeBPodcastSidewaysParts(slate)
+        inOrder(
+            muralList,
+            listOf(HomeAPodcastPart.HOW_LONG, HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO),
+        )
+        inOrder(slateList, listOf(PodcastPart.TIME, PodcastPart.SHOWS, PodcastPart.NEW_ACCOUNT, PodcastPart.POPULAR))
+        near(SIDEWAYS_HEADING_TOP, muralList.first().top)
+        near(SIDEWAYS_HEADING_TOP, slateList.first().top + PODCAST_TIME_HEADING_TOP)
+        // With no episode to offer the part is missing, and Your shows moves up to the buttons' line.
+        val muralWithout = homeAPodcastSidewaysParts(mural.filter { it.part != HomeAPodcastPart.HOW_LONG }).first()
+        val slateWithout = homeBPodcastSidewaysParts(slate.filter { it.part != PodcastPart.TIME }).first()
+        assertEquals(HomeAPodcastPart.SHOWS, muralWithout.part)
+        assertEquals(PodcastPart.SHOWS, slateWithout.part)
+        near(SIDEWAYS_HEADING_TOP, muralWithout.top)
+        near(SIDEWAYS_HEADING_TOP, slateWithout.top + PODCAST_LIST_HEADING_TOP)
+    }
+
+    @Test
     fun theListHoldsEveryPartButTheFixedOne() {
         inOrder(homeASidewaysParts(HomeAPart.entries.map { HomeASection(it, 0f, 100f) }), HomeAPart.entries - HomeAPart.MIX)
         inOrder(homeBSidewaysParts(HomeBPart.entries.map { HomeBSection(it, 0f, 100f) }), HomeBPart.entries - HomeBPart.MIX)
-        inOrder(
-            homeAPodcastSidewaysParts(HomeAPodcastPart.entries.map { HomeAPodcastSection(it, 0f, 100f) }),
-            listOf(HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO, HomeAPodcastPart.HOW_LONG),
-        )
-        inOrder(
-            homeBPodcastSidewaysParts(PodcastPart.entries.map { PodcastSection(it, 0f, 100f) }),
-            listOf(PodcastPart.SHOWS, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME, PodcastPart.POPULAR),
-        )
         // A first part that brings its own room above its heading still has that heading on the buttons' line.
         val web = homeASidewaysParts(listOf(HomeASection(HomeAPart.WEB, 0f, 100f))).single()
         near(SIDEWAYS_HEADING_TOP, web.top + PETALS_HEADING_TOP)

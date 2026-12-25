@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T138, T146: Slate's Home on a phone held sideways. Music: the parts scroll on the left, Your Mix stands still on the right.
- * Podcasts: Your shows and the rest on the left, the episode to carry on with on the right.
+ * Podcasts: How long have you got and the rest on the left, the episode to carry on with on the right.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -228,9 +228,9 @@ internal fun HomeBSidewaysPage(
 /** What the Today scene leaves free at the column's two sides. */
 private const val TODAY_SIDES = 27f
 
-/** The podcast side's list: Your shows first, as the approved mockup has it. */
+/** The podcast side's list: How long have you got first, then Your shows (the owner's order). */
 fun homeBPodcastSidewaysParts(sections: List<PodcastSection>): List<SidewaysPart<PodcastPart>> {
-    val order = listOf(PodcastPart.SHOWS, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME, PodcastPart.POPULAR)
+    val order = listOf(PodcastPart.TIME, PodcastPart.SHOWS, PodcastPart.NEW_ACCOUNT, PodcastPart.POPULAR)
     return sidewaysStack(
         order.mapNotNull { part -> sections.firstOrNull { it.part == part } }.map {
             val heading =

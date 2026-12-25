@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T138, T146: Mural's Home on a phone held sideways. Music: the parts scroll on the left, Your Mix stands still on the right.
- * Podcasts: Your shows and the rest on the left, Carry on on the right. The parts are the upright ones; only their places and a
+ * Podcasts: How long have you got and the rest on the left, Carry on on the right. The parts are the upright ones; only their places and a
  * few sizes differ ([SidewaysArea]).
  */
 
@@ -187,9 +187,9 @@ internal fun HomeASidewaysPage(
     }
 }
 
-/** The podcast side's list. Your shows comes first; with no show followed the new account part takes its place. */
+/** The podcast side's list. How long have you got comes first; with no show followed the new account part stands in for Your shows. */
 fun homeAPodcastSidewaysParts(sections: List<HomeAPodcastSection>): List<SidewaysPart<HomeAPodcastPart>> {
-    val order = listOf(HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO, HomeAPodcastPart.HOW_LONG)
+    val order = listOf(HomeAPodcastPart.HOW_LONG, HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO)
     return sidewaysStack(
         order.mapNotNull { part -> sections.firstOrNull { it.part == part } }.map {
             SidewaysPiece(it.part, it.height, PART_GAP, heading = 0f)
