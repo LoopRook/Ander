@@ -756,7 +756,9 @@ private fun WrappedReport(
         remember(snapshot, chapters, recapStory) {
             recapStory?.let(::recapChapterSongs) ?: wrappedChapterSongs(snapshot, chapters) // MetroLoop: T136
         }
-    val soundtrack = rememberWrappedSoundtrack(playbackController, chapterSongs, pager.settledPage, desktopLayout)
+    // MetroLoop: T145 a soundtrack belongs to one story
+    val soundtrack =
+        rememberWrappedSoundtrack(playbackController, chapterSongs, pager.settledPage, desktopLayout, story = recapStory?.year)
     var soundtrackStarted by rememberSaveable { mutableStateOf(false) }
     // The soundtrack starts by itself once, as soon as playback allows it; turning it off is respected.
     LaunchedEffect(soundtrack.available) {

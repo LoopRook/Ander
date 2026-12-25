@@ -85,6 +85,12 @@ internal class RecapBlend(
 
     override fun startMs(songId: String): Long? = analyses[songId]?.let(::strongPoint)
 
+    /** T145: on the beat it stopped at, so that it still meets the beat of the song before it. */
+    override fun resumeMs(
+        songId: String,
+        positionMs: Long,
+    ): Long = analyses[songId]?.let { beatBefore(it, positionMs) } ?: positionMs.coerceAtLeast(0L)
+
     override fun waitMs(
         playingId: String,
         positionMs: Long,
@@ -164,6 +170,19 @@ private fun weight(type: MixCandidateType): Float =
         MixCandidateType.PHRASE -> WEIGHT_PHRASE
         else -> 0f
     }
+
+/** The last beat of [song] until [positionMs]; null when its beats are unclear or none is close by. */
+internal fun beatBefore(
+    song: TrackAnalysis,
+    positionMs: Long,
+): Long? {
+    if (!song.beatsAreClear()) return null
+    return song
+        .beatTimesMs()
+        .lastOrNull { it <= positionMs }
+        ?.toLong()
+        ?.takeIf { positionMs - it <= MAX_WAIT_MS }
+}
 
 /** How long to hold the next song so it sounds on [playing]'s next beat; null when there is none close by. */
 internal fun waitForBeat(

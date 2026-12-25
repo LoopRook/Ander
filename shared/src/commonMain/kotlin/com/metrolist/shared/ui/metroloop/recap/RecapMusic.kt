@@ -65,6 +65,7 @@ internal class RecapMusic(
         // T139: every page can have a song of its own.
         soundtrack.songLimit = RecapChapter.entries.size
         soundtrack.queueMayGrow = true
+        soundtrack.keepsPlaces = true
         soundtrack.blend = blend
         soundtrack.onLeave = ::leave
     }

@@ -84,6 +84,8 @@ internal class RecapData(
     val artists: Int = snapshot.artists.size,
     /** The time of the songs by any of the five most heard artists; a song by two of them counts once. */
     val topArtistsMs: Long = 0L,
+    /** T145: each song's artists as the library stores them, in their order: the ids that [snapshot] ranks the artists by. */
+    val credits: Map<String, List<HistoryArtistCredit>> = emptyMap(),
 )
 
 /** Reads the year from [sinceMs] to [untilMs]. */
@@ -112,6 +114,7 @@ internal suspend fun MusicDatabase.recapData(
                 sessions = listeningSessions(sinceMs, untilMs, catalogArtistIds = true, kind = HistoryKind.MUSIC),
                 artists = artists.distinctBy { nameKey(it.name) }.size,
                 topArtistsMs = topArtistsMs(days, metadata),
+                credits = metadata.groupBy { it.songId },
             )
         }
     }
