@@ -134,8 +134,9 @@ class MetroLoopSidewaysPlanTest {
         assertFalse(sidewaysFullDeckSizes(351.dp, 368.7.dp, 5, Density(2.75f, 2f), showsNext = true).large, "the largest font size")
     }
 
+    // By the plan's own count; SidewaysDeckPiecesTest holds the real pieces against that count.
     @Test
-    fun theFullDeckNeverScrollsWhereTheHandSizesDoNot() {
+    fun theBiggerDeckAndTheNextLineStayWithinTheCountedHeight() {
         for (fontScale in listOf(1f, 1.15f, 1.3f, 1.5f, 2f)) {
             val density = Density(2.75f, fontScale)
             for (pane in 224..480 step 8) {

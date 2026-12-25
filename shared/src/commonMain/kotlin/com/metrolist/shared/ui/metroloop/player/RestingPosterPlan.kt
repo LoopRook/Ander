@@ -49,10 +49,19 @@ internal fun restingControlsAlpha(progress: Float): Float = 1f - (progress / 0.4
 
 internal fun restingPosterAlpha(progress: Float): Float = ((progress - 0.4f) / 0.6f).coerceIn(0f, 1f)
 
+/**
+ * Slate's change from the full-bleed cover to its panel. The cover waits until the panel comes and leaves later than the panel grows,
+ * so the picture never dims in between.
+ */
+internal fun restingFullBleedAlpha(progress: Float): Float = restingPosterAlpha(progress).let { 1f - it * it }
+
 private const val DRIFT_X_DP = 5f
 private const val DRIFT_Y_DP = 4f
 private const val DRIFT_X_MINUTES = 6f
 private const val DRIFT_Y_MINUTES = 9.5f
+
+/** How often the poster moves. A step is under half a dp. */
+internal const val RESTING_DRIFT_STEP_MS = 5_000L
 
 /** The furthest the poster ever is from its place. */
 internal const val RESTING_DRIFT_MAX_DP = DRIFT_X_DP
@@ -122,9 +131,13 @@ internal fun breaksAWord(
     return text[lineEnd - 1].isSpacedLetter() && text[lineEnd].isSpacedLetter()
 }
 
-private fun Char.isSpacedLetter(): Boolean = isLetterOrDigit() && code < FIRST_UNSPACED_SCRIPT
+private fun Char.isSpacedLetter(): Boolean = isLetterOrDigit() && code < FIRST_EAST_ASIAN && UnspacedScripts.none { code in it }
 
-private const val FIRST_UNSPACED_SCRIPT = 0x2E80
+/** Thai and Lao, Myanmar, Khmer. */
+private val UnspacedScripts = listOf(0x0E00..0x0EFF, 0x1000..0x109F, 0x1780..0x17FF)
+
+/** Chinese, Japanese and Korean start here. */
+private const val FIRST_EAST_ASIAN = 0x2E80
 
 /**
  * The song that plays after this one, for the deck's Next line, or null: nothing follows, the rest of a radio is not loaded yet,

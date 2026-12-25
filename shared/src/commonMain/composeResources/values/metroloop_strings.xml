@@ -19,6 +19,8 @@
     <string name="metroloop_immersive_artwork">Immersive artwork</string>
     <string name="metroloop_resting_poster">Resting poster when sideways</string>
     <string name="metroloop_resting_poster_desc">While music plays and you have not touched the phone for 15 seconds, the sideways player shows only the cover, the song and the time left. Tap anywhere to bring the controls back.</string>
+    <!-- What accessibility tools call a tap on the resting poster -->
+    <string name="metroloop_show_controls">Show the controls</string>
     <!-- "1:09 left", under the resting poster's progress line -->
     <string name="metroloop_time_left">%1$s left</string>
     <!-- "Next: Song · Artist" at the bottom of the sideways player. A tap opens the queue. -->

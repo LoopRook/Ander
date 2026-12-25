@@ -116,7 +116,7 @@ internal class MetroLoopSideways(
     /** Immersive's full-bleed art stands in for the cover card. With the queue open there is no room for it and the card is back. */
     val fullBleed: Boolean get() = style.immersiveCapable && !queueBeside
 
-    /** Same insets as Metrolist's (cutouts and bars on every side), plus the room of the status bar Immersive hides. */
+    /** Same insets as Metrolist's (cutouts and the bars that show, on every side). */
     val insetsModifier: Modifier get() = Modifier.windowInsetsPadding(insets)
 
     val titleWeight: FontWeight? get() = if (deck) FontWeight.Normal else null
@@ -368,7 +368,8 @@ internal class MetroLoopSideways(
         duration: Long,
         contentColor: Color,
     ) {
-        if (!deck || song == null) return
+        // Nothing below, the clock of the time left included, runs until the poster comes.
+        if (!deck || song == null || !scene.resting.onScreen) return
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val (left, right) = with(density) { insets.getLeft(this, direction).toDp() to insets.getRight(this, direction).toDp() }
@@ -387,6 +388,7 @@ internal class MetroLoopSideways(
             look = look,
             words =
                 RestingWords(
+                    key = song.id,
                     title = song.title,
                     artist = song.artists.joinToString(", ") { it.name },
                     coverUrl = song.displayThumbnail,
@@ -447,7 +449,10 @@ internal fun SidewaysDeckSizes.artistStyle(): TextStyle? =
 internal fun SidewaysDeckSizes.timeStyle(): TextStyle? =
     if (!large) null else MaterialTheme.typography.labelLarge.copy(fontSize = text.time, lineHeight = text.timeLine)
 
-/** MetroLoop: T147 what plays next, under the action row. A tap opens the queue. */
+/**
+ * MetroLoop: T147 what plays next, under the action row. A tap opens the queue. Compose lets a finger miss a small target by up to half
+ * of what it lacks to 48 dp, unless it hits another button, so this line answers to 48 dp while it looks smaller.
+ */
 @Composable
 internal fun SidewaysNextLine(
     title: String,

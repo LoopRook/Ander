@@ -58,14 +58,25 @@ class RestingPosterPlanTest {
     }
 
     @Test
+    fun thePictureNeverDimsWhileSlateSwapsTheCoverForItsPanel() {
+        assertEquals(1f, restingFullBleedAlpha(0f))
+        assertEquals(0f, restingFullBleedAlpha(1f))
+        for (i in 0..100) {
+            val panel = restingPosterAlpha(i / 100f)
+            val covered = panel + (1f - panel) * restingFullBleedAlpha(i / 100f)
+            assertTrue(covered >= 0.85f, "$covered at $i")
+        }
+    }
+
+    @Test
     fun itDriftsSlowlyAndNeverFar() {
         assertEquals(0f to 0f, restingDrift(0L))
         var before = restingDrift(0L)
         var reached = 0f
-        for (second in 1..3600) {
-            val now = restingDrift(second * 1000L)
+        for (step in 1..720) {
+            val now = restingDrift(step * RESTING_DRIFT_STEP_MS)
             assertTrue(abs(now.first) <= RESTING_DRIFT_MAX_DP && abs(now.second) <= RESTING_DRIFT_MAX_DP)
-            assertTrue(hypot(now.first - before.first, now.second - before.second) < 0.12f, "a jump at $second s")
+            assertTrue(hypot(now.first - before.first, now.second - before.second) < 0.5f, "a jump at step $step")
             reached = maxOf(reached, abs(now.first))
             before = now
         }
@@ -122,7 +133,10 @@ class RestingPosterPlanTest {
         assertFalse(breaksAWord("Harbour lights", 8))
         assertFalse(breaksAWord("Well-known", 5))
         assertFalse(breaksAWord("Harbour", 7), "the end of the title")
-        assertFalse(breaksAWord("夜の船", 1), "scripts without spaces break anywhere")
+        for (title in listOf("夜の船", "ทะเลกลางคืน", "ທະເລກາງຄືນ", "သင်္ဘောညပင်လယ်", "សមុទ្រពេលយប់")) {
+            for (end in 1 until title.length) assertFalse(breaksAWord(title, end), "$title is written without spaces")
+        }
+        assertTrue(breaksAWord("Гавань", 3), "Russian has spaces")
     }
 
     private fun state(

@@ -132,9 +132,9 @@ New with T147 (owner, 2026-12-24), and the first time the player follows the Hom
 | Progress | A line of 4 with round ends, in the color of the words | A line of 3 in the accent, square ends |
 | One fact | "1:09 left", Medium 18 | The same, Medium 16 |
 
-- The first touch only brings the controls back. A pause, a new song, the lyrics, the queue, a menu or turning the phone upright does too.
+- The first touch only brings the controls back. The volume keys do not. A pause, a new song, the lyrics, the queue, a menu or turning the phone upright does too.
 - A live stream has no end, so the line and the fact are hidden.
-- It never shows while a screen reader or another accessibility tool is on.
+- It never shows while a screen reader or another accessibility tool is on. Should one find it all the same, it has one action, "Show the controls".
 - It drifts at most 5 dp over minutes to spare the screen, with animations off too; the change itself is then instant.
 - The classic Home gets Mural's poster. A song name never breaks inside a word unless it is too long at the smallest size.
 

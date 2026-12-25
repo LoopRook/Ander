@@ -55,6 +55,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +71,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_show_controls
 import com.metrolist.shared.generated.resources.metroloop_time_left
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadeArtwork
@@ -80,7 +84,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val REST_MS = 900
 private const val WAKE_MS = 260
-private const val DRIFT_STEP_MS = 1_000L
 
 /** Whether the player rests, and how far the change to the poster has come. One per player; read the progress in draw blocks. */
 @Stable
@@ -98,11 +101,26 @@ internal class RestingPosterState {
     private var waking by mutableStateOf(false)
     private var restedMs by mutableLongStateOf(0L)
 
+    /** The song [resting] belongs to. */
+    private var restingSong: Any? = null
+
+    /** The key that ended the rest is still down: its repeats and its release belong to that press. */
+    private var wakingKey: Key? = null
+
+    /** Something of the poster is there: it shows, fades, or still swallows a touch. False means there is nothing to compose. */
+    val onScreen: Boolean by derivedStateOf { resting || waking || progress.value > 0f }
+
     /** The poster takes every touch while it shows, and the rest of the touch that sent it away. */
     val blocksTouch: Boolean get() = resting || waking
 
     /** In dp, growing with [progress], so the cover never jumps. */
     val drift: Offset get() = restingDrift(restedMs).let { (x, y) -> Offset(x, y) * progress.value }
+
+    /**
+     * The player rests on this very song. When a new song starts, its name arrives a moment before the rest ends; until this is true
+     * again the poster keeps what it showed.
+     */
+    fun restsOn(songKey: Any?): Boolean = resting && restingSong == songKey
 
     /** Someone is there: the controls come back and the wait starts again. */
     fun touched() {
@@ -119,7 +137,7 @@ internal class RestingPosterState {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         held = event.changes.any { it.pressed }
-                        if (event.type == PointerEventType.Press) touched()
+                        if (event.type == PointerEventType.Press || event.type == PointerEventType.Scroll) touched()
                         if (!held) waking = false
                     }
                 }
@@ -129,11 +147,27 @@ internal class RestingPosterState {
             }
         }
 
-    /** A key ends the rest as well. The one that would press a hidden button does nothing else. */
+    /**
+     * A key ends the rest as well. The one that would press a hidden button does nothing else, however long it is held. The volume keys
+     * leave the poster alone (decided with T147): at a desk the volume is changed without wanting the buttons back.
+     */
     fun onKey(event: KeyEvent): Boolean {
+        val key = event.key
+        if (key in VolumeKeys) return false
+        if (event.type != KeyEventType.KeyDown) {
+            val swallowed = key == wakingKey || (resting && key in PressKeys)
+            if (key == wakingKey) wakingKey = null
+            return swallowed
+        }
         val rested = resting
-        if (event.type == KeyEventType.KeyDown) touched()
-        return rested && event.key in PressKeys
+        touched()
+        if (rested && key in PressKeys) wakingKey = key
+        return key == wakingKey
+    }
+
+    /** The window lost the keyboard: the release of a held key goes elsewhere. */
+    fun forgetKey() {
+        wakingKey = null
     }
 
     /**
@@ -159,6 +193,7 @@ internal class RestingPosterState {
                     containsControls = true,
                 ) ?: RESTING_AFTER_MS,
             )
+            restingSong = trackKey
             resting = true
         }
         LaunchedEffect(resting, present, motionEnabled) {
@@ -171,17 +206,19 @@ internal class RestingPosterState {
         }
         LaunchedEffect(resting) {
             while (resting) {
-                delay(DRIFT_STEP_MS)
-                restedMs += DRIFT_STEP_MS
+                delay(RESTING_DRIFT_STEP_MS)
+                restedMs += RESTING_DRIFT_STEP_MS
             }
         }
     }
 }
 
 private val PressKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter)
+private val VolumeKeys = setOf(Key.VolumeUp, Key.VolumeDown, Key.VolumeMute)
 
-/** What the poster says. [progress] and [secondsLeft] are read where they are drawn; [timed] is false for a live stream. */
+/** What the poster says about the song [key], the one the state is told about. [timed] is false for a live stream. */
 internal class RestingWords(
+    val key: Any?,
     val title: String,
     val artist: String,
     val coverUrl: String?,
@@ -240,10 +277,18 @@ internal fun slateResting(accent: Color): RestingLook =
         lineColor = accent,
     )
 
-private const val TITLE_MIN = 26f
+internal const val TITLE_MIN = 26f
 private const val TITLE_LINES = 2
 private const val WORDS_MAX_FONT_SCALE = 1.3f
 private const val WORDS_LINE = 1.25f
+
+/** What the poster last showed while it rested. */
+private class ShownSong(
+    var words: RestingWords,
+) {
+    var progress = 0f
+    var left: Long? = null
+}
 
 /** Fills the whole window, over the player. [coverInset] and [deckInset] as in [restingFrame]. */
 @Composable
@@ -257,10 +302,31 @@ internal fun RestingPoster(
     songProgress: () -> Float,
     secondsLeft: () -> Long?,
 ) {
-    val last = remember { arrayOf(words) }
-    // While it leaves, the poster keeps the song it showed; the controls already name the new one.
-    if (state.resting) last[0] = words
-    val shown = last[0]
+    val last = remember { ShownSong(words) }
+    // While it leaves, the poster keeps the song it showed, with its progress; the controls already name the new one.
+    if (state.restsOn(words.key)) last.words = words
+    val shown = last.words
+    val shownProgress = {
+        if (state.restsOn(words.key)) last.progress = songProgress()
+        last.progress
+    }
+    val shownLeft = {
+        if (state.restsOn(words.key)) last.left = secondsLeft()
+        last.left
+    }
+    val wakeLabel = stringResource(Res.string.metroloop_show_controls)
+    // A tool that presses things for someone finds one action here, should the poster ever be up while it is on.
+    val wake =
+        if (state.resting) {
+            Modifier.semantics(mergeDescendants = true) {
+                onClick(wakeLabel) {
+                    state.touched()
+                    true
+                }
+            }
+        } else {
+            Modifier
+        }
     val touch =
         if (state.blocksTouch) {
             Modifier.pointerInput(state) {
@@ -269,7 +335,7 @@ internal fun RestingPoster(
         } else {
             Modifier
         }
-    BoxWithConstraints(Modifier.fillMaxSize().then(touch)) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(wake).then(touch)) {
         val visible by remember(state) { derivedStateOf { state.progress.value > 0f } }
         if (!visible) return@BoxWithConstraints
         val frame = restingFrame(maxWidth, maxHeight, coverInset, deckInset)
@@ -300,7 +366,7 @@ internal fun RestingPoster(
                             .clip(look.panelShape),
                 )
             }
-            PosterWords(look, shown, frame, contentColor, songProgress, secondsLeft)
+            PosterWords(look, shown, frame, contentColor, shownProgress, shownLeft)
         }
     }
 }
@@ -329,27 +395,20 @@ private fun PosterWords(
             (if (words.timed) lineGap + look.line + 8.dp + (look.factSize * growth * WORDS_LINE).dp else 0.dp)
     val measurer = rememberTextMeasurer()
     val title =
-        remember(words.title, look, frame, below, font, contentColor, density) {
+        remember(words.title, look, frame, below, font, density) {
             // Heading: Android makes the two lines about as long as each other, so no short word stands alone.
             fun style(size: Float) =
-                posterStyle(font, size, look.titleWeight, look.titleSpacing, look.titleLine, density, contentColor)
+                posterStyle(font, size, look.titleWeight, look.titleSpacing, look.titleLine, density, Color.Unspecified)
                     .copy(lineBreak = LineBreak.Heading)
             val width = with(density) { frame.textWidth.roundToPx() }
             val room = with(density) { (frame.textHeight - below).toPx() }
-            style(
-                fitTextSize(look.titleSize * frame.scale, TITLE_MIN, 1f) { size ->
-                    val laid =
-                        measurer.measure(words.title, style(size), maxLines = TITLE_LINES, constraints = Constraints(maxWidth = width))
-                    !laid.hasVisualOverflow && laid.size.height <= room &&
-                        (0 until laid.lineCount).none { breaksAWord(words.title, laid.getLineEnd(it)) }
-                },
-            )
+            style(posterTitleSize(words.title, look.titleSize * frame.scale, width, room, measurer, ::style))
         }
     Column(
         modifier = Modifier.offset(x = frame.textStart).width(frame.textWidth).fillMaxSize(),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(words.title, style = title, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
+        Text(words.title, color = contentColor, style = title, maxLines = TITLE_LINES, overflow = TextOverflow.Ellipsis)
         if (words.artist.isNotEmpty()) {
             Spacer(Modifier.height(titleGap))
             Text(words.artist, style = artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -363,6 +422,20 @@ private fun PosterWords(
         }
     }
 }
+
+/** The largest title from [max] dp down that stands in [width] and [room] px on two lines without a break inside a word. */
+internal fun posterTitleSize(
+    title: String,
+    max: Float,
+    width: Int,
+    room: Float,
+    measurer: TextMeasurer,
+    style: (Float) -> TextStyle,
+): Float =
+    fitTextSize(max, TITLE_MIN, 1f) { size ->
+        val laid = measurer.measure(title, style(size), maxLines = TITLE_LINES, constraints = Constraints(maxWidth = width))
+        !laid.hasVisualOverflow && laid.size.height <= room && (0 until laid.lineCount).none { breaksAWord(title, laid.getLineEnd(it)) }
+    }
 
 @Composable
 private fun PosterLine(

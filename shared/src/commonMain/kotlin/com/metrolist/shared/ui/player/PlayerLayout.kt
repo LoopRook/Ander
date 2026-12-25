@@ -1494,8 +1494,6 @@ internal fun LandscapePlayerContent(
                 Modifier
                     .fillMaxSize()
                     .padding(vertical = verticalPadding)
-                    // MetroLoop: T147 the Next line ends where the bottom padding would, so the deck stands in the middle of the window
-                    .offset(y = if (deckSizes != null && deckSizes.next > 0.dp) verticalPadding else 0.dp)
                     .focusGroup(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1724,6 +1722,8 @@ internal fun LandscapePlayerContent(
                     Modifier
                         .width(controlWidth)
                         .fillMaxHeight()
+                        // MetroLoop: T147 the Next line may stand in the bottom padding; the cover and the lyrics keep theirs
+                        .offset(y = if (deckSizes != null && deckSizes.next > 0.dp) verticalPadding else 0.dp)
                         .padding(
                             start = paneStartGap,
                             end = paneEndGap,

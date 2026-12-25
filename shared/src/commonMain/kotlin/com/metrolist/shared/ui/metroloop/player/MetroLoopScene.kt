@@ -18,11 +18,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.captionBar
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -194,6 +191,8 @@ internal class MetroLoopScene(
         pictureFillsScreen: Boolean,
     ) {
         val present = sideways?.deck == true
+        val windowFocused = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(windowFocused) { if (!windowFocused) resting.forgetKey() }
         val inputs =
             RestingInputs(
                 sidewaysDeck = present,
@@ -204,7 +203,7 @@ internal class MetroLoopScene(
                 lyricsOpen = uiState.isLyricsVisible,
                 queueOpen = sideways?.queueBeside == true,
                 menuOpen = menuOpen,
-                windowFocused = LocalWindowInfo.current.isWindowFocused,
+                windowFocused = windowFocused,
                 pictureFillsScreen = pictureFillsScreen,
                 needsSteadyControls = platform.needsSteadyControls(),
             )
@@ -218,7 +217,7 @@ internal class MetroLoopScene(
             return Modifier.graphicsLayer {
                 val progress = resting.progress.value
                 if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_B) {
-                    alpha = 1f - progress
+                    alpha = restingFullBleedAlpha(progress)
                 } else {
                     val larger = 1f + (restingArtScale(minOf(size.width, size.height) / density) - 1f) * progress
                     scaleX = larger
@@ -755,9 +754,9 @@ internal fun <S> AnimatedContentTransitionScope<S>.metroLoopTitleTransition(scen
     }
 
 /**
- * MetroLoop: T134. The sideways player's pieces, or null where they do not apply (one column, a tablet, a TV). T147: with Immersive
- * the status bar is hidden, sideways also with the lyrics open, and the deck uses its room. It is left out of the insets from the
- * start, so the deck does not move when the bar leaves.
+ * MetroLoop: T134. The sideways player's pieces, or null where they do not apply (one column, a tablet, a TV). T147: the deck
+ * keeps clear of the status bar only while the system shows it. Immersive hides it once the player is open, sideways also with the
+ * lyrics open, and the deck then takes its room; in a split screen, or where the system keeps the bar, the deck stays below it.
  */
 @Composable
 internal fun MetroLoopScene.rememberSideways(
@@ -777,12 +776,7 @@ internal fun MetroLoopScene.rememberSideways(
     val castAvailable = !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
     val isCasting = castState.isConnected
     val currentOnCastClick by rememberUpdatedState(onCastClick)
-    val insets =
-        if (player.immersiveCapable) {
-            WindowInsets.displayCutout.union(WindowInsets.navigationBars).union(WindowInsets.captionBar)
-        } else {
-            WindowInsets.safeDrawing
-        }
+    val insets = WindowInsets.safeDrawing
     return remember(
         this,
         viewModel,
