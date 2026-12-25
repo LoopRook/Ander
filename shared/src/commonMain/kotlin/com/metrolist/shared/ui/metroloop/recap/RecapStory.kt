@@ -185,7 +185,12 @@ private fun RecapData.songBy(
         .ifEmpty { snapshot.songItems.filter { song -> song.artists.any { it.name.isSameName(artist.name) } } }
         .minByOrNull { song ->
             val own = listOf(song.artists, stored(song)).any { all -> all.any { it.isOf(artist) && it.name.isSameName(all.first().name) } }
-            val repeats = if (song.id == before) 2 else if (song.id == topSong) 1 else 0
+            val repeats =
+                when (song.id) {
+                    before -> 2
+                    topSong -> 1
+                    else -> 0
+                }
             (if (song.isUnavailable) 6 else 0) + (if (own) 0 else 3) + repeats
         }
 }
