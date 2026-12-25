@@ -1740,7 +1740,6 @@ fun PlayerScreen(
                     castState = castState,
                     onCastClick = openCastDialog,
                     queueBeside = landscapeQueueVisible,
-                    statusBarTopPadding = statusBarTopPadding,
                 )
             // Static fullscreen artwork keeps its text and controls white; the artwork background darkens behind them.
             val whiteOverArtwork = staticFullscreenArtwork && !useLandscapeLayout
@@ -1785,10 +1784,23 @@ fun PlayerScreen(
                 LocalPlayerPositionActive provides (playerContentState.isPositionActive && !queueCoversPlayer),
                 LocalPlayerBackgroundAnimating provides (contentActive && isPlaying),
             ) {
+                // MetroLoop: T147 the sideways player at rest
+                mlScene.RunResting(
+                    sideways = mlSideways,
+                    uiState = uiState,
+                    song = currentSong,
+                    isPlaying = isPlaying,
+                    platform = platform,
+                    menuOpen =
+                        showPlayerMenu || showSongDetails || showSleepTimerDialog || showLyricsMenu || showLyricsOffsetEditor ||
+                            showDeviceConnectSheet,
+                    pictureFillsScreen = isFullscreen || showVideoSurface || usesFullscreenThumbnail || usesCanvasThumbnail,
+                )
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
+                            .then(mlScene.restingWatch) // MetroLoop: T147
                             .onPlaced { playerRootCoordinates = it }
                             .onSizeChanged { playerRootHeightPx = it.height.toFloat() },
                 ) {
@@ -2053,7 +2065,7 @@ fun PlayerScreen(
                                         Modifier
                                     },
                                 ).graphicsLayer {
-                                    alpha = if (queueCoversPlayer) 0f else 1f
+                                    alpha = if (queueCoversPlayer) 0f else mlScene.controlsAlpha() // MetroLoop: T147
                                     // The player is measured for its final narrow slot, so slide it in from the
                                     // screen centre as the queue panel rises instead of snapping it aside.
                                     if (landscapeQueueVisible) {
@@ -3626,6 +3638,8 @@ fun PlayerScreen(
                             }
                         }
                     }
+
+                    mlSideways?.RestingPoster(currentSong, duration, textBackgroundColor) // MetroLoop: T147
 
                     if (isReconnecting) {
                         Text(

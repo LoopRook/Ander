@@ -202,6 +202,9 @@ import com.metrolist.shared.ui.metroloop.layout.sidewaysQueueCover // MetroLoop:
 import com.metrolist.shared.ui.metroloop.lyrics.MetroLoopLyricsHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: T131
 import com.metrolist.shared.ui.metroloop.player.MetroLoopSideways // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.player.artistStyle // MetroLoop: T147
+import com.metrolist.shared.ui.metroloop.player.timeStyle // MetroLoop: T147
+import com.metrolist.shared.ui.metroloop.player.titleStyle // MetroLoop: T147
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -752,6 +755,7 @@ internal fun TabletPlayerContent(
                             onSleepTimerClick = onShowSleepTimer,
                             onQueueClick = onOpenQueue,
                             onMenuClick = onShowPlayerMenu,
+                            contentColor = textBackgroundColor,
                         )
                         return@Column
                     }
@@ -1344,6 +1348,7 @@ internal fun LandscapePlayerContent(
                         onSleepTimerClick = onShowSleepTimer,
                         onQueueClick = onOpenQueue,
                         onMenuClick = onShowPlayerMenu,
+                        contentColor = controlsColor,
                     )
                 } else if (isClassic) {
                     VintageClassicBottomBar(
@@ -1717,6 +1722,8 @@ internal fun LandscapePlayerContent(
                     Modifier
                         .width(controlWidth)
                         .fillMaxHeight()
+                        // MetroLoop: T147 the Next line may stand in the bottom padding; the cover and the lyrics keep theirs
+                        .offset(y = if (deckSizes != null && deckSizes.next > 0.dp) verticalPadding else 0.dp)
                         .padding(
                             start = paneStartGap,
                             end = paneEndGap,
@@ -1770,7 +1777,7 @@ internal fun LandscapePlayerContent(
                                     Text(
                                         text = currentSong?.title ?: stringResource(Res.string.unknown),
                                         style =
-                                            if (compactHeight) {
+                                            deckSizes?.titleStyle() ?: if (compactHeight) { // MetroLoop: T147
                                                 MaterialTheme.typography.titleLarge
                                             } else {
                                                 MaterialTheme.typography.headlineSmall
@@ -1802,7 +1809,7 @@ internal fun LandscapePlayerContent(
                                         onNavigateToArtist = onNavigateToArtist,
                                         iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                         style =
-                                            if (compactHeight) {
+                                            deckSizes?.artistStyle() ?: if (compactHeight) { // MetroLoop: T147
                                                 MaterialTheme.typography.bodyMedium
                                             } else {
                                                 MaterialTheme.typography.bodyLarge.copy(
@@ -1906,9 +1913,9 @@ internal fun LandscapePlayerContent(
                                 canSeek = !isListenTogetherGuest,
                                 isCasting = castState.isConnected,
                                 songId = currentSong?.id,
-                                timerTextStyle = MaterialTheme.typography.labelLarge,
+                                timerTextStyle = deckSizes?.timeStyle() ?: MaterialTheme.typography.labelLarge, // MetroLoop: T147
                                 progressColor = controlsColor.takeIf { deck != null }, // MetroLoop: T134
-                                betweenTimes = deck?.betweenTimes(controlsColor), // MetroLoop: T134
+                                betweenTimes = deck?.betweenTimes(controlsColor, deckSizes), // MetroLoop: T134
                                 isLive = uiState.isLive,
                             )
 

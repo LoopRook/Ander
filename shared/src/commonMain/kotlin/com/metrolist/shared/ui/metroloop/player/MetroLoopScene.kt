@@ -35,9 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -48,6 +51,7 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadeArtwork
@@ -158,11 +162,71 @@ internal class MetroLoopScene(
     val fullBleedOn: Boolean,
     /** [swipeNavigator] for [tracker], remembered with it, so the swipe box sees the same callback every time. */
     val onSwipeNavigate: (settleDirection: Int) -> Unit,
+    /** MetroLoop: T147 the sideways player at rest. */
+    val resting: RestingPosterState,
 ) {
     private val style get() = player.style.style
 
     /** MetroLoop: T134 the Ander deck in the two-column player of a phone held sideways ([MetroLoopSideways]). */
     val sideways: Boolean get() = player.style.phone && player.style.twoColumns
+
+    /** MetroLoop: T147 sees every touch on the player; only the sideways deck needs it. */
+    val restingWatch: Modifier get() = if (sideways) resting.watch.onPreviewKeyEvent(resting::onKey) else Modifier
+
+    /** MetroLoop: T147 the controls make way for the resting poster. Read it in layer blocks. */
+    fun controlsAlpha(): Float = if (sideways) restingControlsAlpha(resting.progress.value) else 1f
+
+    /**
+     * MetroLoop: T147. Decides whether the sideways player may rest, and runs the wait. Always composed, so turning the phone upright
+     * ends a rest at once.
+     */
+    @Composable
+    fun RunResting(
+        sideways: MetroLoopSideways?,
+        uiState: PlayerViewModel.PlayerUiState,
+        song: PlayerViewModel.SongUiModel?,
+        isPlaying: Boolean,
+        platform: PlayerPlatform,
+        menuOpen: Boolean,
+        pictureFillsScreen: Boolean,
+    ) {
+        val present = sideways?.deck == true
+        val windowFocused = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(windowFocused) { if (!windowFocused) resting.forgetKey() }
+        val inputs =
+            RestingInputs(
+                sidewaysDeck = present,
+                switchedOn = Settings.shared.metroLoopRestingPoster,
+                playing = isPlaying,
+                playerShown = LocalPlayerContentActive.current,
+                hasCover = song?.displayThumbnail != null,
+                lyricsOpen = uiState.isLyricsVisible,
+                queueOpen = sideways?.queueBeside == true,
+                menuOpen = menuOpen,
+                windowFocused = windowFocused,
+                pictureFillsScreen = pictureFillsScreen,
+                needsSteadyControls = platform.needsSteadyControls(),
+            )
+        resting.Run(allowed = restingAllowed(inputs), present = present, trackKey = song?.id, motionEnabled = player.style.motionEnabled)
+    }
+
+    /** MetroLoop: T147 at rest Mural's cover drifts in place; Slate's becomes a panel, so the full-bleed one leaves. */
+    private val restingArt: Modifier
+        get() {
+            if (!sideways) return Modifier
+            return Modifier.graphicsLayer {
+                val progress = resting.progress.value
+                if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_B) {
+                    alpha = restingFullBleedAlpha(progress)
+                } else {
+                    val larger = 1f + (restingArtScale(minOf(size.width, size.height) / density) - 1f) * progress
+                    scaleX = larger
+                    scaleY = larger
+                    translationX = resting.drift.x * density
+                    translationY = resting.drift.y * density
+                }
+            }
+        }
 
     /** Immersive and the MetroLoop layout set the cover card's modifiers: bottom fade, and never seen with Immersive. */
     val cardModifier: Modifier
@@ -248,9 +312,9 @@ internal class MetroLoopScene(
     ) {
         if (!(player.immersiveCapable && player.immersiveLayerVisible.value && thumbnailUrl != null && !showVideoSurface)) return
         val density = LocalDensity.current
-        val sideWidthPx = if (sideways) sideArtWidthPx(windowSize.width.toFloat()) else null // MetroLoop: T134
         // Before the first layout pass the window height stands in, so the art is never zero tall.
         val rootHeight = rootHeightPx().let { if (it > 0f) it else windowSize.height.toFloat() }
+        val sideWidthPx = if (sideways) sideArtWidthPx(windowSize.width.toFloat(), rootHeight) else null // MetroLoop: T134
         // The poster steps aside once the animation is showing, so it never covers it.
         val animationShown by animateFloatAsState(
             if (animatedCoverReady && isArtworkCover) 1f else 0f,
@@ -287,12 +351,16 @@ internal class MetroLoopScene(
                     rememberMistShader() != null,
             video = if (isArtworkCover && queueProgress == null) ({ artworkOverlay(Modifier.fillMaxSize()) }) else null,
             sideWidthPx = sideWidthPx,
+            modifier = restingArt, // MetroLoop: T147
         )
     }
 
     /** MetroLoop: T134 the sideways art's width, from the same insets (cutouts, bars) the two columns keep clear of. */
     @Composable
-    private fun sideArtWidthPx(windowWidthPx: Float): Float {
+    private fun sideArtWidthPx(
+        windowWidthPx: Float,
+        windowHeightPx: Float,
+    ): Float {
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val insets = WindowInsets.safeDrawing
@@ -301,6 +369,7 @@ internal class MetroLoopScene(
         val coverOnTheLeft = direction == LayoutDirection.Ltr
         return sidewaysArtWidthPx(
             windowWidthPx = windowWidthPx,
+            windowHeightPx = windowHeightPx,
             coverSideInsetPx = if (coverOnTheLeft) left else right,
             deckSideInsetPx = if (coverOnTheLeft) right else left,
             overlapPx = with(density) { IMMERSIVE_SIDE_OVERLAP_DP.dp.toPx() },
@@ -599,6 +668,7 @@ internal fun MetroLoopPlayer.scene(
     // The full-bleed layer hosts the song-change transition like the compact card.
     val tracker = remember { ArtworkChangeTracker() }
     val stage = remember { SongChangeStage() }
+    val resting = remember { RestingPosterState() } // MetroLoop: T147
     val unledStage = remember { SongChangeStage() }
     val wholeScreen = changesWholeScreen(style.style.transition)
     val backgroundStage = if (useLandscapeLayout || usesFullscreenThumbnail || !wholeScreen) unledStage else stage
@@ -634,6 +704,7 @@ internal fun MetroLoopPlayer.scene(
             fullBleedSlot = fullBleedSlot,
             fullBleedOn = fullBleedOn,
             onSwipeNavigate = onSwipeNavigate,
+            resting = resting,
         )
     }
 }
@@ -683,8 +754,9 @@ internal fun <S> AnimatedContentTransitionScope<S>.metroLoopTitleTransition(scen
     }
 
 /**
- * MetroLoop: T134. The sideways player's pieces, or null where they do not apply (one column, a tablet, a TV). Remembers the room of
- * the hidden status bar above both layouts that use it, so opening the queue does not lose it.
+ * MetroLoop: T134. The sideways player's pieces, or null where they do not apply (one column, a tablet, a TV). T147: the deck
+ * keeps clear of the status bar only while the system shows it. Immersive hides it once the player is open, sideways also with the
+ * lyrics open, and the deck then takes its room; in a split screen, or where the system keeps the bar, the deck stays below it.
  */
 @Composable
 internal fun MetroLoopScene.rememberSideways(
@@ -699,13 +771,12 @@ internal fun MetroLoopScene.rememberSideways(
     castState: CastState,
     onCastClick: () -> Unit,
     queueBeside: Boolean,
-    statusBarTopPadding: Dp,
 ): MetroLoopSideways? {
     if (!useLandscapeLayout || !player.style.twoColumns) return null
     val castAvailable = !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
     val isCasting = castState.isConnected
     val currentOnCastClick by rememberUpdatedState(onCastClick)
-    val insets = deckInsets(statusBarTopPadding)
+    val insets = WindowInsets.safeDrawing
     return remember(
         this,
         viewModel,

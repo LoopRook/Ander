@@ -73,7 +73,8 @@ internal data class MetroLoopStyle(
 
     /**
      * Immersive hides the status bar alone (never the navigation bar) while the art is expanded and the lyrics are
-     * closed. Metrolist's own rule (hide both) wins when it already applies.
+     * closed. Metrolist's own rule (hide both) wins when it already applies. MetroLoop: T147 sideways it stays hidden with the lyrics
+     * open too, or its room would push the deck down and make it smaller under the thumb.
      */
     fun hidesStatusBarOnly(
         isInPipMode: Boolean,
@@ -82,7 +83,7 @@ internal data class MetroLoopStyle(
         lyricsVisible: Boolean,
     ): Boolean =
         !isInPipMode && !hidesSystemBars && immersiveCapable && sheetExpanded &&
-            immersiveHidesStatusBar(immersive = immersiveCapable, lyricsOpen = lyricsVisible)
+            immersiveHidesStatusBar(immersive = immersiveCapable, lyricsOpen = lyricsVisible && !twoColumns)
 }
 
 /** Stage 1. Resolves the style once, near the top of PlayerScreen, so Immersive can set FULLSCREEN aside below it. */

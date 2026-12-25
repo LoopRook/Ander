@@ -19,7 +19,8 @@ internal val LocalPlayerArtworkPrefetchUrls = compositionLocalOf { emptyList<Str
 
 internal fun PlayerUiState.adjacentArtworkUrls(): List<String> = listOfNotNull(nextArtworkUrl(), previousArtworkUrl()).distinct()
 
-private fun PlayerUiState.nextQueueIndex(): Int? {
+// MetroLoop: T147 internal, so the Next line names the song the queue itself would play.
+internal fun PlayerUiState.nextQueueIndex(): Int? {
     if (currentQueueIndex !in 0 until playbackQueueSize) return null
     // A continuation loads before repeat-all wrapping.
     if (currentQueueIndex == playbackQueueSize - 1 && hasQueueContinuation) return null

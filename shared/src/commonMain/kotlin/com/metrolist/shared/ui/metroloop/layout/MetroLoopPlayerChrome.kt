@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
@@ -101,6 +102,13 @@ private val MetroLoopRoundButtonSize = 52.dp
 private val MetroLoopSideControlSize = 56.dp
 private val MetroLoopArtworkCornerRadius = 32.dp
 
+/** MetroLoop: T147 the icon of a button [size] big: [icon] at the [stock] size and below, and growing with a bigger button. */
+private fun grownIcon(
+    icon: Dp,
+    size: Dp,
+    stock: Dp,
+): Dp = if (size > stock) icon * (size / stock) else icon
+
 /** The artwork card's large corner radius, or null so the caller keeps Metrolist's own shape. */
 fun metroLoopArtworkShape(enabled: Boolean): Shape? = if (enabled) RoundedCornerShape(MetroLoopArtworkCornerRadius) else null
 
@@ -132,7 +140,7 @@ private fun MetroLoopRoundButton(
     // null for a plain action button; a toggle passes its state, which TalkBack then announces.
     active: Boolean? = null,
     size: Dp = MetroLoopRoundButtonSize,
-    iconSize: Dp = 24.dp,
+    iconSize: Dp = grownIcon(24.dp, size, MetroLoopRoundButtonSize),
 ) {
     FilledTonalIconButton(
         onClick = onClick,
@@ -248,7 +256,7 @@ private fun MetroLoopModeButton(
             icon,
             contentDescription = contentDescription,
             tint = if (active) MaterialTheme.colorScheme.primary else contentColor.copy(alpha = 0.7f),
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(grownIcon(24.dp, size, MetroLoopRoundButtonSize)),
         )
     }
 }
@@ -274,7 +282,7 @@ fun MetroLoopPlayerControls(
     skipButtonSize: Dp = MetroLoopSideControlSize,
     modeButtonSize: Dp = MetroLoopRoundButtonSize,
 ) {
-    val skipIconSize = minOf(40.dp, skipButtonSize)
+    val skipIconSize = minOf(grownIcon(40.dp, skipButtonSize, MetroLoopSideControlSize), skipButtonSize)
     val haptics = rememberMetrolistHaptics()
     val loadingText = stringResource(Res.string.loading)
     val playPauseText = stringResource(if (isPlaying) Res.string.pause else Res.string.play)
@@ -600,6 +608,7 @@ fun MetroLoopCodecBadge(
     contentColor: Color,
     modifier: Modifier = Modifier,
     centered: Boolean = true,
+    fontSize: TextUnit = TextUnit.Unspecified, // MetroLoop: T147
 ) {
     if (label == null) return
     val text =
@@ -607,6 +616,7 @@ fun MetroLoopCodecBadge(
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
+        fontSize = fontSize,
         fontWeight = FontWeight.Medium,
         color = contentColor.copy(alpha = 0.75f),
         maxLines = 1,

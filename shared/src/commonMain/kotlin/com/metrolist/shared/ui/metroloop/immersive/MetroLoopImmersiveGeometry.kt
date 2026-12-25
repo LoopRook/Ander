@@ -136,27 +136,35 @@ internal fun immersiveLayerAlpha(progress: Float): Float = progress.coerceIn(0f,
 
 /*
  * MetroLoop: T134, Immersive on a phone held sideways. The art is as tall as the window and starts at its very edge, under a camera
- * cutout too, on the cover's side. It ends just inside the deck, so it is a little wider than tall and the cover loses a strip at
- * the top and bottom, never at the sides. It dissolves toward the deck instead of downward.
+ * cutout too, on the cover's side. T147: it is as wide as it is tall, so a square cover is shown whole. It dissolves toward the deck
+ * instead of downward.
  */
 
-/** The sideways art runs this far past the middle, to where the deck's text starts. */
+/** The deck's text starts this far past the middle. */
 internal const val IMMERSIVE_SIDE_OVERLAP_DP = 24f
 
-/** How wide the sideways art is: the cover's half of what the insets leave, plus the inset on its own side. */
+/** The part of the art that may reach past the start of the deck's text, where it is all but gone. */
+private const val SIDE_ART_UNDER_TEXT = 0.05f
+
+/**
+ * How wide the sideways art is: as wide as the window is tall. Only a window nearly as tall as it is wide has no room for that beside
+ * the deck; there it ends at the deck's text.
+ */
 internal fun sidewaysArtWidthPx(
     windowWidthPx: Float,
+    windowHeightPx: Float,
     coverSideInsetPx: Float,
     deckSideInsetPx: Float,
     overlapPx: Float,
 ): Float {
     val content = (windowWidthPx - coverSideInsetPx - deckSideInsetPx).coerceAtLeast(0f)
-    return (coverSideInsetPx + content / 2f + overlapPx).coerceIn(0f, windowWidthPx.coerceAtLeast(0f))
+    val deckTextStart = coverSideInsetPx + content / 2f + overlapPx
+    return minOf(windowHeightPx, deckTextStart / (1f - SIDE_ART_UNDER_TEXT)).coerceIn(0f, windowWidthPx.coerceAtLeast(0f))
 }
 
-internal const val IMMERSIVE_SIDE_FADE_START = 0.62f
-internal const val IMMERSIVE_SIDE_FADE_END = 0.95f
-internal const val IMMERSIVE_SIDE_UNDERLAY_START = 0.74f
+internal const val IMMERSIVE_SIDE_FADE_START = 0.75f
+internal const val IMMERSIVE_SIDE_FADE_END = 0.98f
+internal const val IMMERSIVE_SIDE_UNDERLAY_START = 0.82f
 
 /** Opacity of the sharp sideways cover at [fraction] (0 = the window's edge, 1 = the deck). */
 internal fun immersiveSideFadeAlpha(fraction: Float): Float =

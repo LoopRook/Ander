@@ -120,6 +120,24 @@ The sheet that opens from a long press or the three dots, and the player's menu 
 
 Row names are Bold 16 and the line under them 13. Groups stand 16 apart.
 
+## Resting poster
+
+New with T147 (owner, 2026-12-24), and the first time the player follows the Home style. With music playing on a phone held sideways and no touch for 15 seconds, the controls make way for a poster that can be read from across a desk. It needed a new piece because every other one is made to be tapped; this one only tells. Code: `ui/metroloop/player/RestingPoster.kt`; the rules are in `RestingPosterPlan.kt`.
+
+| | Mural | Slate |
+|---|---|---|
+| Cover | The player's own, whole and as tall as the window, fading toward the words. With Immersive artwork off, the player's card | A square panel, corners 2, 24 from the top and bottom, with its shadow |
+| Song | Black 900, 66 or the largest that fits two lines, -0.06 em | Bold 700, 52 or the largest that fits two lines, -0.05 em |
+| Artist | Medium 28 | Medium 24 |
+| Progress | A line of 4 with round ends, in the color of the words | A line of 3 in the accent, square ends |
+| One fact | "1:09 left", Medium 18 | The same, Medium 16 |
+
+- The first touch only brings the controls back. The volume keys do not. A pause, a new song, the lyrics, the queue, a menu or turning the phone upright does too.
+- A live stream has no end, so the line and the fact are hidden.
+- It never shows while a screen reader or another accessibility tool is on. Should one find it all the same, it has one action, "Show the controls".
+- It drifts at most 5 dp over minutes to spare the screen, with animations off too; the change itself is then instant.
+- The classic Home gets Mural's poster. A song name never breaks inside a word unless it is too long at the smallest size.
+
 ## Custom
 
 The owner of the phone picks the colours; the app moves a picked colour lighter or darker only as far as it needs to read.

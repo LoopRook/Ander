@@ -171,26 +171,38 @@ class MetroLoopImmersiveGeometryTest {
 
     // T134: Immersive on a phone held sideways
     @Test
-    fun theSidewaysArtEndsWhereTheDeckStartsWhicheverSideTheCutoutIsOn() {
-        assertEquals(469.5f, sidewaysArtWidthPx(891f, coverSideInsetPx = 0f, deckSideInsetPx = 0f, overlapPx = 24f))
-        assertEquals(489.5f, sidewaysArtWidthPx(891f, coverSideInsetPx = 40f, deckSideInsetPx = 0f, overlapPx = 24f))
-        assertEquals(449.5f, sidewaysArtWidthPx(891f, coverSideInsetPx = 0f, deckSideInsetPx = 40f, overlapPx = 24f))
-        assertEquals(0f, sidewaysArtWidthPx(0f, 40f, 40f, 24f))
+    fun theSidewaysArtIsAsWideAsTheWindowIsTallWhicheverSideTheCutoutIsOn() {
+        for ((cover, deck) in listOf(0f to 0f, 40f to 0f, 0f to 40f)) {
+            assertEquals(411f, sidewaysArtWidthPx(891f, 411f, cover, deck, overlapPx = 24f))
+        }
+        assertEquals(1080f, sidewaysArtWidthPx(2340f, 1080f, coverSideInsetPx = 102f, deckSideInsetPx = 0f, overlapPx = 66f))
+        assertEquals(0f, sidewaysArtWidthPx(0f, 0f, 40f, 40f, 24f))
     }
 
     @Test
-    fun theSidewaysCropKeepsTheWholeWidthOfASquareCover() {
+    fun aNearlySquareWindowKeepsTheArtClearOfTheDecksText() {
+        for (height in 320..599) {
+            val width = sidewaysArtWidthPx(700f, height.toFloat(), 0f, 0f, 24f)
+            // The deck's text starts at 374; by there the art is all but gone.
+            if (width > 374f) assertTrue(immersiveSideUnderlayAlpha(374f / width) < 0.25f, "$height")
+            assertTrue(width <= height)
+        }
+    }
+
+    @Test
+    fun theSidewaysCropShowsAWholeSquareCover() {
         val crop = ImmersiveCrop()
-        crop.fill(1000f, 1000f, sidewaysArtWidthPx(891f, 0f, 0f, 24f), 411f)
+        crop.fill(1000f, 1000f, sidewaysArtWidthPx(891f, 411f, 0f, 0f, 24f), 411f)
         assertEquals(0f, crop.left, 0.01f)
+        assertEquals(0f, crop.top, 0.01f)
         assertEquals(1000f, crop.width, 0.01f)
-        assertEquals(875.4f, crop.height, 0.1f)
-        assertEquals((1000f - crop.height) / 2f, crop.top, 0.01f)
+        assertEquals(1000f, crop.height, 0.01f)
     }
 
     @Test
     fun theSidewaysArtIsWholeAtTheEdgeAndGoneAtTheDeck() {
         assertEquals(1f, immersiveSideFadeAlpha(0f))
+        assertEquals(1f, immersiveSideFadeAlpha(0.75f) * immersiveSideUnderlayAlpha(0.75f), "sharp to three quarters of its width")
         assertEquals(0f, immersiveSideFadeAlpha(1f))
         assertEquals(0f, immersiveSideUnderlayAlpha(1f))
         for (i in 0..100) assertTrue(immersiveSideUnderlayAlpha(i / 100f) >= immersiveSideFadeAlpha(i / 100f), "$i")

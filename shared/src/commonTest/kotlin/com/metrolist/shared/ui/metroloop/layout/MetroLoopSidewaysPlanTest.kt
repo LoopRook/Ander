@@ -110,4 +110,56 @@ class MetroLoopSidewaysPlanTest {
         assertEquals(52.dp, sizes.mode)
         assertEquals(52.dp, sizes.action)
     }
+
+    // T147: the bigger deck of the full sideways player
+    private val phone = Density(2.75f)
+
+    @Test
+    fun aPhoneOnADeskGetsTheBiggerDeckAndTheNextLine() {
+        // 850.9 x 392.7 dp, a 37 dp cutout, a 24 dp navigation bar and no status bar.
+        val sizes = sidewaysFullDeckSizes(351.dp, 368.7.dp, 5, phone, showsNext = true)
+        assertTrue(sizes.large)
+        assertEquals(88.dp, sizes.play)
+        assertEquals(68f, sizes.skip.value, 0.1f)
+        assertEquals(60f, sizes.mode.value, 0.1f)
+        assertEquals(57.4f, sizes.action.value, 0.1f)
+        assertEquals(40.dp, sizes.next)
+    }
+
+    @Test
+    fun aSmallPhoneOrAShortWindowKeepsTheHandSizes() {
+        val hand = sidewaysDeckSizes(351.dp, 300.dp, 5)
+        assertEquals(hand, sidewaysFullDeckSizes(351.dp, 300.dp, 5, phone, showsNext = true).copy(next = 0.dp))
+        assertFalse(sidewaysFullDeckSizes(300.dp, 400.dp, 5, phone, showsNext = true).large, "a narrow pane")
+        assertFalse(sidewaysFullDeckSizes(351.dp, 368.7.dp, 5, Density(2.75f, 2f), showsNext = true).large, "the largest font size")
+    }
+
+    // By the plan's own count; SidewaysDeckPiecesTest holds the real pieces against that count.
+    @Test
+    fun theBiggerDeckAndTheNextLineStayWithinTheCountedHeight() {
+        for (fontScale in listOf(1f, 1.15f, 1.3f, 1.5f, 2f)) {
+            val density = Density(2.75f, fontScale)
+            for (pane in 224..480 step 8) {
+                for (height in 256..590) {
+                    for (actions in 4..5) {
+                        val sizes = sidewaysFullDeckSizes(pane.dp, height.dp, actions, density, showsNext = true)
+                        val used = sidewaysDeckHeight(sizes, height.dp, density) + sizes.next
+                        val at = "$pane x $height at $fontScale"
+                        if (sizes.large || sizes.next > 0.dp) assertTrue(used <= height.dp + 0.01.dp, "$used in $at")
+                        assertTrue(sizes.play + sizes.skip * 2 + sizes.mode * 2 <= pane.dp + 0.1.dp, at)
+                        assertTrue(sizes.action * actions + sizes.actionGap * (actions - 1) <= pane.dp + 0.1.dp, at)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theNextLineTakesOnlyRoomThatIsLeft() {
+        val with = sidewaysFullDeckSizes(351.dp, 368.7.dp, 5, phone, showsNext = true)
+        assertEquals(with.copy(next = 0.dp), sidewaysFullDeckSizes(351.dp, 368.7.dp, 5, phone, showsNext = false))
+        val tight = sidewaysFullDeckSizes(351.dp, 340.dp, 5, phone, showsNext = true)
+        assertTrue(tight.large)
+        assertEquals(0.dp, tight.next)
+    }
 }
