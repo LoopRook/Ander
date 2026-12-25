@@ -83,8 +83,8 @@ import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
-import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_HEIGHT
-import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_WIDTH
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_HEIGHT
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_WIDTH
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
@@ -122,7 +122,7 @@ private const val SIDEWAYS_WHEEL_WIDTH = 153f
 private const val SIDEWAYS_WHEEL_PAD = 12f
 
 /** T138: what stands elsewhere, or is smaller, when the phone is held sideways. Design units and sp. */
-internal class MixBPose(
+internal data class MixBPose(
     val width: Float,
     val height: Float,
     val titleLeft: Float,
@@ -180,15 +180,15 @@ private val MixBUpright =
 
 internal val MixBSideways =
     MixBPose(
-        width = SIDEWAYS_LEFT_WIDTH,
-        height = SIDEWAYS_LEFT_HEIGHT,
+        width = SIDEWAYS_FIXED_WIDTH,
+        height = SIDEWAYS_FIXED_HEIGHT,
         titleLeft = 18f,
         titleTop = 16f,
         ledLeft = 20f,
         ledTop = 71f,
         ledSp = 14f,
         ledLine = 17.5f,
-        ledWidth = 272f, // up to the first front cover
+        ledWidth = 340f, // the line ends before the round buttons, see MixTitle
         titleFixed = true,
         infoLeft = 206f,
         infoTop = 252f,
@@ -205,6 +205,12 @@ internal val MixBSideways =
         playSize = 66f,
         playIcon = 30f,
     )
+
+/**
+ * T146: with Floating panels and Cubes the front covers stand at the column's right, below the round buttons, so the panel moves
+ * left of them.
+ */
+internal val MixBSidewaysFronts = MixBSideways.copy(infoLeft = 90f)
 
 /** The title's size in sp, which is also its line height. */
 internal const val MIX_B_TITLE_SP = 52f
@@ -225,9 +231,15 @@ fun HomeBMix(
     actions: HomeBActions,
     mixLook: HomeMixLook,
     cubeSides: HomeCubeSides,
-    sideways: Boolean = false, // MetroLoop: T138
+    titleEnd: Float? = null, // MetroLoop: T138, T146 set on a phone held sideways: how far the title may reach, in design units
 ) {
-    val pose = if (sideways) MixBSideways else MixBUpright
+    val sideways = titleEnd != null
+    val pose =
+        when {
+            !sideways -> MixBUpright
+            mixLook == HomeMixLook.NAMES -> MixBSideways
+            else -> MixBSidewaysFronts
+        }
     val mix = state.mix
     // Before any artist can lead, the covers are songs of YouTube's own list.
     val starters = remember(state.leaders, mix) { mixStarterSongs(state, MAX_LEADERS) }
@@ -297,7 +309,7 @@ fun HomeBMix(
     // Cover rig: title, who leads, wheel, covers.
     Box(rigModifier) {
         // Sideways the wheel stands beside the cover and names the leader, so only the other looks need the line.
-        MixTitle(look, metrics, pose, leader.takeIf { !sideways || starter || mixLook != HomeMixLook.NAMES }, starter)
+        MixTitle(look, metrics, pose, leader.takeIf { !sideways || starter || mixLook != HomeMixLook.NAMES }, starter, titleEnd)
         if (mixLook == HomeMixLook.NAMES && leaders.isNotEmpty()) {
             val names = remember(leaders) { leaders.map { it.name } }
             MixWheel(
@@ -382,14 +394,25 @@ private fun MixTitle(
     pose: MixBPose,
     leader: KnownArtist?,
     starter: Boolean,
+    titleEnd: Float?,
 ) {
     val font = homeFontFamily()
     // MetroLoop: T138 sideways the line under the title is close below it, so there the title does not follow the text size.
     val fixed = pose.titleFixed && leader != null
     val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
-    val titleSp = if (fixed) sidewaysFixedSp(MIX_B_TITLE_SP, textFactor) else MIX_B_TITLE_SP
+    val drawnSp = if (fixed) sidewaysFixedSp(MIX_B_TITLE_SP, textFactor) else MIX_B_TITLE_SP
+    val title = stringResource(Res.string.metroloop_picks_mix)
+    // MetroLoop: T146 sideways the round buttons stand at the end of this line, so the title gets smaller before it meets them.
+    val titleSp =
+        if (titleEnd == null) {
+            drawnSp
+        } else {
+            val room = metrics.px((titleEnd - pose.titleLeft).coerceAtLeast(0f))
+            rememberFittedSp(title, drawnSp, 16f, room, metrics.px(MIX_B_TITLE_SP * 1.3f), 1, 1f, -0.06f)
+        }
+    val ledWidth = if (titleEnd == null) pose.ledWidth else minOf(pose.ledWidth, titleEnd - pose.ledLeft).coerceAtLeast(0f)
     Text(
-        stringResource(Res.string.metroloop_picks_mix),
+        title,
         modifier = Modifier.offset(metrics.dp(pose.titleLeft), metrics.dp(pose.titleTop)),
         color = look.ink,
         fontFamily = font,
@@ -407,7 +430,7 @@ private fun MixTitle(
         } else {
             stringResource(Res.string.metroloop_homeb_mix_led_by, leader.name)
         },
-        modifier = Modifier.offset(metrics.dp(pose.ledLeft), metrics.dp(pose.ledTop)).width(metrics.dp(pose.ledWidth)),
+        modifier = Modifier.offset(metrics.dp(pose.ledLeft), metrics.dp(pose.ledTop)).width(metrics.dp(ledWidth)),
         color = look.inkSoft,
         fontFamily = font,
         fontWeight = FontWeight.Normal,

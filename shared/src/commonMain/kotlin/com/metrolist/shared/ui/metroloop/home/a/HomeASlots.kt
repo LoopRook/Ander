@@ -60,12 +60,13 @@ class HomeASlotArea(
 )
 
 /**
- * T138: what a part needs to know in a sideways page: the column's [width] in design units, and how much of its first line the
- * two round buttons take ([headingReserve], 0 for a part further down).
+ * T138: what a part needs to know in a sideways page: the column's [width] in design units. T146: in the fixed column, also how far
+ * a title may reach beside the round buttons ([titleEnd]) and the line it stands on ([titleLine]).
  */
 class SidewaysArea(
     val width: Float,
-    val headingReserve: Float = 0f,
+    val titleEnd: Float = 0f,
+    val titleLine: Float = 0f,
 )
 
 /** What every music slot gets besides its [HomeASlotArea]: the picks, the colours and the actions. */

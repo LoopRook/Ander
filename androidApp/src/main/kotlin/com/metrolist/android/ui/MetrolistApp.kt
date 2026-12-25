@@ -2525,7 +2525,7 @@ fun MetrolistApp(
                                                             false
                                                         }
                                                     }.then(
-                                                        if (sidewaysOn) { // MetroLoop: T138 as wide as the page's right column
+                                                        if (sidewaysOn) { // MetroLoop: T138, T146 as wide as Home's fixed column
                                                             Modifier.sidewaysCardPlace()
                                                         } else {
                                                             Modifier.miniPlayerPlace( // MetroLoop: T134 upstream's rail offset, or docked

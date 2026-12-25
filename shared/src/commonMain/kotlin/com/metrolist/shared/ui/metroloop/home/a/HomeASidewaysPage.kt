@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T138: Mural's Home on a phone held sideways. Music: Your Mix stands on the left, the other parts scroll on the right.
- * Podcasts: Carry on on the left, Your shows and the rest on the right. The parts are the upright ones; only their places and a
+ * T138, T146: Mural's Home on a phone held sideways. Music: the parts scroll on the left, Your Mix stands still on the right.
+ * Podcasts: Your shows and the rest on the left, Carry on on the right. The parts are the upright ones; only their places and a
  * few sizes differ ([SidewaysArea]).
  */
 
@@ -14,22 +14,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_home_side_podcasts
+import com.metrolist.shared.generated.resources.metroloop_homea_carry_on
 import com.metrolist.shared.ui.metroloop.explore.MoreToExplore
 import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
@@ -37,8 +30,9 @@ import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LOADING_SIGN_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_BUTTON
-import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_HEIGHT
-import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_LEFT_WIDTH
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_HEIGHT
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_WIDTH
+import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_HEADING_TOP
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_NEW_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SidewaysColumns
 import com.metrolist.shared.ui.metroloop.home.SidewaysNew
@@ -47,11 +41,8 @@ import com.metrolist.shared.ui.metroloop.home.SidewaysPart
 import com.metrolist.shared.ui.metroloop.home.SidewaysPiece
 import com.metrolist.shared.ui.metroloop.home.SidewaysText
 import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
-import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
-import com.metrolist.shared.ui.metroloop.home.sidewaysBelowButtons
-import com.metrolist.shared.ui.metroloop.home.sidewaysButtonsWidth
 import com.metrolist.shared.ui.metroloop.home.sidewaysStack
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,21 +53,17 @@ private const val PART_GAP = 34f
 
 private val NoScroll: () -> Float = { 0f }
 
-/** The music side's right column: every upright part but Your Mix, with the sideways heights of the two that have their own. */
-fun homeASidewaysParts(
-    sections: List<HomeASection>,
-    scale: Float,
-): List<SidewaysPart<HomeAPart>> =
+/** The music side's list: every upright part but Your Mix, with the sideways heights of the two that have their own. */
+fun homeASidewaysParts(sections: List<HomeASection>): List<SidewaysPart<HomeAPart>> =
     sidewaysStack(
         sections.filter { it.part != HomeAPart.MIX }.map {
             when (it.part) {
                 HomeAPart.TODAY -> SidewaysPiece(it.part, TODAY_A_SIDEWAYS_HEIGHT, PART_GAP, heading = 0f)
                 HomeAPart.NEW -> SidewaysPiece(it.part, SIDEWAYS_NEW_HEIGHT, NEW_GAP, heading = 0f)
                 HomeAPart.USED -> SidewaysPiece(it.part, it.height, PART_GAP, heading = 0f)
-                else -> SidewaysPiece(it.part, it.height, PART_GAP, heading = null)
+                else -> SidewaysPiece(it.part, it.height, PART_GAP, heading = PETALS_HEADING_TOP)
             }
         },
-        scale,
     )
 
 @Composable
@@ -112,29 +99,25 @@ internal fun HomeASidewaysPage(
     fun parts(scale: Float) =
         homeASidewaysParts(
             drawn.map { if (it.part == HomeAPart.WEB) it.copy(height = petalsBlockHeight(density.fontScale, scale)) else it },
-            scale,
         )
 
-    fun end(
-        columns: SidewaysColumns,
-        stack: List<SidewaysPart<HomeAPart>>,
-    ) = stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)
+    fun end(stack: List<SidewaysPart<HomeAPart>>) = stack.lastOrNull()?.end ?: SIDEWAYS_HEADING_TOP
     // MetroLoop: T140 first load only: no part yet, and the first refresh has not returned
     val signing = !settled && notice == null && drawn.isEmpty()
     val signHeight = if (signing) LOADING_SIGN_HEIGHT else 0f
     SidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
-        parts = { parts(it.rightScale) },
-        rightEnd = { columns, stack -> end(columns, stack) + signHeight + moreHeight + HOME_A_END_MARGIN },
+        parts = { parts(it.listScale) },
+        listEnd = { _, stack -> end(stack) + signHeight + moreHeight + HOME_A_END_MARGIN },
         firstButton = { touch, scale -> HomeASidewaysAction(topRow.action, touch, (SIDEWAYS_BUTTON * scale).dp, topRowActions) },
         accountButton = accountButton,
-        left =
+        fixed =
             if (hasMix) {
                 { columns ->
-                    val metrics = HomeAMetrics(columns.leftScale)
+                    val metrics = HomeAMetrics(columns.fixedScale)
                     HomeAMixSlot(
-                        HomeASlotArea(0f, SIDEWAYS_LEFT_HEIGHT, metrics, NoScroll, animationsOn, SidewaysArea(SIDEWAYS_LEFT_WIDTH)),
+                        HomeASlotArea(0f, SIDEWAYS_FIXED_HEIGHT, metrics, NoScroll, animationsOn, columns.fixedArea()),
                         context,
                     )
                 }
@@ -142,17 +125,16 @@ internal fun HomeASidewaysPage(
                 null
             },
     ) { columns, stack ->
-        val metrics = HomeAMetrics(columns.rightScale)
+        val metrics = HomeAMetrics(columns.listScale)
         val pxPerUnit = density.density * metrics.scale
         val scrollUnits: () -> Float = { if (pxPerUnit > 0f) scroll.value / pxPerUnit else 0f }
-        stack.forEachIndexed { index, part ->
+        stack.forEach { part ->
             val own = part.part == HomeAPart.TODAY || part.part == HomeAPart.NEW
             val shift = if (own) 0f else UPRIGHT_PART_SHIFT
-            val reserve = if (index == 0) sidewaysButtonsWidth(columns.rightScale) else 0f
             Box(
                 Modifier
                     .offset(x = metrics.dp(-shift), y = metrics.dp(part.top))
-                    .size(metrics.dp(columns.rightUnits + shift), metrics.dp(part.height)),
+                    .size(metrics.dp(columns.listUnits + shift), metrics.dp(part.height)),
             ) {
                 val area =
                     HomeASlotArea(
@@ -161,7 +143,7 @@ internal fun HomeASidewaysPage(
                         metrics,
                         scrollUnits,
                         animationsOn,
-                        SidewaysArea(columns.rightUnits, reserve),
+                        SidewaysArea(columns.listUnits),
                     )
                 when (part.part) {
                     HomeAPart.TODAY -> {
@@ -170,8 +152,7 @@ internal fun HomeASidewaysPage(
 
                     HomeAPart.NEW -> {
                         SidewaysText(metrics.scale) {
-                            val heading = columns.rightUnits - UPRIGHT_PART_SHIFT - reserve
-                            SidewaysNew(state.releases, look, metrics.scale, columns.rightUnits, heading, actions)
+                            SidewaysNew(state.releases, look, metrics.scale, columns.listUnits, actions)
                         }
                     }
 
@@ -188,36 +169,31 @@ internal fun HomeASidewaysPage(
             }
         }
         if (signing) {
-            HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))))
+            HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.padding(top = metrics.dp(SIDEWAYS_HEADING_TOP)))
         }
         if (notice != null) {
             HomeEmptyNoticeView(
                 notice,
                 look,
                 metrics.scale,
-                Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))),
+                Modifier.padding(top = metrics.dp(SIDEWAYS_HEADING_TOP)),
                 onRetry = onRetry,
                 retryEnabled = !busy,
             )
         }
         if (onExplore != null && moreHeight > 0f) {
-            MoreToExplore(state, look, metrics.scale, onExplore, Modifier.offset(y = metrics.dp(end(columns, stack))))
+            MoreToExplore(state, look, metrics.scale, onExplore, Modifier.offset(y = metrics.dp(end(stack))))
         }
     }
 }
 
-/** The podcast side's right column. Your shows comes first; with no show followed the new account part takes its place. */
-fun homeAPodcastSidewaysParts(
-    sections: List<HomeAPodcastSection>,
-    scale: Float,
-): List<SidewaysPart<HomeAPodcastPart>> {
+/** The podcast side's list. Your shows comes first; with no show followed the new account part takes its place. */
+fun homeAPodcastSidewaysParts(sections: List<HomeAPodcastSection>): List<SidewaysPart<HomeAPodcastPart>> {
     val order = listOf(HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO, HomeAPodcastPart.HOW_LONG)
     return sidewaysStack(
         order.mapNotNull { part -> sections.firstOrNull { it.part == part } }.map {
-            // The new account part's heading may take two lines, so it goes under the buttons.
-            SidewaysPiece(it.part, it.height, PART_GAP, heading = if (it.part == HomeAPodcastPart.NEW_ACCOUNT) null else 0f)
+            SidewaysPiece(it.part, it.height, PART_GAP, heading = 0f)
         },
-        scale,
     )
 }
 
@@ -237,9 +213,9 @@ internal fun HomeAPodcastSidewaysPage(
     val animationsOn = context.animationsOn
     // The How long panel is as tall as its measured text needs, as upright.
     val rightParts: @Composable (SidewaysColumns) -> Pair<AEmptyLines, List<SidewaysPart<HomeAPodcastPart>>> = { columns ->
-        val metrics = HomeAMetrics(columns.rightScale)
+        val metrics = HomeAMetrics(columns.listScale)
         val lines = rememberAEmptyLines(ShowsMetrics(metrics.scale, density.fontScale), metrics)
-        lines to homeAPodcastSidewaysParts(sections(metrics, lines), metrics.scale)
+        lines to homeAPodcastSidewaysParts(sections(metrics, lines))
     }
     // MetroLoop: T140 first load
     val signing = !context.state.loaded && context.state.loading
@@ -248,36 +224,39 @@ internal fun HomeAPodcastSidewaysPage(
         bottomInset = bottomInset,
         scroll = scroll,
         parts = rightParts,
-        rightEnd = { columns, (_, stack) ->
-            (stack.lastOrNull()?.end ?: sidewaysBelowButtons(columns.rightScale)) + signHeight + HOME_A_END_MARGIN
-        },
+        listEnd = { _, (_, stack) -> (stack.lastOrNull()?.end ?: SIDEWAYS_HEADING_TOP) + signHeight + HOME_A_END_MARGIN },
         firstButton = { touch, scale -> HomeASidewaysAction(topRow.action, touch, (SIDEWAYS_BUTTON * scale).dp, topRowActions) },
         accountButton = accountButton,
-        left = { columns ->
-            val metrics = HomeAMetrics(columns.leftScale)
+        heading =
             if (context.state.carryOn.isNotEmpty()) {
-                PodcastACarryOnSideways(metrics, context)
+                { columns -> CarryOnHeading(look, columns) }
             } else {
-                HomeAPodcastSidewaysTitle(look, metrics)
+                null
+            },
+        fixed = { columns ->
+            val metrics = HomeAMetrics(columns.fixedScale)
+            if (context.state.carryOn.isNotEmpty()) {
+                PodcastACarryOnSideways(metrics, context, columns.fixedUnderButtons)
+            } else {
+                HomeASidewaysTitle(stringResource(Res.string.metroloop_home_side_podcasts), look, metrics, columns.fixedArea())
             }
         },
     ) { columns, (lines, stack) ->
-        val metrics = HomeAMetrics(columns.rightScale)
+        val metrics = HomeAMetrics(columns.listScale)
         val pxPerUnit = density.density * metrics.scale
         val scrollUnits: () -> Float = { if (pxPerUnit > 0f) scroll.value / pxPerUnit else 0f }
         val measured = remember(context, lines) { context.with(lines) }
-        // MetroLoop: T140 first load: the lead shape, under the buttons
+        // MetroLoop: T140 first load: the lead shape, at the top of the list
         if (signing) {
-            HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.padding(top = metrics.dp(sidewaysBelowButtons(metrics.scale))))
+            HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.padding(top = metrics.dp(SIDEWAYS_HEADING_TOP)))
         }
-        stack.forEachIndexed { index, part ->
+        stack.forEach { part ->
             Box(
                 Modifier
                     .offset(y = metrics.dp(part.top))
-                    .width(metrics.dp(columns.rightUnits))
+                    .width(metrics.dp(columns.listUnits))
                     .height(metrics.dp(part.height)),
             ) {
-                val reserve = if (index == 0) sidewaysButtonsWidth(columns.rightScale) else 0f
                 val area =
                     HomeASlotArea(
                         part.top,
@@ -285,7 +264,7 @@ internal fun HomeAPodcastSidewaysPage(
                         metrics,
                         scrollUnits,
                         animationsOn,
-                        SidewaysArea(columns.rightUnits, reserve),
+                        SidewaysArea(columns.listUnits),
                     )
                 when (part.part) {
                     HomeAPodcastPart.SHOWS -> {
@@ -311,29 +290,19 @@ internal fun HomeAPodcastSidewaysPage(
     }
 }
 
-/** With nothing to carry on, the left column holds the side's name. */
+private fun SidewaysColumns.fixedArea() = SidewaysArea(SIDEWAYS_FIXED_WIDTH, titleEnd = fixedTitleEnd, titleLine = fixedTitleLine)
+
+/** T146: "Carry on" left of the round buttons, in the same size and on the same line as Your shows across the page. */
 @Composable
-private fun HomeAPodcastSidewaysTitle(
+private fun CarryOnHeading(
     look: HomeLook,
-    metrics: HomeAMetrics,
+    columns: SidewaysColumns,
 ) {
-    BasicText(
-        text = stringResource(Res.string.metroloop_home_side_podcasts),
-        modifier =
-            Modifier
-                .offset(metrics.dp(18f), metrics.dp(16f))
-                .size(metrics.dp(352f), metrics.dp(92f))
-                .semantics { heading() },
-        style =
-            TextStyle(
-                color = look.accent,
-                fontFamily = homeFontFamily(),
-                fontWeight = FontWeight.Black,
-                fontSize = 66.sp,
-                letterSpacing = (-0.06).em,
-            ),
-        maxLines = 1,
-        softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 66.sp, stepSize = 2.sp),
-    )
+    val metrics = HomeAMetrics(columns.listScale)
+    // The words start where the card's own column has them; the heading brings its side padding at the list's scale.
+    val left = columns.fixedLeft + PODCAST_A_SIDE * (columns.fixedScale - columns.listScale)
+    val end = columns.fixedLeft + columns.fixedTitleEnd * columns.fixedScale
+    Box(Modifier.offset(x = left.dp).width((end - left).coerceAtLeast(0f).dp)) {
+        PodcastAHeading(stringResource(Res.string.metroloop_homea_carry_on), look, metrics, endReserve = 0f)
+    }
 }

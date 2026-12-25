@@ -156,7 +156,7 @@ fun HomeBPodcastPage(
                 .date
         }
     val inputs = remember(showsOrder, newDays, today) { ShowsInputs(showsOrder, newDays, today) }
-    // MetroLoop: T138 a phone held sideways: the episode to carry on with stands on the left, the rest scrolls on the right.
+    // MetroLoop: T138 a phone held sideways: the episode to carry on with stands still on the right, the rest scrolls on the left (T146).
     if (LocalAnderHomeSideways.current) {
         val fontScale = LocalDensity.current.fontScale
         val holder = remember(top) { arrayOfNulls<List<PodcastSection>>(1) }
@@ -168,7 +168,7 @@ fun HomeBPodcastPage(
                     holder[0] = layout
                     drawnPodcastSections(layout, page)
                 },
-                shows = { shift -> ShowsPageContext(inputs, onShowsOrder, swipes, actions, shift) },
+                shows = ShowsPageContext(inputs, onShowsOrder, swipes, actions),
                 look = look,
                 actions = actions,
                 swipes = swipes,
@@ -601,4 +601,4 @@ internal fun PodcastHeading(
     )
 }
 
-private const val HEADING_SIDE = 20f
+internal const val HEADING_SIDE = 20f

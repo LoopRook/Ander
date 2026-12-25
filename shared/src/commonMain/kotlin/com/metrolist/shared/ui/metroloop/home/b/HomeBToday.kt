@@ -103,10 +103,9 @@ private val PanelInkSoft = Color(0x99141517)
 private val DarkPanelInk = Color(0xFFF1F1EF)
 private val DarkPanelInkSoft = Color(0x9CF1F1EF)
 
-/** T138: the scene in a sideways page: its [width] in design units and what the round buttons take of the heading's line. */
+/** T138: the scene in a sideways page: its [width] in design units. */
 class SidewaysToday(
     val width: Float,
-    val headingReserve: Float,
 )
 
 private const val SIDEWAYS_LEFT = 8f
@@ -160,7 +159,7 @@ fun HomeBToday(
                     .offset(
                         x = metrics.dp(if (sideways != null) SIDEWAYS_LEFT else HEADING_X),
                         y = metrics.dp(if (sideways != null) 0f else HEADING_Y),
-                    ).padding(end = metrics.dp(sideways?.let { it.headingReserve + SIDEWAYS_LEFT } ?: PANEL_PAD_X))
+                    ).padding(end = metrics.dp(if (sideways != null) SIDEWAYS_LEFT else PANEL_PAD_X))
                     .semantics { heading() },
         )
 

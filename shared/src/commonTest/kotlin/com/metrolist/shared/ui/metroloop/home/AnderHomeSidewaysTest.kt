@@ -19,12 +19,11 @@ import com.metrolist.shared.ui.metroloop.home.a.MIX_A_WHY_NUMBERS_GAP
 import com.metrolist.shared.ui.metroloop.home.a.MixASidewaysPose
 import com.metrolist.shared.ui.metroloop.home.a.MixAUprightPose
 import com.metrolist.shared.ui.metroloop.home.a.MixAWhyPlace
-import com.metrolist.shared.ui.metroloop.home.a.SidewaysArea
+import com.metrolist.shared.ui.metroloop.home.a.PETALS_HEADING_TOP
 import com.metrolist.shared.ui.metroloop.home.a.TODAY_A_SIDEWAYS_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.a.homeAPodcastSidewaysParts
 import com.metrolist.shared.ui.metroloop.home.a.homeASidewaysParts
 import com.metrolist.shared.ui.metroloop.home.a.mixAWhyPlace
-import com.metrolist.shared.ui.metroloop.home.a.sidewaysSortShift
 import com.metrolist.shared.ui.metroloop.home.a.todayASidewaysCard
 import com.metrolist.shared.ui.metroloop.home.b.CUBE_LABEL_DROP
 import com.metrolist.shared.ui.metroloop.home.b.FLOATING_LABEL_DROP
@@ -36,9 +35,12 @@ import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_LINE
 import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_LOWER
 import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_WIDTH
 import com.metrolist.shared.ui.metroloop.home.b.MixBSideways
+import com.metrolist.shared.ui.metroloop.home.b.MixBSidewaysFronts
 import com.metrolist.shared.ui.metroloop.home.b.PodcastPart
 import com.metrolist.shared.ui.metroloop.home.b.PodcastSection
 import com.metrolist.shared.ui.metroloop.home.b.TODAY_SIDEWAYS_HEIGHT
+import com.metrolist.shared.ui.metroloop.home.b.carrySwapStep
+import com.metrolist.shared.ui.metroloop.home.b.carrySwapTouch
 import com.metrolist.shared.ui.metroloop.home.b.homeBPodcastSidewaysParts
 import com.metrolist.shared.ui.metroloop.home.b.homeBSidewaysParts
 import com.metrolist.shared.ui.metroloop.home.b.infoGrowth
@@ -109,20 +111,34 @@ class AnderHomeSidewaysTest {
     @Test
     fun theMockupPhoneSplitsAsDrawn() {
         val columns = sidewaysColumns(795f, 411f, statusBarDp = 24f, bottomDp = 74f)
-        near(384f, columns.left)
-        near(411f, columns.right)
-        near(1f, columns.leftScale)
-        near(1f, columns.rightScale)
+        near(384f, columns.fixed)
+        near(411f, columns.list)
+        near(1f, columns.fixedScale)
+        near(1f, columns.listScale)
         near(0f, columns.top)
+        near(0f, columns.fixedTop)
+        near(SIDEWAYS_BELOW_BUTTONS, columns.fixedUnderButtons)
+        near(50f, columns.fixedTitleLine, "the buttons are 48 high from 26")
+        near(384f - 116f - 18f, columns.fixedTitleEnd)
+    }
+
+    @Test
+    fun theOwnersPhoneSplitsAsTheApprovedDrawing() {
+        // 717.8 dp beside the rail; the drawing has the columns at 371.1 and 346.7 and Your Mix at 0.866.
+        val columns = sidewaysColumns(717.8f, 392.7f, statusBarDp = 27.2f, bottomDp = 95.3f)
+        assertEquals(371.1f, columns.list, 0.1f)
+        assertEquals(346.7f, columns.fixed, 0.1f)
+        assertEquals(0.866f, columns.fixedScale, 0.002f)
+        near(0f, columns.fixedTop)
     }
 
     @Test
     fun aLongerPhoneGetsWiderColumnsNotBiggerThings() {
         val columns = sidewaysColumns(950f, 411f, statusBarDp = 24f, bottomDp = 74f)
-        near(1f, columns.leftScale)
-        near(1f, columns.rightScale)
-        assertTrue(columns.rightUnits > SIDEWAYS_RIGHT_WIDTH)
-        near(950f, columns.left + columns.right)
+        near(1f, columns.fixedScale)
+        near(1f, columns.listScale)
+        assertTrue(columns.listUnits > SIDEWAYS_LIST_WIDTH)
+        near(950f, columns.fixed + columns.list)
     }
 
     @Test
@@ -134,11 +150,23 @@ class AnderHomeSidewaysTest {
                     val columns = sidewaysColumns(width.toFloat(), height.toFloat(), status, bottomDp = bottom)
                     val where = "$width x $height, status $status, bottom $bottom"
                     val cap = sidewaysScaleCap(height.toFloat())
-                    assertTrue(columns.leftScale <= cap && columns.rightScale <= cap, where)
-                    assertTrue(SIDEWAYS_LEFT_WIDTH * columns.leftScale <= columns.left + 0.01f, where)
-                    assertTrue(SIDEWAYS_RIGHT_WIDTH * columns.rightScale <= columns.right + 0.01f, where)
-                    // Your Mix does not scroll, so it has to end above the mini player.
-                    assertTrue(columns.top + SIDEWAYS_LEFT_HEIGHT * columns.leftScale <= height - bottom + 0.01f, where)
+                    assertTrue(columns.fixedScale <= cap && columns.listScale <= cap, where)
+                    assertTrue(SIDEWAYS_FIXED_WIDTH * columns.fixedScale <= columns.fixed + 0.01f, where)
+                    assertTrue(SIDEWAYS_LIST_WIDTH * columns.listScale <= columns.list + 0.01f, where)
+                    // Your Mix does not scroll, so it has to end above the mini player and start below the round buttons.
+                    val mixTop = columns.top + columns.fixedTop
+                    assertTrue(mixTop + SIDEWAYS_FIXED_HEIGHT * columns.fixedScale <= height - bottom + 0.01f, where)
+                    val buttonsEnd = columns.top + sidewaysButtonsTopDp(columns.listScale) + sidewaysButtonDp(columns.listScale)
+                    assertTrue(mixTop + SIDEWAYS_FIXED_BODY * columns.fixedScale >= buttonsEnd - 0.01f, where)
+                    assertTrue(columns.fixedUnderButtons <= SIDEWAYS_FIXED_BODY + 0.01f, where)
+                    // A title ends before the buttons.
+                    val titleEnd = columns.list + columns.fixedLeft + columns.fixedTitleEnd * columns.fixedScale
+                    val buttons = columns.list + columns.fixed - sidewaysButtonsWidth(columns.listScale) * columns.listScale
+                    assertTrue(titleEnd <= buttons - 17.9f, where)
+                    // Slate's "Carry on" is 24 sp in a line of 30: at the usual text size it fits above the panel, or nearly.
+                    val headingEnd = SIDEWAYS_HEADING_TOP * columns.listScale + columns.fixedHeadingRoom
+                    val panel = columns.fixedTop + columns.fixedUnderButtons * columns.fixedScale
+                    assertTrue(headingEnd <= panel + 0.01f && columns.fixedHeadingRoom >= 24f, "$where: ${columns.fixedHeadingRoom}")
                 }
             }
         }
@@ -164,25 +192,24 @@ class AnderHomeSidewaysTest {
                     SidewaysPiece("b", 50f, 20f, heading = 6f),
                     SidewaysPiece("c", 5f, 0f, null),
                 ),
-                scale = 1f,
             )
         near(SIDEWAYS_HEADING_TOP - 6f, parts[0].top)
         near(parts[0].end + 20f, parts[1].top)
         near(parts[1].end, parts[2].top)
-        near(SIDEWAYS_BELOW_BUTTONS, sidewaysStack(listOf(SidewaysPiece("x", 5f, 9f, null)), 1f).single().top)
-        assertTrue(sidewaysStack(emptyList<SidewaysPiece<String>>(), 1f).isEmpty())
+        near(SIDEWAYS_HEADING_TOP, sidewaysStack(listOf(SidewaysPiece("x", 5f, 9f, null))).single().top, "nothing stands over the list")
+        assertTrue(sidewaysStack(emptyList<SidewaysPiece<String>>()).isEmpty())
     }
 
     @Test
-    fun theCardIsAsWideAsTheRightColumn() {
+    fun theCardStandsInTheFixedColumnWithAGapAtBothSides() {
         for (row in 600..1060 step 10) {
             val page = row - SIDEWAYS_RAIL_WIDTH
-            val column = SIDEWAYS_RAIL_WIDTH + sidewaysColumns(page, 411f, statusBarDp = 24f, bottomDp = 76f).left
-            near(column, row - SIDEWAYS_BAR_SIDE - sidewaysCardWidth(row.toFloat()), "Home's column at $row")
+            val column = SIDEWAYS_RAIL_WIDTH + sidewaysColumns(page, 411f, statusBarDp = 24f, bottomDp = 76f).list
+            near(column + SIDEWAYS_BAR_SIDE, row - SIDEWAYS_BAR_SIDE - sidewaysCardWidth(row.toFloat()), "Home's column at $row")
             near(column, SIDEWAYS_RAIL_WIDTH + exploreSidewaysLeft(page), "Search's column at $row")
         }
-        near(399f, sidewaysCardWidth(891f), "the mockup's phone")
-        near(269.24f, sidewaysCardWidth(640f), "a small phone")
+        near(360f, sidewaysCardWidth(891f), "the mockup's phone")
+        near(238.76f, sidewaysCardWidth(640f), "a small phone")
         near(0f, sidewaysCardWidth(90f), "no room at all")
     }
 
@@ -195,14 +222,17 @@ class AnderHomeSidewaysTest {
                 val fieldEnds = start + SIDEWAYS_BAR_SIDE + sidewaysSearchWidth(row.toFloat(), start, hasMusic = true)
                 near(16f, cardStarts - fieldEnds, "gap at $row beside $start")
             }
+            val leftPart = SIDEWAYS_RAIL_WIDTH + exploreSidewaysLeft(row - SIDEWAYS_RAIL_WIDTH)
+            val field = SIDEWAYS_RAIL_WIDTH + SIDEWAYS_BAR_SIDE + sidewaysSearchWidth(row.toFloat(), SIDEWAYS_RAIL_WIDTH, hasMusic = true)
+            assertTrue(field <= leftPart, "the field stands under Search's left part at $row")
         }
-        near(356f, sidewaysSearchWidth(891f, 96f, hasMusic = true), "the mockup's phone")
-        near(234.76f, sidewaysSearchWidth(640f, 96f, hasMusic = true), "a small phone")
+        near(395f, sidewaysSearchWidth(891f, 96f, hasMusic = true), "the mockup's phone")
+        near(265.24f, sidewaysSearchWidth(640f, 96f, hasMusic = true), "a small phone")
     }
 
     @Test
     fun withoutMusicTheSearchFieldIsNeverSmall() {
-        near(356f, sidewaysSearchWidth(891f, 96f, hasMusic = false), "it does not move when the music starts")
+        near(395f, sidewaysSearchWidth(891f, 96f, hasMusic = false), "it does not move when the music starts")
         near(320f, sidewaysSearchWidth(640f, 96f, hasMusic = false), "a small phone")
         near(276f, sidewaysSearchWidth(396f, 96f, hasMusic = false), "never past the row")
         near(0f, sidewaysSearchWidth(100f, 96f, hasMusic = true), "no room at all")
@@ -218,18 +248,18 @@ class AnderHomeSidewaysTest {
                 slots.filter { it.shown }.forEach {
                     val half = it.size / 2f
                     // As drawn in the mockup, the cover behind the leader's reaches a little over the rail's edge.
-                    assertTrue(it.x - half >= -6f && it.x + half <= SIDEWAYS_LEFT_WIDTH, "$look $count: $it")
-                    assertTrue(it.y - half >= 0f && it.y + half <= SIDEWAYS_LEFT_HEIGHT, "$look $count: $it")
+                    assertTrue(it.x - half >= -6f && it.x + half <= SIDEWAYS_FIXED_WIDTH, "$look $count: $it")
+                    assertTrue(it.y - half >= 0f && it.y + half <= SIDEWAYS_FIXED_HEIGHT, "$look $count: $it")
                 }
             }
         }
     }
 
-    /** Phones and text sizes: [check] gets the left column's scale and how much taller than drawn its text is. */
+    /** Phones and text sizes: [check] gets the fixed column's scale and how much taller than drawn its text is. */
     private fun everyText(check: (scale: Float, text: Float, where: String) -> Unit) {
         for ((width, height) in listOf(544f to 360f, 600f to 360f, 700f to 393f, 795f to 411f, 950f to 480f)) {
             for (font in listOf(0.85f, 1f, 1.15f, 1.3f, 1.5f, 2f)) {
-                val scale = sidewaysColumns(width, height, statusBarDp = 24f, bottomDp = 76f).leftScale
+                val scale = sidewaysColumns(width, height, statusBarDp = 24f, bottomDp = 76f).fixedScale
                 check(scale, sidewaysTextFactor(sidewaysFontScale(font, scale), scale), "$width x $height, font $font")
             }
         }
@@ -275,7 +305,7 @@ class AnderHomeSidewaysTest {
                 val place = mixAWhyPlace(pose, drawn, gaps)
                 val top = place.bottom - drawn * place.text - gaps
                 assertTrue(top >= cover - 0.01f, "$where, line $line: the text starts at $top, the cover ends at $cover")
-                assertTrue(place.bottom <= SIDEWAYS_LEFT_HEIGHT, where)
+                assertTrue(place.bottom <= SIDEWAYS_FIXED_HEIGHT, where)
                 assertTrue(place.text >= 0.75f, "$where, line $line: text at ${place.text}")
             }
         }
@@ -294,13 +324,13 @@ class AnderHomeSidewaysTest {
         val pose = MixASidewaysPose
         val covers = List(pose.covers) { pose.slot(0f, it) }
         covers.forEach {
-            assertTrue(it.x >= 0f && it.x + it.size <= SIDEWAYS_LEFT_WIDTH, "$it")
+            assertTrue(it.x >= 0f && it.x + it.size <= SIDEWAYS_FIXED_WIDTH, "$it")
             assertTrue(it.y >= 0f && (it.y + it.size <= pose.playTop || it.x + it.size <= pose.playLeft), "$it")
         }
         // The title's letters end at 86 (measured in a picture).
         assertTrue(covers.first().y >= 92f, "the leader has a little room under the title")
         assertTrue(MIX_A_WHY_LEFT + pose.whyWidth <= pose.playLeft, "the text ends before the button")
-        assertTrue(pose.playLeft + pose.playSize <= SIDEWAYS_LEFT_WIDTH && pose.playTop + pose.playSize <= SIDEWAYS_LEFT_HEIGHT)
+        assertTrue(pose.playLeft + pose.playSize <= SIDEWAYS_FIXED_WIDTH && pose.playTop + pose.playSize <= SIDEWAYS_FIXED_HEIGHT)
     }
 
     @Test
@@ -317,7 +347,10 @@ class AnderHomeSidewaysTest {
         text: Float,
         where: String,
     ) {
-        val panel = MixBSideways.infoTop - MixBSideways.infoGrowth(text)
+        val pose = MixBSidewaysFronts
+        val panel =
+            Rect(pose.infoLeft, pose.infoTop - pose.infoGrowth(text), pose.infoLeft + pose.infoWidth, pose.infoTop + pose.infoHeight)
+        assertTrue(panel.left >= pose.playLeft + pose.playSize, "the panel stands beside the play button")
         val slots = mixSidewaysSlots(look, 5, leader = 0, order = List(5) { it })
         val fronts = slots.subList(1, 1 + MIX_FRONT_COUNT)
         val names =
@@ -331,11 +364,16 @@ class AnderHomeSidewaysTest {
                 val half = it.size / 2f
                 Rect(it.x - half, it.y - half, it.x + half, it.y + half)
             }
+        covers.dropLast(1).forEachIndexed { index, cover ->
+            assertTrue(cover.top >= SIDEWAYS_FIXED_BODY, "$where, $look: cover $index under the round buttons")
+            assertFalse(cover.overlaps(panel), "$where, $look: cover $index on the panel")
+        }
         names.forEachIndexed { index, name ->
             assertTrue(covers.none { it.overlaps(name) }, "$where, $look: name $index under a cover")
             assertTrue((names - name).none { it.overlaps(name) }, "$where, $look: name $index on another")
-            assertTrue(name.right <= SIDEWAYS_LEFT_WIDTH, "$where, $look: name $index leaves its column")
-            assertTrue(name.bottom <= panel - 4f, "$where, $look: name $index ends at ${name.bottom}, the panel starts at $panel")
+            assertTrue(name.right <= SIDEWAYS_FIXED_WIDTH, "$where, $look: name $index leaves its column")
+            assertFalse(name.overlaps(panel.inflate(4f)), "$where, $look: name $index on the panel")
+            assertTrue(name.bottom <= SIDEWAYS_FIXED_HEIGHT, "$where, $look: name $index ends at ${name.bottom}")
         }
     }
 
@@ -346,8 +384,10 @@ class AnderHomeSidewaysTest {
         near(SIDEWAYS_BELOW_BUTTONS, sidewaysBelowButtons(1f), "as drawn")
         for (scale in listOf(0.5f, 0.55f, 0.574f, 0.6f, 0.68f, 0.8f, 1f, 1.1f)) {
             assertTrue(sidewaysButtonDp(scale) >= 48f)
-            val first = sidewaysStack(listOf(SidewaysPiece("x", 5f, 0f, heading = null)), scale).single()
-            assertTrue(sidewaysButtonsTopDp(scale) + sidewaysButtonDp(scale) <= first.top * scale + 0.01f, "$scale")
+            assertTrue(
+                sidewaysButtonsTopDp(scale) + sidewaysButtonDp(scale) <= sidewaysBelowButtons(scale) * scale + 0.01f,
+                "$scale",
+            )
             assertTrue(sidewaysButtonsWidth(scale) * scale >= 96f, "$scale")
         }
     }
@@ -381,11 +421,12 @@ class AnderHomeSidewaysTest {
     }
 
     @Test
-    fun theSortIconMovesInOnlyBesideTheRoundButtons() {
-        near(0f, sidewaysSortShift(null, 372f), "upright")
-        near(0f, sidewaysSortShift(SidewaysArea(411f), 372f), "further down the page")
-        near(372f - (411f - 116f - 14f), sidewaysSortShift(SidewaysArea(411f, 116f), 372f))
-        near(0f, sidewaysSortShift(SidewaysArea(600f, 116f), 372f), "a wide column has room")
+    fun theSmallCarryOnCoversKeepAFingersRoom() {
+        for (scale in listOf(0.5f, 0.684f, 0.866f, 1f, 1.2f)) {
+            assertTrue(carrySwapTouch(scale) * scale >= 47.99f, "$scale")
+            assertTrue(carrySwapStep(scale) >= carrySwapTouch(scale), "$scale: two touch areas on each other")
+        }
+        near(56f, carrySwapStep(0.866f), "as drawn on the owner's phone")
     }
 
     private fun <T> inOrder(
@@ -397,25 +438,21 @@ class AnderHomeSidewaysTest {
     }
 
     @Test
-    fun theRightColumnHoldsEveryPartButTheLeftOne() {
-        for (scale in listOf(0.55f, 1f)) {
-            val mural = homeASidewaysParts(HomeAPart.entries.map { HomeASection(it, 0f, 100f) }, scale)
-            inOrder(mural, HomeAPart.entries - HomeAPart.MIX)
-            val slate = homeBSidewaysParts(HomeBPart.entries.map { HomeBSection(it, 0f, 100f) }, scale)
-            inOrder(slate, HomeBPart.entries - HomeBPart.MIX)
-            inOrder(
-                homeAPodcastSidewaysParts(HomeAPodcastPart.entries.map { HomeAPodcastSection(it, 0f, 100f) }, scale),
-                listOf(HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO, HomeAPodcastPart.HOW_LONG),
-            )
-            inOrder(
-                homeBPodcastSidewaysParts(PodcastPart.entries.map { PodcastSection(it, 0f, 100f) }, scale),
-                listOf(PodcastPart.SHOWS, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME, PodcastPart.POPULAR),
-            )
-            // A first part with no heading line of its own goes below the buttons.
-            val web = homeASidewaysParts(listOf(HomeASection(HomeAPart.WEB, 0f, 100f)), scale).single()
-            near(sidewaysBelowButtons(scale), web.top)
-        }
-        near(SIDEWAYS_HEADING_TOP, homeASidewaysParts(listOf(HomeASection(HomeAPart.TODAY, 0f, 1f)), 1f).single().top)
-        assertTrue(homeASidewaysParts(emptyList(), 1f).isEmpty())
+    fun theListHoldsEveryPartButTheFixedOne() {
+        inOrder(homeASidewaysParts(HomeAPart.entries.map { HomeASection(it, 0f, 100f) }), HomeAPart.entries - HomeAPart.MIX)
+        inOrder(homeBSidewaysParts(HomeBPart.entries.map { HomeBSection(it, 0f, 100f) }), HomeBPart.entries - HomeBPart.MIX)
+        inOrder(
+            homeAPodcastSidewaysParts(HomeAPodcastPart.entries.map { HomeAPodcastSection(it, 0f, 100f) }),
+            listOf(HomeAPodcastPart.SHOWS, HomeAPodcastPart.NEW_ACCOUNT, HomeAPodcastPart.ALSO, HomeAPodcastPart.HOW_LONG),
+        )
+        inOrder(
+            homeBPodcastSidewaysParts(PodcastPart.entries.map { PodcastSection(it, 0f, 100f) }),
+            listOf(PodcastPart.SHOWS, PodcastPart.NEW_ACCOUNT, PodcastPart.TIME, PodcastPart.POPULAR),
+        )
+        // A first part that brings its own room above its heading still has that heading on the buttons' line.
+        val web = homeASidewaysParts(listOf(HomeASection(HomeAPart.WEB, 0f, 100f))).single()
+        near(SIDEWAYS_HEADING_TOP, web.top + PETALS_HEADING_TOP)
+        near(SIDEWAYS_HEADING_TOP, homeASidewaysParts(listOf(HomeASection(HomeAPart.TODAY, 0f, 1f))).single().top)
+        assertTrue(homeASidewaysParts(emptyList()).isEmpty())
     }
 }

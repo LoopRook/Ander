@@ -104,7 +104,7 @@ fun HomeAPodcastPage(
                 .date
         }
     val inputs = remember(showsOrder, newDays, today) { ShowsInputs(showsOrder, newDays, today) }
-    // MetroLoop: T138 a phone held sideways: Carry on stands on the left, Your shows and the rest scroll on the right.
+    // MetroLoop: T138 a phone held sideways: Your shows and the rest scroll on the left, Carry on stands still on the right (T146).
     if (LocalAnderHomeSideways.current) {
         val fontScale = LocalDensity.current.fontScale
         val holder = remember(placement) { arrayOfNulls<List<HomeAPodcastSection>>(1) }
