@@ -36,8 +36,10 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -45,8 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.use
+import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.ui.player.LocalPlayerTrackArtwork
 import com.metrolist.shared.ui.player.PlayerTrackArtwork
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -397,7 +401,17 @@ class RestingPosterTest {
     fun theTitleIsTheLargestThatFits() {
         val measurer = TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
 
-        fun style(size: Float) = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Black, lineHeight = 0.96.em)
+        // Mural's own font: the system's differs from one computer to the next.
+        val inter = FontFamily(Font("inter-black", runBlocking { Res.readBytes("font/inter_black.ttf") }, FontWeight.Black))
+
+        fun style(size: Float) =
+            TextStyle(
+                fontFamily = inter,
+                fontSize = size.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-0.06).em,
+                lineHeight = 0.96.em,
+            )
 
         fun fits(
             title: String,
