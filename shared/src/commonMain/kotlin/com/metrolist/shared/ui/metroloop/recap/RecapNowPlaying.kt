@@ -63,6 +63,9 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_recap_now_playing
 import com.metrolist.shared.generated.resources.metroloop_recap_now_playing_song
+import com.metrolist.shared.generated.resources.metroloop_recap_paused
+import com.metrolist.shared.generated.resources.metroloop_recap_paused_by
+import com.metrolist.shared.generated.resources.metroloop_recap_paused_song
 import com.metrolist.shared.generated.resources.now_playing
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.displayName
@@ -92,6 +95,8 @@ interface RecapMenuStory {
 /** What the line shows and does. */
 internal class RecapNowPlaying(
     val song: SongItem,
+    /** T148: the line stays while the music is paused, and says so. */
+    val paused: Boolean = false,
     val openMenu: () -> Unit,
 )
 
@@ -244,9 +249,16 @@ private fun Line(
     val artists = song.artists.joinToString { it.displayName }
     val label =
         if (artists.isBlank()) {
-            stringResource(Res.string.metroloop_recap_now_playing_song, song.title)
+            stringResource(
+                if (nowPlaying.paused) Res.string.metroloop_recap_paused_song else Res.string.metroloop_recap_now_playing_song,
+                song.title,
+            )
         } else {
-            stringResource(Res.string.metroloop_recap_now_playing, song.title, artists)
+            stringResource(
+                if (nowPlaying.paused) Res.string.metroloop_recap_paused_by else Res.string.metroloop_recap_now_playing,
+                song.title,
+                artists,
+            )
         }
     val shape = if (slate) SlateLineShape else MuralLineShape
     val source = remember { MutableInteractionSource() }
@@ -283,7 +295,12 @@ private fun Line(
                 Modifier.sized(sizes, 40f),
             )
             Column(Modifier.weight(1f).padding(horizontal = sizes.dp(12f))) {
-                FactText(stringResource(Res.string.now_playing), sizes, 12f, LineSoft)
+                FactText(
+                    stringResource(if (nowPlaying.paused) Res.string.metroloop_recap_paused else Res.string.now_playing),
+                    sizes,
+                    12f,
+                    LineSoft,
+                )
                 FactText(
                     if (artists.isBlank()) song.title else "${song.title} \u00B7 $artists",
                     sizes,

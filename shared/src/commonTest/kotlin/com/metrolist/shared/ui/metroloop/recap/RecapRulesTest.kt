@@ -90,12 +90,51 @@ class RecapRulesTest {
     }
 
     @Test
-    fun aPageMovesOnAfterTenSecondsAndGoesOnWhereItWasHeld() {
-        assertEquals(10_000, recapTimeLeft(0f, reading = false))
-        assertEquals(2_500, recapTimeLeft(0.75f, reading = false))
-        assertEquals(0, recapTimeLeft(1f, reading = false))
-        assertEquals(40_000, recapTimeLeft(0f, reading = true))
-        assertEquals(20_000, recapTimeLeft(0.5f, reading = true))
+    fun aPageGoesOnWhereItWasHeld() {
+        assertEquals(12_000, recapTimeLeft(0f, reading = false, pageMs = 12_000))
+        assertEquals(3_000, recapTimeLeft(0.75f, reading = false, pageMs = 12_000))
+        assertEquals(0, recapTimeLeft(1f, reading = false, pageMs = 12_000))
+        assertEquals(48_000, recapTimeLeft(0f, reading = true, pageMs = 12_000))
+        assertEquals(24_000, recapTimeLeft(0.5f, reading = true, pageMs = 12_000))
+    }
+
+    /** T148: the owner's times, 156 seconds in all. */
+    @Test
+    fun aPageStaysAsLongAsItsContentNeeds() {
+        val times = RecapChapter.entries.groupBy(::recapPageMs)
+        assertEquals(setOf(8_000, 12_000, 14_000), times.keys)
+        assertEquals(listOf(RecapChapter.MONTHS, RecapChapter.PERSONALITY), times[14_000])
+        assertEquals(
+            listOf(
+                RecapChapter.TRACKS,
+                RecapChapter.ARTISTS,
+                RecapChapter.FINDS,
+                RecapChapter.ALBUMS,
+                RecapChapter.PODCASTS,
+                RecapChapter.SUMMARY,
+            ),
+            times[12_000],
+        )
+        assertEquals(156_000, RecapChapter.entries.sumOf(::recapPageMs))
+    }
+
+    @Test
+    fun theScreenStaysOnOnlyWhileTheStoryPlays() {
+        fun awake(
+            inFront: Boolean = true,
+            menuOpen: Boolean = false,
+            turnsPages: Boolean = true,
+            musicPlays: Boolean = true,
+            ended: Boolean = false,
+        ) = recapStaysAwake(inFront, menuOpen, turnsPages, musicPlays, ended)
+        assertTrue(awake())
+        assertTrue(awake(musicPlays = false), "the pages still turn")
+        assertTrue(awake(ended = true), "the last song still plays")
+        assertTrue(awake(turnsPages = false), "without animations the music still plays")
+        assertEquals(false, awake(inFront = false))
+        assertEquals(false, awake(menuOpen = true))
+        assertEquals(false, awake(ended = true, musicPlays = false), "the last song has ended")
+        assertEquals(false, awake(turnsPages = false, musicPlays = false))
     }
 
     @Test

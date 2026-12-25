@@ -24,9 +24,6 @@ import kotlin.time.Instant
 /** "Save as playlist" takes this many of the year's songs (owner). */
 const val RECAP_PLAYLIST_SONGS = 50
 
-/** How long a page stays before the next one comes, as in Metrolist's Wrapped. */
-const val RECAP_PAGE_MS = 10_000
-
 /** A page that is being read further down stays this many times longer. */
 private const val READING_SLOWDOWN = 4
 
@@ -113,7 +110,31 @@ fun recapPlaylistSongs(
 fun recapTimeLeft(
     progress: Float,
     reading: Boolean,
-): Int = ((1f - progress.coerceIn(0f, 1f)) * RECAP_PAGE_MS * if (reading) READING_SLOWDOWN else 1).toInt()
+    pageMs: Int,
+): Int = ((1f - progress.coerceIn(0f, 1f)) * pageMs * if (reading) READING_SLOWDOWN else 1).toInt()
+
+/** How long [chapter] stays before the next one comes (the owner's times, T148): one number, a list, or a full page to read. */
+internal fun recapPageMs(chapter: RecapChapter): Int =
+    when (chapter) {
+        RecapChapter.COVER, RecapChapter.TIME, RecapChapter.HOURS, RecapChapter.STREAK, RecapChapter.MIX, RecapChapter.DAY,
+        RecapChapter.LISTENING_AGE,
+        -> 8_000
+
+        RecapChapter.TRACKS, RecapChapter.ARTISTS, RecapChapter.ALBUMS, RecapChapter.FINDS, RecapChapter.PODCASTS,
+        RecapChapter.SUMMARY,
+        -> 12_000
+
+        RecapChapter.MONTHS, RecapChapter.PERSONALITY -> 14_000
+    }
+
+/** Whether the screen stays on for the story: while its pages turn or its music plays, until the last page is over ([ended]). */
+internal fun recapStaysAwake(
+    inFront: Boolean,
+    menuOpen: Boolean,
+    turnsPages: Boolean,
+    musicPlays: Boolean,
+    ended: Boolean,
+): Boolean = inFront && !menuOpen && (musicPlays || (turnsPages && !ended))
 
 /** The page a tap at [x] leads to, or null when there is none that way. The leading edge goes back, the rest goes on. */
 fun recapTapTarget(

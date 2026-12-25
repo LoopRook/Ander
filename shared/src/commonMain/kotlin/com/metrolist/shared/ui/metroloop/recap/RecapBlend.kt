@@ -1,6 +1,6 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T139: how the recap's music changes with the page: a blend of 2.5 seconds. Where both songs have been analyzed (Android), the
+ * T139: how the recap's music changes with the page: a blend of [BLEND_MS]. Where both songs have been analyzed (Android), the
  * new song also starts at a strong point, on a beat of the song before it. Neither song changes speed.
  */
 
@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -77,6 +78,12 @@ internal class RecapBlend(
         }
     }
 
+    /** The song may be there before [songReady]'s own look at what the phone has is done. */
+    override suspend fun lookUp(song: SongItem) {
+        if (analyzer == null || song.id in analyses) return
+        withTimeoutOrNull(LOOK_UP_MS) { quietly { analyzer.stored(song) } }?.let { analyses[song.id] = it }
+    }
+
     override fun ended() {
         worker?.cancel()
         worker = null
@@ -119,7 +126,9 @@ internal class RecapBlend(
     }
 }
 
+/** The length of the blend; the only place that sets it. */
 internal const val BLEND_MS = 2_500L
+private const val LOOK_UP_MS = 300L
 private const val MAX_START_DELAY_MS = 400L
 
 /** [now] moved a third of the way to what was measured, so one hiccup changes little; what cannot be true changes nothing. */

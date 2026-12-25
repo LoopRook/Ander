@@ -16,25 +16,39 @@ import com.metrolist.shared.generated.resources.metroloop_recap_music_failed
 import com.metrolist.shared.generated.resources.metroloop_recap_pause_music
 import com.metrolist.shared.generated.resources.metroloop_recap_play_music
 import com.metrolist.shared.generated.resources.metroloop_recap_play_with_music
+import com.metrolist.shared.generated.resources.metroloop_recap_share_failed
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.wrapped.SoundtrackBlend
 import com.metrolist.shared.ui.wrapped.WrappedSoundtrack
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
 /** Music that cannot start this soon after the story opened does not start by itself any more: it would come as a surprise. */
 private const val START_WITHIN_MS = 10_000L
 
+/** T148: the pages wait no longer than this for a song, and hardly at all for music that is not allowed to play now. */
+private const val PAGES_WAIT_MS = 8_000L
+private const val ALLOWED_WITHIN_MS = 1_000L
+
 /** True during a call, and while the phone rings. */
 internal expect fun isPhoneBusy(): Boolean
+
+/** T148: whether a screen reader (TalkBack) is on; the pages then turn only by hand. */
+@Composable
+internal expect fun isScreenReaderOn(): Boolean
 
 @Stable
 internal class RecapMusic(
     private val soundtrack: WrappedSoundtrack,
     private val controller: PlaybackController,
     blend: SoundtrackBlend = RecapBlend(),
+    private val kept: RecapSound = RecapSound(),
     private val phoneBusy: () -> Boolean = ::isPhoneBusy,
 ) : RecapMenuStory {
     /** A failure is told only to someone who asked for the music. */
@@ -47,6 +61,12 @@ internal class RecapMusic(
     /** T143: the playing song's menu is open; the music holds its place until it closes. */
     var menuOpen by mutableStateOf(false)
         private set
+
+    /** T148: the music played when the menu opened; paused music stays paused after it. */
+    private var menuPaused = false
+
+    /** T148: the music is on its way, and the pages wait for it. */
+    private var awaited by mutableStateOf(false)
 
     /** The user left the story from the menu. It may show for a moment more, and stands still then. */
     private var left by mutableStateOf(false)
@@ -68,21 +88,55 @@ internal class RecapMusic(
         soundtrack.keepsPlaces = true
         soundtrack.blend = blend
         soundtrack.onLeave = ::leave
+        // T148
+        soundtrack.places = kept.places
+        soundtrack.restsAtEnd = true
     }
 
     val playing: Boolean get() = soundtrack.enabled && !soundtrack.paused
     val loading: Boolean get() = playing && soundtrack.loading
     val ready: Boolean get() = soundtrack.enabled || soundtrack.available
 
-    /** T143: the song that is heard, or that its open menu holds; null while the music is off. */
-    val song: SongItem? get() = soundtrack.playingSong.takeIf { playing || menuOpen }
+    /** T143: the song that is heard, or that is paused; null while the music is off. */
+    val song: SongItem? get() = soundtrack.playingSong
 
-    /** The pages wait under the menu, and while the user goes somewhere from it. */
-    val storyWaits: Boolean get() = menuOpen || left
+    /** The pages wait under the menu, while the user goes somewhere from it, and until the music is there. */
+    val storyWaits: Boolean get() = menuOpen || left || awaited
     val failed: Boolean get() = asked && soundtrack.gaveUp && !soundtrack.enabled
 
     /** Starts the music without a tap, as soon as it can play and the story is [inFront]. */
     suspend fun startByItself(inFront: () -> Boolean) {
+        awaited = true
+        try {
+            coroutineScope {
+                var tried by mutableStateOf(false)
+                val wait =
+                    launch {
+                        untilHeard(inFront) { tried }
+                        awaited = false
+                    }
+                start(inFront)
+                tried = true
+                if (!soundtrack.enabled) wait.cancel()
+            }
+        } finally {
+            awaited = false
+        }
+    }
+
+    /** T148: returns once a song sounds, or none will, or it takes too long. */
+    private suspend fun untilHeard(
+        inFront: () -> Boolean,
+        tried: () -> Boolean,
+    ) {
+        snapshotFlow { inFront() }.first { it }
+        withTimeoutOrNull(PAGES_WAIT_MS) {
+            val allowed = withTimeoutOrNull(ALLOWED_WITHIN_MS) { snapshotFlow { soundtrack.available }.first { it } } != null
+            if (allowed) snapshotFlow { soundtrack.playingSong != null || (tried() && !soundtrack.enabled) }.first { it }
+        }
+    }
+
+    private suspend fun start(inFront: () -> Boolean) {
         val commands = controller.playbackCommandGeneration
         withTimeoutOrNull(START_WITHIN_MS) { snapshotFlow { soundtrack.available && inFront() }.first { it } } ?: return
         // A tap was quicker, or the user played something of their own meanwhile.
@@ -104,7 +158,8 @@ internal class RecapMusic(
 
     /** T143: the playing song's menu opens. */
     fun openMenu() {
-        if (!playing) return
+        if (song == null) return
+        menuPaused = playing
         soundtrack.pause()
         menuOpen = true
     }
@@ -117,9 +172,7 @@ internal class RecapMusic(
 
             !goOn -> {
                 menuOpen = false
-                left = true
-                // As whenever the story is left: the user's own music goes on, unless they just chose something else.
-                soundtrack.stop()
+                goAway(menuPaused)
             }
 
             // Under the share sheet everything waits until the user is back.
@@ -135,7 +188,7 @@ internal class RecapMusic(
 
     private fun goOnAfterMenu() {
         menuOpen = false
-        if (!phoneBusy() && soundtrack.undisturbed()) soundtrack.resume()
+        if (menuPaused && !phoneBusy() && soundtrack.undisturbed()) soundtrack.resume()
     }
 
     override fun addToQueue(add: () -> Unit) = soundtrack.addToQueue(add)
@@ -168,6 +221,51 @@ internal class RecapMusic(
         if (soundtrack.enabled) soundtrack.resume() else soundtrack.toggle(mayStart = { !phoneBusy() })
     }
 
+    /** T148: the user is back from where they went from the story. */
+    suspend fun comeBack(inFront: () -> Boolean) {
+        val commands = kept.away ?: return
+        // As after a share: not over what the user played meanwhile.
+        if (!phoneBusy() && controller.playbackCommandGeneration == commands) startByItself(inFront)
+        kept.away = null
+    }
+
+    /** T148: the story starts over from its first page, with its music, also when that was paused or had ended. */
+    suspend fun startOver(inFront: () -> Boolean) {
+        asked = true
+        kept.places.clear()
+        // The page turns a moment later; the music already belongs to the first one.
+        soundtrack.selectChapter(0, false)
+        when {
+            // During a call the story runs without music.
+            phoneBusy() -> Unit
+
+            soundtrack.enabled -> soundtrack.startOver()
+
+            else -> startByItself(inFront)
+        }
+    }
+
+    /** T148: the user goes somewhere from the story. */
+    fun leaveFor() = goAway(playing)
+
+    private fun goAway(wasOn: Boolean) {
+        val goesOn = wasOn && soundtrack.enabled
+        left = true
+        // As whenever the story is left: the user's own music goes on, unless they just chose something else.
+        soundtrack.stop()
+        kept.away = if (goesOn) controller.playbackCommandGeneration else null
+    }
+
+    /** T148: the story's music plays [lead]. */
+    fun plays(lead: SongItem): Boolean = playing && soundtrack.pageSong?.id == lead.id
+
+    /** T148: [lead]'s own button pauses the story's music or lets it go on; false when that music is not playing [lead]. */
+    fun tapLead(lead: SongItem): Boolean {
+        if (soundtrack.pageSong?.id != lead.id) return false
+        tap()
+        return true
+    }
+
     /** The button: pause, go on, or start. */
     fun tap() {
         when {
@@ -190,6 +288,17 @@ internal class RecapMusic(
             }
         }
     }
+
+    /** T148: the same in one word, for where [label] does not fit. */
+    @Composable
+    fun shortLabel(): String =
+        stringResource(
+            when {
+                failed -> Res.string.metroloop_recap_share_failed
+                playing -> Res.string.pause
+                else -> Res.string.play
+            },
+        )
 
     /** What the button says now; [opening] is the larger one on the first page. */
     @Composable
