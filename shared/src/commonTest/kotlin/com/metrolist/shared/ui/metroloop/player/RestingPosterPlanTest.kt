@@ -172,7 +172,7 @@ class RestingPosterPlanTest {
 
     @Test
     fun afterARestartTheNextLineReadsTheSavedQueue() {
-        // As the phone has it until play is pressed: a song on show, the skip button on, no queue of the player's.
+        // As the phone has it until the player has loaded: a song on show, the skip button on, no queue of the player's.
         val fresh = PlayerViewModel.PlayerUiState(canSkipNext = true)
         val saved = listOf("One", "Two", "Three").map { SongItem(it, it, null, listOf(ArtistTiny(null, "Band")), null) }
 

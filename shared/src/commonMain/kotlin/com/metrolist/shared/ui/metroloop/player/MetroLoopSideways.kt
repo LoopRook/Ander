@@ -494,7 +494,7 @@ internal fun SidewaysNextLine(
     }
 }
 
-/** The queue the Next line reads: the player's own, or the saved one while the player has not started ([withSavedQueue]). */
+/** The queue the Next line reads: the player's own, or the saved one until that has loaded ([withSavedQueue]). */
 @Composable
 private fun rememberNextLineQueue(uiState: PlayerViewModel.PlayerUiState): PlayerViewModel.PlayerUiState {
     val session = LocalPlayerSession.current

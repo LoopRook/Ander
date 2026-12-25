@@ -155,8 +155,8 @@ internal fun nextUp(
 }
 
 /**
- * After a restart Android shows the saved song without its player, and the player's own queue is empty until play is pressed. The Next
- * line then reads the saved queue: [songs] with [index] playing.
+ * After a restart Android shows the saved song before its player runs. Opening the full player starts it, and its own queue is empty
+ * until it has loaded. For that short time the Next line reads the saved queue: [songs] with [index] playing.
  */
 internal fun PlayerViewModel.PlayerUiState.withSavedQueue(
     songs: List<SongItem>,

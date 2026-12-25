@@ -768,7 +768,8 @@ Rules:
   queue, keeps T134's sizes.
 - **Next line:** in the room that is left, 40 dp at most; Compose lets it answer to 48 dp. The room is kept while nothing follows, so the buttons do not move. Hidden for
   a Listen Together guest, while one song repeats, after the last song, and while the rest of a radio is not loaded (`nextUp`).
-  After a restart the player's own queue is empty until play is pressed, so until then the line reads the saved queue (`withSavedQueue`).
+  After a restart the player's own queue is empty until opening the full player has loaded it; for that short time the line reads the
+  saved queue (`withSavedQueue`).
 - **Status bar:** with Immersive it stays hidden sideways with the lyrics open too (`hidesStatusBarOnly` in the fork's `MetroLoopPlayer.kt`), so
   opening them does not make the deck smaller. The deck keeps clear of the bar only while the system shows it (`safeDrawing`): it moves up
   as the bar leaves after the player opens, and stays below the bar in a split screen.
