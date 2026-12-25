@@ -82,6 +82,9 @@ private val SidewaysCubeFront =
         slot(342f, 232f, 48f, 40f, rotateY = -30f),
     )
 
+/** T146: how big a sideways cover's touch area may get: two of them, or one and the round buttons, never meet. */
+internal const val MIX_SIDEWAYS_COVER_TOUCH_MOST = 72f
+
 /** T138: how wide the name under a sideways front cover may get: narrow enough that no cover or other name stands on it. */
 internal const val MIX_SIDEWAYS_LABEL_WIDTH = 76f
 

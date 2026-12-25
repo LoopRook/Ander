@@ -811,11 +811,12 @@ Pure rules, each with a test: `sidewaysColumns` (384 to 411, as in the mockup), 
 **T146: the columns are mirrored.** From the left: the rail, the list (411 parts of 795, scrolls), the fixed column (384 parts, stands still). `SidewaysPage` in `home/SidewaysFrame.kt` draws them.
 
 - **The list** runs to the bottom of the screen with nothing over it, so only the system's own bar gets room under its end. Its first heading stands on the round buttons' line (`sidewaysStack`). With nothing in the fixed column the list keeps its place, clear of the mini player.
-- **The fixed column** holds the round buttons (they no longer scroll), Your Mix or Carry on under them, and the mini player under that. It cannot scroll, so `sidewaysColumns` makes everything in it smaller until it fits between the buttons, which keep their 48 dp, and the mini player, whose room is kept while nothing plays.
+- **The fixed column** holds the round buttons (they no longer scroll), Your Mix or Carry on under them, and the mini player under that. It cannot scroll, so `sidewaysColumns` makes everything in it smaller until it fits between the buttons, which keep their 48 dp, and the mini player, whose room is kept while nothing plays. What is drawn there can get smaller than 48 dp; the touch areas of the play buttons and covers do not (`sidewaysTouch`), except in a narrow split window, where they stop at their neighbours.
 - **Titles** beside the buttons end at `fixedTitleEnd` and stand on `fixedTitleLine`: Mural's Your Mix is 58 at most, Slate's 52. On Podcasts the `heading` slot draws "Carry on" at the list's scale, level with Your shows, and the card starts at `fixedUnderButtons`.
-- **Slate:** with Floating panels or Cubes the front covers stand below the buttons and the info panel moves beside the play button (`MixBSidewaysFronts`). The small Carry on covers have touch areas of at least 48 dp (`carrySwapTouch`).
+- **Slate:** with Floating panels or Cubes the front covers stand below the buttons and the info panel moves beside the play button (`MixBSidewaysFronts`). The small Carry on covers have touch areas of 48 dp that stay inside the panel and off the big cover (`carrySwapBox`). Your Mix's title stands a little higher than the buttons' middle, as in the approved drawing, with "Led by" close under it.
+- **Right to left:** the covers of Your Mix are moved by their layers, which do not mirror on their own, so the sideways page mirrors them itself. Upright does not yet (older than T138).
 - **Your shows** keeps its sort button on its own heading line.
-- **Search** has the same split (`exploreSidewaysLeft` is the list's share): the field stands under the left part and the card under the moods.
+- **Search** has the same split (`exploreSidewaysLeft` is the list's share): the field stands under the left part and the mini player under the right part: the moods, or the rows of a full list.
 
 ### T141: the media menus in Mural and Slate
 

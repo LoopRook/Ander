@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -100,6 +102,7 @@ import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.sidewaysTouch
 import com.metrolist.shared.ui.metroloop.home.starterCover
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
@@ -315,6 +318,8 @@ private fun MixACover(
         }
     val leadingState = stringResource(Res.string.metroloop_homea_mix_leading)
     val boxDp = area.metrics.dp(COVER_BOX)
+    // MetroLoop: T146 what is drawn here is moved by its layer, which does not mirror on its own as the sideways parts beside it do.
+    val mirrored = pose.sideways && LocalLayoutDirection.current == LayoutDirection.Rtl
     val tap =
         if (canTap) {
             Modifier
@@ -339,7 +344,7 @@ private fun MixACover(
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = k
                 scaleY = k
-                translationX = slot.x * ppu
+                translationX = (if (mirrored) COVER_BOX - slot.x - slot.size else slot.x) * ppu
                 translationY = (slot.y + if (pose.sideways) 0f else mixAPinOffset(area.scrollUnits())) * ppu
             },
     ) {
@@ -352,7 +357,7 @@ private fun MixACover(
                     // The shape follows the slot the cover sits in, and changes the moment it takes a new one.
                     shape = shapeOf(pose.slot(0f, position).shape)
                     clip = true
-                }.then(tap),
+                }.then(if (pose.sideways) Modifier else tap),
         ) {
             if (noPicture) {
                 HomeBMissingCover(artist.name, look, RectangleShape, boxDp, Modifier.fillMaxSize())
@@ -365,6 +370,19 @@ private fun MixACover(
                 )
             }
         }
+    }
+    if (pose.sideways) {
+        // MetroLoop: T146 a finger needs 48 dp, so the tap has its own box around the cover's place.
+        val slot = pose.slot(0f, position)
+        val touch = sidewaysTouch(slot.size, area.metrics.scale, pose.touchMost)
+        val out = (touch - slot.size) / 2f
+        Box(
+            Modifier
+                .offset(area.metrics.dp(slot.x - out), area.metrics.dp(slot.y - out))
+                .size(area.metrics.dp(touch))
+                .zIndex(if (position == 0) 1f else 2f)
+                .then(tap),
+        )
     }
 }
 
@@ -628,18 +646,22 @@ private fun MixAPlay(
         }
     val source = remember { MutableInteractionSource() }
     val press by pressScale(source, area.animationsOn)
+    // MetroLoop: T146 sideways the touch area may be bigger than the button; upright they are the same.
+    val touch = sidewaysTouch(pose.playSize, metrics.scale, pose.touchMost)
+    val out = (touch - pose.playSize) / 2f
     Box(
         Modifier
-            .offset(metrics.dp(pose.playLeft), metrics.dp(pose.playTop))
-            .size(metrics.dp(pose.playSize))
+            .offset(metrics.dp(pose.playLeft - out), metrics.dp(pose.playTop - out))
+            .size(metrics.dp(touch))
             .zIndex(3f)
+            .clickable(enabled = enabled, interactionSource = source, indication = null, role = Role.Button, onClick = onPlay)
+            .semantics { contentDescription = label }
+            .padding(metrics.dp(out))
             .graphicsLayer {
                 scaleX = press
                 scaleY = press
                 alpha = if (enabled) 1f else 0.4f
-            }.background(look.accent, CircleShape)
-            .clickable(enabled = enabled, interactionSource = source, indication = null, role = Role.Button, onClick = onPlay)
-            .semantics { contentDescription = label },
+            }.background(look.accent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

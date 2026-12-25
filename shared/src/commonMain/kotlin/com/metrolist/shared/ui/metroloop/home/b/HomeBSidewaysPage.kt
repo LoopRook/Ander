@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -78,6 +77,7 @@ import com.metrolist.shared.ui.metroloop.home.podcasts.markPlayedAction
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeAwayToPlayed
 import com.metrolist.shared.ui.metroloop.home.podcasts.swipeThresholdDp
 import com.metrolist.shared.ui.metroloop.home.sidewaysStack
+import com.metrolist.shared.ui.metroloop.home.sidewaysTouch
 import org.jetbrains.compose.resources.stringResource
 
 /** The upright parts are laid out from a side padding of 20; moved this far out they line up with the headings at 8. */
@@ -94,12 +94,13 @@ private val NoScroll: () -> Float = { 0f }
 /** The music side's list: every upright part but Your Mix, with the sideways heights of the two that have their own. */
 fun homeBSidewaysParts(sections: List<HomeBSection>): List<SidewaysPart<HomeBPart>> =
     sidewaysStack(
-        sections.filter { it.part != HomeBPart.MIX }.map {
+        sections.mapNotNull {
             when (it.part) {
                 HomeBPart.TODAY -> SidewaysPiece(it.part, HOME_B_TODAY_SIDEWAYS_HEIGHT, PART_GAP, heading = 0f)
                 HomeBPart.NEW -> SidewaysPiece(it.part, SIDEWAYS_NEW_HEIGHT, NEW_GAP, heading = 0f)
                 HomeBPart.WEB -> SidewaysPiece(it.part, it.height, PART_GAP, heading = WEB_HEADING_TOP)
-                HomeBPart.USED, HomeBPart.MIX -> SidewaysPiece(it.part, it.height, PART_GAP, heading = USED_HEADING_TOP)
+                HomeBPart.USED -> SidewaysPiece(it.part, it.height, PART_GAP, heading = USED_HEADING_TOP)
+                HomeBPart.MIX -> null
             }
         },
     )
@@ -332,40 +333,46 @@ internal fun HomeBPodcastSidewaysPage(
 private const val TITLE_LEFT = 18f
 private const val TITLE_SP = 56f
 
+/** T146: where Slate's "Carry on" stands in the fixed column, in dp: [left] with its side padding, [end] of its words. */
+internal data class CarryHeadingPlace(
+    val left: Float,
+    val end: Float,
+)
+
+/** The words start at the panel's edge and end before the round buttons; the heading brings its side padding at the list's scale. */
+internal fun carryHeadingPlace(columns: SidewaysColumns): CarryHeadingPlace {
+    val left = columns.fixedLeft + PANEL_LEFT * columns.fixedScale - HEADING_SIDE * columns.listScale
+    return CarryHeadingPlace(left, maxOf(left, columns.fixedLeft + columns.fixedTitleEnd * columns.fixedScale))
+}
+
 /** T146: "Carry on" left of the round buttons, in the same size and on the same line as Your shows across the page. */
 @Composable
 private fun CarryOnHeading(
     look: HomeLook,
     columns: SidewaysColumns,
 ) {
-    val metrics = HomeBMetrics(columns.listScale)
-    // The words start at the panel's edge; the heading brings its side padding at the list's scale.
-    val left = columns.fixedLeft + PANEL_LEFT * columns.fixedScale - HEADING_SIDE * columns.listScale
-    val end = columns.fixedLeft + columns.fixedTitleEnd * columns.fixedScale
-    val room = if (columns.listScale > 0f) (end - left) / columns.listScale - HEADING_SIDE else 0f
-    // The panel right under it stands still, so large text grows only as far as the panel's top.
-    val density = LocalDensity.current
-    val fontScale = minOf(density.fontScale, columns.fixedHeadingRoom / HEADING_LINE_SP)
-    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-        Box(Modifier.offset(x = left.dp)) {
-            PodcastHeading(
-                stringResource(Res.string.metroloop_homea_carry_on),
-                look,
-                metrics,
-                top = 0f,
-                endReserve = HOME_B_DESIGN_WIDTH - 2 * HEADING_SIDE - room,
-            )
-        }
+    val scale = columns.listScale
+    if (scale <= 0f) return
+    val place = carryHeadingPlace(columns)
+    val width = place.end - place.left
+    Box(Modifier.offset(x = place.left.dp).width(width.dp)) {
+        PodcastHeading(
+            stringResource(Res.string.metroloop_homea_carry_on),
+            look,
+            HomeBMetrics(scale),
+            top = 0f,
+            width = width / scale,
+            // The box ends where the words may, so the heading needs no side padding there.
+            endReserve = -HEADING_SIDE,
+            // The panel right under it stands still, so large text grows only as far as the panel's top.
+            maxHeight = columns.fixedHeadingRoom / scale,
+        )
     }
 }
 
 /** T146: the panel and its play button stand a little left of the column's middle, so the button keeps clear of the screen's edge. */
 private const val PANEL_LEFT = 10f
 private const val PANEL_BOTTOM = 324f
-
-/** T146: the height of a [PodcastHeading] line in sp: 24 sp words. */
-private const val HEADING_LINE_SP = 30f
-
 private const val PANEL_WIDTH = 340f
 private const val PANEL_PAD = 18f
 private const val COVER = 160f
@@ -374,11 +381,54 @@ private const val SWAP_GAP = 8f
 private const val SWAP_TOUCH_DP = 48f
 private val PLAY = Place(316f, 256f, 62f, 62f, 0f)
 
-/** T146: from one small cover to the next, in design units at [scale]: as drawn, or more where a finger needs it. */
-internal fun carrySwapStep(scale: Float): Float = maxOf(SWAP_COVER + SWAP_GAP, carrySwapTouch(scale))
+/** T146: how big the play button's touch area may get: from its middle to the screen's edge. */
+private const val PLAY_TOUCH_MOST = 74f
 
-/** T146: a small cover's touch area in design units: at least 48 dp, however small the cover is drawn. */
-internal fun carrySwapTouch(scale: Float): Float = if (scale > 0f) maxOf(SWAP_COVER, SWAP_TOUCH_DP / scale) else SWAP_COVER
+/** T146: the play button's touch area at [scale], in the fixed column's units. */
+internal fun carryPlayBox(scale: Float): Rect {
+    val out = (sidewaysTouch(PLAY.width, scale, PLAY_TOUCH_MOST) - PLAY.width) / 2f
+    return Rect(PLAY.left, PLAY.top, PLAY.left + PLAY.width, PLAY.top + PLAY.height).inflate(out)
+}
+
+/** The panel for one that starts at [top], and the big cover in its corner. */
+internal fun carryPanel(top: Float) = Rect(PANEL_LEFT, top, PANEL_LEFT + PANEL_WIDTH, PANEL_BOTTOM)
+
+internal fun carryCover() = carryPanel(0f).let { Rect(it.right - COVER, it.bottom - COVER, it.right, it.bottom) }
+
+/** T146: a small cover's touch area: 48 dp, or in a split window as much as there is between the panel's top and the big cover. */
+internal fun carrySwapTouch(
+    scale: Float,
+    top: Float,
+): Float = sidewaysTouch(SWAP_COVER, scale, carryCover().top - top)
+
+/** T146: from one small cover to the next: as drawn, or more where a finger needs it. */
+internal fun carrySwapStep(
+    scale: Float,
+    top: Float,
+): Float = maxOf(SWAP_COVER + SWAP_GAP, carrySwapTouch(scale, top))
+
+/** Where a small cover is drawn, [fromLast] places left of the last one. */
+internal fun carrySwapCover(
+    scale: Float,
+    top: Float,
+    fromLast: Int,
+): Rect {
+    val right = PANEL_LEFT + PANEL_WIDTH - PANEL_PAD - fromLast * carrySwapStep(scale, top)
+    return Rect(right - SWAP_COVER, top + PANEL_PAD, right, top + PANEL_PAD + SWAP_COVER)
+}
+
+/** Its touch area: around the cover's middle, moved in where it would leave the panel or reach the big cover. */
+internal fun carrySwapBox(
+    scale: Float,
+    top: Float,
+    fromLast: Int,
+): Rect {
+    val touch = carrySwapTouch(scale, top)
+    val middle = carrySwapCover(scale, top, fromLast).center
+    val left = minOf(middle.x - touch / 2f, carryPanel(top).right - touch)
+    val y = (middle.y - touch / 2f).coerceIn(top, maxOf(top, carryCover().top - touch))
+    return Rect(left, y, left + touch, y + touch)
+}
 
 private val SquareShape = RoundedCornerShape(2.dp)
 
@@ -402,7 +452,7 @@ private fun PodcastCarrySideways(
     val others = shown.drop(1)
     val number = dialNumber(lead.leftMs)
     val canMark = canMarkPlayed(lead)
-    val titleWidth = PANEL_WIDTH - 2 * PANEL_PAD - others.size * carrySwapStep(metrics.scale)
+    val titleWidth = PANEL_WIDTH - 2 * PANEL_PAD - others.size * carrySwapStep(metrics.scale, top)
     val title = lead.song.title
     val titleSp = rememberFittedSp(title, 30f, 16f, metrics.px(titleWidth), metrics.px(66f), 2, 1.02f, -0.05f)
     Box(
@@ -446,27 +496,30 @@ private fun PodcastCarrySideways(
         }
         others.forEachIndexed { index, episode ->
             val description = stringResource(Res.string.metroloop_podcast_swap, episode.song.title)
-            val touch = carrySwapTouch(metrics.scale)
-            val fromLast = (others.lastIndex - index) * carrySwapStep(metrics.scale)
-            val middleX = PANEL_LEFT + PANEL_WIDTH - PANEL_PAD - SWAP_COVER / 2f - fromLast
-            val middleY = top + PANEL_PAD + SWAP_COVER / 2f
+            val box = carrySwapBox(metrics.scale, top, others.lastIndex - index)
+            val cover = carrySwapCover(metrics.scale, top, others.lastIndex - index)
             Box(
                 Modifier
-                    .offset(metrics.dp(middleX - touch / 2f), metrics.dp(middleY - touch / 2f))
-                    .size(metrics.dp(touch))
+                    .offset(metrics.dp(box.left), metrics.dp(box.top))
+                    .size(metrics.dp(box.width))
                     .semantics { contentDescription = description }
                     .clickable(role = Role.Button) { order = swapLead(order, index + 1) },
-                contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
                     url = episode.song.displayThumbnailUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(metrics.dp(SWAP_COVER)).clip(SquareShape).background(look.panelDark),
+                    modifier =
+                        Modifier
+                            .offset(metrics.dp(cover.left - box.left), metrics.dp(cover.top - box.top))
+                            .size(metrics.dp(SWAP_COVER))
+                            .clip(SquareShape)
+                            .background(look.panelDark),
                 )
             }
         }
-        PodcastPlayButton(lead, PLAY, 0f, look, metrics, actions, iconSize = metrics.dp(30f))
+        val playOut = PLAY.left - carryPlayBox(metrics.scale).left
+        PodcastPlayButton(lead, PLAY, 0f, look, metrics, actions, iconSize = metrics.dp(30f), touchOut = playOut)
     }
 }
 

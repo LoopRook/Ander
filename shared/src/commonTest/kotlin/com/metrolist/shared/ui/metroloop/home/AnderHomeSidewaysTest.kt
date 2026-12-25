@@ -9,6 +9,8 @@ import androidx.compose.ui.geometry.Rect
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.ui.metroloop.explore.exploreSidewaysLeft
+import com.metrolist.shared.ui.metroloop.home.a.CARRY_SIDEWAYS_PLAY
+import com.metrolist.shared.ui.metroloop.home.a.CARRY_SIDEWAYS_PLAY_PAD
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPart
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastPart
 import com.metrolist.shared.ui.metroloop.home.a.HomeAPodcastSection
@@ -31,6 +33,7 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBPart
 import com.metrolist.shared.ui.metroloop.home.b.HomeBSection
 import com.metrolist.shared.ui.metroloop.home.b.MIX_B_TITLE_SP
 import com.metrolist.shared.ui.metroloop.home.b.MIX_FRONT_COUNT
+import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_COVER_TOUCH_MOST
 import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_LINE
 import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_LOWER
 import com.metrolist.shared.ui.metroloop.home.b.MIX_SIDEWAYS_LABEL_WIDTH
@@ -39,8 +42,13 @@ import com.metrolist.shared.ui.metroloop.home.b.MixBSidewaysFronts
 import com.metrolist.shared.ui.metroloop.home.b.PodcastPart
 import com.metrolist.shared.ui.metroloop.home.b.PodcastSection
 import com.metrolist.shared.ui.metroloop.home.b.TODAY_SIDEWAYS_HEIGHT
+import com.metrolist.shared.ui.metroloop.home.b.carryCover
+import com.metrolist.shared.ui.metroloop.home.b.carryHeadingPlace
+import com.metrolist.shared.ui.metroloop.home.b.carryPanel
+import com.metrolist.shared.ui.metroloop.home.b.carryPlayBox
+import com.metrolist.shared.ui.metroloop.home.b.carrySwapBox
+import com.metrolist.shared.ui.metroloop.home.b.carrySwapCover
 import com.metrolist.shared.ui.metroloop.home.b.carrySwapStep
-import com.metrolist.shared.ui.metroloop.home.b.carrySwapTouch
 import com.metrolist.shared.ui.metroloop.home.b.homeBPodcastSidewaysParts
 import com.metrolist.shared.ui.metroloop.home.b.homeBSidewaysParts
 import com.metrolist.shared.ui.metroloop.home.b.infoGrowth
@@ -420,13 +428,126 @@ class AnderHomeSidewaysTest {
         assertEquals(1, todayASidewaysCard(411f, textFactor = 1.3f).reasonLines)
     }
 
-    @Test
-    fun theSmallCarryOnCoversKeepAFingersRoom() {
-        for (scale in listOf(0.5f, 0.684f, 0.866f, 1f, 1.2f)) {
-            assertTrue(carrySwapTouch(scale) * scale >= 47.99f, "$scale")
-            assertTrue(carrySwapStep(scale) >= carrySwapTouch(scale), "$scale: two touch areas on each other")
+    /** The fixed column of a window [width] by [height] beside a 96 dp rail, with the mini player and a system bar under it. */
+    private fun columnsOf(
+        width: Float,
+        height: Float,
+    ) = sidewaysColumns(width - SIDEWAYS_RAIL_WIDTH, height, statusBarDp = 24f, bottomDp = 95.3f)
+
+    /** The owner's phone and a small one: here every touch area has to be 48 dp. */
+    private val phones = listOf(814f to 393f, 640f to 360f)
+
+    private fun around(
+        x: Float,
+        y: Float,
+        size: Float,
+    ) = Rect(x - size / 2f, y - size / 2f, x + size / 2f, y + size / 2f)
+
+    private fun touchAreas(
+        boxes: List<Rect>,
+        scale: Float,
+        where: String,
+        bottom: Float = SIDEWAYS_FIXED_HEIGHT,
+    ) {
+        boxes.forEachIndexed { index, box ->
+            assertTrue(minOf(box.width, box.height) * scale >= 47.99f, "$where: box $index is ${box.width * scale} dp")
+            assertTrue(box.left >= -6f && box.right <= SIDEWAYS_FIXED_WIDTH + 0.01f, "$where: box $index leaves the column: $box")
+            assertTrue(box.bottom <= bottom + 0.01f, "$where: box $index reaches the mini player: $box")
+            boxes.drop(index + 1).forEach { assertFalse(box.overlaps(it), "$where: $box and $it") }
         }
-        near(56f, carrySwapStep(0.866f), "as drawn on the owner's phone")
+    }
+
+    @Test
+    fun slatesPlayButtonAndCoversKeepAFingersRoom() {
+        for ((width, height) in phones) {
+            val scale = columnsOf(width, height).fixedScale
+            for (look in HomeMixLook.entries) {
+                val pose = if (look == HomeMixLook.NAMES) MixBSideways else MixBSidewaysFronts
+                val touch = sidewaysTouch(pose.playSize, scale, pose.playTouchMost)
+                val play = around(pose.playLeft + pose.playSize / 2f, pose.playTop + pose.playSize / 2f, touch)
+                // Position 0 leads and cannot be tapped.
+                val covers =
+                    mixSidewaysSlots(look, 5, leader = 0, order = List(5) { it })
+                        .drop(1)
+                        .filter { it.shown }
+                        .map { around(it.x, it.y, sidewaysTouch(it.size, scale, MIX_SIDEWAYS_COVER_TOUCH_MOST)) }
+                touchAreas(covers + play, scale, "$width x $height, $look")
+                assertTrue(play.right <= pose.infoLeft, "$look: the play button's touch area ends before the panel")
+            }
+        }
+    }
+
+    @Test
+    fun muralsPlayButtonAndCoversKeepAFingersRoom() {
+        val pose = MixASidewaysPose
+        for ((width, height) in phones) {
+            val scale = columnsOf(width, height).fixedScale
+            val touch = sidewaysTouch(pose.playSize, scale, pose.touchMost)
+            val play = around(pose.playLeft + pose.playSize / 2f, pose.playTop + pose.playSize / 2f, touch)
+            // The leader's box is much bigger than a finger and lies under the first small cover's edge, as drawn.
+            val covers =
+                (1 until pose.covers).map { pose.slot(0f, it) }.map {
+                    around(it.x + it.size / 2f, it.y + it.size / 2f, sidewaysTouch(it.size, scale, pose.touchMost))
+                }
+            touchAreas(covers + play, scale, "$width x $height")
+        }
+    }
+
+    @Test
+    fun carryOnsPlayButtonsKeepAFingersRoom() {
+        for ((width, height) in phones) {
+            val columns = columnsOf(width, height)
+            val scale = columns.fixedScale
+            val small = List(2) { carrySwapBox(scale, columns.fixedUnderButtons, it) }
+            touchAreas(small + carryPlayBox(scale), scale, "$width x $height")
+            val mural = sidewaysTouch(CARRY_SIDEWAYS_PLAY, scale, CARRY_SIDEWAYS_PLAY + 2 * CARRY_SIDEWAYS_PLAY_PAD)
+            assertTrue(mural * scale >= 47.99f, "$width x $height: Mural's is ${mural * scale} dp")
+        }
+    }
+
+    @Test
+    fun aTouchAreaIsNeverSmallerThanWhatIsDrawnAndStopsAtItsNeighbours() {
+        near(66f, sidewaysTouch(66f, 1f, most = 84f), "big enough as drawn")
+        near(96f, sidewaysTouch(66f, 0.5f, most = 200f))
+        near(84f, sidewaysTouch(66f, 0.5f, most = 84f))
+        near(103f, sidewaysTouch(103f, 0.5f, most = 0f), "upright nothing grows")
+    }
+
+    @Test
+    fun theSmallCarryOnCoversStayInThePanelAndOffTheBigCover() {
+        for ((width, height) in phones + listOf(500f to 360f, 480f to 320f, 891f to 411f)) {
+            val columns = columnsOf(width, height)
+            val scale = columns.fixedScale
+            val top = columns.fixedUnderButtons
+            val where = "$width x $height"
+            val boxes = List(2) { carrySwapBox(scale, top, it) }
+            boxes.forEachIndexed { index, box ->
+                val panel = carryPanel(top).inflate(0.01f)
+                assertTrue(box.left >= panel.left && box.right <= panel.right && box.top >= panel.top, "$where: $box in $panel")
+                assertTrue(box.bottom <= carryCover().top + 0.01f, "$where: $box over the big cover")
+                val drawn = carrySwapCover(scale, top, index)
+                assertTrue(drawn.left >= box.left - 0.01f && drawn.right <= box.right + 0.01f, "$where: $drawn beside $box")
+                assertTrue(drawn.top >= box.top - 0.01f && drawn.bottom <= box.bottom + 0.01f, "$where: $drawn beside $box")
+            }
+            assertTrue(boxes[1].right <= boxes[0].left + 0.01f, "$where: two touch areas on each other")
+        }
+        near(56f, carrySwapStep(0.866f, SIDEWAYS_FIXED_BODY), "as drawn on the owner's phone")
+    }
+
+    @Test
+    fun slatesCarryOnHeadingEndsBeforeTheRoundButtons() {
+        for ((width, height) in phones + listOf(1000f to 411f, 1100f to 411f, 891f to 411f, 500f to 360f)) {
+            val columns = columnsOf(width, height)
+            val place = carryHeadingPlace(columns)
+            val buttons = columns.fixed - sidewaysButtonsWidth(columns.listScale) * columns.listScale
+            assertTrue(place.end <= buttons - 17.9f, "$width x $height: the heading ends at ${place.end}, the buttons start at $buttons")
+            // A split window is narrow: there the words get smaller.
+            val words = if (width < 640f) 60f else 100f
+            assertTrue(
+                place.end - place.left - 20f * columns.listScale >= words,
+                "$width x $height: ${place.end - place.left} dp for the words",
+            )
+        }
     }
 
     private fun <T> inOrder(

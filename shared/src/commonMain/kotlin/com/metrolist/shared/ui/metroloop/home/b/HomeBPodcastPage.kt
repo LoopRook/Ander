@@ -54,6 +54,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -498,7 +499,7 @@ internal fun rememberFittedSp(
                             fontWeight = weight,
                             fontSize = sp.sp,
                             letterSpacing = letterSpacingEm.em,
-                            lineHeight = (sp * lineHeightFactor).sp,
+                            lineHeight = if (lineHeightFactor > NATURAL_LINE) (sp * lineHeightFactor).sp else TextUnit.Unspecified,
                         ),
                     maxLines = maxLines,
                     softWrap = maxLines > 1,
@@ -508,6 +509,9 @@ internal fun rememberFittedSp(
         }
     }
 }
+
+/** T146: for [rememberFittedSp]: the line as tall as the words' own font makes it, also in a script with taller letters. */
+private const val NATURAL_LINE = 0f
 
 /** Design units to whole pixels, for [rememberFittedSp]. */
 @Composable
@@ -573,16 +577,20 @@ internal fun PodcastHeading(
     top: Float,
     /** T80: design units kept free at the right for the sort icon, so the heading and the icon never cross. */
     endReserve: Float = 0f,
+    /** T146: the units down to what stands right under it, or null where it may push that down. Large text grows only that far. */
+    maxHeight: Float? = null,
+    /** The units its box is wide. */
+    width: Float = HOME_B_DESIGN_WIDTH,
 ) {
     val sp =
         rememberFittedSp(
             text,
             24f,
             14f,
-            metrics.px((392f - 2 * HEADING_SIDE - endReserve).coerceAtLeast(40f)),
-            metrics.px(60f),
+            metrics.px((width - 2 * HEADING_SIDE - endReserve).coerceAtLeast(40f)),
+            metrics.px(maxHeight ?: 60f),
             1,
-            1.4f,
+            if (maxHeight == null) 1.4f else NATURAL_LINE,
             -0.04f,
         )
     Text(
@@ -592,6 +600,8 @@ internal fun PodcastHeading(
         fontWeight = FontWeight.Bold,
         fontSize = sp.sp,
         letterSpacing = (-0.04).em,
+        // The theme's line is 24 sp, this heading's size as drawn; where its height counts the line gets smaller with the words.
+        lineHeight = if (maxHeight == null) TextUnit.Unspecified else sp.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier =

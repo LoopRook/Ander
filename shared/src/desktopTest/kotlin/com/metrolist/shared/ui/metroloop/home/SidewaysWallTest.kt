@@ -96,12 +96,14 @@ class SidewaysWallTest {
         }
 
     /**
-     * The colors down the page's left and right edges, where only a wall can be. T146: the middle one is taken below the first
-     * card, as the empty Slate podcast page's card stands at the left now and its soft shadow reaches the edge.
+     * The colors down the page's left and right edges, where only a wall can be. T146: the left middle one is taken below the
+     * first card, as the empty Slate podcast page's card stands at the left now and its soft shadow reaches the edge.
      */
     private fun ImageComposeScene.edges(frame: Long): List<Int> {
         val bitmap = Bitmap.makeFromImage(render(frame * 16_000_000L))
-        return listOf(1, WIDTH - 2).flatMap { x -> listOf(1, HEIGHT * 3 / 4, HEIGHT - 2).map { y -> bitmap.getColor(x, y) } }
+        return listOf(1 to HEIGHT * 3 / 4, WIDTH - 2 to HEIGHT / 2).flatMap { (x, middle) ->
+            listOf(1, middle, HEIGHT - 2).map { y -> bitmap.getColor(x, y) }
+        }
     }
 
     private fun ImageComposeScene.settledEdges(): List<Int> = (0L..5L).map { edges(it) }.last()

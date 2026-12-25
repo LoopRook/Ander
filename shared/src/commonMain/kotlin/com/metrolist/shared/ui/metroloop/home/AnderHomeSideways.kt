@@ -195,6 +195,16 @@ private const val SIDEWAYS_BUTTONS_TOP = 26f
 /** A finger needs 48 dp, however small the column is drawn. */
 fun sidewaysButtonDp(scale: Float): Float = SIDEWAYS_BUTTON * maxOf(1f, scale)
 
+/**
+ * T146: how big the touch area of something drawn [drawn] units big is, in design units at [scale]: 48 dp or more. It lies around the
+ * middle of what is drawn, and [most] is where it would meet a neighbour or the column's edge; only a split window gets that small.
+ */
+fun sidewaysTouch(
+    drawn: Float,
+    scale: Float,
+    most: Float,
+): Float = if (scale > 0f) maxOf(drawn, minOf(SIDEWAYS_BUTTON / scale, most)) else drawn
+
 /** What the two round buttons take of the title's line, in design units: more on a small phone, where they stay 48 dp. */
 fun sidewaysButtonsWidth(scale: Float): Float {
     if (scale <= 0f) return 0f
