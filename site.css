@@ -86,7 +86,8 @@ html[data-style=b] h1{font-weight:800;letter-spacing:-.06em}
 .lede{font-size:clamp(21px,2.2vw,30px);line-height:1.2;font-weight:700;letter-spacing:-.025em;margin:0 0 14px;max-width:21em}
 
 /* the brand's shapes around the phone (guide sheet 9): plain colors and invented covers, around it, never on it */
-.hero{overflow-x:clip}
+/* clip at the page edge, not the hero's: on screens wider than the hero, its edge cut the right-hand shapes in mid-air */
+main{overflow-x:clip}
 .halo{position:absolute;left:0;top:0;width:calc(410px * var(--s,1));height:calc(838px * var(--s,1));pointer-events:none}
 .halo i{position:absolute;left:calc(var(--x) * 1px * var(--s,1));top:calc(var(--y) * 1px * var(--s,1));width:calc(var(--w) * 1px * var(--s,1));height:calc(var(--h) * 1px * var(--s,1))}
 .halo img{width:100%;height:100%;object-fit:cover}
