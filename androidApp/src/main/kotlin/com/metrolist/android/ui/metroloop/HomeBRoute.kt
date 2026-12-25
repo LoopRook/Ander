@@ -155,6 +155,9 @@ fun HomeBRoute(
         )
     }
 
+    // MetroLoop: T136
+    val openRecap = remember(navigator) { { navigator.navigate(Screen.Wrapped) } }
+    val recapCard = rememberRecapCard(database, openRecap)
     val scroll = rememberScrollState(HomePicksHolder.scrollValue)
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.value }.collect { HomePicksHolder.scrollValue = it }
@@ -334,6 +337,7 @@ fun HomeBRoute(
                         ExploreHolder.askFor()
                         navigator.navigateToRoot(Screen.Search)
                     },
+                    recap = recapCard, // MetroLoop: T136
                     online = online,
                 )
             }

@@ -20,6 +20,8 @@ import com.metrolist.android.ui.LocalImmersiveContent
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.metroloop.RecapStaysUpright
+import com.metrolist.android.ui.metroloop.rememberRecapSongMenu
 import com.metrolist.android.utils.shareImage
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsUiState
@@ -74,6 +76,7 @@ fun AndroidWrappedScreen(onBack: () -> Unit) {
         immersiveContent.value = true
         onDispose { immersiveContent.value = false }
     }
+    RecapStaysUpright() // MetroLoop: T136
     WrappedScreen(
         database = koinInject<MusicDatabase>(),
         playbackController = LocalPlaybackController.current,
@@ -81,6 +84,7 @@ fun AndroidWrappedScreen(onBack: () -> Unit) {
         onExport = { shareImage(context, it, shareLabel) },
         exportLabel = shareLabel,
         onHomeCardRetired = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
+        songMenu = rememberRecapSongMenu(leaveStory = onBack), // MetroLoop: T143
     )
 }
 

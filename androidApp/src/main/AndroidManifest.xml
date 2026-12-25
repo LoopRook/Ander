@@ -770,8 +770,10 @@
             </intent-filter>
         </service>
 
+        <!-- MetroLoop: T137 off by default, so Android Auto shows Ander's four tabs; Settings > Android Auto turns it on. -->
         <service
             android:name="com.metrolist.android.car.MetrolistCarAppService"
+            android:enabled="false"
             android:exported="true"
             tools:ignore="ExportedService">
             <intent-filter>

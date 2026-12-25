@@ -45,6 +45,7 @@ import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.settings.HomeShowsOrderB
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
+import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
@@ -179,6 +180,11 @@ fun HomeAPodcastPage(
                     // The top row is part of the page here: it scrolls away from the first pixel.
                     Box(Modifier.offset(y = statusShift).fillMaxWidth()) {
                         HomeATopRowView(topRow, look, metrics, topRowActions, accountButton)
+                    }
+                    // MetroLoop: T140 first load: the lead shape stands where Carry on will
+                    if (!page.loaded && page.loading) {
+                        val top = metrics.dp(homeAPodcastLeadTop(placement)) + statusShift
+                        HomeLoadingSign(look, metrics.scale, animationsOn, Modifier.offset(y = top))
                     }
                     drawn.forEach { section ->
                         Box(

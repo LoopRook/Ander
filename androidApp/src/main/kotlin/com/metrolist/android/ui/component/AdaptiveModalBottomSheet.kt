@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -86,6 +87,7 @@ fun AdaptiveModalBottomSheet(
     dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
     gesturesEnabled: Boolean = true,
     containerColor: Color? = null, // MetroLoop: T124 Settings sheets take the Settings look's panel colour
+    shape: Shape = ComponentShapes.BottomSheetShape, // MetroLoop: T141 the menus' corners in Mural and Slate
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalIsTv.current) {
@@ -125,6 +127,7 @@ fun AdaptiveModalBottomSheet(
             modifier = modifier.ignoreHeldActivationRelease(),
             sheetState = sheetState,
             sheetMaxWidth = sheetMaxWidth,
+            shape = shape, // MetroLoop: T141
             dragHandle = dragHandle,
             gesturesEnabled = gesturesEnabled,
             containerColor = containerColor ?: BottomSheetDefaults.ContainerColor, // MetroLoop: T124

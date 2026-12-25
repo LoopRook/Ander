@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
 import androidx.savedstate.compose.serialization.serializers.SnapshotStateListSerializer
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.metrolist.shared.ui.metroloop.recap.RecapOpenings
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encoding.Decoder
@@ -184,6 +185,8 @@ class Navigator(
         get() = state.forwardRoutes.isNotEmpty()
 
     fun navigate(route: Screen) {
+        // MetroLoop: T136 a newly opened recap starts at its first page
+        if (route == Screen.Wrapped && state.currentRoute != route) RecapOpenings.opened()
         navigate(route, clearForwardRoutes = true)
     }
 

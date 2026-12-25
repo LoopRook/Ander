@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
@@ -50,6 +49,7 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.metroloop.holdSideways
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.shareImage
@@ -205,13 +205,12 @@ class AndroidPlayerPlatform(
         }
         LaunchedEffect(lockLandscape, isTv) {
             if (!isTv) {
-                activity?.requestedOrientation =
-                    if (lockLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                activity?.holdSideways(lockLandscape) // MetroLoop: T136
             }
         }
         DisposableEffect(isTv) {
             onDispose {
-                if (!isTv) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                if (!isTv) activity?.holdSideways(false) // MetroLoop: T136
             }
         }
         DisposableEffect(hostView, hideSystemBars, hideStatusBars) {
@@ -397,9 +396,8 @@ class AndroidPlayerPlatform(
                     queryArtist = uiState.lyricsQueryArtist,
                     timingOffsetMs = uiState.lyricsOffsetMs,
                     providerSearch = uiState.lyricsProviderSearch,
-                    manualAiTranslationEnabled =
-                        uiState.manualAiTranslationEnabled ||
-                            uiState.lyrics.any { !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank() },
+                    // MetroLoop: T140 the switch is this track's own choice; a source's translation does not turn it on
+                    manualAiTranslationEnabled = uiState.manualAiTranslationEnabled,
                 ),
             onWebSearch = { query ->
                 try {
@@ -460,9 +458,10 @@ class AndroidPlayerPlatform(
             onLyricsChanged = {
                 currentSong.let { song -> viewModel.refreshEditedLyrics(song.id) }
             },
-            onNewAiTranslation = {
-                viewModel.setManualLyricsTranslation(enabled = true, skipTranslationCache = true)
-            },
+            // MetroLoop: T140 no AI translation row in the menu while AI translation is off
+            onNewAiTranslation =
+                { viewModel.setManualLyricsTranslation(enabled = true, skipTranslationCache = true) }
+                    .takeIf { Settings.shared.lyricsAiTranslationEnabled },
         )
     }
 

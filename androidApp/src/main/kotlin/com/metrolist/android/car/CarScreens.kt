@@ -44,6 +44,9 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.AutomotiveMediaIds
 import com.metrolist.android.playback.MediaArtworkProvider
 import com.metrolist.android.playback.MusicService
+import com.metrolist.android.playback.anderCarCoverFolders
+import com.metrolist.android.playback.carResourceId
+import com.metrolist.android.playback.carSections
 import com.metrolist.android.playback.squareMediaArtworkUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -63,7 +66,8 @@ private const val MAX_SCREEN_DEPTH = 4
 private const val CONNECT_TIMEOUT_MS = 15_000L
 
 // Root folders whose first page is also shown as a grid on the car home screen.
-private val INLINE_ROOT_FOLDERS = listOf(AutomotiveMediaIds.PINNED_PLAYLISTS, AutomotiveMediaIds.HOME)
+// MetroLoop: T137 Your Mix first; YouTube Music's own Home only when there is no Your Mix.
+private val INLINE_ROOT_FOLDERS = listOf(AutomotiveMediaIds.YOUR_MIX, AutomotiveMediaIds.PINNED_PLAYLISTS, AutomotiveMediaIds.HOME)
 
 internal fun ScreenManager.pushWithinLimit(screen: Screen) {
     if (stackSize >= MAX_SCREEN_DEPTH) pop()
@@ -285,6 +289,7 @@ internal class CarBrowseScreen(
     // The full folders stay in the rows below, so these grids only preview their first page.
     private suspend fun inlineSections(folders: List<MediaItem>): List<Section<*>> =
         INLINE_ROOT_FOLDERS.mapNotNull { id ->
+            if (id == AutomotiveMediaIds.HOME && folders.any { it.mediaId == AutomotiveMediaIds.YOUR_MIX }) return@mapNotNull null
             val folder = folders.firstOrNull { it.mediaId == id } ?: return@mapNotNull null
             // An offline Home must not hide the library rows below it.
             val items =
@@ -308,11 +313,14 @@ internal class CarBrowseScreen(
         items: List<MediaItem>,
         more: Boolean,
     ): List<Section<*>> {
-        val (browsable, playable) = items.partition { it.mediaMetadata.isBrowsable == true }
-        val rows = playable.map { item -> mediaRow(item) { openMediaItem(media, item) } } + listOfNotNull(if (more) moreRow() else null)
+        // MetroLoop: T137 covers, as in the media browser.
+        val sections = carSections(items, covers = parentId in anderCarCoverFolders) { it.mediaMetadata.isBrowsable == true }
+        val rows =
+            sections.rows.map { item -> mediaRow(item) { openMediaItem(media, item) } } +
+                listOfNotNull(if (more) moreRow() else null)
         return buildList {
-            if (browsable.isNotEmpty()) add(GridSection.Builder().setItems(browsable.map(::gridItem)).build())
-            if (rows.isNotEmpty() || browsable.isEmpty()) {
+            if (sections.grid.isNotEmpty()) add(GridSection.Builder().setItems(sections.grid.map(::gridItem)).build())
+            if (rows.isNotEmpty() || items.isEmpty()) {
                 add(
                     RowSection
                         .Builder()
@@ -343,6 +351,10 @@ internal class CarBrowseScreen(
                 .setTitle(title(item))
                 .setOnClickListener { openMediaItem(media, item) }
         metadata.subtitle?.takeIf { it.isNotBlank() }?.let(builder::setText)
+        // MetroLoop: T137 the tabs and Shuffle carry one of the app's own icons.
+        carResourceId(metadata.artworkUri, carContext.packageName)?.let { icon ->
+            return builder.setImage(carIcon(carContext, icon), GridItem.IMAGE_TYPE_ICON).build()
+        }
         // Grid items must have an image, and some folders such as History have no artwork.
         // Unlike list rows, grid cells do not crop, so ask for a square image.
         val image = item.mediaMetadata.artworkUri?.let { squareMediaArtworkUri(carContext.packageName, it) }

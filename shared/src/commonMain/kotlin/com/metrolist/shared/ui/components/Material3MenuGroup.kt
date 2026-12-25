@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+import com.metrolist.shared.ui.metroloop.menu.LocalMenuLook
+import com.metrolist.shared.ui.metroloop.menu.MenuLookItemGroup
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -37,6 +39,7 @@ fun Material3MenuGroup(
     items: List<Material3MenuItemData>,
     modifier: Modifier = Modifier,
 ) {
+    LocalMenuLook.current?.let { return MenuLookItemGroup(it, items, modifier) } // MetroLoop: T141
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp),

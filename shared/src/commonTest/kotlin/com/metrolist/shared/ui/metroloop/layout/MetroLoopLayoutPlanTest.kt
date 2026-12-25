@@ -85,9 +85,9 @@ class MetroLoopLayoutPlanTest {
     }
 
     @Test
-    fun lyricsKeepTheirExpandAndOptionsButtonsNextToThePlayerMenu() {
+    fun lyricsKeepTheirExpandButtonNextToThePlayerMenu() {
         assertEquals(
-            listOf(MetroLoopTitleAction.LYRICS_EXPAND, MetroLoopTitleAction.LYRICS_MENU, MetroLoopTitleAction.PLAYER_MENU),
+            listOf(MetroLoopTitleAction.LYRICS_EXPAND, MetroLoopTitleAction.PLAYER_MENU),
             planMetroLoopTitleActions(true),
         )
     }

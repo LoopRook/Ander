@@ -131,6 +131,11 @@ private class IosWrappedAudioPlayer(
         player.play()
     }
 
+    // MetroLoop: T136
+    override fun pause() {
+        if (!closed) player.pause()
+    }
+
     private fun clearItem() {
         player.pause()
         observation?.close()

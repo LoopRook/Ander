@@ -463,7 +463,6 @@ class MusicService :
     private lateinit var playbackRestoreJob: Job
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootChildrenLimit = ConcurrentHashMap<MediaSession.ControllerInfo, Int>()
-    private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private val automotivePlaybackRequestGate =
         AutomotivePlaybackRequestGate { songs, startIndex, queueTitle, shuffleModeEnabled, playlistPage, songPlaybackMode, replacement ->
             val intent = automotivePlaybackIntent(songPlaybackMode)
@@ -570,6 +569,10 @@ class MusicService :
     private val _shuffleModeEnabled = MutableStateFlow(false)
     val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
     private val carConnected = MutableStateFlow(false)
+
+    // MetroLoop: T137 the picks are only watched while something shows them in a car.
+    private var carPicksWatch: Job? = null
+    private val carBrowsers = CarBrowsers<MediaSession.ControllerInfo>()
 
     val isQueueLoading: StateFlow<Boolean> get() = queueCoordinator.isQueueLoading
     val isReconnecting = MutableStateFlow(false)
@@ -1069,7 +1072,13 @@ class MusicService :
         serviceScope.launch {
             val disconnectState = AndroidAutoDisconnectState()
             androidAutoConnectionTypes(this@MusicService).collect { type ->
+                val wasConnected = carConnected.value // MetroLoop: T137
                 carConnected.value = type == CAR_CONNECTION_NATIVE || type == CAR_CONNECTION_PROJECTION
+                // MetroLoop: T137
+                if (wasConnected && !carConnected.value) {
+                    carBrowsers.carGone()
+                    stopCarPicksWatchIfUnused()
+                }
                 if (disconnectState.onConnectionTypeChanged(
                         type,
                         isRemotePlayback = castManager.state.value.isConnected || AndroidDeviceConnect.manager.remote.isFollowing,
@@ -1085,6 +1094,13 @@ class MusicService :
                 }
             }
         }
+    }
+
+    // MetroLoop: T137
+    private fun stopCarPicksWatchIfUnused() {
+        if (!carBrowsers.isEmpty) return
+        carPicksWatch?.cancel()
+        carPicksWatch = null
     }
 
     internal fun restorePlaybackParameters() {
@@ -1968,10 +1984,17 @@ class MusicService :
                 listOf(song?.id, song?.id?.let(SongLikeState::isLiked), repeatMode, shuffle, guestLocked)
             }.combine(snapshotFlow { Settings.shared.replaceSystemPreviousWithLike }) { state, likeFirst ->
                 state to likeFirst
+            }.combine(carConnected) { (state, likeFirst), inCar ->
+                Triple(state, likeFirst, inCar) // MetroLoop: T137
             }.distinctUntilChanged()
-                .collect { (_, likeFirst) ->
+                .collect { (_, likeFirst, inCar) ->
                     mediaSession?.setMediaButtonPreferences(
-                        createMediaButtonPreferences(likeFirst, createRadioButton(startRadioLabel), createAddToPlaylistButton()),
+                        createMediaButtonPreferences(
+                            likeFirst,
+                            inCar,
+                            createRadioButton(startRadioLabel, inCar),
+                            createAddToPlaylistButton(),
+                        ),
                     )
                 }
         }
@@ -3313,27 +3336,34 @@ class MusicService :
 
     private fun createMediaButtonPreferences(
         likeFirst: Boolean,
-        vararg extraButtons: CommandButton,
+        inCar: Boolean = false,
+        radioButton: CommandButton? = null,
+        addToPlaylistButton: CommandButton? = null,
     ): ImmutableList<CommandButton> {
         val likeButton = createLikeButton(likeFirst)
+        val previousButton =
+            if (likeFirst && likeButton.isEnabled && media3Player?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) == true) {
+                CommandButton
+                    .Builder(CommandButton.ICON_PREVIOUS)
+                    .setCustomIconResId(R.drawable.ic_notification_skip_previous)
+                    .setDisplayName(getString(R.string.previous))
+                    .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
+                    .build()
+            } else {
+                null
+            }
+        // MetroLoop: T137 the order decides which two stand beside play in the car.
         return ImmutableList.copyOf(
-            buildList {
-                add(likeButton)
-                if (likeFirst && likeButton.isEnabled && media3Player?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) == true) {
-                    add(
-                        CommandButton
-                            .Builder(CommandButton.ICON_PREVIOUS)
-                            .setCustomIconResId(R.drawable.ic_notification_skip_previous)
-                            .setDisplayName(getString(R.string.previous))
-                            .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
-                            .setSlots(CommandButton.SLOT_OVERFLOW)
-                            .build(),
-                    )
-                }
-                add(createRepeatButton())
-                add(createShuffleButton())
-                addAll(extraButtons)
-            },
+            mediaButtonOrder(
+                inCar = inCar,
+                like = likeButton,
+                previous = previousButton,
+                repeat = createRepeatButton(inCar),
+                shuffle = createShuffleButton(),
+                radio = radioButton,
+                addToPlaylist = addToPlaylistButton,
+            ),
         )
     }
 
@@ -3361,7 +3391,7 @@ class MusicService :
             .setEnabled(player.currentSong.value != null)
             .build()
 
-    private fun createRepeatButton(): CommandButton {
+    private fun createRepeatButton(inCar: Boolean): CommandButton {
         val mode = _repeatMode.value
         val icon =
             when (mode) {
@@ -3386,7 +3416,7 @@ class MusicService :
             .setCustomIconResId(iconRes)
             .setDisplayName(getString(label))
             .setSessionCommand(MediaSessionConstants.CommandToggleRepeat)
-            .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            .setSlots(*repeatButtonSlots(inCar)) // MetroLoop: T137
             .setEnabled(player.currentSong.value != null)
             .build()
     }
@@ -3400,12 +3430,16 @@ class MusicService :
             .setEnabled(player.currentSong.value != null)
             .build()
 
-    private fun createRadioButton(label: String): CommandButton =
+    private fun createRadioButton(
+        label: String,
+        inCar: Boolean,
+    ): CommandButton =
         CommandButton
             .Builder(CommandButton.ICON_RADIO)
             .setCustomIconResId(R.drawable.ic_notification_radio)
             .setDisplayName(label)
             .setSessionCommand(MediaSessionConstants.CommandToggleStartRadio)
+            .setSlots(*radioButtonSlots(inCar)) // MetroLoop: T137
             .setEnabled(player.currentSong.value != null)
             .build()
 
@@ -3529,12 +3563,7 @@ class MusicService :
         if (intent?.action == ACTION_REFRESH_AUTOMOTIVE_LIBRARY) {
             mediaSession?.let { session ->
                 for (browser in session.getSubscribedControllers(AutomotiveMediaIds.ROOT)) {
-                    val count =
-                        automotiveLibrary
-                            .rootChildren(
-                                automotiveRootBrowsableOnly[browser] ?: true,
-                                automotiveRootChildrenLimit[browser] ?: 4,
-                            ).size
+                    val count = automotiveLibrary.rootChildren(automotiveRootChildrenLimit[browser] ?: 4).size
                     session.notifyChildrenChanged(browser, AutomotiveMediaIds.ROOT, count, null)
                 }
                 session.notifyChildrenChanged(
@@ -3542,11 +3571,11 @@ class MusicService :
                     Settings.shared.getAutomotivePinnedPlaylists().size,
                     null,
                 )
-                session.notifyChildrenChanged(
-                    AutomotiveMediaIds.COLLECTIONS,
-                    automotiveLibrary.rootChildren(browsableOnly = true, childLimit = Int.MAX_VALUE).size,
-                    null,
-                )
+                // MetroLoop: T137 a car with room for fewer tabs has more in Library.
+                for (browser in session.getSubscribedControllers(AutomotiveMediaIds.COLLECTIONS)) {
+                    val count = automotiveLibrary.libraryChildren(automotiveRootChildrenLimit[browser] ?: 4).size
+                    session.notifyChildrenChanged(browser, AutomotiveMediaIds.COLLECTIONS, count, null)
+                }
             }
         }
         if (intent?.getStringExtra(EXTRA_WIDGET_COMMAND_TOKEN) == WIDGET_COMMAND_TOKEN) {
@@ -4495,8 +4524,10 @@ class MusicService :
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ) {
-            automotiveRootBrowsableOnly.remove(controller)
             automotiveRootChildrenLimit.remove(controller)
+            // MetroLoop: T137
+            carBrowsers.closed(controller, carConnected.value)
+            stopCarPicksWatchIfUnused()
             if (session.connectedControllers.none { it != controller && it.packageName == controller.packageName }) {
                 MediaArtworkProvider.controllerPackages -= controller.packageName
             }
@@ -4637,12 +4668,26 @@ class MusicService :
         ): ListenableFuture<LibraryResult<MediaItem>> {
             val browsableOnly =
                 params?.extras?.getBoolean(MediaConstants.EXTRA_KEY_ROOT_CHILDREN_BROWSABLE_ONLY, true) ?: true
-            automotiveRootBrowsableOnly[browser] = browsableOnly
             automotiveRootChildrenLimit[browser] =
                 params?.extras?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 4)?.takeIf { it > 0 } ?: 4
             serviceScope.launch {
                 (application as App).startup.await()
                 automotiveLibrary.refreshLikedSongs()
+            }
+            // MetroLoop: T137 a car connected: bring the day's picks up to date behind the tabs, and tell the car when they change.
+            if (session.isAutoCompanionController(browser) || session.isAutomotiveController(browser) || browser.uid == Process.myUid()) {
+                carBrowsers.opened(browser, ownScreens = browser.uid == Process.myUid())
+                if (carPicksWatch == null) {
+                    carPicksWatch =
+                        serviceScope.launch {
+                            (application as App).startup.await()
+                            automotiveLibrary.observePicks { folder, count -> mediaSession?.notifyChildrenChanged(folder, count, null) }
+                        }
+                }
+                serviceScope.launch {
+                    (application as App).startup.await()
+                    automotiveLibrary.refreshPicks()
+                }
             }
             PlaybackEventLog.info(
                 PlaybackEventKind.PLAYER,
@@ -4653,7 +4698,7 @@ class MusicService :
                         "maxCommandsForMediaItems" to browser.maxCommandsForMediaItems.toString(),
                     ),
             )
-            return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
+            return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, anderCarRootParams(params)))
         }
 
         override fun onGetChildren(
@@ -4675,7 +4720,6 @@ class MusicService :
                             parentId = parentId,
                             page = page,
                             pageSize = pageSize,
-                            rootBrowsableOnly = automotiveRootBrowsableOnly[browser] ?: true,
                             rootChildLimit = automotiveRootChildrenLimit[browser] ?: 4,
                         )
                     Timber.tag(TAG).d(

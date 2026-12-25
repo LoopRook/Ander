@@ -86,6 +86,11 @@ private class DesktopWrappedAudioPlayer(
         player.play()
     }
 
+    // MetroLoop: T136
+    override fun pause() {
+        if (!closed) player.pause()
+    }
+
     override fun close() {
         synchronized(preparationLock) {
             if (closed) return

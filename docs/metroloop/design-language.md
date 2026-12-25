@@ -14,7 +14,7 @@ Code names: Mural is `HOME_A` (`home/a/`), Slate is `HOME_B` (`home/b/`). Sizes 
 6. **The cover brings the colour.** Pages are grey; colour comes from the music's own covers.
 7. **Playing is obvious and always looks the same** within a style (see below). Nothing else borrows that look.
 8. **Plain words.** Short headings in sentence case. No em dashes.
-9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it. Touch areas are at least 48 dp.
+9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it; a control that cannot be used is dimmed and exempt from that (WCAG 1.4.3). Touch areas are at least 48 dp.
 10. Every movement has a still version for phones with animations off.
 11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it.
 12. **Search sits by the thumb.** On Search and Library the bar's panel grows by one row, on top, with the search box; while typing, the box sits right above the keyboard. No search box or icon at the top of a page.
@@ -48,6 +48,7 @@ Very large type and big, soft-edged pictures on a light page.
 - **Floating caption:** a white card overlapping the corner of a picture (New this week).
 - **Giant words:** light, 104 (78 for the Search moods), lower case, sliding sideways with the strip. Once on a page at most.
 - **Band that opens:** a colour band with a plus. It opens in place to three covers, a dark "Three more" pill and a link with the count. New covers pop in one after the other (Search).
+- **Now playing line (recap):** a white pill, 56 high, 12 from the sides and 10 above the navigation bar, on light and dark pages alike: a round 40 cover, "Now playing" at 12, the song and artist Bold 15 on one line, three dots. A tap opens the song's menu. The page gets a little smaller so nothing stands under it.
 - **Picture and card:** one cover with a white card over its lower left corner, as a link to another page (More to explore).
 
 The bar is a frosted panel with round corners; the mini player has a round cover with the song's progress as a ring.
@@ -101,6 +102,24 @@ Settings follows the long-list rule of each style (owner, T124 round 1). Code: `
 
 Pages that draw their own rows (About, equalizer, Storage, Android Auto, Devtools, Playback benchmark, Discord, Listen Together, AI setup) use the same pieces: `settingsLookRow`, `SettingsGroupBox`, `SettingsSlider`, `settingsShape`, `settingsRowTitleStyle`. Without a style they draw as before.
 
+## Menus
+
+The sheet that opens from a long press or the three dots, and the player's menu (owner, T141, option A). Code: `ui/metroloop/menu/MenuLook.kt`. The player's menu follows the app's light or dark theme, not the player's colors.
+
+| | Mural | Slate |
+|---|---|---|
+| Sheet | The page color, top corners 32. Dark: the panel color, so the edge shows on the dark page; on a dark color of your own, that color a step lighter | The wall, light at the top, top corners 2 |
+| Header | Cover 64 with corners 16 (artists keep their shape), name ExtraBold 20 | Square cover 72, name Bold 22 |
+| Name too long | One line that scrolls sideways once | The same |
+| Play and the heart | A 56 circle in the lettering color; the heart in a 48 circle | A 56 red square; the heart bare. In both, the heart is red unless what it stands on hides it, then the ink |
+| Quick actions | A 56 circle with the words below | Square panels, at least 80 high, 8 apart |
+| Two short actions | Pills, at least 52 high | Square panels, at least 52 high |
+| Rows | On the sheet, at least 56 high, the icon in a 44 circle, which starts 20 from the edge | One white panel per group, 12 from the edge, rows at least 56 high with a 1 line between them |
+| Volume and switches | As in Settings | As in Settings |
+| Cannot be used | Only the icon and words dim | The same |
+
+Row names are Bold 16 and the line under them 13. Groups stand 16 apart.
+
 ## Custom
 
 The owner of the phone picks the colours; the app moves a picked colour lighter or darker only as far as it needs to read.
@@ -119,6 +138,7 @@ Keep the content, order and words the same. Change how it is built.
 | A few ways to go | Colour bands | Panel group |
 | A choice | Question panel, chosen is white | Panels, chosen is dark and forward |
 | A long list | Rows or a grid on the page | One white sheet |
+| The playing song in the recap | White pill, round cover | Panel, square cover |
 | Open something | It grows in place, same colour | It comes forward and the others move back |
 | Filters | Pills, chosen is black | Small panels, chosen is dark |
 

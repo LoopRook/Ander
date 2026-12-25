@@ -61,7 +61,6 @@ class MetroLoopLikeHostTest {
         assertEquals(
             listOf(
                 MetroLoopTitleAction.LYRICS_EXPAND,
-                MetroLoopTitleAction.LYRICS_MENU,
                 MetroLoopTitleAction.LIKE,
                 MetroLoopTitleAction.PLAYER_MENU,
             ),

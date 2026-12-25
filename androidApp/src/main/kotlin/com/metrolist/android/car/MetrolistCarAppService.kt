@@ -68,8 +68,9 @@ private class MetrolistCarSession : Session() {
 private fun carAppComponent(context: Context) = ComponentName(context, MetrolistCarAppService::class.java)
 
 internal fun isCarTemplatesEnabled(context: Context): Boolean =
-    context.packageManager.getComponentEnabledSetting(carAppComponent(context)) !=
-        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    // MetroLoop: T137 off until asked for (android:enabled="false" in the manifest): these screens have no tabs.
+    context.packageManager.getComponentEnabledSetting(carAppComponent(context)) ==
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
 internal fun setCarTemplatesEnabled(
     context: Context,
@@ -77,7 +78,7 @@ internal fun setCarTemplatesEnabled(
 ) {
     context.packageManager.setComponentEnabledSetting(
         carAppComponent(context),
-        if (enabled) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+        if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
         PackageManager.DONT_KILL_APP,
     )
 }

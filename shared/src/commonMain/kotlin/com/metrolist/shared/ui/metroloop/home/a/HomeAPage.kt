@@ -37,6 +37,7 @@ import com.metrolist.shared.ui.metroloop.explore.moreToExploreHeight
 import com.metrolist.shared.ui.metroloop.home.HOME_EMPTY_GAP
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
+import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
@@ -45,6 +46,11 @@ import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.rememberTintSpec
 import com.metrolist.shared.ui.metroloop.home.side.HomeSide
+import com.metrolist.shared.ui.metroloop.recap.RecapCard
+import com.metrolist.shared.ui.metroloop.recap.RecapCardMural
+import com.metrolist.shared.ui.metroloop.recap.placeRecapA
+import com.metrolist.shared.ui.metroloop.recap.rememberAdmittedRecap
+import com.metrolist.shared.ui.metroloop.recap.rememberRecapSizes
 
 /**
  * Style A's music page. [scroll] is owned by the caller, so the caller can restore it and scroll it to the top.
@@ -71,6 +77,8 @@ fun HomeAPage(
     onRetry: () -> Unit = {},
     // T109: opens Search from "More to explore" after the last part; null leaves that part out.
     onExplore: (() -> Unit)? = null,
+    // T136: December's "Your year so far" card; null when it is not December, was swiped away, or has nothing to tell.
+    recap: RecapCard? = null,
 ) {
     // MetroLoop: T138 a phone held sideways: Your Mix stands on the left, the rest scrolls on the right.
     if (LocalAnderHomeSideways.current) {
@@ -95,6 +103,7 @@ fun HomeAPage(
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
+        val pageWidth = maxWidth
         val metrics = remember(maxWidth) { homeAMetrics(maxWidth.value) }
         val density = LocalDensity.current
         val pxPerUnit = density.density * metrics.scale
@@ -105,7 +114,11 @@ fun HomeAPage(
         val webHeight = petalsBlockHeight(LocalDensity.current.fontScale, metrics.scale)
         val layout = stableHomeASections(layoutHolder[0], state, state.loading, todayPending, webHeight)
         layoutHolder[0] = layout
-        val drawn = drawnHomeASections(layout, state, todayPending)
+        // T136: December's recap card goes under Your Mix and moves the parts below it down.
+        val recapCard = rememberAdmittedRecap(recap, scroll).takeIf { drawnHomeASections(layout, state, todayPending).isNotEmpty() }
+        val recapPlace = recapCard?.let { placeRecapA(layout) }
+        val drawn = drawnHomeASections(recapPlace?.sections ?: layout, state, todayPending)
+        val contentEnd = maxOf(homeAContentEnd(drawn), (recapPlace?.end ?: 0f) + HOME_A_END_MARGIN)
         val hasMix = drawn.any { it.part == HomeAPart.MIX }
         val notice = homeEmptyNotice(settled, state.loading || busy, drawn.isNotEmpty(), online && !state.offline, failed) // MetroLoop: T90
         // Design y 0 is the top of the screen and its first 44 units are the status bar, so only a taller bar moves the page.
@@ -137,7 +150,7 @@ fun HomeAPage(
                             if (notice ==
                                 null
                             ) {
-                                Modifier.height(metrics.dp(homeAContentEnd(drawn) + moreHeight) + statusShift + bottomInset)
+                                Modifier.height(metrics.dp(contentEnd + moreHeight) + statusShift + bottomInset)
                             } else {
                                 Modifier
                             },
@@ -154,15 +167,31 @@ fun HomeAPage(
                             retryEnabled = !busy,
                         )
                     }
+                    // MetroLoop: T140 no part yet and nothing to say: the load is still on its way
+                    if (!settled && notice == null && drawn.isEmpty()) {
+                        HomeLoadingSign(
+                            look,
+                            metrics.scale,
+                            animationsOn,
+                            Modifier.padding(top = metrics.dp(HOME_A_TOP_ROW_HEIGHT + HOME_EMPTY_GAP) + statusShift),
+                        )
+                    }
                     if (onExplore != null && moreHeight > 0f) {
                         MoreToExplore(
                             state,
                             look,
                             metrics.scale,
                             onExplore,
-                            Modifier.offset(y = metrics.dp(homeAContentEnd(drawn)) + statusShift),
+                            Modifier.offset(y = metrics.dp(contentEnd) + statusShift),
                         )
                     }
+                    val drawCard: @Composable () -> Unit = {
+                        if (recapCard != null && recapPlace != null) {
+                            val top = metrics.dp(recapPlace.top) + statusShift
+                            RecapCardMural(recapCard, rememberRecapSizes(pageWidth), Modifier.offset(y = top))
+                        }
+                    }
+                    if (!hasMix) drawCard()
                     drawn.forEach { section ->
                         Box(
                             Modifier
@@ -179,6 +208,8 @@ fun HomeAPage(
                                 HomeAPart.USED -> HomeAUsedSlot(area, context)
                             }
                         }
+                        // After Your Mix in reading order too.
+                        if (section.part == HomeAPart.MIX) drawCard()
                     }
                 }
             }

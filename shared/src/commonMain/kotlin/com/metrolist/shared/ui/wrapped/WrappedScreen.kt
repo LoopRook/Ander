@@ -132,6 +132,9 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.days
 import com.metrolist.shared.generated.resources.logo
+import com.metrolist.shared.generated.resources.metroloop_recap_empty
+import com.metrolist.shared.generated.resources.metroloop_recap_title
+import com.metrolist.shared.generated.resources.metroloop_recap_title_short
 import com.metrolist.shared.generated.resources.n_album
 import com.metrolist.shared.generated.resources.n_artist
 import com.metrolist.shared.generated.resources.n_song
@@ -177,6 +180,22 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
+import com.metrolist.shared.ui.metroloop.recap.AnderRecap
+import com.metrolist.shared.ui.metroloop.recap.FreshEachOpening
+import com.metrolist.shared.ui.metroloop.recap.RECAP_TYPE_SETS
+import com.metrolist.shared.ui.metroloop.recap.RecapData
+import com.metrolist.shared.ui.metroloop.recap.RecapNotice
+import com.metrolist.shared.ui.metroloop.recap.RecapSongMenu
+import com.metrolist.shared.ui.metroloop.recap.RecapStory
+import com.metrolist.shared.ui.metroloop.recap.logRecapTuning
+import com.metrolist.shared.ui.metroloop.recap.recapChapterSongs
+import com.metrolist.shared.ui.metroloop.recap.recapData
+import com.metrolist.shared.ui.metroloop.recap.recapPersonality
+import com.metrolist.shared.ui.metroloop.recap.recapRange
+import com.metrolist.shared.ui.metroloop.recap.recapReadings
+import com.metrolist.shared.ui.metroloop.recap.recapTypeSet
+import com.metrolist.shared.ui.metroloop.recap.tellsWholeYear
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.StatisticsItem
@@ -210,7 +229,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
@@ -239,7 +257,8 @@ internal enum class WrappedChapter {
     SUMMARY,
 }
 
-private data class ListeningAgeData(
+// MetroLoop: T136 internal, with playedDays and longestStreak below: Ander's recap tells the same facts.
+internal data class ListeningAgeData(
     val age: Int,
     val averageYear: Int,
     val decade: Int,
@@ -325,19 +344,20 @@ fun WrappedScreen(
     bottomContentPadding: Dp = 0.dp,
     showBackButton: Boolean = false,
     onHomeCardRetired: (message: String) -> Unit = {},
+    songMenu: RecapSongMenu = { _, story -> story.menuClosed(goOn = true) }, // MetroLoop: T143
 ) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    val range =
-        remember(today) {
-            val end = if (today.dayOfYear == 1) today.minus(1, DateTimeUnit.DAY) else today
-            StatisticsDateRange(LocalDate(end.year, 1, 1), end)
-        }
+    val range = remember(today) { recapRange(today) } // MetroLoop: T143 one rule for both looks
     val lastFmUser =
         Settings.shared.lastFmUsername.takeIf {
             it.isNotBlank() && Settings.shared.lastFmSession.isNotBlank() &&
                 !Settings.shared.lastFmSessionExpired
         }
-    var snapshot by remember(database, range, lastFmUser) { mutableStateOf<HistoryStatisticsSnapshot?>(null) }
+    val recapLook = LocalHomeLook.current.takeUnless { desktopLayout } // MetroLoop: T136 null on Metrolist's own look
+    val anderRecap = recapLook != null
+    var snapshot by remember(database, range, lastFmUser, anderRecap) { mutableStateOf<HistoryStatisticsSnapshot?>(null) }
+    // MetroLoop: T139 what only Ander's recap needs; its snapshot is the one above, without podcasts.
+    var recapData by remember(database, range, lastFmUser, anderRecap) { mutableStateOf<RecapData?>(null) }
     var loadFailed by remember(database, range, lastFmUser) { mutableStateOf(false) }
     var syncFailed by remember(database, range) { mutableStateOf(false) }
     var syncPending by remember(database, range) { mutableStateOf(true) }
@@ -370,14 +390,16 @@ fun WrappedScreen(
             lastFmLoading = false
         }
     }
-    LaunchedEffect(database, range, lastFm, lastFmUser, syncRevision) {
+    LaunchedEffect(database, range, lastFm, lastFmUser, syncRevision, anderRecap) {
         database.historyChanges().collectLatest {
             try {
                 loadFailed = false
                 val (since, until) = range.wrappedHistoryBounds()
                 val listens = lastFm
                 val revision = syncRevision
-                snapshot = database.wrappedStatisticsSnapshot(since, until, listens)
+                val recap = if (anderRecap) database.recapData(since, until, listens) else null // MetroLoop: T139
+                recapData = recap
+                snapshot = recap?.snapshot ?: database.wrappedStatisticsSnapshot(since, until, listens)
                 appliedLastFm = listens
                 appliedSyncRevision = revision
             } catch (error: CancellationException) {
@@ -413,10 +435,23 @@ fun WrappedScreen(
     }
     NavigationBackHandler(onBack = onBack)
     MaterialTheme(motionScheme = MotionScheme.expressive(), typography = wrappedTypography()) {
-        val title = stringResource(Res.string.wrapped)
+        val recapTitle = if (range.tellsWholeYear()) Res.string.metroloop_recap_title_short else Res.string.metroloop_recap_title
+        val title = stringResource(if (recapLook != null) recapTitle else Res.string.wrapped)
         Surface(Modifier.fillMaxSize().semantics { paneTitle = title }) {
             val result = snapshot
-            if (loadFailed || result == null || result.totals.playCount == 0) {
+            if (recapLook != null && (loadFailed || result == null || result.totals.playCount == 0)) {
+                // MetroLoop: T136 the same three cases as below, in Ander's look and with a way back.
+                val pending =
+                    (loading && result == null) ||
+                        syncPending || appliedSyncRevision != syncRevision || lastFmLoading || (lastFmLoaded && appliedLastFm !== lastFm)
+                val message =
+                    when {
+                        loadFailed -> stringResource(Res.string.statistics_load_failed)
+                        pending -> null
+                        else -> stringResource(Res.string.metroloop_recap_empty)
+                    }
+                RecapNotice(recapLook, message, onBack) { ContainedLoadingIndicator() }
+            } else if (loadFailed || result == null || result.totals.playCount == 0) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                     if (showBackButton || desktopLayout) {
                         IconButton(onClick = onBack, modifier = Modifier.padding(8.dp)) {
@@ -451,42 +486,47 @@ fun WrappedScreen(
                     }
                 }
             } else {
-                WrappedReport(
-                    result,
-                    database,
-                    range,
-                    playbackController,
-                    onExport,
-                    exportLabel,
-                    desktopLayout,
-                    bottomContentPadding,
-                    onBack,
-                    showBackButton,
-                    listOfNotNull(
-                        stringResource(Res.string.wrapped_share_history_note),
-                        stringResource(Res.string.wrapped_share_sync_failed).takeIf { syncFailed },
-                        when {
-                            lastFmLoading || (lastFmLoaded && appliedLastFm !== lastFm) -> {
-                                stringResource(
-                                    Res.string.wrapped_share_lastfm_loading,
-                                )
-                            }
+                // MetroLoop: T136 each opening of Ander's recap starts at its first page
+                FreshEachOpening(enabled = recapLook != null) {
+                    WrappedReport(
+                        result,
+                        recapData,
+                        database,
+                        range,
+                        playbackController,
+                        onExport,
+                        exportLabel,
+                        desktopLayout,
+                        bottomContentPadding,
+                        onBack,
+                        showBackButton,
+                        listOfNotNull(
+                            stringResource(Res.string.wrapped_share_history_note),
+                            stringResource(Res.string.wrapped_share_sync_failed).takeIf { syncFailed },
+                            when {
+                                lastFmLoading || (lastFmLoaded && appliedLastFm !== lastFm) -> {
+                                    stringResource(
+                                        Res.string.wrapped_share_lastfm_loading,
+                                    )
+                                }
 
-                            lastFmFailed -> {
-                                stringResource(Res.string.wrapped_share_lastfm_failed)
-                            }
+                                lastFmFailed -> {
+                                    stringResource(Res.string.wrapped_share_lastfm_failed)
+                                }
 
-                            lastFmLoaded -> {
-                                stringResource(Res.string.wrapped_share_lastfm_included)
-                            }
+                                lastFmLoaded -> {
+                                    stringResource(Res.string.wrapped_share_lastfm_included)
+                                }
 
-                            else -> {
-                                null
-                            }
-                        },
-                    ).joinToString("\n"),
-                    onHomeCardRetired,
-                )
+                                else -> {
+                                    null
+                                }
+                            },
+                        ).joinToString("\n"),
+                        onHomeCardRetired,
+                        songMenu,
+                    )
+                }
             }
         }
     }
@@ -507,6 +547,7 @@ private fun WrappedMessage(message: String) {
 @Composable
 private fun WrappedReport(
     snapshot: HistoryStatisticsSnapshot,
+    recapData: RecapData?,
     database: MusicDatabase,
     range: StatisticsDateRange,
     playbackController: PlaybackController,
@@ -518,6 +559,7 @@ private fun WrappedReport(
     showBackButton: Boolean,
     shareFooter: String,
     onHomeCardRetired: (message: String) -> Unit,
+    songMenu: RecapSongMenu,
 ) {
     val formatter = rememberStatisticsFormatter()
     val state =
@@ -694,13 +736,32 @@ private fun WrappedReport(
             if (listeningAge != null) add(WrappedChapter.LISTENING_AGE)
             add(WrappedChapter.SUMMARY)
         }
-    val pager = rememberPagerState { chapters.size }
-    val chapterSongs = remember(snapshot, chapters) { wrappedChapterSongs(snapshot, chapters) }
+    // MetroLoop: T136 on Mural and Slate the pages are Ander's own: "Your year so far". T139: with chapters and songs of their own.
+    val recapLook = LocalHomeLook.current.takeUnless { desktopLayout }
+    val recapStory =
+        remember(recapData, range, listeningAge, songYears) {
+            recapData?.let { data ->
+                val personality = recapPersonality(recapReadings(data, range, songYears), recapTypeSet(range.start.year, RECAP_TYPE_SETS))
+                RecapStory(data, range, listeningAge, personality)
+            }
+        }
+    // MetroLoop: T139 the numbers behind the personality, for tuning it; debug builds only
+    LaunchedEffect(database, recapData, range, songYears) {
+        recapData?.let { database.logRecapTuning(it, range, songYears) }
+    }
+    // MetroLoop: T136 set by RecapPages, with its pages
+    val recapPageCount = remember { mutableIntStateOf(recapStory?.chapters?.size ?: 0) }
+    val pager = rememberPagerState { if (recapStory != null) recapPageCount.intValue else chapters.size } // MetroLoop: T136
+    val chapterSongs =
+        remember(snapshot, chapters, recapStory) {
+            recapStory?.let(::recapChapterSongs) ?: wrappedChapterSongs(snapshot, chapters) // MetroLoop: T136
+        }
     val soundtrack = rememberWrappedSoundtrack(playbackController, chapterSongs, pager.settledPage, desktopLayout)
     var soundtrackStarted by rememberSaveable { mutableStateOf(false) }
     // The soundtrack starts by itself once, as soon as playback allows it; turning it off is respected.
     LaunchedEffect(soundtrack.available) {
-        if (!soundtrackStarted && soundtrack.available) {
+        // MetroLoop: T136 Ander's recap starts it by its own rules (RecapMusic).
+        if (recapStory == null && !soundtrackStarted && soundtrack.available) {
             soundtrackStarted = true
             soundtrack.toggle()
         }
@@ -724,6 +785,23 @@ private fun WrappedReport(
             logo = painterResource(Res.drawable.logo),
             footer = shareFooter,
         )
+    }
+    // MetroLoop: T136
+    if (recapLook != null && recapStory != null) {
+        AnderRecap(
+            story = recapStory,
+            look = recapLook,
+            pager = pager,
+            pageCount = recapPageCount,
+            soundtrack = soundtrack,
+            controller = playbackController,
+            database = database,
+            bottomPadding = bottomContentPadding,
+            onBack = onBack,
+            shareImage = onExport,
+            songMenu = songMenu,
+        )
+        return
     }
     val scope = rememberCoroutineScope()
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -926,8 +1004,11 @@ private fun WrappedReport(
     }
 }
 
-/** Picks the song that belongs to each chapter, so the soundtrack plays what the chapter is about. */
-private fun wrappedChapterSongs(
+/**
+ * Picks the song that belongs to each chapter, so the soundtrack plays what the chapter is about.
+ * MetroLoop: T136 internal for the test that Ander's pages play what they show.
+ */
+internal fun wrappedChapterSongs(
     snapshot: HistoryStatisticsSnapshot,
     chapters: List<WrappedChapter>,
 ): List<SongItem> {
@@ -1258,11 +1339,11 @@ private fun WrappedTime(
 }
 
 /** Days with plays in local time, oldest first. */
-private fun HistoryStatisticsSnapshot.playedDays(): List<Pair<LocalDate, Int>> =
+internal fun HistoryStatisticsSnapshot.playedDays(): List<Pair<LocalDate, Int>> =
     daily.filter { it.playCount > 0 }.map { LocalDate.parse(it.bucket) to it.playCount }
 
 /** The first and last day of the longest run of consecutive [days], which must be sorted. */
-private fun longestStreak(days: List<LocalDate>): Pair<LocalDate, LocalDate>? {
+internal fun longestStreak(days: List<LocalDate>): Pair<LocalDate, LocalDate>? {
     var best: Pair<LocalDate, LocalDate>? = null
     var start = days.firstOrNull() ?: return null
     for (index in days.indices) {

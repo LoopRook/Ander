@@ -96,7 +96,14 @@ data class HistoryAlbumStatistic(
 
 private const val HISTORY_LOCAL_DAY = "strftime('%Y-%m-%d', e.timestamp / 1000, 'unixepoch', 'localtime')"
 
-private fun historyStatsQuery(
+/** MetroLoop: T139 which plays a statistic counts. Ander's recap keeps podcasts apart from music; everything else counts all. */
+enum class HistoryKind { ALL, MUSIC, PODCASTS }
+
+// As in PodcastFacts.hasShow: a music video saved to a watch-later list is marked as an episode too, but names no show.
+private const val IS_PODCAST = "(s.isEpisode = 1 AND COALESCE(s.albumId, '') != '')"
+
+// MetroLoop: T139 this and the readers below are internal, for the recap's own numbers (RecapData.kt).
+internal fun historyStatsQuery(
     select: String,
     sinceMs: Long,
     untilMs: Long,
@@ -106,6 +113,7 @@ private fun historyStatsQuery(
     suffixArgs: List<String> = emptyList(),
     mergeSourcesByDay: Boolean = false,
     includeExcluded: Boolean = false,
+    kind: HistoryKind = HistoryKind.ALL,
 ): RoomRawQuery {
     val args = mutableListOf<Any>(sinceMs, untilMs)
     val filters = mutableListOf("e.timestamp BETWEEN ? AND ?")
@@ -123,6 +131,11 @@ private fun historyStatsQuery(
             filters +=
                 "NOT (h.eventId IS NULL AND EXISTS (SELECT 1 FROM history_stat_exclusion b WHERE b.kind = 'catalog-name' AND b.value = e.songId))"
         }
+    }
+    when (kind) {
+        HistoryKind.ALL -> Unit
+        HistoryKind.MUSIC -> filters += "NOT $IS_PODCAST"
+        HistoryKind.PODCASTS -> filters += IS_PODCAST
     }
     if (songIds != null) {
         filters += "e.songId IN (${songIds.joinToString { "?" }})"
@@ -209,7 +222,7 @@ internal val HISTORY_EXCLUSION_TRIGGERS: Map<String, String> =
             }
         }.toMap()
 
-private suspend fun <T> MusicDatabase.withHistoryStatExclusions(
+internal suspend fun <T> MusicDatabase.withHistoryStatExclusions(
     sinceMs: Long = Long.MIN_VALUE,
     untilMs: Long = Long.MAX_VALUE,
     block: suspend () -> T,
@@ -263,13 +276,14 @@ private suspend fun <T> MusicDatabase.withHistoryStatExclusions(
         block()
     }
 
-private suspend fun MusicDatabase.statGroups(
+internal suspend fun MusicDatabase.statGroups(
     sinceMs: Long,
     untilMs: Long,
     catalogArtistIds: Boolean,
     songsOnly: Boolean = false,
     groupByDay: Boolean = false,
     includeExcluded: Boolean = false,
+    kind: HistoryKind = HistoryKind.ALL,
 ): List<HistoryStatGroup> =
     run {
         dao().historyStatGroups(
@@ -298,6 +312,7 @@ private suspend fun MusicDatabase.statGroups(
                 // Statistics and Wrapped share one play count, so a local play and its synced YouTube copy count once.
                 mergeSourcesByDay = true,
                 includeExcluded = includeExcluded,
+                kind = kind,
             ),
         )
     }
@@ -306,7 +321,9 @@ suspend fun MusicDatabase.historySongStatistics(
     sinceMs: Long,
     untilMs: Long,
     catalogArtistIds: Boolean = false,
-): List<HistoryStatGroup> = withHistoryStatExclusions(sinceMs, untilMs) { statGroups(sinceMs, untilMs, catalogArtistIds, songsOnly = true) }
+    kind: HistoryKind = HistoryKind.ALL,
+): List<HistoryStatGroup> =
+    withHistoryStatExclusions(sinceMs, untilMs) { statGroups(sinceMs, untilMs, catalogArtistIds, songsOnly = true, kind = kind) }
 
 private fun HistoryStatGroup.names(credits: Map<String, List<String>>): List<String> =
     (artistNamesJson?.let { Json.decodeFromString<List<String>>(it) } ?: credits[songId]?.takeUnless { hasSnapshot } ?: listOf(artists))
@@ -324,14 +341,14 @@ suspend fun MusicDatabase.historyArtistStatistics(
         artistStatistics(groups, artistMetadata(groups))
     }
 
-private suspend fun MusicDatabase.artistMetadata(groups: List<HistoryStatGroup>): List<HistoryArtistCredit> =
+internal suspend fun MusicDatabase.artistMetadata(groups: List<HistoryStatGroup>): List<HistoryArtistCredit> =
     groups
         .map { it.songId }
         .distinct()
         .chunked(500)
         .flatMap { dao().historyArtistCredits(it) }
 
-private fun HistoryStatGroup.credits(metadata: Map<String, List<HistoryArtistCredit>>): List<HistoryArtistCredit> {
+internal fun HistoryStatGroup.credits(metadata: Map<String, List<HistoryArtistCredit>>): List<HistoryArtistCredit> {
     val catalog =
         metadata[songId].orEmpty().map { credit ->
             if (credit.id.startsWith("LH:") || credit.id.startsWith("LA") || credit.id == "unknown") {
@@ -346,7 +363,7 @@ private fun HistoryStatGroup.credits(metadata: Map<String, List<HistoryArtistCre
     }
 }
 
-private fun artistStatistics(
+internal fun artistStatistics(
     groups: List<HistoryStatGroup>,
     artistMetadata: List<HistoryArtistCredit>,
 ): List<HistoryArtistStatistic> {
@@ -400,7 +417,7 @@ private fun albumStatistics(
 }
 
 // YouTube's date groups and legacy imports without measured playback do not establish an hour or a day.
-private const val PRECISE_TIME_FILTER = "AND e.remoteDateLabel IS NULL AND (e.source != 'YOUTUBE' OR e.playTimeKnown = 1)"
+internal const val PRECISE_TIME_FILTER = "AND e.remoteDateLabel IS NULL AND (e.source != 'YOUTUBE' OR e.playTimeKnown = 1)"
 
 /**
  * Formats when a play happened in the zone it was recorded in. Plays without a recorded offset use the current zone.
@@ -408,7 +425,7 @@ private const val PRECISE_TIME_FILTER = "AND e.remoteDateLabel IS NULL AND (e.so
  * The period is selected in the current zone, so a recorded day outside [days] also uses the current zone,
  * which keeps every counted play on a day the period shows.
  */
-private fun playedLocalTime(
+internal fun playedLocalTime(
     format: String,
     days: ClosedRange<LocalDate>? = null,
 ): String {
@@ -438,6 +455,7 @@ private suspend fun MusicDatabase.timeBuckets(
     hourly: Boolean,
     localTime: Boolean,
     catalogArtistIds: Boolean,
+    kind: HistoryKind = HistoryKind.ALL,
 ): List<HistoryBucket> {
     val format = if (hourly) "%H" else "%Y-%m-%d"
     val bucket =
@@ -456,17 +474,19 @@ private suspend fun MusicDatabase.timeBuckets(
                 catalogArtistIds,
                 "$precisionFilter GROUP BY bucket ORDER BY bucket",
                 mergeSourcesByDay = !hourly,
+                kind = kind,
             ),
         )
     }
 }
 
-/** Finds the session with the most measured listening time, splitting plays at pauses longer than [SESSION_GAP_MS]. */
-private suspend fun MusicDatabase.longestSession(
+/** The listening sessions in order, splitting plays at pauses longer than [SESSION_GAP_MS]. MetroLoop: T139 all, not just the longest. */
+internal suspend fun MusicDatabase.listeningSessions(
     sinceMs: Long,
     untilMs: Long,
     catalogArtistIds: Boolean,
-): HistorySession? {
+    kind: HistoryKind = HistoryKind.ALL,
+): List<HistorySession> {
     val plays =
         dao().historyPlays(
             historyStatsQuery(
@@ -475,6 +495,7 @@ private suspend fun MusicDatabase.longestSession(
                 untilMs,
                 catalogArtistIds,
                 "$PRECISE_TIME_FILTER AND e.playTimeKnown = 1 AND e.playTime > 0 ORDER BY e.timestamp",
+                kind = kind,
             ),
         )
     val sessions = mutableListOf<MutableList<HistoryPlay>>()
@@ -487,11 +508,9 @@ private suspend fun MusicDatabase.longestSession(
             sessions.last() += play
         }
     }
-    return sessions
-        .maxByOrNull { session -> session.sumOf { it.playTime } }
-        ?.let { session ->
-            HistorySession(session.first().let { it.timestamp - it.playTime }, session.size, session.sumOf { it.playTime })
-        }
+    return sessions.map { session ->
+        HistorySession(session.first().let { it.timestamp - it.playTime }, session.size, session.sumOf { it.playTime })
+    }
 }
 
 /** Adds Last.fm plays to day buckets keyed like the SQL `strftime('%Y-%m-%d')` buckets. */
@@ -524,6 +543,7 @@ private suspend fun MusicDatabase.wrappedDays(
     untilMs: Long,
     catalogArtistIds: Boolean,
     scrobbles: List<Pair<String, Long>>,
+    kind: HistoryKind,
 ): List<HistoryBucket> {
     val zone = TimeZone.currentSystemDefault()
     // Keys end in two dates, which have no spaces, so song IDs with spaces still split correctly.
@@ -537,6 +557,7 @@ private suspend fun MusicDatabase.wrappedDays(
                     untilMs,
                     catalogArtistIds,
                     "$PRECISE_TIME_FILTER GROUP BY bucket",
+                    kind = kind,
                 ),
             )
     val days = mutableMapOf<String, Int>()
@@ -584,8 +605,9 @@ suspend fun MusicDatabase.wrappedStatisticsSnapshot(
     sinceMs: Long,
     untilMs: Long,
     lastFm: List<LastFmListen> = emptyList(),
+    kind: HistoryKind = HistoryKind.ALL,
 ): HistoryStatisticsSnapshot =
-    statisticsSnapshot(sinceMs, untilMs, catalogArtistIds = true, localTime = true, wrapped = true, lastFm = lastFm)
+    statisticsSnapshot(sinceMs, untilMs, catalogArtistIds = true, localTime = true, wrapped = true, lastFm = lastFm, kind = kind)
 
 private suspend fun MusicDatabase.statisticsSnapshot(
     sinceMs: Long,
@@ -594,14 +616,16 @@ private suspend fun MusicDatabase.statisticsSnapshot(
     localTime: Boolean,
     wrapped: Boolean,
     lastFm: List<LastFmListen> = emptyList(),
+    kind: HistoryKind = HistoryKind.ALL,
 ): HistoryStatisticsSnapshot =
     withContext(Dispatchers.Default) {
         withHistoryStatExclusions(sinceMs, untilMs) {
             val stored =
-                statGroups(sinceMs, untilMs, catalogArtistIds, groupByDay = lastFm.isNotEmpty())
+                statGroups(sinceMs, untilMs, catalogArtistIds, groupByDay = lastFm.isNotEmpty(), kind = kind)
             val storedMetadata = artistMetadata(stored)
+            // MetroLoop: T139 every kind: a scrobbled episode then meets one that is left out, and does not come back as music.
             val allGroups = if (lastFm.isEmpty()) stored else statGroups(sinceMs, untilMs, catalogArtistIds, includeExcluded = true)
-            val visibleGroups = if (lastFm.isEmpty()) stored else statGroups(sinceMs, untilMs, catalogArtistIds)
+            val visibleGroups = if (lastFm.isEmpty()) stored else statGroups(sinceMs, untilMs, catalogArtistIds, kind = kind)
             val excludedNames = if (lastFm.isEmpty()) emptySet() else excludedLastFmNames()
             // Excluded songs need their own artist credits so a scrobble naming one guest artist still matches them.
             val allMetadata = if (lastFm.isEmpty()) storedMetadata else artistMetadata(allGroups)
@@ -640,16 +664,21 @@ private suspend fun MusicDatabase.statisticsSnapshot(
                 if (wrapped) albums.sortedByDescending { it.playTimeMs } else albums,
                 HistoryTotals(groups.sumOf { it.playCount }, groups.sumOf { it.playTimeMs }),
                 if (wrapped) {
-                    wrappedDays(sinceMs, untilMs, catalogArtistIds, merged.includedPlays)
+                    wrappedDays(sinceMs, untilMs, catalogArtistIds, merged.includedPlays, kind)
                 } else {
-                    timeBuckets(sinceMs, untilMs, false, localTime, catalogArtistIds).withPlays(merged.addedPlayTimes, localTime)
+                    timeBuckets(sinceMs, untilMs, false, localTime, catalogArtistIds, kind).withPlays(merged.addedPlayTimes, localTime)
                 },
                 // Hourly stays local: merged plays are matched per day, so their hour cannot be told apart from a local play's.
-                timeBuckets(sinceMs, untilMs, true, localTime, catalogArtistIds),
+                timeBuckets(sinceMs, untilMs, true, localTime, catalogArtistIds, kind),
                 songItems = statisticsSongs(songs.filterNot { it.songId.startsWith("lastfm:") }.take(500)).distinctBy { it.id },
                 lastFmPlays = merged.included,
                 lastFmAmbiguousPlays = merged.ambiguous,
-                longestSession = if (wrapped) longestSession(sinceMs, untilMs, catalogArtistIds) else null,
+                longestSession =
+                    if (wrapped) {
+                        listeningSessions(sinceMs, untilMs, catalogArtistIds, kind).maxByOrNull { it.playTimeMs }
+                    } else {
+                        null
+                    },
             )
         }
     }
