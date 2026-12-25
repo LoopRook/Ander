@@ -5,6 +5,7 @@ import com.metrolist.shared.api.lastfm.LastFmListen
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
+import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
@@ -293,4 +294,59 @@ class RecapDataTest {
             }
         }
     }
+
+    /** What the top artist's page plays, and who the statistics say the top artist is. */
+    private suspend fun MusicDatabase.topArtistsSong(): Pair<String, String> {
+        val story = RecapStory(year(), recapRange(LocalDate(2026, 12, 22)), null, null, RecapChapter.entries.toList())
+        return story.artists.first().name to recapChapterSongs(story)[RecapChapter.ARTISTS.ordinal].id
+    }
+
+    /** Other people's songs are the year's first ones; songs 5 to 7 together make "Star" the top artist. */
+    private suspend fun MusicDatabase.addStar(credit: suspend (song: String) -> Unit) {
+        addSongs(1, 2, 3, 4)
+        for (n in 1..4) play("s$n", n, 60 - n)
+        for (n in 5..7) {
+            dao().upsertSongEntities(listOf(SongEntity(id = "s$n", title = "Song $n")))
+            credit("s$n")
+            play("s$n", n, 40 - n)
+        }
+    }
+
+    /** T145: YouTube knows one artist by two ids, and a song can be stored with both. */
+    @Test
+    fun theTopArtistsPageKnowsAnArtistWithTwoIds() {
+        for (order in listOf(listOf("UCa", "UCb"), listOf("UCb", "UCa"))) {
+            withTemporaryDatabase { database ->
+                database.dao().upsertArtistEntities(order.map { ArtistEntity(id = it, name = "Star") })
+                database.addStar { song ->
+                    database.dao().upsertSongArtists(order.mapIndexed { place, id -> SongArtistMap(song, id, place) })
+                }
+                assertEquals("Star" to "s5", database.topArtistsSong())
+            }
+        }
+    }
+
+    /** T145: an artist stored as local has an id in the statistics, but none on their songs. */
+    @Test
+    fun theTopArtistsPageKnowsAnArtistStoredAsLocal() =
+        withTemporaryDatabase { database ->
+            database.dao().upsertArtistEntities(listOf(ArtistEntity(id = "UCa", name = "Star", isLocal = true)))
+            database.addStar { song -> database.dao().upsertSongArtists(listOf(SongArtistMap(song, "UCa", 0))) }
+            assertEquals("Star" to "s5", database.topArtistsSong())
+        }
+
+    /** T145: the last play of a song may name its artists differently ("Star, Guest" in one piece) than the others. */
+    @Test
+    fun theTopArtistsPageKnowsASongWhoseLastPlayNamesTheArtistDifferently() =
+        withTemporaryDatabase { database ->
+            database.dao().upsertArtistEntities(listOf(ArtistEntity(id = "UCa", name = "Star")))
+            database.addStar { song ->
+                database.dao().upsertSongArtists(listOf(SongArtistMap(song, "UCa", 0)))
+                val last = Event(songId = song, timestamp = LocalDateTime(2026, 11, 10, 12, 0), playTime = 1_000L)
+                val id = database.dao().insert(last)
+                val names = "Star, Guest"
+                database.dao().insert(HistorySnapshot(id, "Song", names, null, null, null, artistNamesJson = "[\"$names\"]"))
+            }
+            assertEquals("Star" to "s5", database.topArtistsSong())
+        }
 }

@@ -47,6 +47,7 @@ class RecapMusicTest {
         var loudness = 0f
         var startedAt = 0L
         var closed = false
+        var position = 10_000L
 
         override suspend fun prepare(path: String) {
             this.path = path
@@ -66,7 +67,7 @@ class RecapMusicTest {
             return true
         }
 
-        override fun positionMs(): Long = 10_000
+        override fun positionMs(): Long? = position.takeUnless { closed }
 
         override fun setVolume(volume: Float) {
             loudness = volume
@@ -132,6 +133,9 @@ class RecapMusicTest {
         val broken = mutableSetOf<String>()
         val slow = mutableMapOf<String, CompletableDeferred<Unit>>()
         val voices = mutableListOf<Voice>()
+
+        /** Tells the soundtrack that the song of the voice at this place has played to its end. */
+        val ends = mutableListOf<() -> Unit>()
         val fetched = mutableListOf<String>()
 
         val controller =
@@ -194,7 +198,10 @@ class RecapMusicTest {
                 { songs },
                 test.backgroundScope,
                 { library },
-                { _, _, _, _ -> Voice().also { voices += it } },
+                { ended, _, _, _ ->
+                    ends += ended
+                    Voice().also { voices += it }
+                },
             ).also { it.setAllowed(true) }
         val music = RecapMusic(soundtrack, controller, blend) { phoneBusy }
         val sounding get() = voices.filter { it.sounds }.map { it.path }
@@ -972,6 +979,117 @@ class RecapMusicTest {
             assertEquals(listOf(false, true), voices.map { it.closed })
         }
     }
+
+    private fun Story.turnTo(page: Int) {
+        soundtrack.selectChapter(page, false)
+        settle()
+    }
+
+    /** T145: two pages with the same song are one song that goes on. */
+    @Test
+    fun theSameSongOnTheNextPageGoesOnUntouched() {
+        songs = listOf(song("first"), song("first"), song("second"))
+        story(blend = OnTheBeat(0)) {
+            open()
+            turnTo(1)
+            assertEquals(1, voices.size)
+            assertEquals(1, voices.single().starts)
+            assertEquals(1f, voices.single().loudness)
+        }
+    }
+
+    /** T145: the owner's wish: a song that was heard before goes on where it stopped. */
+    @Test
+    fun aSongThatWasHeardBeforeGoesOnWhereItStopped() {
+        songs = listOf(song("first"), song("second"), song("first"))
+        story(blend = OnTheBeat(0)) {
+            open()
+            assertEquals(5_000, voices.last().startedAt)
+            voices.last().position = 21_000
+            turnTo(1)
+            assertEquals(5_000, voices.last().startedAt, "a song that is new still starts at its strong point")
+            voices.last().position = 33_000
+            turnTo(2)
+            assertEquals("first" to 21_000L, voices.last().path to voices.last().startedAt)
+            voices.last().position = 40_000
+            turnTo(1)
+            assertEquals("second" to 33_000L, voices.last().path to voices.last().startedAt)
+            turnTo(0)
+            assertEquals("first" to 40_000L, voices.last().path to voices.last().startedAt)
+        }
+    }
+
+    @Test
+    fun aSongKeepsItsPlaceWithoutBeats() =
+        story {
+            open()
+            voices.last().position = 21_000
+            turnTo(1)
+            assertEquals(0, voices.last().startedAt)
+            turnTo(0)
+            assertEquals(21_000, voices.last().startedAt)
+        }
+
+    @Test
+    fun aSongKeepsItsPlaceOverAPageTurnedWhilePaused() =
+        story {
+            open()
+            voices.last().position = 21_000
+            music.tap()
+            turnTo(1)
+            music.tap()
+            settle()
+            turnTo(0)
+            assertEquals(21_000, voices.last().startedAt)
+        }
+
+    /** T145: the page is turned back before the next song came in; that one was never heard. */
+    @Test
+    fun aSongThatNeverSoundedHasNoPlace() =
+        story(blend = OnTheBeat(400)) {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(100)
+            turnTo(0)
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1, voices.first().starts)
+            turnTo(1)
+            assertEquals(5_000, voices.last().startedAt)
+        }
+
+    @Test
+    fun aSongKeepsItsPlaceWhenTheMusicStopsAndStartsAgain() =
+        story {
+            open()
+            voices.last().position = 21_000
+            soundtrack.stop()
+            music.tap()
+            settle()
+            assertEquals(21_000, voices.last().startedAt)
+        }
+
+    @Test
+    fun aSongThatPlayedToItsEndStartsAgain() =
+        story(blend = OnTheBeat(0)) {
+            open()
+            voices.last().position = 200_000
+            ends.last()()
+            settle()
+            assertEquals(2, voices.size)
+            assertEquals(5_000, voices.last().startedAt)
+        }
+
+    @Test
+    fun aSongThatEndedAsThePageTurnedHasNoPlaceEither() =
+        story(blend = OnTheBeat(0)) {
+            open()
+            voices.last().position = 200_000
+            ends.last()()
+            turnTo(1)
+            assertEquals(listOf("second"), sounding)
+            turnTo(0)
+            assertEquals("first" to 5_000L, voices.last().path to voices.last().startedAt)
+        }
 
     private fun Story.runCatchingShare() {
         var opened = true

@@ -63,6 +63,17 @@ class RecapBlendTest {
         for (position in 0L..5_000L step 7) assertEquals(true, checkNotNull(waitForBeat(playing, position, 60)) in 0..500)
     }
 
+    /** T145: a song that comes back goes on from the last beat before it stopped. */
+    @Test
+    fun aSongGoesOnFromTheBeatItStoppedAt() {
+        assertEquals(20_750L, beatBefore(song(), 21_000))
+        assertEquals(20_750L, beatBefore(song(), 20_750))
+        assertNull(beatBefore(song(confidence = 0.1f), 21_000))
+        assertNull(beatBefore(song(), 100))
+        val hole = song().copy(beats = BeatGrid.fromTimes(intArrayOf(250, 750, 9_000, 9_500)))
+        assertNull(beatBefore(hole, 8_000))
+    }
+
     @Test
     fun theStartDelayFollowsWhatIsMeasuredButNoHiccup() {
         assertEquals(80L, nextStartDelay(60, 700, 580))

@@ -109,6 +109,11 @@ class WrappedSoundtrack internal constructor(
 
     /** MetroLoop: T139 how one song gives way to the next in Ander's recap; null is Metrolist's own short crossfade. */
     internal var blend: SoundtrackBlend? = null
+
+    /** MetroLoop: T145 a song that was heard before goes on where it stopped; Metrolist's Wrapped starts it again. */
+    internal var keepsPlaces = false
+    private val places = mutableMapOf<String, Long>()
+    private var endedVoice = 0L
     private var allowed by mutableStateOf(false)
     private var playback by mutableStateOf(controller.state.value)
     val available: Boolean
@@ -264,18 +269,31 @@ class WrappedSoundtrack internal constructor(
     private fun endTransition() {
         val next = incoming
         if (blend != null && next != null && incomingGain > outgoingGain) {
+            keepPlace(player, activeIndex, activeVoice)
             player?.close()
             player = next
             activeIndex = songIndex
             activeVoice = pendingVoice
             outgoingGain = incomingGain
         } else {
+            if (!incomingWaits) keepPlace(next, songIndex, pendingVoice)
             next?.close()
             if (blend == null) outgoingGain = 1f
         }
         incoming = null
         incomingGain = 0f
         pendingVoice = 0L
+    }
+
+    /** MetroLoop: T145 remembers where the song at [index] stops, just before its [player] is closed. One that has ended starts again. */
+    private fun keepPlace(
+        player: WrappedAudioPlayer?,
+        index: Int,
+        voice: Long,
+    ) {
+        if (!keepsPlaces || player == null) return
+        val song = sessionSongs.getOrNull(index)?.id ?: return
+        if (voice == endedVoice) places.remove(song) else player.positionMs()?.let { places[song] = it }
     }
 
     /** MetroLoop: T136 the first song is there and about to sound. */
@@ -457,6 +475,7 @@ class WrappedSoundtrack internal constructor(
         endTransition()
         songIndex = index
         updateVolume()
+        if (restart) places.remove(sessionSongs[index].id) // MetroLoop: T145 it has played to its end
         val outgoingFrom = outgoingGain // MetroLoop: T139 below 1 only when a blend was interrupted
         val turnedInSilence = paused // MetroLoop: T139
         excerptJob?.cancel()
@@ -491,6 +510,7 @@ class WrappedSoundtrack internal constructor(
                         openPlayer(
                             {
                                 scope.launch {
+                                    if (session == sessionId) endedVoice = voice // MetroLoop: T145
                                     voiceTransition?.join()
                                     val currentTransition = transitionJob
                                     if (currentTransition !== voiceTransition) currentTransition?.join()
@@ -537,6 +557,7 @@ class WrappedSoundtrack internal constructor(
                     if (unheard || previous == null) playingSong = sessionSongs[index]
                     if (!paused) current.play() // MetroLoop: T136
                     if (unheard) {
+                        keepPlace(previous, activeIndex, activeVoice) // MetroLoop: T145
                         previous?.close()
                     } else if (previous != null) {
                         var start = TimeSource.Monotonic.markNow()
@@ -566,6 +587,7 @@ class WrappedSoundtrack internal constructor(
                             if (progress == 1f) break
                             delay(20)
                         } while (true)
+                        keepPlace(previous, activeIndex, activeVoice) // MetroLoop: T145
                         previous.close()
                     }
                     player = current
@@ -612,7 +634,7 @@ class WrappedSoundtrack internal constructor(
         songId: String,
         turnedInSilence: Boolean,
     ): Long? {
-        val from = blend.startMs(songId) ?: return null
+        val from = places[songId]?.let { blend.resumeMs(songId, it) } ?: blend.startMs(songId) ?: return null
         if (!next.startAt(from)) return null
         val playingId = sessionSongs.getOrNull(activeIndex)?.id
         if (playing == null || playingId == null || (turnedInSilence && paused)) return null
@@ -699,6 +721,8 @@ class WrappedSoundtrack internal constructor(
         sessionDownloadScope?.cancel()
         sessionDownloadScope = null
         sessionSlots = null
+        if (!incomingWaits) keepPlace(incoming, songIndex, pendingVoice) // MetroLoop: T145
+        keepPlace(player, activeIndex, activeVoice)
         incoming?.close()
         incoming = null
         runCatching { player?.close() }.onFailure { failed = true }
@@ -741,6 +765,12 @@ internal interface SoundtrackBlend {
 
     /** Where the song starts; null for its beginning, without waiting for a beat. */
     fun startMs(songId: String): Long?
+
+    /** MetroLoop: T145 where a song goes on that stopped at [positionMs]. */
+    fun resumeMs(
+        songId: String,
+        positionMs: Long,
+    ): Long = positionMs
 
     /** How long to hold the next song while [playingId] is at [positionMs]; null for not at all. */
     fun waitMs(

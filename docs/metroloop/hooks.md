@@ -671,6 +671,22 @@ iPhone have the plain blend.
 | `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T139` | `blend` (null: Metrolist's crossfade), `songLimit` (12 unless the recap raises it), `startAt()` and `positionMs()`. An interrupted blend goes on from the louder song, and a pause holds a change that has begun. |
 | `androidApp/.../App.kt` | `// MetroLoop: T139` | Installs `RecapAnalyzer`. |
 
+### T145: a song keeps its place in the recap, and an artist's page plays their own song
+
+While the story is open, a song that was heard before goes on where it stopped (`keepsPlaces` in `WrappedSoundtrack`): on the last
+beat before that when its beats are known. One that played to its end starts again at its usual place. Two pages in a row with the
+same song are one song that goes on. The places are forgotten when the story is closed. Android only: the players on desktop and
+iPhone cannot start a song in the middle (`startAt`).
+
+The top artist's, the second artist's and the finds' page take their song from `RecapData.songBy`: the artist's own songs before
+those they are only a guest on, the most heard first, and not the top song or the page before's while there is another. An artist is
+found by every id the library has for a song (`RecapData.credits`), then by name: a `SongItem` has no id for an artist that is stored
+as local or that the song's last play names differently, and the page then fell back to the year's top song.
+
+| File | Marker | What it does |
+|---|---|---|
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt` | `// MetroLoop: T145` | `keepsPlaces` (off in Metrolist's Wrapped) and `SoundtrackBlend.resumeMs`. |
+
 ### T137: Ander in Android Auto
 
 Four tabs: Your Mix, Liked, Podcasts, Library; Three for today is the first thing in Library. The tab order, the Library

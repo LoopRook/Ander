@@ -12,6 +12,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.playlistMutation
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
@@ -136,8 +137,8 @@ internal fun recapSongPlace(chapter: RecapChapter): Int? =
 
 /**
  * Each page's song: the one whose cover the page shows, or one by the artist or from the album it shows. Where that song is only
- * known from Last.fm and cannot be played, another of the year's songs plays. The top artist's page takes the artist's next song when
- * their first one was just heard, as the top song or on the page before. An episode never does: on the podcasts' page the
+ * known from Last.fm and cannot be played, another of the year's songs plays. An artist's page takes the artist's next song when
+ * their first one was just heard, as the top song or on the page before ([songBy]). An episode never does: on the podcasts' page the
  * song of the page before goes on. Empty when there is nothing to play.
  */
 internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
@@ -145,19 +146,19 @@ internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
     val byId = snapshot.songItems.associateBy { it.id }
     val playable = story.songs.mapNotNull { byId[it.songId] }.ifEmpty { snapshot.songItems }
     val top = playable.firstOrNull() ?: return emptyList()
-    val (artist, second, album) =
-        wrappedChapterSongs(snapshot, listOf(WrappedChapter.ARTISTS, WrappedChapter.MIX, WrappedChapter.ALBUMS))
+    val album = wrappedChapterSongs(snapshot, listOf(WrappedChapter.ALBUMS)).firstOrNull()
     val songs = mutableListOf<SongItem>()
     for (chapter in story.chapters) {
         val place = recapSongPlace(chapter)
-        val heard = setOf(songs.lastOrNull()?.id, songs.getOrNull(story.chapters.indexOf(RecapChapter.TRACKS))?.id)
+        val before = songs.lastOrNull()?.id
+        val topSong = songs.getOrNull(story.chapters.indexOf(RecapChapter.TRACKS))?.id
         songs +=
             when {
                 place != null -> byId[(story.songs.getOrNull(place) ?: story.songs.firstOrNull())?.songId] ?: playable.getOrNull(place)
                 chapter == RecapChapter.MONTHS -> story.fullestMonth?.let { byId[it.song.songId] }
-                chapter == RecapChapter.ARTISTS -> snapshot.songsBy(story.artists.firstOrNull()).firstOrNull { it.id !in heard } ?: artist
-                chapter == RecapChapter.MIX -> second
-                chapter == RecapChapter.FINDS -> snapshot.songsBy(story.finds.firstOrNull()?.artist).firstOrNull()
+                chapter == RecapChapter.ARTISTS -> story.data.songBy(story.artists.firstOrNull(), before, topSong)
+                chapter == RecapChapter.MIX -> story.data.songBy(story.artists.getOrNull(1), before, topSong)
+                chapter == RecapChapter.FINDS -> story.data.songBy(story.finds.firstOrNull()?.artist, before, topSong)
                 chapter == RecapChapter.ALBUMS -> album
                 chapter == RecapChapter.PODCASTS -> songs.lastOrNull()
                 else -> top
@@ -166,12 +167,41 @@ internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
     return songs
 }
 
-/** The songs by [artist] that can be played, the most heard first: `songItems` are in the order of the year's ranking. */
-private fun HistoryStatisticsSnapshot.songsBy(artist: HistoryArtistStatistic?): List<SongItem> =
-    songItems.filter { song ->
-        artist != null &&
-            song.artists.any { if (artist.id != null) it.id == artist.id else it.name.equals(artist.name, ignoreCase = true) }
-    }
+/**
+ * T145: the song an artist's page plays: the most heard one of their own that is not the page before's nor the year's top song. When
+ * those are all there is, the top song plays, or the page before's goes on. A song they are only a guest on sounds like somebody
+ * else's, so it is taken when they have none of their own; one that YouTube took down only when there is no other.
+ */
+private fun RecapData.songBy(
+    artist: HistoryArtistStatistic?,
+    before: String?,
+    topSong: String?,
+): SongItem? {
+    if (artist == null) return null
+    // `songItems` are in the order of the year's ranking, and the first of the best wins.
+    val theirs = snapshot.songItems.filter { song -> credits(song).any { it.isOf(artist) } }
+    // Two artists can share a name, so it decides alone only where the id leads nowhere.
+    return theirs
+        .ifEmpty { snapshot.songItems.filter { song -> song.artists.any { it.name.isSameName(artist.name) } } }
+        .minByOrNull { song ->
+            val own = listOf(song.artists, stored(song)).any { all -> all.any { it.isOf(artist) && it.name.isSameName(all.first().name) } }
+            val repeats = if (song.id == before) 2 else if (song.id == topSong) 1 else 0
+            (if (song.isUnavailable) 6 else 0) + (if (own) 0 else 3) + repeats
+        }
+}
+
+/**
+ * A song's artists with every id they are known by. The song itself is not enough: it has no id for an artist that is stored as
+ * local, nor for one that its last play names differently ("A, B" in one piece), and the statistics rank the artist by that id.
+ */
+private fun RecapData.credits(song: SongItem): List<ArtistTiny> = song.artists + stored(song)
+
+private fun RecapData.stored(song: SongItem): List<ArtistTiny> = credits[song.id].orEmpty().map { ArtistTiny(it.id, it.name) }
+
+private fun ArtistTiny.isOf(artist: HistoryArtistStatistic): Boolean =
+    if (artist.id != null && id != null) id == artist.id else name.isSameName(artist.name)
+
+private fun String.isSameName(other: String): Boolean = trim().equals(other.trim(), ignoreCase = true)
 
 /** The id of a [year]'s playlist. It is fixed, so a year is saved once, whatever the playlist is called by then. */
 internal fun recapPlaylistId(year: Int): String = "LPANDERYEAR$year"
