@@ -622,7 +622,7 @@ The recap says "so far" only before December; from December 1 to January 1 it is
 The soundtrack plays by default (the owner's decision, 2026-12-23; it used to wait for a tap). `RecapMusic` starts it once, when
 the story is in front. It stays silent, with no message, during a call (`isPhoneBusy`), when nothing can be played within ten
 seconds, or when the user played something meanwhile. A failure is told only after a tap. The button pauses and resumes. Leaving
-the story or the app ends the soundtrack, and the user's own playback goes on if it was playing and nothing else was played. Only
+the story or the app ends the soundtrack (T148: it goes on after a trip to an artist, an album or the playlist), and the user's own playback goes on if it was playing and nothing else was played. Only
 a trip to share a picture is different: the soundtrack holds its place and its files, and goes on when the story is back in front
 (`RecapMusic.whileSharing`, `back`). The opening song plays as soon as it is there, also when the story has moved on by then; when
 a page's own song cannot be fetched, another one plays.
@@ -635,7 +635,7 @@ buttons, into a 1080 x 1920 picture (`RecapShare.kt`) that goes to the share she
 
 | File | Hook | What it does |
 |---|---|---|
-| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look the soundtrack is started by `RecapMusic` instead of here (see below); the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The report stands in `FreshEachOpening`, so opening the story again starts at page one (the navigator keeps a closed page's state for its forward history); `Navigator.navigate` reports each opening to `RecapOpenings` (`// MetroLoop: T136` in `NavigationState.kt`). The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can come late (listening age) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. Each page plays the song whose cover it shows (`recapChapterSongs`, from Metrolist's picks). `ListeningAgeData`, `playedDays`, `longestStreak` and `wrappedChapterSongs` are internal instead of private. |
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T136` | With a Home look the soundtrack is started by `RecapMusic` instead of here (see below); the loading, empty and failed states draw `RecapNotice` (with a back button); the report draws `AnderRecap` and returns before Metrolist's pager. The report stands in `FreshEachOpening`, so opening the story again starts at page one (the navigator keeps a closed page's state for its forward history); `Navigator.navigate` reports each opening to `RecapOpenings` (`// MetroLoop: T136` in `NavigationState.kt`). The pager counts `recapPageCount`, which `RecapPages` sets together with its pages, because a chapter can still come late (listening age, see T148) and a count that runs ahead of the pages crashes the pager. "Time played" is left out under one minute. Each page plays the song whose cover it shows (`recapChapterSongs`, from Metrolist's picks). `ListeningAgeData`, `playedDays`, `longestStreak` and `wrappedChapterSongs` are internal instead of private. |
 | `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.{android,desktop,ios}.kt` | `// MetroLoop: T136` | `pause()` and `resume()` hold the session: the song keeps its place and the user's own playback stays paused until the story closes. `toggle(mayStart)` asks again after the opening download, before the user's playback is touched. The library and player can be handed in, for tests. `onLeave`, `gaveUp` and `anySongFirst` carry the rules above. Metrolist's own Wrapped uses none of it. |
 | `shared/.../ui/screens/StatisticsScreen.kt` | `// MetroLoop: T136` | With a Home look the Wrapped button shows all year and says "Your year so far" ("Your year" from December on, or once the title has collapsed). |
 | `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T136` | `RecapStaysUpright()` in `AndroidWrappedScreen`; does nothing on Metrolist's look or a TV. |
@@ -657,10 +657,10 @@ A personality type is an entry in a year's set in `RecapPersonality.kt` plus its
 
 For tuning the types, a debug build logs the numbers behind the page while the recap is open (`RecapTuning.kt`): every type's raw
 numbers and score, the types shown, how far the history goes back, plays and hours. It never logs a name, and a release build logs
-nothing. Release years come in late, so the last block is the final one: `adb logcat -d -s RecapTuning`.
+nothing. Release years that only YouTube knows come in late, so the last block is the final one: `adb logcat -d -s RecapTuning`.
 
 Each page plays the song whose cover it shows, or one by the artist or from the album it shows; the podcasts' page keeps the song
-before it. Songs change with a 2.5 second blend. On Android the next song also starts at a strong point, on a beat of the song that
+before it. Songs change with one blend, `BLEND_MS` in `RecapBlend.kt`, as soon as the page turn is decided (T148). On Android the next song also starts at a strong point, on a beat of the song that
 plays, once both have been analyzed (`RecapBlend`, `RecapAnalyzer`, with Automix's analysis but not its setting). Desktop and
 iPhone have the plain blend.
 
@@ -716,11 +716,11 @@ tells the car about changes and runs only while `CarBrowsers` knows of a car or 
 
 ### T143: the playing song's line in the recap
 
-While the recap's music plays, a line at the bottom of every page names the song (`RecapNowPlaying.kt`); the pages get a little
+While the recap's music plays or is paused (T148), a line at the bottom of every page names the song (`RecapNowPlaying.kt`); the pages get a little
 smaller to make room (`aboveLine`), and the shared picture never has it. A tap opens the app's own `SongMenu`
 (`RecapSongMenuHost.kt` in androidApp). The story and its music wait until the menu, or the list of playlists after it, is closed.
 Under a share sheet opened from the menu they wait until the user is back. Play and Start radio leave the story; an artist or album
-opens over it, the recap's music ends and the user's own goes on, as whenever the story is left (`RecapMenuStory`). Save as playlist takes the year's first 50 songs and every
+opens over it, the recap's music stops and the user's own goes on until they are back (`RecapMenuStory`, T148). Save as playlist takes the year's first 50 songs and every
 song the story plays.
 
 | File | Marker | What it does |
@@ -728,6 +728,33 @@ song the story plays.
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T143` | `songMenu` opens the app's menu; the default opens nothing. |
 | `shared/.../ui/wrapped/WrappedSoundtrack.kt` | `// MetroLoop: T143` | `playingSong` is the louder song during a blend, not the one that was loaded last. With `queueMayGrow` the user's paused place is their song's entry, whatever its number, so songs can be added to the queue; `addToQueue` also lets their player load the first song of an empty queue. |
 | `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T143` | Hands `rememberRecapSongMenu` to the story. |
+
+### T148: a smoother recap
+
+- **One set of numbers per opening** (`RecapVisit.kt`). The story opens when YouTube's sync and Last.fm are in, at the latest after 3
+  seconds, and then stands still, also over a trip to an artist: the visit lives outside the screen, which the navigator takes down.
+  Last.fm plays that come later are kept in memory for the next opening. Release years on the phone are read before the story opens
+  (`ReleaseYears.kt`, moved out of `WrappedScreen.kt` and shared by both looks). A listening age or personality that needs YouTube's
+  years may still come in just before the last page, if the story has not got that far.
+- **Music.** The first page waits up to 8 seconds for its song; not when music cannot start. A song's blend begins when the page turn is
+  decided: at the tap, or when a swipe is let go and will reach the page. Analysis that is already saved is looked up first, for at
+  most 0.3 seconds. The last page's song plays to its end, fades out and rests; it does not repeat. The button on the top song's cover
+  controls the story's music while that plays the song. Albums choose their song by the artists' rules (T145).
+- **Page times** are in `recapPageMs`: 8, 12 or 14 seconds. With animations off or TalkBack on, only the user turns pages. TalkBack reads
+  "Page 4 of 15" at the bars and has actions for the next and the previous page.
+- **Screen on** (`recapStaysAwake`, `RecapStaysAwake` in androidApp) while the story plays; not in the background, and not once the last
+  page and its song are done.
+- **Watch again** stands where Share is on the other pages, on the last page only (the owner's decision, 2026-12-25). It goes to the
+  first page and starts the music over, also when that was paused or had ended; no song keeps its place. During a call the story runs
+  without music. The last page is shared with its own button.
+- **Playlist.** Once saved, the button opens it. A "so far" playlist is offered an update in December: missing songs go to its end and it
+  gets the year's name. Nothing is removed or moved, a name the user gave stays, and a playlist linked to YouTube is left alone.
+
+| File | Marker | What it does |
+|---|---|---|
+| `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T148` | Takes the story from the visit, tells the soundtrack the page the story is on its way to, and has `keepAwake` and `openPlaylist`. The release-year lookup is in `ReleaseYears.kt`; three helpers are internal instead of private. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T148` | `places` can be handed in; `restsAtEnd`, `pageSong`, `SoundtrackBlend.lookUp` and `durationMs()`. All off in Metrolist's Wrapped. |
+| `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T148` | Keeps the screen on and opens the playlist. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)
 
