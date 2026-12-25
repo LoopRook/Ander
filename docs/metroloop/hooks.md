@@ -739,7 +739,7 @@ song the story plays.
 - **Music.** The first page waits up to 8 seconds for its song; not when music cannot start. A song's blend begins when the page turn is
   decided: at the tap, or when a swipe is let go and will reach the page. Analysis that is already saved is looked up first, for at
   most 0.3 seconds. The last page's song plays to its end, fades out and rests; it does not repeat. The button on the top song's cover
-  controls the story's music while that plays the song. Albums choose their song by the artists' rules (T145).
+  pauses the story's music while that plays the song, and lets it go on while it is paused on it. During a call nothing starts by itself. Albums choose their song by the artists' rules (T145).
 - **Page times** are in `recapPageMs`: 8, 12 or 14 seconds. With animations off or TalkBack on, only the user turns pages. TalkBack reads
   "Page 4 of 15" at the bars and has actions for the next and the previous page.
 - **Screen on** (`recapStaysAwake`, `RecapStaysAwake` in androidApp) while the story plays; not in the background, and not once the last
@@ -753,7 +753,8 @@ song the story plays.
 | File | Marker | What it does |
 |---|---|---|
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T148` | Takes the story from the visit, tells the soundtrack the page the story is on its way to, and has `keepAwake` and `openPlaylist`. The release-year lookup is in `ReleaseYears.kt`; three helpers are internal instead of private. |
-| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T148` | `places` can be handed in; `restsAtEnd`, `pageSong`, `SoundtrackBlend.lookUp` and `durationMs()`. All off in Metrolist's Wrapped. |
+| `shared/.../ui/wrapped/ReleaseYears.kt` | New | Metrolist's own release-year lookup, moved out of `WrappedScreen.kt` in two halves: `localReleaseYears` (the phone) and `withFetched` (YouTube). |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T148` | `places` can be handed in; `restsAtEnd` with `rested` and `mayWake`, `startOver()`, `pageSong`, `SoundtrackBlend.lookUp` and `durationMs()`. All off in Metrolist's Wrapped. |
 | `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T148` | Keeps the screen on and opens the playlist. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)
