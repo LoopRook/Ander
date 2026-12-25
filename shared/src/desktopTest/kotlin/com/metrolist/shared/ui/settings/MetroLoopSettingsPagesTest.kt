@@ -590,6 +590,7 @@ class MetroLoopSettingsPagesTest {
                 "metroloopPlayerStyle",
                 "metroloopPlayerLayout",
                 "metroloopImmersiveArtwork",
+                "metroloopRestingPoster",
                 "metroloopLiveBackground",
                 "metroloopLiveBackgroundLook",
                 "metroloopMovingBackground",

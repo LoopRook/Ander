@@ -84,6 +84,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
     video: (@Composable () -> Unit)?,
     // MetroLoop: T134 set on a phone held sideways: the art is this wide, as tall as the window, and fades toward the deck.
     sideWidthPx: Float? = null,
+    modifier: Modifier = Modifier, // MetroLoop: T147 the resting poster moves or fades the whole layer
 ) {
     val sideways = sideWidthPx != null
     val box =
@@ -95,7 +96,8 @@ internal fun MetroLoopImmersiveArtworkLayer(
             }
         }
     Box(
-        box
+        modifier
+            .then(box)
             // Mist reads the height to melt the upright art into its own blur; sideways it draws its plain picture.
             .onSizeChanged { immersive.artHeightPx.floatValue = if (sideways) 0f else it.height.toFloat() }
             .graphicsLayer { alpha = immersiveLayerAlpha(immersive.progress.value) }
@@ -153,7 +155,7 @@ private fun ImmersiveArtworkPane(
     }
     // The player's prepared artwork is used when it matches; otherwise the cover loads at about the size of the full-bleed art.
     val window = LocalWindowInfo.current.containerSize
-    val request = if (sideways) IntSize(window.width * 3 / 5, window.height) else IntSize(window.width, window.height * 2 / 3)
+    val request = if (sideways) IntSize(window.height, window.height) else IntSize(window.width, window.height * 2 / 3)
     val bitmap = rememberHeldArtworkBitmap(url, request)
     // Where the picture is inside the image, worked out off the main thread and cached by URL: a letterboxed cover is cropped to
     // its picture, never its bars. Until it is known the whole cover is drawn, never nothing.

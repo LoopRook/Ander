@@ -15,6 +15,7 @@ val MetroLoopTextBlurInKey = "metroloop_text_blur_in"
 val MetroLoopLiveBackgroundKey = "metroloop_live_background"
 val MetroLoopLiveBackgroundLookKey = "metroloop_live_background_look" // MetroLoop: T101 background look
 val MetroLoopMovingBackgroundKey = "metroloop_moving_background" // MetroLoop: T104 moving background
+val MetroLoopRestingPosterKey = "metroloop_resting_poster" // MetroLoop: T147 resting poster of the sideways player
 val MetroLoopSongTransitionV2Key = "metroloop_song_transition_v2" // MetroLoop: T101 one-time transition migration marker
 val MetroLoopImmersiveArtworkKey = "metroloop_immersive_artwork"
 val MetroLoopAutomixKey = "metroloop_automix"

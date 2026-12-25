@@ -50,6 +50,7 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.metroloop.holdSideways
+import com.metrolist.android.ui.metroloop.rememberNeedsSteadyControls // MetroLoop: T147
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.shareImage
@@ -128,6 +129,10 @@ class AndroidPlayerPlatform(
         }
         return enabled
     }
+
+    // MetroLoop: T147
+    @Composable
+    override fun needsSteadyControls(): Boolean = rememberNeedsSteadyControls(isTouchExplorationEnabled())
 
     // MetroLoop: T12 the connection's mix window for the progress bar marker.
     override val plannedMixWindow: StateFlow<PlannedMixWindow?> get() = playerConnection.plannedMixWindow

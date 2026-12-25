@@ -9,6 +9,7 @@ package com.metrolist.shared.ui.metroloop.layout
 
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,7 +100,24 @@ internal fun sidewaysQueueCover(
 /** The seek bar with its row of times: 48 dp and a 16.4 dp line, measured on a phone. The line grows with the font size. */
 internal fun sidewaysSeekBarHeight(density: Density): Dp = 48.dp + with(density) { 16.4.sp.toDp() }
 
-/** Button sizes of the sideways deck. */
+/** MetroLoop: T147 the words of the sideways deck. [codec] null keeps the badge's own size. */
+internal data class SidewaysDeckText(
+    val title: TextUnit,
+    val titleLine: TextUnit,
+    val artist: TextUnit,
+    val artistLine: TextUnit,
+    val time: TextUnit,
+    val timeLine: TextUnit,
+    val codec: TextUnit?,
+)
+
+/** Metrolist's sizes for a short window: titleLarge, bodyMedium and labelLarge. */
+private val HandText = SidewaysDeckText(22.sp, 28.sp, 14.sp, 20.sp, 14.sp, 20.sp, codec = null)
+
+/** MetroLoop: T147 about a quarter bigger, to be read from a desk. */
+private val DeskText = SidewaysDeckText(28.sp, 34.sp, 18.sp, 22.sp, 16.sp, 20.sp, codec = 14.sp)
+
+/** Sizes of the sideways deck. */
 internal data class SidewaysDeckSizes(
     val play: Dp,
     /** Previous and next. */
@@ -110,11 +128,18 @@ internal data class SidewaysDeckSizes(
     val actionGap: Dp,
     /** Round buttons beside the title. */
     val title: Dp,
-)
+    /** MetroLoop: T147 the words, in the bigger sizes ([large]) or Metrolist's. */
+    val text: SidewaysDeckText = HandText,
+    /** MetroLoop: T147 the room kept for the Next line under the action row; 0 where it does not fit. */
+    val next: Dp = 0.dp,
+) {
+    val large: Boolean get() = text === DeskText
+}
 
 /**
  * Sizes that fit a deck [paneWidth] wide in a player [height] tall (both without cutouts and system bars) with [actions] buttons in
- * the action row. The upright sizes are the most it uses; a small phone or a short window gets smaller ones, never a cut button.
+ * the action row, at most the upright ones; a small phone or a short window gets smaller ones, never a cut button. The deck beside
+ * the open queue uses these; the full player starts from them ([sidewaysFullDeckSizes]).
  */
 internal fun sidewaysDeckSizes(
     paneWidth: Dp,
@@ -135,4 +160,70 @@ internal fun sidewaysDeckSizes(
         actionGap = gap,
         title = if (small) 40.dp else 44.dp,
     )
+}
+
+/** MetroLoop: T147 a narrower pane has no room for bigger buttons beside each other. */
+private val DESK_MIN_PANE = 320.dp
+
+/** From this height on Metrolist spaces the sideways player out more (`compactHeight` in LandscapePlayerContent). */
+private val ROOMY_HEIGHT = 520.dp
+private const val ROOMY_EXTRA = 44
+
+private val NEXT_MAX = 40.dp
+
+/** The Next line's own size, and the least room it takes: its line and 6 above and below. */
+internal val SidewaysNextText = 14.sp
+internal val SidewaysNextLine = 18.sp
+
+private fun Density.nextMin(): Dp = SidewaysNextLine.toDp() + 12.dp
+
+/**
+ * MetroLoop: T147. How tall the deck is from the title to the action row, with Metrolist's gaps: 8 above the seek bar, 12 below it,
+ * 8 around the artist, 8 around the action row and 16 for the player's own padding.
+ */
+internal fun sidewaysDeckHeight(
+    sizes: SidewaysDeckSizes,
+    height: Dp,
+    density: Density,
+): Dp =
+    with(density) {
+        val words = sizes.text.titleLine.toDp() + sizes.text.artistLine.toDp() + 8.dp
+        val seekBar = 48.dp + sizes.text.timeLine.toDp()
+        val gaps = 8.dp + 12.dp + 8.dp + 16.dp + if (height >= ROOMY_HEIGHT) ROOMY_EXTRA.dp else 0.dp
+        maxOf(words, sizes.title) + seekBar + sizes.play + sizes.action + gaps
+    }
+
+/**
+ * MetroLoop: T147. The deck of the full sideways player: a quarter bigger than [sidewaysDeckSizes] where the whole deck fits [height]
+ * that way, so nothing scrolls, and otherwise those sizes. Room that is left goes to the Next line, if [showsNext]; the room is kept
+ * while there is no next song, so the buttons do not move.
+ */
+internal fun sidewaysFullDeckSizes(
+    paneWidth: Dp,
+    height: Dp,
+    actions: Int,
+    density: Density,
+    showsNext: Boolean,
+): SidewaysDeckSizes {
+    val hand = sidewaysDeckSizes(paneWidth, height, actions)
+    val desk =
+        if (paneWidth < DESK_MIN_PANE) {
+            hand
+        } else {
+            val play = 88.dp
+            val scale = ((paneWidth - play) / (68.dp * 2 + 60.dp * 2)).coerceAtMost(1f)
+            val count = actions.coerceAtLeast(1)
+            hand.copy(
+                play = play,
+                skip = 68.dp * scale,
+                mode = 60.dp * scale,
+                action = ((paneWidth - hand.actionGap * (count - 1)) / count).coerceIn(32.dp, 57.6.dp),
+                title = 52.dp,
+                text = DeskText,
+            )
+        }
+    val sizes = if (sidewaysDeckHeight(desk, height, density) <= height) desk else hand
+    val left = height - sidewaysDeckHeight(sizes, height, density)
+    val next = if (showsNext && left >= with(density) { nextMin() }) minOf(left, NEXT_MAX) else 0.dp
+    return sizes.copy(next = next)
 }

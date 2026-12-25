@@ -242,7 +242,7 @@ internal fun anderSettingsLayout(
                     SettingsSection(
                         "playerStyleAnder",
                         stringResource(Res.string.metroloop_settings_style),
-                        listOf("metroloopPlayerStyle", "metroloopPlayerLayout", "metroloopImmersiveArtwork"),
+                        listOf("metroloopPlayerStyle", "metroloopPlayerLayout", "metroloopImmersiveArtwork", "metroloopRestingPoster"),
                         groups = setOf("metroloopStyle", "metroloopLayout"),
                     ),
                     SettingsSection(

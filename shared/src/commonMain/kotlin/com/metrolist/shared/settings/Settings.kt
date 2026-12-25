@@ -205,6 +205,7 @@ import com.metrolist.shared.constants.MetroLoopPlayerLayoutKey // MetroLoop: sty
 import com.metrolist.shared.constants.MetroLoopPlayerMorphKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopPressSquishKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopProgressBarKey // MetroLoop: style key
+import com.metrolist.shared.constants.MetroLoopRestingPosterKey // MetroLoop: T147 resting poster key
 import com.metrolist.shared.constants.MetroLoopSampleSecondsKey // MetroLoop: T85
 import com.metrolist.shared.constants.MetroLoopSongTransitionKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopSongTransitionV2Key // MetroLoop: T101 transition migration marker
@@ -1256,6 +1257,7 @@ class Settings(
     var metroLoopLiveBackground by preference(MetroLoopLiveBackgroundKey, MetroLoopToggle.ON)
     var metroLoopLiveBackgroundLook by preference(MetroLoopLiveBackgroundLookKey, LiveBackgroundLook.FLOW)
     var metroLoopMovingBackground by preference(MetroLoopMovingBackgroundKey, true) // MetroLoop: T104, outside the presets
+    var metroLoopRestingPoster by preference(MetroLoopRestingPosterKey, true) // MetroLoop: T147, outside the presets
     var metroLoopImmersiveArtwork by preference(MetroLoopImmersiveArtworkKey, MetroLoopToggle.ON)
     private var metroLoopSongTransitionV2 by preference(MetroLoopSongTransitionV2Key, false)
 

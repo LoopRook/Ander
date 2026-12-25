@@ -26,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,14 +35,32 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.metroloop_next_song
+import com.metrolist.shared.generated.resources.metroloop_next_up
+import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.ui.components.nextQueueIndex
 import com.metrolist.shared.ui.components.rememberTrackMarquee
+import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+import com.metrolist.shared.ui.metroloop.home.rememberHomeLook
 import com.metrolist.shared.ui.metroloop.immersive.immersiveCardHidden
 import com.metrolist.shared.ui.metroloop.layout.MetroLoopActionRow
 import com.metrolist.shared.ui.metroloop.layout.MetroLoopCodecBadge
@@ -49,18 +69,22 @@ import com.metrolist.shared.ui.metroloop.layout.MetroLoopTitleActions
 import com.metrolist.shared.ui.metroloop.layout.SidewaysCodec
 import com.metrolist.shared.ui.metroloop.layout.SidewaysCodecSpot
 import com.metrolist.shared.ui.metroloop.layout.SidewaysDeckSizes
+import com.metrolist.shared.ui.metroloop.layout.SidewaysNextText
 import com.metrolist.shared.ui.metroloop.layout.metroLoopCodecLabel
 import com.metrolist.shared.ui.metroloop.layout.planSidewaysRow
 import com.metrolist.shared.ui.metroloop.layout.planSidewaysTitleActions
 import com.metrolist.shared.ui.metroloop.layout.sidewaysDeckSizes
+import com.metrolist.shared.ui.metroloop.layout.sidewaysFullDeckSizes
 import com.metrolist.shared.ui.metroloop.motion.metroLoopBlurIn
 import com.metrolist.shared.ui.player.LocalPlayerContentActive
+import com.metrolist.shared.ui.player.LocalPlayerPositionActive
 import com.metrolist.shared.ui.player.PlayerArtistLine
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerProgressSlider
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.stringResource
+import com.metrolist.shared.ui.metroloop.layout.SidewaysNextLine as NextLineHeight
 
 /**
  * MetroLoop: T134. The Ander player on a phone held sideways, drawn inside Metrolist's LandscapePlayerContent and, while the
@@ -81,7 +105,7 @@ internal class MetroLoopSideways(
     private val isCasting: Boolean,
     private val onCastClick: () -> Unit,
     /** The queue panel is open beside the player. */
-    private val queueBeside: Boolean,
+    val queueBeside: Boolean,
     private val insets: WindowInsets,
 ) {
     private val style get() = scene.player.style
@@ -144,10 +168,17 @@ internal class MetroLoopSideways(
 
     private val row get() = planSidewaysRow(isListenTogetherGuest, castAvailable)
 
+    /** MetroLoop: T147 beside the queue the deck keeps its hand sizes and has no Next line: the queue says what is next. */
+    @Composable
     fun sizes(
         paneWidth: Dp,
         height: Dp,
-    ): SidewaysDeckSizes = sidewaysDeckSizes(paneWidth, height, row.size)
+    ): SidewaysDeckSizes =
+        if (queueBeside) {
+            sidewaysDeckSizes(paneWidth, height, row.size)
+        } else {
+            sidewaysFullDeckSizes(paneWidth, height, row.size, LocalDensity.current, showsNext = !isListenTogetherGuest)
+        }
 
     @Composable
     fun TitleActions(
@@ -176,18 +207,23 @@ internal class MetroLoopSideways(
         at: SidewaysCodecSpot,
         contentColor: Color,
         centered: Boolean = at == SidewaysCodecSpot.SEEK_BAR,
+        sizes: SidewaysDeckSizes? = null,
     ) {
         if (!deck || at != SidewaysCodec) return
         MetroLoopCodecBadge(
             label = playbackResource?.let { metroLoopCodecLabel(it.codecs, it.mimeType, it.bitrate) },
             contentColor = contentColor,
             centered = centered,
+            fontSize = sizes?.text?.codec ?: TextUnit.Unspecified,
         )
     }
 
     /** What the seek bar puts between its times. */
     @Composable
-    fun betweenTimes(contentColor: Color): @Composable () -> Unit = { Codec(SidewaysCodecSpot.SEEK_BAR, contentColor) }
+    fun betweenTimes(
+        contentColor: Color,
+        sizes: SidewaysDeckSizes? = null,
+    ): @Composable () -> Unit = { Codec(SidewaysCodecSpot.SEEK_BAR, contentColor, sizes = sizes) }
 
     @Composable
     fun Controls(
@@ -301,6 +337,79 @@ internal class MetroLoopSideways(
         onSleepTimerClick: () -> Unit,
         onQueueClick: () -> Unit,
         onMenuClick: () -> Unit,
+        contentColor: Color,
+    ) {
+        Column {
+            ActionButtons(
+                sizes = sizes,
+                isLiked = isLiked,
+                onToggleLike = onToggleLike,
+                onLyricsClick = onLyricsClick,
+                sleepTimerState = sleepTimerState,
+                onSleepTimerClick = onSleepTimerClick,
+                onQueueClick = onQueueClick,
+                onMenuClick = onMenuClick,
+            )
+            // The room stays while there is no next song, so the buttons above never move.
+            if (sizes.next > 0.dp) {
+                Box(Modifier.fillMaxWidth().height(sizes.next)) {
+                    nextUp(uiState, uiState.nextQueueIndex(), isListenTogetherGuest)?.let { song ->
+                        SidewaysNextLine(song.title, song.artists, contentColor, onQueueClick, Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+    }
+
+    /** MetroLoop: T147 the resting poster, over the whole player. */
+    @Composable
+    fun RestingPoster(
+        song: PlayerViewModel.SongUiModel?,
+        duration: Long,
+        contentColor: Color,
+    ) {
+        if (!deck || song == null) return
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val (left, right) = with(density) { insets.getLeft(this, direction).toDp() to insets.getRight(this, direction).toDp() }
+        val coverOnTheLeft = direction == LayoutDirection.Ltr
+        // The same resolved look Home wears. The classic Home has none and gets Mural's poster, the player's own picture.
+        val home = rememberHomeLook(lookShown = true, cover = null)
+        val slateAccent = home?.takeIf { it.style == HomeStyle.HOME_B }?.accent
+        val look =
+            remember(slateAccent, fullBleed, style) {
+                slateAccent?.let(::slateResting)
+                    ?: muralResting(coverShape(RoundedCornerShape(16.dp)).takeUnless { fullBleed })
+            }
+        val second by viewModel.currentPosition.collectPlaybackDisplayState(LocalPlayerPositionActive.current, WholeSeconds)
+        RestingPoster(
+            state = scene.resting,
+            look = look,
+            words =
+                RestingWords(
+                    title = song.title,
+                    artist = song.artists.joinToString(", ") { it.name },
+                    coverUrl = song.displayThumbnail,
+                    timed = !uiState.isLive && duration > 0L,
+                ),
+            contentColor = contentColor,
+            coverInset = if (coverOnTheLeft) left else right,
+            deckInset = if (coverOnTheLeft) right else left,
+            songProgress = { if (duration > 0L) second * 1000f / duration else 0f },
+            secondsLeft = { restingSecondsLeft(duration, second * 1000L) },
+        )
+    }
+
+    @Composable
+    private fun ActionButtons(
+        sizes: SidewaysDeckSizes,
+        isLiked: Boolean,
+        onToggleLike: () -> Unit,
+        onLyricsClick: () -> Unit,
+        sleepTimerState: SleepTimerState,
+        onSleepTimerClick: () -> Unit,
+        onQueueClick: () -> Unit,
+        onMenuClick: () -> Unit,
     ) {
         MetroLoopActionRow(
             plan = scene.plan.copy(row = row),
@@ -318,6 +427,61 @@ internal class MetroLoopSideways(
             buttonSize = sizes.action,
             gap = sizes.actionGap,
             modifier = Modifier.padding(vertical = 4.dp),
+        )
+    }
+}
+
+/** One instance: a new one would restart the collection. */
+private val WholeSeconds: (Long) -> Long = { it / 1000L }
+
+/** MetroLoop: T147 the bigger words of the sideways deck, or null for Metrolist's own. */
+@Composable
+internal fun SidewaysDeckSizes.titleStyle(): TextStyle? =
+    if (!large) null else MaterialTheme.typography.titleLarge.copy(fontSize = text.title, lineHeight = text.titleLine)
+
+@Composable
+internal fun SidewaysDeckSizes.artistStyle(): TextStyle? =
+    if (!large) null else MaterialTheme.typography.bodyMedium.copy(fontSize = text.artist, lineHeight = text.artistLine)
+
+@Composable
+internal fun SidewaysDeckSizes.timeStyle(): TextStyle? =
+    if (!large) null else MaterialTheme.typography.labelLarge.copy(fontSize = text.time, lineHeight = text.timeLine)
+
+/** MetroLoop: T147 what plays next, under the action row. A tap opens the queue. */
+@Composable
+internal fun SidewaysNextLine(
+    title: String,
+    artists: String,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberMetrolistHaptics()
+    val label = stringResource(Res.string.metroloop_next_up)
+    val song = if (artists.isBlank()) title else stringResource(Res.string.metroloop_next_song, title, artists)
+    val text =
+        remember(label, song, contentColor) {
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = contentColor, fontWeight = FontWeight.SemiBold)) { append(label) }
+                append(' ')
+                append(song)
+            }
+        }
+    Box(
+        modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClickLabel = stringResource(Res.string.queue), role = Role.Button) {
+                haptics.perform(HapticEvent.PRESS)
+                onClick()
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = SidewaysNextText, lineHeight = NextLineHeight),
+            color = contentColor.copy(alpha = 0.82f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

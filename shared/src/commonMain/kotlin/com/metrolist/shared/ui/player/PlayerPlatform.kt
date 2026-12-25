@@ -51,6 +51,10 @@ interface PlayerPlatform {
     @Composable
     fun isTouchExplorationEnabled(): Boolean
 
+    // MetroLoop: T147 an accessibility tool is on that needs the player's controls to stay on screen.
+    @Composable
+    fun needsSteadyControls(): Boolean = isTouchExplorationEnabled()
+
     @Composable
     fun artworkCrossfade(currentSongId: String?): PlayerArtworkCrossfade
 

@@ -16,6 +16,8 @@ import com.metrolist.shared.generated.resources.metroloop_look_mist
 import com.metrolist.shared.generated.resources.metroloop_look_mist_desc
 import com.metrolist.shared.generated.resources.metroloop_moving_background
 import com.metrolist.shared.generated.resources.metroloop_moving_background_desc
+import com.metrolist.shared.generated.resources.metroloop_resting_poster
+import com.metrolist.shared.generated.resources.metroloop_resting_poster_desc
 import com.metrolist.shared.settings.BetweenSongs
 import com.metrolist.shared.settings.LiveBackgroundLook
 import com.metrolist.shared.settings.MetroLoopDevice
@@ -131,6 +133,15 @@ internal fun SettingsPageRegistryBuilder.metroLoopStyleGroup(
         ) { settings.metroLoopPlayerLayout = MetroLoopPlayerLayout.valueOf(it) }
         toggle("metroloopImmersiveArtwork", Res.string.metroloop_immersive_artwork, options.immersiveArtwork) {
             settings.metroLoopImmersiveArtwork = it
+        }
+        // T147: only the Ander layout has it
+        if (options.layout != MetroLoopPlayerLayout.METROLIST) {
+            switch(
+                id = "metroloopRestingPoster",
+                title = stringResource(Res.string.metroloop_resting_poster),
+                description = stringResource(Res.string.metroloop_resting_poster_desc),
+                checked = settings.metroLoopRestingPoster,
+            ) { settings.metroLoopRestingPoster = it }
         }
     }
     group("metroloopBackground", stringResource(Res.string.metroloop_group_background)) {
