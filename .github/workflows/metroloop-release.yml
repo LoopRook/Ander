@@ -67,6 +67,8 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
+          # Adoptium's API was offline on 2026-12-24 (HTTP 403), which breaks Temurin installs; Zulu has the same JDK 25.
+          java-distribution: zulu
           cache-scope: metroloop-release
           # Signing variables are read at configuration time; keep them out of the cache entry.
           persist-configuration-cache: 'false'
