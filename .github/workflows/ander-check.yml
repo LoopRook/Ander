@@ -1,0 +1,93 @@
+# MetroLoop: Ander's full check on GitHub, the same steps as the lead's local gate (2026-12-22).
+# Push any commit to a branch named check/<name> to run it. Nothing is signed or published; the debug APK is kept as
+# an artifact for 3 days so the lead can install it on the test phone.
+name: Ander check
+
+on:
+  push:
+    branches:
+      - 'check/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ander-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Full check
+    if: github.repository == 'LoopRook/Ander'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Prepare desktop FFmpeg
+        uses: ./.github/actions/desktop-ffmpeg
+        with:
+          platform: linux-x86_64
+
+      - name: Prepare CI Gradle
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          java-distribution: zulu
+          cache-scope: ander-check
+          persist-configuration-cache: 'false'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          accept-android-sdk-licenses: false
+          packages: ''
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: android --sdk="$ANDROID_HOME" --no-metrics sdk install platform-tools < <(yes)
+
+      - name: Strings match upstream plus Ander's script
+        shell: bash
+        run: |
+          if [ -f scripts/metroloop/rebrand_strings.py ]; then python3 -I scripts/metroloop/rebrand_strings.py --check; fi
+
+      - name: Lint
+        run: ./gradlew :shared:ktlintCheck :androidApp:ktlintCheck --no-daemon --no-configuration-cache
+
+      - name: Android debug build
+        run: ./gradlew :androidApp:assembleStandardDebug --no-daemon --no-configuration-cache --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      - name: Desktop app compile
+        run: ./gradlew :desktopApp:compileKotlinJvm --no-daemon --no-configuration-cache "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      - name: Desktop tests (all)
+        run: ./gradlew :shared:desktopTest --no-daemon --no-configuration-cache "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      - name: Test counts
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob('shared/build/test-results/desktopTest/*.xml'):
+              r = ET.parse(p).getroot()
+              t += int(r.get('tests', 0)); f += int(r.get('failures', 0)); e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
+          print(f"tests {t} failed {f} errors {e} skipped {s}")
+          PY
+
+      - name: Android release build (unsigned)
+        run: ./gradlew :androidApp:assembleStandardRelease --no-daemon --no-configuration-cache --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      - name: Keep the debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: debug-apk-${{ github.sha }}
+          path: androidApp/build/outputs/apk/standard/debug/*.apk
+          retention-days: 3
