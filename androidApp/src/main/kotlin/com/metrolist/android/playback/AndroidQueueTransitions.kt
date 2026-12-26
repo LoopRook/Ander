@@ -679,8 +679,7 @@ internal class AndroidQueueTransitions(
     /** Why a mix whose window is open could not start, for the log the owner reads. */
     private fun automixWaitReason(): String =
         when {
-            AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked ->
-                "remote or guest playback"
+            AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked -> "remote or guest"
             nextTrackPreloadToken == null || nextTrackPreloadResource == null -> "next track not preloaded"
             nextTrackPreloadExpectedInstanceId != player.currentPlaybackInstanceId -> "preload belongs to another playback"
             !isPreloadedPlaybackModeCurrent() -> "playback mode changed"
