@@ -297,10 +297,8 @@ data class AboutScreenText(
     fun communityLabel(kind: AboutCommunityLinkKind): String =
         when (kind) {
             AboutCommunityLinkKind.REPOSITORY -> github
-
-            AboutCommunityLinkKind.BUG_REPORT -> reportBug
-
             // MetroLoop: T149
+            AboutCommunityLinkKind.BUG_REPORT -> reportBug
             AboutCommunityLinkKind.LICENSE -> license
         }
 }
@@ -313,10 +311,8 @@ private fun communityAction(
     icon =
         when (link.kind) {
             AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
-
-            AboutCommunityLinkKind.BUG_REPORT -> MetrolistIcons.Outlined.Warning
-
             // MetroLoop: T149
+            AboutCommunityLinkKind.BUG_REPORT -> MetrolistIcons.Outlined.Warning
             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
         },
     title = text.communityLabel(link.kind),
