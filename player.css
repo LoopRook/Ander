@@ -136,10 +136,10 @@ html[data-style=b]:not([data-theme=light]) .ip{--hb:color-mix(in srgb,color-mix(
 .hm-scrim{position:absolute;inset:0;background:#000;opacity:var(--sa,0);pointer-events:none}
 
 /* the bar: one block of glass, the mini player on top and the three tabs under it */
-.hm-bar{position:absolute;left:calc(var(--u)*var(--hin));right:calc(var(--u)*var(--hin));bottom:calc(var(--u)*38);height:min(calc(var(--u)*66 + var(--th) + var(--htop)*var(--p)),calc(var(--u)*66 + var(--th) + var(--u)*96));border-radius:calc(var(--u)*var(--hrad));overflow:hidden;
+.hm-bar{position:absolute;left:calc(var(--u)*var(--hin));right:calc(var(--u)*var(--hin));bottom:calc(var(--u)*38);height:min(calc(var(--u)*(66 + var(--sr)*(1 - var(--p))) + var(--th) + var(--htop)*var(--p)),calc(var(--u)*(162 + var(--sr)) + var(--th)));border-radius:calc(var(--u)*var(--hrad));overflow:hidden;
   background:var(--hb);-webkit-backdrop-filter:blur(calc(var(--u)*var(--hblur))) saturate(var(--hsat));backdrop-filter:blur(calc(var(--u)*var(--hblur))) saturate(var(--hsat));
   box-shadow:var(--hsh);opacity:var(--ba,1)}
-.ip[data-gone="1"] .hm-bar{height:var(--th)}
+.ip[data-gone="1"] .hm-bar{height:calc(var(--th) + var(--u)*var(--sr))}
 .hm-grain{display:none;position:absolute;inset:0;pointer-events:none;opacity:.09;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)'/%3E%3C/svg%3E")}
 html[data-style=b] .hm-grain{display:block}
@@ -402,3 +402,14 @@ html[data-style=b] .ph.cu.light .ip.host.acr{--hb:color-mix(in srgb,var(--w) 45%
 html[data-style=b] .ph.cu:not(.light) .ip.host.acr{--hb:color-mix(in srgb,var(--w) 62%,#15151aa0);--hbar-base:color-mix(in srgb,var(--w) 62%,#15151a)}
 /* Mural's bar only shows the Podcasts tab when Podcasts live in the bar (the ?o=tab option); by default they are a top switch */
 html[data-style=a] .ph:not(.tab) .ip.host .hm-tab[data-t="pod"]{display:none}
+
+/* the search row (Search and Library): 10 from the top of the bar, 52 tall, 10 in from its sides, above the mini player.
+   --sr is the room it takes (0 or 62) and animates, so the bar grows and shrinks as the tab changes. */
+@property --sr{syntax:"<number>";inherits:true;initial-value:0}
+.ip{--sr:0;transition:--sr .32s cubic-bezier(.2,.9,.25,1)}.ip.srch{--sr:62}
+.hm-srow{position:absolute;left:calc(var(--u)*(var(--hin) + 10));right:calc(var(--u)*(var(--hin) + 10));bottom:calc(var(--mb) + var(--u)*66 + var(--htop)*var(--p));height:calc(var(--u)*52);
+  opacity:calc(var(--sr)/62*max(0,1 - var(--p)*3));pointer-events:none;display:flex}
+.ip.srch .hm-srow{pointer-events:auto}
+.ip[data-gone="1"] .hm-srow{bottom:var(--mb)}
+.ip[data-open="1"] .hm-srow{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.ip{transition:none}}

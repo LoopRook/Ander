@@ -189,6 +189,7 @@
     const tab = (t, i) => `<button type="button" class="hm-tab" data-t="${t.k}" data-i="${t.i || t.k}" data-if="${t.iF || t.i || t.k}" aria-pressed="${i === 0}" aria-label="${t.label}">${tabIcon(i === 0 ? (t.iF || t.i || t.k) : (t.i || t.k))}</button>`;
     return (hosted ? '' : '<div class="hm-page" aria-hidden="true"></div>') + '<i class="hm-scrim"></i>' +
       `<div class="hm-bar"><i class="hm-grain"></i><i class="hm-wash" aria-hidden="true"></i><div class="hm-tabs" role="group" aria-label="Pages of the app (a demo)">${tabs.map(tab).join('')}</div></div>` +
+      (hosted ? '<div class="hm-srow"></div>' : '') +
       '<div class="ip-full"><i class="hm-fill"></i><div class="ip-content">' + layers + '<div class="hm-grab"></div>' +
         '<button type="button" class="ip-min" aria-label="Minimize player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.2l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '</div></div>' +
@@ -565,7 +566,10 @@
       get track() { return st.cur; },
       tab(k) { card.tab(k); },
       tabDef(k, def) { card.tabDef(k, def); },
-      toggleLike() { card.toggleLike(); }
+      toggleLike() { card.toggleLike(); },
+      /* Search and Library put the search row above the mini player (52 tall, 10 from the top of the bar); the phone fills it */
+      search(on) { root.classList.toggle('srch', !!on); },
+      get srow() { return $('.hm-srow', root); }
     };
   }
   /* the mesh for a cover the shared table does not list: four close colours mixed from the cover's main colour */
