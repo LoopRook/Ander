@@ -73,10 +73,9 @@ private object IosAppIconSelection {
     }
 }
 
+/** Follows the icon iOS reports for as long as the app is open, whichever screen is showing. */
 @Composable
-actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions {
-    val latestError = rememberUpdatedState(onError)
-    val supported = remember { UIApplication.sharedApplication.supportsAlternateIcons }
+internal fun IosAppIconSyncEffect() {
     DisposableEffect(Unit) {
         IosAppIconSelection.sync()
         val observer =
@@ -87,6 +86,12 @@ actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions {
             ) { IosAppIconSelection.sync() }
         onDispose { NSNotificationCenter.defaultCenter.removeObserver(observer) }
     }
+}
+
+@Composable
+actual fun rememberIosAppIconActions(onError: () -> Unit): IosAppIconActions {
+    val latestError = rememberUpdatedState(onError)
+    val supported = remember { UIApplication.sharedApplication.supportsAlternateIcons }
     val choices =
         if (supported) {
             IosAppIcon.entries.map { SettingsChoice(it.name, stringResource(it.label)) }

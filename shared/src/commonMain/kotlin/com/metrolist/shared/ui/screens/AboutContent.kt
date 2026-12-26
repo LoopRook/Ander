@@ -7,13 +7,17 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.LocalIndication // MetroLoop: T149
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource // MetroLoop: T149
+import androidx.compose.foundation.interaction.collectIsPressedAsState // MetroLoop: T149
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn // MetroLoop: T149
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,9 +29,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue // MetroLoop: T149
+import androidx.compose.runtime.remember // MetroLoop: T149
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role // MetroLoop: T149
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -50,6 +57,7 @@ import com.metrolist.shared.generated.resources.credits_multiplatform_developer
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
+import com.metrolist.shared.generated.resources.metroloop_report_bug // MetroLoop: T149
 import com.metrolist.shared.generated.resources.open_github_profile
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.sponsor_developer
@@ -59,6 +67,13 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.metroloop.home.HomeLook // MetroLoop: T149
+import com.metrolist.shared.ui.settings.LocalSettingsLook // MetroLoop: T149
+import com.metrolist.shared.ui.settings.SettingsLookIcon // MetroLoop: T149
+import com.metrolist.shared.ui.settings.SettingsSheetTheme // MetroLoop: T149
+import com.metrolist.shared.ui.settings.settingsLookMetrics // MetroLoop: T149
+import com.metrolist.shared.ui.settings.settingsLookRow // MetroLoop: T149
+import com.metrolist.shared.ui.settings.settingsLookTitleStyle // MetroLoop: T149
 import org.jetbrains.compose.resources.stringResource as sharedStringResource
 
 @Composable
@@ -80,6 +95,7 @@ fun rememberAboutScreenText(): AboutScreenText =
         androidDesignerRole = sharedStringResource(Res.string.credits_android_designer),
         wearOsDesignerRole = sharedStringResource(Res.string.credits_wearos_designer),
         github = sharedStringResource(Res.string.brand_github),
+        reportBug = sharedStringResource(Res.string.metroloop_report_bug), // MetroLoop: T149
         basedOnMetrolist = sharedStringResource(Res.string.credits_based_on_metrolist),
         license = sharedStringResource(Res.string.credits_license_name),
         licenseDescription = sharedStringResource(Res.string.credits_license_desc),
@@ -234,6 +250,7 @@ object AboutContributors {
 
 enum class AboutCommunityLinkKind {
     REPOSITORY,
+    BUG_REPORT, // MetroLoop: T149
     LICENSE,
 }
 
@@ -269,6 +286,7 @@ data class AboutScreenText(
     val androidDesignerRole: String,
     val wearOsDesignerRole: String,
     val github: String,
+    val reportBug: String, // MetroLoop: T149
     val basedOnMetrolist: String,
     val license: String,
     val licenseDescription: String,
@@ -290,13 +308,16 @@ data class AboutScreenText(
             AboutContributorRole.WEAROS_DESIGNER -> wearOsDesignerRole
         }
 
+    // MetroLoop: T149 the BUG_REPORT branch
     fun communityLabel(kind: AboutCommunityLinkKind): String =
         when (kind) {
             AboutCommunityLinkKind.REPOSITORY -> github
+            AboutCommunityLinkKind.BUG_REPORT -> reportBug
             AboutCommunityLinkKind.LICENSE -> license
         }
 }
 
+// MetroLoop: T149 the BUG_REPORT branch
 private fun communityAction(
     link: AboutCommunityLink,
     text: AboutScreenText,
@@ -305,6 +326,7 @@ private fun communityAction(
     icon =
         when (link.kind) {
             AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
+            AboutCommunityLinkKind.BUG_REPORT -> MetrolistIcons.Outlined.Warning
             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
         },
     title = text.communityLabel(link.kind),
@@ -315,9 +337,62 @@ private fun communityAction(
 internal fun CommunitySection(
     text: AboutScreenText,
     onOpenLink: (AboutCommunityLink) -> Unit,
+    bugReport: AboutCommunityLink, // MetroLoop: T149
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        PlayerMenuPrimaryActions(aboutCommunityLinks.map { communityAction(it, text, onOpenLink) })
+    // MetroLoop: T149 the bug report joins the repository link: one connected group, or the style's rows.
+    val actions = (aboutCommunityLinks + bugReport).map { communityAction(it, text, onOpenLink) }
+    val look = LocalSettingsLook.current
+    if (look != null) {
+        CommunityRows(look, actions)
+    } else {
+        PlayerMenuPrimaryActions(actions)
+    }
+}
+
+// MetroLoop: T149 in Mural and Slate the links are the style's rows, like the creator's row under them (square in Slate).
+@Composable
+private fun CommunityRows(
+    look: HomeLook,
+    actions: List<PlayerMenuAction>,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(settingsLookMetrics().rowGap)) {
+        actions.forEachIndexed { index, action ->
+            SettingsSheetTheme(look) {
+                val first = index == 0
+                val last = index == actions.lastIndex
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = settingsLookMetrics().rowMinHeight)
+                            .settingsLookRow(look, first, last, pressed)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = LocalIndication.current,
+                                role = Role.Button,
+                                onClick = action.onClick,
+                            ).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SettingsLookIcon(look, action.icon, MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        text = action.title,
+                        style = settingsLookTitleStyle(),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

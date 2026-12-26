@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState // MetroLoop: T108
 import androidx.compose.foundation.lazy.items
@@ -51,7 +49,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,8 +64,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.Song
@@ -108,6 +103,7 @@ import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.ExpressiveFilterChip
+import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -124,10 +120,11 @@ import com.metrolist.shared.ui.metroloop.library.libraryRowShape // MetroLoop: T
 import com.metrolist.shared.ui.metroloop.library.libraryRowSide // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.librarySheet // MetroLoop: T108
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.tv.tvFloatingButton
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.tv.tvRowActions
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.normalizeForSearch
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -358,8 +355,6 @@ internal fun PodcastLibraryScreen(
                     itemsIndexed(filteredDownloaded, key = { _, song -> "downloaded_${song.song.id}" }) { index, song ->
                         PodcastLibraryEpisodeRow(
                             song = song,
-                            isActive = currentSong?.id == song.song.id,
-                            isPlaying = isPlaying,
                             onClick = {
                                 playerConnection?.playQueue(
                                     filteredDownloaded.map { it.toSongItem() },
@@ -387,7 +382,7 @@ internal fun PodcastLibraryScreen(
                 },
                 icon = { Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null) },
                 text = { Text(stringResource(Res.string.shuffle)) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomInset + 16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomInset + 16.dp).tvFloatingButton(),
             )
         }
     }
@@ -435,6 +430,7 @@ private fun AutoPlaylistCard(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .focusOutline(libraryRowShape())
                 .clip(libraryRowShape())
                 .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
@@ -501,6 +497,7 @@ private fun PodcastShowRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .focusOutline(libraryRowShape())
                 .clip(libraryRowShape())
                 .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
@@ -543,6 +540,7 @@ private fun PodcastLibraryChannelRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .focusOutline(libraryRowShape())
                 .clip(libraryRowShape())
                 .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
@@ -723,8 +721,6 @@ private fun DownloadSortHeader(
 @Composable
 private fun PodcastLibraryEpisodeRow(
     song: Song,
-    isActive: Boolean,
-    isPlaying: Boolean,
     onClick: () -> Unit,
     onPlayNext: () -> Unit,
     onDownload: (() -> Unit)?,
@@ -735,7 +731,9 @@ private fun PodcastLibraryEpisodeRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = libraryRowSide()) // MetroLoop: T108
+                .focusOutline(libraryRowShape())
                 .clip(libraryRowShape())
+                .tvRowActions()
                 .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = libraryRowColor()),
         shape = libraryRowShape(),

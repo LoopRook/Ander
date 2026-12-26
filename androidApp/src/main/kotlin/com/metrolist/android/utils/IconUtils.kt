@@ -8,6 +8,7 @@ package com.metrolist.android.utils
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.annotation.DrawableRes
 import com.metrolist.android.R
 import com.metrolist.shared.generated.resources.Res
@@ -133,38 +134,38 @@ object IconUtils {
         icon: AppIcon,
     ) {
         val pm = context.packageManager
-        val selectedComponent = icon.componentName(context)
-
-        if (!pm.isEnabled(selectedComponent, icon.enabledByDefault)) {
-            pm.setComponentEnabledSetting(
-                selectedComponent,
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-        }
-
-        AppIcon.entries.filterNot { it == icon }.forEach { other ->
-            val component = other.componentName(context)
-            if (pm.isEnabled(component, other.enabledByDefault)) {
-                pm.setComponentEnabledSetting(
-                    component,
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP,
-                )
-            }
-        }
-
-        // The selected entry is already on, so a name that this install does not know can only skip its own step.
-        LEGACY_ALIAS_NAMES.forEach { aliasName ->
-            runCatching {
-                val component = ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
-                if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                    pm.setComponentEnabledSetting(
-                        component,
-                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                        PackageManager.DONT_KILL_APP,
-                    )
+        val changes =
+            buildList {
+                // Enabling comes first, so the launcher never loses its last entry before Android 13.
+                val selectedComponent = icon.componentName(context)
+                if (!pm.isEnabled(selectedComponent, icon.enabledByDefault)) {
+                    add(selectedComponent to PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
                 }
+                AppIcon.entries.filterNot { it == icon }.forEach { other ->
+                    val component = other.componentName(context)
+                    if (pm.isEnabled(component, other.enabledByDefault)) {
+                        add(component to PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+                    }
+                }
+                LEGACY_ALIAS_NAMES.forEach { aliasName ->
+                    val component = ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
+                    // A name that this install does not know throws, and is skipped.
+                    if (runCatching { pm.isEnabled(component, enabledByDefault = false) }.getOrDefault(false)) {
+                        add(component to PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+                    }
+                }
+            }
+        if (changes.isEmpty()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // One atomic change, so the launcher never sees two icons.
+            pm.setComponentEnabledSettings(
+                changes.map { (component, state) ->
+                    PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+                },
+            )
+        } else {
+            changes.forEach { (component, state) ->
+                pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
             }
         }
     }

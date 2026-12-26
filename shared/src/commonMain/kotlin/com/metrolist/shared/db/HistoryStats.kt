@@ -14,6 +14,7 @@ import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.WHITESPACE_REGEX
 import com.metrolist.shared.utils.md5Hex
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -440,7 +442,7 @@ private fun periodDays(
     sinceMs: Long,
     untilMs: Long,
 ): ClosedRange<LocalDate> {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = TimeZoneContext.System.currentTimeZone()
 
     fun day(epochMs: Long) = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(zone).date
     return day(sinceMs)..day(untilMs)
@@ -519,7 +521,7 @@ private fun List<HistoryBucket>.withPlays(
     localTime: Boolean,
 ): List<HistoryBucket> {
     if (playTimes.isEmpty()) return this
-    val zone = if (localTime) TimeZone.currentSystemDefault() else TimeZone.UTC
+    val zone = if (localTime) TimeZoneContext.System.currentTimeZone() else TimeZone.UTC
     val counts = associate { it.bucket to it.playCount }.toMutableMap()
     for (time in playTimes) {
         val key =
@@ -545,7 +547,7 @@ private suspend fun MusicDatabase.wrappedDays(
     scrobbles: List<Pair<String, Long>>,
     kind: HistoryKind,
 ): List<HistoryBucket> {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = TimeZoneContext.System.currentTimeZone()
     // Keys end in two dates, which have no spaces, so song IDs with spaces still split correctly.
     val stored =
         dao()
@@ -725,7 +727,7 @@ private fun mergeLastFmHistory(
 ): LastFmMerge {
     if (listens.isEmpty()) return LastFmMerge(stored, 0, 0)
 
-    fun normalize(value: String) = value.trim().lowercase().replace(Regex("\\s+"), " ")
+    fun normalize(value: String) = value.trim().lowercase().replace(WHITESPACE_REGEX, " ")
 
     fun key(
         title: String,
@@ -753,7 +755,7 @@ private fun mergeLastFmHistory(
                 .flatMap { keys(it, unfilteredNames) }
                 .toSet()
     val blockedArtists = BlockedContent.artists().map { normalize(it.name) }.toSet()
-    val zone = TimeZone.currentSystemDefault()
+    val zone = TimeZoneContext.System.currentTimeZone()
 
     fun day(timestamp: Long) = Instant.fromEpochMilliseconds(timestamp).toLocalDateTime(zone).date
     val result = stored.toMutableList()
@@ -1182,7 +1184,6 @@ suspend fun MusicDatabase.visibleHistoryPage(
 suspend fun MusicDatabase.visibleHistoryIds(
     query: String,
     catalogArtistIds: Boolean = false,
-    preserveUnicodeOrder: Boolean = false,
 ): Set<Long> =
     withContext(Dispatchers.Default) {
         withHistoryStatExclusions {

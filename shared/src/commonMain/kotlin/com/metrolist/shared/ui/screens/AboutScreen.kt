@@ -92,6 +92,7 @@ import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.currentBugReportUrl // MetroLoop: T149
 import com.metrolist.shared.ui.settings.LocalSettingsLook
 import com.metrolist.shared.ui.settings.SettingsLookHeading
 import com.metrolist.shared.ui.settings.SettingsSheetTheme
@@ -246,6 +247,12 @@ fun AboutScreen(
             CommunitySection(
                 text = text,
                 onOpenLink = openCommunityLink,
+                // MetroLoop: T149 Ander's bug form, filled in with what About shows and the phone and look
+                bugReport =
+                    AboutCommunityLink(
+                        AboutCommunityLinkKind.BUG_REPORT,
+                        currentBugReportUrl(version, isDebug, Settings.shared.metroLoopHomeStyle),
+                    ),
             )
 
             CollaboratorsList(

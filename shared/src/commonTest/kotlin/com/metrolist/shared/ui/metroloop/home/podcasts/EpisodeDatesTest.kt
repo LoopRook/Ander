@@ -33,7 +33,7 @@ class EpisodeDatesTest {
 
     @Test
     fun hoursAgoUseThePhoneTime() {
-        val now = LocalDateTime(today.year, today.monthNumber, today.dayOfMonth, 10, 0)
+        val now = LocalDateTime(today.year, today.month, today.day, 10, 0)
         assertEquals(today.minus(1, DateTimeUnit.DAY), episodeDay("20 hours ago", today, now))
         assertEquals(today, episodeDay("3 hours ago", today, now))
     }

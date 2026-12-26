@@ -17,9 +17,11 @@ import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.isEnabled
 import com.metrolist.shared.api.artwork.youtubeCanvasPlaybackClips
 import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
+import com.metrolist.shared.api.lyrics.LyricsTranslationSettingsChange
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.lyrics.lyricsTimingKind
+import com.metrolist.shared.api.lyrics.lyricsTranslationSettingsChanges
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -33,6 +35,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
+import com.metrolist.shared.model.LyricsTranslationOutcome
 import com.metrolist.shared.model.LyricsTranslationProgress
 import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.MlxDocument
@@ -634,6 +637,10 @@ class PlayerViewModel(
                 }
             }.launchIn(viewModelScope)
 
+        lyricsTranslationSettingsChanges()
+            .onEach { translateLyricsAfterSettingsChange(it) }
+            .launchIn(viewModelScope)
+
         snapshotFlow { Settings.shared.youtubeCanvasQuality }
             .distinctUntilChanged()
             .onEach {
@@ -1104,6 +1111,28 @@ class PlayerViewModel(
                 dominantColor = colors?.dominant ?: DefaultThemeColor,
                 gradientColors = colors?.gradient ?: createDefaultGradient(DefaultThemeColor),
             )
+    }
+
+    /** Gradient colors for a neighboring track, so its swipe preview can show its own colors instead of the current ones. */
+    suspend fun adjacentGradientColors(
+        songId: String,
+        thumbnailUrl: String,
+    ): List<Color>? {
+        gradientColorsCache.remove(thumbnailUrl)?.let {
+            gradientColorsCache[thumbnailUrl] = it
+            return it.gradient
+        }
+        val colors =
+            try {
+                platform.extractArtworkColors(songId, thumbnailUrl)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            } ?: return null
+        gradientColorsCache[thumbnailUrl] = colors
+        while (gradientColorsCache.size > 32) gradientColorsCache.remove(gradientColorsCache.keys.first())
+        return colors.gradient
     }
 
     private fun createDefaultGradient(color: Color): List<Color> =
@@ -1602,6 +1631,16 @@ class PlayerViewModel(
             }
     }
 
+    /** Setup and settings can turn translation on or off or change its language while a song is open. */
+    private fun translateLyricsAfterSettingsChange(change: LyricsTranslationSettingsChange) {
+        val state = _uiState.value
+        if (change.needsTranslation(state.lyrics, state.lyricsTranslationProgress)) {
+            setManualLyricsTranslation(state.manualAiTranslationEnabled)
+        } else if (change.stopsTranslation(state.lyricsTranslationProgress)) {
+            setManualLyricsTranslation(false)
+        }
+    }
+
     fun setManualLyricsTranslation(
         enabled: Boolean,
         skipTranslationCache: Boolean = false,
@@ -1615,24 +1654,29 @@ class PlayerViewModel(
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        _uiState.value = state.copy(manualAiTranslationEnabled = enabled, lyricsTranslationProgress = LyricsTranslationProgress())
+        _uiState.value =
+            state.copy(
+                manualAiTranslationEnabled = enabled,
+                lyricsTranslationProgress = LyricsTranslationProgress(isTranslating = enabled),
+            )
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 try {
+                    val usable = lyricsRepository.withUsableTranslations(songId, state.lyrics)
+                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                    _uiState.value = _uiState.value.copy(lyrics = usable)
                     val enriched =
                         enrichLyrics(
                             songId,
-                            state.lyrics,
+                            usable,
                             requestId,
                             forceAiTranslation = enabled,
                             skipTranslationCache = skipTranslationCache,
                         )
-                    if (isCurrentLyricsRequest(songId, requestId)) {
-                        _uiState.value = _uiState.value.copy(lyrics = enriched)
-                    }
+                    if (isCurrentLyricsRequest(songId, requestId)) _uiState.value = _uiState.value.copy(lyrics = enriched)
                 } finally {
                     if (isCurrentLyricsRequest(songId, requestId)) _uiState.value = _uiState.value.copy(isLyricsLoading = false)
                 }
@@ -1918,9 +1962,11 @@ class PlayerViewModel(
                             LyricsUtils.parseLyrics(effectiveResult.lyrics)
                         }
                 val mlxSongwriters = document?.song?.songwriters.orEmpty()
+                val usable = lyricsRepository.withUsableTranslations(songId, parsed)
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 _uiState.value =
                     _uiState.value.copy(
-                        lyrics = parsed,
+                        lyrics = usable,
                         lyricsAgents = document?.agents ?: emptyMap(),
                         lyricsSongwriters = mlxSongwriters,
                         lyricsMeta = document?.meta,
@@ -1941,7 +1987,7 @@ class PlayerViewModel(
                 }
                 val enriched = enrichLyrics(songId, parsed, requestId)
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                if (enriched != parsed) {
+                if (enriched != usable) {
                     _uiState.value = _uiState.value.copy(lyrics = enriched)
                 }
                 retimeLyricsIfVideoModeActive(songId, requestId = requestId)
@@ -1966,7 +2012,8 @@ class PlayerViewModel(
                 skipTranslationCache = skipTranslationCache,
                 onDictionaryPreparation = onDictionaryPreparation,
                 onTranslationProgress = { progress ->
-                    if (isCurrentLyricsRequest(songId, requestId)) {
+                    // The empty update comes before the translated lines are ready; the finally block below ends the progress instead.
+                    if (progress.isTranslating && isCurrentLyricsRequest(songId, requestId)) {
                         _uiState.value = _uiState.value.copy(lyricsTranslationProgress = progress)
                     }
                 },
@@ -1974,14 +2021,27 @@ class PlayerViewModel(
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         failedTranslationRequestId = requestId
                         _uiState.value =
-                            _uiState.value.copy(manualAiTranslationEnabled = false, lyricsTranslationProgress = LyricsTranslationProgress())
+                            _uiState.value.copy(
+                                manualAiTranslationEnabled = false,
+                                lyricsTranslationProgress = LyricsTranslationProgress(outcome = LyricsTranslationOutcome.Failed(failure)),
+                            )
                         translationFailures.trySend(failure)
+                    }
+                },
+                onTranslationNotNeeded = {
+                    if (isCurrentLyricsRequest(songId, requestId)) {
+                        _uiState.value =
+                            _uiState.value.copy(
+                                lyricsTranslationProgress =
+                                    _uiState.value.lyricsTranslationProgress.copy(outcome = LyricsTranslationOutcome.NothingToTranslate),
+                            )
                     }
                 },
             )
         } finally {
             if (isCurrentLyricsRequest(songId, requestId)) {
-                _uiState.value = _uiState.value.copy(lyricsTranslationProgress = LyricsTranslationProgress())
+                _uiState.value =
+                    _uiState.value.copy(lyricsTranslationProgress = _uiState.value.lyricsTranslationProgress.finished())
             }
         }
     }
@@ -2219,6 +2279,7 @@ class PlayerViewModel(
         val thumbnailAspectRatio: Float = 1f,
         val musicVideoType: String? = null,
         val checkAiLabel: Boolean = false,
+        val song: SongItem? = null,
     )
 
     private suspend fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
@@ -2236,6 +2297,7 @@ class PlayerViewModel(
                 thumbnailAspectRatio = previewAspectRatio,
                 musicVideoType = musicVideoType,
                 checkAiLabel = !isLocal && !isUploaded && !isPodcast && !isUnavailable,
+                song = this,
             )
         }
 

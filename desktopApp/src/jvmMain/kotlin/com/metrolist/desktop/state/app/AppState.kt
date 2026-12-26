@@ -48,7 +48,8 @@ import kotlin.time.Duration.Companion.hours
 
 object AppState {
     val directCanvasProvider by lazy { DirectCanvasProvider(GlobalYouTube.client) }
-    val animatedArtworkService by lazy { AnimatedArtworkService(GlobalYouTube.client) }
+    private val animatedArtworkServiceDelegate = lazy { AnimatedArtworkService(GlobalYouTube.client) }
+    val animatedArtworkService by animatedArtworkServiceDelegate
     internal val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     val snackbarHostState = SnackbarHostState()
 
@@ -231,6 +232,9 @@ object AppState {
     suspend fun release() {
         cancelUpdateDownload()
         SearchState.close()
+        if (animatedArtworkServiceDelegate.isInitialized()) {
+            val _ = runCatching { animatedArtworkService.dispose() }
+        }
         scope.coroutineContext[Job]?.cancelAndJoin()
         DiscordRpcManager
             .destroy()

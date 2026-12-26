@@ -12,19 +12,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +29,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -42,24 +42,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.ai_translation_for_track
-import com.metrolist.shared.generated.resources.ai_translation_new_desc
-import com.metrolist.shared.generated.resources.ai_translation_new_title
-import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.edit
-import com.metrolist.shared.generated.resources.edit_lyrics
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_romanization_show_original
 import com.metrolist.shared.generated.resources.lyrics_romanize_title
 import com.metrolist.shared.generated.resources.lyrics_show_translations
+import com.metrolist.shared.generated.resources.lyrics_translation_again
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.offset_ms
 import com.metrolist.shared.generated.resources.open_lyrics_settings
 import com.metrolist.shared.generated.resources.refetch
-import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.SongItem
@@ -74,12 +69,15 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.lyrics.LyricsEditorScreen
+import com.metrolist.shared.ui.components.lyrics.LyricsTranslationControl
+import com.metrolist.shared.ui.components.lyrics.LyricsTranslationIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.menu.menuGap
 import com.metrolist.shared.ui.metroloop.menu.menuHeadingInset
 import com.metrolist.shared.ui.metroloop.menu.menuHeadingStyle
 import com.metrolist.shared.ui.metroloop.player.LocalLyricsMenuEmbedded
 import com.metrolist.shared.ui.player.LocalPlayerPlatform
+import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.viewmodels.LyricsUiState
@@ -97,11 +95,10 @@ fun LyricsMenu(
     onSelectProvider: (LyricsProviderResult) -> Unit,
     onShowLyricsOffset: () -> Unit,
     onLyricsChanged: () -> Unit,
-    onManualAiTranslationChange: ((Boolean) -> Unit)? = null,
+    onTranslate: (enabled: Boolean, retranslate: Boolean) -> Unit,
+    onOpenLyricsSettings: (SettingsPageId) -> Unit,
     onWebSearch: ((String) -> Boolean)? = null,
-    onNewAiTranslation: (() -> Unit)? = null,
     onCopied: (() -> Unit)? = null,
-    onOpenLyricsSettings: () -> Unit = {},
 ) {
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
@@ -125,9 +122,7 @@ fun LyricsMenu(
         } else {
             Settings.shared.lyricsRomanizationEnabled
         }
-    var manualAiTranslationChecked by remember(lyricsUiState.manualAiTranslationEnabled) {
-        mutableStateOf(lyricsUiState.manualAiTranslationEnabled)
-    }
+    val translation = LyricsTranslationControl(lyricsUiState.lyrics, lyricsUiState.translationProgress, onTranslate = onTranslate)
 
     PopupVisibility(visible = showEditDialog) {
         LyricsEditorScreen(
@@ -213,74 +208,57 @@ fun LyricsMenu(
         Material3MenuGroup(
             items =
                 listOfNotNull(
-                    if (Settings.shared.lyricsAiTranslationEnabled || onNewAiTranslation != null) {
+                    // MetroLoop: T140 no AI translation row in the menu while AI translation is off
+                    if (lyricsUiState.lyrics.isEmpty() || (translation.needsSetup && !Settings.shared.lyricsAiTranslationEnabled)) {
+                        null
+                    } else {
                         Material3MenuItemData(
-                            title = { Text(stringResource(Res.string.ai_translation_for_track)) },
-                            icon = {
-                                Icon(
-                                    imageVector = MetrolistIcons.Outlined.Translate,
-                                    contentDescription = null,
+                            title = { Text(stringResource(Res.string.lyrics_show_translations)) },
+                            description = {
+                                Text(
+                                    stringResource(translation.status),
+                                    color = if (translation.failed) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 )
                             },
+                            icon = { LyricsTranslationIcon(translation.isTranslating) },
                             onClick = {
-                                if (Settings.shared.lyricsAiTranslationEnabled) {
-                                    manualAiTranslationChecked = !manualAiTranslationChecked
-                                    onManualAiTranslationChange?.invoke(manualAiTranslationChecked)
+                                if (translation.needsSetup) {
+                                    onDismiss()
+                                    onOpenLyricsSettings(SettingsPageId.LYRICS_AI_SETUP)
+                                } else {
+                                    translation.setChecked(!translation.checked)
                                 }
                             },
                             trailingContent = {
-                                ExpressiveSwitch(
-                                    checked = manualAiTranslationChecked,
-                                    enabled = Settings.shared.lyricsAiTranslationEnabled,
-                                    onCheckedChange = {
-                                        manualAiTranslationChecked = it
-                                        onManualAiTranslationChange?.invoke(it)
-                                    },
-                                )
+                                if (translation.needsSetup) {
+                                    Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+                                } else {
+                                    ExpressiveSwitch(checked = translation.checked, onCheckedChange = translation::setChecked)
+                                }
                             },
                         )
-                    } else {
-                        null
                     },
-                    onNewAiTranslation
-                        ?.takeIf { Settings.shared.lyricsAiTranslationEnabled && manualAiTranslationChecked }
-                        ?.let { translate ->
-                            Material3MenuItemData(
-                                title = { Text(stringResource(Res.string.ai_translation_new_title)) },
-                                description = { Text(stringResource(Res.string.ai_translation_new_desc)) },
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Cached,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    translate()
-                                    onDismiss()
-                                },
-                            )
-                        },
-                    if (lyricsUiState.lyrics.any {
-                            !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank()
-                        }
-                    ) {
+                    if (translation.offersRetranslation) {
+                        // The row stays while translating, so the rows below do not move under a finger.
+                        val rowAlpha = Modifier.alpha(if (translation.isTranslating) 0.38f else 1f)
                         Material3MenuItemData(
-                            title = { Text(stringResource(Res.string.lyrics_show_translations)) },
+                            title = { Text(stringResource(Res.string.lyrics_translation_again), rowAlpha) },
+                            description = {
+                                Text(
+                                    stringResource(translation.retranslationStatus),
+                                    color = if (translation.retranslationFailed) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                    modifier = rowAlpha.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            },
                             icon = {
                                 Icon(
-                                    imageVector = MetrolistIcons.Outlined.Translate,
+                                    imageVector = MetrolistIcons.Outlined.Cached,
                                     contentDescription = null,
+                                    modifier = rowAlpha,
                                 )
                             },
-                            onClick = {
-                                Settings.shared.lyricsShowTranslations = !Settings.shared.lyricsShowTranslations
-                            },
-                            trailingContent = {
-                                ExpressiveSwitch(
-                                    checked = Settings.shared.lyricsShowTranslations,
-                                    onCheckedChange = { Settings.shared.lyricsShowTranslations = it },
-                                )
-                            },
+                            onClick = if (translation.isTranslating) null else translation::retranslate,
                         )
                     } else {
                         null
@@ -299,7 +277,7 @@ fun LyricsMenu(
                         },
                         icon = {
                             Icon(
-                                imageVector = MetrolistIcons.Outlined.Translate,
+                                imageVector = MetrolistIcons.Outlined.Abc,
                                 contentDescription = null,
                             )
                         },
@@ -382,7 +360,7 @@ fun LyricsMenu(
                         },
                         onClick = {
                             onDismiss()
-                            onOpenLyricsSettings()
+                            onOpenLyricsSettings(SettingsPageId.LYRICS)
                         },
                     ),
                 ),

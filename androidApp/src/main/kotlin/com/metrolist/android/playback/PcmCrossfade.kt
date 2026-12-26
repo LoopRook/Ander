@@ -15,11 +15,24 @@ internal class PcmCrossfade(
         val progress: Float,
         val durationMs: Long,
         val speed: Float,
+        private val outgoing: AudioPlayoutTracker.OutputProgress,
+        // MetroLoop: T128 the outgoing track's own rate, which can differ from this side's [speed].
+        private val outgoingSpeed: Float = speed,
         // MetroLoop: Automix. The plan's gain curve; the ordinary crossfade curve otherwise.
         val gains: (Float) -> Pair<Float, Float> = ::playbackCrossfadeGains,
-    )
+    ) {
+        private val startUs = outgoing.currentPositionUs(outgoingSpeed)
+
+        // Both tracks follow the outgoing playout clock between updates. The fade keeps moving while the main thread is busy
+        // and holds while playback is paused or the outgoing track is stalled.
+        fun progressAfter(queuedMediaUs: Float): Float {
+            val playedUs = outgoing.currentPositionUs(outgoingSpeed) - startUs
+            return progress + (outgoing.mediaUs(playedUs, outgoingSpeed) + queuedMediaUs) / (durationMs * 1_000f)
+        }
+    }
 
     private val channels = Integer.bitCount(output.config.channelMask)
+    private val frameBytes = channels * 2
     private var scratch = AudioProcessor.EMPTY_BUFFER
     private var lastGain = 1f
     private var pending: ByteBuffer? = null
@@ -37,22 +50,21 @@ internal class PcmCrossfade(
                     // Media3 needs pending audio to become ready. Leave the rest unscaled until we know if this is a fade or a skip.
                     if (output.writtenBytes > 0) return false
                     lastGain = 0f
-                    scale(buffer, 1, 0f)
+                    scale(buffer, 1, 0f).also { lastGain = 1f }
                 }
 
                 fade == null -> {
-                    lastGain = 1f
-                    buffer
+                    // A fade can end a few steps early, so ramp the rest instead of jumping to full level.
+                    if (lastGain == 1f) buffer else scale(buffer, buffer.remaining() / frameBytes, 1f)
                 }
 
                 else -> {
                     // Target the end of this block on the playout clock, including PCM already queued in AudioTrack.
-                    val frames = buffer.remaining() / (channels * 2)
-                    val endUs = Util.sampleCountToDurationUs(output.writtenBytes / (channels * 2) + frames, output.config.sampleRate)
-                    val queuedUs = (endUs - output.positionUs.coerceAtLeast(0L)).coerceAtLeast(0L)
-                    val speed = if (output.config.usePlaybackParameters) 1f else fade.speed
-                    val gains = fade.gains(fade.progress + queuedUs * speed / (fade.durationMs * 1_000f))
-                    if (output.writtenBytes == 0L && fade.incoming) lastGain = 0f
+                    val frames = buffer.remaining() / frameBytes
+                    val endUs = Util.sampleCountToDurationUs(output.writtenBytes / frameBytes + frames, output.config.sampleRate)
+                    val queuedUs = (endUs - output.currentPositionUs(fade.speed)).coerceAtLeast(0L)
+                    val gains = fade.gains(fade.progressAfter(output.mediaUs(queuedUs, fade.speed)))
+                    if (output.writtenBytes <= frameBytes && fade.incoming) lastGain = 0f
                     scale(buffer, frames, if (fade.incoming) gains.second else gains.first)
                 }
             }
@@ -69,7 +81,7 @@ internal class PcmCrossfade(
         frames: Int,
         gain: Float,
     ): ByteBuffer {
-        val size = frames * channels * 2
+        val size = frames * frameBytes
         if (scratch.capacity() < size) scratch = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
         scratch.clear()
         var offset = input.position()

@@ -40,6 +40,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isLive
+import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -64,6 +65,32 @@ fun ExplicitBadge(
 }
 
 @Composable
+fun LikedBadge(modifier: Modifier = Modifier) {
+    Icon(
+        imageVector = SongStatusIcons.Liked,
+        contentDescription = stringResource(Res.string.liked),
+        tint = songBadgeTint(liked = true), // MetroLoop: T39
+        modifier = modifier.offset(y = 1.dp).size(13.dp),
+    )
+}
+
+@Composable
+fun AlbumStatusBadges(album: AlbumItem) {
+    val isLiked = AlbumLikeState.isLikedAsState(album.id)
+    if (!isLiked && !album.isNew && !album.isExplicit) return
+
+    Row(
+        modifier = Modifier.padding(end = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (album.isNew) NewBadge()
+        if (isLiked) LikedBadge()
+        if (album.isExplicit) ExplicitBadge()
+    }
+}
+
+@Composable
 fun ItemStatusBadges(
     item: YTItem,
     isDownloaded: Boolean = false,
@@ -77,16 +104,7 @@ fun ItemStatusBadges(
         }
 
         is AlbumItem -> {
-            if (item.isNew || item.isExplicit) {
-                Row(
-                    modifier = Modifier.padding(end = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (item.isNew) NewBadge()
-                    if (item.isExplicit) ExplicitBadge()
-                }
-            }
+            AlbumStatusBadges(item)
         }
 
         else -> {}
@@ -205,12 +223,7 @@ fun SongStatusBadges(
         if (song.isNew) NewBadge()
         if (aiLabeled) AiBadge()
         if (isLiked) {
-            Icon(
-                imageVector = SongStatusIcons.Liked,
-                contentDescription = stringResource(Res.string.liked),
-                tint = songBadgeTint(liked = true), // MetroLoop: T39
-                modifier = Modifier.offset(y = 1.dp).size(13.dp),
-            )
+            LikedBadge()
         }
         if (isInLibrary) {
             Icon(

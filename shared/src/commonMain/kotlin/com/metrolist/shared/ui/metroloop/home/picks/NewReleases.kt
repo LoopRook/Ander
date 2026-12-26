@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.metroloop.home.picks
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Month
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -412,7 +413,7 @@ private fun AlbumItem.slim(): AlbumItem =
 private fun announcedFromArtistPage(
     year: Int?,
     today: LocalDate,
-): Boolean = year == today.year || (year == today.year - 1 && today.monthNumber == 1)
+): Boolean = year == today.year || (year == today.year - 1 && today.month == Month.JANUARY)
 
 private fun inNewsWindow(
     firstSeen: LocalDate,

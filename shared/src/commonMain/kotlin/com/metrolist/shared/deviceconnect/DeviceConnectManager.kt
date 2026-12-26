@@ -14,6 +14,7 @@ package com.metrolist.shared.deviceconnect
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.utils.WHITESPACE_REGEX
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -140,6 +141,7 @@ class DeviceConnectManager
             val serverFailed: Boolean = false,
             val discoveryFailed: Boolean = false,
             val directConnectionFailed: Boolean = false,
+            val forgetFailed: Boolean = false,
             val serverPort: Int = 0,
             val localAddress: String = "",
             val requiresPermission: Boolean = false,
@@ -381,6 +383,7 @@ class DeviceConnectManager
                             serverFailed = false,
                             discoveryFailed = false,
                             directConnectionFailed = false,
+                            forgetFailed = false,
                             serverPort = 0,
                             localAddress = "",
                             requiresPermission = false,
@@ -512,8 +515,10 @@ class DeviceConnectManager
             }
         }
 
+        /** Reports a storage failure through [State.forgetFailed]. */
         suspend fun forget(deviceId: String) =
             withContext(NonCancellable) {
+                stateMutex.withLock { _state.value = _state.value.copy(forgetFailed = false) }
                 if (settings.deviceConnectDefaultDeviceId == deviceId) {
                     remote.cancelPendingDefaultPlayback()
                 }
@@ -548,7 +553,8 @@ class DeviceConnectManager
                         "Could not revoke local Device Connect grant for $deviceId: ${finalDeleteFailure.message}",
                         finalDeleteFailure,
                     )
-                    throw finalDeleteFailure
+                    stateMutex.withLock { _state.value = _state.value.copy(forgetFailed = true) }
+                    return@withContext
                 }
                 if (firstDeleteFailure != null) {
                     logWarn("Initial local grant deletion failed but the post-close retry succeeded.")
@@ -2751,7 +2757,7 @@ internal fun sanitizeDeviceName(value: String): String =
     value
         .filterNot(Char::isISOControl)
         .trim()
-        .replace(Regex("\\s+"), " ")
+        .replace(WHITESPACE_REGEX, " ")
         .take(64)
 
 internal fun deviceConnectAad(
