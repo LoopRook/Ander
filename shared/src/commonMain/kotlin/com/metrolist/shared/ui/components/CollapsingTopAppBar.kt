@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -60,7 +61,6 @@ fun CollapsingTopAppBar(
     expandedTitleStyle: TextStyle? = null,
     titleInset: Dp = 16.dp,
 ) {
-    val fraction = scrollBehavior?.state?.collapsedFraction?.coerceIn(0f, 1f) ?: 0f
     val typography = MaterialTheme.typography
     val collapsedHeight =
         maxOf(TopAppBarDefaults.LargeAppBarCollapsedHeight, with(LocalDensity.current) { typography.titleLarge.lineHeight.toDp() } + 16.dp)
@@ -70,6 +70,7 @@ fun CollapsingTopAppBar(
             TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
             collapsedHeight + with(LocalDensity.current) { expandedTitleLine.toDp() } + 16.dp,
         )
+    val fractionProvider = { scrollBehavior?.state?.collapsedFraction?.coerceIn(0f, 1f) ?: 0f }
 
     val dragModifier =
         if (scrollBehavior != null && !scrollBehavior.isPinned) {
@@ -104,29 +105,12 @@ fun CollapsingTopAppBar(
                     Box(Modifier.padding(start = 4.dp)) { navigationIcon() }
                 }
                 Box {
-                    if (title != null && expandedTitleStyle != null) {
-                        val size = lerp(expandedTitleStyle.fontSize, typography.titleLarge.fontSize, fraction)
-                        // As Library's title: the smallest size does not grow with the phone's text size.
-                        val smallest = (TITLE_SMALLEST_SP / LocalDensity.current.fontScale.coerceAtLeast(1f)).coerceAtMost(size.value).sp
-                        Text(
-                            text = title,
+                    if (title != null) {
+                        CollapsingTopAppBarTitle(
+                            title = title,
+                            expandedStyle = expandedTitleStyle,
                             color = colors.titleContentColor,
-                            style = expandedTitleStyle.collapsing(size, fraction),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = size, stepSize = 1.sp),
-                            modifier = Modifier.semantics { heading() },
-                        )
-                    } else if (title != null) {
-                        Text(
-                            text = title,
-                            color = colors.titleContentColor,
-                            style = lerp(MaterialTheme.typography.displaySmall, MaterialTheme.typography.titleLarge, fraction),
-                            fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() },
+                            collapsedFraction = fractionProvider,
                         )
                     }
                 }
@@ -139,6 +123,7 @@ fun CollapsingTopAppBar(
                 }
             },
         ) { measurables, constraints ->
+            val fraction = fractionProvider()
             val toolbarHeight = collapsedHeight.roundToPx().coerceAtMost(constraints.maxHeight)
             val controlsConstraints = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = toolbarHeight)
             val navigation = measurables[0].measure(controlsConstraints)
@@ -188,6 +173,43 @@ fun CollapsingTopAppBar(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CollapsingTopAppBarTitle(
+    title: String,
+    expandedStyle: TextStyle?,
+    color: Color,
+    collapsedFraction: () -> Float,
+) {
+    val fraction = collapsedFraction()
+    // MetroLoop: T124 a style's big title; its size, weight and spacing follow the scroll.
+    if (expandedStyle != null) {
+        val size = lerp(expandedStyle.fontSize, MaterialTheme.typography.titleLarge.fontSize, fraction)
+        // As Library's title: the smallest size does not grow with the phone's text size.
+        val smallest = (TITLE_SMALLEST_SP / LocalDensity.current.fontScale.coerceAtLeast(1f)).coerceAtMost(size.value).sp
+        Text(
+            text = title,
+            color = color,
+            style = expandedStyle.collapsing(size, fraction),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = size, stepSize = 1.sp),
+            modifier = Modifier.semantics { heading() },
+        )
+        return
+    }
+    Text(
+        text = title,
+        color = color,
+        style = lerp(MaterialTheme.typography.displaySmall, MaterialTheme.typography.titleLarge, fraction),
+        fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() },
+    )
 }
 
 private const val TITLE_SMALLEST_SP = 24f

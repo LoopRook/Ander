@@ -81,6 +81,8 @@ class MenuRowTitleTest {
                     onSelectProvider = {},
                     onShowLyricsOffset = {},
                     onLyricsChanged = {},
+                    onTranslate = { _, _ -> },
+                    onOpenLyricsSettings = {},
                     onCopied = {},
                 )
             }

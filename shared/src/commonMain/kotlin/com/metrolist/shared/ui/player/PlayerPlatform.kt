@@ -13,12 +13,14 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.automix.NoPlannedMixWindow // MetroLoop: T12
 import com.metrolist.shared.playback.automix.PlannedMixWindow // MetroLoop: T12
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.StateFlow // MetroLoop: T12
 
 data class PlayerArtworkCrossfade(
     val nextArtworkUrl: String? = null,
+    val isMix: Boolean = false,
     val progressProvider: () -> Float = { 0f },
     // MetroLoop: the crossfade engine's own signals, for the song-change effect transition. The default progress is
     // not reversed after the song flips, and currentIsIncoming says whether the player already shows the new song.
@@ -121,7 +123,7 @@ interface PlayerPlatform {
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,
         onShowLyricsOffset: () -> Unit,
-        onOpenLyricsSettings: () -> Unit,
+        onOpenLyricsSettings: (SettingsPageId) -> Unit,
     )
 
     @Composable

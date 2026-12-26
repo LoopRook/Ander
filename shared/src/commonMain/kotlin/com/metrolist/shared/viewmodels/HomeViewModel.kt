@@ -93,11 +93,13 @@ import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 private const val HOME_CHIP_FRESHNESS_MS = 120_000L
 private const val HOME_CHIP_CACHE_SIZE = 6
 private const val HOME_LOG_TAG = "HomeViewModel"
+private val HOME_RETRY_DELAYS = listOf(2.seconds, 5.seconds, 15.seconds, 30.seconds, 60.seconds)
 
 private const val HOME_SNAPSHOT_SECTIONS = 8
 private const val HOME_SNAPSHOT_ITEMS = 24
@@ -738,6 +740,7 @@ class HomeViewModel(
         isRefresh: Boolean = false,
         onComplete: () -> Unit = {},
         primaryPageOverride: HomePageData? = null,
+        retryAttempt: Int = 0,
     ) {
         val isFiltered = isFilteredHome(params, browseId)
         val hadIncompleteAllContent = allContentReloadRequired || cachedAllContent?.isAllContentPending == true
@@ -746,8 +749,12 @@ class HomeViewModel(
         val generation = ++contentLoadGeneration
         val sessionKey = GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
         cancelPagination()
-        cachedAllContent = cachedAllContent?.withoutChipFeeds()
-        _uiState.update { it.withoutChipFeeds().copy(isRefreshing = isRefresh, loadMoreError = false) }
+        val isRetry = retryAttempt > 0
+
+        // A retry runs unprompted, so appended feeds stay until its content replaces them.
+        fun HomeUiState.beforeLoad() = if (isRetry) withPaginationRearmed() else withoutChipFeeds()
+        cachedAllContent = cachedAllContent?.beforeLoad()
+        _uiState.update { it.beforeLoad().copy(isRefreshing = isRefresh, loadMoreError = false) }
         loadJob?.cancel()
         loadJob =
             scope.launch(Dispatchers.Default) {
@@ -757,13 +764,18 @@ class HomeViewModel(
                     return@launch
                 }
                 _uiState.update { state ->
-                    state.copy(
-                        isLoading = state.isContentLoading || !state.hasHomeFeedContent(),
-                        isRefreshing = isRefresh,
-                        isRevalidating = !isRefresh && !state.isContentLoading && !state.hasNoHomeContent(),
-                        error = null,
-                        isLoadingMore = false,
-                    )
+                    if (isRetry) {
+                        // Keep a visible error on screen instead of flashing the loading placeholder on every retry.
+                        state.copy(isRevalidating = state.hasHomeFeedContent(), isLoadingMore = false)
+                    } else {
+                        state.copy(
+                            isLoading = state.isContentLoading || !state.hasHomeFeedContent(),
+                            isRefreshing = isRefresh,
+                            isRevalidating = !isRefresh && !state.isContentLoading && !state.hasNoHomeContent(),
+                            error = null,
+                            isLoadingMore = false,
+                        )
+                    }
                 }
 
                 var primaryContentPublished = false
@@ -849,7 +861,7 @@ class HomeViewModel(
                             }
                             _uiState.update { state ->
                                 val primaryState =
-                                    state
+                                    (if (isRetry) state.withoutChipFeeds() else state)
                                         .primaryHomeContentLoaded(
                                             sections = hydratedPrimarySections,
                                             chips = homeChipsForSelection(homePageData.chips, state.selectedChip),
@@ -1130,6 +1142,7 @@ class HomeViewModel(
                                 isRefresh = isRefresh,
                                 onComplete = onComplete,
                                 primaryPageOverride = loadedPrimaryPage,
+                                retryAttempt = retryAttempt,
                             )
                         }
                     } catch (e: Exception) {
@@ -1234,6 +1247,8 @@ class HomeViewModel(
                                 }
                             }
                         }
+                        Logger.w(HOME_LOG_TAG, "Home load failed retryAttempt=$retryAttempt cause=${e::class.simpleName}")
+                        scheduleRetry(generation, params, browseId, retryAttempt)
                     } finally {
                         if (generation == contentLoadGeneration) {
                             _uiState.update {
@@ -1249,6 +1264,33 @@ class HomeViewModel(
                     }
                 }
             }
+    }
+
+    private fun scheduleRetry(
+        failedGeneration: Long,
+        params: String?,
+        browseId: String,
+        failedAttempt: Int,
+    ) {
+        val retryDelay = HOME_RETRY_DELAYS.getOrNull(failedAttempt) ?: return
+        scope.launch {
+            delay(retryDelay)
+            if (failedGeneration == contentLoadGeneration) {
+                loadHomeData(params = params, browseId = browseId, retryAttempt = failedAttempt + 1)
+            }
+        }
+    }
+
+    /** Loads again after a failure, for hosts returning to the foreground where the network may work again. */
+    fun retryFailedLoad() {
+        val state = _uiState.value
+        if (state.error == null || loadJob?.isActive == true) return
+        val selectedChip = state.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
+        loadHomeData(
+            params = selectedChip?.params,
+            browseId = selectedChip?.browseId ?: "FEmusic_home",
+            retryAttempt = 1,
+        )
     }
 
     fun loadMoreSections() {
@@ -1714,6 +1756,10 @@ class HomeViewModel(
     }
 
     private fun String.canonicalPlaylistId(): String = removePrefix("VL")
+
+    /** The last load's error while Home still shows earlier content, so no inline error is visible. */
+    val errorOverContent: YouTubeRequestError?
+        get() = _uiState.value.let { state -> state.error?.takeUnless { state.showLoadError } }
 
     fun refresh(onComplete: () -> Unit) {
         chipContentCache = emptyMap()
@@ -2246,6 +2292,10 @@ class HomeViewModel(
             get() =
                 (isRestoringCache || isLoading || isRefreshing || isContentLoading || isAllContentPending) &&
                     !hasHomeFeedContent()
+
+        /** A failed load only replaces an empty feed. Speed Dial pins are local, so they do not count as a loaded feed. */
+        val showLoadError: Boolean
+            get() = error != null && copy(speedDialItems = emptyList()).hasNoHomeContent()
 
         fun hasNoHomeContent(): Boolean = !hasHomeFeedContent()
 

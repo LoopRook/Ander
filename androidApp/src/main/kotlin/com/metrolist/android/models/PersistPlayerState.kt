@@ -12,14 +12,14 @@ import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.readPlaybackState
 import com.metrolist.shared.settings.writePlaybackState
+import java.util.UUID
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
-import java.util.UUID
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.atomic.AtomicLong
 
 internal val playbackPersistenceJson =
     Json {
@@ -63,6 +63,7 @@ data class PersistPlayerState(
     val radioQueueExplicitFeed: Boolean? = null,
     val revision: String? = null,
     val recommendationLocked: Boolean = false,
+    val mixingOrigin: String? = null,
     // MetroLoop: T87. When this state was written (ms since 1970); 0 for older saves. A kept queue older than the normal saved
     // queue is ignored at the next start, so a queue the owner dropped can never come back.
     val savedAtMs: Long = 0L,

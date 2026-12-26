@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -74,9 +75,9 @@ import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.settings.SettingsSlider
 import com.metrolist.shared.ui.settings.settingsRowTitleStyle
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 private const val OFFSET_STEP_MS = 50
 private const val OFFSET_SLIDER_LIMIT_MS = 3_000
@@ -89,6 +90,14 @@ fun LyricsOffsetEditor(
     modifier: Modifier = Modifier,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     title: String = stringResource(Res.string.lyrics_offset),
+    sliderColors: SliderColors =
+        SliderDefaults.colors(
+            thumbColor = contentColor,
+            activeTrackColor = contentColor,
+            inactiveTrackColor = contentColor.copy(alpha = 0.24f),
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+        ),
 ) {
     var input by remember(offsetMs) { mutableStateOf(offsetMs.toString()) }
     val textFieldState = remember { TextFieldState(offsetMs.toString(), TextRange.Zero) }
@@ -206,7 +215,7 @@ fun LyricsOffsetEditor(
                             Modifier
                                 .weight(1f, fill = false)
                                 .semantics { contentDescription = title }
-                                .tvFocusHighlight()
+                                .tvFocusHighlight(outlined = true)
                                 .onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }
                                 .onInterceptKeyBeforeSoftKeyboard { event ->
                                     if (isTv && tvKeyboardRequested && event.key == Key.Back) {
@@ -281,14 +290,7 @@ fun LyricsOffsetEditor(
                 sliderState.value = it
                 setOffset((it / OFFSET_STEP_MS).roundToInt() * OFFSET_STEP_MS)
             },
-            colors =
-                SliderDefaults.colors(
-                    thumbColor = contentColor,
-                    activeTrackColor = contentColor,
-                    inactiveTrackColor = contentColor.copy(alpha = 0.24f),
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent,
-                ),
+            colors = sliderColors,
             modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth().semantics { contentDescription = title },
         )
     }

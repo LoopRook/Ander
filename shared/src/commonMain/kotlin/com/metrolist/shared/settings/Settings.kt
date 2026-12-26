@@ -10,7 +10,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.lyrics.AiProviderPreset
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.backup.AutoBackupFrequency
@@ -53,6 +55,7 @@ import com.metrolist.shared.constants.AutoBackupLastSuccessEpochKey
 import com.metrolist.shared.constants.AutoDownloadPlaylistAdditionsKey
 import com.metrolist.shared.constants.AutoInstallUpdatesKey
 import com.metrolist.shared.constants.AutoPureBlackKey
+import com.metrolist.shared.constants.AutomixMobileDataKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.BlockedArtistsUndoHintShownKey
 import com.metrolist.shared.constants.BlockedSongsUndoHintShownKey
@@ -113,7 +116,6 @@ import com.metrolist.shared.constants.FloatingNavBarKey
 import com.metrolist.shared.constants.FloatingTopBarKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
-import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.GlobalLyricsOffsetMsKey
 import com.metrolist.shared.constants.GridItemSizeKey
 import com.metrolist.shared.constants.HasNewUploadsKey
@@ -213,8 +215,10 @@ import com.metrolist.shared.constants.MetroLoopTextBlurInKey // MetroLoop: style
 import com.metrolist.shared.constants.MetroLoopTimelineColorsKey // MetroLoop: T33 Timeline colour source key
 import com.metrolist.shared.constants.MetroLoopTimelineOneColorKey // MetroLoop: T38 Timeline picked colour key
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
+import com.metrolist.shared.constants.MixedPlaylistsJsonKey
 import com.metrolist.shared.constants.MonochromePlayerControlsKey
 import com.metrolist.shared.constants.MultilineSongTitlesKey
+import com.metrolist.shared.constants.MusicMembershipKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
@@ -253,6 +257,7 @@ import com.metrolist.shared.constants.RemoteApiPortKey
 import com.metrolist.shared.constants.ReplaceSystemPreviousWithLikeKey
 import com.metrolist.shared.constants.ResumeOnBluetoothConnectKey
 import com.metrolist.shared.constants.ResumeOnOpenModeKey
+import com.metrolist.shared.constants.ScrobblingEnabledKey
 import com.metrolist.shared.constants.SeekDurationSecondsKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.ShowBottomNavHomeKey
@@ -323,8 +328,15 @@ import com.metrolist.shared.remoteapi.DEFAULT_REMOTE_API_PORT
 import com.metrolist.shared.update.ReleaseVersion
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.russhwolf.settings.Settings as MultiplatformSettings
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set
+import kotlin.enums.enumEntries
+import kotlin.properties.PropertyDelegateProvider
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+import kotlin.reflect.KProperty0
+import kotlin.uuid.Uuid
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.Serializable
@@ -335,13 +347,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.enums.enumEntries
-import kotlin.properties.PropertyDelegateProvider
-import kotlin.properties.ReadWriteProperty
-import kotlin.reflect.KProperty
-import kotlin.reflect.KProperty0
-import kotlin.uuid.Uuid
-import com.russhwolf.settings.Settings as MultiplatformSettings
 
 class Settings(
     internal val settings: MultiplatformSettings,
@@ -464,6 +469,9 @@ class Settings(
     var delegatedSessionId by preference(DelegatedSessionIdKey, "")
     var delegatedSessionDataSyncId by preference(DelegatedSessionDataSyncIdKey, "")
     var innerTubeAuthUser by preference("0")
+
+    // "<session fingerprint>:<MusicMembership>". Read it through InnerTube.SessionSnapshot.musicMembership().
+    var musicMembership by preference(MusicMembershipKey, "")
     var accountName by preference("")
     var accountEmail by preference("")
     var accountChannelHandle by preference("")
@@ -646,6 +654,7 @@ class Settings(
     var crossfadeEnabled by preference(false)
     var crossfadeDuration by preference(10f)
     var crossfadeGapless by preference(true)
+    var automixMobileData by preference(AutomixMobileDataKey, false)
     var audioOffloadFailedBuild by preference(AudioOffloadFailedBuildKey, "")
     var sponsorBlockEnabled by preference(SponsorBlockEnabledKey, false)
     var skipSilence by preference(false)
@@ -660,7 +669,6 @@ class Settings(
     var replaceSystemPreviousWithLike by preference(ReplaceSystemPreviousWithLikeKey, false)
     var resumeOnBluetoothConnect by preference(ResumeOnBluetoothConnectKey, false)
     var stopMusicOnTaskClear by preference(true)
-    var githubNTransformEnabled by preference(GitHubNTransformEnabledKey, false)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey,
         DEFAULT_FARADAY_PLAYER_CONFIG_URL,
@@ -771,22 +779,77 @@ class Settings(
             JsonObject((current + (provider to key)).filterValues(String::isNotBlank).mapValues { JsonPrimitive(it.value) }).toString()
     }
 
-    fun lyricsAiCredentials(provider: String): Pair<String, String> =
-        if (provider == "OpenRouter") {
-            lyricsOpenRouterOAuthKey.takeIf(String::isNotBlank)?.let { it to "https://openrouter.ai/api/v1/chat/completions" }
-                ?: (lyricsAiApiKeyFor(provider) to lyricsAiBaseUrl)
-        } else {
-            val baseUrl =
-                if (provider == "Gemini" && lyricsAiBaseUrl == AiProviderPresets.LEGACY_GEMINI_ENDPOINT) {
-                    AiProviderPresets.find("Gemini")?.endpoint ?: lyricsAiBaseUrl
-                } else {
-                    lyricsAiBaseUrl
-                }
-            lyricsAiApiKeyFor(provider) to baseUrl
+    fun lyricsAiCredentials(provider: String): Pair<String, String> {
+        // Settings show the stored URL only for providers with an editable one, so a restored backup must not redirect the others.
+        val baseUrl =
+            AiProviderPresets
+                .find(provider)
+                ?.takeUnless { it.editableEndpoint }
+                ?.endpoint
+                ?.takeIf(String::isNotBlank) ?: lyricsAiBaseUrl
+        val oauthKey = lyricsOpenRouterOAuthKey.takeIf { provider == "OpenRouter" && it.isNotBlank() }
+        return (oauthKey ?: lyricsAiApiKeyFor(provider)) to baseUrl
+    }
+
+    data class LyricsAiConnection(
+        val provider: String,
+        val apiKey: String,
+        val baseUrl: String,
+    )
+
+    /** Reads the selected service in one step, so a switch on another thread cannot pair its key with another service's address. */
+    fun lyricsAiConnection(): LyricsAiConnection {
+        val snapshot = Snapshot.takeSnapshot()
+        return try {
+            snapshot.enter {
+                val provider = lyricsAiProvider
+                val (apiKey, baseUrl) = lyricsAiCredentials(provider)
+                LyricsAiConnection(provider, apiKey, baseUrl)
+            }
+        } finally {
+            snapshot.dispose()
         }
+    }
+
+    /** The selected translation service has everything it needs to answer a request. */
+    val hasLyricsAiCredentials: Boolean
+        get() =
+            when (lyricsAiProvider) {
+                "DeepL" -> {
+                    lyricsDeepLApiKey.isNotBlank()
+                }
+
+                "DeepL (keyless)", "Google Translate" -> {
+                    true
+                }
+
+                else -> {
+                    lyricsAiCredentials(lyricsAiProvider).first.isNotBlank() ||
+                        AiProviderPresets.find(lyricsAiProvider)?.keyless == true
+                }
+            }
+
+    /** Hidden translations look like a broken switch, so turning translation on also shows them. */
+    fun turnOnLyricsTranslation() {
+        lyricsShowTranslations = true
+        lyricsAiTranslationEnabled = true
+    }
+
+    fun selectLyricsAiProvider(
+        preset: AiProviderPreset,
+        model: String = preset.defaultModel,
+    ) {
+        setLyricsAiApiKey(lyricsAiProvider, lyricsAiApiKeyFor(lyricsAiProvider))
+        Snapshot.withMutableSnapshot {
+            lyricsAiProvider = preset.id
+            if (preset.endpoint.isNotBlank()) lyricsAiBaseUrl = preset.endpoint
+        }
+        if (!preset.supportsOAuth) lyricsOpenRouterOAuthSession = ""
+        lyricsAiModel = model
+    }
 
     var lyricsAiBaseUrl by preference("https://openrouter.ai/api/v1/chat/completions")
-    var lyricsAiModel by preference(AiProviderPresets.DEFAULT_LYRICS_AI_MODEL)
+    var lyricsAiModel by preference(AiProviderPresets.defaultLyricsModel)
 
     var lyricsAiTargetLanguage by preference("device")
     var lyricsAiTranslationMode by preference("Literal")
@@ -848,6 +911,7 @@ class Settings(
     var androidStorageAuditLocation by preference(AndroidStorageAuditLocationKey, "")
     var androidDownloadFolderFallbackNotified by preference(AndroidDownloadFolderFallbackNotifiedKey, false)
     var androidLastTrackedPlaylistSync by preference(AndroidLastTrackedPlaylistSyncKey, 0L)
+    var mixedPlaylistsJson by preference(MixedPlaylistsJsonKey, "")
 
     var checkForUpdates by preference(true)
     var updateNotifications by preference(true)
@@ -895,15 +959,13 @@ class Settings(
     var discordDeviceVendorId by preference("")
     var discordClientUuid by preference("")
 
+    var scrobblingEnabled by preference(ScrobblingEnabledKey, true)
     var lastFmUsername by preference("")
     var lastFmSession by preference("")
     var lastFmSessionExpired by preference(false)
     var lastFmEnabled by preference(true)
     var lastFmUseNowPlaying by preference(true)
-    var lastFmShowFriends by preference(true)
     var lastFmActivityEnabled by preference(true)
-    var lastFmFriendsCacheUser by preference("")
-    var lastFmFriendsCacheJson by preference("")
     var lastFmDelayPercent by preference(0.5f)
     var lastFmMinDuration by preference(30)
     var lastFmMaxDelay by preference(180)
@@ -1582,6 +1644,10 @@ class Settings(
         credentialsPending = (settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending == true
     }
 
+    internal fun checkSecretsSaved() {
+        (settings as? DeferredSecretWriteSettings)?.checkSecretsSaved()
+    }
+
     internal fun finishPendingSecretMigrations() {
         migrateInitialSettings()
     }
@@ -1794,6 +1860,8 @@ class Settings(
                     DownloadQueueJsonKey,
                     AutoDownloadPlaylistAdditionsKey,
                     KeepDownloadedPlaylistsJsonKey,
+                    MixedPlaylistsJsonKey,
+                    AutomixMobileDataKey,
                     CarLightsDeviceAddressKey,
                     CarLightsDeviceNameKey,
                     AudioOffloadFailedBuildKey,
@@ -1822,6 +1890,8 @@ class Settings(
                     "pendingUpdateReleaseJson",
                     "installedNightlyDigest",
                     "lastUpdateCheckTime",
+                    UpdateInstallMethodKey,
+                    AutoInstallUpdatesKey,
                     DevtoolsUnlockedKey,
                     MetroEasterEggUnlockedKey,
                     DevtoolsPlaybackClientKey,

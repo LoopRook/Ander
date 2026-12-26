@@ -14,7 +14,9 @@ import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackTransport
+import com.metrolist.innertubex.extraction.streamingTokenSupplier
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.shared.api.MusicMembership
 import com.metrolist.shared.api.PLAYER_NEXT_RESPONSE_LIMIT
 import com.metrolist.shared.api.YouTubeResponseParser.asObject
 import com.metrolist.shared.api.YouTubeResponseParser.primitiveText
@@ -24,6 +26,7 @@ import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.auth.isDelegationInstallationOf
+import com.metrolist.shared.auth.musicMembership
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
@@ -74,6 +77,20 @@ import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
+/** Whether automatic playback may start with the tokenless visionOS client on this platform. */
+internal expect val playbackStartsTokenless: Boolean
+
+/**
+ * Whether automatic audio starts with the tokenless client. That client is anonymous, so it would take the higher bitrate
+ * of a Premium account away. An account counts as Premium until YouTube Music offers it a subscription.
+ */
+fun InnerTube.startsWithTokenlessAudio(audioQuality: AudioQuality): Boolean {
+    if (!playbackStartsTokenless) return false
+    if (audioQuality == AudioQuality.LOW) return true
+    val session = sessionSnapshot()
+    return !hasSapCookieAuth(session) || session.musicMembership() == MusicMembership.FREE
+}
+
 private val hlsBandwidthPattern = Regex("""(?:#EXT-X-STREAM-INF:|,)BANDWIDTH=(\d+)""")
 private val hlsResolutionPattern = Regex("""RESOLUTION=(\d+)x(\d+)""")
 private val hlsCodecsPattern = Regex("""CODECS="([^"]+)"""")
@@ -108,7 +125,9 @@ class DefaultStreamResolver(
         private const val DIRECT_AUDIO_TIMEOUT_MS = 5_000L
 
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
-        private val CUTOFF_PROFILES = setOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")
+
+        // YouTube ends this client's media after about a minute for some visitor IDs.
+        private val CUTOFF_PROFILES = setOf("VISIONOS_SABR__nopo")
         private const val TOKENLESS_AUDIO_TIMEOUT_MS = 8_000L
     }
 
@@ -121,6 +140,8 @@ class DefaultStreamResolver(
         val excludedProfiles: Set<String>,
         val sourceDurationSeconds: Long?,
         val sourceIsLive: Boolean,
+        // An upgrade to Premium must not reuse streams of the anonymous client.
+        val freeAccount: Boolean,
     )
 
     private data class FailureKey(
@@ -155,7 +176,7 @@ class DefaultStreamResolver(
     private var extractionCooldown = ExtractionCooldown(elapsedMs)
     private var networkGeneration = 0L
     private var closed = false
-    private var currentNetworkScope = networkState().cacheScope()
+    private var currentNetworkScope = networkState().connectivityScope
 
     init {
         require(resolveTimeoutMs > 0L) { "Stream resolve timeout must be positive" }
@@ -166,10 +187,10 @@ class DefaultStreamResolver(
         }
     }
 
-    override suspend fun prewarm() {
+    override suspend fun prewarm(mintPoToken: Boolean) {
         val startTime = Clock.System.now().toEpochMilliseconds()
         try {
-            currentExtractionCooldown().run(resetOnSuccess = false) { extractor.prewarm() }
+            currentExtractionCooldown().run(resetOnSuccess = false) { extractor.prewarm(mintPoToken) }
             YtLogger.d(TAG, "prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms")
         } catch (e: CancellationException) {
             throw e
@@ -197,7 +218,7 @@ class DefaultStreamResolver(
 
     override suspend fun invalidateNetworkScope(state: PlaybackNetworkState) {
         stateMutex.withLock {
-            val scope = state.cacheScope()
+            val scope = state.connectivityScope
             if (currentNetworkScope == scope) return
             currentNetworkScope = scope
             networkGeneration++
@@ -309,7 +330,7 @@ class DefaultStreamResolver(
             if (failureKeys.isNotEmpty()) {
                 val expiresAt = Clock.System.now().toEpochMilliseconds() + FAILED_PROFILE_TTL_MS
                 val failures =
-                    failedProfiles.getOrPut(FailureKey(videoId, sessionFingerprint, networkState().cacheScope())) {
+                    failedProfiles.getOrPut(FailureKey(videoId, sessionFingerprint, networkState().connectivityScope)) {
                         mutableMapOf()
                     }
                 failureKeys.forEach { failures[it] = expiresAt }
@@ -435,10 +456,11 @@ class DefaultStreamResolver(
                 hints,
                 audioQuality,
                 sessionFingerprint,
-                scope.cacheScope(),
+                scope.connectivityScope,
                 excludedProfiles,
                 sourceSong?.duration?.takeIf { it > 0L },
                 sourceSong?.isLive == true,
+                freeAccount = session.musicMembership() == MusicMembership.FREE,
             )
         val nowMs = Clock.System.now().toEpochMilliseconds()
         var flightMap = if (refresh) refreshFlights else normalFlights
@@ -669,13 +691,14 @@ class DefaultStreamResolver(
         excludedProfiles: Set<String>,
     ): PlaybackResource {
         val startTime = Clock.System.now().toEpochMilliseconds()
-        val failureKey = FailureKey(videoId, sessionFingerprint, networkState().cacheScope())
-        val excludedClients =
+        val failureKey = FailureKey(videoId, sessionFingerprint, networkState().connectivityScope)
+        val recordedFailures =
             stateMutex.withLock {
                 val active = failedProfiles[failureKey].orEmpty().filterValues { it > startTime }
                 if (active.isEmpty()) failedProfiles.remove(failureKey) else failedProfiles[failureKey] = active.toMutableMap()
-                active.keys + excludedProfiles
+                active.keys
             }
+        val excludedClients = recordedFailures + excludedProfiles
         YtLogger.d(TAG, "resolve start hints=${hints.diagnosticSummary()} quality=$audioQuality")
         PlaybackEventLog.info(
             PlaybackEventKind.RESOLVE,
@@ -801,7 +824,12 @@ class DefaultStreamResolver(
             if (extractHints.playbackClientOverrideId == null ||
                 extractHints.playbackClientOverrideId == PlaybackClientCatalog.SABR_FIRST_ID
             ) {
-                CUTOFF_PROFILES
+                if (innerTube.startsWithTokenlessAudio(audioQuality)) {
+                    CUTOFF_PROFILES
+                } else {
+                    CUTOFF_PROFILES +
+                        WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE
+                }
             } else {
                 emptySet()
             }
@@ -891,7 +919,13 @@ class DefaultStreamResolver(
                 buildList {
                     add(WebPoTokenHealth.TOKENLESS_AUDIO_CLIENT)
                     // The other web clients carry the same rejected token, so this song needs a stream without one.
-                    if (extractHints.allowProgressive && excludedClients.any { it.endsWith("__po") }) {
+                    if (
+                        extractHints.allowProgressive &&
+                        (
+                            excludedClients.any { it.endsWith("__po") } ||
+                                recordedFailures.any { it.contains("_SABR__") }
+                        )
+                    ) {
                         add(WebPoTokenHealth.TOKENLESS_PROGRESSIVE_CLIENT)
                     }
                 }.filterNot { it in excludedClients || "${it}__nopo" in excludedClients }
@@ -1239,7 +1273,7 @@ class DefaultStreamResolver(
         val tokenSupplier =
             (audioBootstrap ?: videoBootstrap)
                 ?.takeIf { audioBootstrap?.poToken == null || videoBootstrap?.poToken == null }
-                ?.let { sabrStreamingTokenSupplier(it, profileId, innerTube, tokenProvider) }
+                ?.let { streamingTokenSupplier(it, profileId, innerTube, tokenProvider) }
         val durationSeconds = finiteDurationSeconds ?: sourceDurationSeconds?.takeIf { it > 0L }
         val isHls =
             mimeType.orEmpty().contains("mpegurl", ignoreCase = true) ||
@@ -1390,8 +1424,6 @@ private fun readProtoVarint(
     }
     return null
 }
-
-private fun PlaybackNetworkState.cacheScope(): String = "$scope:${if (connected) "validated" else "offline"}"
 
 fun InnerTube.SessionSnapshot.playbackSessionIdentityFingerprint(): String {
     val values =

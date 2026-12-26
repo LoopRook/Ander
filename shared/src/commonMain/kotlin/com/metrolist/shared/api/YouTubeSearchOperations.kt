@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.api.YouTubeResponseParser.feedbackToken
 import com.metrolist.shared.api.YouTubeResponseParser.findAllObjects
@@ -8,11 +9,11 @@ import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
 import com.metrolist.shared.api.YouTubeResponseParser.parseItem
 import com.metrolist.shared.api.YouTubeResponseParser.primitiveText
 import com.metrolist.shared.api.YouTubeResponseParser.runText
+import com.metrolist.shared.api.YouTubeResponseParser.searchSections
 import com.metrolist.shared.api.YouTubeSearchParser.parseCardShelfItem
 import com.metrolist.shared.api.YouTubeSearchParser.parseSearchResponse
 import com.metrolist.shared.auth.isDelegationInstallationOf
 import com.metrolist.shared.auth.isVisitorPublicationOf
-import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
@@ -117,7 +118,7 @@ internal class YouTubeSearchOperations(
                 params = filter?.value?.takeIf { continuation == null },
                 continuation = continuation?.token,
                 setLogin = login,
-            ).also { check(it.status.isSuccess()) { "Search failed with HTTP ${it.status.value}" } }
+            ).also { if (!it.status.isSuccess()) throw InnerTubeHttpException("search", it.status) }
 
         val session = innerTube.sessionSnapshot()
         val useAccount = recordSearchHistory && !session.cookie.isNullOrBlank()
@@ -212,29 +213,7 @@ internal class YouTubeSearchOperations(
                 val blockSnapshot = lazy { BlockedContent.snapshot() }
                 val summaries = LinkedHashMap<String, MutableList<YTItem>>()
 
-                val sectionList =
-                    response["contents"]
-                        ?.jsonObject
-                        ?.get("tabbedSearchResultsRenderer")
-                        ?.jsonObject
-                        ?.get("tabs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("tabRenderer")
-                        ?.jsonObject
-                        ?.get("content")
-                        ?.jsonObject
-                        ?.get("sectionListRenderer")
-                        ?.jsonObject
-                        ?.get("contents")
-                        ?.jsonArray
-                        ?: response["contents"]
-                            ?.jsonObject
-                            ?.get("sectionListRenderer")
-                            ?.jsonObject
-                            ?.get("contents")
-                            ?.jsonArray
+                val sectionList = response.searchSections()
 
                 val allItems = mutableListOf<Pair<YTItem, String?>>()
                 val shelfSummaries = mutableListOf<Pair<String, List<YTItem>>>()
@@ -667,29 +646,7 @@ internal class YouTubeSearchOperations(
                 parseItem(item)?.let(items::add)
             }
 
-            val contents =
-                response["contents"]
-                    ?.jsonObject
-                    ?.get("tabbedSearchResultsRenderer")
-                    ?.jsonObject
-                    ?.get("tabs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("tabRenderer")
-                    ?.jsonObject
-                    ?.get("content")
-                    ?.jsonObject
-                    ?.get("sectionListRenderer")
-                    ?.jsonObject
-                    ?.get("contents")
-                    ?.jsonArray
-                    ?: response["contents"]
-                        ?.jsonObject
-                        ?.get("sectionListRenderer")
-                        ?.jsonObject
-                        ?.get("contents")
-                        ?.jsonArray
+            val contents = response.searchSections()
 
             val shelves =
                 contents

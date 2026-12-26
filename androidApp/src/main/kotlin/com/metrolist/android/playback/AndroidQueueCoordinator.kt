@@ -35,6 +35,8 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,8 +54,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.time.Duration.Companion.milliseconds
 
 internal class AndroidQueueCoordinator(
     private val context: Context,
@@ -115,6 +115,13 @@ internal class AndroidQueueCoordinator(
 
     @Volatile private var pendingRadioBootstrapSeedId: String? = null
     private var autoLoadMoreJob: Job? = null
+
+    /** The playlist this queue started from when it was played in the playlist's own order; see [isMixingTransition]. */
+    var mixingOrigin: String?
+        get() = player.mixingOrigin
+        private set(value) {
+            player.mixingOrigin = value
+        }
     private val _playlistPage = MutableStateFlow<PlaylistPage?>(null)
     val playlistPageState = _playlistPage.asStateFlow()
     var playlistPage: PlaylistPage?
@@ -286,6 +293,7 @@ internal class AndroidQueueCoordinator(
             radioQueueExplicitFeed = radioQueueExplicitFeed,
             recommendationLocked = recommendationsLocked,
             savedAtMs = System.currentTimeMillis(), // MetroLoop: T87, stamped when the state is built, not when it is written
+            mixingOrigin = mixingOrigin?.takeUnless { persistedQueue.isShuffled },
         )
     }
 
@@ -314,6 +322,8 @@ internal class AndroidQueueCoordinator(
                 finite = state.radioQueueFinite ?: !restoredMix,
                 sessionId = state.queueSessionId,
             )
+            // Restoring without remembered shuffle can retain a shuffled prefix in the new order.
+            mixingOrigin = state.mixingOrigin?.takeUnless { state.queueSnapshot?.isShuffled ?: state.shuffleModeEnabled }
             val restoredPosition = state.currentPosition
             recommendationLockedSessionId = queueSessionId.takeIf { state.recommendationLocked }
             isRadioQueue = state.radioQueue || restoredMix
@@ -391,6 +401,7 @@ internal class AndroidQueueCoordinator(
         playlistPageJob?.cancel()
         playlistPageJob = null
         playlistPage = null
+        mixingOrigin = null
         continuationPlaylistId = null
         autoLoadMoreJob?.cancel()
         autoLoadMoreJob = null
@@ -480,6 +491,7 @@ internal class AndroidQueueCoordinator(
         startVideo: Boolean = false,
         radioQueue: Boolean = false,
         castAutoplay: Boolean? = null,
+        mixingOrigin: String? = null,
     ) {
         val (playableSongs, adjustedStartIndex) =
             filteredQueueSelection(songs, startIndex, queueBlockFilter()) ?: return
@@ -508,6 +520,7 @@ internal class AndroidQueueCoordinator(
         }
         replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true, playlistPage, radioQueue) {
             if (startVideo && !fromRemote) onVideoSelected(playableSongs[adjustedStartIndex])
+            this.mixingOrigin = mixingOrigin
             player.setQueue(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
@@ -1042,7 +1055,7 @@ internal class AndroidQueueCoordinator(
                     autoLoadMoreJob?.cancel()
                     // Repeat All removes generated tracks; allow the same song to refill once repeat is off.
                     lastAutoLoadedSongId = null
-                    transitions.cancelNextTrackPreload()
+                    if (!transitions.hasStartedMix) transitions.cancelNextTrackPreload()
                     if (!isExplicitRadioQueue) {
                         recommendationBootstrapJob?.cancel()
                     }
@@ -1301,7 +1314,7 @@ internal class AndroidQueueCoordinator(
     }
 
     fun tryStartPreloadedNextAtEof(completedPlaybackInstanceId: Long): Boolean {
-        if (transitions.isCrossfading || AndroidDeviceConnect.manager.remote.isActive ||
+        if (transitions.isCrossfading || AndroidDeviceConnect.manager.remote.isFollowing ||
             AndroidListenTogetherManager.isGuestPlaybackLocked
         ) {
             return false
@@ -1322,8 +1335,13 @@ internal class AndroidQueueCoordinator(
     suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
         if (transitions.consumeCrossfadeCompletion(completedPlaybackInstanceId) || transitions.isCrossfading) return
         if (completedPlaybackInstanceId != null && completedPlaybackInstanceId != player.currentPlaybackInstanceId) return
-        if (AndroidDeviceConnect.manager.remote.isActive) {
-            AndroidDeviceConnect.manager.remote.playbackEnded()
+        val remote = AndroidDeviceConnect.manager.remote
+        if (remote.isActive) {
+            // The session publishes a target's own track change, so a prepared track needs no reload through it.
+            val consumed =
+                !remote.isFollowing && completedPlaybackInstanceId != null &&
+                    transitions.consumePreloadedNext(completedPlaybackInstanceId)
+            if (!consumed) remote.playbackEnded()
             return
         }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return

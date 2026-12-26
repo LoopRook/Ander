@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -60,6 +60,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.FolderAudioImport
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.CanvasCache
+import com.metrolist.android.utils.calculateDirectorySize
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -114,13 +115,11 @@ import com.metrolist.shared.generated.resources.music_video_quality_desc
 import com.metrolist.shared.generated.resources.music_video_quality_resolution
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.select_download_directory
 import com.metrolist.shared.generated.resources.settings_download_folder_summary
 import com.metrolist.shared.generated.resources.song_cache
 import com.metrolist.shared.generated.resources.song_cache_directory
 import com.metrolist.shared.generated.resources.song_cache_location
 import com.metrolist.shared.generated.resources.song_cache_location_custom
-import com.metrolist.shared.generated.resources.song_cache_location_custom_desc
 import com.metrolist.shared.generated.resources.song_cache_location_internal
 import com.metrolist.shared.generated.resources.song_cache_location_internal_desc
 import com.metrolist.shared.generated.resources.song_cache_location_shared_media
@@ -147,7 +146,9 @@ import com.metrolist.shared.ui.settings.settingsDialogColor
 import com.metrolist.shared.ui.settings.settingsDialogShape
 import com.metrolist.shared.ui.settings.settingsLookMetrics
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
+import com.metrolist.shared.ui.tv.PointerSelectionContainer
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -159,9 +160,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
-import java.io.File
-import kotlin.math.roundToInt
-import androidx.compose.ui.res.stringResource as androidStringResource
 
 @OptIn(
     ExperimentalCoilApi::class,
@@ -799,7 +797,7 @@ fun StorageSettingsScreen(
         AlertDialog(
             onDismissRequest = { showCacheDirectory = false },
             title = { Text(stringResource(Res.string.song_cache_directory)) },
-            text = { SelectionContainer { Text(audioCacheManager.cacheDirectoryLabel()) } },
+            text = { PointerSelectionContainer { Text(audioCacheManager.cacheDirectoryLabel()) } },
             confirmButton = {
                 TextButton(
                     onClick = { showCacheDirectory = false },
@@ -1203,11 +1201,15 @@ fun StorageSettingsScreen(
                         title = stringResource(Res.string.max_animated_artwork_cache_size),
                         subtitle =
                             when (maxAnimatedCoverCacheSize) {
-                                0 -> "$animatedCoverCacheSizeText/${stringResource(Res.string.disable)}"
+                                0 -> {
+                                    "$animatedCoverCacheSizeText/${stringResource(Res.string.disable)}"
+                                }
 
-                                else -> "$animatedCoverCacheSizeText/${formatFileSize(
-                                    maxAnimatedCoverCacheSize * 1024 * 1024L,
-                                )}"
+                                else -> {
+                                    "$animatedCoverCacheSizeText/${formatFileSize(
+                                        maxAnimatedCoverCacheSize * 1024 * 1024L,
+                                    )}"
+                                }
                             },
                         value =
                             animatedCoverCacheValues
@@ -1271,20 +1273,6 @@ private fun CacheSliderCard(
     Box(Modifier.fillMaxWidth().padding(horizontal = settingsLookMetrics().groupSide)) {
         StorageSliderRow(title, subtitle, value, onValueChangeFinished, steps, revision, enabled, isFirst, isLast)
     }
-}
-
-private fun File.calculateDirectorySize(): Long {
-    if (!exists()) return 0L
-    var size = 0L
-    listFiles()?.forEach { file ->
-        size +=
-            if (file.isDirectory) {
-                file.calculateDirectorySize()
-            } else {
-                file.length()
-            }
-    }
-    return size
 }
 
 private fun hasPersistedFolderAccess(

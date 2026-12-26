@@ -13,14 +13,11 @@ import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,7 +36,6 @@ import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,16 +49,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -70,9 +62,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -83,12 +73,13 @@ import coil3.request.SuccessResult
 import coil3.size.Scale
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.ui.components.ArtworkCropRect
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.LiquidBackground
+import com.metrolist.shared.ui.components.LocalDecorativeAnimationInterval
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.lyrics.lyricsContrastScrimAlpha
 import com.metrolist.shared.ui.components.playbackAnimationDelayMillis
 import com.metrolist.shared.ui.components.playbackAnimationOrigin
 import com.metrolist.shared.ui.metroloop.immersive.FullBleedArtworkTransitionHost // MetroLoop: T14a
@@ -97,14 +88,14 @@ import com.metrolist.shared.ui.utils.artworkHorizontalProgressiveBlur
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 internal fun lerp(
     start: Float,
@@ -168,7 +159,6 @@ internal fun LyricsPlayerBackground(
                 PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
                     PlayerBlurredArtworkBackground(
                         thumbnailUrl = currentUrl,
-                        alpha = alpha,
                     )
                 }
             } else {
@@ -225,7 +215,6 @@ internal fun LyricsPlayerBackground(
                     artworkUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize().alpha(alpha),
                     animate = LocalPlayerBackgroundAnimating.current,
-                    isLyricsVisible = true,
                 )
             } else {
                 Box(
@@ -243,7 +232,6 @@ internal fun LyricsPlayerBackground(
 @Composable
 internal fun PlayerBlurredArtworkBackground(
     thumbnailUrl: String,
-    alpha: Float,
     isLyricsVisible: Boolean = true,
 ) {
     val density = LocalDensity.current
@@ -265,7 +253,6 @@ fun PlayerFullscreenArtworkBackground(
     playerBackground: PlayerBackgroundStyle,
     backgroundColor: Color,
     gradientColors: List<Color>,
-    isLandscape: Boolean,
     active: Boolean,
     textBounds: Rect?,
     canvasKey: Pair<String, String>?,
@@ -280,8 +267,7 @@ fun PlayerFullscreenArtworkBackground(
             gradientColorStops = playerGradientStops(gradientColors),
             alpha = 1f,
             transitionBounds = null,
-            isLandscape = isLandscape,
-            controlsBesideArtwork = isLandscape,
+            isLandscape = false,
             textBounds = textBounds,
             canvasKey = canvasKey,
             canvasReady = canvasReady,
@@ -314,7 +300,6 @@ internal fun FullscreenThumbnailBackground(
     artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
     snapTransition: Boolean = false,
     textBounds: Rect? = null,
-    favoriteBounds: Rect? = null,
     artworkTransition: FullBleedTransitionSource? = null, // MetroLoop: T14a song-change transition on the static cover
 ) {
     if (isLandscape) {
@@ -370,39 +355,17 @@ internal fun FullscreenThumbnailBackground(
             }
 
         // MetroLoop: T14a the body below was the trailing lambda of PlayerBackgroundArtwork; it is now shared by both paths.
-        val artworkContent: @Composable (String) -> Unit = artworkContent@{ currentUrl ->
+        val artworkContent: @Composable (String) -> Unit = { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
-            // A cover a few pixels wider than tall is still a square cover, so only clearly wide art gets the fitted
-            // layout. Animated covers always play over the bleed, so their cover keeps the same place.
-            if (hasVideo || artworkBitmap == null || artworkBitmap.width <= artworkBitmap.height * WIDE_ARTWORK_MIN_ASPECT) {
-                FullscreenArtworkBleed(
-                    url = currentUrl,
-                    artwork = artworkBitmap,
-                    viewport = viewport,
-                    topInset = topInset,
-                    textBounds = textBounds.takeIf { currentUrl == thumbnailUrl },
-                    // Tall clips and music videos are framed differently from the cover, so a cover left under the
-                    // video's fading edges would show as a second copy of the art.
-                    coverAlpha = { if (hasVideo && currentUrl == thumbnailUrl && videoVisible >= 1f) 0f else 1f },
-                )
-                return@artworkContent // MetroLoop: T14a
-            }
-            FullscreenBlurredBackdropCanvas(artwork = artworkBitmap, scrimAlpha = WideArtworkScrimAlpha)
-            val fitHeight =
-                with(density) {
-                    val artworkHeight = maxHeight * mirrorSeam
-                    minOf(
-                        artworkHeight,
-                        textBounds?.takeUnless { it.isEmpty }?.top?.toDp() ?: artworkHeight,
-                        favoriteBounds?.takeUnless { it.isEmpty }?.top?.toDp() ?: artworkHeight,
-                    ).coerceAtLeast(0.dp)
-                }
-            Image(
-                bitmap = artworkBitmap,
-                contentDescription = null,
-                modifier = Modifier.fillMaxWidth().height(fitHeight),
-                contentScale = ContentScale.Fit,
-                filterQuality = FilterQuality.High,
+            FullscreenArtworkBleed(
+                url = currentUrl,
+                artwork = artworkBitmap,
+                viewport = viewport,
+                topInset = topInset,
+                textBounds = textBounds.takeIf { currentUrl == thumbnailUrl },
+                // Tall clips and music videos are framed differently from the cover, so a cover left under the
+                // video's fading edges would show as a second copy of the art.
+                coverAlpha = { if (hasVideo && currentUrl == thumbnailUrl && videoVisible >= 1f) 0f else 1f },
             )
         }
         // MetroLoop: T14a Classic and the Ander effects take over the static cover; everything else keeps Metrolist's cross-fade.
@@ -463,9 +426,8 @@ internal fun FullscreenThumbnailBackground(
                         drawContent()
                         drawRect(brush = videoMask, blendMode = BlendMode.DstIn)
                     }
-            // Android samples frames only while a callback is set, and that sampling also crops baked-in letterboxing.
             if (canvasContent != null) {
-                canvasContent(videoModifier) {}
+                canvasContent(videoModifier, null)
             } else if (animatedCoverUrl != null) {
                 AnimatedCoverVideo(
                     url = animatedCoverUrl,
@@ -479,7 +441,7 @@ internal fun FullscreenThumbnailBackground(
                         onAnimatedCoverError(animatedCoverUrl)
                     },
                     onReadyChanged = { coverReady = it },
-                    onFrame = {},
+                    onFrame = null,
                     modifier = videoModifier,
                 )
             }
@@ -583,11 +545,11 @@ private fun LandscapeFullscreenThumbnailBackground(
                         val scale = maxOf(fullWidthPx.toFloat() / bw, fullHeightPx.toFloat() / bh)
                         val imgW = bw * scale
                         val imgH = bh * scale
-                        floatArrayOf(
-                            (fullWidthPx.toFloat() - imgW) / 2f,
-                            (fullHeightPx.toFloat() - imgH) / 2f,
-                            imgW,
-                            imgH,
+                        ArtworkCropRect(
+                            x = (fullWidthPx.toFloat() - imgW) / 2f,
+                            y = (fullHeightPx.toFloat() - imgH) / 2f,
+                            width = imgW,
+                            height = imgH,
                         )
                     } else {
                         null
@@ -826,7 +788,7 @@ private fun FullscreenBlurredBackdropCanvas(
     artwork: ImageBitmap,
     blurRadius: Dp = FullscreenBackdropBlurRadius,
     scrimAlpha: Float = 0f,
-    cropOverride: FloatArray? = null,
+    cropOverride: ArtworkCropRect? = null,
 ) {
     BlurredArtworkBackground(
         artwork = artwork,
@@ -843,13 +805,9 @@ internal val LandscapePlayerHorizontalPadding = 28.dp
 internal val LandscapePlayerVerticalPadding = 20.dp
 internal val LandscapePlayerArtworkSize = 392.dp
 private const val LANDSCAPE_CONTROLS_SCRIM_ALPHA = 0.6f
-internal val PlayerArtworkCornerRadius = 12.dp
+val PlayerArtworkCornerRadius = 12.dp
 val PlayerArtworkShape = RoundedCornerShape(PlayerArtworkCornerRadius)
 
-private const val WIDE_ARTWORK_MIN_ASPECT = 1.1f
-
-// Even a white poster must leave enough contrast behind the controls after platform blur.
-private val WideArtworkScrimAlpha = lyricsContrastScrimAlpha(Color.White, listOf(Color.White))
 private val FullscreenBackdropBlurRadius = 48.dp
 
 // Animated covers fade in over the bleed's top band and out into its continuation, as shares of the player height.
@@ -897,19 +855,21 @@ internal fun rememberAnimatedGradientStops(
     if (!animate || transitioningStops.size < 2) return { transitioningStops }
     val motionEnabled = LocalPlayerBackgroundAnimating.current && active
     val visibility = LocalVisualWorkActive.current
+    val frameIntervalMs = maxOf(50L, LocalDecorativeAnimationInterval.current.inWholeMilliseconds)
 
     val colors = transitioningStops.map { it.second }
     var gradientPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(colors.size, motionEnabled, visibility) {
+    LaunchedEffect(colors.size, motionEnabled, visibility, frameIntervalMs) {
         if (!motionEnabled) return@LaunchedEffect
         visibility.collectLatest { shown ->
             if (!shown) return@collectLatest
             var lastUpdateTime = playbackAnimationOrigin.elapsedNow().inWholeMilliseconds
+            val maxElapsed = maxOf(100L, frameIntervalMs * 2L)
             while (true) {
                 // Step on the playback clock's grid, like Liquid, so these repaints can share frames with other ticks.
-                delay(playbackAnimationDelayMillis(playbackAnimationOrigin.elapsedNow().inWholeMilliseconds, 50L))
+                delay(playbackAnimationDelayMillis(playbackAnimationOrigin.elapsedNow().inWholeMilliseconds, frameIntervalMs))
                 val updateTime = playbackAnimationOrigin.elapsedNow().inWholeMilliseconds
-                val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)
+                val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, maxElapsed)
                 gradientPhase = (gradientPhase + elapsedMillis * 0.00025f) % colors.size
                 lastUpdateTime = updateTime
             }
@@ -936,14 +896,12 @@ internal fun rememberAnimatedGradientStops(
 
 internal const val ALBUM_ART_SHARED_KEY = "player_album_art"
 
-internal fun Shape.asStaticShape(): Shape =
-    object : Shape {
-        override fun createOutline(
-            size: Size,
-            layoutDirection: LayoutDirection,
-            density: Density,
-        ): Outline = this@asStaticShape.createOutline(size, layoutDirection, density)
-    }
+internal fun Shape.asStaticShape(): Shape = StaticShape(this)
+
+/** Compares by its [shape], because Material drops a focused control's ring when its shape changes. */
+private data class StaticShape(
+    val shape: Shape,
+) : Shape by shape
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

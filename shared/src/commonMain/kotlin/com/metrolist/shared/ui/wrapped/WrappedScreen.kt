@@ -213,21 +213,6 @@ import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.daysUntil
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
-import kotlinx.datetime.todayIn
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -235,6 +220,23 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 internal enum class WrappedChapter {
     COVER,
@@ -336,12 +338,14 @@ fun WrappedScreen(
     desktopLayout: Boolean = false,
     bottomContentPadding: Dp = 0.dp,
     showBackButton: Boolean = false,
+    // Changing this reloads the data and keeps the chapter and soundtrack state.
+    refreshKey: Int = 0,
     onHomeCardRetired: (message: String) -> Unit = {},
     songMenu: RecapSongMenu = { _, story -> story.menuClosed(goOn = true) }, // MetroLoop: T143
     keepAwake: (Boolean) -> Unit = {}, // MetroLoop: T148 whether Ander's story keeps the screen on
     openPlaylist: (id: String) -> Unit = {}, // MetroLoop: T148
 ) {
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    val today = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
     val recapLook = LocalHomeLook.current.takeUnless { desktopLayout } // MetroLoop: T136 null on Metrolist's own look
     val anderRecap = recapLook != null
     val visit = if (anderRecap) rememberRecapVisit(recapRange(today)) else null // MetroLoop: T148 one set of numbers per opening
@@ -369,7 +373,7 @@ fun WrappedScreen(
     var lastFmLoading by remember(range, lastFmUser) { mutableStateOf(lastFmUser != null) }
     var lastFmFailed by remember(range, lastFmUser) { mutableStateOf(false) }
     var lastFmLoaded by remember(range, lastFmUser) { mutableStateOf(false) }
-    LaunchedEffect(range, lastFmUser) {
+    LaunchedEffect(range, lastFmUser, refreshKey) {
         if (lastFmUser.isNullOrBlank() || visit?.story != null) return@LaunchedEffect // MetroLoop: T148
         lastFmLoading = true
         lastFmFailed = false
@@ -388,10 +392,11 @@ fun WrappedScreen(
         } catch (_: Exception) {
             lastFmFailed = true
         } finally {
-            lastFmLoading = false
+            // A cancelled run was replaced, and the new run owns the flag.
+            if (currentCoroutineContext().isActive) lastFmLoading = false
         }
     }
-    LaunchedEffect(database, range, lastFm, lastFmUser, syncRevision, anderRecap) {
+    LaunchedEffect(database, range, lastFm, lastFmUser, syncRevision, refreshKey, anderRecap) {
         database.historyChanges().collectLatest {
             if (visit?.story != null) return@collectLatest // MetroLoop: T148
             try {
@@ -420,8 +425,9 @@ fun WrappedScreen(
             }
         }
     }
-    LaunchedEffect(database, range) {
+    LaunchedEffect(database, range, refreshKey) {
         if (visit?.story != null) return@LaunchedEffect // MetroLoop: T148
+        syncPending = true
         syncFailed = false
         try {
             val outcome = withTimeout(30_000) { database.refreshYouTubeHistory() }
@@ -434,7 +440,7 @@ fun WrappedScreen(
         } catch (_: Exception) {
             syncFailed = true
         } finally {
-            syncPending = false
+            if (currentCoroutineContext().isActive) syncPending = false
         }
     }
     // MetroLoop: T148
@@ -461,7 +467,7 @@ fun WrappedScreen(
                         else -> recapEmptyText(syncFailed, lastFmFailed)
                     }
                 RecapNotice(recapLook, message, onBack) { ContainedLoadingIndicator() }
-            } else if (result == null || (visit?.story == null && (loadFailed || result.totals.playCount == 0))) {
+            } else if (result == null || (visit?.story == null && result.totals.playCount == 0)) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                     if (showBackButton || desktopLayout) {
                         IconButton(onClick = onBack, modifier = Modifier.padding(8.dp)) {
@@ -512,6 +518,7 @@ fun WrappedScreen(
                         showBackButton,
                         listOfNotNull(
                             stringResource(Res.string.wrapped_share_history_note),
+                            stringResource(Res.string.statistics_load_failed).takeIf { loadFailed },
                             stringResource(Res.string.wrapped_share_sync_failed).takeIf { syncFailed },
                             when {
                                 lastFmLoading || (lastFmLoaded && appliedLastFm !== lastFm) -> {
@@ -791,7 +798,7 @@ private fun WrappedReport(
     val retiredMessage = stringResource(Res.string.wrapped_home_card_dismissed, range.start.year.toString())
     LaunchedEffect(settledChapter, chapters.lastIndex) {
         // Reaching the last chapter finishes Wrapped, so its December Home card has done its job.
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val today = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
         if (pager.settledPage == chapters.lastIndex && wrappedHomeCardPending(today)) {
             Settings.shared.wrappedCardDismissedYear = today.year
             onHomeCardRetired(retiredMessage)
@@ -1472,7 +1479,7 @@ private fun WrappedStreak(
         listOf(
             pluralStringResource(Res.plurals.statistics_plays, session.playCount, session.playCount),
             formatter.date(
-                Instant.fromEpochMilliseconds(session.startMs).toLocalDateTime(TimeZone.currentSystemDefault()).date,
+                Instant.fromEpochMilliseconds(session.startMs).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date,
             ),
         ),
         palette,

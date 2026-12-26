@@ -42,6 +42,10 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import org.jetbrains.compose.resources.stringResource
 
+// Hide overlapping tick marks without changing the snap points.
+@Composable
+internal fun denseSliderColors() = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+
 internal fun SettingsGroupRegistryBuilder.inlineSlider(
     id: String,
     title: String,
@@ -116,10 +120,9 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
                 state = sliderState,
                 onValueChange = sliderChange,
                 enabled = enabled,
-                // Dense steps draw a row of touching dots; keep the snapping but hide the ticks.
                 colors =
                     if (steps > MAX_VISIBLE_SLIDER_TICKS) {
-                        SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+                        denseSliderColors()
                     } else {
                         SliderDefaults.colors()
                     },

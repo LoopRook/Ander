@@ -126,7 +126,7 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
     )
     (listOf(spilledTiles) + model.actionGroups).filter { it.isNotEmpty() }.forEach { actions ->
         val groupModifier = Modifier.padding(start = menuSide(16.dp), end = menuSide(16.dp), bottom = menuGap(12.dp)) // MetroLoop: T141
-        if (actions.size == 2 && actions.all { it.description == null }) {
+        if (actions.size == 2 && actions.all { it.description == null && it.selected == null }) {
             PlayerMenuActionPair(actions = actions, modifier = groupModifier)
         } else {
             PlayerMenuActionGroup(actions = actions, modifier = groupModifier)

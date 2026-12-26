@@ -58,6 +58,6 @@ fun AccountMenu(
         onNavigateToHistory = onNavigateToHistory, // MetroLoop: T49
         afterMenuContent = afterMenuContent, // MetroLoop: T49
         initialFocusRequester = initialFocusRequester,
-        focusModifier = { shape -> Modifier.tvFocusHighlight(shape) },
+        focusModifier = { shape -> Modifier.tvFocusHighlight(shape, outlined = true) },
     )
 }

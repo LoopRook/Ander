@@ -122,6 +122,7 @@ fun MetrolistNavigationScaffold(
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
     contentFocusRequester: FocusRequester = FocusRequester.Default,
+    acceptsFocus: () -> Boolean = { true },
     onScrollToTop: (Screen) -> Unit = {},
     // MetroLoop: T40
     customBottomBar: (
@@ -244,7 +245,7 @@ fun MetrolistNavigationScaffold(
         itemModifier = { screen ->
             val index = screens.indexOf(screen)
             searchLongPressModifier(screen)
-                .focusProperties { canFocus = navigationVisible }
+                .focusProperties { canFocus = navigationVisible && acceptsFocus() }
                 .tvFocusHighlight(
                     shape = RoundedCornerShape(16.dp),
                     scale = 1.04f,
