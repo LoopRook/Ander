@@ -920,7 +920,9 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 
 | File | Tag | What it does |
 |---|---|---|
-| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T153` | `LandscapePlayerContent`: Metrolist's two title sizes go through `inStyleTitleFont()` (fork-only `layout/MetroLoopPlayerChrome.kt`), so the song title is Rubik with Slate on. Only with MetroLoop's sideways deck. |
+| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T153` | The song title of `TabletPlayerContent`, `LandscapePlayerContent` and its `overlayNowPlaying` (beside fullscreen lyrics) goes through `inStyleTitleFont()` (fork-only `layout/MetroLoopPlayerChrome.kt`): Rubik with Slate on, unchanged otherwise and on TV. The player layout is a setting of its own, so Metrolist's layouts are used with Slate too. |
+| `shared/.../ui/player/PlayerScreen.kt` | `// MetroLoop: T153` | The same for the upright title in Metrolist's own layout (`titleLarge`); its `titleMedium` over compact lyrics is below the title size and stays as it is. |
+| `shared/.../ui/player/FullscreenPlayer.kt` | `// MetroLoop: T153` | The same for the title over fullscreen video. |
 | `shared/src/commonMain/composeResources/values-de/strings.xml` | none | `lyrics_romanization_larger_text` held Telugu. The German comes from `OVERRIDES` in `scripts/metroloop/rebrand_strings.py`, which says so when Metrolist fixes it. |
 
 The rest is fork-only: `ui/metroloop/home/HomeFont.kt` holds the typefaces and the rule for what a title is.

@@ -247,7 +247,10 @@ internal class RestingLook(
     val lineColor: Color?,
 )
 
-/** Mural: type and one picture; the classic [style] gets it too. [cardShape] is the player's own cover card, where no full-bleed cover is out. */
+/**
+ * Mural: type and one picture; the classic [style] gets it too. [cardShape] is the player's own cover card, where no
+ * full-bleed cover is out.
+ */
 internal fun muralResting(
     cardShape: Shape?,
     style: HomeStyle = HomeStyle.HOME_A,

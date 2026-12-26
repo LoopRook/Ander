@@ -70,7 +70,7 @@ Square panels floating at different depths in front of a grey wall.
 | Section heading | Rubik Bold 24 |
 | Panel title | Rubik Bold, 24 to 52, sized by how much the panel matters |
 | Artist names on Home | Rubik: Medium in the names wheel, Bold on the artist panels |
-| Song title in the player | Rubik, at the weight the player already uses |
+| Song title in the player | Rubik, at the weight the player already uses, in every player layout: MetroLoop's and Metrolist's own, upright, sideways, beside fullscreen lyrics and over fullscreen video. The small 16 title over compact lyrics stays Inter (below 21, rule 9). Not on TV, which has no Home look |
 | Small text | Inter Regular or Medium, 12.5 to 16 |
 | Corners | 2. Covers are square, with no rounding |
 | Depth | Panels overlap a little and cast one soft shadow (14). They tilt slightly with the scroll; perspective 900 |

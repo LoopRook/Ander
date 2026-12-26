@@ -607,7 +607,9 @@ internal fun TabletPlayerContent(
 
                             Text(
                                 text = currentSong?.title ?: stringResource(Res.string.unknown),
-                                style = if (shortHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                                style =
+                                    (if (shortHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+                                        .inStyleTitleFont(), // MetroLoop: T153
                                 fontWeight = FontWeight.Bold,
                                 color = textBackgroundColor,
                                 maxLines = 1,
@@ -1280,7 +1282,9 @@ internal fun LandscapePlayerContent(
             Column(modifier) {
                 Text(
                     text = currentSong?.title ?: stringResource(Res.string.unknown),
-                    style = if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                    style =
+                        (if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall)
+                            .inStyleTitleFont(), // MetroLoop: T153
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1788,7 +1792,7 @@ internal fun LandscapePlayerContent(
                                                 compactHeight -> MaterialTheme.typography.titleLarge
 
                                                 else -> MaterialTheme.typography.headlineSmall
-                                            }.let { if (deck != null) it.inStyleTitleFont() else it },
+                                            }.inStyleTitleFont(),
                                         color = controlsColor,
                                         fontWeight = deck?.titleWeight, // MetroLoop: T134
                                         maxLines = 1,
