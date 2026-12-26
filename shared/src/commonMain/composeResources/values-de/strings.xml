@@ -1176,7 +1176,7 @@
     <string name="lyrics_romanization_enable">Lyrics in lateinischen Buchstaben</string>
     <string name="lyrics_romanization_enable_description">Zeigt in lateinischen Buchstaben, wie Liedtexte in Sprachen wie Japanisch, Koreanisch oder Russisch ausgesprochen werden</string>
     <string name="lyrics_romanization_languages_description">Chinesische Zeilen, die nur aus Hanzi bestehen, benötigen den KI-Romanisierungs-Modus für akkurates Pinyin</string>
-    <string name="lyrics_romanization_larger_text">పెద్ద అక్షరాలు: రోమకీకరణం లేదా సాహిత్యం</string>
+    <string name="lyrics_romanization_larger_text">Größerer Text: Romanisierung oder Songtext</string>
     <string name="lyrics_romanization_larger_text_description"></string>
     <string name="lyrics_romanization_show_original">Original anzeigen</string>
     <string name="lyrics_romanization_show_original_description">Zeige den Originaltext unterhalb der Aussprache in lateinischen Buchstaben an</string>
