@@ -5,6 +5,9 @@
 
 package com.metrolist.shared.ui.metroloop
 
+import com.charleskorn.kaml.Yaml
+import com.charleskorn.kaml.YamlList
+import com.charleskorn.kaml.yamlMap
 import com.metrolist.shared.settings.HomeStyle
 import java.io.File
 import java.net.URI
@@ -17,8 +20,14 @@ import kotlin.test.assertTrue
 class MetroLoopBugReportTest {
     private val templates = File("../.github/ISSUE_TEMPLATE")
 
+    /** The ids of the form's fields, read as YAML so a form GitHub cannot parse fails here too. */
     private fun formIds(name: String): List<String> =
-        Regex("(?m)^\\s+id:\\s*([\\w-]+)\\s*$").findAll(File(templates, name).readText()).map { it.groupValues[1] }.toList()
+        Yaml.default
+            .parseToYamlNode(File(templates, name).readText())
+            .yamlMap
+            .get<YamlList>("body")!!
+            .items
+            .mapNotNull { it.yamlMap.getScalar("id")?.content }
 
     private fun query(url: String): Map<String, String> =
         URI(url)
@@ -75,10 +84,22 @@ class MetroLoopBugReportTest {
     }
 
     @Test
-    fun theLookIsMuralSlateOrCustom() {
-        assertEquals("Mural", bugReportLook(HomeStyle.HOME_A))
-        assertEquals("Slate", bugReportLook(HomeStyle.HOME_B))
-        assertEquals("Custom", bugReportLook(HomeStyle.METROLIST))
+    fun theLookIsWhatSettingsCallsIt() {
+        assertEquals("Mural", bugReportLook("Android", HomeStyle.HOME_A))
+        assertEquals("Slate", bugReportLook("Android", HomeStyle.HOME_B))
+        assertEquals("Classic", bugReportLook("Android", HomeStyle.METROLIST))
+    }
+
+    @Test
+    fun theLookIsLeftBlankWhereThereIsNoHomeStyleToChoose() {
+        assertNull(bugReportLook("Windows", HomeStyle.HOME_A))
+        assertNull(bugReportLook("iOS", HomeStyle.HOME_A))
+    }
+
+    @Test
+    fun theVersionSaysWhichBuild() {
+        assertEquals("1.0.0 (debug)", bugReportVersion("1.0.0", isDebug = true))
+        assertEquals("1.0.0 (release)", bugReportVersion("1.0.0", isDebug = false))
     }
 
     @Test

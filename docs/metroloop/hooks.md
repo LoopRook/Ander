@@ -888,10 +888,16 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 
 | File | Tag | Change |
 |---|---|---|
-| `shared/.../ui/screens/AboutContent.kt` | `// MetroLoop: T149` | The `BUG_REPORT` link kind, its label (`reportBug`) and icon, and a second full-width row in `CommunitySection` under the repository link. |
-| `shared/.../ui/screens/AboutScreen.kt` | `// MetroLoop: T149` | Builds the link with `currentBugReportUrl` (fork-only `ui/metroloop/BugReport.kt`) from the version About shows and the home style. |
+| `shared/.../ui/screens/AboutContent.kt` | `// MetroLoop: T149` | The `BUG_REPORT` link kind, its label (`reportBug`) and icon. `CommunitySection` draws it with the repository link: one connected group in Classic, the style's rows (`CommunityRows`) in Mural and Slate. |
+| `shared/.../ui/screens/AboutScreen.kt` | `// MetroLoop: T149` | Builds the link with `currentBugReportUrl` (fork-only `ui/metroloop/BugReport.kt`) from the version and build type About shows and the home style. |
 
-**Issue forms.** `.github/ISSUE_TEMPLATE/` is Ander's own. An upstream sync keeps Ander's templates: resolve any conflict there by keeping ours, and delete any form upstream adds (`git checkout HEAD -- .github/ISSUE_TEMPLATE`, then `git rm` the new files). `MetroLoopBugReportTest` fails if Metrolist's forms come back, or if the link and `bug.yml` stop agreeing.
+**Issue forms.** `.github/ISSUE_TEMPLATE/` is Ander's own, and an upstream sync keeps it as it is:
+
+- A form upstream changed that Ander deleted (`issue.yml`, `preference.yml`, `question.yml`, `suggestion.yml`) shows as a modify/delete conflict ("deleted by us"): keep the deletion with `git rm <file>`.
+- A form upstream adds merges without a conflict: `git rm` it too.
+- Any other conflict there: keep ours (`git checkout HEAD -- <file>`, then `git add` it).
+
+`MetroLoopBugReportTest` fails if a Metrolist form comes back, or if the link and `bug.yml` stop agreeing.
 
 ## Untagged changes (found by diff)
 

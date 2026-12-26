@@ -251,7 +251,7 @@ fun AboutScreen(
                 bugReport =
                     AboutCommunityLink(
                         AboutCommunityLinkKind.BUG_REPORT,
-                        currentBugReportUrl(version, Settings.shared.metroLoopHomeStyle),
+                        currentBugReportUrl(version, isDebug, Settings.shared.metroLoopHomeStyle),
                     ),
             )
 

@@ -23,7 +23,7 @@ fun bugReportUrl(
     version: String,
     android: String?,
     device: String?,
-    look: String,
+    look: String?,
 ): String {
     val fields =
         listOf(
@@ -45,22 +45,39 @@ fun bugReportAndroid(
     sdk: String,
 ): String? = if (os == "Android") "$release (SDK $sdk)" else null
 
-/** The home style as the form words it. */
-fun bugReportLook(style: HomeStyle): String =
-    when (style) {
-        HomeStyle.HOME_A -> "Mural"
-        HomeStyle.HOME_B -> "Slate"
-        HomeStyle.METROLIST -> "Custom"
+/**
+ * The home style as Settings words it. Null outside Android: there is no home style to choose there, so the stored
+ * default would be a guess.
+ */
+fun bugReportLook(
+    os: String,
+    style: HomeStyle,
+): String? =
+    if (os != "Android") {
+        null
+    } else {
+        when (style) {
+            HomeStyle.HOME_A -> "Mural"
+            HomeStyle.HOME_B -> "Slate"
+            HomeStyle.METROLIST -> "Classic"
+        }
     }
 
-/** The link for this phone or computer. [version] is the one About shows. */
+/** "1.0.0 (debug)": the version with the build type, which About shows beside it. */
+fun bugReportVersion(
+    version: String,
+    isDebug: Boolean,
+): String = "$version (${if (isDebug) "debug" else "release"})"
+
+/** The link for this phone or computer. [version] and [isDebug] are what About shows. */
 fun currentBugReportUrl(
     version: String,
+    isDebug: Boolean,
     style: HomeStyle,
 ): String =
     bugReportUrl(
-        version = version,
+        version = bugReportVersion(version, isDebug),
         android = bugReportAndroid(platformOs, platformOsVersion, platformOsSdkVersion),
         device = getDeviceModelString(),
-        look = bugReportLook(style),
+        look = bugReportLook(platformOs, style),
     )
