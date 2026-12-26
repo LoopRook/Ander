@@ -5,7 +5,8 @@
  * MetroLoop (Metrolist fork), GPL-3.0. Lyric styles after Obsidian Music v3.5.1
  * by Varun (github.com/Varun7009): the display typeface. Obsidian bundles SF Pro, which Apple's licence
  * does not let an app embed, so MetroLoop uses Inter (SIL Open Font License 1.1, (c) The Inter Project
- * Authors) instead. The bundled files are static, Latin-only subsets of Inter 4.1; see docs/metroloop/NOTICE.md.
+ * Authors) instead. The bundled files are fixed weights cut from the variable Inter 4.001 of Google Fonts, with Latin, all of
+ * Vietnamese and the schwa (T153); see docs/metroloop/NOTICE.md.
  *
  * The rule for text Inter cannot draw: a line is set in Inter only when every letter in it is in the subset
  * ([LyricsTypeRules.faceFor]). Any other line (CJK, Hangul, Indic, Thai, Arabic, Hebrew, but also Cyrillic or

@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T68: the big title is laid out with the real Rubik Bold (Inter Bold until T153) and every letter must lie inside the layout's own box, at the
- * fitted sizes and at 1.3x; its baseline must stay where the mockup's .9 line puts it.
+ * T68: the big title is laid out with the real Rubik Bold (Inter Bold until T153) and every letter must lie inside the
+ * layout's own box, at the fitted sizes and at 1.3x; its baseline must stay where the mockup's .9 line puts it.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
