@@ -2,7 +2,7 @@
 
 MetroLoop's player work lives in fork-owned files under `shared/src/*/kotlin/com/metrolist/shared/ui/metroloop/`, which never conflict. The rest is a small set of hooks inside upstream files, each marked with a `// MetroLoop:` comment.
 
-Line numbers below are from `main` at `bdabcf56`, except in the sections a later task changed (those give the task and are current as of it; T32 rechecked the T31, T32 and newly listed sections). They move when upstream lands, so refresh them after every merge.
+Line numbers below were refreshed after the T150 upstream sync (2026-12-26). They move when upstream lands, so refresh them after every merge.
 
 **Refreshing the line numbers** (run in the worktree; any shell):
 
@@ -11,7 +11,7 @@ Line numbers below are from `main` at `bdabcf56`, except in the sections a later
 3. The tagged-line count of a file: `git grep -c "MetroLoop:" -- <path>`.
 4. Untagged edits: `git diff --stat $(git merge-base HEAD upstream/main) HEAD -- . ":!**/metroloop/**"` lists every upstream file the fork has changed. Each must have a section below or a row in the untagged table; `git diff -U0 <merge-base> HEAD -- <path>` gives the line numbers.
 
-As of T31, `PlayerScreen.kt` has 58 tagged lines (T17 left 52, T21 added 1, T22 added 2, T31 added 3 and changed 1); the other files below are unchanged by T17. Their counts in the tables are from `bdabcf56`.
+As of T150, `PlayerScreen.kt` has 72 tagged lines. The counts of the other files in the tables are from `bdabcf56` unless a row says otherwise.
 
 ## Hook list
 
@@ -27,18 +27,18 @@ As of T31, `PlayerScreen.kt` has 58 tagged lines (T17 left 52, T21 added 1, T22 
 
 | Lines | Purpose |
 |---|---|
-| 14, 41–42 | T15: `playedAudioFormat`, the format the player selected for the current song (tagged import and KDoc). |
-| 114–121 | Automix (untagged): `holdNextPlaybackAtStart` takes a position (default 0, so upstream callers are unchanged), and `releaseNextPlaybackHold`. |
-| 125–137 | `// MetroLoop: Automix phase B.`: `setNextPlaybackRate`, `setPrimaryPlaybackRate` and `setAutomixPollLead`, implemented in `ExoPlaybackPlayer.kt`. |
+| 15, 70–71 | T15: `playedAudioFormat`, the format the player selected for the current song (tagged import and KDoc). |
+| 153–156 | Automix (untagged): `holdNextPlaybackAtStart` takes a position (default 0, so upstream callers are unchanged), and `releaseNextPlaybackHold`. |
+| 160–172 | `// MetroLoop: Automix phase B.`: `setNextPlaybackRate`, `setPrimaryPlaybackRate` and `setAutomixPollLead`, implemented in `ExoPlaybackPlayer.kt`. |
 
 ### `androidApp/src/main/kotlin/com/metrolist/android/playback/AndroidQueueTransitions.kt` (T12)
 
 | Lines | Purpose |
 |---|---|
-| 21, 23, 45 | Imports for `PlannedMixWindow`, `plainCrossfadeMixWindow` and `asStateFlow`. |
-| 101 | Holds and publishes the mix window of the current song for the progress marker. |
-| 210 | Recomputes the window on every input of the crossfade decision, not only position ticks. |
-| 346 | `updatePlannedMixWindow` picks the span by the same rules that decide whether a crossfade happens. |
+| 35, 40, 67 | Imports for `PlannedMixWindow`, `plainCrossfadeMixWindow` and `asStateFlow`. |
+| 181–182 | Holds and publishes the mix window of the current song for the progress marker. |
+| 397 | Recomputes the window on every input of the crossfade decision, not only position ticks. |
+| 615 | `updatePlannedMixWindow` picks the span by the same rules that decide whether a crossfade happens. |
 
 A7 adds more hooks in this file (find them with `git grep -n "MetroLoop: Automix"`; no line numbers, they move):
 
@@ -96,26 +96,26 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 
 | Lines | Purpose |
 |---|---|
-| 133 | Import of `PlannedMixWindow`. |
-| 457 | `plannedMixWindow` exposed from the transition controller for the UI. |
+| 157 | Import of `PlannedMixWindow`. |
+| 573 | `plannedMixWindow` exposed from the transition controller for the UI. |
 | `AndroidQueueTransitions(...)` call | A7 passes `analysisStore` and `analysisStored` from the analysis scheduler. |
 
 ### `androidApp/src/main/kotlin/com/metrolist/android/playback/PlayerConnection.kt` (T12)
 
 | Lines | Purpose |
 |---|---|
-| 40 | Import of `PlannedMixWindow`. |
-| 338 | Local state that mirrors the service's mix window. |
-| 460 | Clears the mirrored window when the connection is torn down. |
-| 767 | Collects the service flow into the mirrored value. |
+| 45 | Import of `PlannedMixWindow`. |
+| 356–357 | Local state that mirrors the service's mix window. |
+| 674 | Clears the mirrored window when the connection is torn down. |
+| 984 | Collects the service flow into the mirrored value. |
 
 ### `androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt` (MetroLoop morph, T39, T40)
 
 | Lines | Purpose |
 |---|---|
-| 369–371 | Imports for the sheet motion, the bloom overlay and the style resolver. |
-| 1127 | Reads the resolved MetroLoop style for the player sheet. |
-| 1935 | Adds `.metroLoopBloomOverlay(...)` to the player sheet, starting at the mini player's centre and only while `0 < progress < 1`. |
+| 367, 415–416 | Imports for the sheet motion, the bloom overlay and the style resolver. |
+| 1521 | Reads the resolved MetroLoop style for the player sheet. |
+| 2531 | Adds `.metroLoopBloomOverlay(...)` to the player sheet, starting at the mini player's centre and only while `0 < progress < 1`. |
 | T39 (`// MetroLoop: T39`) | Imports `SystemBarAppearance`, `HomeLookTheme`, `rememberHomeLook`; resolves `homeLook` once from `homeCoverColor` and upright-phone checks, publishes `homeLook` and `isPlayerExpandedOrExpanding` into `SystemBarAppearance`, wraps `MetrolistNavigationScaffold` via `HomeLookTheme(homeLook, ...)` with `containerColor = homeLook?.background ?: ...`, and wraps `BottomSheetMenu` in `HomeLookTheme(if (isPlayerExpandedOrExpanding) null else homeLook)`. The two pure black top bar colours apply only while `homeLook == null`. |
 | T131 (`// MetroLoop: T131`) | Imports `LocalWindowInfo` and `isSidewaysWindow`; the `landscape =` argument of `anderHomeUpright` is the window's shape (wider than tall), the same rule Settings uses, not the upstream `isLandscape` value, which the other callers keep. So Settings re-sorts live when a split-screen window crosses square: intended, one rule everywhere. One more tagged line provides `LocalDeviceSmallestWidthDp` (and its import), so the Ander player and the Settings row locks see a tablet in a narrow split-screen pane as a tablet, as Home does. |
 | T40 (`// MetroLoop: T40`) | Imports `previewThumbnailUrl`, `HomeStyle`, and the `home.bar` API; computes `homeBarLayout` from the settled tab target (`if (shouldShowNavigationBar) 1f else 0f`), and `homeBarPaint` (`liveBlur = false`), and `homeBarMiniPlayerStyle` when `homeLook != null`; derives `miniPlayerHeight` (MODERN), `miniPlayerCollapsedBound`, `floatingActionsMinInset`, and snackbar bottom padding from that settled layout, while `miniPlayerContentInset` and the collapsed clip compute their own moving layout inside the layout/draw lambdas; passes `HomeBar` through `MetrolistNavigationScaffold`'s `customBottomBar` slot with `tabsShown = { navigationVisibilityProgress.value }` (read only in layout/draw); and provides `LocalInHomeBar` and `LocalHomeBarMiniPlayerStyle` around `MiniPlayer` inside `collapsedContent` without wrapping the player sheet in `HomeLookTheme`. `homeBarSheetOffsetNow` gives the sheet and `HomeBar` the distance the folding tabs still have to travel, so the mini player and tabs move as one. |
@@ -143,17 +143,17 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 
 | Lines | Purpose |
 |---|---|
-| 70, 84 | Imports for `PlannedMixWindow` and `StateFlow`. |
-| 135 | Exposes the connection's mix window to the shared player. |
-| 153 | Reads the song id when called, so the artwork flip signal stays fresh when the URL does not change. |
-| 227 | Immersive hides the status bar only; the navigation bar stays. |
+| 73, 87 | Imports for `PlannedMixWindow` and `StateFlow`. |
+| 138 | Exposes the connection's mix window to the shared player. |
+| 157 | Reads the song id when called, so the artwork flip signal stays fresh when the URL does not change. |
+| 231 | Immersive hides the status bar only; the navigation bar stays. |
 
 ### `androidApp/src/main/kotlin/com/metrolist/android/ui/theme/Theme.kt` (T31, T39)
 
 | Lines | Purpose |
 |---|---|
-| 69 | `val mlBackdropLight = ...metroLoopLyricsBackdropLightSystemBars()`: true while a lyrics style's dark backdrop is at least half drawn (`LyricsBackdrop.lightContent`). |
-| 74 | `isAppearanceLightNavigationBars = pageDarkIcons && !mlBackdropLight`: light navigation bar icons over the lyrics backdrop, or following `pageIconsAreDark` otherwise. |
+| 144 | `val mlBackdropLight = ...metroLoopLyricsBackdropLightSystemBars()`: true while a lyrics style's dark backdrop is at least half drawn (`LyricsBackdrop.lightContent`). |
+| 151 | `isAppearanceLightNavigationBars = pageDarkIcons && !mlBackdropLight`: light navigation bar icons over the lyrics backdrop, or following `pageIconsAreDark` otherwise. |
 | T39 (`// MetroLoop: T39`) | Imports `HomeLook` and `pageIconsAreDark`, adds `homeLook` and `homePlayerOpen` to `SystemBarAppearance`, and routes both status and navigation bar icon darkness through `pageIconsAreDark(SystemBarAppearance.homeLook, darkTheme, SystemBarAppearance.homePlayerOpen)` while keeping `playerLightStatusBars`, `imageOwners` and T31 rules ahead of it. |
 
 ### `androidApp/src/main/kotlin/com/metrolist/android/viewmodels/PlaybackViewModel.kt` (T39)
@@ -167,9 +167,9 @@ Merge note: upstream's native repeat-one (`setRepeatOne`, `repeatLoopCount`) nee
 
 | Lines | Purpose |
 |---|---|
-| 160–168 | Imports of the nine MetroLoop preference keys. |
-| 163, 1082 | Automix phase B: the `MetroLoopMatchTempoKey` import and `var metroLoopMatchTempo by preference(MetroLoopMatchTempoKey, false)`. |
-| 1054 | One block of nine `by preference(...)` properties: master switch, layout, song transition, progress bar, morph, squish, blur-in, Live Background, Immersive. Master defaults off, the rest `AUTO`. |
+| 172–216 | Imports of the nine MetroLoop preference keys. |
+| 204, 1376 | Automix phase B: the `MetroLoopMatchTempoKey` import and `var metroLoopMatchTempo by preference(MetroLoopMatchTempoKey, false)`. |
+| 1312 | One block of nine `by preference(...)` properties: master switch, layout, song transition, progress bar, morph, squish, blur-in, Live Background, Immersive. Master defaults off, the rest `AUTO`. |
 | T22 | Lyrics style, `// MetroLoop: lyrics style key` on the two imports (`MetroLoopLyricsStyleKey`, `MetroLoopLyricsBlurKey`) and one block of two properties after the Immersive one: `metroLoopLyricsStyle` (default `METROLIST`) and `metroLoopLyricsBlur` (default `ON`). New keys, so no migration: a missing key reads the default, and `METROLOOP_STYLE_KEYS` and the presets do not include them. |
 | T33 | Timeline colour source: the `MetroLoopTimelineColorsKey` import (`// MetroLoop: T33 Timeline colour source key`) and one property after the blur one, `metroLoopTimelineColors` (`TimelineColorSource`, default `ALBUM_ART`, `// MetroLoop: T33`). A new key with no migration, outside the presets. |
 | T38 | Timeline picked colour: the `MetroLoopTimelineOneColorKey` import and one property after it, `metroLoopTimelineOneColor` (`Long`, default `0L`, same format as `selectedThemeColor`). The fork settings reuse `ThemeSeedColorSetting` and the backdrop reuses `parseThemeSeedColor`. |
@@ -335,11 +335,11 @@ The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloo
 | Lines | Purpose |
 |---|---|
 | 76–77 | Imports for `SheetReleasePolicy` and `SheetSettle`. |
-| 212, 372 | `sheetOverlay: Modifier` parameter, drawn over the sheet surface only; no-op unless the morph passes one. |
+| 212, 426 | `sheetOverlay: Modifier` parameter, drawn over the sheet surface only; no-op unless the morph passes one. |
 | T40 (`// MetroLoop: T40`) | In `morphCollapsedContainer`, when `style.transparentWhenCollapsed` is true, keeps the sheet surface fill at alpha 0 while `progress <= 0f` (so `HomeBar` shows cleanly behind the collapsed mini player) and ramps it smoothly to full opacity over `progress` in `0f..HOME_BAR_SHEET_FILL_END` (the constant shared with `HomeBarLayout.kt`) using `style.color` (`paint.base`) -> `expandedColor` as the player opens. `sheetOffset` (default 0 dp) draws the sheet that much higher and moves the drag area with it; the sheet state itself is unchanged. T41: with no mini player yet (`style == null`) a collapsed sheet draws no fill, so app start shows no blank card. |
-| 473, 655 | `releasePolicy` field on the sheet state, used instead of the stock rule when non-null. |
-| 766 | `metroLoopReleaseSettle`: the MetroLoop decision, but null (stock rule) when no policy is set or the sheet is in the dismiss zone. |
-| 793–794, 816, 818 | `rememberBottomSheetState` takes `spatialSpec` and `releasePolicy`; both default to null (stock Material behaviour) and are state keys. |
+| 528, 733 | `releasePolicy` field on the sheet state, used instead of the stock rule when non-null. |
+| 844 | `metroLoopReleaseSettle`: the MetroLoop decision, but null (stock rule) when no policy is set or the sheet is in the dismiss zone. |
+| 871–872, 894, 896 | `rememberBottomSheetState` takes `spatialSpec` and `releasePolicy`; both default to null (stock Material behaviour) and are state keys. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/MiniPlayerActions.kt` (T40)
 
@@ -364,29 +364,29 @@ The suggestions live in the same fork-only files as T56 (`shared/.../ui/metroloo
 
 | Lines | Purpose |
 |---|---|
-| 15, 58 | Imports for pressed interaction and `MetroLoopLinearTrack`. |
-| 78–80 | Opt-in parameters: `metroLoopSquiggly`, `metroLoopLinear`, `mixWindow` (0..1 range, linear track only). |
-| 105 | Branch that draws the chosen MetroLoop track while the M3 `Slider` keeps seek, drag and semantics. |
+| 15, 61 | Imports for pressed interaction and `MetroLoopLinearTrack`. |
+| 84–86 | Opt-in parameters: `metroLoopSquiggly`, `metroLoopLinear`, `mixWindow` (0..1 range, linear track only). |
+| 112 | Branch that draws the chosen MetroLoop track while the M3 `Slider` keeps seek, drag and semantics. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt` (MetroLoop morph, T12)
 
 | Lines | Purpose |
 |---|---|
-| 245–247 | Imports for the sheet motion, bloom overlay and style resolver. |
-| 253 | Imports `LocalPlayerPlatformOrNull`. |
-| 2059 | Reads the resolved MetroLoop style for the iOS player sheet. |
-| 2122 | Provides the player platform (with its mix window) into the composition. |
-| 2142 | Adds the bloom overlay; a no-op on iOS and desktop. |
+| 247–249 | Imports for the sheet motion, bloom overlay and style resolver. |
+| 268 | Imports `LocalPlayerPlatformOrNull`. |
+| 2186 | Reads the resolved MetroLoop style for the iOS player sheet. |
+| 2255 | Provides the player platform (with its mix window) into the composition. |
+| 2287 | Adds the bloom overlay; a no-op on iOS and desktop. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerArtworkBackground.kt` (T14a)
 
 | Lines | Purpose |
 |---|---|
-| 88–89 | Imports of the full-bleed transition host and source. |
-| 276 | `artworkTransition` parameter that lets the transition take over the static cover. |
-| 382, 395 | Body extracted so the normal path and the transition path draw the same background. |
-| 466 | Classic and the Ander effects take over the static cover (since T129 with its blurred continuation, one whole-screen pane); everything else keeps Metrolist's cross-fade. |
-| 825 | Made `internal` so the transition panes can load their own cover. |
+| 85–86 | Imports of the full-bleed transition host and source. |
+| 303 | `artworkTransition` parameter that lets the transition take over the static cover. |
+| 357 | Body extracted so the normal path and the transition path draw the same background. |
+| 371 | Classic and the Ander effects take over the static cover (since T129 with its blurred continuation, one whole-screen pane); everything else keeps Metrolist's cross-fade. |
+| 752 | Made `internal` so the transition panes can load their own cover. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerLayout.kt` (T22, lyrics style)
 
@@ -415,20 +415,20 @@ Merge note: the hook passes the parameters of `LyricsViewWithPosition` by positi
 
 | Lines | Purpose |
 |---|---|
-| 13–14, 18 | Imports for the mix-window types and `StateFlow`. |
-| 23 | Exposes the crossfade engine's own progress for the song-change effect transition. |
-| 37 | Declares the mix window of the current song for the progress marker; null when none is planned. |
-| 66 | Adds the `hideStatusBars` flag (status bar alone) next to `hideSystemBars`. |
-| 178 | `LocalPlayerPlatformOrNull`, so optional readers (the mix marker) never crash. |
+| 13–14, 19 | Imports for the mix-window types and `StateFlow`. |
+| 25 | Exposes the crossfade engine's own progress for the song-change effect transition. |
+| 38 | Declares the mix window of the current song for the progress marker; null when none is planned. |
+| 71 | Adds the `hideStatusBars` flag (status bar alone) next to `hideSystemBars`. |
+| 176 | `LocalPlayerPlatformOrNull`, so optional readers (the mix marker) never crash. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerProgressSlider.kt` (H10)
 
 | Lines | Purpose |
 |---|---|
-| 40, 42, 50–51 | Imports: `NoPlannedMixWindow`, `ProgressBarStyle`, the style resolver and `metroLoopMixWindowFractions`. |
-| 158 | Forwards the opt-in MetroLoop bar to the slider; Metrolist styles and the stock path are unchanged. |
-| 208–210 | Passes `metroLoopSquiggly`, `metroLoopLinear` and `mixWindow` through. |
-| 267 | `rememberMetroLoopMixWindow`: turns the platform window into 0..1 fractions; a window of another song gives null. |
+| 40, 42, 52–53 | Imports: `NoPlannedMixWindow`, `ProgressBarStyle`, the style resolver and `metroLoopMixWindowFractions`. |
+| 168 | Forwards the opt-in MetroLoop bar to the slider; Metrolist styles and the stock path are unchanged. |
+| 231–233 | Passes `metroLoopSquiggly`, `metroLoopLinear` and `mixWindow` through. |
+| 329 | `rememberMetroLoopMixWindow`: turns the platform window into 0..1 fractions; a window of another song gives null. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/PlayerScreen.kt` (T17: H3–H8, T13, T14a, T14b)
 
@@ -480,8 +480,8 @@ Merge notes:
 
 | Lines | Purpose |
 |---|---|
-| 363 | Calls `metroLoopStyleGroup(settings, host)` in the Appearance page, non-desktop block. Since T32 the lyrics style and its blur are not in it: they are on the Lyrics page (see `LyricsSettingsRegistration.kt`). |
-| 364 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the "Home page" group on Android, release and test builds alike (T90); only its picks test row is test-only. |
+| 400 | Calls `metroLoopStyleGroup(settings, host)` in the Appearance page, non-desktop block. Since T32 the lyrics style and its blur are not in it: they are on the Lyrics page (see `LyricsSettingsRegistration.kt`). |
+| 401 | T39 (`// MetroLoop: T39`): calls `metroLoopHomeGroup(settings, host)` beside `metroLoopStyleGroup`; registers the "Home page" group on Android, release and test builds alike (T90); only its picks test row is test-only. |
 | `disableAnimatedArtworkOnMobileData` switch (T36) | The description points at `metroloop_animated_artwork_mobile_data_desc` in `metroloop_strings.xml` instead of upstream's `disable_animated_artwork_on_mobile_data_desc`, which does not mention Canvas videos. One tagged line (`// MetroLoop: Canvas wording`); the title is upstream's. If a merge conflicts here, take upstream's block and re-apply the one line. The upstream string stays in `strings.xml`, unused by this switch. |
 
 ### `shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/LyricsSettingsPreview.kt` (T32, lyrics style)
@@ -491,9 +491,9 @@ The preview at the top of the Lyrics page follows the chosen lyrics style. Seven
 | Lines | Purpose |
 |---|---|
 | 58–59 | Imports of `MetroLoopLyricsPreviewNote` and `metroLoopLyricsPreview`. |
-| 179–180 | `@Suppress("ktlint")` and `val mlStyle = metroLoopLyricsPreview(...)`: the chosen style's content for the preview (Fluid, with the preview's lyrics and clock, or the playing song's), or null. The call is kept on one line on purpose (`@Suppress("ktlint")`), so a merge shows it as one line. Null for Metrolist, Kinetic, Timeline, unsynced lyrics and TVs. |
-| 184 | `MetroLoopLyricsPreviewNote()` under the "Preview" label: one note when the preview cannot show the chosen style (Kinetic and Timeline fill the whole player; any style on a TV). Draws nothing otherwise. |
-| 214–215 | A `when` branch before `else`: `mlStyle != null -> { mlStyle() }` (its closing brace is untagged), so Metrolist's `LyricsView` is not drawn while the style is. |
+| 187–188 | `@Suppress("ktlint")` and `val mlStyle = metroLoopLyricsPreview(...)`: the chosen style's content for the preview (Fluid, with the preview's lyrics and clock, or the playing song's), or null. The call is kept on one line on purpose (`@Suppress("ktlint")`), so a merge shows it as one line. Null for Metrolist, Kinetic, Timeline, unsynced lyrics and TVs. |
+| 192 | `MetroLoopLyricsPreviewNote()` under the "Preview" label: one note when the preview cannot show the chosen style (Kinetic and Timeline fill the whole player; any style on a TV). Draws nothing otherwise. |
+| 222–223 | A `when` branch before `else`: `mlStyle != null -> { mlStyle() }` (its closing brace is untagged), so Metrolist's `LyricsView` is not drawn while the style is. |
 
 Merge note: the call passes the preview's own values by position (`useCurrentLyrics`, the lyrics, agents, `provider`, `timingOffsetMs`, `position`, `currentPosition`, `positionReader`, `isPlaying`, `previewPlaying`, `playbackSpeed`, `songId`, `isCasting`, `isBuffering`, `onSeek`, and a lambda that sets `seekPosition`). If upstream renames one, the call stops compiling; pass the new name. The `key(...)` list of the `else` branch is upstream's and was not changed. Do not turn the branch into an early `return@key` inside `else`: a non-local return out of that inline composable block fails dexing for Android (`$$$$$NON_LOCAL_RETURN$$$$$`).
 
@@ -523,10 +523,10 @@ If upstream adds a reader of a locked value outside `LyricsView` (a new caption,
 
 | Lines | Purpose |
 |---|---|
-| 22 | Imports `metroLoopMixesBetweenSongs`. |
-| 259 | One call, `metroLoopBetweenSongsRow(settings, host)`, in place of Metrolist's `crossfadeEnabled` switch (that switch block is deleted here; the function re-emits it unchanged on desktop and iOS). |
-| 273–275 | Crossfade length: disabled under Automix, with the note "Automix picks the length of each transition." (Automix's planner never reads `crossfadeDuration`). |
-| 285 | Gapless (same album): enabled for crossfade or Automix. |
+| 27 | Imports `metroLoopMixesBetweenSongs`. |
+| 281 | One call, `metroLoopBetweenSongsRow(settings, host)`, in place of Metrolist's `crossfadeEnabled` switch (that switch block is deleted here; the function re-emits it unchanged on desktop and iOS). |
+| 295–297 | Crossfade length: disabled under Automix, with the note "Automix picks the length of each transition." (Automix's planner never reads `crossfadeDuration`). |
+| 307 | Gapless (same album): enabled for crossfade or Automix. |
 
 Phase B: `metroLoopBetweenSongsRow` (in `MetroLoopSettingsRegistration.kt`) adds a "Match tempo" switch (`metroloopMatchTempo`) right under the choice, only on Android and only while Automix is the selected choice (`metroLoopShowsMatchTempo`). It is off by default and sits in the Between songs group, so `PlaybackSettingsRegistration.kt` needs no change.
 
@@ -543,8 +543,8 @@ Merge notes: the function and the choice are in `MetroLoopSettingsRegistration.k
 
 | Lines | Purpose |
 |---|---|
-| 72 | Imports `ManualSkipSignal`. |
-| 1121, 1126 | Marks next and previous as manual skips, so the transition does not treat them as a track end. |
+| 74 | Imports `ManualSkipSignal`. |
+| 1154, 1159 | Marks next and previous as manual skips, so the transition does not treat them as a track end. |
 
 ### Song marks (T39)
 
@@ -927,8 +927,8 @@ Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify
 | `androidApp/build.gradle.kts` | `applicationId = brand("appId")` | The value is `com.ander.music`, from `metroloop.properties`. Tagged. |
 | `androidApp/build.gradle.kts` | `buildConfigField("String", "RELEASE_APK_NAME", ...)` and `manifestPlaceholders["appIcon"]` | The updater's asset name and the launcher icon placeholder. Tagged. |
 | `androidApp/build.gradle.kts` | `manifestPlaceholders["appLabel"]` in `release` and `debug` | `displayName` and `displayName + " Debug"`. |
-| `androidApp/build.gradle.kts` | `versionCode = 157` and the `check(... versionCodeFloor ...)` after the `android { }` block | `versionCode` only ever goes up: the build fails below `versionCodeFloor` in `metroloop.properties`, and the release workflow fails unless it is above every earlier release's code (see ci.md, Versioning). On an upstream conflict keep the higher number. |
-| `gradle.properties` | `appVersion` | `0.1.0`, MetroLoop's own version. On an upstream conflict keep ours. |
+| `androidApp/build.gradle.kts` | `versionCode = 158` and the `check(... versionCodeFloor ...)` after the `android { }` block | `versionCode` only ever goes up: the build fails below `versionCodeFloor` in `metroloop.properties`, and the release workflow fails unless it is above every earlier release's code (see ci.md, Versioning). On an upstream conflict keep the higher number. |
+| `gradle.properties` | `appVersion` | `1.0.0`, MetroLoop's own version. On an upstream conflict keep ours. |
 | `androidApp/src/main/AndroidManifest.xml` | `<application android:icon>` and the four `activity-alias` entries that used `@mipmap/ic_launcher` (`.MainActivityOriginal`, `.MainActivityDynamicBg`, `.MainActivityDefault`, `.MainActivityDynamic`) | `android:icon="${appIcon}"`, from `metroloop.properties`. The themed alternatives in the icon picker keep their own icons. After an upstream merge, check that no alias went back to `@mipmap/ic_launcher`. |
 | `androidApp/src/main/kotlin/com/metrolist/android/update/AppUpdateManager.kt` | `PREFERRED_APK_NAMES`, `GitHubRelease.versionCode`, `isNewerThanInstalled`, the release sort | Tagged. `BuildConfig.RELEASE_APK_NAME` is first in `PREFERRED_APK_NAMES`. A release is newer when its versionCode (read from the release body marker `<!-- metroloop-version-code: N -->`) is higher than `BuildConfig.VERSION_CODE`; the decision is in the fork-only `shared/.../update/MetroLoopUpdatePolicy.kt` and falls back to the version name when a release has no marker. |
 | `shared/src/commonMain/composeResources/values*/strings.xml` | many | T132: written by `scripts/metroloop/rebrand_strings.py`; never hand-edit or hand-resolve them (see below). |
@@ -989,6 +989,25 @@ powershell -NoProfile -File C:\dev\scripts\gradle-locked.ps1 -WorkDir <dir> -Log
 `<dir>` is the worktree and `<name>` the log name for that run.
 
 Known Windows-only failures, unrelated to MetroLoop code: `CredentialPersistenceTest`, `LegacyDownloadImportTest` and `LegacyPlaylistCoverRecoveryTest`. Check they are the only failures before treating the gate as passed.
+
+## Merge notes (upstream sync 2026-12-26, T150)
+
+Upstream `d5c980ec6`, 113 commits after `29285c20a`. What was not a plain "keep the hook, take the rest":
+
+- **Metrolist's Mix (beta, #6793, #6825) is switched off.** It is a second automatic mixer beside Ander's Automix. `Automix.isSupported` in `Automix.jvm.kt` is false and `MixedPlaylists.isMixed` and `hasAny` check it, so the playlist toggle, the menu row, the transition chips, the analysis and the mobile data row never show or run. The code, the beat model and database version 73 stay, so later merges and backups keep working. To offer it, return true there and settle which mixer wins when both are on.
+- **`AndroidQueueTransitions.kt`:** upstream's `mixingOrigin` and `armedAutomix` paths sit beside Ander's plan. Ander's plan is asked first. The "another device plays" checks are `remote.isFollowing` now (#6768): a linked phone that plays by itself still mixes.
+- **`PcmCrossfade.Fade`** has upstream's shape (`outgoing`, `outgoingSpeed`, `gains`) and carries both of Ander's rates and the plan's curve. The hook count of `ExoPlaybackPlayer.kt` fell because upstream passes these itself.
+- **Home title (#6759):** Metrolist puts its logo, with a hat in December, and the app name in Home's title. Ander keeps the word "Home" in `MetrolistApp.kt` and `MobileApp.kt` (`MetroLoop: T150`). `HomeTitle.kt` is unused.
+- **App icons (#6736, #6783, Christmas):** upstream's shared icon list, its alias generator and the Christmas icon are not taken. Kept from it: one atomic alias switch on Android 13 and later in `IconUtils.kt`.
+- **`miniPlayerTargetContentInset` in `MetrolistApp.kt`:** pages now get the resting inset, not one per frame (#6796). The Ander home bar and the sideways bar have their own branches there. Keep them in step with `miniPlayerContentInset`.
+- **`PlayerWindowEffects` in `PlayerScreen.kt`** moved below the queue sheet state (#6669). The T14b `hideStatusBars` argument moved with it.
+- **Song info while swiping the cover (#6746)** follows `slideEnabled`: without the slide there is no pane and no card.
+- **`PlayerArtworkBackground.kt`:** upstream removed the fitted layout for wide covers and `favoriteBounds` (#6788), so T14a's early `return@artworkContent` is gone.
+- **Lyrics menu:** upstream has one translation switch (#6658). T140's rule is in `LyricsMenu.kt` now: no setup row while AI translation is off.
+- **Scrobbling page (#6808):** rebuilt by upstream with a main switch and every service. T107 is one loop over `offeredScrobblers`.
+- **Swipe rows (#6834):** `SwipeGestureHandler` lost its `shape` parameter. The library provides `LocalSwipeRowShape` (public for this) with `libraryCellShape()`.
+- **Discord:** the client name sent at sign-in is "Ander" (`DiscordGateway.kt`, tagged).
+- **`update-ai-models.yml`** pushes to main every month upstream. Here it only runs in Metrolist's repository.
 
 ## Names versus stored data (T19)
 
