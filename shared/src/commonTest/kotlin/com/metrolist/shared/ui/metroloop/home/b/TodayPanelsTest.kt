@@ -251,4 +251,13 @@ class TodayPanelsTest {
         assertEquals(2, wideFit.maxLines)
         assertTrue(wideFit.maxLines * panelOneLineFloor <= wideAvailable)
     }
+
+    @Test
+    fun aBreakInsideAWordCountsAsSplit() {
+        assertTrue(splitsAWord("Saltglass", listOf(8)))
+        assertFalse(splitsAWord("Glass Weather", listOf(6)))
+        assertFalse(splitsAWord("Half-light", listOf(5)))
+        assertFalse(splitsAWord("Saltglass", emptyList()))
+        assertFalse(splitsAWord("夜に駆ける", listOf(2)))
+    }
 }

@@ -237,6 +237,20 @@ fun todayTap(pick: TodayPick): TodayTap =
         is PlaylistItem, is PodcastItem, is BrowseItem -> TodayTap.OPEN_PLAYLIST
     }
 
+/**
+ * T153: whether one of the line breaks at [lineEnds] falls inside a word of [title], as "Saltglas / s" does. A break
+ * after a space or a hyphen is a normal one, and scripts written without spaces (Thai, Chinese, Japanese) may break anywhere.
+ */
+fun splitsAWord(
+    title: String,
+    lineEnds: List<Int>,
+): Boolean =
+    lineEnds.any { end ->
+        end in 1 until title.length && title[end - 1].isSpacedLetter() && title[end].isSpacedLetter()
+    }
+
+private fun Char.isSpacedLetter() = isLetterOrDigit() && (this < '\u0E00' || this in '\u1E00'..'\u1FFF')
+
 /** Largest title size for [spot] down to [PANEL_TITLE_MIN_SP] where [fits] holds; flags ellipsis if the floor still overflows. */
 fun fitPanelTitle(
     spot: PanelSpot,
