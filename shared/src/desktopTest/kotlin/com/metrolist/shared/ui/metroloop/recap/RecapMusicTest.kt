@@ -36,6 +36,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
 import kotlin.test.Test
@@ -144,6 +145,7 @@ class RecapMusicTest {
         private val test: TestScope,
         ownPlaying: Boolean,
         blend: SoundtrackBlend,
+        clock: TimeSource = TimeSource.Monotonic,
     ) {
         val state = MutableStateFlow(PlaybackUiState(currentSong = own, isPlaying = ownPlaying, queue = listOf(own)))
         var commands = 0L
@@ -226,6 +228,7 @@ class RecapMusicTest {
                     ends += ended
                     Voice().also { voices += it }
                 },
+                clock,
             ).also { it.setAllowed(true) }
         val sound = RecapSound()
         val music = RecapMusic(soundtrack, controller, blend, sound) { phoneBusy }
@@ -1404,6 +1407,136 @@ class RecapMusicTest {
             assertFalse(music.playing)
             assertEquals(emptyList(), sounding)
             assertFalse(music.storyWaits)
+        }
+
+    /** On the test's own clock, with a blend of two seconds; [blend] starts the next song on a beat. */
+    private fun timed(
+        blend: SoundtrackBlend = RecapBlend(2_000, null),
+        test: Story.() -> Unit,
+    ) = runTest { Story(this, false, blend, testTimeSource).test() }
+
+    private fun Story.turnsByItself() {
+        music.turns(early = true)
+        soundtrack.selectChapter(1, false)
+    }
+
+    /** The page turns 1.3 seconds after the song was asked for. */
+    @Test
+    fun theBlendIsHalfDoneWhenThePageTurnsByItself() =
+        timed {
+            open()
+            turnsByItself()
+            passes(290)
+            assertEquals(listOf("first"), sounding)
+            passes(30)
+            assertEquals(listOf("first", "second"), sounding)
+            passes(980)
+            for (voice in voices) assertEquals(0.71f, voice.loudness, 0.04f)
+            music.turns(early = false)
+            soundtrack.selectChapter(1, false)
+            passes(1_100)
+            assertEquals(listOf("second"), sounding)
+            assertEquals(1f, voices.last().loudness)
+            assertEquals(2, voices.size)
+        }
+
+    @Test
+    fun beforeAPageThatTurnsByItselfThereIsTimeForABeat() {
+        timed(OnTheBeat(590, 2_000)) {
+            open()
+            turnsByItself()
+            passes(580)
+            assertEquals(listOf("first"), sounding)
+            passes(20)
+            assertEquals(listOf("first", "second"), sounding)
+        }
+        // One that is too far off is not waited for; the blend is then in the middle all the same.
+        timed(OnTheBeat(610, 2_000)) {
+            open()
+            turnsByItself()
+            passes(290)
+            assertEquals(listOf("first"), sounding)
+            passes(20)
+            assertEquals(listOf("first", "second"), sounding)
+        }
+    }
+
+    @Test
+    fun afterATapABeatIsWaitedForOnlyBriefly() {
+        for ((beat, waits) in listOf(400L to true, 410L to false, 1_400L to false)) {
+            timed(OnTheBeat(beat, 2_000)) {
+                open()
+                music.turns(early = false)
+                soundtrack.selectChapter(1, false)
+                passes(1)
+                assertEquals(if (waits) listOf("first") else listOf("first", "second"), sounding, "$beat")
+                passes(400)
+                assertEquals(listOf("first", "second"), sounding, "$beat")
+            }
+        }
+    }
+
+    /** Paused before the next song sounds, and in the middle of the blend; the page turns meanwhile or not. */
+    @Test
+    fun aPauseInTheEarlySecondLeavesNoHalfBlend() {
+        for (after in listOf(100L, 800L)) {
+            for (turned in listOf(false, true)) {
+                timed {
+                    open()
+                    turnsByItself()
+                    passes(after)
+                    music.tap()
+                    passes(60)
+                    val levels = voices.map { it.loudness }
+                    passes(10_000)
+                    assertEquals(emptyList(), sounding, "$after $turned")
+                    assertEquals(levels, voices.map { it.loudness }, "$after $turned")
+                    if (turned) {
+                        music.turns(early = false)
+                        soundtrack.selectChapter(1, false)
+                    }
+                    music.tap()
+                    passes(3_500)
+                    assertEquals(listOf("second"), sounding, "$after $turned")
+                    assertEquals(1f, voices.last().loudness, "$after $turned")
+                }
+            }
+        }
+    }
+
+    /** The user turns back in the early second. */
+    @Test
+    fun turningBackInTheEarlySecondEndsOnThatPagesSong() {
+        songs = songs + song("third")
+        timed {
+            open()
+            soundtrack.selectChapter(1, false)
+            passes(2_500)
+            music.turns(early = true)
+            soundtrack.selectChapter(2, false)
+            passes(800)
+            music.turns(early = false)
+            soundtrack.selectChapter(0, false)
+            passes(3_000)
+            assertEquals(listOf("first"), sounding)
+            assertEquals(1f, voices.last().loudness)
+        }
+    }
+
+    /** Its page still shows while the next song comes in; the button must not start the user's own player then. */
+    @Test
+    fun theLeadSongsButtonIsTheStorysOwnInTheEarlySecondToo() =
+        timed {
+            open()
+            turnsByItself()
+            passes(500)
+            assertTrue(music.plays(song("first")))
+            assertTrue(music.tapLead(song("first")))
+            assertFalse(music.playing)
+            assertTrue(music.tapLead(song("first")))
+            passes(3_000)
+            assertEquals(listOf("second"), sounding)
+            assertFalse(music.plays(song("first")))
         }
 
     /** The song that ended is no longer paused by the user, but a call still keeps the story silent. */

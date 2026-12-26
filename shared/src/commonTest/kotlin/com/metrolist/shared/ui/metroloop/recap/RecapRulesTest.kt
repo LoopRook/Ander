@@ -89,6 +89,27 @@ class RecapRulesTest {
         assertEquals((1..50).map { "s$it" } + listOf("s61", "s70", "other"), songs)
     }
 
+    /** The blend is two seconds (the owner's ears, 2026-12-25), and about half of it is heard before the page turns. */
+    @Test
+    fun theNextSongIsAskedForALittleBeforeThePageTurns() {
+        assertEquals(2_000L, BLEND_MS)
+        assertEquals(1_300L, RECAP_EARLY_MS)
+
+        fun dueWith(
+            leftMs: Float,
+            pageMs: Int,
+            reading: Boolean = false,
+        ) = recapSongIsDue(1f - leftMs / pageMs / (if (reading) 4 else 1), reading, pageMs)
+        for (pageMs in listOf(8_000, 12_000, 14_000)) {
+            for (reading in listOf(false, true)) {
+                assertEquals(false, dueWith(1_320f, pageMs, reading), "$pageMs $reading")
+                assertEquals(true, dueWith(1_280f, pageMs, reading), "$pageMs $reading")
+            }
+        }
+        // Read slowly, the same place on the page is still far from its end.
+        assertEquals(false, recapSongIsDue(1f - 1_280f / 12_000, reading = true, pageMs = 12_000))
+    }
+
     @Test
     fun aPageGoesOnWhereItWasHeld() {
         assertEquals(12_000, recapTimeLeft(0f, reading = false, pageMs = 12_000))

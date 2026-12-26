@@ -736,8 +736,11 @@ song the story plays.
   Last.fm plays that come later are kept in memory for the next opening. Release years on the phone are read before the story opens
   (`ReleaseYears.kt`, moved out of `WrappedScreen.kt` and shared by both looks). A listening age or personality that needs YouTube's
   years may still come in just before the last page, if the story has not got that far.
-- **Music.** The first page waits up to 8 seconds for its song; not when music cannot start. A song's blend begins when the page turn is
-  decided: at the tap, or when a swipe is let go and will reach the page. Analysis that is already saved is looked up first, for at
+- **Music.** The first page waits up to 8 seconds for its song; not when music cannot start. A blend lasts 2 seconds (the owner's
+  ears, 2026-12-25). Before a page turns by itself it starts about half of that earlier (`RECAP_EARLY_MS`, `turnsEarly`), on a beat at
+  0.7 to 1.3 seconds before the turn, so both pages have about as much of it. What is left of the page counts, so holding or reading
+  moves it too; a blend that has begun is finished, and the page follows. After a tap or a swipe it starts at once, or on a beat that is
+  at most 0.4 seconds away (`BEAT_WAIT_MS`). Analysis that is already saved is looked up first, for at
   most 0.3 seconds. The last page's song plays to its end, fades out and rests; it does not repeat. The button on the top song's cover
   pauses the story's music while that plays the song, and lets it go on while it is paused on it. During a call nothing starts by itself. Albums choose their song by the artists' rules (T145).
 - **Page times** are in `recapPageMs`: 8, 12 or 14 seconds. With animations off or TalkBack on, only the user turns pages. TalkBack reads
@@ -754,7 +757,7 @@ song the story plays.
 |---|---|---|
 | `shared/.../ui/wrapped/WrappedScreen.kt` | `// MetroLoop: T148` | Takes the story from the visit, tells the soundtrack the page the story is on its way to, and has `keepAwake` and `openPlaylist`. The release-year lookup is in `ReleaseYears.kt`; three helpers are internal instead of private. |
 | `shared/.../ui/wrapped/ReleaseYears.kt` | New | Metrolist's own release-year lookup, moved out of `WrappedScreen.kt` in two halves: `localReleaseYears` (the phone) and `withFetched` (YouTube). |
-| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T148` | `places` can be handed in; `restsAtEnd` with `rested` and `mayWake`, `startOver()`, `pageSong`, `SoundtrackBlend.lookUp` and `durationMs()`. All off in Metrolist's Wrapped. |
+| `shared/.../ui/wrapped/WrappedSoundtrack.kt`, `WrappedAudioPlayer.android.kt` | `// MetroLoop: T148` | `places` can be handed in; `restsAtEnd` with `rested` and `mayWake`, `startOver()`, `turnsEarly`, `clock` (for tests), `pageSong`, `SoundtrackBlend.lookUp` and `durationMs()`. All off in Metrolist's Wrapped. |
 | `androidApp/.../ui/screens/settings/StatsScreen.kt` | `// MetroLoop: T148` | Keeps the screen on and opens the playlist. |
 
 ### T134: the Ander player on a phone held sideways (upstream hooks)

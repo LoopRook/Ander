@@ -269,7 +269,10 @@ internal fun AnderRecap(
                 }
             },
         watchAgain = { scope.launch { music.startOver { inFront } } },
-        onTurn = onTurn,
+        onTurn = { page, early ->
+            music.turns(early)
+            onTurn(page)
+        },
         screenReader = screenReader,
         onEnded = { ended = it },
     )
@@ -296,8 +299,8 @@ internal fun RecapPages(
     nowPlaying: RecapNowPlaying? = null,
     /** T148: starts the story over; on the last page it stands where Share is on the others. */
     watchAgain: (() -> Unit)? = null,
-    /** T148: hears of the page the story is on its way to, as soon as that is decided. */
-    onTurn: (Int) -> Unit = {},
+    /** T148: hears of the page the story is on its way to, as soon as that is decided; early, before one that turns by itself. */
+    onTurn: (page: Int, early: Boolean) -> Unit = { _, _ -> },
     /** T148: with a screen reader on, only the user turns the pages. */
     screenReader: Boolean = false,
     /** T148: whether the last page has had its time. */
@@ -310,10 +313,13 @@ internal fun RecapPages(
 
     val decided by rememberUpdatedState(onTurn)
     // Without a tap or a swipe too, such as when a page comes or goes.
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { decided(it) } }
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { decided(it, false) } }
+
+    // The page whose next song was already told of, before it turned by itself.
+    var earlyFrom by remember { mutableStateOf<Int?>(null) }
 
     fun moveTo(page: Int) {
-        decided(page)
+        decided(page, false)
         scope.launch {
             if (animationsOn) pager.animateScrollToPage(page, animationSpec = slide) else pager.scrollToPage(page)
         }
@@ -347,10 +353,24 @@ internal fun RecapPages(
             progressChapter = settled
             progress.snapTo(0f)
             onEnded(false)
+            earlyFrom = null
+        }
+        // The page will not turn by itself after all, so it keeps its song.
+        if (!turnsPages && earlyFrom != null) {
+            earlyFrom = null
+            decided(pager.settledPage, false)
         }
         // As in Metrolist's Wrapped: the pages move on by themselves, a finger holds one, and reading further down slows it.
         if (!turnsPages || waiting || pager.isScrollInProgress || settled == null) return@LaunchedEffect
-        progress.animateTo(1f, tween(recapTimeLeft(progress.value, reading, recapPageMs(settled)), easing = LinearEasing))
+        val pageMs = recapPageMs(settled)
+        val slowly = reading
+        progress.animateTo(1f, tween(recapTimeLeft(progress.value, slowly, pageMs), easing = LinearEasing)) {
+            // A song that has begun to come in is not taken back when the page is held now: the page follows it.
+            if (earlyFrom == null && pager.settledPage < chapters.lastIndex && recapSongIsDue(value, slowly, pageMs)) {
+                earlyFrom = pager.settledPage
+                decided(pager.settledPage + 1, true)
+            }
+        }
         if (pager.settledPage < chapters.lastIndex) moveTo(pager.settledPage + 1) else onEnded(true)
     }
     val formatter = rememberStatisticsFormatter()
@@ -400,7 +420,13 @@ internal fun RecapPages(
             // The next page is drawn before it slides in.
             beyondViewportPageCount = 1,
             key = { chapters[it].name },
-            flingBehavior = remember(fling, pager) { TellingFling(fling, pager) { decided(it) } },
+            flingBehavior =
+                remember(fling, pager) {
+                    TellingFling(fling, pager) {
+                        // A swipe that is given up just before the page turns by itself leaves the next song coming in.
+                        if (it == earlyFrom) decided(it + 1, true) else decided(it, false)
+                    }
+                },
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.Top,
         ) { index ->

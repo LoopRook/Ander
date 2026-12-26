@@ -68,6 +68,7 @@ class RecapPagesTest {
 
     /** T148: the pages the story said it was on its way to, and whether it had its time. */
     private val turns = mutableListOf<Int>()
+    private val earlyTurns = mutableListOf<Int>()
     private var ended = false
     private var again = 0
     private var screenReader by mutableStateOf(false)
@@ -185,6 +186,7 @@ class RecapPagesTest {
             for (animationsOn in listOf(true, false)) {
                 story = story(chapters)
                 turns.clear()
+                earlyTurns.clear()
                 animated = animationsOn
                 val look = resolveHomeLook(HomeLookInput(style = style, cover = Color(0xFF9FA8B8)))
                 clock {
@@ -212,7 +214,10 @@ class RecapPagesTest {
                                     onBack = {},
                                     shareImage = ::share,
                                     nowPlaying = nowPlaying,
-                                    onTurn = { if (turns.lastOrNull() != it) turns += it },
+                                    onTurn = { page, early ->
+                                        if (early) earlyTurns += page
+                                        if (turns.lastOrNull() != page) turns += page
+                                    },
                                     screenReader = screenReader,
                                     onEnded = { ended = it },
                                     watchAgain = { again++ },
@@ -524,6 +529,148 @@ class RecapPagesTest {
             val (second, third) = listOf(1.5f, 2.5f).map { pixels[(20 + 352 / 15f * it).toInt(), 47] }
             assertTrue(second.red < 0.2f, "$second")
             assertTrue(third.red > 0.4f, "$third")
+        }
+
+    // ---- the next song comes in a little before a page turns by itself ----
+
+    private val threePages = listOf(RecapChapter.TIME, RecapChapter.TRACKS, RecapChapter.SUMMARY)
+
+    /** With animations, on a clock of its own. */
+    private fun openTimed(test: suspend Page.() -> Unit) {
+        ownClock = true
+        open(threePages, clock = { runTest(timeout = 2.minutes) { it() } }) { if (animated) test() }
+    }
+
+    /** How long it takes until [done]. */
+    private suspend fun Page.until(done: () -> Boolean): Long {
+        var ms = 0L
+        while (!done()) {
+            check(ms < 20_000) { "It never came" }
+            run(FRAME_MS)
+            ms += FRAME_MS
+        }
+        return ms
+    }
+
+    private fun assertAbout(
+        expected: Long,
+        ms: Long,
+    ) = assertTrue(ms in expected - 60..expected + 60, "$ms and not about $expected")
+
+    @Test
+    fun theNextSongIsToldOfBeforeThePageTurnsByItself() =
+        openTimed {
+            // The page has shown for 200 ms already.
+            assertAbout(6_500, until { earlyTurns.isNotEmpty() })
+            assertEquals(listOf(1), earlyTurns)
+            assertAbout(1_300, until { pager.isScrollInProgress })
+            run(800)
+            on(RecapChapter.TRACKS)
+            assertEquals(listOf(1), earlyTurns)
+            assertEquals(1, turns.last())
+            // The last page has no next one.
+            goTo(RecapChapter.SUMMARY)
+            run(12_500)
+            assertTrue(ended)
+            assertEquals(listOf(1), earlyTurns)
+        }
+
+    @Test
+    fun aPageThatIsHeldHoldsTheNextSongToo() =
+        openTimed {
+            run(3_000)
+            finger(PointerEventType.Press, 200f)
+            run(9_000)
+            assertEquals(emptyList(), earlyTurns)
+            finger(PointerEventType.Release, 200f)
+            assertAbout(3_500, until { earlyTurns.isNotEmpty() })
+            assertAbout(1_300, until { pager.isScrollInProgress })
+        }
+
+    /** The song that has begun to come in stays, and the page follows it when the finger is gone. */
+    @Test
+    fun aHoldInTheEarlySecondChangesTheSongOnlyOnce() =
+        openTimed {
+            until { earlyTurns.isNotEmpty() }
+            val told = turns.toList()
+            run(400)
+            finger(PointerEventType.Press, 200f)
+            run(6_000)
+            on(RecapChapter.TIME)
+            finger(PointerEventType.Release, 200f)
+            assertAbout(900, until { pager.isScrollInProgress })
+            run(800)
+            on(RecapChapter.TRACKS)
+            assertEquals(told, turns)
+            assertEquals(listOf(1), earlyTurns)
+        }
+
+    @Test
+    fun aSwipeGivenUpInTheEarlySecondChangesNoSongBack() =
+        openTimed {
+            until { earlyTurns.isNotEmpty() }
+            val told = turns.toList()
+            finger(PointerEventType.Press, 300f)
+            for (x in 280 downTo 220 step 20) finger(PointerEventType.Move, x.toFloat())
+            for (x in 240..300 step 20) finger(PointerEventType.Move, x.toFloat())
+            run(300)
+            finger(PointerEventType.Release, 300f)
+            run(300)
+            on(RecapChapter.TIME)
+            assertEquals(told, turns)
+            run(2_500)
+            on(RecapChapter.TRACKS)
+            assertEquals(told, turns)
+        }
+
+    /** The finger lets go towards the page before, then takes the page back: the next song goes on coming in. */
+    @Test
+    fun aSwipeBackThatIsCaughtInTheEarlySecondLeavesTheNextSong() =
+        openTimed {
+            goTo(RecapChapter.TRACKS)
+            until { earlyTurns.isNotEmpty() }
+            finger(PointerEventType.Press, 100f)
+            for (x in 120..240 step 20) finger(PointerEventType.Move, x.toFloat())
+            finger(PointerEventType.Release, 240f)
+            run(32)
+            assertEquals(0, turns.last())
+            finger(PointerEventType.Press, 300f)
+            for (x in 280 downTo 100 step 20) finger(PointerEventType.Move, x.toFloat())
+            run(300)
+            finger(PointerEventType.Release, 100f)
+            run(300)
+            on(RecapChapter.TRACKS)
+            assertEquals(2, turns.last())
+        }
+
+    @Test
+    fun aTapBackInTheEarlySecondGoesBack() =
+        openTimed {
+            goTo(RecapChapter.TRACKS)
+            until { earlyTurns.isNotEmpty() }
+            assertEquals(listOf(2), earlyTurns)
+            finger(PointerEventType.Press, 20f)
+            finger(PointerEventType.Release, 20f)
+            until { pager.isScrollInProgress }
+            until { !pager.isScrollInProgress }
+            on(RecapChapter.TIME)
+            assertEquals(0, turns.last())
+            // The page has its whole time again, and the next song its place in it.
+            assertAbout(6_700, until { earlyTurns.size == 2 })
+            assertEquals(listOf(2, 1), earlyTurns)
+        }
+
+    /** Now only the user turns pages, so the page's own song comes back. */
+    @Test
+    fun aScreenReaderInTheEarlySecondBringsThePagesSongBack() =
+        openTimed {
+            until { earlyTurns.isNotEmpty() }
+            screenReader = true
+            run(200)
+            assertEquals(0, turns.last())
+            run(3_000)
+            on(RecapChapter.TIME)
+            screenReader = false
         }
 
     /** On a clock of its own, which the drawn frames move, so that a slow computer changes nothing. */

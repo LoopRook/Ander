@@ -127,7 +127,7 @@ internal class RecapBlend(
 }
 
 /** The length of the blend; the only place that sets it. */
-internal const val BLEND_MS = 2_500L
+internal const val BLEND_MS = 2_000L
 private const val LOOK_UP_MS = 300L
 private const val MAX_START_DELAY_MS = 400L
 

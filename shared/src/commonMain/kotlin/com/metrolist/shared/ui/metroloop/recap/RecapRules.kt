@@ -14,6 +14,7 @@ import com.metrolist.shared.ui.metroloop.home.a.HomeASection
 import com.metrolist.shared.ui.metroloop.home.b.HomeBPart
 import com.metrolist.shared.ui.metroloop.home.b.HomeBSection
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.wrapped.EARLY_BEAT_WAIT_MS
 import com.metrolist.shared.ui.wrapped.ListeningAgeData
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -112,6 +113,19 @@ fun recapTimeLeft(
     reading: Boolean,
     pageMs: Int,
 ): Int = ((1f - progress.coerceIn(0f, 1f)) * pageMs * if (reading) READING_SLOWDOWN else 1).toInt()
+
+/**
+ * How long before a page turns by itself the next song is asked for. Its blend starts on a beat around half its length before the
+ * turn, so both pages have about as much of it.
+ */
+internal const val RECAP_EARLY_MS = (BLEND_MS + EARLY_BEAT_WAIT_MS) / 2
+
+/** Whether the next song is due: what is left of the page counts, so a page that is held or read slowly moves it too. */
+internal fun recapSongIsDue(
+    progress: Float,
+    reading: Boolean,
+    pageMs: Int,
+): Boolean = recapTimeLeft(progress, reading, pageMs) <= RECAP_EARLY_MS
 
 /** How long [chapter] stays before the next one comes (the owner's times, T148): one number, a list, or a full page to read. */
 internal fun recapPageMs(chapter: RecapChapter): Int =

@@ -267,12 +267,20 @@ internal class RecapMusic(
         kept.away = if (goesOn) controller.playbackCommandGeneration else null
     }
 
+    /** T148: the story is about to say which page comes next; [early] when that page comes by itself, a moment later. */
+    fun turns(early: Boolean) {
+        soundtrack.turnsEarly = early
+    }
+
     /** T148: the story's music plays [lead]. */
-    fun plays(lead: SongItem): Boolean = playing && soundtrack.pageSong?.id == lead.id
+    fun plays(lead: SongItem): Boolean = playing && isOn(lead)
+
+    /** A song that gives way to the next page's is still on while it is the louder one. */
+    private fun isOn(lead: SongItem): Boolean = soundtrack.pageSong?.id == lead.id || soundtrack.playingSong?.id == lead.id
 
     /** T148: [lead]'s own button pauses the story's music or lets it go on; false when that music is not playing [lead]. */
     fun tapLead(lead: SongItem): Boolean {
-        if (soundtrack.pageSong?.id != lead.id) return false
+        if (!isOn(lead)) return false
         tap()
         return true
     }

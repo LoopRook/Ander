@@ -80,6 +80,7 @@ class WrappedSoundtrack internal constructor(
     // MetroLoop: T136 what the files and the sound come from; tests bring their own.
     private val openLibrary: (() -> Unit) -> WrappedAudioLibrary = ::createWrappedAudioLibrary,
     private val openPlayer: (() -> Unit, () -> Unit, () -> Unit, Float) -> WrappedAudioPlayer = ::createWrappedAudioPlayer,
+    private val clock: TimeSource = TimeSource.Monotonic, // MetroLoop: T148 what a blend is timed by; tests bring their own
 ) {
     var enabled by mutableStateOf(false)
         private set
@@ -127,6 +128,9 @@ class WrappedSoundtrack internal constructor(
 
     /** MetroLoop: T148 whether a song that rests may give way to a page's song by itself; not during a call. */
     internal var mayWake: () -> Boolean = { true }
+
+    /** MetroLoop: T148 the page has not turned yet but will soon, by itself, so there is time to find a beat. */
+    internal var turnsEarly = false
 
     /** MetroLoop: T148 how loud the last song still is as it fades out. */
     private var endGain = 1f
@@ -591,6 +595,7 @@ class WrappedSoundtrack internal constructor(
         if (restart) places.remove(sessionSongs[index].id) // MetroLoop: T145 it has played to its end
         val outgoingFrom = outgoingGain // MetroLoop: T139 below 1 only when a blend was interrupted
         val turnedInSilence = paused // MetroLoop: T139
+        val early = turnsEarly // MetroLoop: T148
         excerptJob?.cancel()
         transitionJob =
             scope.launch {
@@ -669,7 +674,10 @@ class WrappedSoundtrack internal constructor(
                     current.prepare(path)
                     loading = false
                     val previous = player
-                    val onBeat = blend?.let { startInto(it, current, previous, sessionSongs[index].id, turnedInSilence) } // MetroLoop: T139
+                    // MetroLoop: T139
+                    val onBeat = blend?.let { startInto(it, current, previous, sessionSongs[index].id, turnedInSilence, early) }
+                    // MetroLoop: T148 without a beat the blend still starts in the middle of the time there was for one
+                    if (early && onBeat == null && previous != null && !(turnedInSilence && paused)) delay(EARLY_BEAT_WAIT_MS / 2)
                     // MetroLoop: T139 a page turned while paused swaps the songs unheard; any other change waits for the music to go on.
                     val unheard = turnedInSilence && paused
                     if (previous != null && !unheard) whilePaused()
@@ -683,7 +691,7 @@ class WrappedSoundtrack internal constructor(
                         keepPlace(previous, activeIndex, activeVoice) // MetroLoop: T145
                         previous?.close()
                     } else if (previous != null) {
-                        var start = TimeSource.Monotonic.markNow()
+                        var start = clock.markNow()
                         var before = 0L // MetroLoop: T139 how much of the blend was heard before a pause
                         var seenPauses = pauses
                         val length = (blend?.lengthMs ?: 800L).toFloat()
@@ -694,7 +702,7 @@ class WrappedSoundtrack internal constructor(
                                 measured = true
                                 whilePaused()
                                 seenPauses = pauses
-                                start = TimeSource.Monotonic.markNow()
+                                start = clock.markNow()
                             }
                             val elapsed = before + start.elapsedNow().inWholeMilliseconds
                             val progress = (elapsed / length).coerceIn(0f, 1f)
@@ -756,6 +764,7 @@ class WrappedSoundtrack internal constructor(
         playing: WrappedAudioPlayer?,
         songId: String,
         turnedInSilence: Boolean,
+        early: Boolean,
     ): Long? {
         // MetroLoop: T145 a song that was heard before goes on at its place
         val from = places[songId]?.let { blend.resumeMs(songId, it) } ?: blend.startMs(songId) ?: return null
@@ -771,6 +780,7 @@ class WrappedSoundtrack internal constructor(
                 continue
             }
             val wait = playing.positionMs()?.let { blend.waitMs(playingId, it) } ?: return null
+            if (wait > (if (early) EARLY_BEAT_WAIT_MS else BEAT_WAIT_MS)) return null // MetroLoop: T148
             delay(wait)
             if (seenPauses == pauses) return from
         }
@@ -883,6 +893,10 @@ private const val OPENING_TRIES = 3
 
 /** MetroLoop: T148 how long the last song fades out before its end. */
 private const val END_FADE_MS = 3_000L
+
+/** MetroLoop: T148 how far off a beat may be that the next song waits for: after a tap or a swipe, and before a page turns by itself. */
+internal const val BEAT_WAIT_MS = 400L
+internal const val EARLY_BEAT_WAIT_MS = 600L
 
 /** MetroLoop: T139 a new song has found its pace this long after its start. */
 private const val SETTLED_MS = 700L
