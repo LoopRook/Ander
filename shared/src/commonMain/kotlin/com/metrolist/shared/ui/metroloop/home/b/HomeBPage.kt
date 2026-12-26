@@ -272,7 +272,7 @@ fun HomeBPage(
                 val drawCard: @Composable () -> Unit = {
                     if (recapCard != null && recapPlace != null) {
                         val cardTop = metrics.dp(recapPlace.top + placement.statusShift)
-                        RecapCardSlate(recapCard, look, rememberRecapSizes(pageWidth), Modifier.offset(y = cardTop))
+                        RecapCardSlate(recapCard, look, rememberRecapSizes(pageWidth, look.style), Modifier.offset(y = cardTop))
                     }
                 }
                 if (placement.sections.none { it.section.part == HomeBPart.MIX }) drawCard()

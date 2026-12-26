@@ -83,11 +83,13 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_mix_see_songs
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeMixLook
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_WIDTH
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
@@ -403,6 +405,7 @@ private fun MixTitle(
     titleEnd: Float?,
 ) {
     val font = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     // MetroLoop: T138 sideways the line under the title is close below it, so there the title does not follow the text size.
     val fixed = pose.titleFixed && leader != null
     val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
@@ -421,7 +424,7 @@ private fun MixTitle(
         title,
         modifier = Modifier.offset(metrics.dp(pose.titleLeft), metrics.dp(pose.titleTop)),
         color = look.ink,
-        fontFamily = font,
+        fontFamily = titleFamily,
         fontWeight = FontWeight.Bold,
         fontSize = titleSp.sp,
         lineHeight = titleSp.sp,
@@ -457,6 +460,7 @@ private fun MixInfoPanel(
     onSeeSongs: () -> Unit,
 ) {
     val font = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     // MetroLoop: T138 the lower sideways panel grows upwards with the phone's text size; the big number stays as drawn.
     val textFactor = sidewaysTextFactor(LocalDensity.current.fontScale, metrics.scale)
     val numberSp = if (pose.infoGrow > 0f) sidewaysFixedSp(pose.infoSp, textFactor) else pose.infoSp
@@ -485,7 +489,7 @@ private fun MixInfoPanel(
         Text(
             counts.first.toString(),
             color = PanelInk,
-            fontFamily = font,
+            fontFamily = titleFamily,
             fontWeight = FontWeight.Bold,
             fontSize = numberSp.sp,
             lineHeight = numberSp.sp,

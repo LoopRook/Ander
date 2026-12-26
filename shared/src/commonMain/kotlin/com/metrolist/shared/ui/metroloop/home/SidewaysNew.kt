@@ -96,11 +96,11 @@ internal fun SidewaysHeading(
     Text(
         text = text,
         color = look.ink,
-        fontFamily = homeFontFamily(),
+        fontFamily = homeTitleFamily(if (slate) HomeStyle.HOME_B else HomeStyle.HOME_A),
         fontWeight = if (slate) FontWeight.Bold else FontWeight.ExtraBold,
         fontSize = if (slate) 23.sp else 22.sp,
         lineHeight = 30.8.sp,
-        letterSpacing = (if (slate) -0.04f else -0.02f).em,
+        letterSpacing = (if (slate) -0.04f else homeTitleSpacing(HomeStyle.HOME_A, -0.02f)).em,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.semantics { heading() },

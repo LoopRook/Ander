@@ -141,6 +141,7 @@ private fun MuralBand(
                     sizes,
                     weight = FontWeight.ExtraBold,
                     tracking = -0.03f,
+                    title = true,
                     lineHeight = 1.23f,
                 )
                 ExploreText(wayFact(way), soft, sizes.small(14.5f), sizes, lineHeight = 1.38f)
@@ -349,6 +350,7 @@ internal fun MuralLeadCard(
                         Modifier.padding(top = sizes.dp(5f), bottom = sizes.dp(5f)),
                         weight = FontWeight.Black,
                         tracking = -0.05f,
+                        title = true,
                         lineHeight = 1f,
                         maxLines = 3,
                     )

@@ -72,11 +72,14 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.b.TodayTap
 import com.metrolist.shared.ui.metroloop.home.b.todayTap
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.monthName
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
@@ -166,10 +169,10 @@ fun HomeAToday(
         Text(
             text = stringResource(Res.string.metroloop_picks_today),
             color = look.ink,
-            fontFamily = homeFontFamily(),
+            fontFamily = homeTitleFamily(HomeStyle.HOME_A),
             fontWeight = FontWeight.ExtraBold,
             fontSize = 22.sp,
-            letterSpacing = (-0.02).em,
+            letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.02f).em,
             lineHeight = (HOME_A_HEADING_HEIGHT).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -241,6 +244,7 @@ private fun TodayCard(
     val counter = todayCounter(index, count)
     val corner = stringResource(Res.string.metroloop_homea_today_counter, counter.first, counter.second)
     val fontFamily = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_A)
     val topLineStyle =
         TextStyle(
             fontFamily = fontFamily,
@@ -295,10 +299,10 @@ private fun TodayCard(
             Text(
                 text = title,
                 color = CardText,
-                fontFamily = fontFamily,
+                fontFamily = titleFamily,
                 fontWeight = FontWeight.Black,
                 fontSize = size.titleSp.sp,
-                letterSpacing = (-0.05).em,
+                letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.05f).em,
                 lineHeight = (size.titleSp * TODAY_TITLE_LINE_FACTOR).sp,
                 maxLines = size.titleLines,
                 overflow = TextOverflow.Ellipsis,

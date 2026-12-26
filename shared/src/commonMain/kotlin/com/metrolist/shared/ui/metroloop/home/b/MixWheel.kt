@@ -45,8 +45,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.metroloop.home.HomeLook
-import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import kotlinx.coroutines.flow.filter
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -87,7 +88,7 @@ internal fun MixWheel(
     val density = LocalDensity.current
     val rowPx = with(density) { metrics.dp(WHEEL_ROW_HEIGHT).toPx() }
     val measurer = rememberTextMeasurer()
-    val font = homeFontFamily()
+    val font = homeTitleFamily(HomeStyle.HOME_B)
     val maxTextPx = with(density) { metrics.dp(width - pad - 8f).toPx() }.roundToInt()
     val nearest by remember(state, rowPx, names.size) { derivedStateOf { state.nearestRow(rowPx, names.size) } }
     LaunchedEffect(nearest) { onNearest(nearest) }

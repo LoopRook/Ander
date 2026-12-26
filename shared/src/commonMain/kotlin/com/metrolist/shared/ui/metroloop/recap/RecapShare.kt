@@ -56,6 +56,7 @@ import com.metrolist.shared.ui.metroloop.home.b.homeBBackground
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.b.rememberHomeBRoom
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
 import com.metrolist.shared.ui.utils.configurePreparedArtwork
 import com.metrolist.shared.ui.utils.toImageBitmap
@@ -224,8 +225,9 @@ private fun RecapShareCard(
 ) {
     val slate = look.style == HomeStyle.HOME_B
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(look.style)
     val density = LocalDensity.current
-    val sizes = remember(family, density) { RecapSizes(1f, density, family) }
+    val sizes = remember(family, titleFamily, density, look.style) { RecapSizes(1f, density, family, titleFamily, look.style) }
     val page =
         RecapPageContext(
             story = story,

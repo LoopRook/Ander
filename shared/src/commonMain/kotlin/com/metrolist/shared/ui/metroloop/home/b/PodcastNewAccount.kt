@@ -53,10 +53,12 @@ import com.metrolist.shared.generated.resources.metroloop_newacc_search
 import com.metrolist.shared.generated.resources.metroloop_podcast_find_first_show
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.AUTHOR_LINE
 import com.metrolist.shared.ui.metroloop.home.podcasts.NEW_ACCOUNT_HEADING_LINE
 import com.metrolist.shared.ui.metroloop.home.podcasts.NewAccountLayout
@@ -146,7 +148,7 @@ private fun HeadlinePanel(
             Text(
                 text = stringResource(Res.string.metroloop_podcast_find_first_show),
                 color = PodcastInk,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                 fontWeight = FontWeight.Bold,
                 fontSize = headingSp.sp,
                 lineHeight = (headingSp * NEW_ACCOUNT_HEADING_LINE).sp,

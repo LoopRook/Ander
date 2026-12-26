@@ -141,11 +141,11 @@ fun HomeEmptyNoticeView(
             style =
                 TextStyle(
                     color = look.ink,
-                    fontFamily = family,
+                    fontFamily = homeTitleFamily(look.style),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = headingSp.sp,
                     lineHeight = (headingSp * HEADING_LINE).sp,
-                    letterSpacing = (-0.04).em,
+                    letterSpacing = homeTitleSpacing(look.style, -0.04f).em,
                 ),
             modifier = Modifier.semantics { heading() },
         )

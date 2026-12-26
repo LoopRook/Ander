@@ -80,6 +80,8 @@ import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContentText
@@ -247,8 +249,9 @@ private fun LibraryTitle(
         stringResource(Res.string.filter_library),
         modifier = modifier.semantics { heading() },
         color = if (slate) look.ink else look.accent,
+        fontFamily = homeTitleFamily(look.style),
         fontWeight = if (slate) FontWeight.Bold else FontWeight.Black,
-        letterSpacing = if (slate) (-0.05).em else (-0.06).em,
+        letterSpacing = homeTitleSpacing(look.style, if (slate) -0.05f else -0.06f).em,
         lineHeight = 1.15.em,
         maxLines = 1,
         softWrap = false,

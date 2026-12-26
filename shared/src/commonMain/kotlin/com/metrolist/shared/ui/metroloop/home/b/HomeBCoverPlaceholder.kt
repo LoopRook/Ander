@@ -36,9 +36,10 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Scale
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.metroloop.home.HomeLook
-import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 
 private const val INITIAL_SIZE_FRACTION = 0.42f
 private val LightPanelSoftInk = Color(0x99141517)
@@ -69,7 +70,7 @@ internal fun HomeBMissingCover(
                 text = initial,
                 modifier = Modifier.clearAndSetSemantics { },
                 color = coverPlaceholderInk(look),
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                 fontWeight = FontWeight.Medium,
                 fontSize = fontSize,
                 lineHeight = fontSize,

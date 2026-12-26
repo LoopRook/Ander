@@ -266,6 +266,7 @@ private fun SlatePanel(
                 Modifier.widthIn(max = sizes.dp(spot.name)),
                 weight = FontWeight.Bold,
                 tracking = -0.05f,
+                title = true,
                 lineHeight = 1f,
                 maxLines = if (open) 1 else 2,
             )

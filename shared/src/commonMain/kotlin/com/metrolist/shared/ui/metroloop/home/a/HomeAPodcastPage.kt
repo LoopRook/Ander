@@ -43,6 +43,7 @@ import com.metrolist.shared.generated.resources.metroloop_home_side_podcasts
 import com.metrolist.shared.settings.HomeAPodcasts
 import com.metrolist.shared.settings.HomeShowsLookA
 import com.metrolist.shared.settings.HomeShowsOrderB
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint
 import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
@@ -50,7 +51,8 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.b.statusShiftDp
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
-import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.podcasts.NEWS_DAYS
 import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedUndoBar
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
@@ -231,11 +233,11 @@ private fun HomeAPodcastTitle(
         style =
             TextStyle(
                 color = look.accent,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_A),
                 fontWeight = FontWeight.Black,
                 fontSize = TITLE_SP.sp,
                 lineHeight = (TITLE_SP * TITLE_LINE).sp,
-                letterSpacing = (-0.06).em,
+                letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.06f).em,
                 shadow = if (look.isDark && !look.isCustom) Shadow(Color(0x55000000), Offset(0f, 2f), 26f) else null,
             ),
         maxLines = 1,

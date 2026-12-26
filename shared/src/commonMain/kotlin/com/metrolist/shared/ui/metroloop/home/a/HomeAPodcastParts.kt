@@ -91,6 +91,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_try_60
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeShowsLookA
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
@@ -104,6 +105,8 @@ import com.metrolist.shared.ui.metroloop.home.b.swapLead
 import com.metrolist.shared.ui.metroloop.home.b.timePanelMinutes
 import com.metrolist.shared.ui.metroloop.home.b.wholeMinutes
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.MarkPlayedMenu
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
@@ -249,11 +252,11 @@ internal fun PodcastACarryOn(
                 Text(
                     text = lead.song.title,
                     color = CardInk,
-                    fontFamily = homeFontFamily(),
+                    fontFamily = homeTitleFamily(HomeStyle.HOME_A),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 28.sp,
                     lineHeight = (28f * 1.08f).sp,
-                    letterSpacing = (-0.035).em,
+                    letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.035f).em,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
@@ -364,11 +367,11 @@ internal fun PodcastACarryOnSideways(
             Text(
                 text = lead.song.title,
                 color = CardInk,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_A),
                 fontWeight = FontWeight.Black,
                 fontSize = 32.sp,
                 lineHeight = 33.sp,
-                letterSpacing = (-0.045).em,
+                letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.045f).em,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -577,11 +580,11 @@ internal fun PodcastAHowLong(
                     style =
                         TextStyle(
                             color = CardInk,
-                            fontFamily = homeFontFamily(),
+                            fontFamily = homeTitleFamily(HomeStyle.HOME_A),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = emptySp.sp,
                             lineHeight = (emptySp * PODCAST_A_EMPTY_LINE).sp,
-                            letterSpacing = (-0.04).em,
+                            letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.04f).em,
                         ),
                     // The panel was measured from these very lines (rememberAEmptyLines), so nothing is cut or shrunk. If a
                     // real render is ever taller than that count, the last line ends in an ellipsis instead of a hard clip.
@@ -681,11 +684,11 @@ private fun FitButton(
                 style =
                     TextStyle(
                         color = ink,
-                        fontFamily = homeFontFamily(),
+                        fontFamily = homeTitleFamily(HomeStyle.HOME_A),
                         fontWeight = FontWeight.Black,
                         fontSize = PODCAST_A_FIT_NUMBER_SP.sp,
                         lineHeight = PODCAST_A_FIT_NUMBER_SP.sp,
-                        letterSpacing = (-0.06).em,
+                        letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.06f).em,
                     ),
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = PODCAST_A_FIT_NUMBER_SP.sp, stepSize = 1.sp),
@@ -954,11 +957,11 @@ internal fun PodcastAHeading(
         Text(
             text = text,
             color = look.accent,
-            fontFamily = homeFontFamily(),
+            fontFamily = homeTitleFamily(HomeStyle.HOME_A),
             fontWeight = FontWeight.ExtraBold,
             fontSize = sp.sp,
             lineHeight = (sp * PODCAST_A_HEADING_LINE).sp,
-            letterSpacing = (-0.02).em,
+            letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.02f).em,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier =

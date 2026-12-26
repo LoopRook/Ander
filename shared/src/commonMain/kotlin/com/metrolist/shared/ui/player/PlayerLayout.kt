@@ -203,6 +203,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.layout.SidewaysCodecSpot // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.inStyleTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.layout.sidewaysQueueCover // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.lyrics.MetroLoopLyricsHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: T131
@@ -1783,11 +1784,11 @@ internal fun LandscapePlayerContent(
                                     Text(
                                         text = currentSong?.title ?: stringResource(Res.string.unknown),
                                         style =
-                                            deckSizes?.titleStyle() ?: if (compactHeight) { // MetroLoop: T147
-                                                MaterialTheme.typography.titleLarge
-                                            } else {
-                                                MaterialTheme.typography.headlineSmall
-                                            },
+                                            deckSizes?.titleStyle() ?: when { // MetroLoop: T147, T153
+                                                compactHeight -> MaterialTheme.typography.titleLarge
+
+                                                else -> MaterialTheme.typography.headlineSmall
+                                            }.let { if (deck != null) it.inStyleTitleFont() else it },
                                         color = controlsColor,
                                         fontWeight = deck?.titleWeight, // MetroLoop: T134
                                         maxLines = 1,

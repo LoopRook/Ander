@@ -916,6 +916,15 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 
 `menuLookFor` is the pure rule (tested in `MenuLookTest`): no look for Classic; a dark Mural menu is raised to the panel color so its edge shows on the dark page, and a dark color of the owner's own is lifted a step in its own hue; Slate's small words are moved until they read where the wall is lightest; the heart follows `heartOn` for the surface it stands on.
 
+### T153: typefaces of Mural and Slate (upstream hooks)
+
+| File | Tag | What it does |
+|---|---|---|
+| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T153` | `LandscapePlayerContent`: Metrolist's two title sizes go through `inStyleTitleFont()` (fork-only `layout/MetroLoopPlayerChrome.kt`), so the song title is Rubik with Slate on. Only with MetroLoop's sideways deck. |
+| `shared/src/commonMain/composeResources/values-de/strings.xml` | none | `lyrics_romanization_larger_text` held Telugu. The German comes from `OVERRIDES` in `scripts/metroloop/rebrand_strings.py`, which says so when Metrolist fixes it. |
+
+The rest is fork-only: `ui/metroloop/home/HomeFont.kt` holds the typefaces and the rule for what a title is.
+
 ### T149: Report a bug (upstream hooks)
 
 | File | Tag | Change |

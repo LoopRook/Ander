@@ -79,6 +79,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -105,6 +106,8 @@ internal class ExploreScale(
     val scale: Float,
     val fontScale: Float,
     val family: FontFamily,
+    val titleFamily: FontFamily,
+    val style: HomeStyle,
 ) {
     fun dp(design: Float): Dp = (design * scale).dp
 
@@ -190,6 +193,8 @@ internal fun ExploreText(
     tracking: Float = 0f,
     lineHeight: Float = 1.3f,
     maxLines: Int = 1,
+    /** A title: the style's title typeface, and its share of [tracking]. */
+    title: Boolean = false,
 ) {
     Text(
         text = text,
@@ -199,10 +204,10 @@ internal fun ExploreText(
         style =
             TextStyle(
                 color = color,
-                fontFamily = sizes.family,
+                fontFamily = if (title) sizes.titleFamily else sizes.family,
                 fontWeight = weight,
                 fontSize = size,
-                letterSpacing = tracking.em,
+                letterSpacing = (if (title) homeTitleSpacing(sizes.style, tracking) else tracking).em,
                 lineHeight = size * lineHeight,
             ),
     )
@@ -274,6 +279,7 @@ internal fun ExploreRow(
                 Modifier.size(width = sizes.dp(32f), height = sizes.dp(30f)),
                 weight = if (look.isSlate) FontWeight.Bold else FontWeight.ExtraBold,
                 tracking = -0.05f,
+                title = true,
             )
         }
         ExploreCover(

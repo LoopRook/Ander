@@ -47,9 +47,11 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_new_play_album
 import com.metrolist.shared.generated.resources.metroloop_picks_used
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.a.usedSongLine
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import org.jetbrains.compose.resources.stringResource
 
@@ -239,9 +241,10 @@ fun HomeBUsed(
     val rows = remember(all, count) { all.take(count) }
     val pxPerDesign = density.density * metrics.scale
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     val titleStyle =
         TextStyle(
-            fontFamily = family,
+            fontFamily = titleFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (USED_TITLE_MAX_SP * metrics.scale).sp,
             letterSpacing = (-0.05).em,
@@ -267,7 +270,7 @@ fun HomeBUsed(
     Text(
         text = heading,
         color = look.ink,
-        fontFamily = family,
+        fontFamily = titleFamily,
         fontWeight = FontWeight.Bold,
         fontSize = (headingSp * metrics.scale).sp,
         letterSpacing = (-0.04).em,
@@ -332,7 +335,7 @@ fun HomeBUsed(
                 Text(
                     text = song.title,
                     color = WebPanelInk,
-                    fontFamily = family,
+                    fontFamily = titleFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = (layout.titleSp * metrics.scale).sp,
                     letterSpacing = (-0.05).em,

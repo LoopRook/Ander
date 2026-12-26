@@ -59,6 +59,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -68,6 +69,7 @@ import com.metrolist.shared.ui.menu.MediaMenuModel
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.PickKind
 import com.metrolist.shared.ui.metroloop.home.picks.TodayPick
@@ -148,7 +150,7 @@ fun HomeBToday(
         Text(
             text = stringResource(Res.string.metroloop_picks_today),
             color = look.ink,
-            fontFamily = homeFontFamily(),
+            fontFamily = homeTitleFamily(HomeStyle.HOME_B),
             fontWeight = FontWeight.Bold,
             fontSize = (HEADING_SP * metrics.scale).sp,
             letterSpacing = (-0.04).em,
@@ -206,6 +208,7 @@ private fun TodayPanelCard(
     val notTodayLabel = stringResource(Res.string.metroloop_picks_not_today)
     val panelDesc = stringResource(Res.string.metroloop_homeb_today_panel_desc, pick.item.title, reason)
     val fontFamily = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
 
@@ -247,6 +250,7 @@ private fun TodayPanelCard(
             density.density,
             density.fontScale,
             fontFamily,
+            titleFamily,
             textScale,
             fitDetail,
         ) {
@@ -296,7 +300,7 @@ private fun TodayPanelCard(
                             text = pick.item.title,
                             style =
                                 TextStyle(
-                                    fontFamily = fontFamily,
+                                    fontFamily = titleFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = (sp * textScale).sp,
                                     letterSpacing = (-0.05).em,
@@ -306,7 +310,8 @@ private fun TodayPanelCard(
                             overflow = TextOverflow.Ellipsis,
                             constraints = Constraints(maxWidth = titleMaxWidthPx),
                         )
-                    TitleMeasure(height = result.size.height.toFloat(), overflow = result.hasVisualOverflow)
+                    val splits = splitsAWord(pick.item.title, (0 until result.lineCount - 1).map { result.getLineEnd(it) })
+                    TitleMeasure(height = result.size.height.toFloat(), overflow = result.hasVisualOverflow || splits)
                 }
             lines to title
         }
@@ -347,7 +352,7 @@ private fun TodayPanelCard(
                 Text(
                     text = pick.item.title,
                     color = titleColor,
-                    fontFamily = fontFamily,
+                    fontFamily = titleFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = (fittedTitle.sp * textScale).sp,
                     letterSpacing = (-0.05).em,
@@ -391,7 +396,7 @@ private fun TodayPanelCard(
                     Text(
                         text = pick.item.title,
                         color = titleColor,
-                        fontFamily = fontFamily,
+                        fontFamily = titleFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = (fittedTitle.sp * textScale).sp,
                         letterSpacing = (-0.05).em,

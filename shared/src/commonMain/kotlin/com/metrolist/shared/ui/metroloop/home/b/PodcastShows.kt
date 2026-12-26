@@ -59,10 +59,12 @@ import com.metrolist.shared.generated.resources.metroloop_shows_row_desc
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeShowsOrderB
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedSwipeHolder
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.SHOWS_CHIP_COLUMNS
@@ -220,7 +222,7 @@ private fun RowsScene(
         Text(
             text = number,
             color = look.ink,
-            fontFamily = homeFontFamily(),
+            fontFamily = homeTitleFamily(HomeStyle.HOME_B),
             fontWeight = FontWeight.Bold,
             fontSize = sp.sp,
             letterSpacing = (-0.06).em,

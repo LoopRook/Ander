@@ -85,6 +85,8 @@ import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.playerControlBlend
 import com.metrolist.shared.ui.components.playerInactiveControlContainerColor
@@ -92,6 +94,7 @@ import com.metrolist.shared.ui.components.repeatContentDescription
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.motion.pressSquish
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.player.sleepTimerContentDescription
@@ -128,7 +131,12 @@ fun Modifier.metroLoopArtworkBottomFade(enabled: Boolean = true): Modifier =
     }
 
 @Composable
-fun metroLoopTitleTextStyle(): TextStyle = MaterialTheme.typography.headlineMedium
+fun metroLoopTitleTextStyle(): TextStyle = MaterialTheme.typography.headlineMedium.inStyleTitleFont()
+
+/** T153: the player's song title: Rubik with Slate on, unchanged otherwise. */
+@Composable
+internal fun TextStyle.inStyleTitleFont(): TextStyle =
+    if (Settings.shared.metroLoopHomeStyle == HomeStyle.HOME_B) copy(fontFamily = homeTitleFamily(HomeStyle.HOME_B)) else this
 
 @Composable
 private fun MetroLoopRoundButton(

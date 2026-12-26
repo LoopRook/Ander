@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,11 +72,14 @@ import androidx.compose.ui.unit.em
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_show_controls
 import com.metrolist.shared.generated.resources.metroloop_time_left
-import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.CrossfadeArtwork
-import com.metrolist.shared.ui.metroloop.home.appUsesCustomFont
 import com.metrolist.shared.ui.metroloop.home.b.fitTextSize
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
+import com.metrolist.shared.ui.metroloop.home.isTitle
+import com.metrolist.shared.ui.metroloop.home.styleType
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -227,6 +229,8 @@ internal class RestingWords(
 
 /** How one Home style draws the poster (design-language.md, "Resting poster"). */
 internal class RestingLook(
+    /** Whose typefaces the words take; the classic Home keeps one typeface for all of them (T153). */
+    val style: HomeStyle,
     /** The cover as a panel of its own, or null while the player's full-bleed cover stays. */
     val panelShape: Shape?,
     val panelShadow: Dp,
@@ -243,9 +247,13 @@ internal class RestingLook(
     val lineColor: Color?,
 )
 
-/** Mural: type and one picture. [cardShape] is the player's own cover card, where no full-bleed cover is out. */
-internal fun muralResting(cardShape: Shape?): RestingLook =
+/** Mural: type and one picture; the classic [style] gets it too. [cardShape] is the player's own cover card, where no full-bleed cover is out. */
+internal fun muralResting(
+    cardShape: Shape?,
+    style: HomeStyle = HomeStyle.HOME_A,
+): RestingLook =
     RestingLook(
+        style = style,
         panelShape = cardShape,
         panelShadow = 0.dp,
         titleSize = 66f,
@@ -263,6 +271,7 @@ internal fun muralResting(cardShape: Shape?): RestingLook =
 /** Slate: the cover is a square panel with its shadow, and the progress the thin red line of its bar. */
 internal fun slateResting(accent: Color): RestingLook =
     RestingLook(
+        style = HomeStyle.HOME_B,
         panelShape = RoundedCornerShape(2.dp),
         panelShadow = 24.dp,
         titleSize = 52f,
@@ -381,12 +390,14 @@ private fun PosterWords(
     secondsLeft: () -> Long?,
 ) {
     val density = LocalDensity.current
-    val settings = Settings.shared
-    val ownFont = appUsesCustomFont(settings.appFont, settings.androidActiveFontId, settings.androidCustomFontFile)
-    val font = if (ownFont) MaterialTheme.typography.displayLarge.fontFamily else homeFontFamily()
+    val font = homeFontFamily()
+    val titleFont = homeTitleFamily(look.style)
+    val artistFont = if (styleType(look.style).isTitle(look.artistSize, FontWeight.Medium)) titleFont else font
+    val titleSpacing = homeTitleSpacing(look.style, look.titleSpacing)
     // The small words follow the font size up to a point; the title is as large as fits, whatever the font size is.
     val growth = density.fontScale.coerceIn(1f, WORDS_MAX_FONT_SCALE) * frame.scale
-    val artist = posterStyle(font, look.artistSize * growth, FontWeight.Medium, -0.01f, 1.2f, density, contentColor.copy(alpha = 0.9f))
+    val artistColor = contentColor.copy(alpha = 0.9f)
+    val artist = posterStyle(artistFont, look.artistSize * growth, FontWeight.Medium, -0.01f, 1.2f, density, artistColor)
     val fact = posterStyle(font, look.factSize * growth, FontWeight.Medium, 0f, 1.2f, density, contentColor.copy(alpha = 0.85f))
     val titleGap = look.titleGap * frame.scale
     val lineGap = 26.dp * frame.scale
@@ -395,10 +406,10 @@ private fun PosterWords(
             (if (words.timed) lineGap + look.line + 8.dp + (look.factSize * growth * WORDS_LINE).dp else 0.dp)
     val measurer = rememberTextMeasurer()
     val title =
-        remember(words.title, look, frame, below, font, density) {
+        remember(words.title, look, frame, below, titleFont, density) {
             // Heading: Android makes the two lines about as long as each other, so no short word stands alone.
             fun style(size: Float) =
-                posterStyle(font, size, look.titleWeight, look.titleSpacing, look.titleLine, density, Color.Unspecified)
+                posterStyle(titleFont, size, look.titleWeight, titleSpacing, look.titleLine, density, Color.Unspecified)
                     .copy(lineBreak = LineBreak.Heading)
             val width = with(density) { frame.textWidth.roundToPx() }
             val room = with(density) { (frame.textHeight - below).toPx() }

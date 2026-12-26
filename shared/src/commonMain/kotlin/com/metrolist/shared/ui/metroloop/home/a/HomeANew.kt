@@ -58,10 +58,13 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_new_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_new_open_album
 import com.metrolist.shared.generated.resources.metroloop_homeb_new_play_album
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.picks.NewRelease
 import com.metrolist.shared.ui.metroloop.home.picks.describe
 import com.metrolist.shared.ui.metroloop.movesWhileWaiting
@@ -223,6 +226,7 @@ private fun NewSlab(
     val openLabel = stringResource(Res.string.metroloop_homeb_new_open_album)
     val captionDesc = stringResource(Res.string.metroloop_homeb_new_caption_desc, release.album.title, reason)
     val fontFamily = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_A)
     val shape = RoundedCornerShape(metrics.dp(CAPTION_RADIUS))
     val captionColor = if (look.isDark) CaptionDark else CaptionLight
     val shadowColor = if (look.isDark) CaptionShadowDark else CaptionShadowLight
@@ -285,10 +289,10 @@ private fun NewSlab(
                 Text(
                     text = release.album.title,
                     color = CaptionTitle,
-                    fontFamily = fontFamily,
+                    fontFamily = titleFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = CAPTION_TITLE_SP.sp,
-                    letterSpacing = (-0.03).em,
+                    letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.03f).em,
                     lineHeight = (CAPTION_TITLE_SP * CAPTION_TITLE_LINE).sp,
                     maxLines = CAPTION_TITLE_MAX_LINES,
                     overflow = TextOverflow.Ellipsis,

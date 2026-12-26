@@ -48,6 +48,7 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_swap
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeMixLook
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.explore.MoreToExplore
@@ -66,6 +67,7 @@ import com.metrolist.shared.ui.metroloop.home.SidewaysPiece
 import com.metrolist.shared.ui.metroloop.home.SidewaysText
 import com.metrolist.shared.ui.metroloop.home.homeEmptyNotice
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedSwipeHolder
@@ -475,7 +477,7 @@ private fun PodcastCarrySideways(
             Text(
                 text = title,
                 color = PodcastInk,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                 fontWeight = FontWeight.Bold,
                 fontSize = titleSp.sp,
                 lineHeight = (titleSp * 1.02f).sp,
@@ -540,7 +542,7 @@ private fun CarryMinutes(
         Text(
             text = number,
             color = PodcastInk,
-            fontFamily = homeFontFamily(),
+            fontFamily = homeTitleFamily(HomeStyle.HOME_B),
             fontWeight = FontWeight.Bold,
             fontSize = sp.sp,
             lineHeight = sp.sp,

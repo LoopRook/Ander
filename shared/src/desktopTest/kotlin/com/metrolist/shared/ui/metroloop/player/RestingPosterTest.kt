@@ -402,14 +402,14 @@ class RestingPosterTest {
         val measurer = TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
 
         // Mural's own font: the system's differs from one computer to the next.
-        val inter = FontFamily(Font("inter-black", runBlocking { Res.readBytes("font/inter_black.ttf") }, FontWeight.Black))
+        val geologica = FontFamily(Font("geologica-black", runBlocking { Res.readBytes("font/geologica_black.ttf") }, FontWeight.Black))
 
         fun style(size: Float) =
             TextStyle(
-                fontFamily = inter,
+                fontFamily = geologica,
                 fontSize = size.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = (-0.06).em,
+                letterSpacing = (-0.05).em,
                 lineHeight = 0.96.em,
             )
 

@@ -94,6 +94,8 @@ import com.metrolist.shared.ui.metroloop.home.InkALight
 import com.metrolist.shared.ui.metroloop.home.TEXT_CONTRAST
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.heartOn
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.moveUntilReadable
 import com.metrolist.shared.ui.metroloop.home.readableInk
@@ -252,10 +254,12 @@ fun menuHeaderModifier(classic: Modifier): Modifier =
 @Composable
 fun menuHeadingStyle(classic: TextStyle): TextStyle {
     val look = LocalMenuLook.current ?: return classic
+    val style = if (look.slate) HomeStyle.HOME_B else HomeStyle.HOME_A
+    val title = classic.copy(fontFamily = homeTitleFamily(style), letterSpacing = homeTitleSpacing(style, -0.02f).em)
     return if (look.slate) {
-        classic.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, lineHeight = 30.sp)
+        title.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
     } else {
-        classic.copy(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em, lineHeight = 27.5.sp)
+        title.copy(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 27.5.sp)
     }
 }
 
@@ -366,6 +370,8 @@ internal fun MenuLookHeader(
                     text = title,
                     style =
                         MaterialTheme.typography.titleLarge.copy(
+                            // Mural's name is too small for its title typeface (T153).
+                            fontFamily = if (slate) homeTitleFamily(HomeStyle.HOME_B) else MaterialTheme.typography.titleLarge.fontFamily,
                             fontSize = if (slate) 22.sp else 20.sp,
                             fontWeight = if (slate) FontWeight.Bold else FontWeight.ExtraBold,
                             letterSpacing = if (slate) (-0.04).em else (-0.02).em,
