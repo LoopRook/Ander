@@ -294,15 +294,16 @@ data class AboutScreenText(
             AboutContributorRole.WEAROS_DESIGNER -> wearOsDesignerRole
         }
 
+    // MetroLoop: T149 the BUG_REPORT branch
     fun communityLabel(kind: AboutCommunityLinkKind): String =
         when (kind) {
             AboutCommunityLinkKind.REPOSITORY -> github
-            // MetroLoop: T149
             AboutCommunityLinkKind.BUG_REPORT -> reportBug
             AboutCommunityLinkKind.LICENSE -> license
         }
 }
 
+// MetroLoop: T149 the BUG_REPORT branch
 private fun communityAction(
     link: AboutCommunityLink,
     text: AboutScreenText,
@@ -311,7 +312,6 @@ private fun communityAction(
     icon =
         when (link.kind) {
             AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
-            // MetroLoop: T149
             AboutCommunityLinkKind.BUG_REPORT -> MetrolistIcons.Outlined.Warning
             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
         },
