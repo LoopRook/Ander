@@ -128,14 +128,6 @@ import com.metrolist.shared.youtube.playback.sabrVideoPlaybackChunks
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
 import io.ktor.client.HttpClient
-import java.io.File
-import java.io.IOException
-import java.util.WeakHashMap
-import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.abs
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -165,6 +157,14 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.io.File
+import java.io.IOException
+import java.util.WeakHashMap
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L

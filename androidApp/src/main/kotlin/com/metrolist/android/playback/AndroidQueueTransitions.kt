@@ -54,9 +54,6 @@ import com.metrolist.shared.settings.metroLoopMatchesTempo // MetroLoop: Automix
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import java.io.File
-import kotlin.math.abs
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +76,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.File
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 // The coordinator and ExoPlayer must agree on when to use the playlist path instead of ordinary crossfade.
 internal fun AndroidPlaybackPlayer.isMixingPair(
@@ -679,7 +679,8 @@ internal class AndroidQueueTransitions(
     /** Why a mix whose window is open could not start, for the log the owner reads. */
     private fun automixWaitReason(): String =
         when {
-            AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked -> "remote or guest playback"
+            AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked ->
+                "remote or guest playback"
             nextTrackPreloadToken == null || nextTrackPreloadResource == null -> "next track not preloaded"
             nextTrackPreloadExpectedInstanceId != player.currentPlaybackInstanceId -> "preload belongs to another playback"
             !isPreloadedPlaybackModeCurrent() -> "playback mode changed"

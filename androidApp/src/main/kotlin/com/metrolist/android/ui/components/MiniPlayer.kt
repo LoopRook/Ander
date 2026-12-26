@@ -172,9 +172,6 @@ import com.metrolist.shared.ui.metroloop.home.bar.LocalInHomeBar // MetroLoop: T
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarSide // MetroLoop: T119
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import kotlin.math.PI
-import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -182,6 +179,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
+import kotlin.math.PI
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 private val MiniPlayerProgressDiameter = 48.dp
 

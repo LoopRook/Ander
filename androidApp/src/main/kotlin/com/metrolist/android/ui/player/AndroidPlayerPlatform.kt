@@ -47,10 +47,7 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
-import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
-import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.metroloop.holdSideways
 import com.metrolist.android.ui.metroloop.rememberNeedsSteadyControls // MetroLoop: T147
@@ -80,7 +77,6 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.rememberModalSheetState
-import com.metrolist.shared.ui.menu.LyricsMenu as SharedLyricsMenu
 import com.metrolist.shared.ui.menu.listenTogetherMenuAction
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
@@ -92,6 +88,10 @@ import kotlinx.coroutines.flow.StateFlow // MetroLoop: T12
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
+import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
+import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
+import com.metrolist.shared.ui.menu.LyricsMenu as SharedLyricsMenu
 
 @OptIn(ExperimentalMaterial3Api::class)
 class AndroidPlayerPlatform(

@@ -54,12 +54,12 @@ import com.metrolist.shared.ui.metroloop.slider.metroLoopMixWindowFractions // M
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
-import kotlin.math.abs
-import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.time.TimeSource
 
 @Composable
 internal fun PlayerProgressSlider(

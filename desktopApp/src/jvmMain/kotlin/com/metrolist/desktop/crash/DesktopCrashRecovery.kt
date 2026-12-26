@@ -25,6 +25,13 @@ import com.metrolist.shared.generated.resources.crash_updates_error
 import com.metrolist.shared.generated.resources.crash_updates_no_updates
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.openUrl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import java.awt.AWTError
 import java.awt.BorderLayout
 import java.awt.EventQueue
@@ -45,13 +52,6 @@ import javax.swing.JScrollPane
 import javax.swing.JTextArea
 import javax.swing.WindowConstants
 import kotlin.system.exitProcess
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 
 /** Reading a resource loads Skiko. When that is what broke, the label comes straight from the packaged catalog. */
 internal fun crashLabel(resource: StringResource): String =

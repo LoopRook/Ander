@@ -12,14 +12,14 @@ import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.readPlaybackState
 import com.metrolist.shared.settings.writePlaybackState
-import java.util.UUID
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
+import java.util.UUID
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.atomic.AtomicLong
 
 internal val playbackPersistenceJson =
     Json {
