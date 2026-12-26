@@ -743,7 +743,8 @@ song the story plays.
   at most 0.4 seconds away (`BEAT_WAIT_MS`). Analysis that is already saved is looked up first, for at
   most 0.3 seconds. The last page's song plays to its end, fades out and rests; it does not repeat. The button on the top song's cover
   pauses the story's music while that plays the song, and lets it go on while it is paused on it. During a call nothing starts by itself. Albums choose their song by the artists' rules (T145).
-- **Page times** are in `recapPageMs`: 8, 12 or 14 seconds. With animations off or TalkBack on, only the user turns pages. TalkBack reads
+- **Page times** are in `recapPageMs`: 8, 12 or 14 seconds. With animations off or TalkBack on, only the user turns pages. The
+  bar of a page that slides in stays empty until its own time starts. TalkBack reads
   "Page 4 of 15" at the bars and has actions for the next and the previous page.
 - **Screen on** (`recapStaysAwake`, `RecapStaysAwake` in androidApp) while the story plays; not in the background, and not once the last
   page and its song are done.

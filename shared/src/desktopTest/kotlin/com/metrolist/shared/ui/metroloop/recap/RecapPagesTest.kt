@@ -52,6 +52,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 private const val FRAME_MS = 20L
+private const val BAR_FRAMES = 90
 private val playing = SongItem("s1", "Glass Weather", null, listOf(ArtistTiny(null, "Kestrel Bloom")), null)
 
 /** The pages follow the story: it can have fewer chapters, and one can come or go while it is open. */
@@ -529,6 +530,65 @@ class RecapPagesTest {
             val (second, third) = listOf(1.5f, 2.5f).map { pixels[(20 + 352 / 15f * it).toInt(), 47] }
             assertTrue(second.red < 0.2f, "$second")
             assertTrue(third.red > 0.4f, "$third")
+        }
+
+    /** How much of the bar at [index], of three, is filled. */
+    private fun Page.barFill(index: Int): Float {
+        val pixels = picture()
+        val width = (352 - 2 * 4) / 3f
+        val from = (20 + index * (width + 4)).toInt() + 2
+        val across = from..(from + width.toInt() - 4)
+        return across.count { pixels[it, 47].red < 0.3f } / across.count().toFloat()
+    }
+
+    /** The bar at [index] from now on, while its page slides in and for about a second after that. */
+    private suspend fun Page.barWhileItsPageComes(index: Int): List<Float> =
+        List(BAR_FRAMES) {
+            run(FRAME_MS)
+            barFill(index)
+        }
+
+    /** Never more than the time that has gone since the page began to come. */
+    private fun assertFillsFromEmpty(
+        chapter: RecapChapter,
+        fills: List<Float>,
+    ) {
+        assertEquals(0f, fills.first())
+        assertTrue(fills.zipWithNext().all { (before, after) -> after >= before }, "$fills")
+        assertTrue(fills.last() in 0.02f..BAR_FRAMES * FRAME_MS / recapPageMs(chapter).toFloat(), "$fills")
+    }
+
+    @Test
+    fun aPageThatComesByItselfStartsWithAnEmptyBar() =
+        openTimed {
+            until { pager.isScrollInProgress }
+            assertTrue(barFill(0) > 0.95f)
+            assertFillsFromEmpty(RecapChapter.TRACKS, barWhileItsPageComes(1))
+            on(RecapChapter.TRACKS)
+            assertTrue(barFill(0) > 0.95f)
+        }
+
+    @Test
+    fun aPageThatIsTappedToStartsWithAnEmptyBar() =
+        openTimed {
+            run(4_000)
+            assertTrue(barFill(0) in 0.4f..0.65f)
+            finger(PointerEventType.Press, 380f)
+            finger(PointerEventType.Release, 380f)
+            assertFillsFromEmpty(RecapChapter.TRACKS, barWhileItsPageComes(1))
+            on(RecapChapter.TRACKS)
+        }
+
+    /** A page behind has a full bar until it is the current one again. */
+    @Test
+    fun aPageThatIsTappedBackToStartsWithAnEmptyBar() =
+        openTimed {
+            goTo(RecapChapter.TRACKS)
+            run(6_000)
+            finger(PointerEventType.Press, 20f)
+            finger(PointerEventType.Release, 20f)
+            assertFillsFromEmpty(RecapChapter.TIME, barWhileItsPageComes(0).dropWhile { it > 0.95f })
+            on(RecapChapter.TIME)
         }
 
     // ---- the next song comes in a little before a page turns by itself ----

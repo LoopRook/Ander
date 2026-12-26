@@ -350,8 +350,8 @@ internal fun RecapPages(
     val waiting = covered || sharing != null || (held && !scrolling)
     LaunchedEffect(settled, chapters.lastIndex, waiting, reading, pager.isScrollInProgress, turnsPages) {
         if (progressChapter != settled) {
-            progressChapter = settled
             progress.snapTo(0f)
+            progressChapter = settled
             onEnded(false)
             earlyFrom = null
         }
@@ -502,8 +502,17 @@ internal fun RecapPages(
         RecapHeader(
             count = chapters.size,
             current = pager.currentPage,
-            // Without a timer the bar of the page that shows is full.
-            progress = { if (turnsPages) progress.value else 1f },
+            progress = {
+                when {
+                    // Without a timer the bar of the page that shows is full.
+                    !turnsPages -> 1f
+
+                    // The bars change halfway through the slide, and the time is still the page's before until the slide ends.
+                    progressChapter != chapters.getOrNull(pager.currentPage) -> 0f
+
+                    else -> progress.value
+                }
+            },
             look = look,
             slate = slate,
             sizes = sizes,
