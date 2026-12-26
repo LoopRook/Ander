@@ -20,6 +20,7 @@ import com.metrolist.android.ui.LocalImmersiveContent
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.metroloop.RecapStaysAwake
 import com.metrolist.android.ui.metroloop.RecapStaysUpright
 import com.metrolist.android.ui.metroloop.rememberRecapSongMenu
 import com.metrolist.android.utils.shareImage
@@ -47,6 +48,8 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.menu.MediaMenuPlaybackActions
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.screens.StatisticsDetail
 import com.metrolist.shared.ui.screens.StatisticsDetailScreen
@@ -77,6 +80,10 @@ fun AndroidWrappedScreen(onBack: () -> Unit) {
         onDispose { immersiveContent.value = false }
     }
     RecapStaysUpright() // MetroLoop: T136
+    // MetroLoop: T148
+    val navigator = LocalNavigator.current
+    var awake by remember { mutableStateOf(false) }
+    RecapStaysAwake(awake)
     WrappedScreen(
         database = koinInject<MusicDatabase>(),
         playbackController = LocalPlaybackController.current,
@@ -85,6 +92,8 @@ fun AndroidWrappedScreen(onBack: () -> Unit) {
         exportLabel = shareLabel,
         onHomeCardRetired = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
         songMenu = rememberRecapSongMenu(leaveStory = onBack), // MetroLoop: T143
+        keepAwake = { awake = it }, // MetroLoop: T148
+        openPlaylist = { navigator.navigate(Screen.Playlist(it)) }, // MetroLoop: T148
     )
 }
 

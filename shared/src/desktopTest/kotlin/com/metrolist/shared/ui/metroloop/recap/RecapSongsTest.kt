@@ -166,6 +166,24 @@ class RecapSongsTest {
         assertEquals("s6", plays(story).getValue(RecapChapter.ARTISTS).id)
     }
 
+    /** T148: song [song] is on the year's top album. */
+    private fun HistoryStatisticsSnapshot.onTopAlbum(vararg songs: Int): HistoryStatisticsSnapshot =
+        copy(songItems = songItems.map { if (it.id.drop(1).toInt() in songs) it.copy(album = songItems.first().album) else it })
+
+    /** The biggest day's page, before it, plays song 5; song 1 is the top song. */
+    @Test
+    fun theTopAlbumsPagePlaysASongThatWasNotJustHeard() {
+        fun played(year: HistoryStatisticsSnapshot) = plays(story(year)).getValue(RecapChapter.ALBUMS).id
+        assertEquals("s7", played(recapYear().onTopAlbum(1, 7)))
+        assertEquals("s7", played(recapYear().onTopAlbum(1, 5, 7)))
+        assertEquals("s1", played(recapYear().onTopAlbum(1)), "the only one there is")
+        val gone = recapYear().onTopAlbum(1, 6, 7)
+        assertEquals(
+            "s7",
+            played(gone.copy(songItems = gone.songItems.map { if (it.id == "s6") it.copy(isUnavailable = true) else it })),
+        )
+    }
+
     private val standIn = listOf(ArtistTiny("LAabcdefgh", "Artist 1"))
 
     /** T139: an episode must not start talking. */

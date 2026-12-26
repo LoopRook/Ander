@@ -49,7 +49,6 @@ import com.metrolist.shared.generated.resources.metroloop_recap_music_from
 import com.metrolist.shared.generated.resources.metroloop_recap_new_artists_label
 import com.metrolist.shared.generated.resources.metroloop_recap_personality_second
 import com.metrolist.shared.generated.resources.metroloop_recap_personality_short
-import com.metrolist.shared.generated.resources.metroloop_recap_play_song
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_label
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_then_label
 import com.metrolist.shared.generated.resources.metroloop_recap_podcasts
@@ -376,7 +375,7 @@ private fun SlateSongs(page: RecapPageContext) {
     SlateLead(lead.title, lead.artists, lead.thumbnailUrl, page)
     SlateLeadAmount(lead.playTimeMs, lead.playCount, page)
     page.playLead?.let {
-        val label = stringResource(Res.string.metroloop_recap_play_song, lead.title)
+        val label = page.leadLabel(lead.title)
         SlatePlay(page, label, page.leadPlaying, 30f, 398f, 76f, onClick = it)
     }
     SlateRows(
@@ -1049,11 +1048,11 @@ private fun SlateSummary(page: RecapPageContext) {
         if (save != null) {
             SlateButton(
                 page.saveLabel(),
-                if (page.saveState == RecapSave.SAVED) MetrolistIcons.Filled.Check else MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                page.saveIcon(),
                 page,
                 232f,
                 dark = true,
-                enabled = page.saveState != RecapSave.SAVING,
+                enabled = page.canSave,
                 onClick = save,
             )
         }

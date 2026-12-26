@@ -81,11 +81,13 @@ import com.metrolist.shared.generated.resources.metroloop_recap_minutes
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_label
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_of_music
 import com.metrolist.shared.generated.resources.metroloop_recap_minutes_only
+import com.metrolist.shared.generated.resources.metroloop_recap_open_playlist
+import com.metrolist.shared.generated.resources.metroloop_recap_pause_music
+import com.metrolist.shared.generated.resources.metroloop_recap_play_song
 import com.metrolist.shared.generated.resources.metroloop_recap_plays
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_label
 import com.metrolist.shared.generated.resources.metroloop_recap_save
 import com.metrolist.shared.generated.resources.metroloop_recap_save_failed
-import com.metrolist.shared.generated.resources.metroloop_recap_saved
 import com.metrolist.shared.generated.resources.metroloop_recap_session_on
 import com.metrolist.shared.generated.resources.metroloop_recap_show_fact
 import com.metrolist.shared.generated.resources.metroloop_recap_since
@@ -94,9 +96,11 @@ import com.metrolist.shared.generated.resources.metroloop_recap_time_known
 import com.metrolist.shared.generated.resources.metroloop_recap_title_three_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_title_two_lines
 import com.metrolist.shared.generated.resources.metroloop_recap_under_a_minute
+import com.metrolist.shared.generated.resources.metroloop_recap_update_playlist
 import com.metrolist.shared.generated.resources.metroloop_recap_year
 import com.metrolist.shared.generated.resources.metroloop_recap_year_over
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.materialSymbol
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.fitTextSize
@@ -149,7 +153,7 @@ internal fun rememberRecapSizes(width: Dp): RecapSizes {
 }
 
 /** What the last page's Save button says. */
-internal enum class RecapSave { READY, SAVING, SAVED, FAILED }
+internal enum class RecapSave { READY, SAVING, SAVED, FAILED, UPDATE, UPDATING }
 
 /** One page's surroundings: whom it draws for, and what its buttons do. */
 @Stable
@@ -333,6 +337,9 @@ private fun Modifier.lineBoxes(
         }
     }
 
+/** How much closer than usual the letters of a bold line stand. */
+internal const val BOLD_SPACING = -0.03f
+
 /** A plain line of text. */
 @Composable
 internal fun FactText(
@@ -343,7 +350,7 @@ internal fun FactText(
     modifier: Modifier = Modifier,
     weight: FontWeight = FontWeight.Normal,
     lines: Int = 1,
-    spacing: Float = if (weight.weight >= FontWeight.Bold.weight) -0.03f else 0f,
+    spacing: Float = if (weight.weight >= FontWeight.Bold.weight) BOLD_SPACING else 0f,
 ) {
     Text(
         text,
@@ -472,10 +479,27 @@ internal fun RecapPageContext.saveLabel(): String =
     stringResource(
         when (saveState) {
             RecapSave.READY, RecapSave.SAVING -> Res.string.metroloop_recap_save
-            RecapSave.SAVED -> Res.string.metroloop_recap_saved
+            RecapSave.SAVED -> Res.string.metroloop_recap_open_playlist
             RecapSave.FAILED -> Res.string.metroloop_recap_save_failed
+            RecapSave.UPDATE, RecapSave.UPDATING -> Res.string.metroloop_recap_update_playlist
         },
     )
+
+/** What the play button on the top song's cover does. */
+@Composable
+internal fun RecapPageContext.leadLabel(song: String): String =
+    if (leadPlaying) stringResource(Res.string.metroloop_recap_pause_music) else stringResource(Res.string.metroloop_recap_play_song, song)
+
+/** Playlist with a play sign once the button opens it. */
+internal fun RecapPageContext.saveIcon(): ImageVector =
+    if (saveState == RecapSave.SAVED) {
+        MetrolistIcons.AutoMirrored.Filled.PlaylistPlay
+    } else {
+        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd
+    }
+
+/** False while the playlist is being written. */
+internal val RecapPageContext.canSave: Boolean get() = saveState != RecapSave.SAVING && saveState != RecapSave.UPDATING
 
 /** An arrow up out of a tray, as in the approved picture. */
 internal val RecapShareIcon: ImageVector by lazy {

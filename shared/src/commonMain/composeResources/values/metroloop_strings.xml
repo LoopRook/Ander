@@ -576,8 +576,18 @@ to you</item>
     <string name="metroloop_recap_top_album">Top album</string>
     <string name="metroloop_recap_top_artist_time">Top artist, %1$s</string>
     <string name="metroloop_recap_share_failed">Try again</string>
+    <!-- T148: the last page's button that starts the story over, and the song line while the music is paused -->
+    <string name="metroloop_recap_watch_again">Watch again</string>
+    <string name="metroloop_recap_paused">Paused</string>
+    <!-- For a screen reader: where the story is, as in "Page 4 of 15" -->
+    <string name="metroloop_recap_page">Page %1$s of %2$s</string>
+    <string name="metroloop_recap_next_page">Next page</string>
+    <string name="metroloop_recap_previous_page">Previous page</string>
+    <string name="metroloop_recap_paused_by">Paused, %1$s by %2$s, open menu</string>
+    <string name="metroloop_recap_paused_song">Paused, %1$s, open menu</string>
     <string name="metroloop_recap_save">Save as playlist</string>
-    <string name="metroloop_recap_saved">Playlist saved</string>
+    <string name="metroloop_recap_open_playlist">Open playlist</string>
+    <string name="metroloop_recap_update_playlist">Update playlist</string>
     <string name="metroloop_recap_save_failed">Not saved, try again</string>
     <string name="metroloop_recap_time">Time played</string>
     <plurals name="metroloop_recap_minutes_a_day">
