@@ -916,6 +916,21 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 
 `menuLookFor` is the pure rule (tested in `MenuLookTest`): no look for Classic; a dark Mural menu is raised to the panel color so its edge shows on the dark page, and a dark color of the owner's own is lifted a step in its own hue; Slate's small words are moved until they read where the wall is lightest; the heart follows `heartOn` for the surface it stands on.
 
+### T149: Report a bug (upstream hooks)
+
+| File | Tag | Change |
+|---|---|---|
+| `shared/.../ui/screens/AboutContent.kt` | `// MetroLoop: T149` | The `BUG_REPORT` link kind, its label (`reportBug`) and icon. `CommunitySection` draws it with the repository link: one connected group in Classic, the style's rows (`CommunityRows`) in Mural and Slate. |
+| `shared/.../ui/screens/AboutScreen.kt` | `// MetroLoop: T149` | Builds the link with `currentBugReportUrl` (fork-only `ui/metroloop/BugReport.kt`) from the version and build type About shows and the home style. |
+
+**Issue forms.** `.github/ISSUE_TEMPLATE/` is Ander's own, and an upstream sync keeps it as it is:
+
+- A form upstream changed that Ander deleted (`issue.yml`, `preference.yml`, `question.yml`, `suggestion.yml`) shows as a modify/delete conflict ("deleted by us"): keep the deletion with `git rm <file>`.
+- A form upstream adds merges without a conflict: `git rm` it too.
+- Any other conflict there: keep ours (`git checkout HEAD -- <file>`, then `git add` it).
+
+`MetroLoopBugReportTest` fails if a Metrolist form comes back, or if the link and `bug.yml` stop agreeing.
+
 ## Untagged changes (found by diff)
 
 Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify them with `git diff upstream/main...HEAD --stat`.

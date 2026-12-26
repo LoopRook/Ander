@@ -696,4 +696,6 @@ to you</item>
     </plurals>
     <!-- Translators: %1$s is how many days had music, %2$s how many days there were. -->
     <string name="metroloop_recap_line_everyday">You played music on %1$s of %2$s days.</string>
+    <!-- T149: the row in Settings > About that opens the bug form on GitHub. -->
+    <string name="metroloop_report_bug">Report a bug</string>
 </resources>
