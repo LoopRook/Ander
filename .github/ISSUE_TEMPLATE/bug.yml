@@ -1,0 +1,56 @@
+name: Report a bug
+description: Something in Ander is not working as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make Ander better. Tell us what went wrong, in your own words. If you came here from the app, some boxes are already filled in.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: input
+    id: version
+    attributes:
+      label: Ander version
+      description: Shown in Ander under Settings > About.
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+  - type: input
+    id: device
+    attributes:
+      label: Phone model
+  - type: input
+    id: look
+    attributes:
+      label: Look
+      description: Mural, Slate or Custom.
+  - type: textarea
+    id: recording
+    attributes:
+      label: Screen recording or screenshot
+      description: Drag a file into this box, or paste it.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Before you send
+      options:
+        - label: I am on the [latest release](https://github.com/LoopRook/Ander/releases).
+        - label: I searched the [existing issues](https://github.com/LoopRook/Ander/issues) and did not find this one.

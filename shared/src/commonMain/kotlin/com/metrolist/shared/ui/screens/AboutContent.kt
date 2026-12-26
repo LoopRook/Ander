@@ -50,6 +50,7 @@ import com.metrolist.shared.generated.resources.credits_multiplatform_developer
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
+import com.metrolist.shared.generated.resources.metroloop_report_bug // MetroLoop: T149
 import com.metrolist.shared.generated.resources.open_github_profile
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.sponsor_developer
@@ -80,6 +81,7 @@ fun rememberAboutScreenText(): AboutScreenText =
         androidDesignerRole = sharedStringResource(Res.string.credits_android_designer),
         wearOsDesignerRole = sharedStringResource(Res.string.credits_wearos_designer),
         github = sharedStringResource(Res.string.brand_github),
+        reportBug = sharedStringResource(Res.string.metroloop_report_bug), // MetroLoop: T149
         basedOnMetrolist = sharedStringResource(Res.string.credits_based_on_metrolist),
         license = sharedStringResource(Res.string.credits_license_name),
         licenseDescription = sharedStringResource(Res.string.credits_license_desc),
@@ -234,6 +236,7 @@ object AboutContributors {
 
 enum class AboutCommunityLinkKind {
     REPOSITORY,
+    BUG_REPORT, // MetroLoop: T149
     LICENSE,
 }
 
@@ -269,6 +272,7 @@ data class AboutScreenText(
     val androidDesignerRole: String,
     val wearOsDesignerRole: String,
     val github: String,
+    val reportBug: String, // MetroLoop: T149
     val basedOnMetrolist: String,
     val license: String,
     val licenseDescription: String,
@@ -293,6 +297,10 @@ data class AboutScreenText(
     fun communityLabel(kind: AboutCommunityLinkKind): String =
         when (kind) {
             AboutCommunityLinkKind.REPOSITORY -> github
+
+            AboutCommunityLinkKind.BUG_REPORT -> reportBug
+
+            // MetroLoop: T149
             AboutCommunityLinkKind.LICENSE -> license
         }
 }
@@ -305,6 +313,10 @@ private fun communityAction(
     icon =
         when (link.kind) {
             AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
+
+            AboutCommunityLinkKind.BUG_REPORT -> MetrolistIcons.Outlined.Warning
+
+            // MetroLoop: T149
             AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
         },
     title = text.communityLabel(link.kind),
@@ -315,9 +327,12 @@ private fun communityAction(
 internal fun CommunitySection(
     text: AboutScreenText,
     onOpenLink: (AboutCommunityLink) -> Unit,
+    bugReport: AboutCommunityLink, // MetroLoop: T149
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         PlayerMenuPrimaryActions(aboutCommunityLinks.map { communityAction(it, text, onOpenLink) })
+        // MetroLoop: T149 its own row under the repository link
+        PlayerMenuPrimaryActions(listOf(communityAction(bugReport, text, onOpenLink)))
     }
 }
 

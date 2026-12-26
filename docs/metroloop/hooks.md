@@ -884,6 +884,15 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 
 `menuLookFor` is the pure rule (tested in `MenuLookTest`): no look for Classic; a dark Mural menu is raised to the panel color so its edge shows on the dark page, and a dark color of the owner's own is lifted a step in its own hue; Slate's small words are moved until they read where the wall is lightest; the heart follows `heartOn` for the surface it stands on.
 
+### T149: Report a bug (upstream hooks)
+
+| File | Tag | Change |
+|---|---|---|
+| `shared/.../ui/screens/AboutContent.kt` | `// MetroLoop: T149` | The `BUG_REPORT` link kind, its label (`reportBug`) and icon, and a second full-width row in `CommunitySection` under the repository link. |
+| `shared/.../ui/screens/AboutScreen.kt` | `// MetroLoop: T149` | Builds the link with `currentBugReportUrl` (fork-only `ui/metroloop/BugReport.kt`) from the version About shows and the home style. |
+
+**Issue forms.** `.github/ISSUE_TEMPLATE/` is Ander's own. An upstream sync keeps Ander's templates: resolve any conflict there by keeping ours, and delete any form upstream adds (`git checkout HEAD -- .github/ISSUE_TEMPLATE`, then `git rm` the new files). `MetroLoopBugReportTest` fails if Metrolist's forms come back, or if the link and `bug.yml` stop agreeing.
+
 ## Untagged changes (found by diff)
 
 Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify them with `git diff upstream/main...HEAD --stat`.
