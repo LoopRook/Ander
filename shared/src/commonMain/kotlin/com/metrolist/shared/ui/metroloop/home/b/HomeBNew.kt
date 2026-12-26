@@ -271,7 +271,16 @@ private fun NewReleaseSlab(
         }
     val capInnerWidthPx = with(density) { metrics.dp(CAP_WIDTH - CAP_PAD_X * 2f).roundToPx().coerceAtLeast(1) }
     val fittedTitle =
-        remember(release.album.title, reason, capInnerWidthPx, density.density, density.fontScale, titleFamily, textScale) {
+        remember(
+            release.album.title,
+            reason,
+            capInnerWidthPx,
+            density.density,
+            density.fontScale,
+            fontFamily,
+            titleFamily,
+            textScale,
+        ) {
             val reasonHeightPx =
                 textMeasurer
                     .measure(
