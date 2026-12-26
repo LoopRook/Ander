@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Guards the bundled Inter files: each must be a real font of the right weight, small, and shipped with its licence. */
+/** Guards the bundled font files (Inter, and since T153 the title typefaces Geologica and Rubik): each must be a real font of the right weight, small, and shipped with its licence. */
 class InterFontFilesTest {
     private val fontDir = File("src/commonMain/composeResources/font")
     private val weights =
@@ -20,6 +20,17 @@ class InterFontFilesTest {
             "inter_extrabold.ttf" to 800,
             "inter_black.ttf" to 900,
         )
+    private val titleWeights =
+        mapOf(
+            "geologica_extrabold.ttf" to 800,
+            "geologica_black.ttf" to 900,
+            "rubik_regular.ttf" to 400,
+            "rubik_medium.ttf" to 500,
+            "rubik_bold.ttf" to 700,
+        )
+
+    // Every letter Vietnamese adds to Latin-1 and Latin Extended-A.
+    private val vietnamese = listOf(0x01A0, 0x01A1, 0x01AF, 0x01B0) + (0x1EA0..0x1EF9)
 
     private fun table(
         bytes: ByteArray,
@@ -37,7 +48,7 @@ class InterFontFilesTest {
 
     @Test
     fun everyWeightIsAValidFontWithItsWeightClass() {
-        for ((file, weight) in weights) {
+        for ((file, weight) in weights + titleWeights) {
             val bytes = File(fontDir, file).readBytes()
             assertEquals(0x00010000, ByteBuffer.wrap(bytes).getInt(0), "$file is a TrueType font")
             val os2 = table(bytes, "OS/2")
@@ -55,7 +66,7 @@ class InterFontFilesTest {
 
     @Test
     fun everyFontHasOutlinesAndACharacterMap() {
-        for (file in weights.keys) {
+        for (file in weights.keys + titleWeights.keys) {
             val bytes = File(fontDir, file).readBytes()
             val cmap = table(bytes, "cmap")
             assertTrue(cmap != null, "$file has a character map")
@@ -123,6 +134,53 @@ class InterFontFilesTest {
                     if (code.toChar().isLetter()) assertTrue(code in covered, "$file is missing U+${code.toString(16)}")
                 }
             }
+        }
+    }
+
+    @Test
+    fun interDrawsAllOfVietnamese() {
+        for (file in weights.keys) {
+            val missing = vietnamese - bmpCodePoints(File(fontDir, file).readBytes())
+            assertTrue(missing.isEmpty(), "$file is missing ${missing.map { it.toChar() }}")
+        }
+        assertEquals(LyricsFace.INTER, LyricsTypeRules.faceFor("Người ơi, mưa về"))
+    }
+
+    @Test
+    fun theTitleFontsDrawTheAlphabetsTheyShipFor() {
+        for (file in titleWeights.keys) {
+            val covered = bmpCodePoints(File(fontDir, file).readBytes())
+            val needed = "AZaz09éÿŁžșț".map { it.code } + (0x0410..0x044F) + "ЁёЄєІіЇїҐґЎўЉљЊњЂђЋћЏџ".map { it.code }
+            assertTrue(covered.containsAll(needed), "$file is missing ${(needed - covered).map { it.toChar() }}")
+        }
+        // Rubik itself has no Greek and not all of Vietnamese.
+        for (file in titleWeights.keys.filter { it.startsWith("geologica") }) {
+            val covered = bmpCodePoints(File(fontDir, file).readBytes())
+            val needed = vietnamese + (0x0391..0x03A1) + (0x03A3..0x03CE) + "Əə".map { it.code }
+            assertTrue(covered.containsAll(needed), "$file is missing ${(needed - covered).map { it.toChar() }}")
+        }
+    }
+
+    @Test
+    fun everyFontHasEqualWidthNumbers() {
+        for (file in weights.keys + titleWeights.keys) {
+            val bytes = File(fontDir, file).readBytes()
+            val buffer = ByteBuffer.wrap(bytes)
+            val gsub = table(bytes, "GSUB")
+            assertTrue(gsub != null, "$file has substitutions")
+            val features = gsub + (buffer.getShort(gsub + 6).toInt() and 0xFFFF)
+            val count = buffer.getShort(features).toInt() and 0xFFFF
+            val tags = (0 until count).map { String(bytes, features + 2 + it * 6, 4, Charsets.ISO_8859_1) }
+            assertTrue("tnum" in tags, "$file: $tags")
+        }
+    }
+
+    @Test
+    fun theTitleFontsShipWithTheirLicences() {
+        for ((family, authors) in mapOf("geologica" to "The Geologisk Project Authors", "rubik" to "The Rubik Project Authors")) {
+            val licence = File("src/commonMain/composeResources/files/licenses/$family/OFL.txt").readText()
+            assertTrue("SIL OPEN FONT LICENSE Version 1.1" in licence, family)
+            assertTrue(authors in licence, family)
         }
     }
 }
