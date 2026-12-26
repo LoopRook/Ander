@@ -200,6 +200,9 @@ private class AndroidWrappedAudioPlayer(
     // MetroLoop: T139
     override fun positionMs(): Long? = if (closed) null else player.currentPosition
 
+    // MetroLoop: T148
+    override fun durationMs(): Long? = if (closed) null else player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+
     override fun close() {
         if (closed) return
         closed = true

@@ -53,7 +53,6 @@ import com.metrolist.shared.generated.resources.metroloop_recap_months
 import com.metrolist.shared.generated.resources.metroloop_recap_new_artists_label
 import com.metrolist.shared.generated.resources.metroloop_recap_personality
 import com.metrolist.shared.generated.resources.metroloop_recap_personality_second
-import com.metrolist.shared.generated.resources.metroloop_recap_play_song
 import com.metrolist.shared.generated.resources.metroloop_recap_plays
 import com.metrolist.shared.generated.resources.metroloop_recap_plays_then
 import com.metrolist.shared.generated.resources.metroloop_recap_podcasts
@@ -280,7 +279,7 @@ private fun MuralLead(
         }
         val play = page.playLead
         if (button && play != null) {
-            val label = stringResource(Res.string.metroloop_recap_play_song, name)
+            val label = page.leadLabel(name)
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -1053,10 +1052,10 @@ private fun MuralSummary(page: RecapPageContext) {
         if (save != null) {
             MuralPill(
                 page.saveLabel(),
-                if (page.saveState == RecapSave.SAVED) MetrolistIcons.Filled.Check else MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                page.saveIcon(),
                 page,
                 Modifier.sized(sizes, 222f, 56f),
-                enabled = page.saveState != RecapSave.SAVING,
+                enabled = page.canSave,
                 onClick = save,
             )
         }

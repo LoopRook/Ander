@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.metroloop.recap
 
 import androidx.compose.runtime.Stable
+import com.metrolist.shared.db.HistoryAlbumStatistic
 import com.metrolist.shared.db.HistoryArtistStatistic
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.MusicDatabase
@@ -18,18 +19,21 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.playlistMutation
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
 import com.metrolist.shared.ui.wrapped.ListeningAgeData
-import com.metrolist.shared.ui.wrapped.WrappedChapter
 import com.metrolist.shared.ui.wrapped.longestStreak
 import com.metrolist.shared.ui.wrapped.playedDays
-import com.metrolist.shared.ui.wrapped.wrappedChapterSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Month
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /** The pages in their order. T139: Ander's own list, so Metrolist's Wrapped keeps its own. */
 internal enum class RecapChapter {
@@ -139,15 +143,14 @@ internal fun recapSongPlace(chapter: RecapChapter): Int? =
 /**
  * Each page's song: the one whose cover the page shows, or one by the artist or from the album it shows. Where that song is only
  * known from Last.fm and cannot be played, another of the year's songs plays. An artist's page takes the artist's next song when
- * their first one was just heard, as the top song or on the page before ([songBy]). An episode never does: on the podcasts' page the
- * song of the page before goes on. Empty when there is nothing to play.
+ * their first one was just heard, as the top song or on the page before ([songBy]), and an album's page its next song ([songOf]).
+ * An episode never plays: on the podcasts' page the song of the page before goes on. Empty when there is nothing to play.
  */
 internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
     val snapshot = story.snapshot
     val byId = snapshot.songItems.associateBy { it.id }
     val playable = story.songs.mapNotNull { byId[it.songId] }.ifEmpty { snapshot.songItems }
     val top = playable.firstOrNull() ?: return emptyList()
-    val album = wrappedChapterSongs(snapshot, listOf(WrappedChapter.ALBUMS)).firstOrNull()
     val songs = mutableListOf<SongItem>()
     for (chapter in story.chapters) {
         val place = recapSongPlace(chapter)
@@ -160,7 +163,7 @@ internal fun recapChapterSongs(story: RecapStory): List<SongItem> {
                 chapter == RecapChapter.ARTISTS -> story.data.songBy(story.artists.firstOrNull(), before, topSong)
                 chapter == RecapChapter.MIX -> story.data.songBy(story.artists.getOrNull(1), before, topSong)
                 chapter == RecapChapter.FINDS -> story.data.songBy(story.finds.firstOrNull()?.artist, before, topSong)
-                chapter == RecapChapter.ALBUMS -> album
+                chapter == RecapChapter.ALBUMS -> snapshot.songOf(story.albums.firstOrNull(), before, topSong)
                 chapter == RecapChapter.PODCASTS -> songs.lastOrNull()
                 else -> top
             } ?: top
@@ -188,15 +191,40 @@ private fun RecapData.songBy(
             // By name: YouTube gives some artists two ids, and a song can have both.
             val leads = listOfNotNull(song.artists.firstOrNull(), credits[song.id]?.firstOrNull()?.let { ArtistTiny(it.id, it.name) })
             val own = credits(song).any { credit -> credit.isOf(artist) && leads.any { it.name.isSameName(credit.name) } }
-            val repeats =
-                when (song.id) {
-                    before -> 2
-                    topSong -> 1
-                    else -> 0
-                }
-            (if (song.isUnavailable) 6 else 0) + (if (own) 0 else 3) + repeats
+            (if (song.isUnavailable) 6 else 0) + (if (own) 0 else 3) + repeats(song, before, topSong)
         }
 }
+
+/** T148: the song an album's page plays, chosen as an artist's is: the most heard one on it that was not just heard. */
+private fun HistoryStatisticsSnapshot.songOf(
+    album: HistoryAlbumStatistic?,
+    before: String?,
+    topSong: String?,
+): SongItem? {
+    if (album == null) return null
+    return songItems
+        .filter { song ->
+            val on = song.album ?: return@filter false
+            // As in Metrolist's Wrapped: an id decides alone, a name only together with one of the album's artists.
+            if (album.id != null) {
+                on.id == album.id
+            } else {
+                on.name.isSameName(album.name) && song.artists.any { artist -> album.artistNames.any { it.isSameName(artist.name) } }
+            }
+        }.minByOrNull { (if (it.isUnavailable) 3 else 0) + repeats(it, before, topSong) }
+}
+
+/** 2 for the song of the page before, 1 for the year's top song, 0 for any other. */
+private fun repeats(
+    song: SongItem,
+    before: String?,
+    topSong: String?,
+): Int =
+    when (song.id) {
+        before -> 2
+        topSong -> 1
+        else -> 0
+    }
 
 /**
  * A song's artists with every id they are known by. The song itself is not enough: it has no id for an artist that is stored as
@@ -236,6 +264,86 @@ internal suspend fun isRecapPlaylistSaved(
         false
     }
 
+/**
+ * What the last page's playlist button offers for [year]. T148: once the year is told as a whole, a playlist from when it was
+ * still going on can be brought up to date. When the playlist cannot be read, saving is offered; that makes no second one.
+ */
+internal suspend fun recapSaveState(
+    database: MusicDatabase,
+    year: Int,
+    wholeYear: Boolean,
+    name: String,
+    soFarName: String,
+    songIds: List<String>,
+): RecapSave =
+    try {
+        val playlist = database.recapPlaylist(year)
+        when {
+            playlist == null -> RecapSave.READY
+            wholeYear && database.isBehind(playlist, year, name, soFarName, songIds) -> RecapSave.UPDATE
+            else -> RecapSave.SAVED
+        }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        RecapSave.READY
+    }
+
+private suspend fun MusicDatabase.isBehind(
+    playlist: PlaylistEntity,
+    year: Int,
+    name: String,
+    soFarName: String,
+    songIds: List<String>,
+): Boolean {
+    // One that also lives on YouTube is not changed behind its back.
+    if (playlist.browseId != null) return false
+    if (playlist.name == soFarName) return true
+    val early = playlist.createdAt?.let { it.date < LocalDate(year, Month.DECEMBER, 1) } == true
+    return early && playlist.name != name && missing(playlist.id, songIds).isNotEmpty()
+}
+
+private suspend fun MusicDatabase.missing(
+    playlistId: String,
+    songIds: List<String>,
+): List<String> {
+    val there = dao().playlistDownloadMembers(playlistId).first().mapTo(HashSet()) { it.songId }
+    return songIds.distinct().filter { it !in there }
+}
+
+/**
+ * Adds the songs of [songIds] that [year]'s playlist does not have after the ones it has, all or none, and gives it its name for
+ * the whole year. What the user changed stays: the order, songs of their own, and a name of their own.
+ */
+internal suspend fun updateRecapPlaylist(
+    database: MusicDatabase,
+    year: Int,
+    name: String,
+    soFarName: String,
+    songIds: List<String>,
+): Result<String> =
+    playlistMutation {
+        database.withDatabaseTransaction {
+            val dao = database.dao()
+            val playlist = database.recapPlaylist(year)
+            // It was deleted while the recap was open.
+            if (playlist == null) return@withDatabaseTransaction database.addRecapPlaylist(year, name, songIds)
+            // It went to YouTube meanwhile.
+            if (playlist.browseId != null) return@withDatabaseTransaction
+            val from = dao.nextPlaylistPosition(playlist.id)
+            database.missing(playlist.id, songIds).forEachIndexed { index, id ->
+                dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = from + index))
+            }
+            dao.update(
+                playlist.copy(
+                    name = if (playlist.name == soFarName) name else playlist.name,
+                    lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                ),
+            )
+        }
+        recapPlaylistId(year)
+    }
+
 /** Saves the playlist to its end even when the screen, and this scope with it, is left right after the tap. */
 internal fun CoroutineScope.launchRecapSave(
     database: MusicDatabase,
@@ -243,9 +351,13 @@ internal fun CoroutineScope.launchRecapSave(
     name: String,
     songIds: List<String>,
     done: (saved: Boolean) -> Unit,
-) = launch(start = CoroutineStart.UNDISPATCHED) {
-    done(withContext(NonCancellable) { saveRecapPlaylist(database, year, name, songIds) }.isSuccess)
-}
+) = launchRecapSave({ saveRecapPlaylist(database, year, name, songIds) }, done)
+
+/** The same for any [change] to the playlist. */
+internal fun CoroutineScope.launchRecapSave(
+    change: suspend () -> Result<String>,
+    done: (saved: Boolean) -> Unit,
+) = launch(start = CoroutineStart.UNDISPATCHED) { done(withContext(NonCancellable) { change() }.isSuccess) }
 
 /** Saves [songIds], in their order, as [year]'s playlist on this phone, all or none. One that is already there stays as it is. */
 internal suspend fun saveRecapPlaylist(
@@ -256,15 +368,20 @@ internal suspend fun saveRecapPlaylist(
 ): Result<String> =
     playlistMutation {
         require(songIds.isNotEmpty())
-        val playlist = PlaylistEntity(id = recapPlaylistId(year), name = name, isLocal = true)
         database.withDatabaseTransaction {
-            if (database.recapPlaylist(year) == null) {
-                val dao = database.dao()
-                dao.insert(playlist)
-                songIds.forEachIndexed { index, id ->
-                    dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = index))
-                }
-            }
+            if (database.recapPlaylist(year) == null) database.addRecapPlaylist(year, name, songIds)
         }
-        playlist.id
+        recapPlaylistId(year)
     }
+
+private suspend fun MusicDatabase.addRecapPlaylist(
+    year: Int,
+    name: String,
+    songIds: List<String>,
+) {
+    val playlist = PlaylistEntity(id = recapPlaylistId(year), name = name, isLocal = true)
+    dao().insert(playlist)
+    songIds.distinct().forEachIndexed { index, id ->
+        dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = index))
+    }
+}

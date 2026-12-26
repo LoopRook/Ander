@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,7 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +53,7 @@ import com.metrolist.shared.generated.resources.logo_mark_monochrome
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBBackground
+import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.b.rememberHomeBRoom
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
@@ -59,6 +63,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -79,6 +84,7 @@ private const val FOOT_SIDE = SHARE_PAGE_LEFT + 20f
 
 private const val COVER_PX = 900
 private const val COVER_WAIT_MS = 8_000L
+private const val COLOR_WAIT_MS = 1_000L
 
 /** The covers of a page that is being made into a picture, read beforehand; null on the phone's own pages. */
 internal val LocalRecapPictures = staticCompositionLocalOf<Map<String, ImageBitmap>?> { null }
@@ -99,6 +105,20 @@ internal fun RecapStory.pictures(chapter: RecapChapter): List<String> =
     }.filterNotNull().distinct()
 
 private const val CROWD_AT_MOST = 10
+
+/**
+ * The covers whose colors [chapter] is drawn with. Slate takes none. On Mural the background has the color of the page's cover, unless
+ * the user chose one, and so have the charts; every row of a list has the color of its own cover.
+ */
+internal fun RecapStory.tintCovers(
+    chapter: RecapChapter,
+    look: HomeLook,
+): List<String> =
+    when {
+        look.style == HomeStyle.HOME_B -> emptyList()
+        chapter == RecapChapter.COVER || chapter == RecapChapter.MIX -> listOfNotNull(cover(chapter).takeUnless { look.isCustom })
+        else -> (listOfNotNull(cover(chapter)) + pictures(chapter)).distinct()
+    }
 
 /** A cover that cannot be read is left out: the page then draws what it draws for a song without one. */
 private suspend fun loadPictures(
@@ -152,6 +172,20 @@ internal fun RecapShareCapture(
     var pictures by remember(chapter) { mutableStateOf<Map<String, ImageBitmap>?>(null) }
     LaunchedEffect(chapter) { pictures = loadPictures(context, shared.pictures(chapter)) }
     val ready = pictures ?: return
+    // T148: a page is tinted with its covers' colors, which take a moment to read.
+    val tints =
+        remember(ready, look) {
+            // One that could not be read has no color either.
+            val unread = shared.pictures(chapter) - ready.keys
+            shared.tintCovers(chapter, look) - unread.toSet()
+        }
+    val colored = tints.map { url -> key(url) { rememberCoverColour(url, Color.Unspecified) } }.all { it.isSpecified }
+    var waited by remember(chapter) { mutableStateOf(false) }
+    LaunchedEffect(chapter) {
+        delay(COLOR_WAIT_MS)
+        waited = true
+    }
+    if (!colored && !waited) return
     val layer = rememberGraphicsLayer()
     CompositionLocalProvider(
         LocalDensity provides Density(SHARE_WIDTH / SHARE_DESIGN_WIDTH, 1f),

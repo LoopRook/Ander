@@ -145,6 +145,128 @@ class RecapPlaylistTest {
             assertEquals(listOf("s1", "s2"), database.songsOf(recapPlaylistId(2026)))
         }
 
+    private suspend fun MusicDatabase.offers(
+        wholeYear: Boolean = true,
+        songs: List<String> = listOf("s1", "s2", "s3", "s4"),
+    ) = recapSaveState(this, 2026, wholeYear, if (wholeYear) "Your 2026" else "2026 so far", "2026 so far", songs)
+
+    /**
+     * T148: the owner's own order and songs stay, and what is missing comes after them. A song of the year that they took out
+     * themselves comes back: nothing tells it from one that was never there.
+     */
+    @Test
+    fun aSoFarPlaylistIsBroughtUpToDateAndKeepsTheUsersOrder() =
+        withTemporaryDatabase { database ->
+            database.addSongs(5)
+            assertEquals(RecapSave.READY, database.offers())
+            // Saved in autumn; the user added song 5 and put song 2 first.
+            saveRecapPlaylist(database, 2026, "2026 so far", listOf("s2", "s5", "s1")).getOrThrow()
+            assertEquals(RecapSave.SAVED, database.offers(wholeYear = false), "the year still goes on")
+            assertEquals(RecapSave.UPDATE, database.offers())
+            repeat(2) { updateRecapPlaylist(database, 2026, "Your 2026", "2026 so far", listOf("s1", "s2", "s3", "s4")).getOrThrow() }
+            assertEquals(listOf("s2", "s5", "s1", "s3", "s4"), database.songsOf(recapPlaylistId(2026)))
+            val playlist =
+                database
+                    .dao()
+                    .allPlaylists()
+                    .first()
+                    .single()
+            assertEquals("Your 2026", playlist.name)
+            assertEquals(RecapSave.SAVED, database.offers())
+        }
+
+    /** Linked to YouTube, before the recap opened or while it was open. */
+    @Test
+    fun aPlaylistThatIsAlsoOnYouTubeIsLeftAlone() =
+        withTemporaryDatabase { database ->
+            database.addSongs(4)
+            saveRecapPlaylist(database, 2026, "2026 so far", listOf("s1")).getOrThrow()
+            val dao = database.dao()
+            dao.update(
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .copy(browseId = "PLinvented"),
+            )
+            assertEquals(RecapSave.SAVED, database.offers())
+            updateRecapPlaylist(database, 2026, "Your 2026", "2026 so far", listOf("s1", "s2")).getOrThrow()
+            assertEquals(listOf("s1"), database.songsOf(recapPlaylistId(2026)))
+            assertEquals(
+                "2026 so far",
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .name,
+            )
+        }
+
+    @Test
+    fun aPlaylistThatWasDeletedMeanwhileIsMadeAnew() =
+        withTemporaryDatabase { database ->
+            database.addSongs(4)
+            saveRecapPlaylist(database, 2026, "2026 so far", listOf("s1")).getOrThrow()
+            assertEquals(RecapSave.UPDATE, database.offers())
+            val dao = database.dao()
+            dao.delete(dao.allPlaylists().first().single())
+            updateRecapPlaylist(database, 2026, "Your 2026", "2026 so far", listOf("s3", "s2")).getOrThrow()
+            assertEquals(listOf("s3", "s2"), database.songsOf(recapPlaylistId(2026)))
+            assertEquals(
+                "Your 2026",
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .name,
+            )
+            assertEquals(RecapSave.SAVED, database.offers(songs = listOf("s3", "s2")))
+        }
+
+    @Test
+    fun aNameTheUserGaveStays() =
+        withTemporaryDatabase { database ->
+            database.addSongs(4)
+            saveRecapPlaylist(database, 2026, "Road trip", listOf("s1")).getOrThrow()
+            val dao = database.dao()
+            dao.update(
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .copy(createdAt = LocalDateTime(2026, 10, 3, 12, 0)),
+            )
+            assertEquals(RecapSave.UPDATE, database.offers())
+            updateRecapPlaylist(database, 2026, "Your 2026", "2026 so far", listOf("s1", "s2")).getOrThrow()
+            assertEquals(
+                "Road trip",
+                dao
+                    .allPlaylists()
+                    .first()
+                    .single()
+                    .name,
+            )
+            assertEquals(RecapSave.SAVED, database.offers(songs = listOf("s1", "s2")))
+        }
+
+    @Test
+    fun aPlaylistOfTheWholeYearIsOnlyOpened() =
+        withTemporaryDatabase { database ->
+            database.addSongs(4)
+            saveRecapPlaylist(database, 2026, "Your 2026", listOf("s1")).getOrThrow()
+            assertEquals(RecapSave.SAVED, database.offers())
+        }
+
+    @Test
+    fun anUpdateThatFailsChangesNothing() =
+        withTemporaryDatabase { database ->
+            database.addSongs(2)
+            saveRecapPlaylist(database, 2026, "2026 so far", listOf("s1")).getOrThrow()
+            assertTrue(updateRecapPlaylist(database, 2026, "Your 2026", "2026 so far", listOf("s2", "gone")).isFailure)
+            assertEquals(listOf("s1"), database.songsOf(recapPlaylistId(2026)))
+            assertEquals(RecapSave.UPDATE, database.offers())
+        }
+
     private suspend fun MusicDatabase.songsOf(playlistId: String): List<String> {
         val songs = dao().playlistSongs(playlistId).first()
         return songs.map { it.map.songId }
