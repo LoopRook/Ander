@@ -368,7 +368,7 @@ pg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.hidd
  else if(b.id==='mu'){muted=!muted;if(out)out.gain.setTargetAtTime(muted?0:.2,ac.currentTime,.05);draw()}});
 /* tilt, the same rule as the rest of style B */
 if(O.tilt){const sc=host.closest('.sc'),ph=host.closest('.ph');let mx=0,my=0;const tl=()=>{const s0=sc.getBoundingClientRect();for(const r of $$('.rig')){const s=r.parentNode,sr=s.getBoundingClientRect(),o=((sr.top-s0.top)+sr.height/2-380)/420;r.style.transform=`rotateX(${clamp17(-9,9,-o*7+my*-4)}deg) rotateY(${mx*7}deg)`}};
- sc.addEventListener('scroll',tl,{passive:true});ph.addEventListener('pointermove',e=>{const r=ph.getBoundingClientRect();mx=(e.clientX-r.left)/r.width*2-1;my=(e.clientY-r.top)/r.height*2-1;tl()});ph.addEventListener('pointerleave',()=>{mx=my=0;tl()});O.tiltNow=tl;setTimeout(tl,60)}
+ sc.addEventListener('scroll',tl,{passive:true});/* cards tilt only with scrolling, as in the app: no pointer following */O.tiltNow=tl;setTimeout(tl,60)}
 O.init&&O.init(H,{hear,jump});
 draw();new IntersectionObserver(x=>{if(x[0].isIntersecting)quiet();else clearTimeout(tz)},{threshold:.35}).observe(host);
 return{root:R,on:()=>mode!=='idle',stop:()=>end(),mode:()=>mode,path:()=>path,hint:v=>{hint=v;quiet()}}}
@@ -519,7 +519,7 @@ const seg=(g,f)=>$(g).onclick=e=>{const v=e.target.dataset.v;if(!v)return;for(co
 seg('#mst',v=>{mix.style(v);$('#csd').hidden=false});seg('#mbk',v=>mix.back(+v));const sides=v=>{const c={plain:'',art:'artside',acr:'acrside'}[v];mix.sides(c);ph.classList.remove('artside','acrside');if(c)ph.classList.add(c)};seg('#csd',sides);sides('acr');mix.back(3);
 /* every panel keeps its real depth; the rig turns a little with the pointer and the scroll */
 let mx=0,my=0;const rigs=[...document.querySelectorAll('.rig'),...mix.rigs];function tilt(){for(const r of rigs){const p=mix.rigs.includes(r)?$('#s1'):r.parentNode,o=(p.offsetTop-(p.closest('.pod')?$('.pod',ph).parentNode:sc).scrollTop+p.offsetHeight/2-380)/420;const k=r.dataset.flat?.25:1;r.style.transform=`rotateX(${k*Math.max(-9,Math.min(9,-o*7+my*-4))}deg) rotateY(${k*mx*7}deg)`}}
-sc.addEventListener('scroll',tilt,{passive:true});ph.addEventListener('pointermove',e=>{const r=ph.getBoundingClientRect();mx=(e.clientX-r.left)/r.width*2-1;my=(e.clientY-r.top)/r.height*2-1;tilt()});ph.addEventListener('pointerleave',()=>{mx=my=0;tilt()});
+sc.addEventListener('scroll',tilt,{passive:true});/* cards tilt only with scrolling, as in the app: no pointer following */
 
 /* the web (shared by both styles). A sample pauses your music and gives it back; a full song takes over the bar. */
 let saved=null;const web=webPart($('#wb'),{away(){const r=$('#wb').getBoundingClientRect(),p=ph.getBoundingClientRect();return r.bottom<p.top+240||r.top>p.bottom-280||ctl.open||pg.classList.contains('open')||isPods()||!!pages.tab},

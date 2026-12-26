@@ -292,7 +292,7 @@ pg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.hidd
  else if(b.id==='mu'){muted=!muted;if(out)out.gain.setTargetAtTime(muted?0:.2,ac.currentTime,.05);draw()}});
 /* tilt, the same rule as the rest of style B */
 if(O.tilt){const sc=host.closest('.sc'),ph=host.closest('.ph');let mx=0,my=0;const tl=()=>{const s0=sc.getBoundingClientRect();for(const r of $$('.rig')){const s=r.parentNode,sr=s.getBoundingClientRect(),o=((sr.top-s0.top)+sr.height/2-380)/420;r.style.transform=`rotateX(${clamp17(-9,9,-o*7+my*-4)}deg) rotateY(${mx*7}deg)`}};
- sc.addEventListener('scroll',tl,{passive:true});ph.addEventListener('pointermove',e=>{const r=ph.getBoundingClientRect();mx=(e.clientX-r.left)/r.width*2-1;my=(e.clientY-r.top)/r.height*2-1;tl()});ph.addEventListener('pointerleave',()=>{mx=my=0;tl()});O.tiltNow=tl;setTimeout(tl,60)}
+ sc.addEventListener('scroll',tl,{passive:true});/* cards tilt only with scrolling, as in the app: no pointer following */O.tiltNow=tl;setTimeout(tl,60)}
 O.init&&O.init(H,{hear,jump});
 draw();new IntersectionObserver(x=>{if(x[0].isIntersecting)quiet();else clearTimeout(tz)},{threshold:.35}).observe(host);
 return{root:R,on:()=>mode!=='idle',stop:()=>end(),mode:()=>mode,path:()=>path,hint:v=>{hint=v;quiet()}}}
