@@ -33,3 +33,4 @@ code: ^metrolist_|metrolist\.settings|metrolist_data_repairs|METROLIST_LOCAL # d
 code: github-releases-metrolist|metroloop-version-code # update cache marker and the release-note marker
 code: ^Visit Metrolist$ # the old Discord button text, kept only to recognise and replace it
 code: ^Metrolist \(https://github\.com/MetrolistGroup/Metrolist\)$ # the client name the Limusic lyrics service is sent; never shown in the app
+code: ^metrolist-beats-1$ # id of Mix's beat model, stored with each song analysis; never shown (Mix is off in Ander)
