@@ -929,6 +929,8 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 - A form upstream adds merges without a conflict: `git rm` it too.
 - Any other conflict there: keep ours (`git checkout HEAD -- <file>`, then `git add` it).
 
+T150: the link's Android version comes from the fork-only `ui/metroloop/BugReportPlatform.kt` (`expect`) and its `.android.kt`, `.desktop.kt` and `.ios.kt` files. Metrolist removed `platformOsVersion` and `platformOsSdkVersion` from its Discord code in #6684. `platformOs` still comes from there (`DiscordDefaults.kt`); if a later sync removes it, move it to the same files.
+
 `MetroLoopBugReportTest` fails if a Metrolist form comes back, or if the link and `bug.yml` stop agreeing.
 
 ## Untagged changes (found by diff)

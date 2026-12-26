@@ -8,8 +8,6 @@ package com.metrolist.shared.ui.metroloop
 
 import com.metrolist.shared.deviceconnect.getDeviceModelString
 import com.metrolist.shared.discord.platformOs
-import com.metrolist.shared.discord.platformOsSdkVersion
-import com.metrolist.shared.discord.platformOsVersion
 import com.metrolist.shared.settings.HomeStyle
 import io.ktor.http.encodeURLParameter
 
