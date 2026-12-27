@@ -133,6 +133,7 @@ import com.metrolist.shared.ui.metroloop.home.bar.HomeBarSearchPlace
 import com.metrolist.shared.ui.metroloop.home.bar.SearchInHomeBar
 import com.metrolist.shared.ui.metroloop.home.bar.homeBarSearchRoom
 import com.metrolist.shared.ui.metroloop.library.libraryLook
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
@@ -182,6 +183,7 @@ fun SearchScreen(
     // MetroLoop: T133 only where the Ander bar holds its search row; sideways and on tablets Search stays classic in the style's colors
     // MetroLoop: T138 and on a phone held sideways, where the search row stands beside the mini player
     val sideways = LocalAnderHomeSideways.current
+    val pageLook = openedPageLook() // MetroLoop: T155
     val exploreLook = libraryLook().takeIf { LocalAnderHomeUpright.current || sideways }
     var isTyping by rememberSaveable { mutableStateOf(false) }
     val showsExplore = exploreLook != null && !isTyping && (query.isEmpty() || isResultsPage)
@@ -579,7 +581,8 @@ fun SearchScreen(
                         Modifier
                             .fillMaxSize()
                             .widthIn(max = ContentMaxWidth)
-                            .windowInsetsPadding(WindowInsets.statusBars)
+                            // MetroLoop: T155 Mural's and Slate's pages run under the clock
+                            .then(if (pageLook == null) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
                             .then(
                                 if (isResultsPage) {
                                     Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))

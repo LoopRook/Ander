@@ -97,6 +97,8 @@ import com.metrolist.shared.generated.resources.clearing_search_history
 import com.metrolist.shared.generated.resources.clearing_search_history_progress
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.metroloop_page_maybe
+import com.metrolist.shared.generated.resources.metroloop_page_opened_lately
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.music_link_failed
 import com.metrolist.shared.generated.resources.retry
@@ -156,6 +158,15 @@ import com.metrolist.shared.ui.metroloop.explore.SidewaysAnswers
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.library.libraryLook
+import com.metrolist.shared.ui.metroloop.page.SearchIdlePage
+import com.metrolist.shared.ui.metroloop.page.SearchIdleText
+import com.metrolist.shared.ui.metroloop.page.SearchLeadActions
+import com.metrolist.shared.ui.metroloop.page.SearchPart
+import com.metrolist.shared.ui.metroloop.page.SearchResultsActions
+import com.metrolist.shared.ui.metroloop.page.SearchResultsPage
+import com.metrolist.shared.ui.metroloop.page.SearchResultsState
+import com.metrolist.shared.ui.metroloop.page.SearchTypingPage
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.acceptsInput
@@ -469,6 +480,42 @@ private fun SearchEmptyState(
         )
     }
 
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        SearchIdlePage(
+            look = look,
+            opened = recentSearchItems,
+            searches = searchHistory,
+            clearing =
+                searchHistoryRemovalCount?.let { count ->
+                    if (count == 0) {
+                        stringResource(Res.string.clearing_search_history)
+                    } else {
+                        stringResource(Res.string.clearing_search_history_progress, count)
+                    }
+                },
+            text =
+                SearchIdleText(
+                    opened = stringResource(Res.string.metroloop_page_opened_lately),
+                    searches = text.recentSearches,
+                    clear = text.clear,
+                    insert = text.useSearchText,
+                    remove = text.removeRecentSearchAction,
+                    empty = text.startTypingToSearch,
+                ),
+            line = { quickSearchItemSubtitle(it, text) },
+            bottom = bottomContentPadding,
+            onItem = { if (recentSearchItems.isVideoShelf()) onVideoItemClick(it) else onRecentItemClick(it) },
+            onHoldItem = { recentItemToRemove = it },
+            onClearItems = { confirmClearRecent = true },
+            onWords = onHistoryItemClick,
+            onInsert = onHistoryItemInsert,
+            onHoldWords = { historyItemToRemove = it },
+            onClearWords = { confirmClearHistory = true },
+        )
+        return
+    }
+
     val listState = rememberLazyListState()
     DragScrollableColumn(
         state = listState,
@@ -767,6 +814,25 @@ private fun SearchSuggestionsList(
             suggestions?.queriesOtherThan(query).orEmpty().take(5)
         }
     val recommendedItems = suggestions?.visibleRecommendations().orEmpty().take(6)
+
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        SearchTypingPage(
+            look = look,
+            words = querySuggestions,
+            items = recommendedItems.filterNot { it.isAiLabeled() },
+            wordsTitle = text.suggestions,
+            itemsTitle = stringResource(Res.string.metroloop_page_maybe),
+            insertLabel = text.useSuggestion,
+            line = { quickSearchItemSubtitle(it, text) },
+            bottom = bottomContentPadding,
+            onWords = onSuggestionClick,
+            onInsert = onSuggestionInsert,
+            onItem = onItemClick,
+            onMenu = onItemLongClick,
+        )
+        return
+    }
 
     val listState = rememberLazyListState()
     DragScrollableColumn(
@@ -1087,6 +1153,114 @@ private fun SearchResultsList(
         }
     }
 
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        val filters =
+            SearchFilter.entries.toList().filterAvailableSearchFilters(
+                Settings.shared.hideVideoSongs,
+                Settings.shared.hidePodcasts,
+            )
+        val onlineError =
+            if (selectedFilter ==
+                null
+            ) {
+                uiState.searchSummary?.onlineSearchError
+            } else {
+                uiState.filteredResults?.onlineSearchError
+            }
+        val top = if (showingFilteredResults) emptyList() else summaries.firstOrNull { it.isTopResult }?.items.orEmpty()
+        SearchResultsPage(
+            look = look,
+            list = listState,
+            state =
+                SearchResultsState(
+                    filters = listOf(text.filterAll to null) + filters.map { it.name(text) to it },
+                    filter = selectedFilter,
+                    loading = isSearching,
+                    error =
+                        when {
+                            !uiState.searchFailed -> {
+                                null
+                            }
+
+                            uiState.musicLinkFailed -> {
+                                stringResource(Res.string.music_link_failed)
+                            }
+
+                            else -> {
+                                onlineError?.localizedYouTubeRequestError(Res.string.search_online_failed)
+                                    ?: stringResource(Res.string.youtube_request_failed)
+                            }
+                        },
+                    nothing = text.noResultsFound.takeIf { showNoResults },
+                    top = top,
+                    parts =
+                        if (showingFilteredResults) {
+                            listOf(SearchPart("", filteredItems, onItemClick))
+                        } else {
+                            summaries.filter { !it.isTopResult && it.items.isNotEmpty() }.map { summary ->
+                                val filter = summary.filter().takeIf { it in filters }
+                                SearchPart(
+                                    title = searchSectionTitle(summary, text),
+                                    items = summary.items,
+                                    onItem = if (summary.items.isVideoShelf()) onVideoItemClick else onItemClick,
+                                    more = filter?.let { { onFilterSelected(it) } },
+                                )
+                            }
+                        },
+                    loadingMore = isLoadingMore,
+                    moreFailed = uiState.loadMoreFailed && showingFilteredResults,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    bottom = bottomContentPadding,
+                ),
+            actions =
+                SearchResultsActions(
+                    filter = onFilterSelected,
+                    retry = { onFilterSelected(selectedFilter) },
+                    retryMore = onRetryLoadMore,
+                    open = onItemClick,
+                    menu = onItemLongClick,
+                ),
+            leadActions = { item ->
+                when (item) {
+                    is ArtistItem -> {
+                        SearchLeadActions({ onShuffleClick(item) }, text.shuffle, text.mix to { onMixClick(item) })
+                    }
+
+                    is PlaylistItem -> {
+                        SearchLeadActions({ onPlaylistPlay(item) }, text.play)
+                    }
+
+                    is AlbumItem -> {
+                        SearchLeadActions({ onAlbumPlay?.invoke(item) ?: onItemClick(item) }, text.play)
+                    }
+
+                    is SongItem -> {
+                        SearchLeadActions({ onItemClick(item) }, text.play, text.save to { onSongSave(item) })
+                    }
+
+                    is PodcastItem -> {
+                        val podcast = rememberPodcastSearchActions(item)
+                        SearchLeadActions(
+                            podcast.play,
+                            text.play,
+                            (text.save to podcast.save).takeIf { !podcast.isSaving && !podcast.isSaved },
+                        )
+                    }
+
+                    else -> {
+                        SearchLeadActions({ onItemClick(item) }, text.play)
+                    }
+                }
+            },
+            line = { searchItemSubtitle(it, text) },
+            leadLine = { quickSearchItemSubtitle(it, text) },
+            songContainer = itemContainer,
+        )
+        return
+    }
+
     DragScrollableColumn(
         state = listState,
         modifier =
@@ -1112,19 +1286,7 @@ private fun SearchResultsList(
                             ),
                         selectedOption = selectedFilter,
                         onSelectionChange = onFilterSelected,
-                        label = { filter ->
-                            when (filter) {
-                                SearchFilter.SONG -> text.filterSongs
-                                SearchFilter.ALBUM -> text.filterAlbums
-                                SearchFilter.ARTIST -> text.filterArtists
-                                SearchFilter.FEATURED_PLAYLIST -> text.filterFeaturedPlaylists
-                                SearchFilter.COMMUNITY_PLAYLIST -> text.filterCommunityPlaylists
-                                SearchFilter.VIDEO -> text.filterVideos
-                                SearchFilter.PODCAST -> text.filterPodcasts
-                                SearchFilter.EPISODE -> text.filterEpisodes
-                                SearchFilter.PROFILE -> text.filterProfiles
-                            }
-                        },
+                        label = { filter -> filter.name(text) },
                         allLabel = text.filterAll,
                     )
                 }
@@ -2211,6 +2373,33 @@ private fun SectionHeader(
         )
     }
 }
+
+/** The filter that shows all of a section's kind. */
+private fun SearchSummary.filter(): SearchFilter? =
+    when (title.lowercase()) {
+        "songs" -> SearchFilter.SONG
+        "videos" -> SearchFilter.VIDEO
+        "albums" -> SearchFilter.ALBUM
+        "artists" -> SearchFilter.ARTIST
+        "podcasts" -> SearchFilter.PODCAST
+        "episodes" -> SearchFilter.EPISODE
+        "community playlists" -> SearchFilter.COMMUNITY_PLAYLIST
+        "playlists", "featured playlists" -> SearchFilter.FEATURED_PLAYLIST
+        else -> null
+    }
+
+private fun SearchFilter.name(text: SearchContentText): String =
+    when (this) {
+        SearchFilter.SONG -> text.filterSongs
+        SearchFilter.ALBUM -> text.filterAlbums
+        SearchFilter.ARTIST -> text.filterArtists
+        SearchFilter.FEATURED_PLAYLIST -> text.filterFeaturedPlaylists
+        SearchFilter.COMMUNITY_PLAYLIST -> text.filterCommunityPlaylists
+        SearchFilter.VIDEO -> text.filterVideos
+        SearchFilter.PODCAST -> text.filterPodcasts
+        SearchFilter.EPISODE -> text.filterEpisodes
+        SearchFilter.PROFILE -> text.filterProfiles
+    }
 
 private fun searchSectionTitle(
     summary: SearchSummary,
