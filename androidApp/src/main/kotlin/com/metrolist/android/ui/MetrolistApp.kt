@@ -3475,6 +3475,7 @@ fun getEntryProvider(
                         onArtistClick = { navigator.navigate(Screen.Artist(it)) },
                         onAlbumClick = { navigator.navigate(Screen.Album(it)) },
                         onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
+                        route = playlist, // MetroLoop: T155
                     )
                 }
 
@@ -3485,6 +3486,7 @@ fun getEntryProvider(
                         onBackClick = { navigator.goBack() },
                         onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                         onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                        route = playlist, // MetroLoop: T155
                     )
                 }
             }
