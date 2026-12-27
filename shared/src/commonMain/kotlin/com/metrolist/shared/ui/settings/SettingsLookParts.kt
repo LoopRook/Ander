@@ -93,6 +93,8 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.b.homeBShadow
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.readableInk
 import com.metrolist.shared.ui.metroloop.home.toColorScheme
 import com.metrolist.shared.ui.metroloop.library.libraryFill
@@ -629,15 +631,16 @@ fun settingsBackButtonColors(): IconButtonColors {
     }
 }
 
-/** The big page title's largest style and its distance from the edge; null keeps the classic title. */
+/** The big page title's largest style and its distance from the edge, in the style's title typeface like Library's; null keeps the classic title. */
 @Composable
 fun settingsPageTitleStyle(): Pair<TextStyle, Dp>? {
-    if (LocalSettingsLook.current == null) return null
+    val look = LocalSettingsLook.current ?: return null
     val metrics = settingsLookMetrics()
     return MaterialTheme.typography.displaySmall.copy(
+        fontFamily = homeTitleFamily(look.style),
         fontSize = metrics.titleSize,
         fontWeight = metrics.titleWeight,
-        letterSpacing = metrics.titleLetterSpacing,
+        letterSpacing = homeTitleSpacing(look.style, metrics.titleLetterSpacing.value).em,
         lineHeight = 1.15.em,
     ) to metrics.titleSide
 }
@@ -645,12 +648,13 @@ fun settingsPageTitleStyle(): Pair<TextStyle, Dp>? {
 /** T133: the open page's title above the right pane: the style's weight and spacing, small enough for the bar it stands in. */
 @Composable
 fun settingsPaneTitleStyle(): TextStyle? {
-    if (LocalSettingsLook.current == null) return null
+    val look = LocalSettingsLook.current ?: return null
     val metrics = settingsLookMetrics()
     return MaterialTheme.typography.headlineMedium.copy(
+        fontFamily = homeTitleFamily(look.style),
         fontSize = 32.sp,
         fontWeight = metrics.titleWeight,
-        letterSpacing = metrics.titleLetterSpacing,
+        letterSpacing = homeTitleSpacing(look.style, metrics.titleLetterSpacing.value).em,
         lineHeight = 1.15.em,
     )
 }
