@@ -3507,6 +3507,7 @@ fun getEntryProvider(
                 onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
+                route = autoPlaylist, // MetroLoop: T155
             )
         }
 
