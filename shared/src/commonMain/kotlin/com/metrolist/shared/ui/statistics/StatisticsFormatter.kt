@@ -17,6 +17,8 @@ internal expect class StatisticsFormatter(
 
     fun weekday(value: LocalDate): String
 
+    fun weekdayName(value: LocalDate): String // MetroLoop: T155 the whole name
+
     fun month(value: LocalDate): String
 
     fun hour(value: Int): String

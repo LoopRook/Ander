@@ -167,6 +167,11 @@ import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.page.StatisticsListPage
+import com.metrolist.shared.ui.metroloop.page.StatisticsPage
+import com.metrolist.shared.ui.metroloop.page.StatisticsPageActions
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.statisticsPeriodLine
 import com.metrolist.shared.ui.metroloop.recap.recapRange
 import com.metrolist.shared.ui.metroloop.recap.tellsWholeYear
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -239,6 +244,10 @@ data class StatisticsItem(
     val isClickable: Boolean = true,
     val rankedTitle: String = title,
     val album: HistoryAlbumStatistic? = null,
+    // MetroLoop: T155 what the Mural and Slate pages write themselves
+    val plays: Int = 0,
+    val playTimeMs: Long = 0L,
+    val artists: String? = null,
 )
 
 data class StatisticsUiState(
@@ -297,6 +306,7 @@ fun StatisticsScreen(
             onDismiss = { shareSnapshot = null },
         )
     }
+    val pageLook = openedPageLook() // MetroLoop: T155
     val listState = rememberLazyListState()
     val tracksState = rememberCarouselState { state.tracks.size.coerceAtMost(500) }
     val albumsState = rememberCarouselState { state.albums.size.coerceAtMost(500) }
@@ -351,6 +361,31 @@ fun StatisticsScreen(
                     contentPadding = PaddingValues(bottom = bottomContentPadding),
                     onArtistVisible = onArtistVisible,
                     artistLookupGeneration = artistLookupGeneration,
+                    period = statisticsPeriodLine(state), // MetroLoop: T155
+                )
+            } else if (pageLook != null) {
+                // MetroLoop: T155
+                StatisticsPage(
+                    look = pageLook,
+                    state = state,
+                    bottom = bottomContentPadding,
+                    actions =
+                        StatisticsPageActions(
+                            back = onNavigateBack,
+                            period = onPeriodSelected,
+                            mode = onModeSelected,
+                            dates = onDateRangeSelected,
+                            shuffle = { onPlayTracks(true) },
+                            share = {
+                                val calendar = state.period.takeIf { state.mode == StatisticsPeriodMode.CALENDAR }?.calendarRange()
+                                shareSnapshot = state.copy(dateRange = state.dateRange ?: calendar)
+                            },
+                            yourYear = onOpenWrapped,
+                            refresh = onRefresh,
+                            open = onItemClick,
+                            menu = onItemMenu,
+                            all = openDetail,
+                        ),
                 )
             } else {
                 Surface(Modifier.fillMaxSize()) {
@@ -788,6 +823,7 @@ fun StatisticsDetailScreen(
     modifier: Modifier = Modifier,
     onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
     artistLookupGeneration: Int = 0,
+    period: String? = null, // MetroLoop: T155 the dates the list is of
 ) {
     val playback = LocalPlaybackController.current
     val scope = rememberCoroutineScope()
@@ -826,6 +862,29 @@ fun StatisticsDetailScreen(
                 show(item)
             }
         }
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        StatisticsListPage(
+            look = look,
+            detail = detail,
+            items = items,
+            count = count,
+            period = period,
+            bottom = contentPadding.calculateBottomPadding(),
+            isLoading = isLoading,
+            isGathering = loadingAlbums,
+            nothingToPlay = noPlayableAlbums,
+            errorMessage = errorMessage,
+            onBack = onNavigateBack,
+            onPlay = (::play).takeIf { detail != StatisticsDetail.ARTISTS },
+            onOpen = { item ->
+                pendingPlay.cancel()
+                (onItemClick ?: onPlayItem)?.invoke(item)
+            },
+            onMenu = openMenu,
+        )
+        return
+    }
     val listState = rememberLazyListState()
     val alpha by animateFloatAsState(if (isLoading) 0.7f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
     Surface(modifier.fillMaxSize()) {
@@ -947,7 +1006,7 @@ private fun StatisticsSubtitle(
 }
 
 @Composable
-private fun periodLabel(period: StatisticsPeriod): String =
+internal fun periodLabel(period: StatisticsPeriod): String =
     when (period) {
         StatisticsPeriod.WEEK -> pluralStringResource(Res.plurals.n_week, 1, 1)
         StatisticsPeriod.MONTH -> pluralStringResource(Res.plurals.n_month, 1, 1)
