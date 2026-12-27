@@ -130,6 +130,8 @@ import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.recognition.RecognitionWidgetService
+import com.metrolist.android.ui.metroloop.RecognitionHistoryPage
+import com.metrolist.android.ui.metroloop.RecognitionPage
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.db.MusicDatabase
@@ -190,6 +192,7 @@ import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.components.sliders.rememberWavePhase
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -380,6 +383,126 @@ fun RecognitionScreen(
     // Centring the hero on a short TV screen would push its message under the mini player, where a remote can't scroll it out.
     val topEmptySpace = if (isTv) 0.dp else (screenHeight / 2 - chromeAboveContent - HeroBlobCenterOffset).coerceAtLeast(0.dp)
 
+    val statusContent: @Composable () -> Unit = {
+        AnimatedContent(
+            targetState = status,
+            // Keep one composable across Ready and Listening so the blob animation continues.
+            contentKey = { target ->
+                when (target) {
+                    RecognitionStatus.Ready, RecognitionStatus.Listening -> "capture"
+                    RecognitionStatus.Processing -> "processing"
+                    is RecognitionStatus.NoMatch -> "no_match"
+                    is RecognitionStatus.Error -> "error"
+                    is RecognitionStatus.Success -> "success"
+                }
+            },
+            transitionSpec = {
+                (
+                    fadeIn(tween(220, delayMillis = 60)) +
+                        scaleIn(tween(220, delayMillis = 60), initialScale = 0.94f)
+                ).togetherWith(
+                    fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.94f),
+                ).using(SizeTransform(clip = false))
+            },
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            label = "recognition_status",
+        ) { current ->
+            when (current) {
+                RecognitionStatus.Ready, RecognitionStatus.Listening -> {
+                    if (canCapture || current is RecognitionStatus.Listening) {
+                        RecognitionCaptureFooter(
+                            isListening = current is RecognitionStatus.Listening,
+                            isInternalAudio = isInternalAudio,
+                            onCancel = { RecognitionWidgetService.stop(context) },
+                        )
+                    } else {
+                        RecognitionMessageContent(
+                            title = stringResource(Res.string.microphone_unavailable),
+                            message = stringResource(Res.string.device_has_no_microphone),
+                            onRetry = null,
+                        )
+                    }
+                }
+
+                RecognitionStatus.Processing -> {
+                    RecognitionProcessingFooter()
+                }
+
+                is RecognitionStatus.NoMatch -> {
+                    RecognitionNoMatchContent(message = current.message, onTryAgain = ::startRecognition)
+                }
+
+                is RecognitionStatus.Error -> {
+                    RecognitionMessageContent(
+                        title = stringResource(Res.string.recognition_error),
+                        message = current.message,
+                        onRetry = ::startRecognition,
+                    )
+                }
+
+                is RecognitionStatus.Success -> {
+                    val effectiveResult = current.result
+                    val song = effectiveResult.toSongItem()
+                    val isLiked = song != null && SongLikeState.isLikedAsState(song.id)
+                    RecognitionSuccessState(
+                        result = effectiveResult,
+                        historySaved = current.historySaved,
+                        song = song,
+                        isResolvingYoutubeMatch = current.isResolvingYoutubeMatch,
+                        isLiked = isLiked,
+                        onPlay = { song?.let { playerConnection?.playSong(it, "") } },
+                        onSearchInApp = {
+                            onSearchInApp("${effectiveResult.title} ${effectiveResult.artist}".trim())
+                        },
+                        onRetry = ::startRecognition,
+                        onClose = { MusicRecognitionService.reset() },
+                        onLike = {
+                            song?.let { s ->
+                                val liked = SongLikeState.toggleLike(s)
+                                scope.launch(Dispatchers.IO) {
+                                    val trackId =
+                                        effectiveResult.trackId.ifBlank {
+                                            "${effectiveResult.title}:${effectiveResult.artist}"
+                                        }
+                                    database.dao().updateRecognitionHistoryLikedByTrack(trackId, liked)
+                                }
+                            }
+                        },
+                        onAddToPlaylist = { song?.let { addToPlaylist(listOf(it)) } },
+                    )
+                }
+            }
+        }
+    }
+
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        val found by remember(database) { database.dao().recognitionHistory() }.collectAsState(initial = emptyList())
+        val kind = status.heroKind(canCapture || status is RecognitionStatus.Listening)
+        RecognitionPage(
+            look = look,
+            icon =
+                when (kind) {
+                    HeroKind.Capture, HeroKind.NoMic -> MetrolistIcons.Rounded.Mic
+                    HeroKind.Processing -> MetrolistIcons.Rounded.MusicNote
+                    HeroKind.NoMatch -> MetrolistIcons.Filled.SearchOff
+                    HeroKind.Error -> MetrolistIcons.Filled.Error
+                    HeroKind.None -> null
+                },
+            canPress = kind == HeroKind.Capture,
+            isListening = status is RecognitionStatus.Listening,
+            onPress = {
+                if (status is RecognitionStatus.Listening) RecognitionWidgetService.stop(context) else startRecognition()
+            },
+            found = found,
+            onBack = onNavigateBack,
+            onAllFound = onNavigateToHistory,
+            onPlay = { entry -> entry.toSongItem()?.let { playerConnection?.playSong(it, "") } },
+            content = statusContent,
+        )
+        return
+    }
+
     SettingsSubScreen(
         title = stringResource(Res.string.recognition),
         onNavigateBack = onNavigateBack,
@@ -410,95 +533,7 @@ fun RecognitionScreen(
                     if (status is RecognitionStatus.Listening) RecognitionWidgetService.stop(context) else startRecognition()
                 },
             )
-            AnimatedContent(
-                targetState = status,
-                // Keep one composable across Ready and Listening so the blob animation continues.
-                contentKey = { target ->
-                    when (target) {
-                        RecognitionStatus.Ready, RecognitionStatus.Listening -> "capture"
-                        RecognitionStatus.Processing -> "processing"
-                        is RecognitionStatus.NoMatch -> "no_match"
-                        is RecognitionStatus.Error -> "error"
-                        is RecognitionStatus.Success -> "success"
-                    }
-                },
-                transitionSpec = {
-                    (
-                        fadeIn(tween(220, delayMillis = 60)) +
-                            scaleIn(tween(220, delayMillis = 60), initialScale = 0.94f)
-                    ).togetherWith(
-                        fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.94f),
-                    ).using(SizeTransform(clip = false))
-                },
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                label = "recognition_status",
-            ) { current ->
-                when (current) {
-                    RecognitionStatus.Ready, RecognitionStatus.Listening -> {
-                        if (canCapture || current is RecognitionStatus.Listening) {
-                            RecognitionCaptureFooter(
-                                isListening = current is RecognitionStatus.Listening,
-                                isInternalAudio = isInternalAudio,
-                                onCancel = { RecognitionWidgetService.stop(context) },
-                            )
-                        } else {
-                            RecognitionMessageContent(
-                                title = stringResource(Res.string.microphone_unavailable),
-                                message = stringResource(Res.string.device_has_no_microphone),
-                                onRetry = null,
-                            )
-                        }
-                    }
-
-                    RecognitionStatus.Processing -> {
-                        RecognitionProcessingFooter()
-                    }
-
-                    is RecognitionStatus.NoMatch -> {
-                        RecognitionNoMatchContent(message = current.message, onTryAgain = ::startRecognition)
-                    }
-
-                    is RecognitionStatus.Error -> {
-                        RecognitionMessageContent(
-                            title = stringResource(Res.string.recognition_error),
-                            message = current.message,
-                            onRetry = ::startRecognition,
-                        )
-                    }
-
-                    is RecognitionStatus.Success -> {
-                        val effectiveResult = current.result
-                        val song = effectiveResult.toSongItem()
-                        val isLiked = song != null && SongLikeState.isLikedAsState(song.id)
-                        RecognitionSuccessState(
-                            result = effectiveResult,
-                            historySaved = current.historySaved,
-                            song = song,
-                            isResolvingYoutubeMatch = current.isResolvingYoutubeMatch,
-                            isLiked = isLiked,
-                            onPlay = { song?.let { playerConnection?.playSong(it, "") } },
-                            onSearchInApp = {
-                                onSearchInApp("${effectiveResult.title} ${effectiveResult.artist}".trim())
-                            },
-                            onRetry = ::startRecognition,
-                            onClose = { MusicRecognitionService.reset() },
-                            onLike = {
-                                song?.let { s ->
-                                    val liked = SongLikeState.toggleLike(s)
-                                    scope.launch(Dispatchers.IO) {
-                                        val trackId =
-                                            effectiveResult.trackId.ifBlank {
-                                                "${effectiveResult.title}:${effectiveResult.artist}"
-                                            }
-                                        database.dao().updateRecognitionHistoryLikedByTrack(trackId, liked)
-                                    }
-                                }
-                            },
-                            onAddToPlaylist = { song?.let { addToPlaylist(listOf(it)) } },
-                        )
-                    }
-                }
-            }
+            statusContent()
         }
     }
 }
@@ -511,6 +546,8 @@ fun RecognitionHistoryContent(
     onQueryChange: (String) -> Unit,
     onPlay: (RecognitionHistory) -> Unit,
     onDelete: (RecognitionHistory) -> Unit,
+    onBack: () -> Unit = {},
+    onClear: () -> Unit = {},
 ) {
     var nowMs by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -539,6 +576,21 @@ fun RecognitionHistoryContent(
                 historyDateBucket(entry.recognizedAt.toInstant(TimeZone.UTC).toEpochMilliseconds(), nowMs)
             }
         }
+
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        RecognitionHistoryPage(
+            look = look,
+            days = grouped.map { (bucket, entries) -> stringResource(bucket.labelRes()) to entries },
+            query = query,
+            onQueryChange = onQueryChange,
+            onBack = onBack,
+            onClear = onClear,
+            onPlay = onPlay,
+            onDelete = onDelete,
+        )
+        return
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         InlineSearchField(
