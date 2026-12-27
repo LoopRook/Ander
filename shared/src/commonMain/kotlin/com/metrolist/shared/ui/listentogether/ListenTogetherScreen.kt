@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -268,6 +269,23 @@ import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.page.OnSheet
+import com.metrolist.shared.ui.metroloop.page.PageBackground
+import com.metrolist.shared.ui.metroloop.page.PageColors
+import com.metrolist.shared.ui.metroloop.page.PageFact
+import com.metrolist.shared.ui.metroloop.page.PageHeading
+import com.metrolist.shared.ui.metroloop.page.PageIconButton
+import com.metrolist.shared.ui.metroloop.page.PageList
+import com.metrolist.shared.ui.metroloop.page.PagePill
+import com.metrolist.shared.ui.metroloop.page.PageProgress
+import com.metrolist.shared.ui.metroloop.page.PageTitle
+import com.metrolist.shared.ui.metroloop.page.PageTopRow
+import com.metrolist.shared.ui.metroloop.page.TogetherQuestion
+import com.metrolist.shared.ui.metroloop.page.TogetherShare
+import com.metrolist.shared.ui.metroloop.page.codeBox
+import com.metrolist.shared.ui.metroloop.page.headSide
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.rememberPageKit
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.hasRoomForTwoPanes
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -998,6 +1016,63 @@ private fun ListenTogetherCreateJoinScreen(
         )
     }
 
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        val kit = rememberPageKit(look)
+        PageBackground(kit) {
+            PageList(kit, rememberLazyListState(), bottomInset, Modifier.imePadding()) {
+                item(key = "top") {
+                    PageTopRow(kit, onNavigateBack ?: {}) {
+                        PageIconButton(kit, MetrolistIcons.Outlined.Settings, stringResource(Res.string.settings), onNavigateToSettings)
+                    }
+                }
+                item(key = "question") {
+                    TogetherQuestion(
+                        kit = kit,
+                        name = username,
+                        onName = { showUsernameDialog = true },
+                        join = joinMode,
+                        onJoin = { joinMode = it },
+                        onDoubleTapTitle = onDebugUpload,
+                    ) { card ->
+                        val (boxFill, boxShape) = card.codeBox()
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text(
+                                stringResource(
+                                    if (joinMode) {
+                                        Res.string.listen_together_enter_code_hint
+                                    } else {
+                                        Res.string.listen_together_host_card_desc
+                                    },
+                                ),
+                                style = card.text(15f, card.sheet.ink),
+                            )
+                            if (joinMode) {
+                                RoomCodeInput(
+                                    value = roomCode,
+                                    onValueChange = onRoomCodeChange,
+                                    error = roomCodeError,
+                                    boxFill = boxFill,
+                                    boxShape = boxShape,
+                                )
+                            }
+                            usernameError?.let { Text(it, style = card.text(14f, card.sheet.ink, FontWeight.Bold)) }
+                            PagePill(
+                                card,
+                                stringResource(if (joinMode) Res.string.join_room else Res.string.listen_together_create_room_title),
+                                if (joinMode) onJoinRoom else onCreateRoom,
+                                enabled = enabled && (!joinMode || roomCode.length == ROOM_CODE_LENGTH),
+                            )
+                            JoinStatusText(connectionState, joinRequestPending, joinRequestSubmitted)
+                            if (joinRequestPending) PagePill(card, stringResource(Res.string.cancel), onCancelJoin)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     ListenTogetherScaffold(
         onNavigateBack = onNavigateBack,
         title = "",
@@ -1450,6 +1525,9 @@ private fun RoomCodeInput(
     error: String?,
     large: Boolean = false,
     length: Int = ROOM_CODE_LENGTH,
+    // MetroLoop: T155 filled boxes in Mural and Slate; null draws Metrolist's outlined ones
+    boxFill: Color? = null,
+    boxShape: Shape = RoundedCornerShape(14.dp),
 ) {
     val textFieldState = rememberTextFieldState(initialText = value)
     val latestValue by rememberUpdatedState(value)
@@ -1541,10 +1619,17 @@ private fun RoomCodeInput(
                                         Modifier
                                             .weight(1f)
                                             .height(cellHeight)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(boxShape)
                                             .background(
-                                                if (isActive) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-                                            ).border(if (isActive) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp)),
+                                                boxFill
+                                                    ?: if (isActive) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                                            ).then(
+                                                if (boxFill == null || isActive || error != null) {
+                                                    Modifier.border(if (isActive) 2.dp else 1.dp, borderColor, boxShape)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -1606,6 +1691,153 @@ private fun ListenTogetherRoomScreen(
             ListenTogetherConnectionState.DISCONNECTED -> stringResource(Res.string.listen_together_disconnected)
             else -> stringResource(Res.string.listen_together_connected)
         }
+
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        val kit = rememberPageKit(look)
+        val currentUserId by manager.userId.collectAsState()
+        PageBackground(kit) {
+            PageList(kit, rememberLazyListState(), bottomInset) {
+                item(key = "top") {
+                    PageTopRow(kit, onNavigateBack ?: {}) {
+                        TogetherShare(
+                            kit,
+                            copyLinkLabel,
+                            onClick = {
+                                val link = manager.roomLink(useParty = false) ?: ShareUrls.party(roomState.roomCode, false)
+                                onCopyText(copyLinkLabel, link)
+                            },
+                            onHold = {
+                                val link = manager.roomLink(useParty = true) ?: ShareUrls.party(roomState.roomCode, true)
+                                onCopyText(copyLinkLabel, link)
+                            },
+                        )
+                        PageIconButton(kit, MetrolistIcons.Outlined.Settings, stringResource(Res.string.settings), onNavigateToSettings)
+                    }
+                }
+                item(key = "code") {
+                    Column {
+                        PageFact(kit, stringResource(Res.string.listen_together_room_code))
+                        PageTitle(kit, roomState.roomCode.chunked(4).joinToString(" "))
+                        PageFact(kit, status, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        PagePill(
+                            kit,
+                            copyCodeLabel,
+                            { onCopyText(copyCodeLabel, roomState.roomCode) },
+                            Modifier.padding(start = kit.headSide),
+                        )
+                    }
+                }
+                item(key = "people_heading") { PageHeading(kit, stringResource(Res.string.listen_together_participants)) }
+                item(key = "people", contentType = OnSheet("people", "people")) {
+                    PageColors(kit, sheet = true) {
+                        ConnectedUsersCard(
+                            users = users,
+                            hostId = roomState.hostId,
+                            isHost = isHost,
+                            currentUserId = currentUserId,
+                            onTransferHost = if (isHost && authenticated) manager::transferHost else null,
+                            onKick = manager::kickUser,
+                            onBlock = manager::blockUser,
+                            color = Color.Transparent,
+                        )
+                    }
+                }
+                if (isHost && pendingJoinRequests.isNotEmpty()) {
+                    item(key = "asking_heading") { PageHeading(kit, stringResource(Res.string.listen_together_pending_users)) }
+                    items(pendingJoinRequests, key = { "ask_${it.userId}" }) { request ->
+                        PageColors(kit, sheet = true) {
+                            Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+                                PendingJoinRequestRow(
+                                    request = request,
+                                    enabled = authenticated,
+                                    onApprove = { manager.approveJoin(request.userId) },
+                                    onReject = { manager.rejectJoin(request.userId) },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (isHost && pendingSuggestions.isNotEmpty()) {
+                    item(key = "suggested_heading") { PageHeading(kit, stringResource(Res.string.listen_together_pending_suggestions)) }
+                    items(pendingSuggestions, key = { "suggested_${it.id}" }) { suggestion ->
+                        PageColors(kit, sheet = true) {
+                            Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+                                PendingSuggestionRow(
+                                    suggestion = suggestion,
+                                    enabled = authenticated,
+                                    onApprove = { manager.approveSuggestion(suggestion.id) },
+                                    onReject = { manager.rejectSuggestion(suggestion.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (connectionState == ListenTogetherConnectionState.ERROR) {
+                    item(key = "lost") {
+                        Column(Modifier.padding(top = 16.dp)) {
+                            if (!isHost) PageFact(kit, stringResource(Res.string.listen_together_connection_lost_guest))
+                            PagePill(
+                                kit,
+                                stringResource(Res.string.retry),
+                                manager::retryConnection,
+                                Modifier.padding(start = kit.headSide),
+                            )
+                        }
+                    }
+                }
+                submittedSuggestions.forEach { (id, track) ->
+                    item(key = "waiting_$id") {
+                        Column(Modifier.padding(top = 16.dp)) {
+                            PageFact(kit, track.title)
+                            PageFact(kit, stringResource(Res.string.listen_together_suggestion_waiting))
+                        }
+                    }
+                }
+                failedTrack?.let { track ->
+                    item(key = "failed") {
+                        Column(Modifier.padding(top = 16.dp)) {
+                            PageFact(kit, track.title)
+                            PageFact(kit, stringResource(Res.string.listen_together_track_load_failed))
+                            PagePill(
+                                kit,
+                                stringResource(Res.string.retry),
+                                manager::retryRoomTrack,
+                                Modifier.padding(start = kit.headSide),
+                                enabled = authenticated,
+                            )
+                        }
+                    }
+                }
+                roomState.currentTrack?.takeIf { it.id != failedTrack?.id }?.let { track ->
+                    item(key = "playing_heading") { PageHeading(kit, stringResource(Res.string.listen_together_now_playing)) }
+                    item(key = "playing", contentType = OnSheet("playing", "playing")) {
+                        val played = if (track.duration > 0) (roomState.position.toFloat() / track.duration).coerceIn(0f, 1f) else 0f
+                        Column(Modifier.fillMaxWidth().padding(horizontal = kit.headSide, vertical = 12.dp)) {
+                            Text(
+                                track.title,
+                                style = kit.text(15.5f, kit.sheet.ink, FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(track.artist, style = kit.text(13f, kit.listSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            PageProgress(kit, played, Modifier.padding(top = 10.dp))
+                        }
+                    }
+                }
+                item(key = "leave") {
+                    PagePill(
+                        kit,
+                        stringResource(if (isHost) Res.string.listen_together_end_session else Res.string.listen_together_leave),
+                        manager::leaveRoom,
+                        Modifier.padding(start = kit.headSide, top = 28.dp),
+                        icon = MetrolistIcons.AutoMirrored.Outlined.Logout,
+                    )
+                }
+            }
+        }
+        return
+    }
 
     ListenTogetherScaffold(
         onNavigateBack = onNavigateBack,
@@ -2044,12 +2276,13 @@ private fun ConnectedUsersCard(
     onTransferHost: ((String) -> Unit)?,
     onKick: (String) -> Unit,
     onBlock: (UserInfo) -> Unit,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     val scrollState = rememberScrollState()
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = color,
     ) {
         Row(
             modifier =
