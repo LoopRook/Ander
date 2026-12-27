@@ -261,7 +261,7 @@ private fun LibraryTitle(
 }
 
 @Composable
-private fun ChoiceRow(
+internal fun ChoiceRow(
     look: HomeLook,
     choices: List<LibraryChoice>,
     // In Slate the buttons start on the sheet's edge below them.

@@ -152,6 +152,23 @@ The owner of the phone picks the colours; the app moves a picked colour lighter 
 - **Slate:** the picked accent replaces the red everywhere except the liked heart. It still means **play**.
 - Buttons that don't play never take the accent in Slate. "Try again" is a plain square panel.
 
+## Opened pages (T155)
+
+History, Statistics, albums, artists, playlists, Liked and the other automatic lists, podcast shows, See all, the Your Mix list, search, Recognition, Listen Together and Downloads. On an upright phone they are drawn from the pieces in `shared/.../ui/metroloop/page/`; `openedPageLook()` is null on a tablet, sideways, on TV and on the computer, and Metrolist's page stays there.
+
+- **Order:** Back and at most three buttons, the title (60 in Mural, 54 in Slate, one line that shrinks to fit), one true line under it, the lead, then the rest. A page whose lead already names it (album, playlist, Liked) has no title above it.
+- **Lead** (`PageLead`): one item. Mural's picture card with the title on it; Slate's panel with the picture in its corner and the red play square on its edge. 210 to 380 high by how much the page is about it.
+- **Rows** (`PageRow`): at least 64 high, cover 52 (r15 in Mural, square in Slate), name Bold 15.5, one line of 13. On the page in Mural; on one sheet per group in Slate, which `OnSheet` marks and the list draws behind its items.
+- **Three covers** (`PageThree`): albums, artists and playlists that follow the lead. Artists take the flower shape in Mural.
+- **A link** (`PageLink`) opens the full list and says how much is in it where that is known.
+- **Sort line** (`PageSort`): one quiet line, no boxes. A tap opens the choices, the arrow turns the order around.
+- **Buttons** (`PagePill`): black in Mural, the dark panel in Slate. Red stays for play.
+- **Search** of a page is a row in the bottom bar (`OpenedPageSearch`), as in Library. An album has it in the three dots.
+- **The account menu** is a bottom sheet: four places as buttons, the rest as rows.
+- **A question** (Listen Together) is Mural's dark blue card `#23394B` with the chosen answer white, and Slate's two panels with the chosen one dark, larger and in front.
+- **One big button** (Recognition) is 196: an ink circle in Mural, a dark panel in Slate.
+- Metrolist's own parts inside such a page take its inks through `PageColors`.
+
 ## The same page in both styles
 
 Keep the content, order and words the same. Change how it is built.

@@ -200,7 +200,10 @@ fun <T> HomeBar(
                 homeButton = homeItem != null,
             )
         }
-    if (barLayout.barHeight <= 0.dp) return
+    // MetroLoop: T155 a bar with nothing else in it still holds an opened page's search row
+    val latestSearchShown = rememberUpdatedState(searchShown)
+    val searchVisible by remember { derivedStateOf { latestSearchShown.value() > 0f } }
+    if (barLayout.barHeight <= 0.dp && search == null && !searchVisible) return
 
     val safeSystemBottom = systemBottom.coerceAtLeast(0.dp)
     val barShape =
@@ -339,7 +342,7 @@ fun <T> HomeBar(
                 tabsShown = tabsShown(),
                 systemBottom = systemBottom,
                 homeButton = homeItem != null,
-            ).coerceAtMost(resting)
+            ).coerceAtMost(resting).coerceAtLeast(if (shape == HomeBarShape.EDGE) safeSystemBottom else 0.dp)
         }
 
         if (homeItem != null) {

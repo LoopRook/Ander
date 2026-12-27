@@ -1049,7 +1049,7 @@ fun MetrolistApp(
             when (currentRoute) {
                 Screen.Search -> HomeBarSearchPlace.SEARCH
                 Screen.Library -> HomeBarSearchPlace.LIBRARY
-                else -> null
+                else -> currentRoute // MetroLoop: T155 an opened page's own search
             }.takeIf { homeBarActive || (sidewaysOn && it == HomeBarSearchPlace.SEARCH) } // MetroLoop: T138
         val homeBarSearchOn by remember(homeBarSearchPlace) { derivedStateOf { HomeBarSearchHolder[homeBarSearchPlace] != null } }
         val homeBarSearchRoom = homeBarSearchRoom(LocalDensity.current)
