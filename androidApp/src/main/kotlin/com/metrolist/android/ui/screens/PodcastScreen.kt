@@ -23,12 +23,15 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PodcastMenu
+import com.metrolist.android.ui.metroloop.OpenedPageSearch
+import com.metrolist.android.ui.metroloop.openedPageBottom
 import com.metrolist.android.utils.shareText
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.removed_from_library
 import com.metrolist.shared.generated.resources.saved_to_library
+import com.metrolist.shared.generated.resources.search_episodes
 import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.generated.resources.unable_to_update_podcast
 import com.metrolist.shared.model.EpisodeItem
@@ -39,6 +42,8 @@ import com.metrolist.shared.model.withSavedUpdate
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.PodcastContent
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.ShareUrls
@@ -54,6 +59,7 @@ fun PodcastScreen(
     podcastId: String,
     onNavigateBack: () -> Unit,
     onChannelClick: (String) -> Unit = {},
+    route: Any = Screen.Podcast(podcastId), // MetroLoop: T155 how the bottom bar finds this page's search
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -194,7 +200,16 @@ fun PodcastScreen(
             onShare = { episode ->
                 context.shareText(ShareUrls.youtubeMusicSong(episode.id))
             },
-            contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+            contentPadding = PaddingValues(bottom = openedPageBottom(searches = openedPageLook() != null)), // MetroLoop: T155
+            pageSearch = { look, query, change ->
+                OpenedPageSearch(
+                    look = look,
+                    place = route,
+                    hint = stringResource(Res.string.search_episodes),
+                    query = query,
+                    onQueryChange = change,
+                )
+            },
         )
         SnackbarHost(
             hostState = snackbarHostState,

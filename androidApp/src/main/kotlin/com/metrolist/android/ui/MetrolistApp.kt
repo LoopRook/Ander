@@ -3497,6 +3497,7 @@ fun getEntryProvider(
                 podcastId = podcast.id,
                 onNavigateBack = { navigator.goBack() },
                 onChannelClick = { navigator.navigate(Screen.Artist(it)) },
+                route = podcast, // MetroLoop: T155
             )
         }
 
