@@ -48,6 +48,8 @@ import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
+import com.metrolist.shared.ui.metroloop.page.SongListHead
 import com.metrolist.shared.ui.screens.BrowseContent
 import com.metrolist.shared.ui.screens.HomeShelfBuilder
 import com.metrolist.shared.ui.screens.homeContentText
@@ -179,6 +181,8 @@ fun HomeSectionScreen(
                     HomeSectionActions(
                         onPlayAll = { playerConnection?.playQueue(songs, queueTitle = title, startVideo = false) },
                         onShuffle = { playerConnection?.shuffleQueue(songs, queueTitle = title) },
+                        title = title,
+                        songCount = songs.size,
                     )
                 }
             } else {
@@ -202,7 +206,14 @@ fun HomeSectionScreen(
 internal fun HomeSectionActions(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    title: String = "",
+    songCount: Int = 0,
 ) {
+    // MetroLoop: T155 the page's own play and shuffle in Mural and Slate
+    LocalCollectionPage.current?.let { page ->
+        SongListHead(page, title, songCount, onPlayAll, onShuffle)
+        return
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),

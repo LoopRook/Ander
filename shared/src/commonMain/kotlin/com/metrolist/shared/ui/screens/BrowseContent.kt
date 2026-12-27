@@ -84,6 +84,10 @@ import com.metrolist.shared.ui.components.rememberItemPlayback
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.page.BrowsePage
+import com.metrolist.shared.ui.metroloop.page.BrowsePageActions
+import com.metrolist.shared.ui.metroloop.page.BrowsePageState
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -117,6 +121,35 @@ fun BrowseContent(
     headerContent: (@Composable () -> Unit)? = null,
     songContainer: @Composable (SongItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) {
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        BrowsePage(
+            look = look,
+            state =
+                BrowsePageState(
+                    page = page,
+                    title = title,
+                    loading = isLoading,
+                    hasMore = hasMore,
+                    error = error,
+                    currentSongId = currentSongId.value,
+                    isPlaying = isPlaying.value,
+                    bottom = contentPadding.calculateBottomPadding(),
+                ),
+            actions =
+                BrowsePageActions(
+                    back = onBackClick ?: {},
+                    retry = onRetry,
+                    open = onItemClick,
+                    menu = onItemLongClick,
+                    isEnabled = isItemEnabled,
+                ),
+            header = headerContent,
+            songContainer = songContainer,
+            more = { LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry) },
+        )
+        return
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
     val isTv = LocalIsTv.current
