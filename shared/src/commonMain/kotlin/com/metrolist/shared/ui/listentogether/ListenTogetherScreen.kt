@@ -266,6 +266,7 @@ import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.hasRoomForTwoPanes
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -1214,8 +1215,10 @@ private fun HeroHeader(
         ) {
             Text(
                 text = stringResource(Res.string.listen_together).replaceFirst(' ', '\n'),
-                style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold,
+                style =
+                    (if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge)
+                        .copy(fontWeight = FontWeight.ExtraBold)
+                        .inPageTitleFont(), // MetroLoop: T153
                 lineHeight = if (compact) 30.sp else 36.sp,
             )
             Text(

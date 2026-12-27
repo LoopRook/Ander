@@ -124,6 +124,7 @@ import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -398,8 +399,10 @@ private fun PodcastHeader(
     val title: @Composable () -> Unit = {
         Text(
             page.podcast.title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style =
+                MaterialTheme.typography.titleLarge
+                    .copy(fontWeight = FontWeight.Bold)
+                    .inPageTitleFont(), // MetroLoop: T153
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )

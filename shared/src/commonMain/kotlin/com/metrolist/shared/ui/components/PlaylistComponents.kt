@@ -50,6 +50,7 @@ import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.tv.PointerSelectionContainer
 import com.metrolist.shared.utils.highResolutionArtworkUrl
@@ -93,7 +94,7 @@ fun PlaylistHeader(
     ) {
         PlaylistTitleAndDescription(
             playlist,
-            MaterialTheme.typography.headlineMediumEmphasized,
+            MaterialTheme.typography.headlineMediumEmphasized.inPageTitleFont(), // MetroLoop: T153
             onEdit,
             songCountLabel,
             onAuthorClick,

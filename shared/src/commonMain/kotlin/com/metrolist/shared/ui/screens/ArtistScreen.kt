@@ -187,6 +187,7 @@ import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
@@ -1064,13 +1065,14 @@ private fun ArtistHeader(
             Shadow(color = Color.Black.copy(alpha = 0.55f), offset = Offset(0f, 3f), blurRadius = 18f)
         }
     val heroTitleStyle =
-        MaterialTheme.typography.displayMedium.copy(
-            fontWeight = FontWeight(850),
-            fontSize = if (useCompactControls) 40.sp else 54.sp,
-            lineHeight = if (useCompactControls) 44.sp else 58.sp,
-            letterSpacing = (-1).sp,
-            shadow = textShadow,
-        )
+        MaterialTheme.typography.displayMedium
+            .copy(
+                fontWeight = FontWeight(850),
+                fontSize = if (useCompactControls) 40.sp else 54.sp,
+                lineHeight = if (useCompactControls) 44.sp else 58.sp,
+                letterSpacing = (-1).sp,
+                shadow = textShadow,
+            ).inPageTitleFont() // MetroLoop: T153
 
     Box(
         modifier = Modifier.fillMaxWidth().tvRevealWhole().heightIn(min = heroHeight),

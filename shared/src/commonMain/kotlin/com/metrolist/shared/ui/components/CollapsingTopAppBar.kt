@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.ui.metroloop.home.collapsingPageTitle // MetroLoop: T153
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -58,8 +59,9 @@ fun CollapsingTopAppBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior?,
     // MetroLoop: T124 a style's own big title (Mural, Slate): its largest size, shrinking to fit one line, and its margin.
-    expandedTitleStyle: TextStyle? = null,
-    titleInset: Dp = 16.dp,
+    // T153: a page that names none takes the look's own; null is the classic title.
+    expandedTitleStyle: TextStyle? = collapsingPageTitle()?.first,
+    titleInset: Dp = collapsingPageTitle()?.second ?: 16.dp,
 ) {
     val typography = MaterialTheme.typography
     val collapsedHeight =

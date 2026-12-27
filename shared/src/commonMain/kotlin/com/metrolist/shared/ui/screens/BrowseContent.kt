@@ -82,6 +82,7 @@ import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.components.rememberItemPlayback
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -140,9 +141,9 @@ fun BrowseContent(
                         title.orEmpty().ifBlank { stringResource(Res.string.browse) },
                         style =
                             if (expanded) {
-                                MaterialTheme.typography.headlineMediumEmphasized
+                                MaterialTheme.typography.headlineMediumEmphasized.inPageTitleFont() // MetroLoop: T153
                             } else {
-                                MaterialTheme.typography.titleLargeEmphasized
+                                MaterialTheme.typography.titleLargeEmphasized.inPageTitleFont() // MetroLoop: T153
                             },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

@@ -631,7 +631,10 @@ fun settingsBackButtonColors(): IconButtonColors {
     }
 }
 
-/** The big page title's largest style and its distance from the edge, in the style's title typeface like Library's; null keeps the classic title. */
+/**
+ * The big page title's largest style and its distance from the edge, in the style's title typeface like Library's; null
+ * keeps the classic title.
+ */
 @Composable
 fun settingsPageTitleStyle(): Pair<TextStyle, Dp>? {
     val look = LocalSettingsLook.current ?: return null

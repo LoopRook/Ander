@@ -165,6 +165,7 @@ import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.recap.recapRange
 import com.metrolist.shared.ui.metroloop.recap.tellsWholeYear
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -839,7 +840,7 @@ fun StatisticsDetailScreen(
                                 StatisticsDetail.ALBUMS -> albumCount(count)
                                 StatisticsDetail.ARTISTS -> artistCount(count)
                             },
-                            style = MaterialTheme.typography.headlineLarge,
+                            style = MaterialTheme.typography.headlineLarge.inPageTitleFont(), // MetroLoop: T153
                             modifier = Modifier.semantics { heading() },
                         )
                         if (detail != StatisticsDetail.ARTISTS) {
