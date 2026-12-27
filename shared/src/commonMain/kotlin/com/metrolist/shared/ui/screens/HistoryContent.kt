@@ -172,6 +172,7 @@ fun HistoryContent(
     onLoadMore: (() -> Unit)? = null,
     headerActions: @Composable () -> Unit = {},
     selectedHasRemoteEntries: Boolean = entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
+    page: (@Composable (HistoryPageScope) -> Unit)? = null, // MetroLoop: T155 Mural's and Slate's own page in place of the bar and list
 ) {
     var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -230,16 +231,17 @@ fun HistoryContent(
         onSelectAll(emptySet())
     }
 
-    val largeTopBar = !isSelectMode && onNavigateBack != null
+    val largeTopBar = page == null && !isSelectMode && onNavigateBack != null // MetroLoop: T155
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(
         modifier
             .fillMaxSize()
             // Without a composed bar the behavior has no height limit and would swallow upward scrolls.
             .then(if (largeTopBar) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
-            .windowInsetsPadding(if (largeTopBar) WindowInsets(0) else WindowInsets.statusBars),
+            .windowInsetsPadding(if (largeTopBar || page != null) WindowInsets(0) else WindowInsets.statusBars),
     ) {
-        if (isSelectMode) {
+        val selectionBar = @Composable {
+            // MetroLoop: T155 also used over Mural's and Slate's page
             SelectionTopBar(
                 count = selectedIds.size,
                 allSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
@@ -252,6 +254,11 @@ fun HistoryContent(
                 onMore = { showSelectionMenu = true },
                 moreEnabled = true,
             )
+        }
+        if (page != null) {
+            Unit // MetroLoop: T155 the page has its own top
+        } else if (isSelectMode) {
+            selectionBar()
         } else if (onNavigateBack != null) {
             CollapsingTopAppBar(
                 title = stringResource(Res.string.history),
@@ -278,7 +285,7 @@ fun HistoryContent(
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { headerActions() }
         }
-        if (error != null && !showFullScreenState) {
+        if (error != null && !showFullScreenState && page == null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                 TextButton(onClick = onRefresh, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
@@ -286,6 +293,28 @@ fun HistoryContent(
         }
         val historyBodyContent = @Composable {
             when {
+                // MetroLoop: T155
+                page != null -> {
+                    Box(Modifier.fillMaxSize()) {
+                        page(
+                            HistoryPageScope(
+                                groups = grouped,
+                                isSelecting = isSelectMode,
+                                onLongPress = { entry ->
+                                    if (!isSelectMode) {
+                                        isSelectMode = true
+                                        if (entry.id !in selectedIds) onToggleSelection(entry.id)
+                                    }
+                                },
+                                timeText = { entry ->
+                                    historyEntryTimeText(entry, sortMode) { historyRelativeTime(entry.playedAt, nowMs) }
+                                },
+                            ),
+                        )
+                        if (isSelectMode) selectionBar()
+                    }
+                }
+
                 error != null && showFullScreenState -> {
                     Column(
                         Modifier.fillMaxSize(),
@@ -451,7 +480,11 @@ fun HistoryContent(
                     RefreshIndicator(
                         state = refreshState,
                         isRefreshing = userRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter),
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                // MetroLoop: T155 that page reaches up behind the clock
+                                .then(if (page != null) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
                     )
                 },
                 modifier = Modifier.weight(1f),
@@ -534,6 +567,15 @@ fun HistoryContent(
         }
     }
 }
+
+/** MetroLoop: T155 what the list, its selection and its clock hand to Mural's and Slate's own page. */
+class HistoryPageScope(
+    /** The songs under their headings, in the chosen order; one group without a name where the order has no dates. */
+    val groups: Map<String, List<HistoryEntryUi>>,
+    val isSelecting: Boolean,
+    val onLongPress: (HistoryEntryUi) -> Unit,
+    val timeText: @Composable (HistoryEntryUi) -> String?,
+)
 
 @Composable
 private fun EmptyHistory(onRefresh: (() -> Unit)?) {

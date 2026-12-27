@@ -3457,7 +3457,7 @@ fun getEntryProvider(
             val collectionType = builtin?.collectionType
             when {
                 builtin == BuiltinPlaylist.HISTORY -> {
-                    HistoryScreen(onNavigateBack = { navigator.goBack() })
+                    HistoryScreen(onNavigateBack = { navigator.goBack() }, route = playlist) // MetroLoop: T155
                 }
 
                 collectionType != null -> {
