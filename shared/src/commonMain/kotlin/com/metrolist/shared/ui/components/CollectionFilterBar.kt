@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.allowsReordering
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
+import com.metrolist.shared.ui.metroloop.page.PageSort
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.carouselScroll
 
@@ -65,6 +67,31 @@ fun CollectionFilterBar(
     canReorder: Boolean = false,
     onReorderModeChange: (Boolean) -> Unit = {},
 ) {
+    // MetroLoop: T155 one quiet line in Mural and Slate; their search is in the bottom bar
+    LocalCollectionPage.current?.takeIf { !showSearch && onClear == null }?.let { page ->
+        val shown = resolveCollectionFilterSort(sort, text.sortLabels.keys) ?: sort
+        PageSort(
+            page.kit,
+            options = text.sortLabels.keys.toList(),
+            selected = shown,
+            label = { text.sortLabels[it].orEmpty() },
+            onSelect = onSortChange,
+            direction = sortDirection.takeIf { !shown.allowsReordering() },
+            onDirection = onSortDirectionChange,
+            enabled = !reorderMode,
+        ) {
+            if (canReorder) {
+                ReorderToggleButton(
+                    reorderMode = reorderMode,
+                    canReorder = shown.allowsReordering(),
+                    onReorderModeChange = onReorderModeChange,
+                    reorderLabel = text.reorder,
+                    lockLabel = text.lock,
+                )
+            }
+        }
+        return
+    }
     val filterScrollState = rememberScrollState()
 
     Column(

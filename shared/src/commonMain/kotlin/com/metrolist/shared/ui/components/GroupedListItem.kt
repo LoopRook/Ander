@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.metroloop.page.CollectionRowGround
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
 
 /** [container] wraps only the visible row, inside the margins and gap added here. */
 @Composable
@@ -23,6 +25,11 @@ fun GroupedListItem(
     container: @Composable (@Composable () -> Unit) -> Unit = { it() },
     content: @Composable () -> Unit,
 ) {
+    // MetroLoop: T155 Mural and Slate draw no ground of their own behind a row
+    if (LocalCollectionPage.current != null) {
+        CollectionRowGround(index, isSelected, modifier, container, content)
+        return
+    }
     val topRadius = if (index == 0) 16.dp else 4.dp
     val bottomRadius = if (index == count - 1) 16.dp else 4.dp
 

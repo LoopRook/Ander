@@ -3400,6 +3400,7 @@ fun getEntryProvider(
                     onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                     onAlbumClick = { newAlbumId -> navigator.navigate(Screen.Album(newAlbumId)) },
                     onAlbumArtworkClick = { id, token -> navigator.navigate(Screen.Album(id, artworkSource = token)) },
+                    route = album, // MetroLoop: T155
                 )
             }
         }
