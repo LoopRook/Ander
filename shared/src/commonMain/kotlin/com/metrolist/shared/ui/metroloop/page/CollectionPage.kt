@@ -370,7 +370,7 @@ internal fun CollectionSongRow(
             val artists = shown.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() && it != page.commonArtist }
             val length = shown.duration?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CompositionLocalProvider(LocalContentColor provides soft) { ItemStatusBadges(shown, isDownloaded) }
+                RowMarks(kit) { ItemStatusBadges(shown, isDownloaded) }
                 artists?.let {
                     Text(it, Modifier.weight(1f, fill = false), style = kit.text(13f, soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

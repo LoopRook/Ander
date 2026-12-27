@@ -326,7 +326,12 @@ internal fun SearchResultsPage(
                             slate = PageLeadSizes(210.dp, 40f, 150.dp),
                         )
                         buttons.extra?.let { (label, act) ->
-                            PagePill(kit, label, act, Modifier.padding(start = kit.headSide, top = if (kit.slate) 24.dp else 12.dp))
+                            PagePill(
+                                kit,
+                                label,
+                                act,
+                                Modifier.padding(start = kit.headSide, top = if (kit.slate) 24.dp else 12.dp, bottom = 12.dp),
+                            )
                         }
                     }
                 }

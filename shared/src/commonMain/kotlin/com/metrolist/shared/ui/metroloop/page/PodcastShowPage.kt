@@ -131,7 +131,7 @@ fun PodcastShowPage(
         if (!state.searching) {
             item(key = "lead", contentType = "lead") { ShowLead(kit, page, actions) }
             item(key = "choices", contentType = "choices") {
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = if (kit.slate) 12.dp else 4.dp)) {
                     ChoiceRow(
                         kit.look,
                         listOf(

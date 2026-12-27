@@ -27,6 +27,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
@@ -125,7 +126,7 @@ fun BrowsePage(
                                 PageLeadContent(
                                     cover = first.thumbnail,
                                     title = first.displayTitle,
-                                    line = exploreLine(first).takeIf(String::isNotBlank),
+                                    line = browseLine(first),
                                     onClick = { actions.open(first, songs) },
                                     onLongClick = actions.menu?.let { menu -> { menu(first) } },
                                 ),
@@ -178,7 +179,7 @@ private fun LazyListScope.browseSection(
                         key = "browse:${item.id}",
                         cover = item.thumbnail,
                         title = item.displayTitle,
-                        line = exploreLine(item).takeIf(String::isNotBlank),
+                        line = browseLine(item),
                         onClick = { if (actions.isEnabled(item)) actions.open(item, songs) },
                         onLongClick = actions.menu?.let { menu -> { menu(item) } },
                         shape = if (item is ArtistItem) remember { MixCoverShape(MixShapeKind.FLOWER) } else null,
@@ -251,3 +252,7 @@ internal fun PageNotice(
 internal fun PageLoading() {
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) { ContainedLoadingIndicator() }
 }
+
+/** Who made it; an artist's own albums leave that out, so there the year says more. */
+private fun browseLine(item: YTItem): String? =
+    exploreLine(item).ifBlank { (item as? AlbumItem)?.year.orEmpty() }.takeIf(String::isNotBlank)

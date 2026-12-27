@@ -225,7 +225,7 @@ private fun LazyListScope.about(
             PageLeadContent(
                 cover = state.aboutImage,
                 title = stringResource(Res.string.artist_about_title),
-                line = state.description?.replace('\n', ' ')?.take(ABOUT_LETTERS),
+                line = state.description?.replace('\n', ' ')?.let(::aboutStart),
                 onClick = open,
             ),
             mural = PageLeadSizes(210.dp, 34f, 0.dp),
@@ -237,6 +237,10 @@ private fun LazyListScope.about(
 
 /** About three lines beside a cover; the whole text is on the page behind it. */
 private const val ABOUT_LETTERS = 110
+
+/** The first words of [text], with dots when there is more. */
+private fun aboutStart(text: String): String =
+    if (text.length <= ABOUT_LETTERS) text else text.take(ABOUT_LETTERS).substringBeforeLast(' ').trimEnd(' ', ',', '.') + "…"
 
 @Composable
 private fun shelfTitle(
@@ -285,7 +289,7 @@ private fun LazyListScope.shelf(
         if (browseId != null && browse != null) {
             item(key = "all_$title", contentType = "link") {
                 val name = shelfTitle(title, isTop)
-                PageLink(kit, stringResource(Res.string.see_all), { browse(browseId, target.second, name) })
+                PageLink(kit, stringResource(Res.string.see_all), { browse(browseId, target.second, name) }, ink = kit.look.ink)
             }
         }
         return

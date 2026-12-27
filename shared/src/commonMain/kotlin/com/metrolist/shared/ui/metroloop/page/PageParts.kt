@@ -91,6 +91,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.metroloop.PressWaits
+import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.b.splitsAWord
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
@@ -381,6 +382,16 @@ private fun LeadLink(
     ) { Text(link, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
+/** How far above a lead's title its picture starts to darken. */
+private val LeadFadeReach = 64.dp
+
+/** Darkens the picture behind a lead's words. It follows their height, so a long title reads on a pale cover too. */
+private fun Modifier.leadFade(): Modifier =
+    drawBehind {
+        val title = (LeadFadeReach.toPx() / size.height).coerceIn(0f, 1f)
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, title to Color(0x9E000000), 1f to Color(0xD9000000)))
+    }
+
 @Composable
 private fun MuralLead(
     kit: PageKit,
@@ -400,16 +411,12 @@ private fun MuralLead(
             .leadClick(content),
     ) {
         picture(Modifier.matchParentSize())
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(0.1f to Color.Transparent, 0.78f to Color(0xC7000000), 1f to Color(0xD9000000))),
-        )
         Row(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 18.dp, top = 64.dp, bottom = 18.dp),
+                .leadFade()
+                .padding(start = 20.dp, end = 18.dp, top = LeadFadeReach, bottom = 18.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -532,6 +539,15 @@ internal fun PanelTitle(
     )
 }
 
+/** Metrolist's song marks in the colors of what they stand on: Slate's light sheet, or Mural's page. */
+@Composable
+internal fun RowMarks(
+    kit: PageKit,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalHomeLook provides kit.sheet, LocalContentColor provides kit.listSoft, content = content)
+}
+
 /** One song, album or artist in a long list. */
 @Composable
 fun PageRow(
@@ -611,7 +627,7 @@ fun PageRow(
             if (!line.isNullOrBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isAiLabeled) AiBadge(Modifier.padding(end = 4.dp))
-                    if (isLiked) LikedBadge(Modifier.padding(end = 4.dp))
+                    if (isLiked) RowMarks(kit) { LikedBadge(Modifier.padding(end = 4.dp)) }
                     Text(line, style = kit.text(13f, soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -716,6 +732,8 @@ fun PageLink(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
+    /** The page's own ink where no sheet lies under it. */
+    ink: Color = kit.sheet.ink,
 ) {
     Row(
         modifier
@@ -726,8 +744,8 @@ fun PageLink(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(text, style = kit.text(14.5f, kit.sheet.ink, FontWeight.Bold))
-        icon?.let { Icon(it, contentDescription = null, tint = kit.sheet.ink, modifier = Modifier.size(20.dp)) }
+        Text(text, style = kit.text(14.5f, ink, FontWeight.Bold))
+        icon?.let { Icon(it, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp)) }
     }
 }
 
@@ -778,7 +796,7 @@ fun PageThree(
                 )
                 cell.line?.let {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (cell.isLiked) LikedBadge(Modifier.padding(end = 4.dp))
+                        if (cell.isLiked) RowMarks(kit) { LikedBadge(Modifier.padding(end = 4.dp)) }
                         Text(it, style = kit.text(12.5f, kit.listSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -806,7 +824,11 @@ fun <T> PageSort(
     var at by remember { mutableStateOf(IntOffset.Zero) }
     val labels = options.associateWith { label(it) }
     val ascending = direction == SortDirection.ASCENDING
-    Row(modifier.fillMaxWidth().padding(start = kit.headSide, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        // Slate's sheet starts right below, so its buttons need room of their own.
+        modifier.fillMaxWidth().padding(start = kit.headSide, end = 8.dp, bottom = if (kit.slate) 8.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(Modifier.weight(1f, fill = false).trackPressPosition { at = it.round() }) {
             Box(
                 Modifier
