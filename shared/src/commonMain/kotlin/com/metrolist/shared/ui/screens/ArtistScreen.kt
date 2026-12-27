@@ -188,6 +188,10 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.page.ArtistPage
+import com.metrolist.shared.ui.metroloop.page.ArtistPageActions
+import com.metrolist.shared.ui.metroloop.page.ArtistPageState
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
@@ -454,6 +458,53 @@ private fun ArtistScreenContent(
     onAppBarVisibleChange: (Boolean) -> Unit = {},
 ) {
     val page = remember(sections, sectionBrowseIds) { ArtistPageResult(sections, sectionBrowseIds) }
+    // MetroLoop: T155 Mural's and Slate's own page
+    openedPageLook()?.let { look ->
+        // The photo is a card on the page, so the clock stands on the page itself.
+        LaunchedEffect(Unit) { onAppBarVisibleChange(true) }
+        ArtistPage(
+            look = look,
+            state =
+                ArtistPageState(
+                    artist = artist,
+                    isPlaceholder = isPlaceholder,
+                    page = page,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    loadable = loadableSections,
+                    showSubscribe = showSubscribe,
+                    isSubscribed = isSubscribed,
+                    subscribeSuccessCount = subscribeSuccessCount,
+                    description = description,
+                    aboutImage = aboutImageUrl,
+                    padding = contentPadding,
+                ),
+            actions =
+                ArtistPageActions(
+                    back = onBackClick ?: {},
+                    menu = onMenuClick,
+                    play = onPlayAllClick,
+                    shuffle = onShuffleClick,
+                    radio = onMixClick,
+                    subscribe = onSubscribeClick,
+                    unblock = onUnblockClick,
+                    about = onAboutClick,
+                    open = onItemClick,
+                    openVideo = onVideoItemClick,
+                    itemMenu = onItemLongClick,
+                    playItem = onPlayItem,
+                    browse = onSectionClick,
+                    browseVideos = onVideoSectionClick,
+                    seen = onItemsVisible,
+                ),
+            list = listState,
+            songContainer = songContainer,
+            continuation = sectionContinuation,
+            videoLayer = headerVideoLayer,
+            loading = { ArtistLoadingSections(isWide = false, isMedium = false) },
+        )
+        return
+    }
     val loadingText = stringResource(Res.string.loading)
     val topTracksSection = remember(page) { page.topTracksSection }
     val videoSections = remember(page) { page.videoSections }
