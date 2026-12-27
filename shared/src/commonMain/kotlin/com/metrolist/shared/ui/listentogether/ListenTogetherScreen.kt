@@ -267,6 +267,7 @@ import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.hasRoomForTwoPanes
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -1149,8 +1150,10 @@ private fun TabHeading(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
+            style =
+                MaterialTheme.typography.headlineMedium
+                    .copy(fontWeight = FontWeight.ExtraBold)
+                    .inSectionTitleFont(), // MetroLoop: T153
         )
         Text(
             text = hint,

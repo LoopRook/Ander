@@ -86,6 +86,19 @@ class PageTitleTest {
     }
 
     @Test
+    fun aSectionHeadingIsLighterThanThePageHeadingInMural() {
+        val own = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Normal)
+        val mural = read(HomeStyle.HOME_A) { own.inSectionTitleFont() }
+        assertEquals(styleType(HomeStyle.HOME_A).titleWeights, weights(mural))
+        assertEquals(FontWeight.ExtraBold, mural.fontWeight)
+        val slate = read(HomeStyle.HOME_B) { own.inSectionTitleFont() }
+        assertEquals(styleType(HomeStyle.HOME_B).titleWeights, weights(slate))
+        assertEquals(FontWeight.Bold, slate.fontWeight)
+        assertEquals(28.sp, slate.fontSize)
+        assertEquals(own, read(HomeStyle.METROLIST) { own.inSectionTitleFont() })
+    }
+
+    @Test
     fun aCollapsingHeadingIsAsLargeAsSettingsOwn() {
         assertNull(read(HomeStyle.METROLIST) { collapsingPageTitle() })
         for (style in listOf(HomeStyle.HOME_A, HomeStyle.HOME_B)) {

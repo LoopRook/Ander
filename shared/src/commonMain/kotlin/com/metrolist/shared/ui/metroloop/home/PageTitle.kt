@@ -32,6 +32,18 @@ fun TextStyle.inPageTitleFont(): TextStyle {
     )
 }
 
+/** A large section heading (or big number) of such a page in the look's title type, at the page's own size. */
+@Composable
+fun TextStyle.inSectionTitleFont(): TextStyle {
+    val look = settingsLookFor(LocalHomeLook.current) ?: return this
+    val metrics = settingsLookMetrics(settingsLookStyle(look))
+    return copy(
+        fontFamily = homeTitleFamily(look.style),
+        fontWeight = metrics.headingWeight,
+        letterSpacing = homeTitleSpacing(look.style, metrics.headingLetterSpacing.value).em,
+    )
+}
+
 /**
  * The large heading of a collapsing bar and its distance from the edge, as big as Settings' and Library's; null keeps the
  * classic one.

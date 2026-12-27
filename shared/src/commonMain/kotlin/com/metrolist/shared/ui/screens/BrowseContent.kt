@@ -83,6 +83,7 @@ import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.components.rememberItemPlayback
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -301,7 +302,7 @@ fun BrowseContent(
                                 item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
                                     Text(
                                         section.title,
-                                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                                        style = MaterialTheme.typography.headlineSmallEmphasized.inSectionTitleFont(), // MetroLoop: T153
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier =
                                             Modifier

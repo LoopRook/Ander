@@ -166,6 +166,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.metroloop.home.LocalHomeLook
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.recap.recapRange
 import com.metrolist.shared.ui.metroloop.recap.tellsWholeYear
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -692,7 +693,7 @@ private fun StatisticsCard(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMedium.inSectionTitleFont(), // MetroLoop: T153
             color = MaterialTheme.colorScheme.primary,
             modifier =
                 Modifier
@@ -760,7 +761,13 @@ private fun SummaryCard(
         Column(Modifier.padding(14.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            Text(
+                value,
+                style =
+                    MaterialTheme.typography.headlineSmall
+                        .copy(fontWeight = FontWeight.Black)
+                        .inSectionTitleFont(), // MetroLoop: T153
+            )
         }
     }
 }
@@ -1044,7 +1051,7 @@ private fun StatisticsCarousel(
                     Modifier.weight(1f).semantics {
                         heading()
                     },
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMedium.inSectionTitleFont(), // MetroLoop: T153
                 color = MaterialTheme.colorScheme.primary,
             )
             FilledIconButton(onClick = onOpenDetail, shapes = IconButtonDefaults.shapes()) {

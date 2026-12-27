@@ -506,16 +506,19 @@ internal fun SettingsPageScreen(
     onNavigateBack: () -> Unit,
     bottomContentPadding: Dp = 0.dp,
 ) {
-    CompactSettingsDetail(
-        page = page,
-        listState = rememberLazyListState(),
-        bottomContentPadding = bottomContentPadding,
-        pageContent = { _, _, _ -> },
-        highlightedItemId = null,
-        onBack = onNavigateBack,
-        onNavigate = {},
-        onSettingValueChanged = {},
-    )
+    // MetroLoop: T153 this page opens on its own (Listen Together's settings), so it takes Settings' look here
+    ProvideSettingsLook {
+        CompactSettingsDetail(
+            page = page,
+            listState = rememberLazyListState(),
+            bottomContentPadding = bottomContentPadding,
+            pageContent = { _, _, _ -> },
+            highlightedItemId = null,
+            onBack = onNavigateBack,
+            onNavigate = {},
+            onSettingValueChanged = {},
+        )
+    }
 }
 
 @Composable

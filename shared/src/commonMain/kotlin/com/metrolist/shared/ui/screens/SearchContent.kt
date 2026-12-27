@@ -154,6 +154,7 @@ import com.metrolist.shared.ui.localizedYouTubeRequestError
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.metroloop.explore.SidewaysAnswers
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
+import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.library.libraryLook
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
@@ -625,7 +626,7 @@ private fun RecentSectionTitle(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMediumEmphasized,
+            style = MaterialTheme.typography.headlineMediumEmphasized.inSectionTitleFont(), // MetroLoop: T153
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
@@ -783,7 +784,7 @@ private fun SearchSuggestionsList(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Text(
                         text = text.suggestions,
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        style = MaterialTheme.typography.headlineMediumEmphasized.inSectionTitleFont(), // MetroLoop: T153
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
                             Modifier
@@ -814,7 +815,7 @@ private fun SearchSuggestionsList(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Text(
                         text = text.recommended,
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        style = MaterialTheme.typography.headlineMediumEmphasized.inSectionTitleFont(), // MetroLoop: T153
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
                             Modifier
@@ -2191,7 +2192,7 @@ private fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    val titleStyle = MaterialTheme.typography.headlineMediumEmphasized
+    val titleStyle = MaterialTheme.typography.headlineMediumEmphasized.inSectionTitleFont() // MetroLoop: T153
     val rowHeight = 64.dp
 
     Row(
