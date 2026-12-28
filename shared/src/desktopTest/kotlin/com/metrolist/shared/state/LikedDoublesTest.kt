@@ -1,6 +1,8 @@
 package com.metrolist.shared.state
 
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+import com.metrolist.shared.api.musicvideo.parseAlbumVideoLinks
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -9,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -25,7 +28,17 @@ class LikedDoublesTest {
         title: String = id,
         artist: String = "Artist",
         type: String? = atv,
-    ) = SongItem(id = id, title = title, artists = listOf(ArtistTiny(null, artist)), album = null, thumbnail = "", musicVideoType = type)
+        seconds: Long? = null,
+        album: String? = null,
+    ) = SongItem(
+        id = id,
+        title = title,
+        artists = listOf(ArtistTiny(null, artist)),
+        album = album?.let { AlbumTiny(it, "") },
+        thumbnail = "",
+        musicVideoType = type,
+        duration = seconds,
+    )
 
     private val album = song("s", "Blue")
     private val video = song("v", "Artist - Blue (Official Video)", type = omv)
@@ -67,6 +80,19 @@ class LikedDoublesTest {
     }
 
     @Test
+    fun likedMusicPlaysAndCountsWhatItsPageListsAndOtherCollectionsPlayEverything() {
+        like(video, other, album)
+        assertEquals(0, LikedDoubles.hiddenCount())
+        LikedDoubles.learn(listOf(link("s", "v", omv), link("v", "s", atv)))
+        val all = SongLikeState.likedSongs.value
+        assertEquals(listOf("o", "s"), ids(LikedDoubles.toPlay("liked", all)))
+        assertEquals(listOf("o", "s"), ids(LikedDoubles.toPlay("auto:liked", all)))
+        assertEquals(listOf("v", "o", "s"), ids(LikedDoubles.toPlay("auto:downloaded", all)))
+        assertEquals(1, LikedDoubles.hiddenCount())
+        assertEquals(listOf("v", "o", "s"), ids(SongLikeState.likedSongs.value), "nothing is unliked")
+    }
+
+    @Test
     fun theVideoLeavesTheListOnlyWhileItsSongIsInItAndNameTwinsStay() {
         val links = mapOf("v" to "s")
         assertEquals(listOf("o", "s"), ids(listOf(video, other, album).withoutLinkedVideos(links)))
@@ -96,18 +122,52 @@ class LikedDoublesTest {
     fun youTubeIsAskedOnceAndOnlyAboutSongsThatShareAName() {
         like(album, video, other)
         val asked = mutableListOf<String>()
-        val answer: suspend (String) -> List<MusicVideoCounterpart> = {
-            asked += it
+        val answer: suspend (SongItem) -> List<MusicVideoCounterpart> = {
+            asked += it.id
             emptyList()
         }
         runBlocking {
             LikedDoubles.check(pauseMs = 0, ask = answer)
             LikedDoubles.check(pauseMs = 0, ask = answer)
         }
-        assertEquals(listOf("v", "s"), asked)
+        assertEquals(listOf("s"), asked, "the video has no album to ask about")
         // Kept for the next start of the app.
         val saved = Json.decodeFromString<VideoLinks>(Settings.shared.metroLoopVideoLinksJson)
-        assertEquals(VideoLinks(asked = setOf("v", "s")), saved)
+        assertEquals(VideoLinks(asked = setOf("s")), saved)
+    }
+
+    /** One track row of an album page, cut down from a real answer. */
+    private fun row(
+        plays: String,
+        type: String,
+        credits: String?,
+    ) = """{"musicResponsiveListItemRenderer":{
+        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Blue","navigationEndpoint":{"watchEndpoint":
+        {"videoId":"$plays","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"$type"}}}}}]}}}],
+        "menu":{"menuRenderer":{"items":[
+        {"menuNavigationItemRenderer":{"navigationEndpoint":{"browseEndpoint":{"browseId":"UCartist"}}}},
+        {"menuNavigationItemRenderer":{"navigationEndpoint":{"browseEndpoint":{"browseId":"${credits ?: "none"}"}}}}]}},
+        "playlistItemData":{"videoId":"$plays"}}}"""
+
+    private fun albumPage(vararg rows: String) =
+        Json.decodeFromString<JsonObject>("""{"contents":{"musicShelfRenderer":{"contents":[${rows.joinToString(",")}]}}}""")
+
+    @Test
+    fun theAlbumPageNamesBothTheVideoItPlaysAndTheSongItself() {
+        like(album, video, other)
+        val page = albumPage(row("o", atv, "MPTCo"), row("v", omv, "MPTCs"), row("x", omv, null))
+        runBlocking { LikedDoubles.check(pauseMs = 0) { parseAlbumVideoLinks(page).orEmpty() } }
+        assertEquals(mapOf("v" to "s"), LikedDoubles.currentLinks().songOfVideo)
+        assertEquals(listOf("s", "o"), ids(LikedDoubles.withoutLinkedVideos(SongLikeState.likedSongs.value)))
+        assertEquals(null, parseAlbumVideoLinks(albumPage()), "a page without tracks is no answer")
+    }
+
+    @Test
+    fun songsTheFirstBuildAskedInVainAreAskedAgainAndItsLinksStay() {
+        like(album, video)
+        Settings.shared.metroLoopVideoLinksJson = """{"songOfVideo":{"x":"y"},"asked":["s","v"]}"""
+        runBlocking { LikedDoubles.check(pauseMs = 0) { listOf(link("s", "v", omv), link("v", "s", atv)) } }
+        assertEquals(mapOf("x" to "y", "v" to "s"), LikedDoubles.currentLinks().songOfVideo)
     }
 
     @Test
@@ -146,6 +206,40 @@ class LikedDoublesTest {
         assertEquals(listOf(listOf("s", "v")), pairs(album, song("v", "Blue", "ArtistVEVO", omv)))
         assertEquals(emptyList(), pairs(album, song("b", "Blue", "Someone Else")))
         assertEquals(emptyList(), pairs(album, song("b", "Blue (Live)"), song("c", "Blue (Remix)")))
+    }
+
+    @Test
+    fun differentSongsWithTheSameWordsAfterTheDashAreNoDoubles() {
+        fun pairs(vararg songs: SongItem) = findLikedDoubles(songs.toList(), emptyMap()).map { ids(it.copies) }
+
+        fun upload(
+            id: String,
+            title: String,
+            seconds: Long,
+        ) = song(id, title, "Fan Channel", omv, seconds)
+        val symphony = upload("v", "Symphony [With Lyrics] (A.B.A Theme) - Guilty Gear Strive OST", 354)
+        val carve = upload("w", "Let Me Carve Your Way [With Lyrics] (Zato Theme) - Guilty Gear Strive OST", 361)
+        val song = song("s", "Symphony", "Game Studio", atv, 357)
+        assertEquals(emptyList(), pairs(symphony, carve))
+        assertEquals(listOf(listOf("v", "s")), pairs(symphony, carve, song))
+        assertEquals(emptyList(), pairs(symphony, song("s", "Symphony", "Game Studio", atv, 200)), "another song called that")
+        assertEquals(emptyList(), pairs(upload("a", "One - Fan Channel Cover", 200), upload("b", "Two - Fan Channel Cover", 200)))
+        assertEquals(emptyList(), pairs(upload("a", "One - Fan Channel", 200), upload("b", "Two - Fan Channel", 200)))
+        val covers = listOf("One", "Two / Second Name", "Three")
+        assertEquals(
+            emptyList(),
+            pairs(*covers.map { song(it, "【MV】$it - Singer【COVER】", "Singer (Group)", omv, 200) }.toTypedArray()),
+        )
+        assertEquals(emptyList(), pairs(upload("a", "X + Y Mashup - Fan Channel", 200), upload("b", "Z Mashup - Fan Channel", 200)))
+    }
+
+    @Test
+    fun theArtistInFrontOfTheDashCountsAlsoTogetherWithAnother() {
+        fun pairs(vararg songs: SongItem) = findLikedDoubles(songs.toList(), emptyMap()).map { ids(it.copies) }
+        assertEquals(listOf(listOf("s", "v")), pairs(album, song("v", "Other x Artist - Blue", "Artist", omv)))
+        assertEquals(listOf(listOf("s", "v")), pairs(album, song("v", "Blue - Artist", "Artist", omv)))
+        assertEquals(listOf(listOf("a", "b")), pairs(song("a", "X - Blue", "One", omv), song("b", "X - Blue (Lyrics)", "Two", omv)))
+        assertEquals(emptyList(), pairs(album, song("v", "Someone - Blue", "Some Channel", omv)))
     }
 
     @Test

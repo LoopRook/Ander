@@ -12,6 +12,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.MusicVideoMatcher
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
@@ -33,15 +34,23 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
 
-/** What YouTube said about liked songs: [songOfVideo] is its own link from a music video to the song, [asked] the ids it was asked about. */
+/**
+ * What YouTube said about liked songs: [songOfVideo] is its own link from a music video to the song, [asked] the songs
+ * whose album it was asked about. The first builds saved "asked" for a question that never got an answer, so that name is
+ * left behind and those songs are asked again.
+ */
 @Serializable
 internal data class VideoLinks(
     val songOfVideo: Map<String, String> = emptyMap(),
-    val asked: Set<String> = emptySet(),
+    @SerialName("askedAlbumOf") val asked: Set<String> = emptySet(),
 )
+
+private val linksJson = Json { ignoreUnknownKeys = true }
 
 /** Copies of what is, or may be, one song. [linked]: YouTube itself links them, the song first; otherwise only their names agree. */
 data class LikedDouble(
@@ -74,7 +83,7 @@ object LikedDoubles {
             if (loadedFrom !== settings) {
                 loadedFrom = settings
                 val saved = settings.metroLoopVideoLinksJson
-                val loaded = runCatching { Json.decodeFromString<VideoLinks>(saved) }.getOrDefault(VideoLinks())
+                val loaded = runCatching { linksJson.decodeFromString<VideoLinks>(saved) }.getOrDefault(VideoLinks())
                 Snapshot.withMutableSnapshot { links = loaded }
             }
         }
@@ -105,6 +114,15 @@ object LikedDoubles {
     fun shown(songs: Flow<List<SongItem>>): Flow<List<SongItem>> =
         combine(songs, linksFlow()) { list, known -> list.withoutLinkedVideos(known.songOfVideo) }
 
+    /** The [songs] of the collection [id] to play: Liked music plays what its page lists, every other one all of it. */
+    fun toPlay(
+        id: String,
+        songs: List<SongItem>,
+    ): List<SongItem> = if (id == "liked" || id == BuiltinPlaylist.LIKED.id) withoutLinkedVideos(songs) else songs
+
+    /** How many liked videos the Liked list leaves out. */
+    fun hiddenCount(): Int = SongLikeState.likedSongs.value.let { it.size - withoutLinkedVideos(it).size }
+
     /** Everything that is, or may be, liked twice: YouTube's own pairs first, then the ones that only share a name. */
     fun find(songs: List<SongItem>): List<LikedDouble> = findLikedDoubles(songs, currentLinks().songOfVideo)
 
@@ -123,7 +141,7 @@ object LikedDoubles {
     }
 
     /**
-     * Asks YouTube, slowly and once per song, which liked songs with the same name are linked. It only reads: it never likes or
+     * Asks YouTube, slowly and once per song, which videos belong to liked songs that share a name with another like. It only reads: it never likes or
      * unlikes anything. Call it when the Liked list or the Tidy doubles page opens.
      */
     fun checkInBackground() {
@@ -135,21 +153,22 @@ object LikedDoubles {
 
     internal suspend fun check(
         pauseMs: Long = PAUSE_BETWEEN_QUESTIONS_MS,
-        ask: suspend (String) -> List<MusicVideoCounterpart>,
+        ask: suspend (SongItem) -> List<MusicVideoCounterpart>,
     ) {
         val songs = SongLikeState.likedSongs.value.filterNot { it.isLocal || it.isUploaded }
         val groups = find(songs).filterNot(LikedDouble::linked)
         val typeOf = groups.flatMap(LikedDouble::copies).associate { it.id to it.musicVideoType }
+        val liked = songs.mapTo(hashSetOf(), SongItem::id)
         var failures = 0
         Snapshot.withMutableSnapshot { isChecking = true }
         try {
-            // Videos first: YouTube's answer for a video names its song, so the song itself needs no question.
-            for (song in groups.flatMap { group -> group.copies.sortedByDescending(SongItem::isVideoSong) }) {
+            // The album page of the song names its video. A video has no album, so only the song is worth a question.
+            for (song in groups.flatMap { group -> group.copies.filter { it.album?.id != null || !it.isVideoSong } }) {
                 val known = currentLinks()
                 if (song.id in known.asked || song.id in known.songOfVideo || song.id in known.songOfVideo.values) continue
                 try {
-                    val aboutIt = ask(song.id).filter { it.sourceVideoId == song.id || it.targetVideoId == song.id }
-                    val found = certainVideoLinks(aboutIt, typeOf::get)
+                    val aboutLikes = ask(song).filter { it.sourceVideoId in liked && it.targetVideoId in liked }
+                    val found = certainVideoLinks(aboutLikes, typeOf::get)
                     failures = 0
                     save { VideoLinks(it.songOfVideo + found, it.asked + song.id) }
                 } catch (e: CancellationException) {
@@ -230,7 +249,7 @@ internal fun findLikedDoubles(
             .groupBy(SongName::title)
             .values
             .filter { it.size > 1 }
-            .flatMap(::groupByArtist)
+            .flatMap(::groupSameSongs)
             .map { group -> LikedDouble(group.map(SongName::song), linked = false) }
 
     fun List<LikedDouble>.inListOrder() = sortedBy { double -> double.copies.minOf { place.getValue(it.id) } }
@@ -243,17 +262,58 @@ private class SongName(
     val artists: Set<String>
     val title: String
 
+    /** "Song - Some Game OST" from a fan's channel: nothing in it names who made the song. */
+    private val fromSoundtrack: Boolean
+
     init {
         val credited = song.artists.map { artistKey(it.name) }.filterTo(mutableSetOf(), String::isNotBlank)
-        val rest = MusicVideoMatcher.stripArtistPrefix(song.title, credited)
-        // A video from a label's or fan's channel names the artist in its title: "Artist - Title".
-        val parts = rest.split(ARTIST_TITLE_SEPARATOR, limit = 2).takeIf { it.size == 2 && song.isVideoSong && rest == song.title }
-        artists = credited + listOfNotNull(parts?.first()?.let(::artistKey)?.takeIf(String::isNotBlank))
-        title = MusicVideoMatcher.cleanCoreTitle(parts?.last() ?: rest)
+        val full = song.title.replace(LYRICS_TAG, " ").trim()
+        val rest = MusicVideoMatcher.stripArtistPrefix(full, credited)
+        val parts = rest.split(TITLE_SEPARATOR, limit = 2).takeIf { it.size == 2 && song.isVideoSong && rest == full }
+        fromSoundtrack = parts != null && SOUNDTRACK.containsMatchIn(parts.last())
+        when {
+            parts == null -> {
+                artists = credited
+                title = MusicVideoMatcher.cleanCoreTitle(rest)
+            }
+
+            fromSoundtrack -> {
+                artists = credited
+                title = MusicVideoMatcher.cleanCoreTitle(parts.first().replace(THEME_TAG, " "))
+            }
+
+            // "Title - Artist"
+            artistKey(parts.last()) in credited -> {
+                artists = credited
+                title = MusicVideoMatcher.cleanCoreTitle(parts.first())
+            }
+
+            // "Artist - Title" from a label's or fan's channel. The channel itself says nothing about the artist, unless it is
+            // named in front of the dash too: "Artist x Other - Title".
+            else -> {
+                val front = " ${MusicVideoMatcher.normalizeName(parts.first())} "
+                val named = song.artists.map { MusicVideoMatcher.normalizeName(it.name) }.filter { it.isNotBlank() && " $it " in front }
+                artists = (named + parts.first()).map(::artistKey).filterTo(mutableSetOf(), String::isNotBlank)
+                title = MusicVideoMatcher.cleanCoreTitle(parts.last())
+            }
+        }
+    }
+
+    /** Of two songs with the same [title]: an artist in common, or for a soundtrack upload (almost) the same length. */
+    fun isSameAs(other: SongName): Boolean {
+        if (artists.any(other.artists::contains)) return true
+        if (!fromSoundtrack && !other.fromSoundtrack) return false
+        val length = song.duration?.takeIf { it > 0 } ?: return false
+        val otherLength = other.song.duration?.takeIf { it > 0 } ?: return false
+        return abs(length - otherLength) <= SOUNDTRACK_LENGTH_DIFFERENCE_SECONDS
     }
 }
 
-private val ARTIST_TITLE_SEPARATOR = Regex("""\s+[-–—]\s+""")
+private const val SOUNDTRACK_LENGTH_DIFFERENCE_SECONDS = 10L
+private val TITLE_SEPARATOR = Regex("""\s+[-–—]\s+""")
+private val SOUNDTRACK = Regex("""\b(?:OST|soundtrack)\b""", RegexOption.IGNORE_CASE)
+private val LYRICS_TAG = Regex("""[(\[]\s*(?:with\s+|w/\s*)?lyrics?\s*[)\]]""", RegexOption.IGNORE_CASE)
+private val THEME_TAG = Regex("""[(\[][^()\[\]]*\btheme\s*[)\]]""", RegexOption.IGNORE_CASE)
 
 private fun artistKey(name: String): String =
     MusicVideoMatcher
@@ -262,16 +322,13 @@ private fun artistKey(name: String): String =
         .removeSuffix("vevo")
         .replace(" ", "")
 
-/** Songs of one name, split into groups that share an artist (A with A and B, B with A and B: one group). */
-private fun groupByArtist(songs: List<SongName>): List<List<SongName>> {
-    val groups = mutableListOf<Pair<MutableSet<String>, MutableList<SongName>>>()
+/** Songs of one name, split into groups that belong together (A with A and B, B with A and B: one group). */
+private fun groupSameSongs(songs: List<SongName>): List<List<SongName>> {
+    val groups = mutableListOf<List<SongName>>()
     songs.forEach { song ->
-        val same = groups.filter { (artists, _) -> artists.any(song.artists::contains) }
-        val artists = same.flatMapTo(song.artists.toMutableSet()) { it.first }
-        val members = same.flatMapTo(mutableListOf()) { it.second }
-        members += song
+        val same = groups.filter { group -> group.any(song::isSameAs) }
         groups.removeAll(same)
-        groups += artists to members
+        groups += same.flatten() + song
     }
-    return groups.map { it.second }.filter { it.size > 1 }
+    return groups.filter { it.size > 1 }
 }

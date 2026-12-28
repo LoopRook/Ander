@@ -62,6 +62,7 @@ import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.observeDownloadedSongIds
@@ -276,7 +277,7 @@ class PlaylistViewModel(
                         val id = playlistId ?: return@launch
 
                         if (id == "liked") {
-                            val liked = SongLikeState.likedSongs.value.toList()
+                            val liked = LikedDoubles.withoutLinkedVideos(SongLikeState.likedSongs.value) // MetroLoop: T156
                             val likedTitle = getString(Res.string.liked_songs)
                             val author = getString(Res.string.you)
                             publishLoadedSongs(liked) {
@@ -607,7 +608,7 @@ class PlaylistViewModel(
                     if (playlistId == "liked") {
                         SongLikeState.removeLikes(songs.map { it.id })
                         if (_playlistId.value == playlistId) {
-                            val liked = SongLikeState.likedSongs.value.toList()
+                            val liked = LikedDoubles.withoutLinkedVideos(SongLikeState.likedSongs.value) // MetroLoop: T156
                             publishLoadedSongs(liked) { _playlistTrackCount.intValue = liked.size }
                         }
                     } else {
@@ -725,7 +726,7 @@ class PlaylistViewModel(
                     if (playlistId == "liked") {
                         SongLikeState.addLike(song)
                         if (_playlistId.value == playlistId) {
-                            val liked = SongLikeState.likedSongs.value.toList()
+                            val liked = LikedDoubles.withoutLinkedVideos(SongLikeState.likedSongs.value) // MetroLoop: T156
                             publishLoadedSongs(liked) { _playlistTrackCount.intValue = liked.size }
                         }
                     } else {

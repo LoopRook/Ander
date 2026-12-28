@@ -17,6 +17,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.fromPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.libraryArtwork
 import kotlinx.coroutines.CancellationException
@@ -120,7 +121,7 @@ private suspend fun MusicDatabase.widgetBuiltinSongs(
     val dao = dao()
     return when (builtin) {
         BuiltinPlaylist.LIKED -> {
-            SongLikeState.likedSongsFlow.value
+            LikedDoubles.withoutLinkedVideos(SongLikeState.likedSongsFlow.value) // MetroLoop: T156
         }
 
         BuiltinPlaylist.DOWNLOADED -> {

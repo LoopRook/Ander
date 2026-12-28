@@ -765,7 +765,7 @@ to you</item>
     <string name="metroloop_doubles_linked">Song and its music video</string>
     <string name="metroloop_doubles_linked_desc">YouTube links these two. Your Liked list shows only the song.</string>
     <string name="metroloop_doubles_same_name">Same name, maybe the same song</string>
-    <string name="metroloop_doubles_same_name_desc">Only the name and artist match, so check before you unlike one. Your Liked list shows them all.</string>
+    <string name="metroloop_doubles_same_name_desc">YouTube doesn't link these; they only share a name. They may be different songs or versions, so check before you unlike one. Your Liked list shows them all.</string>
     <!-- What kind of copy it is -->
     <string name="metroloop_doubles_video">Music video</string>
     <string name="metroloop_doubles_album_version">Album version</string>

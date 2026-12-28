@@ -36,6 +36,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.songLibraryFeedbackToken
 import com.metrolist.shared.api.YouTubeResponseParser.textContent
 import com.metrolist.shared.api.YouTubeResponseParser.uploadShelfObjects
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+import com.metrolist.shared.api.musicvideo.parseAlbumVideoLinks
 import com.metrolist.shared.api.musicvideo.parseAllMusicVideoCounterparts
 import com.metrolist.shared.api.musicvideo.parseMusicVideoCounterpart
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -2838,7 +2839,6 @@ class YouTubeRepository(
         params: String? = null,
         continuation: String? = null,
         session: InnerTube.SessionSnapshot = innerTube.sessionSnapshot(),
-        observeVotes: Boolean = true, // MetroLoop: T156
     ): JsonObject {
         val voteRevision = SongLikeState.voteObservationRevision()
         val key = NextRequestKey(session, videoId, playlistId, params, continuation)
@@ -2869,7 +2869,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Next request failed with HTTP ${response.status.value}" }
                 val body = response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
                 requireCurrentSession(session)
-                if (observeVotes && session.useLoginForBrowse && innerTube.hasSapCookieAuth(session)) {
+                if (session.useLoginForBrowse && innerTube.hasSapCookieAuth(session)) {
                     reconcileSongVotes(body, voteRevision)
                 }
                 cacheCounterpartsFromNext(session.generation, body)
@@ -2970,11 +2970,20 @@ class YouTubeRepository(
     }
 
     /**
-     * MetroLoop: T156 YouTube's own links between a song and its music video for [videoId], both ways round. Unlike the calls
-     * around it, it leaves the likes alone: a vote in the answer is not taken over.
+     * MetroLoop: T156 YouTube's own links between the songs on [song]'s album and their music videos, both ways round. The
+     * queue answer only pairs them for some accounts; the album page always does. It only reads: no like is taken over.
      */
-    internal suspend fun musicVideoLinks(videoId: String): List<MusicVideoCounterpart> =
-        parseAllMusicVideoCounterparts(nextResponse(videoId = videoId, observeVotes = false), ::parsePlaylistPanelItem)
+    internal suspend fun musicVideoLinks(song: SongItem): List<MusicVideoCounterpart> {
+        val known = song.takeIf { !it.album?.id.isNullOrBlank() } ?: getSongsMetadata(listOf(song.id), throwOnFailure = true).firstOrNull()
+        val albumId = known?.album?.id
+        if (albumId.isNullOrBlank()) return emptyList()
+        val session = innerTube.sessionSnapshot()
+        val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true)
+        check(response.status.isSuccess()) { "Album request failed with HTTP ${response.status.value}" }
+        val body = response.bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
+        requireCurrentSession(session)
+        return checkNotNull(parseAlbumVideoLinks(body)) { "The album page has no tracks" }
+    }
 
     suspend fun startArtistRadio(channelId: String): List<SongItem> {
         return try {
