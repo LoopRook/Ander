@@ -442,6 +442,15 @@ class HomePicks(
         }
     }
 
+    /**
+     * For an app that comes back to the front: when the shown picks are from an earlier day, make today's. Until then
+     * they stay fully usable, so an app left open over midnight never has dead taps.
+     */
+    suspend fun refreshIfNewDay() {
+        val shown = _state.value.day ?: return
+        if (shown.toEpochDays() < localDay().toEpochDays()) refresh()
+    }
+
     /** The Try again button: the owner asks, so the thirty-minute pause after a failed request does not hold it back. */
     suspend fun tryAgain() {
         synchronized(memory) { failedAt.clear() }
@@ -453,12 +462,20 @@ class HomePicks(
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
         withContext(dispatcher) {
             val record = currentRecord() ?: return@withContext
+            if (record.leaders.none { it.id == artistId }) return@withContext
             if (record.day.toEpochDays() < localDay().toEpochDays()) {
+                // Yesterday's page: show a finished mix and ask for nothing old. Otherwise make today's picks, as nothing
+                // would ever finish an old one.
                 cancelMixRetries()
                 cancelTodayRetries()
+                if (artistId in record.mixSettled) {
+                    // Not onto a newer record that a refresh saved meanwhile.
+                    commit { current -> current.takeIf { it.day == record.day }?.copy(leaderId = artistId) }
+                } else {
+                    refresh()
+                }
                 return@withContext
             }
-            if (record.leaders.none { it.id == artistId }) return@withContext
             val ask = askFor(record)
             val epoch = bumpEpoch(EPOCH_MIX)
             val started =
@@ -532,7 +549,6 @@ class HomePicks(
                 var result = WebMoveResult.FAILED
                 try {
                     val record = currentRecord() ?: return@withContext result
-                    if (record.day.toEpochDays() < localDay().toEpochDays()) return@withContext result
                     val ask = askFor(record)
                     ensurePageCache(ask)
                     val epoch = bumpEpoch(EPOCH_WEB)
@@ -1301,7 +1317,7 @@ class HomePicks(
         visited: List<String>,
         now: Long,
     ) {
-        val candidates = webStartCandidates(facts)
+        val candidates = webStartCandidates(facts, ask.day)
         if (candidates.isEmpty()) {
             commitWeb(ask, epoch, null, null, settled = true, visited = visited, similar = emptyMap())
             return
@@ -1315,7 +1331,7 @@ class HomePicks(
                 continue
             }
             val shelf = page.toShelf(centre)
-            val web = webStop(centre, shelf.similar, facts, visited)
+            val web = webStop(centre, shelf.similar, facts, visited, fallback = start != candidates.first())
             if (web.around.isEmpty()) continue
             val sample = sampleFor(shelf.songs, facts, now)
             commitWeb(ask, epoch, web, sample.sample, sample.settled, visited, shelf.similar.associate { it.id to start.name })

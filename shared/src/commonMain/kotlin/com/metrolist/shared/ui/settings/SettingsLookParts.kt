@@ -703,6 +703,10 @@ fun settingsDialogShape(classic: Shape): Shape =
 fun settingsShape(classic: Shape): Shape =
     if (LocalSettingsLook.current != null) RoundedCornerShape(settingsLookMetrics().corner) else classic
 
+/** T156: a cover drawn in Settings: 20 round in Mural, square in Slate. */
+@Composable
+fun settingsCoverShape(): Shape = RoundedCornerShape(if (LocalSettingsLook.current?.slate == true) 0.dp else 20.dp)
+
 /** A self-drawn card's fill: the style's panel, else [classic]. */
 @Composable
 fun settingsCardColor(classic: Color): Color = LocalSettingsLook.current?.panel ?: classic

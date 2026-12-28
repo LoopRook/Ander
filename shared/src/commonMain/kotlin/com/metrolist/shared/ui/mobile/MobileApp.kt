@@ -1585,6 +1585,7 @@ fun MobileApp(
                                                         SettingsPageId.HIDDEN_LIBRARY_ITEMS,
                                                         SettingsPageId.BLOCKED_ARTISTS,
                                                         SettingsPageId.BLOCKED_SONGS,
+                                                        SettingsPageId.LIKED_DOUBLES, // MetroLoop: T156
                                                         SettingsPageId.STORAGE,
                                                         SettingsPageId.BACKUP_RESTORE,
                                                         SettingsPageId.ABOUT,

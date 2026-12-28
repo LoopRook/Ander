@@ -59,8 +59,12 @@ class HomePicksTest {
     private var now = LocalDateTime(2026, 12, 10, 10, 0).toInstant(zone)
     private val clock =
         object : Clock {
-            override fun now(): Instant = now
+            override fun now(): Instant {
+                onNow()
+                return now
+            }
         }
+    private var onNow: () -> Unit = {}
     private val source = FakePicksSource()
     private var prefetchAllowed = true
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -108,6 +112,11 @@ class HomePicksTest {
                 timedScope.cancel()
             }
         }
+
+    /** The web's start takes turns by date; on this one it is the most played artist. */
+    private fun startAtTheTopArtist() {
+        now = LocalDateTime(2026, 12, 12, 10, 0).toInstant(zone)
+    }
 
     @Test
     fun picksChangeOnceADay() =
@@ -741,7 +750,7 @@ class HomePicksTest {
             assertTrue(waiting >= 2, "the radio retry is waiting")
 
             now += 1.days
-            timed.lead(target.id)
+            timed.lead(dayLeader.id)
             runCurrent()
             assertEquals(waiting - 1, parent.children.count { it.isActive }, "the old day's retry is cancelled")
         }
@@ -1923,6 +1932,7 @@ class HomePicksTest {
     fun aSecondArtistSharingTheFirstArtistsSongGetsADifferentSample() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             val near = (1..3).map { ArtistItem("UCnear$it", "Near $it", null) }
             val shared = song("shared-hit", "Shared Hit", "UCleader1", "Leader One", duration = 200)
             val leaderOwn = song("leader1-own", "Leader Own", "UCleader1", "Leader One", duration = 200)
@@ -2009,6 +2019,98 @@ class HomePicksTest {
                     ?.id,
                 "the late answer for the older artist is dropped",
             )
+        }
+
+    @Test
+    fun aMoveAfterMidnightWorksOnTheShownPicksAndComingBackMakesTheNewDay() =
+        runTest {
+            configureRealistic()
+            now = LocalDateTime(2026, 12, 10, 23, 50).toInstant(zone)
+            picks.refresh()
+
+            now = LocalDateTime(2026, 12, 11, 0, 14).toInstant(zone)
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCdeep1", "Deep 1", null)))
+            assertEquals(
+                "UCdeep1",
+                picks.state.value.web
+                    ?.centre
+                    ?.id,
+            )
+            val shown =
+                picks.state.value.mix
+                    ?.leaderId
+            val other =
+                picks.state.value.leaders
+                    .first { it.id != shown }
+            picks.lead(other.id)
+            assertEquals(
+                other.id,
+                picks.state.value.mix
+                    ?.leaderId,
+            )
+
+            picks.refreshIfNewDay()
+            assertEquals(LocalDate(2026, 12, 11), picks.state.value.day)
+        }
+
+    @Test
+    fun aFallbackToTheTopArtistIsNotCalledMostPlayed() =
+        runTest {
+            configureRealistic()
+            val facts = richFacts()
+            val top = mixLeaders(facts).first()
+            val before = webStartCandidates(facts, LocalDate(2026, 12, 10)).takeWhile { it.id != top.id }
+            assertTrue(before.isNotEmpty(), "this day starts at another artist, with the top one as a stand-in")
+            before.forEach { source.pages[it.id] = page(ArtistItem(it.id, it.name, null), similar = emptyList()) }
+
+            picks.refresh()
+
+            val web = assertNotNull(picks.state.value.web)
+            assertEquals(top.id, web.centre.id)
+            assertFalse(web.mostPlayed)
+        }
+
+    @Test
+    fun aLeaderTapFromYesterdayDoesNotWriteOntoTodaysRecord() =
+        runTest {
+            configureRealistic()
+            now = LocalDateTime(2026, 12, 10, 23, 50).toInstant(zone)
+            picks.refresh()
+            val yesterday = savedPicks()
+            val shown =
+                picks.state.value.mix
+                    ?.leaderId
+            val other = yesterday.mixSettled.first { it != yesterday.leaderId && it != shown }
+
+            now = LocalDateTime(2026, 12, 11, 0, 14).toInstant(zone)
+            val today = yesterday.copy(day = LocalDate(2026, 12, 11))
+            // Another refresh saves today's record after the tap has read yesterday's.
+            onNow = {
+                onNow = {}
+                settings.metroloopHomePicksJson = homePicksJson.encodeToString(today)
+            }
+            picks.lead(other)
+
+            assertEquals(today.leaderId, savedPicks().leaderId)
+        }
+
+    @Test
+    fun aLeaderTapAfterMidnightOnAnUnfinishedMixMakesTheNewDay() =
+        runTest {
+            configureRealistic()
+            val facts = richFacts()
+            val leaders = mixLeaders(facts)
+            val dayLeader = assertNotNull(leaderOfTheDay(leaders, LocalDate(2026, 12, 10)))
+            val target = leaders.first { it.id != dayLeader.id }
+            source.radios[target.id] = emptyList()
+            now = LocalDateTime(2026, 12, 10, 23, 50).toInstant(zone)
+            picks.refresh()
+            assertFalse(target.id in savedPicks().mixSettled)
+
+            now = LocalDateTime(2026, 12, 11, 0, 14).toInstant(zone)
+            picks.lead(target.id)
+
+            assertEquals(LocalDate(2026, 12, 11), picks.state.value.day)
         }
 
     @Test
@@ -2197,6 +2299,7 @@ class HomePicksTest {
     fun aFailedSongDetailsLeavesTheWebUnsettled() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             source.fail = { it.startsWith("details:") }
             picks.refresh()
 
@@ -2400,6 +2503,7 @@ class HomePicksTest {
     fun webTriesNextStartArtistWhenFirstHasNoSimilar() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             source.pages["UCleader1"] =
                 page(
                     ArtistItem("UCleader1", "Leader One", null),
@@ -2442,6 +2546,7 @@ class HomePicksTest {
     fun goToArtistWithNoSimilarKeepsCurrentWebAndReturnsNoSimilar() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             picks.refresh()
             val before = assertNotNull(picks.state.value.web)
             assertEquals("UCleader1", before.centre.id)
@@ -2460,6 +2565,7 @@ class HomePicksTest {
     fun theWebStatePublishesTheArtistsVisitedToday() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             picks.refresh()
             assertEquals(emptyList<String>(), picks.state.value.visited)
 

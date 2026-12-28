@@ -8,10 +8,17 @@ package com.metrolist.shared.ui.metroloop.home.picks
 
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
 /** How many covers the web shows around the middle. */
 private const val AROUND_SIZE = 5
+
+/** The web's start takes turns among this many leaders, one a day. */
+private const val WEB_START_POOL = 5
+
+/** Keeps the day's start artist off the day's mix leader, which [leaderOfTheDay] takes from the same leaders. */
+private const val WEB_START_OFFSET = 1
 
 /** How many start candidates the web tries when an artist's page has no usable similar artists. */
 internal const val WEB_START_TRIES = 3
@@ -47,16 +54,19 @@ data class Sample(
 )
 
 /**
- * The web starts at the most played artist: the first leader, which is always one whose page can be opened. A phone
- * without any play starts at a liked artist instead, or has no web at all.
+ * Up to [limit] start artists for [day]: the top five leaders take turns, one a day, and the ones after today's stand in
+ * if its page cannot be used. A phone without any play starts at a liked artist instead, or has no web at all.
  */
-fun webStart(facts: ListeningFacts): KnownArtist? = webStartCandidates(facts, 1).firstOrNull()
-
-/** Up to [limit] candidate start artists, in leader order, so the day's web can fall back if one has no similar artists. */
 fun webStartCandidates(
     facts: ListeningFacts,
+    day: LocalDate,
     limit: Int = WEB_START_TRIES,
-): List<KnownArtist> = mixLeaders(facts).take(limit.coerceAtLeast(0))
+): List<KnownArtist> {
+    val pool = mixLeaders(facts).take(WEB_START_POOL)
+    if (pool.isEmpty()) return emptyList()
+    val first = (day.toEpochDays() + WEB_START_OFFSET).mod(pool.size.toLong()).toInt()
+    return List(minOf(limit.coerceAtLeast(0), pool.size)) { pool[(first + it) % pool.size] }
+}
 
 /**
  * Up to five artists around [centre], in YouTube Music's order: never the centre itself, and at most one of the top
@@ -68,6 +78,8 @@ fun webStop(
     similar: List<ArtistItem>,
     facts: ListeningFacts,
     visited: List<String>,
+    /** True when [centre] stands in because the day's own start artist could not be used. */
+    fallback: Boolean = false,
 ): WebStop {
     val seen = visited.toHashSet()
     val leaderIds = mixLeaders(facts).mapTo(HashSet()) { it.id }
@@ -87,11 +99,11 @@ fun webStop(
         around += artist
         if (around.size == AROUND_SIZE) break
     }
-    // "You play them most" is only true when the centre really is the most played artist. A later start candidate (the
-    // first page failed or had no similar artists) and a start at a liked artist are not that.
+    // "You play them most" is for the most played artist's own day. A stand-in (the day's first page failed or had no
+    // similar artists), even the top artist, and a start at a liked artist are not that.
     val maxPlays = facts.artists.maxOfOrNull { it.plays90 } ?: 0
     val centrePlays = facts.artists.firstOrNull { it.id == centre.id }?.plays90 ?: 0
-    val mostPlayed = visited.isEmpty() && centrePlays > 0 && centrePlays == maxPlays
+    val mostPlayed = !fallback && visited.isEmpty() && centrePlays > 0 && centrePlays == maxPlays
     return WebStop(centre, around, mostPlayed)
 }
 

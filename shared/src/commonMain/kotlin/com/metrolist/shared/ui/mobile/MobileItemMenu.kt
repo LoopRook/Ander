@@ -40,6 +40,7 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.AlbumLikeToggleAlreadyInProgressException
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.ui.components.AlertDialog
@@ -254,7 +255,9 @@ internal fun MobileItemMenu(
                     playbackController,
                     withSongs = { action ->
                         onDismiss()
-                        scope.launch { withMediaMenuSongs(::resolveSongs, action = action) }
+                        scope.launch {
+                            withMediaMenuSongs({ LikedDoubles.toPlay(item.id, resolveSongs()) }, action = action) // MetroLoop: T156
+                        }
                     },
                     resetArtistShuffle = true,
                 )

@@ -160,6 +160,7 @@ import com.metrolist.shared.playback.fromPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Material3MenuGroup
@@ -242,7 +243,7 @@ private class MenuQueueAdditionCoordinator {
                     if (playback.playbackReplacementGeneration != expectedReplacementGeneration) return@launch
                     val loadedSongs =
                         try {
-                            loadMediaSongs(item, existingSongs)
+                            LikedDoubles.toPlay(item.id, loadMediaSongs(item, existingSongs)) // MetroLoop: T156
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -1048,7 +1049,7 @@ private fun launchTrackedMenuPlayback(
                 launched =
                     withMediaSongs(item, existingSongs) { loadedSongs ->
                         if (playback.explicitPlaybackGeneration == expectedGeneration) {
-                            action(loadedSongs)
+                            action(LikedDoubles.toPlay(item.id, loadedSongs)) // MetroLoop: T156
                         }
                     }
             },

@@ -126,6 +126,7 @@ import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.settings.moveLibraryItems
 import com.metrolist.shared.settings.orderLibraryItems
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.AiBadge
@@ -345,9 +346,10 @@ fun LibraryContent(
 
             LibraryFilter.LIKED -> {
                 val likedSongs by SongLikeState.likedSongsFlow.collectAsStateWithLifecycle()
-                remember(items, likedSongs, downloadedItems) {
+                val shownLikes = LikedDoubles.withoutLinkedVideos(likedSongs) // MetroLoop: T156
+                remember(items, shownLikes, downloadedItems) {
                     val storedSongs = (items.filterIsInstance<SongItem>() + downloadedItems).associateBy(SongItem::id)
-                    likedSongs.map { storedSongs[it.id] ?: it }
+                    shownLikes.map { storedSongs[it.id] ?: it }
                 }
             }
 

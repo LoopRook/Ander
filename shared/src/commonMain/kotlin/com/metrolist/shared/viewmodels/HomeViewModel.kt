@@ -52,6 +52,7 @@ import com.metrolist.shared.settings.HomeContentFilter
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
 import com.metrolist.shared.ui.screens.HomeShelfCache
 import com.metrolist.shared.ui.screens.HomeShelfTitles
@@ -1724,7 +1725,7 @@ class HomeViewModel(
                 id = "liked",
                 name = likedSongsName,
                 thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED,
-                songCount = likedSongsCount,
+                songCount = (likedSongsCount - LikedDoubles.hiddenCount()).coerceAtLeast(0), // MetroLoop: T156
                 isAutoPlaylist = true,
             ),
         )

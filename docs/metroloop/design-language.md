@@ -108,6 +108,8 @@ Settings follows the long-list rule of each style (owner, T124 round 1). Code: `
 
 Pages that draw their own rows (About, equalizer, Storage, Android Auto, Devtools, Playback benchmark, Discord, Listen Together, AI setup) use the same pieces: `settingsLookRow`, `SettingsGroupBox`, `SettingsSlider`, `settingsShape`, `settingsRowTitleStyle`. Without a style they draw as before.
 
+**Two copies side by side** (Tidy doubles, T156): one row per song, two equal columns 12 apart. Each has its cover (20 round in Mural, square in Slate), what it is and how long, the name, the artist, and an outlined Unlike button at least 48 high, on one line at the bottom of both. The button asks first. Pairs YouTube links stand apart from pairs that only share a name, and the heading says which.
+
 ## Menus
 
 The sheet that opens from a long press or the three dots, and the player's menu (owner, T141, option A). Code: `ui/metroloop/menu/MenuLook.kt`. The player's menu follows the app's light or dark theme, not the player's colors.

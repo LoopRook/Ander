@@ -756,4 +756,22 @@ to you</item>
     <string name="metroloop_page_opened_lately">Opened lately</string>
     <string name="metroloop_page_maybe">Maybe one of these</string>
     <string name="metroloop_page_more_of">More %1$s</string>
+    <!-- Tidy doubles: a settings page that lists songs liked twice, such as the album version and the music video -->
+    <string name="metroloop_doubles_title">Tidy doubles</string>
+    <string name="metroloop_doubles_desc">Songs you liked twice, as a song and as a music video</string>
+    <string name="metroloop_doubles_about">Pick the copy you no longer want. Unlike takes its like away on your YouTube Music account too. Nothing changes until you confirm.</string>
+    <string name="metroloop_doubles_empty">No doubles found among your liked songs.</string>
+    <string name="metroloop_doubles_checking">Still asking YouTube which songs and videos belong together. More pairs may appear.</string>
+    <string name="metroloop_doubles_linked">Song and its music video</string>
+    <string name="metroloop_doubles_linked_desc">YouTube links these two. Your Liked list shows only the song.</string>
+    <string name="metroloop_doubles_same_name">Same name, maybe the same song</string>
+    <string name="metroloop_doubles_same_name_desc">YouTube doesn't link these; they only share a name. They may be different songs or versions, so check before you unlike one. Your Liked list shows them all.</string>
+    <!-- What kind of copy it is -->
+    <string name="metroloop_doubles_video">Music video</string>
+    <string name="metroloop_doubles_album_version">Album version</string>
+    <string name="metroloop_doubles_confirm_title">Unlike this copy?</string>
+    <!-- %1$s is Music video, Album version or Song; %2$s the song's name; %3$s its artists -->
+    <string name="metroloop_doubles_confirm">%1$s: %2$s by %3$s. It leaves your liked songs here and on your YouTube Music account. What you don't pick stays liked.</string>
+    <!-- Read aloud on the button; %1$s is Music video, Album version or Song; %2$s the song's name -->
+    <string name="metroloop_doubles_unlike_spoken">Unlike %1$s: %2$s</string>
 </resources>

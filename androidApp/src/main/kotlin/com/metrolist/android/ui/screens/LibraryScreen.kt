@@ -139,6 +139,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.initialLibraryFilter
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.LocalIsTv
@@ -468,7 +469,7 @@ fun LibraryScreen(
     ) {
         scope.launch {
             val songs = runCatching { loadAutoPlaylistSongs(playlist.type) }.getOrDefault(emptyList())
-            if (songs.isNotEmpty()) action(songs)
+            if (songs.isNotEmpty()) action(LikedDoubles.toPlay(playlist.type, songs)) // MetroLoop: T156
         }
     }
 

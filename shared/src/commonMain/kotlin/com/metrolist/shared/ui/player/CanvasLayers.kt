@@ -19,6 +19,7 @@ import com.metrolist.shared.api.artwork.animatedArtworkSource
 import com.metrolist.shared.api.artwork.animatedCoverCacheQuality
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.metroloop.background.CanvasColors // MetroLoop: T156
 import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.delay
@@ -141,6 +142,8 @@ internal class CanvasLayers {
                         if (layer.key in ready && (layer.key == current?.key || layer.key == retained?.key)) 1f else 0f,
                         tween(CANVAS_CROSSFADE_DURATION_MS),
                     )
+                    // MetroLoop: T156 a few frames of a new canvas give the player its colors; then this is null again.
+                    val sampleColors = layer.key == current?.key && layer.key in ready && CanvasColors.wantsFrames(layer.key)
                     AnimatedCoverVideo(
                         url = layer.url,
                         cacheKey = layer.cacheKey,
@@ -153,7 +156,18 @@ internal class CanvasLayers {
                                 ?.headers
                                 .orEmpty(),
                         playing = playing,
-                        onFrame = if (layer.key == current?.key) onFrame else null,
+                        onFrame =
+                            if (sampleColors) { // MetroLoop: T156
+                                { frame ->
+                                    CanvasColors.offer(layer.key, frame)
+                                    onFrame?.invoke(frame)
+                                    Unit
+                                }
+                            } else if (layer.key == current?.key) {
+                                onFrame
+                            } else {
+                                null
+                            },
                         onReadyChanged = {
                             ready = if (it) ready + layer.key else ready - layer.key
                             if (!it && layer.key == current?.key) onFrame?.invoke(null)

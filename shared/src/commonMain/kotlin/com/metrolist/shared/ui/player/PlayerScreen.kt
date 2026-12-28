@@ -107,6 +107,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -274,6 +275,8 @@ import com.metrolist.shared.ui.components.usesAdaptiveMonochromePlayerControls
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.background.CanvasColors // MetroLoop: T156
+import com.metrolist.shared.ui.metroloop.background.LocalCanvasPicture // MetroLoop: T156
 import com.metrolist.shared.ui.metroloop.layout.inStyleTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.player.MetroLoopTopBar // MetroLoop: T17 hooks
@@ -1473,7 +1476,18 @@ fun PlayerScreen(
         }
     }
 
-    val gradientColors = if (currentSong?.displayThumbnail != null) uiState.gradientColors else emptyList()
+    // MetroLoop: T156 the background takes its colors from the canvas once a few of its frames are known, else from the cover.
+    val canvasPicture = CanvasColors.pictureOf(currentCanvasLayer?.key)
+    val gradientShown =
+        playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT
+    val canvasGradient by produceState<Pair<String, List<Color>>?>(null, canvasPicture, currentSong?.id, gradientShown) {
+        val picture = canvasPicture?.takeIf { gradientShown } ?: return@produceState
+        viewModel.adjacentGradientColors(currentSong?.id ?: return@produceState, picture)?.let { value = picture to it }
+    }
+    val colorsUrl = canvasPicture ?: currentSong?.displayThumbnail
+    val gradientColors =
+        canvasGradient?.takeIf { it.first == canvasPicture }?.second // MetroLoop: T156
+            ?: if (currentSong?.displayThumbnail != null) uiState.gradientColors else emptyList()
 
     val prepareVideoSurface =
         !showVideoSurface &&
@@ -1960,6 +1974,7 @@ fun PlayerScreen(
                 LocalPlayerContentActive provides contentActive,
                 LocalPlayerPositionActive provides (playerContentState.isPositionActive && !queueCoversPlayer),
                 LocalPlayerBackgroundAnimating provides (contentActive && isPlaying),
+                LocalCanvasPicture provides canvasPicture, // MetroLoop: T156
             ) {
                 // MetroLoop: T147 the sideways player at rest
                 mlScene.RunResting(
@@ -1992,7 +2007,7 @@ fun PlayerScreen(
                         Box(Modifier.fillMaxSize()) {
                             if (ml.liveBackgroundVisible || ml.lyricsBackdropCovers) { // MetroLoop: T13 mesh, T31 lyrics backdrop
                                 mlScene.background(
-                                    artworkUrl = currentSong?.displayThumbnail,
+                                    artworkUrl = colorsUrl, // MetroLoop: T156
                                     crossfade = artworkCrossfade,
                                     playing = isPlaying,
                                     visible = isScreenVisible && !queueCoversPlayer,
@@ -2001,7 +2016,7 @@ fun PlayerScreen(
                                 )
                             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
                                 // MetroLoop: T129 PlayerBackgroundArtwork, led by the artwork's song change.
-                                mlScene.backgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
+                                mlScene.backgroundArtwork(colorsUrl!!, artworkCrossfade) { backgroundUrl ->
                                     PlayerBlurredArtworkBackground(
                                         thumbnailUrl = backgroundUrl,
                                         isLyricsVisible = uiState.isLyricsVisible,
@@ -2011,14 +2026,14 @@ fun PlayerScreen(
                                 !(showFullscreenThumbnailBackground && !uiState.isLyricsVisible && !showVideoSurface)
                             ) {
                                 LiquidBackground(
-                                    artworkUrl = currentSong.displayThumbnail,
+                                    artworkUrl = colorsUrl, // MetroLoop: T156
                                     modifier = Modifier.fillMaxSize(),
                                     animate = LocalPlayerBackgroundAnimating.current,
                                 )
                             } else if (uiState.isLyricsVisible) {
                                 LyricsPlayerBackground(
                                     playerBackground = playerBackground,
-                                    thumbnailUrl = currentSong?.displayThumbnail,
+                                    thumbnailUrl = colorsUrl, // MetroLoop: T156
                                     backgroundColor = backgroundColor,
                                     gradientColorStops = gradientColorStops,
                                     alpha = 1f,
@@ -2041,7 +2056,7 @@ fun PlayerScreen(
                                             } else {
                                                 listOf(backgroundColor)
                                             },
-                                        artworkUrl = currentSong?.displayThumbnail.takeIf { hasArtwork },
+                                        artworkUrl = colorsUrl.takeIf { hasArtwork }, // MetroLoop: T156
                                         artworkScrimAlpha = 0.3f,
                                         artworkWhiteAlpha = 0.12f,
                                         isLiquid = isLiquid,
@@ -2050,7 +2065,7 @@ fun PlayerScreen(
                                     )
                                 }
                             }
-                            mlScene.lyricsBackdrop(currentSong?.displayThumbnail) // MetroLoop: T31 the lyrics style's full-screen backdrop
+                            mlScene.lyricsBackdrop(colorsUrl) // MetroLoop: T31 the lyrics style's full-screen backdrop
                             // MetroLoop: T14 the full-bleed artwork of Immersive Player Mode, above the background and behind the controls.
                             mlScene.immersiveArtwork(
                                 uiState = uiState,

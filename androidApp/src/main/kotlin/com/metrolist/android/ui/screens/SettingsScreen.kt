@@ -354,6 +354,7 @@ fun SettingsScreen(
             add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
             add(SettingsPageId.BLOCKED_ARTISTS)
             add(SettingsPageId.BLOCKED_SONGS)
+            add(SettingsPageId.LIKED_DOUBLES) // MetroLoop: T156
             add(SettingsPageId.STORAGE)
             add(SettingsPageId.BACKUP_RESTORE)
             if (BuildConfig.UPDATER_ENABLED) {

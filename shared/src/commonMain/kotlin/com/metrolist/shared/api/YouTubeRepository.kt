@@ -36,6 +36,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.songLibraryFeedbackToken
 import com.metrolist.shared.api.YouTubeResponseParser.textContent
 import com.metrolist.shared.api.YouTubeResponseParser.uploadShelfObjects
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+import com.metrolist.shared.api.musicvideo.parseAlbumVideoLinks
 import com.metrolist.shared.api.musicvideo.parseAllMusicVideoCounterparts
 import com.metrolist.shared.api.musicvideo.parseMusicVideoCounterpart
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -104,6 +105,7 @@ import com.metrolist.shared.playlist.playlistMutation
 import com.metrolist.shared.playlist.reconcilePlaylistAttempts
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.youTubeLanguage
 import com.metrolist.shared.utils.Logger
@@ -2797,6 +2799,7 @@ class YouTubeRepository(
     ) {
         val counterparts = parseAllMusicVideoCounterparts(body, ::parsePlaylistPanelItem)
         if (counterparts.isEmpty()) return
+        LikedDoubles.learn(counterparts) // MetroLoop: T156
         val nowMs = Clock.System.now().toEpochMilliseconds()
         synchronized(counterpartCacheLock) {
             counterpartCache.entries.removeAll { (key, entry) ->
@@ -2964,6 +2967,22 @@ class YouTubeRepository(
                 YtLogger.d(TAG, "No authoritative music video counterpart in /next response")
             }
         }
+    }
+
+    /**
+     * MetroLoop: T156 YouTube's own links between the songs on [song]'s album and their music videos, both ways round. The
+     * queue answer only pairs them for some accounts; the album page always does. It only reads: no like is taken over.
+     */
+    internal suspend fun musicVideoLinks(song: SongItem): List<MusicVideoCounterpart> {
+        val known = song.takeIf { !it.album?.id.isNullOrBlank() } ?: getSongsMetadata(listOf(song.id), throwOnFailure = true).firstOrNull()
+        val albumId = known?.album?.id
+        if (albumId.isNullOrBlank()) return emptyList()
+        val session = innerTube.sessionSnapshot()
+        val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true)
+        check(response.status.isSuccess()) { "Album request failed with HTTP ${response.status.value}" }
+        val body = response.bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
+        requireCurrentSession(session)
+        return checkNotNull(parseAlbumVideoLinks(body)) { "The album page has no tracks" }
     }
 
     suspend fun startArtistRadio(channelId: String): List<SongItem> {

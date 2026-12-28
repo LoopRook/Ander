@@ -142,6 +142,7 @@ import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.observeDownloadedSongIds
@@ -341,8 +342,10 @@ fun AutoPlaylistScreen(
 
     LaunchedEffect(currentType) {
         if (currentType == "liked") {
-            SongLikeState.likedSongsFlow.collect { likes ->
-                songs = BlockedContent.filterSongs(likes)
+            LikedDoubles.checkInBackground() // MetroLoop: T156
+            // MetroLoop: T156 a music video whose song is liked too stays liked but isn't listed
+            LikedDoubles.shown(SongLikeState.likedSongsFlow.map(BlockedContent::filterSongs)).collect { likes ->
+                songs = likes
             }
         }
     }
@@ -601,7 +604,7 @@ fun AutoPlaylistScreen(
         collectionEntries = emptyList()
         when (currentType) {
             "liked" -> {
-                songs = BlockedContent.filterSongs(SongLikeState.likedSongs.value)
+                songs = LikedDoubles.withoutLinkedVideos(BlockedContent.filterSongs(SongLikeState.likedSongs.value)) // MetroLoop: T156
                 isLoading = false
 
                 if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
@@ -1008,7 +1011,8 @@ fun AutoPlaylistScreen(
                                     val to = displayedSongs.getOrNull(toIndex)
                                     if (from != null && to != null) {
                                         SongLikeState.moveLike(from.id, to.id, selectedSongs.mapTo(mutableSetOf()) { it.id })
-                                        songs = BlockedContent.filterSongs(SongLikeState.likedSongs.value)
+                                        // MetroLoop: T156
+                                        songs = LikedDoubles.withoutLinkedVideos(BlockedContent.filterSongs(SongLikeState.likedSongs.value))
                                     }
                                 }
 

@@ -104,7 +104,9 @@ import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.withHiddenLikes // MetroLoop: T156
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -146,10 +148,12 @@ fun LocalPlaylistScreen(type: String) {
 
 @Composable
 private fun LikedPlaylistScreen() {
-    val (songs, hasPartialLikes) = SongLikeState.likedSongsDisplay.collectAsState(SongLikeState.currentLikedSongsDisplay).value
+    val (allSongs, hasPartialLikes) = SongLikeState.likedSongsDisplay.collectAsState(SongLikeState.currentLikedSongsDisplay).value
+    val songs = LikedDoubles.withoutLinkedVideos(allSongs) // MetroLoop: T156 a music video whose song is liked too isn't listed
     val isRefreshing by SongLikeState.isRefreshing.collectAsState()
 
     LaunchedEffect(Unit) {
+        LikedDoubles.checkInBackground() // MetroLoop: T156
         if (runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)) {
             SongLikeState.refreshLikesFromRemote(force = false)
         }
@@ -169,12 +173,15 @@ private fun LikedPlaylistScreen() {
             emptyHint = stringResource(Res.string.liked_songs_empty_hint),
             onArtistClick = ArtistState::fetchArtistData,
             hasMoreSongs = hasPartialLikes,
-            loadCompleteSongs = SongLikeState::awaitCompleteLikes,
+            loadCompleteSongs = { SongLikeState.awaitCompleteLikes()?.let(LikedDoubles::withoutLinkedVideos) }, // MetroLoop: T156
             onReorderSongs =
                 if (hasPartialLikes) {
                     null
                 } else {
-                    { reordered -> SongLikeState.replaceLikesLocally(reordered, orderCustomized = true) }
+                    { reordered ->
+                        // MetroLoop: T156 the videos that aren't listed keep their like and place
+                        SongLikeState.replaceLikesLocally(withHiddenLikes(reordered, allSongs), orderCustomized = true)
+                    }
                 },
         )
     }
