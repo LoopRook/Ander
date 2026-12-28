@@ -2,6 +2,7 @@ package com.metrolist.android.data
 
 import com.metrolist.shared.api.lastfm.LastFmListen
 import com.metrolist.shared.db.HistoryCursor
+import com.metrolist.shared.db.HistoryOutlineRow
 import com.metrolist.shared.db.HistoryStatGroup
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.RemoteHistoryDate
@@ -20,6 +21,7 @@ import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.visibleHistoryIds
+import com.metrolist.shared.db.visibleHistoryOutline
 import com.metrolist.shared.db.visibleHistoryPage
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.HistorySortMode
@@ -122,6 +124,10 @@ class PlayHistoryRepository(
                 remoteOrder = it.remoteOrder,
             )
         }
+
+    // MetroLoop: T155
+    suspend fun getHistoryOutline(limit: Int?): List<HistoryOutlineRow> =
+        database.visibleHistoryOutline(catalogArtistIds = true, limit = limit)
 
     suspend fun getHistoryIds(query: String): Set<Long> = database.visibleHistoryIds(query, catalogArtistIds = true)
 

@@ -92,6 +92,7 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_mix_led_by
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_play
 import com.metrolist.shared.generated.resources.metroloop_homeb_mix_see_songs
 import com.metrolist.shared.generated.resources.metroloop_picks_mix
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.HomeBCoverImage
@@ -99,6 +100,8 @@ import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.b.mixFollowTarget
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
@@ -412,11 +415,11 @@ private fun MixATitle(
                     translationY = (TITLE_DROP * p + mixAPinOffset(area.scrollUnits())) * ppu
                 },
         color = look.accent,
-        fontFamily = homeFontFamily(),
+        fontFamily = homeTitleFamily(HomeStyle.HOME_A),
         fontWeight = FontWeight.Black,
         fontSize = 84.sp,
         lineHeight = 72.24.sp,
-        letterSpacing = (-0.065).em,
+        letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.065f).em,
         softWrap = false,
         style = TextStyle(shadow = shadow),
     )
@@ -453,10 +456,10 @@ internal fun HomeASidewaysTitle(
             style =
                 TextStyle(
                     color = look.accent,
-                    fontFamily = homeFontFamily(),
+                    fontFamily = homeTitleFamily(HomeStyle.HOME_A),
                     fontWeight = FontWeight.Black,
                     fontSize = SIDEWAYS_TITLE_SP.sp,
-                    letterSpacing = (-0.065).em,
+                    letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.065f).em,
                     shadow = shadow,
                 ),
             maxLines = 1,

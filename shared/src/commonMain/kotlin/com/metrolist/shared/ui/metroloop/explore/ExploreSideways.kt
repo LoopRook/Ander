@@ -52,6 +52,7 @@ import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_PAGE_WIDTH
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.sidewaysScaleCap
 import com.metrolist.shared.ui.metroloop.library.onSheet
 
@@ -159,8 +160,9 @@ fun SidewaysAnswers(
     val slate = look.isSlate
     val inks = remember(look) { if (slate) look.onSheet() else look }
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(look.style)
     val fontScale = LocalDensity.current.fontScale
-    val sizes = remember(fontScale, family) { ExploreScale(1f, fontScale, family) }
+    val sizes = remember(fontScale, family, titleFamily, look.style) { ExploreScale(1f, fontScale, family, titleFamily, look.style) }
     val state = rememberLazyListState()
     LaunchedEffect(answers) { state.scrollToItem(0) }
     Box(modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = bottom)) {

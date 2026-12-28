@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +76,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HomeCubeSides
 import com.metrolist.shared.settings.HomeShowsOrderB
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeTopButtons
 import com.metrolist.shared.state.PlayedProgressWriter
 import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
@@ -82,6 +84,7 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.loadingSignDue
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.NEWS_DAYS
@@ -484,10 +487,10 @@ internal fun rememberFittedSp(
     lineHeightFactor: Float,
     letterSpacingEm: Float,
     weight: FontWeight = FontWeight.Bold,
+    family: FontFamily = homeTitleFamily(HomeStyle.HOME_B),
 ): Float {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val family = homeFontFamily()
     return remember(text, maxSp, minSp, widthPx, heightPx, maxLines, lineHeightFactor, density.density, density.fontScale, family) {
         fitTextSize(maxSp, minSp, 1f) { sp ->
             val result =
@@ -597,7 +600,7 @@ internal fun PodcastHeading(
     Text(
         text = text,
         color = look.ink,
-        fontFamily = homeFontFamily(),
+        fontFamily = homeTitleFamily(HomeStyle.HOME_B),
         fontWeight = FontWeight.Bold,
         fontSize = sp.sp,
         letterSpacing = (-0.04).em,

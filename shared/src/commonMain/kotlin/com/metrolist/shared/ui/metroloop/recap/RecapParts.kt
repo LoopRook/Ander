@@ -99,6 +99,7 @@ import com.metrolist.shared.generated.resources.metroloop_recap_under_a_minute
 import com.metrolist.shared.generated.resources.metroloop_recap_update_playlist
 import com.metrolist.shared.generated.resources.metroloop_recap_year
 import com.metrolist.shared.generated.resources.metroloop_recap_year_over
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.materialSymbol
@@ -106,7 +107,11 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.fitTextSize
 import com.metrolist.shared.ui.metroloop.home.darkenUntilReadable
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
+import com.metrolist.shared.ui.metroloop.home.isTitle
 import com.metrolist.shared.ui.metroloop.home.monthName
+import com.metrolist.shared.ui.metroloop.home.styleType
 import com.metrolist.shared.ui.metroloop.home.walkTowards
 import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.statistics.rememberStatisticsFormatter
@@ -134,6 +139,8 @@ internal class RecapSizes(
     val scale: Float,
     private val density: Density,
     val family: FontFamily,
+    val titleFamily: FontFamily,
+    val style: HomeStyle,
 ) {
     fun dp(design: Float): Dp = (design * scale).dp
 
@@ -146,10 +153,16 @@ internal class RecapSizes(
 }
 
 @Composable
-internal fun rememberRecapSizes(width: Dp): RecapSizes {
+internal fun rememberRecapSizes(
+    width: Dp,
+    style: HomeStyle,
+): RecapSizes {
     val density = LocalDensity.current
     val family = homeFontFamily()
-    return remember(width, density, family) { RecapSizes(width.value / RECAP_DESIGN_WIDTH, density, family) }
+    val titleFamily = homeTitleFamily(style)
+    return remember(width, density, family, titleFamily, style) {
+        RecapSizes(width.value / RECAP_DESIGN_WIDTH, density, family, titleFamily, style)
+    }
 }
 
 /** What the last page's Save button says. */
@@ -286,10 +299,10 @@ internal fun FittedText(
     fun style(design: Float) =
         TextStyle(
             color = color,
-            fontFamily = sizes.family,
+            fontFamily = sizes.titleFamily,
             fontWeight = weight,
             fontSize = sizes.title(design),
-            letterSpacing = spacing.em,
+            letterSpacing = homeTitleSpacing(sizes.style, spacing).em,
             lineHeight = lineHeight.em,
             lineHeightStyle = CenteredLine,
         )
@@ -340,7 +353,7 @@ private fun Modifier.lineBoxes(
 /** How much closer than usual the letters of a bold line stand. */
 internal const val BOLD_SPACING = -0.03f
 
-/** A plain line of text. */
+/** A plain line of text. A large, heavy one is a title and takes the style's title typeface. */
 @Composable
 internal fun FactText(
     text: String,
@@ -352,15 +365,16 @@ internal fun FactText(
     lines: Int = 1,
     spacing: Float = if (weight.weight >= FontWeight.Bold.weight) BOLD_SPACING else 0f,
 ) {
+    val title = styleType(sizes.style).isTitle(size, weight)
     Text(
         text,
         modifier,
         color = color,
-        fontFamily = sizes.family,
+        fontFamily = if (title) sizes.titleFamily else sizes.family,
         fontWeight = weight,
         fontSize = sizes.fact(size),
         lineHeight = 1.28.em,
-        letterSpacing = spacing.em,
+        letterSpacing = (if (title) homeTitleSpacing(sizes.style, spacing) else spacing).em,
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )
@@ -544,7 +558,7 @@ internal fun RecapCover(
             Text(
                 name.trim().take(1).uppercase(),
                 color = ink,
-                fontFamily = sizes.family,
+                fontFamily = if (styleType(sizes.style).isTitle(letter, FontWeight.Bold)) sizes.titleFamily else sizes.family,
                 fontWeight = FontWeight.Bold,
                 fontSize = sizes.title(letter),
             )

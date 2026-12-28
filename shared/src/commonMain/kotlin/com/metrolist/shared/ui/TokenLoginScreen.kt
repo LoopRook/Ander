@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -89,6 +90,7 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -431,7 +433,9 @@ fun TokenLoginScreen(
         modifier = Modifier.imePadding(),
         topBar = {
             LargeTopAppBar(
-                title = { Text(stringResource(Res.string.token_login_title)) },
+                title = {
+                    Text(stringResource(Res.string.token_login_title), style = LocalTextStyle.current.inPageTitleFont()) // MetroLoop: T153
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack, enabled = !isSaving, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))

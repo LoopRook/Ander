@@ -116,6 +116,7 @@ import com.metrolist.shared.ui.components.lyrics.rememberSubtitleCue
 import com.metrolist.shared.ui.components.rememberSheetBackProgress
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.layout.inStyleTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.utils.nativeBlurCompat
@@ -471,7 +472,7 @@ private fun FullscreenControlsOverlay(
                     Column {
                         Text(
                             text = currentSong?.title ?: stringResource(Res.string.unknown),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.inStyleTitleFont(), // MetroLoop: T153
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,

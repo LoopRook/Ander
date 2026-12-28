@@ -443,7 +443,7 @@ private fun Modifier.sheet(
     }
 }
 
-private fun DrawScope.drawSheet(
+internal fun DrawScope.drawSheet(
     look: HomeLook,
     top: Float,
     bottom: Float,

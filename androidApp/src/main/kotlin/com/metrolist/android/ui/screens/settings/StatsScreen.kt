@@ -48,6 +48,7 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.menu.MediaMenuPlaybackActions
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.metroloop.page.statisticsPeriodLine
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -197,6 +198,8 @@ fun StatsDetailScreen(
         onItemClick = rememberStatisticsItemClick(uiState, playItem, onOpenAlbum, onOpenArtist, itemJob),
         isLoading = uiState.isLoading,
         errorMessage = if (uiState.loadFailed) stringResource(Res.string.statistics_load_failed) else null,
+        // MetroLoop: T155
+        period = statisticsPeriodLine(uiState.period, uiState.dateRange, uiState.mode),
     )
 }
 
@@ -225,6 +228,9 @@ private fun HistoryStatGroup.toStatisticsItem(index: Int) =
         title = title,
         rankedTitle = "${index + 1}. $title",
         subtitle = statisticsPlayCountDuration(playCount, playTimeMs),
+        plays = playCount, // MetroLoop: T155
+        playTimeMs = playTimeMs,
+        artists = artists,
         thumbnailUrl = thumbnailUrl,
         isClickable = isPlayable,
     )
@@ -237,6 +243,9 @@ private fun HistoryAlbumStatistic.toStatisticsItem(index: Int) =
         title = name,
         rankedTitle = "${index + 1}. $name",
         subtitle = statisticsPlayCountDuration(playCount, playTimeMs),
+        plays = playCount, // MetroLoop: T155
+        playTimeMs = playTimeMs,
+        artists = artists,
         thumbnailUrl = thumbnailUrl,
     )
 
@@ -247,6 +256,8 @@ private fun HistoryArtistStatistic.toStatisticsItem(index: Int) =
         title = name,
         rankedTitle = "${index + 1}. $name",
         subtitle = statisticsPlayCountDuration(playCount, playTimeMs),
+        plays = playCount, // MetroLoop: T155
+        playTimeMs = playTimeMs,
         thumbnailUrl = thumbnailUrl,
         circularArtwork = true,
     )

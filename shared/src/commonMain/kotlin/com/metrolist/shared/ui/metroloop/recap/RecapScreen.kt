@@ -375,7 +375,7 @@ internal fun RecapPages(
     }
     val formatter = rememberStatisticsFormatter()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val sizes = rememberRecapSizes(maxWidth)
+        val sizes = rememberRecapSizes(maxWidth, look.style)
         val density = LocalDensity.current
         val viewport = maxHeight
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -838,7 +838,7 @@ internal fun RecapNotice(
     val slate = look.style == HomeStyle.HOME_B
     WrappedStatusBarAppearance(!look.isDark)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val sizes = rememberRecapSizes(maxWidth)
+        val sizes = rememberRecapSizes(maxWidth, look.style)
         val density = LocalDensity.current
         val shift =
             statusShiftDp(

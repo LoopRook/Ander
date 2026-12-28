@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -62,6 +63,9 @@ import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.menu.rememberMediaDownloadAction
+import com.metrolist.android.ui.metroloop.OpenedPageSearch
+import com.metrolist.android.ui.metroloop.openedPageBottom
 import com.metrolist.android.ui.utils.downloadAllWithToast
 import com.metrolist.android.utils.shareText
 import com.metrolist.android.viewmodels.AlbumViewModel
@@ -73,6 +77,9 @@ import com.metrolist.shared.generated.resources.album_no_songs
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.metroloop_page_search_album
+import com.metrolist.shared.generated.resources.metroloop_page_search_in
+import com.metrolist.shared.generated.resources.metroloop_page_sort_songs
 import com.metrolist.shared.generated.resources.more_actions
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.retry
@@ -87,11 +94,18 @@ import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.page.CollectionPage
+import com.metrolist.shared.ui.metroloop.page.CollectionPageGround
+import com.metrolist.shared.ui.metroloop.page.CollectionSizes
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.rememberPageKit
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
@@ -124,6 +138,7 @@ fun AlbumScreen(
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
     onAlbumArtworkClick: ((String, String) -> Unit)? = null,
+    route: Any = Screen.Album(albumId), // MetroLoop: T155 how the bottom bar finds this page's search
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
@@ -218,6 +233,31 @@ fun AlbumScreen(
     var showMenu by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
+    // MetroLoop: T155 Mural and Slate: the cover leads, and sorting and searching wait in the three dots
+    val pageLook = openedPageLook()
+    var showsSort by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val pageAlbum = albumInfo ?: preview
+    val page =
+        pageLook?.let { look ->
+            val download =
+                albumInfo?.let { album ->
+                    rememberMediaDownloadAction(album, {}, { withAllSongs(::downloadSongs) }, viewModel.shared::allSongs)
+                }
+            download?.confirmationDialog {}
+            CollectionPage(
+                kit = rememberPageKit(look, pageAlbum?.thumbnail),
+                onBack = onBackClick,
+                isDownloaded = download?.isDownloaded == true,
+                onDownload = download?.invoke,
+                onAddToPlaylist = { withAllSongs { addToPlaylist(it) } }.takeIf { albumInfo != null },
+                showsSort = showsSort,
+                sizes = CollectionSizes.Album,
+                commonArtist = pageAlbum?.artists?.joinToString(", ") { it.name },
+            )
+        }
+
     val listState = rememberLazyListState()
     val indexByKey = remember(songs) { songs.mapIndexed { index, song -> "${song.id}_$index" to index }.toMap() }
     LaunchedEffect(albumPage?.playlistPage, isLoading) {
@@ -269,7 +309,7 @@ fun AlbumScreen(
         topBar = {
             if (selection.active) {
                 selectionBar()
-            } else {
+            } else if (page == null || pageAlbum == null) {
                 TopAppBar(
                     title = {
                         Text(
@@ -348,101 +388,128 @@ fun AlbumScreen(
 
                 else -> {
                     (albumInfo ?: preview)?.let { info ->
-                        AlbumContent(
-                            album = info,
-                            songs = songs,
-                            text = albumContentText(),
-                            paginationContent = {
-                                if (albumInfo == null) {
-                                    CollectionSongsLoadingPlaceholder()
-                                } else {
-                                    Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
-                                        if (isLoadingMore) {
-                                            ContainedLoadingIndicator()
-                                        } else if (error != null) {
-                                            TextButton(
-                                                onClick = {
-                                                    if (albumPage?.playlistPage?.hasMore == true) {
-                                                        viewModel.shared.loadMore(Int.MAX_VALUE)
-                                                    } else {
-                                                        viewModel.shared.refresh()
-                                                    }
-                                                },
-                                                shapes = ButtonDefaults.shapes(),
-                                            ) {
-                                                Text(stringResource(Res.string.retry))
+                        CollectionPageGround(page) {
+                            AlbumContent(
+                                album = info,
+                                songs = songs,
+                                text = albumContentText(),
+                                paginationContent = {
+                                    if (albumInfo == null) {
+                                        CollectionSongsLoadingPlaceholder()
+                                    } else {
+                                        Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
+                                            if (isLoadingMore) {
+                                                ContainedLoadingIndicator()
+                                            } else if (error != null) {
+                                                TextButton(
+                                                    onClick = {
+                                                        if (albumPage?.playlistPage?.hasMore == true) {
+                                                            viewModel.shared.loadMore(Int.MAX_VALUE)
+                                                        } else {
+                                                            viewModel.shared.refresh()
+                                                        }
+                                                    },
+                                                    shapes = ButtonDefaults.shapes(),
+                                                ) {
+                                                    Text(stringResource(Res.string.retry))
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            },
-                            listState = listState,
-                            searchAvailable = true,
-                            sortAvailable = true,
-                            onPlayAll = { queue ->
-                                if (queue.isNotEmpty()) {
-                                    playQueue(queue, 0)
-                                }
-                            },
-                            onShuffle = { queue ->
-                                if (queue.isNotEmpty()) {
-                                    playerConnection?.shuffleQueue(queue, info.title, finite = true, playlistPage = albumPage?.playlistPage)
-                                }
-                            },
-                            onMoreOptions = { showMenu = true },
-                            isFavorite = isFavorite,
-                            onFavorite = { viewModel.toggleFavorite(info, songs) }.takeIf { albumInfo != null },
-                            onArtistClick = onArtistClick,
-                            onTrackLongClick = { song, displayedSongs ->
-                                selection.selectRange(occurrenceKey(song), displayedSongs.map(::occurrenceKey))
-                            },
-                            trackTrailingContent = { song, _ ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (selection.active) {
-                                        val key = occurrenceKey(song)
-                                        Checkbox(checked = selection.isSelected(key), onCheckedChange = { selection.toggle(key) })
-                                    } else {
-                                        IconButton(
-                                            modifier = Modifier.navigationPopupSource(),
-                                            onClick = { selectedMenuSong = song },
-                                            shapes = IconButtonDefaults.shapes(),
-                                        ) {
-                                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                                },
+                                listState = listState,
+                                searchAvailable = true,
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { searchQuery = it },
+                                sortAvailable = true,
+                                onPlayAll = { queue ->
+                                    if (queue.isNotEmpty()) {
+                                        playQueue(queue, 0)
+                                    }
+                                },
+                                onShuffle = { queue ->
+                                    if (queue.isNotEmpty()) {
+                                        playerConnection?.shuffleQueue(
+                                            queue,
+                                            info.title,
+                                            finite = true,
+                                            playlistPage = albumPage?.playlistPage,
+                                        )
+                                    }
+                                },
+                                onMoreOptions = { showMenu = true },
+                                isFavorite = isFavorite,
+                                onFavorite = { viewModel.toggleFavorite(info, songs) }.takeIf { albumInfo != null },
+                                onArtistClick = onArtistClick,
+                                onTrackLongClick = { song, displayedSongs ->
+                                    selection.selectRange(occurrenceKey(song), displayedSongs.map(::occurrenceKey))
+                                },
+                                trackTrailingContent = { song, _ ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (selection.active) {
+                                            val key = occurrenceKey(song)
+                                            Checkbox(checked = selection.isSelected(key), onCheckedChange = { selection.toggle(key) })
+                                        } else {
+                                            IconButton(
+                                                modifier = Modifier.navigationPopupSource(),
+                                                onClick = { selectedMenuSong = song },
+                                                shapes = IconButtonDefaults.shapes(),
+                                            ) {
+                                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                                            }
                                         }
                                     }
-                                }
-                            },
-                            onTrackClick = { song, queue, index ->
-                                if (selection.active) {
-                                    selection.toggle(occurrenceKey(song))
-                                } else if (song.id == currentSong?.id) {
-                                    playerConnection?.togglePlayPause()
-                                } else {
-                                    playQueue(queue, index)
-                                }
-                            },
-                            onTrackMenuClick = { selectedMenuSong = it },
-                            currentSongId = currentSong?.id,
-                            isPlaying = isPlaying,
-                            downloadedSongIds = downloadedSongIds,
-                            description = albumPage?.description,
-                            otherVersions = albumPage?.otherVersions.orEmpty(),
-                            onAlbumClick = onAlbumClick,
-                            onAlbumArtworkClick = onAlbumArtworkClick,
-                            contentPadding =
-                                PaddingValues(
-                                    top = paddingValues.calculateTopPadding() + 16.dp,
-                                    bottom = miniPlayerInset,
-                                ),
-                            trackContainer = { song, content ->
-                                SwipeGestureHandler(
-                                    onSwipeLeft = { playerConnection?.addToQueue(song) },
-                                    onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
-                                    enabled = playerConnection != null && Settings.shared.swipeToSong,
-                                    content = content,
+                                },
+                                onTrackClick = { song, queue, index ->
+                                    if (selection.active) {
+                                        selection.toggle(occurrenceKey(song))
+                                    } else if (song.id == currentSong?.id) {
+                                        playerConnection?.togglePlayPause()
+                                    } else {
+                                        playQueue(queue, index)
+                                    }
+                                },
+                                onTrackMenuClick = { selectedMenuSong = it },
+                                currentSongId = currentSong?.id,
+                                isPlaying = isPlaying,
+                                downloadedSongIds = downloadedSongIds,
+                                description = albumPage?.description,
+                                otherVersions = albumPage?.otherVersions.orEmpty(),
+                                onAlbumClick = onAlbumClick,
+                                onAlbumArtworkClick = onAlbumArtworkClick,
+                                contentPadding =
+                                    PaddingValues(
+                                        top =
+                                            if (page ==
+                                                null
+                                            ) {
+                                                paddingValues.calculateTopPadding() + 16.dp
+                                            } else {
+                                                paddingValues.calculateTopPadding()
+                                            },
+                                        bottom = if (page == null) miniPlayerInset else openedPageBottom(searches = searching),
+                                    ),
+                                trackContainer = { song, content ->
+                                    SwipeGestureHandler(
+                                        onSwipeLeft = { playerConnection?.addToQueue(song) },
+                                        onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
+                                        enabled = playerConnection != null && Settings.shared.swipeToSong,
+                                        content = content,
+                                    )
+                                },
+                            )
+                            if (pageLook != null && searching) {
+                                OpenedPageSearch(
+                                    look = pageLook,
+                                    place = route,
+                                    hint = stringResource(Res.string.metroloop_page_search_in, info.title),
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    shown = !selection.active,
+                                    onLeave = { searching = false },
                                 )
-                            },
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -487,6 +554,25 @@ fun AlbumScreen(
                     context.shareText(ShareUrls.album(album.id))
                 },
                 onGoToArtist = onArtistClick,
+                additionalActions =
+                    if (page == null) {
+                        emptyList()
+                    } else {
+                        listOf(
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Filled.List,
+                                stringResource(Res.string.metroloop_page_sort_songs),
+                                selected = showsSort,
+                            ) {
+                                showsSort = !showsSort
+                                showMenu = false
+                            },
+                            PlayerMenuAction(MetrolistIcons.Default.Search, stringResource(Res.string.metroloop_page_search_album)) {
+                                searching = true
+                                showMenu = false
+                            },
+                        )
+                    },
             )
         }
     }

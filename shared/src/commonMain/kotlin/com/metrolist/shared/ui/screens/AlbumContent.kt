@@ -66,6 +66,15 @@ import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.mediumCollectionArtworkSize
 import com.metrolist.shared.ui.components.rememberItemPlayback
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.metroloop.page.AlbumLead
+import com.metrolist.shared.ui.metroloop.page.CollectionAlbums
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
+import com.metrolist.shared.ui.metroloop.page.OnSheet
+import com.metrolist.shared.ui.metroloop.page.PageHeading
+import com.metrolist.shared.ui.metroloop.page.collectionGround
+import com.metrolist.shared.ui.metroloop.page.collectionPadding
+import com.metrolist.shared.ui.metroloop.page.side
+import com.metrolist.shared.ui.metroloop.page.songs
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
@@ -135,6 +144,8 @@ fun AlbumContent(
     trackTrailingContent: @Composable ((SongItem, Int) -> Unit)? = null,
     isTrackSelected: (SongItem) -> Boolean = { false },
 ) {
+    // MetroLoop: T155 Mural and Slate on an upright phone; null is Metrolist's page
+    val page = LocalCollectionPage.current
     val currentSongIdState = rememberUpdatedState(currentSongId)
     val isPlayingState = rememberUpdatedState(isPlaying)
     var sort by remember(album.id) { mutableStateOf(PlaylistSongSort.ORIGINAL) }
@@ -164,7 +175,7 @@ fun AlbumContent(
             updateQuery("")
         }
     }
-    NavigationBackHandler(enabled = isSearchOpen, onBack = toggleSearch)
+    NavigationBackHandler(enabled = isSearchOpen && page == null, onBack = toggleSearch)
     val playbackValues = SongMetadataState.playbackValues(sort.takeIf { sortAvailable })
     val resolvedSongs =
         remember(songs, sortAvailable, sort, sortDirection, playbackValues) {
@@ -257,12 +268,12 @@ fun AlbumContent(
                 SideEffect { twoPane = isWide }
                 val isMedium = maxWidth.widthBreakpoint == AdaptiveWidthBreakpoint.MEDIUM
                 LaunchedEffect(effectiveQuery.isNotBlank(), isWide) {
-                    if (effectiveQuery.isNotBlank() && !isWide) {
+                    if (effectiveQuery.isNotBlank() && !isWide && page == null) {
                         searchListState.animateScrollToItem(listOfNotNull(header).size + 1)
                     }
                 }
                 LaunchedEffect(isSearchOpen, activeListState, isWide, displayedSongs.size) {
-                    if (isSearchOpen && !isWide) {
+                    if (isSearchOpen && !isWide && page == null) {
                         activeListState.animateScrollToItem(listOfNotNull(header).size + 1)
                     }
                 }
@@ -473,11 +484,15 @@ fun AlbumContent(
                     Box(modifier = Modifier.fillMaxSize()) {
                         DragScrollableColumn(
                             state = activeListState,
-                            modifier = Modifier.fillMaxSize().onGloballyPositioned { listTop = it.positionInWindow().y },
-                            contentPadding = contentPadding,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .onGloballyPositioned { listTop = it.positionInWindow().y }
+                                    .collectionGround(page, activeListState),
+                            contentPadding = collectionPadding(page, contentPadding),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val headerPadding = CollectionHeaderHorizontalPadding
+                            val headerPadding = page.side(CollectionHeaderHorizontalPadding)
                             val controlsModifier =
                                 Modifier.padding(
                                     start = headerPadding,
@@ -497,6 +512,23 @@ fun AlbumContent(
                             }
 
                             item(key = "header") {
+                                // MetroLoop: T155 the cover leads in Mural and Slate
+                                if (page != null) {
+                                    AlbumLead(
+                                        page = page,
+                                        album = album,
+                                        songs = songs,
+                                        description = description,
+                                        searching = effectiveQuery.isNotBlank(),
+                                        onPlay = { playDisplayed(onPlayAll) }.takeIf { showPlayback },
+                                        onShuffle = { playDisplayed(onShuffle) }.takeIf { showPlayback },
+                                        isFavorite = isFavorite,
+                                        onFavorite = onFavorite,
+                                        onMore = onMoreOptions,
+                                        onArtistClick = onArtistClick,
+                                    )
+                                    return@item
+                                }
                                 Box(itemModifier) {
                                     AlbumHeader(
                                         modifier = Modifier.onSecondaryClick(onMoreOptions),
@@ -518,7 +550,7 @@ fun AlbumContent(
                                 }
                             }
 
-                            if (sortAvailable || searchAvailable) {
+                            if ((sortAvailable || searchAvailable) && page?.showsSort != false) {
                                 item(key = "order_controls") {
                                     Box(itemModifier.then(controlsModifier)) {
                                         InlineSearchRow(
@@ -564,12 +596,13 @@ fun AlbumContent(
                                     song,
                                     ->
                                     "${song.id}_$index"
-                                }, contentType = { _, _ -> "song" }) { index, song ->
+                                }, contentType = { _, _ -> page.songs() }) { index, song ->
                                     val playback by rememberItemPlayback(song.id, currentSongIdState, isPlayingState)
                                     GroupedListItem(
                                         index = index,
                                         count = displayedSongs.size,
-                                        modifier = itemModifier.padding(horizontal = CollectionHeaderHorizontalPadding),
+                                        modifier = itemModifier.padding(horizontal = page.side(CollectionHeaderHorizontalPadding)),
+                                        isSelected = page != null && isTrackSelected(song),
                                         isCurrent = playback.isCurrent,
                                         container = { row -> trackContainer(song, row) },
                                     ) {
@@ -596,6 +629,15 @@ fun AlbumContent(
                                 item(key = "pagination") { paginationContent() }
                             }
                             if (otherVersions.isNotEmpty() && effectiveQuery.isBlank()) {
+                                if (page != null) {
+                                    item(key = "versions_title") { PageHeading(page.kit, text.otherVersions) }
+                                    items(
+                                        otherVersions.chunked(3),
+                                        key = { "versions:${it.first().id}" },
+                                        contentType = { OnSheet("versions", "three") },
+                                    ) { line -> CollectionAlbums(page, line) { onAlbumClick(it.id) } }
+                                    return@DragScrollableColumn
+                                }
                                 item(key = "other_versions_title") {
                                     Box(itemModifier) {
                                         Text(
@@ -633,7 +675,7 @@ fun AlbumContent(
 
                             item {
                                 // Keep the search row at the top even when results do not fill the viewport.
-                                Spacer(if (isSearchOpen) Modifier.fillParentMaxHeight() else Modifier.height(32.dp))
+                                Spacer(if (isSearchOpen && page == null) Modifier.fillParentMaxHeight() else Modifier.height(32.dp))
                             }
                         }
                         LazyListScrollbar(

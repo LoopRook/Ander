@@ -52,11 +52,14 @@ import com.metrolist.shared.generated.resources.metroloop_shows_library
 import com.metrolist.shared.generated.resources.metroloop_shows_nothing_new
 import com.metrolist.shared.generated.resources.metroloop_shows_part_played
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.mixSrgb
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowChip
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowStatus
@@ -268,11 +271,11 @@ private fun ShowListRow(
                 Text(
                     text = status.show.title,
                     color = look.ink,
-                    fontFamily = homeFontFamily(),
+                    fontFamily = homeTitleFamily(HomeStyle.HOME_A),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = nameSp.sp,
                     lineHeight = (nameSp * PODCAST_A_LIST_NAME_LINE).sp,
-                    letterSpacing = (-0.03).em,
+                    letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.03f).em,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

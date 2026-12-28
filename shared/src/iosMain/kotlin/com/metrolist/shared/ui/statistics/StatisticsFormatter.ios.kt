@@ -37,6 +37,7 @@ internal actual class StatisticsFormatter actual constructor(
 
     private val dates = formatter("yMMMMEEEEd")
     private val weekdays = formatter("EEE")
+    private val weekdayNames = formatter("EEEE") // MetroLoop: T155
     private val months = formatter("LLL")
     private val hours = formatter("jm")
 
@@ -45,6 +46,9 @@ internal actual class StatisticsFormatter actual constructor(
     actual fun date(value: LocalDate): String = dates.stringFromDate(value.nativeDate())
 
     actual fun weekday(value: LocalDate): String = weekdays.stringFromDate(value.nativeDate())
+
+    // MetroLoop: T155
+    actual fun weekdayName(value: LocalDate): String = weekdayNames.stringFromDate(value.nativeDate())
 
     actual fun month(value: LocalDate): String = months.stringFromDate(value.nativeDate())
 

@@ -199,6 +199,7 @@ import com.metrolist.android.ui.components.calculateMiniPlayerInsets
 import com.metrolist.android.ui.components.calculateNavigationContentInset
 import com.metrolist.android.ui.components.shouldUseDesktopCaption
 import com.metrolist.android.ui.components.shouldUseDesktopMiniPlayer
+import com.metrolist.android.ui.metroloop.AccountSheet
 import com.metrolist.android.ui.metroloop.HomeARoute // MetroLoop: T59
 import com.metrolist.android.ui.metroloop.HomeBRoute // MetroLoop: T49
 import com.metrolist.android.ui.metroloop.HomeBSlots // MetroLoop: T49
@@ -413,6 +414,7 @@ import com.metrolist.shared.ui.metroloop.layout.MiniPlayerDock // MetroLoop: T13
 import com.metrolist.shared.ui.metroloop.layout.miniPlayerDocks // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.layout.miniPlayerPlace // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.morph.MetroLoopSheetMotion // MetroLoop: player morph
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle // MetroLoop: player morph
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
@@ -1049,7 +1051,7 @@ fun MetrolistApp(
             when (currentRoute) {
                 Screen.Search -> HomeBarSearchPlace.SEARCH
                 Screen.Library -> HomeBarSearchPlace.LIBRARY
-                else -> null
+                else -> currentRoute // MetroLoop: T155 an opened page's own search
             }.takeIf { homeBarActive || (sidewaysOn && it == HomeBarSearchPlace.SEARCH) } // MetroLoop: T138
         val homeBarSearchOn by remember(homeBarSearchPlace) { derivedStateOf { HomeBarSearchHolder[homeBarSearchPlace] != null } }
         val homeBarSearchRoom = homeBarSearchRoom(LocalDensity.current)
@@ -1420,7 +1422,24 @@ fun MetrolistApp(
                             hasPendingUpdate = hasPendingUpdate,
                         )
                     }
-                    if (showAccountMenu) {
+                    val logOut: () -> Unit = {
+                        coroutineScope.launch {
+                            authManager.clearAllCredentials()
+                            context.packageManager
+                                .getLaunchIntentForPackage(context.packageName)
+                                ?.apply {
+                                    addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                    )
+                                }?.let(context::startActivitySafely)
+                        }
+                    }
+                    // MetroLoop: T155 a bottom sheet in Mural and Slate
+                    val accountLook = openedPageLook()
+                    if (showAccountMenu && accountLook != null) {
+                        AccountSheet(accountLook, navigator, onDismiss = { showAccountMenu = false }, onLogOut = logOut)
+                    } else if (showAccountMenu) {
                         AccountMenu(
                             onNavigateToHistory = if (homeBOn) ({ navigator.navigate(Screen.History) }) else null, // MetroLoop: T49
                             afterMenuContent = if (homeBOn) rememberHomeBAccountExtras(navigator) else null, // MetroLoop: T49
@@ -1433,19 +1452,7 @@ fun MetrolistApp(
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                            onLogout = {
-                                coroutineScope.launch {
-                                    authManager.clearAllCredentials()
-                                    context.packageManager
-                                        .getLaunchIntentForPackage(context.packageName)
-                                        ?.apply {
-                                            addFlags(
-                                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                                            )
-                                        }?.let(context::startActivitySafely)
-                                }
-                            },
+                            onLogout = logOut,
                         )
                     }
                 }
@@ -3393,6 +3400,7 @@ fun getEntryProvider(
                     onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                     onAlbumClick = { newAlbumId -> navigator.navigate(Screen.Album(newAlbumId)) },
                     onAlbumArtworkClick = { id, token -> navigator.navigate(Screen.Album(id, artworkSource = token)) },
+                    route = album, // MetroLoop: T155
                 )
             }
         }
@@ -3457,7 +3465,7 @@ fun getEntryProvider(
             val collectionType = builtin?.collectionType
             when {
                 builtin == BuiltinPlaylist.HISTORY -> {
-                    HistoryScreen(onNavigateBack = { navigator.goBack() })
+                    HistoryScreen(onNavigateBack = { navigator.goBack() }, route = playlist) // MetroLoop: T155
                 }
 
                 collectionType != null -> {
@@ -3467,6 +3475,7 @@ fun getEntryProvider(
                         onArtistClick = { navigator.navigate(Screen.Artist(it)) },
                         onAlbumClick = { navigator.navigate(Screen.Album(it)) },
                         onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
+                        route = playlist, // MetroLoop: T155
                     )
                 }
 
@@ -3477,6 +3486,7 @@ fun getEntryProvider(
                         onBackClick = { navigator.goBack() },
                         onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                         onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                        route = playlist, // MetroLoop: T155
                     )
                 }
             }
@@ -3487,6 +3497,7 @@ fun getEntryProvider(
                 podcastId = podcast.id,
                 onNavigateBack = { navigator.goBack() },
                 onChannelClick = { navigator.navigate(Screen.Artist(it)) },
+                route = podcast, // MetroLoop: T155
             )
         }
 
@@ -3497,6 +3508,7 @@ fun getEntryProvider(
                 onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
+                route = autoPlaylist, // MetroLoop: T155
             )
         }
 

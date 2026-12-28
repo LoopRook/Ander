@@ -127,6 +127,8 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.metroloop.page.CollectionSongRow
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -336,6 +338,25 @@ fun SongListItem(
     longClickEnabled: Boolean = true,
     enabled: Boolean = !song.isUnavailable,
 ) {
+    // MetroLoop: T155 the row of a long list in Mural and Slate
+    LocalCollectionPage.current?.let { page ->
+        CollectionSongRow(
+            page = page,
+            song = song,
+            index = index.takeIf { !showThumbnail && leadingContent == null },
+            isCurrent = isCurrent,
+            isPlaying = isPlaying,
+            isDownloaded = isDownloaded,
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = if (longClickEnabled) onLongClick ?: onShowMenu else null,
+            onShowMenu = onShowMenu,
+            modifier = modifier,
+            leadingContent = leadingContent,
+            trailingContent = trailingContent,
+        )
+        return
+    }
     val effectiveSong = SongMetadataState.displayed(song)
     val hasArtwork = song.thumbnail != null && (isCurrent || showThumbnail || leadingContent != null || index == null)
     val colors = animateCurrentSongColors(isCurrent)

@@ -42,9 +42,12 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_new_play_album
 import com.metrolist.shared.generated.resources.metroloop_picks_used
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -63,10 +66,10 @@ fun HomeAUsed(
         Text(
             text = stringResource(Res.string.metroloop_picks_used),
             color = look.ink,
-            fontFamily = homeFontFamily(),
+            fontFamily = homeTitleFamily(HomeStyle.HOME_A),
             fontWeight = FontWeight.ExtraBold,
             fontSize = 22.sp,
-            letterSpacing = (-0.02).em,
+            letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.02f).em,
             lineHeight = (HOME_A_HEADING_HEIGHT).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

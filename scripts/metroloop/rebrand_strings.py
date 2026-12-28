@@ -103,6 +103,11 @@ for _language, _texts in _EQUALIZER.items():
             OVERRIDES[(_language, _key)] = _change
 OVERRIDES[("", "backup_filename_prefix")] = ("Ander-backup", "ander-backup")  # a file name, lower case
 OVERRIDES[("fi", "settings_supported_links_overview")] = ("Youtube", "YouTube")
+# Metrolist's German file has Telugu here (T153).
+OVERRIDES[("de", "lyrics_romanization_larger_text")] = (
+    "పెద్ద అక్షరాలు: రోమకీకరణం లేదా సాహిత్యం",
+    "Größerer Text: Romanisierung oder Songtext",
+)
 
 NAME = re.compile(r"metrolist|metroloop", re.IGNORECASE)
 ELEMENT = re.compile(r"(<(?P<tag>string|item)(?![\w-])(?P<attrs>[^>]*)>)(?P<text>.*?)(</(?P=tag)>)", re.DOTALL)

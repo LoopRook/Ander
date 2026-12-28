@@ -203,6 +203,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.layout.SidewaysCodecSpot // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.layout.inStyleTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.layout.sidewaysQueueCover // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.lyrics.MetroLoopLyricsHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: T131
@@ -606,7 +607,9 @@ internal fun TabletPlayerContent(
 
                             Text(
                                 text = currentSong?.title ?: stringResource(Res.string.unknown),
-                                style = if (shortHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                                style =
+                                    (if (shortHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+                                        .inStyleTitleFont(), // MetroLoop: T153
                                 fontWeight = FontWeight.Bold,
                                 color = textBackgroundColor,
                                 maxLines = 1,
@@ -1279,7 +1282,9 @@ internal fun LandscapePlayerContent(
             Column(modifier) {
                 Text(
                     text = currentSong?.title ?: stringResource(Res.string.unknown),
-                    style = if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                    style =
+                        (if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall)
+                            .inStyleTitleFont(), // MetroLoop: T153
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1783,11 +1788,11 @@ internal fun LandscapePlayerContent(
                                     Text(
                                         text = currentSong?.title ?: stringResource(Res.string.unknown),
                                         style =
-                                            deckSizes?.titleStyle() ?: if (compactHeight) { // MetroLoop: T147
-                                                MaterialTheme.typography.titleLarge
-                                            } else {
-                                                MaterialTheme.typography.headlineSmall
-                                            },
+                                            deckSizes?.titleStyle() ?: when { // MetroLoop: T147, T153
+                                                compactHeight -> MaterialTheme.typography.titleLarge
+
+                                                else -> MaterialTheme.typography.headlineSmall
+                                            }.inStyleTitleFont(),
                                         color = controlsColor,
                                         fontWeight = deck?.titleWeight, // MetroLoop: T134
                                         maxLines = 1,

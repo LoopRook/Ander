@@ -177,7 +177,9 @@ fun homeBarHeightForSheet(
             homeButton = homeButton,
         )
     val rest = layout.barHeight
-    if (!hasMusic) return rest + row
+    // MetroLoop: T155 a bar that is only the search row still stands clear of the system's own bar
+    val under = if (rest <= 0.dp && row > 0.dp && shape == HomeBarShape.EDGE) systemBottom.coerceAtLeast(0.dp) else 0.dp
+    if (!hasMusic) return rest + row + under
     val bottomGap = homeBarBottomGap(shape, systemBottom)
     val tabsRoom = (layout.miniPlayerBottom - bottomGap).coerceAtLeast(0.dp)
     val base = maxOf(tabsRoom, sheetValue - bottomGap)

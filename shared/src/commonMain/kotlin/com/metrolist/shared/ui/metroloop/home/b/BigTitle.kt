@@ -24,7 +24,8 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.settings.HomeStyle
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 
 /** The line height the mockup writes for the title. */
 const val BIG_TITLE_CSS_LINE = 0.9f
@@ -50,7 +51,7 @@ fun BigTitleText(
     Text(
         text = text,
         color = color,
-        fontFamily = homeFontFamily(),
+        fontFamily = homeTitleFamily(HomeStyle.HOME_B),
         fontWeight = FontWeight.Bold,
         fontSize = sp.sp,
         letterSpacing = (-0.06).em,

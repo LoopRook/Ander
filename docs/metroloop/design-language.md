@@ -14,7 +14,7 @@ Code names: Mural is `HOME_A` (`home/a/`), Slate is `HOME_B` (`home/b/`). Sizes 
 6. **The cover brings the colour.** Pages are grey; colour comes from the music's own covers.
 7. **Playing is obvious and always looks the same** within a style (see below). Nothing else borrows that look.
 8. **Plain words.** Short headings in sentence case. No em dashes.
-9. Inter everywhere, through the one shared font setting. Text reaches 4.5:1 against what is behind it; a control that cannot be used is dimmed and exempt from that (WCAG 1.4.3). Touch areas are at least 48 dp.
+9. **Titles have the style's own typeface, the rest is Inter** (T153). Mural: Geologica. Slate: Rubik. A title is text drawn at 21 or larger, in Mural only when it is also bold or heavier: page titles, titles on pictures, section headings and big numbers. Text drawn as a title that shrinks to fit stays a title. Everything else is Inter: small text, lists, all of Settings apart from its big page title (owner, 2026-12-27: "like library"), and Mural's giant light words. A font picked in the app's font setting replaces Inter and leaves the titles alone. It all goes through `HomeFont.kt`: `homeTitleFamily(style)`, `homeTitleSpacing` and `homeFontFamily()`; no page names a font itself. Every big page heading follows this rule, on Metrolist's own pages too (owner, 2026-12-27): `collapsingPageTitle()` and `inPageTitleFont()` in `PageTitle.kt`, at Mural's Black 900 or Slate's Bold 700. Their large section headings and big numbers use `inSectionTitleFont()` (ExtraBold 800 or Bold 700). The classic look keeps the phone's own font. Text reaches 4.5:1 against what is behind it; a control that cannot be used is dimmed and exempt from that (WCAG 1.4.3). Touch areas are at least 48 dp.
 10. Every movement has a still version for phones with animations off.
 11. The floating bar stays: mini player above, icon-only tabs below. Content scrolls behind it, and the last item can always scroll clear of it. On a phone held sideways (T146) nothing scrolls behind the mini player on Home and Podcasts: the list beside the rail runs the whole height, and the mini player stands at the bottom right under the column that stands still (Your Mix, or Carry on), which ends above it. The round buttons stand still at the top of that column. Other sideways pages keep the card at the same place, and what is under it can scroll clear.
 12. **Search sits by the thumb.** On Search and Library the bar's panel grows by one row, on top, with the search box; while typing, the box sits right above the keyboard. No search box or icon at the top of a page.
@@ -30,10 +30,12 @@ Very large type and big, soft-edged pictures on a light page.
 |---|---|
 | Page | `#F3F3F5`, with the leading cover's colour faded in at the top; dark `#0D0D0F` |
 | Ink | `#141416`; white on dark |
-| Page title | Black 900, 66 to 84, letter spacing -0.06 em (-0.065 at 84, on Your Mix), tight lines |
-| Title on a picture | 28 to 42, ExtraBold or heavier |
-| Section heading | ExtraBold 800, 22, -0.02 em |
-| Small text | Regular, 13 to 15 |
+| Typefaces | Titles Geologica (sharpness 100, upright), only in 800 and 900; the rest Inter |
+| Title spacing | Five sixths of what was drawn for Inter: `homeTitleSpacing`. The values here are the ones on screen |
+| Page title | Geologica Black 900, 66 to 84, letter spacing -0.05 em (-0.054 at 84, on Your Mix), tight lines |
+| Title on a picture | Geologica, 28 to 42, ExtraBold or heavier, -0.03 to -0.04 em |
+| Section heading | Geologica ExtraBold 800, 22, -0.017 em |
+| Small text | Inter Regular, 13 to 15 |
 | Corners | Cards and panels 32. Covers 15 to 20. Pills fully round |
 | Shapes | Wavy and round covers belong to **artists**: a circle, petals (5, 6, 7, 8 or 11) and the bottle cap (18 small waves). In Try something new an artist keeps their shape; in Your Mix the shape belongs to the place. Albums, shows and playlists keep rounded squares, except the small round covers in pills and the bottom bar |
 | Side margin | 20 for text, 12 for full-width cards |
@@ -46,7 +48,7 @@ Very large type and big, soft-edged pictures on a light page.
 - **Question panel:** a panel in the cover's deep colour, three big choices, the chosen one white, one result with play (How long have you got?).
 - **Pills:** 48 to 52 high, with a small round cover (Library of shows), or black when selected (Music, Podcasts).
 - **Floating caption:** a white card overlapping the corner of a picture (New this week).
-- **Giant words:** light, 104 (78 for the Search moods), lower case, sliding sideways with the strip. Once on a page at most.
+- **Giant words:** Inter, light, 104 (78 for the Search moods), lower case, sliding sideways with the strip. Once on a page at most.
 - **Band that opens:** a colour band with a plus. It opens in place to three covers, a dark "Three more" pill and a link with the count. New covers pop in one after the other (Search).
 - **Now playing line (recap):** a white pill, 56 high, 12 from the sides and 10 above the navigation bar, on light and dark pages alike: a round 40 cover, "Now playing" at 12, the song and artist Bold 15 on one line, three dots. A tap opens the song's menu. The page gets a little smaller so nothing stands under it.
 - **Picture and card:** one cover with a white card over its lower left corner, as a link to another page (More to explore).
@@ -63,10 +65,13 @@ Square panels floating at different depths in front of a grey wall.
 | Panels | White `#F5F5F3` and dark `#33353A`. One or two dark panels in a group |
 | Ink | `#141517` |
 | Accent | Red `#E4354A` means **play**, plus the liked heart, "new" dots, the bar beside the chosen name and the song's progress line on the bar. Nothing else |
-| Page title | Bold 700, about 52, -0.05 em (-0.06 on Your Mix) |
-| Section heading | Bold 24 |
-| Panel title | Bold, 24 to 52, sized by how much the panel matters |
-| Small text | Regular or Medium, 12.5 to 16 |
+| Typefaces | Titles, big numbers and headings Rubik (400, 500 and 700); the rest Inter |
+| Page title | Rubik Bold 700, about 52, -0.05 em (-0.06 on Your Mix) |
+| Section heading | Rubik Bold 24 |
+| Panel title | Rubik Bold, 24 to 52, sized by how much the panel matters |
+| Artist names on Home | Rubik: Medium in the names wheel, Bold on the artist panels |
+| Song title in the player | Rubik, at the weight the player already uses, in every player layout: MetroLoop's and Metrolist's own, upright, sideways, beside fullscreen lyrics and over fullscreen video. The small 16 title over compact lyrics stays Inter (below 21, rule 9). Not on TV, which has no Home look |
+| Small text | Inter Regular or Medium, 12.5 to 16 |
 | Corners | 2. Covers are square, with no rounding |
 | Depth | Panels overlap a little and cast one soft shadow (14). They tilt slightly with the scroll; perspective 900 |
 | Play | A red square with a white triangle, 50 to 115, overlapping the panel's edge |
@@ -90,6 +95,7 @@ Settings follows the long-list rule of each style (owner, T124 round 1). Code: `
 |---|---|---|
 | Rows | On the page, no box, at least 66 high; text 20 from the edge. Pressed: a pill in the panel colour, corners 32 | On one white sheet per group, 12 from the edge, rows 16 inside, at least 72 high, a 1 line between rows |
 | Page icon | In a 44 circle in the panel colour | Bare, in the ink |
+| Typeface | Inter, titles too | Inter, titles too |
 | Group heading | ExtraBold 22 | Bold 24, on the wall |
 | Page title | Black 60, -0.06 em, shrinks to fit one line (as Library) | Bold 54, -0.05 em, shrinks to fit one line |
 | Search box | Fully round, 52 high, panel colour, at the top | Square paper panel, 52 high, at the top |
@@ -109,7 +115,7 @@ The sheet that opens from a long press or the three dots, and the player's menu 
 | | Mural | Slate |
 |---|---|---|
 | Sheet | The page color, top corners 32. Dark: the panel color, so the edge shows on the dark page; on a dark color of your own, that color a step lighter | The wall, light at the top, top corners 2 |
-| Header | Cover 64 with corners 16 (artists keep their shape), name ExtraBold 20 | Square cover 72, name Bold 22 |
+| Header | Cover 64 with corners 16 (artists keep their shape), name Inter ExtraBold 20 | Square cover 72, name Rubik Bold 22 |
 | Name too long | One line that scrolls sideways once | The same |
 | Play and the heart | A 56 circle in the lettering color; the heart in a 48 circle | A 56 red square; the heart bare. In both, the heart is red unless what it stands on hides it, then the ink |
 | Quick actions | A 56 circle with the words below | Square panels, at least 80 high, 8 apart |
@@ -127,8 +133,8 @@ New with T147 (owner, 2026-12-24), and the first time the player follows the Hom
 | | Mural | Slate |
 |---|---|---|
 | Cover | The player's own, whole and as tall as the window, fading toward the words. With Immersive artwork off, the player's card | A square panel, corners 2, 24 from the top and bottom, with its shadow |
-| Song | Black 900, 66 or the largest that fits two lines, -0.06 em | Bold 700, 52 or the largest that fits two lines, -0.05 em |
-| Artist | Medium 28 | Medium 24 |
+| Song | Geologica Black 900, 66 or the largest that fits two lines, -0.05 em | Rubik Bold 700, 52 or the largest that fits two lines, -0.05 em |
+| Artist | Inter Medium 28 | Rubik Medium 24 |
 | Progress | A line of 4 with round ends, in the color of the words | A line of 3 in the accent, square ends |
 | One fact | "1:09 left", Medium 18 | The same, Medium 16 |
 
@@ -136,7 +142,7 @@ New with T147 (owner, 2026-12-24), and the first time the player follows the Hom
 - A live stream has no end, so the line and the fact are hidden.
 - It never shows while a screen reader or another accessibility tool is on. Should one find it all the same, it has one action, "Show the controls".
 - It drifts at most 5 dp over minutes to spare the screen, with animations off too; the change itself is then instant.
-- The classic Home gets Mural's poster. A song name never breaks inside a word unless it is too long at the smallest size.
+- The classic Home gets Mural's poster, with its song in Inter. A song name never breaks inside a word unless it is too long at the smallest size.
 
 ## Custom
 
@@ -145,6 +151,23 @@ The owner of the phone picks the colours; the app moves a picked colour lighter 
 - **Mural:** one flat background, with no cover colour faded in at the top. Titles take the lettering colour, and so does Play on the page. Play on a picture stays white.
 - **Slate:** the picked accent replaces the red everywhere except the liked heart. It still means **play**.
 - Buttons that don't play never take the accent in Slate. "Try again" is a plain square panel.
+
+## Opened pages (T155)
+
+History, Statistics, albums, artists, playlists, Liked and the other automatic lists, podcast shows, See all, the Your Mix list, search, Recognition, Listen Together and Downloads. On an upright phone they are drawn from the pieces in `shared/.../ui/metroloop/page/`; `openedPageLook()` is null on a tablet, sideways, on TV and on the computer, and Metrolist's page stays there.
+
+- **Order:** Back and at most three buttons, the title (60 in Mural, 54 in Slate, one line that shrinks to fit), one true line under it, the lead, then the rest. A page whose lead already names it (album, playlist, Liked) has no title above it.
+- **Lead** (`PageLead`): one item. Mural's picture card with the title on it; Slate's panel with the picture in its corner and the red play square on its edge. 210 to 380 high by how much the page is about it.
+- **Rows** (`PageRow`): at least 64 high, cover 52 (r15 in Mural, square in Slate), name Bold 15.5, one line of 13. On the page in Mural; on one sheet per group in Slate, which `OnSheet` marks and the list draws behind its items.
+- **Three covers** (`PageThree`): albums, artists and playlists that follow the lead. Artists take the flower shape in Mural.
+- **A link** (`PageLink`) opens the full list and says how much is in it where that is known.
+- **Sort line** (`PageSort`): one quiet line, no boxes. A tap opens the choices, the arrow turns the order around.
+- **Buttons** (`PagePill`): black in Mural, the dark panel in Slate. Red stays for play.
+- **Search** of a page is a row in the bottom bar (`OpenedPageSearch`), as in Library. An album has it in the three dots.
+- **The account menu** is a bottom sheet: four places as buttons, the rest as rows.
+- **A question** (Listen Together) is Mural's dark blue card `#23394B` with the chosen answer white, and Slate's two panels with the chosen one dark, larger and in front.
+- **One big button** (Recognition) is 196: an ink circle in Mural, a dark panel in Slate.
+- Metrolist's own parts inside such a page take its inks through `PageColors`.
 
 ## The same page in both styles
 

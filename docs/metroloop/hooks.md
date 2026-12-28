@@ -916,6 +916,40 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 
 `menuLookFor` is the pure rule (tested in `MenuLookTest`): no look for Classic; a dark Mural menu is raised to the panel color so its edge shows on the dark page, and a dark color of the owner's own is lifted a step in its own hue; Slate's small words are moved until they read where the wall is lightest; the heart follows `heartOn` for the surface it stands on.
 
+### T155: Metrolist's opened pages in Mural and Slate (upstream hooks)
+
+All of them ask `openedPageLook()` (fork-only `metroloop/page/PageKit.kt`) and leave Metrolist's page alone where it is null: Classic, tablet, sideways, TV, desktop.
+
+| File | Tag | What it does |
+|---|---|---|
+| `androidApp/.../ui/MetrolistApp.kt` | `// MetroLoop: T155` | Hands each opened page its own route, so the bar finds that page's search row; the account menu is `AccountSheet` in a look. |
+| `androidApp/.../ui/screens/HistoryScreen.kt`, `viewmodels/HistoryViewModel.kt`, `data/PlayHistoryRepository.kt`; `shared/.../ui/screens/HistoryContent.kt`, `db/HistoryStats.kt`, `db/daos/HistoryDao.kt` | `T155` | `HistoryPage`: the history by day, with a query for only what the days show. The page and Metrolist's list share selection and clock. |
+| `androidApp/.../ui/screens/settings/StatsScreen.kt`; `shared/.../ui/screens/StatisticsScreen.kt`, `ui/statistics/StatisticsFormatter*.kt` | `T155` | `StatisticsPage` and `StatisticsListPage`; the whole weekday name; plays as a number. |
+| `androidApp/.../ui/screens/AlbumScreen.kt`, `ui/menu/AlbumMenu.kt`; `shared/.../ui/screens/AlbumContent.kt`, `ui/components/AlbumComponents.kt` | `T155` | The cover leads; sorting and searching inside the album are in its three dots. |
+| `androidApp/.../ui/screens/PlaylistScreen.kt`, `AutoPlaylistScreen.kt`; `shared/.../ui/screens/PlaylistContent.kt`, `ui/components/PlaylistComponents.kt`, `PlaylistOrderControls.kt`, `TopPlaylistOrderControls.kt`, `CollectionFilterBar.kt`, `MediaHeaderActions.kt`, `GroupedListItem.kt`, `YTItemCards.kt` | `T155` | Inside `LocalCollectionPage` the header, order line and rows are the page's own; the search is in the bar. |
+| `shared/.../ui/screens/ArtistScreen.kt` | `T155` | `ArtistPage`. |
+| `shared/.../ui/screens/BrowseContent.kt`; `androidApp/.../ui/screens/HomeSectionScreen.kt` | `T155` | `BrowsePage` for See all; the Your Mix list leads with `SongListHead`. |
+| `shared/.../ui/screens/PodcastContent.kt`; `androidApp/.../ui/screens/PodcastScreen.kt` | `T155` | `PodcastShowPage`, with oldest first and the search in the bar. |
+| `shared/.../ui/screens/SearchContent.kt`; `androidApp/.../ui/screens/SearchScreen.kt` | `T155` | `SearchIdlePage`, `SearchTypingPage` and `SearchResultsPage`; they reach up behind the clock. |
+| `androidApp/.../ui/screens/RecognitionScreen.kt`, `RecognitionHistoryScreen.kt` | `T155` | `RecognitionPage` and `RecognitionHistoryPage` around Metrolist's own states. |
+| `shared/.../ui/listentogether/ListenTogetherScreen.kt` | `T155` | `TogetherQuestion` for hosting and joining; the room on `PageList`; `RoomCodeInput` and `ConnectedUsersCard` take a fill. |
+| `androidApp/.../ui/screens/DownloadsScreen.kt` | `T155` | `DownloadsPage`; `downloadStatusText` is shared by both rows. |
+
+### T153: typefaces of Mural and Slate (upstream hooks)
+
+| File | Tag | What it does |
+|---|---|---|
+| `shared/.../ui/player/PlayerLayout.kt` | `// MetroLoop: T153` | The song title of `TabletPlayerContent`, `LandscapePlayerContent` and its `overlayNowPlaying` (beside fullscreen lyrics) goes through `inStyleTitleFont()` (fork-only `layout/MetroLoopPlayerChrome.kt`): Rubik with Slate on, unchanged otherwise and on TV. The player layout is a setting of its own, so Metrolist's layouts are used with Slate too. |
+| `shared/.../ui/player/PlayerScreen.kt` | `// MetroLoop: T153` | The same for the upright title in Metrolist's own layout (`titleLarge`); its `titleMedium` over compact lyrics is below the title size and stays as it is. |
+| `shared/.../ui/player/FullscreenPlayer.kt` | `// MetroLoop: T153` | The same for the title over fullscreen video. |
+| `shared/.../ui/components/CollapsingTopAppBar.kt` | `// MetroLoop: T153` | With no style of its own, a page's large heading takes `collapsingPageTitle()` (fork-only `home/PageTitle.kt`); null, so Metrolist's own, where no look is worn. Every page with this bar gets it. |
+| `shared/.../ui/components/AlbumComponents.kt`, `PlaylistComponents.kt`; `ui/screens/ArtistScreen.kt`, `BrowseContent.kt`, `PodcastContent.kt`, `StatisticsScreen.kt`; `ui/listentogether/ListenTogetherScreen.kt`; `ui/TokenLoginScreen.kt`; `androidApp/.../screens/settings/UpdatesScreen.kt` | `// MetroLoop: T153` | The page's own big heading goes through `inPageTitleFont()`: typeface, weight and spacing of the look, the size stays. Unchanged where no look is worn. |
+| `shared/.../ui/components/HomeComponents.kt` (`SectionTitle`); `ui/screens/SearchContent.kt`, `StatisticsScreen.kt`, `BrowseContent.kt`; `ui/listentogether/ListenTogetherScreen.kt` (`TabHeading`) | `// MetroLoop: T153` | Section headings of 24 and larger, and the numbers of Statistics' Overview, go through `inSectionTitleFont()`. |
+| `shared/.../ui/settings/SharedSettingsScreen.kt` | `// MetroLoop: T153` | `SettingsPageScreen` wraps its page in `ProvideSettingsLook`: it opens on its own, outside `SettingsScreen`. |
+| `shared/src/commonMain/composeResources/values-de/strings.xml` | none | `lyrics_romanization_larger_text` held Telugu. The German comes from `OVERRIDES` in `scripts/metroloop/rebrand_strings.py`, which says so when Metrolist fixes it. |
+
+The rest is fork-only: `ui/metroloop/home/HomeFont.kt` holds the typefaces and the rule for what a title is.
+
 ### T149: Report a bug (upstream hooks)
 
 | File | Tag | Change |

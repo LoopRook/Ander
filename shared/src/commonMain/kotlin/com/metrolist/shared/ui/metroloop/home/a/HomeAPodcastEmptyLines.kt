@@ -23,7 +23,10 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_nothing_60
 import com.metrolist.shared.generated.resources.metroloop_podcast_try_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_try_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_try_60
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.podcasts.ShowsMetrics
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
 import org.jetbrains.compose.resources.StringResource
@@ -45,6 +48,7 @@ internal fun rememberAEmptyLines(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_A)
     val messages =
         listOf(
             stringResource(Res.string.metroloop_podcast_nothing_15),
@@ -52,15 +56,15 @@ internal fun rememberAEmptyLines(
             stringResource(Res.string.metroloop_podcast_nothing_60),
         )
     val labels = TimeChoice.entries.map { stringResource(tryLabelRes(it)) }
-    return remember(messages, labels, shows, density.density, density.fontScale, family, metrics.scale) {
+    return remember(messages, labels, shows, density.density, density.fontScale, family, titleFamily, metrics.scale) {
         val messageSp = shows.sp(PODCAST_A_EMPTY_SP)
         val messageStyle =
             TextStyle(
-                fontFamily = family,
+                fontFamily = titleFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = messageSp.sp,
                 lineHeight = (messageSp * PODCAST_A_EMPTY_LINE).sp,
-                letterSpacing = (-0.04).em,
+                letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.04f).em,
             )
         val trySp = shows.sp(PODCAST_A_TRY_SP)
         val tryStyle =

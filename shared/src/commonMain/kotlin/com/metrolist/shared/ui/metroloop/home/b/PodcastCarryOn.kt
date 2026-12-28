@@ -61,10 +61,12 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_play
 import com.metrolist.shared.generated.resources.metroloop_podcast_swap
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.HomeCubeSides
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.MarkPlayedMenu
 import com.metrolist.shared.ui.metroloop.home.podcasts.PlayedSwipeHolder
@@ -249,7 +251,7 @@ private fun CarryDial(
             Text(
                 text = number,
                 color = DarkInk,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                 fontWeight = FontWeight.Bold,
                 fontSize = fitted.sp,
                 letterSpacing = (-0.06).em,
@@ -300,7 +302,7 @@ private fun CarryCard(
             Text(
                 text = title,
                 color = PodcastInk,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                 fontWeight = FontWeight.Bold,
                 fontSize = sp.sp,
                 letterSpacing = (-0.05).em,

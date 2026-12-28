@@ -698,4 +698,62 @@ to you</item>
     <string name="metroloop_recap_line_everyday">You played music on %1$s of %2$s days.</string>
     <!-- T149: the row in Settings > About that opens the bug form on GitHub. -->
     <string name="metroloop_report_bug">Report a bug</string>
+    <!-- T155: the opened pages in Mural and Slate. -->
+    <!-- Translators: A day in the listening history. %1$s is "9 songs", %2$s is the artist most of them are by. -->
+    <string name="metroloop_page_mostly">%1$s, mostly %2$s</string>
+    <!-- Translators: Button that shows the rest of a list; %1$d is how many are left. -->
+    <string name="metroloop_page_more">%1$d more</string>
+    <!-- Translators: Screen reader label of a play button; %1$s is "Today", "Last week" or a month. -->
+    <string name="metroloop_page_play_day">Play %1$s</string>
+    <string name="metroloop_page_empty_history_line">Songs you play show up here.</string>
+    <!-- Translators: Heading above a chart; %1$s is a day of the week. -->
+    <string name="metroloop_page_most_on">Most on %1$s</string>
+    <!-- Translators: Heading above a chart; %1$s is a time of day such as "9:00 PM". -->
+    <string name="metroloop_page_mostly_around">Mostly around %1$s</string>
+    <!-- Translators: Follows a large number of plays; %1$s is "64 songs". -->
+    <plurals name="metroloop_stats_plays_of">
+        <item quantity="one">play of %1$s</item>
+        <item quantity="other">plays of %1$s</item>
+    </plurals>
+    <!-- Translators: Stands under a large length of time such as "6h 12m". -->
+    <string name="metroloop_stats_of_listening">of listening</string>
+    <!-- Translators: Under an artist's name; %1$s is "19 plays". -->
+    <string name="metroloop_stats_your_most_played">Your most played artist, %1$s</string>
+    <string name="metroloop_stats_most_played">Most played artist, %1$s</string>
+    <!-- Translators: Under the first song, album or artist of a ranking; %1$s is "7 plays". -->
+    <string name="metroloop_stats_first">Number 1, %1$s</string>
+    <!-- Translators: Link to a full list; %1$s is "64 songs". -->
+    <string name="metroloop_stats_all">All %1$s</string>
+    <string name="metroloop_stats_top_songs">Top songs</string>
+    <!-- Translators: A short date; %1$s is a short month name, %2$d the day. -->
+    <string name="metroloop_stats_day">%1$s %2$d</string>
+    <!-- Translators: A short date with its year; %1$s is a short month name, %2$d the day, %3$s the year. -->
+    <string name="metroloop_stats_day_year">%1$s %2$d, %3$s</string>
+    <!-- Translators: A stretch of time; both are short dates. -->
+    <string name="metroloop_stats_range">%1$s to %2$s</string>
+    <string name="metroloop_stats_empty_line">Songs you play are counted here.</string>
+    <!-- Search field of an opened page: Search in Liked -->
+    <string name="metroloop_page_search_in">Search in %1$s</string>
+    <string name="metroloop_page_sort_songs">Sort songs</string>
+    <string name="metroloop_page_search_album">Search in this album</string>
+    <string name="metroloop_page_all_songs">All songs</string>
+    <!-- What a podcast show's episodes are sorted by -->
+    <string name="metroloop_page_newest_first">Newest first</string>
+    <string name="metroloop_page_oldest_first">Oldest first</string>
+    <!-- Opens what an episode is about -->
+    <string name="metroloop_page_episode_about">About this episode</string>
+    <string name="metroloop_page_downloads_done">%1$d of %2$d done</string>
+    <!-- Songs that music recognition found earlier -->
+    <string name="metroloop_page_found_before">Found before</string>
+    <string name="metroloop_page_all_found">All %1$d songs</string>
+    <!-- Listen Together: the name others see; %1$s is that name -->
+    <string name="metroloop_page_you_are">You are %1$s</string>
+    <string name="metroloop_page_set_name">Set your name</string>
+    <string name="metroloop_page_room_ask">Start a room or join one?</string>
+    <string name="metroloop_page_room_start">Start a room</string>
+    <string name="metroloop_page_room_join">With a code</string>
+    <!-- Search: things opened from it, things a half-typed word may mean, and a link to all of one kind (%1$s, such as "albums") -->
+    <string name="metroloop_page_opened_lately">Opened lately</string>
+    <string name="metroloop_page_maybe">Maybe one of these</string>
+    <string name="metroloop_page_more_of">More %1$s</string>
 </resources>

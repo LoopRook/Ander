@@ -37,8 +37,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Scale
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
+import com.metrolist.shared.ui.metroloop.explore.isSlate
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 
 private const val INITIAL_SIZE_FRACTION = 0.42f
 private val LightPanelSoftInk = Color(0x99141517)
@@ -52,7 +54,10 @@ fun artistCoverInitial(name: String): String {
 
 internal fun coverPlaceholderInk(look: HomeLook): Color = if (look.panel.luminance() > 0.5f) LightPanelSoftInk else DarkPanelSoftInk
 
-/** Plain panel-coloured square with the artist's initial letter or digit in soft ink, centred, with no shadow. */
+/**
+ * Plain panel-coloured square with the artist's initial letter or digit in soft ink, centred, with no shadow. Mural and
+ * Slate share it: the letter is a title in Slate and text in Mural.
+ */
 @Composable
 internal fun HomeBMissingCover(
     name: String,
@@ -69,7 +74,7 @@ internal fun HomeBMissingCover(
                 text = initial,
                 modifier = Modifier.clearAndSetSemantics { },
                 color = coverPlaceholderInk(look),
-                fontFamily = homeFontFamily(),
+                fontFamily = if (look.isSlate) homeTitleFamily(look.style) else homeFontFamily(),
                 fontWeight = FontWeight.Medium,
                 fontSize = fontSize,
                 lineHeight = fontSize,

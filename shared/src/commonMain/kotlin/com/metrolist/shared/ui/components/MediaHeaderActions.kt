@@ -80,6 +80,7 @@ import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.library.LocalLibraryFieldLook // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
@@ -96,6 +97,14 @@ fun InlineSearchRow(
     aboveOrderControls: (@Composable () -> Unit)? = null,
     orderControls: (@Composable () -> Unit)? = null,
 ) {
+    // MetroLoop: T155 the search is in the bottom bar in Mural and Slate
+    if (LocalCollectionPage.current != null) {
+        Column(modifier.fillMaxWidth()) {
+            aboveOrderControls?.invoke()
+            orderControls?.invoke()
+        }
+        return
+    }
     val visibility = remember { MutableTransitionState(false) }
     visibility.targetState = isSearchOpen
     val searchButtonFocus = remember { FocusRequester() }

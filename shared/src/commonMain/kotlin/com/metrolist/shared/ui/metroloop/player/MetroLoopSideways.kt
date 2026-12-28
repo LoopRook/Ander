@@ -71,6 +71,7 @@ import com.metrolist.shared.ui.metroloop.layout.SidewaysCodec
 import com.metrolist.shared.ui.metroloop.layout.SidewaysCodecSpot
 import com.metrolist.shared.ui.metroloop.layout.SidewaysDeckSizes
 import com.metrolist.shared.ui.metroloop.layout.SidewaysNextText
+import com.metrolist.shared.ui.metroloop.layout.inStyleTitleFont
 import com.metrolist.shared.ui.metroloop.layout.metroLoopCodecLabel
 import com.metrolist.shared.ui.metroloop.layout.planSidewaysRow
 import com.metrolist.shared.ui.metroloop.layout.planSidewaysTitleActions
@@ -281,7 +282,7 @@ internal class MetroLoopSideways(
                 Column(Modifier.weight(1f).then(titleBlurIn(song?.id))) {
                     Text(
                         text = song?.title ?: stringResource(Res.string.unknown),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.inStyleTitleFont(),
                         fontWeight = titleWeight,
                         color = contentColor,
                         maxLines = 1,
@@ -381,9 +382,12 @@ internal class MetroLoopSideways(
         val home = rememberHomeLook(lookShown = true, cover = null)
         val slateAccent = home?.takeIf { it.style == HomeStyle.HOME_B }?.accent
         val look =
-            remember(slateAccent, fullBleed, style) {
+            remember(slateAccent, fullBleed, style, home?.style) {
                 slateAccent?.let(::slateResting)
-                    ?: muralResting(coverShape(RoundedCornerShape(16.dp)).takeUnless { fullBleed })
+                    ?: muralResting(
+                        coverShape(RoundedCornerShape(16.dp)).takeUnless { fullBleed },
+                        home?.style ?: HomeStyle.METROLIST,
+                    )
             }
         val second by viewModel.currentPosition.collectPlaybackDisplayState(LocalPlayerPositionActive.current, WholeSeconds)
         RestingPoster(
@@ -442,7 +446,13 @@ private val WholeSeconds: (Long) -> Long = { it / 1000L }
 /** MetroLoop: T147 the bigger words of the sideways deck, or null for Metrolist's own. */
 @Composable
 internal fun SidewaysDeckSizes.titleStyle(): TextStyle? =
-    if (!large) null else MaterialTheme.typography.titleLarge.copy(fontSize = text.title, lineHeight = text.titleLine)
+    if (!large) {
+        null
+    } else {
+        MaterialTheme.typography.titleLarge
+            .copy(fontSize = text.title, lineHeight = text.titleLine)
+            .inStyleTitleFont()
+    }
 
 @Composable
 internal fun SidewaysDeckSizes.artistStyle(): TextStyle? =

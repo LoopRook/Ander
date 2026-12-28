@@ -26,6 +26,9 @@ internal actual class StatisticsFormatter actual constructor(
 
     actual fun weekday(value: LocalDate): String = value.toJavaLocalDate().dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
 
+    // MetroLoop: T155
+    actual fun weekdayName(value: LocalDate): String = value.toJavaLocalDate().dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+
     actual fun month(value: LocalDate): String = value.toJavaLocalDate().month.getDisplayName(TextStyle.SHORT_STANDALONE, locale)
 
     actual fun hour(value: Int): String = hours.format(LocalTime.of(value, 0))

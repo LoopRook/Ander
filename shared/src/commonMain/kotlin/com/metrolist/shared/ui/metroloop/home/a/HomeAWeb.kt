@@ -78,12 +78,15 @@ import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_resum
 import com.metrolist.shared.generated.resources.metroloop_homea_web_middle_stop
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.b.HomeBCoverImage
 import com.metrolist.shared.ui.metroloop.home.b.HomeBMissingCover
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.sound.AnderClipLog
@@ -281,7 +284,8 @@ internal fun HomeAWeb(
             color = look.ink,
             fontWeight = FontWeight.ExtraBold,
             lineRatio = headingLineSp / headingSp,
-            letterSpacing = (-0.02).em,
+            letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.02f).em,
+            fontFamily = homeTitleFamily(HomeStyle.HOME_A),
             modifier =
                 Modifier
                     .offset(x = side, y = area.metrics.dp(petalsHeadingTop(fontScale)))
@@ -297,7 +301,8 @@ internal fun HomeAWeb(
             color = look.ink,
             fontWeight = FontWeight.Black,
             lineRatio = 0.95f,
-            letterSpacing = (-0.065).em,
+            letterSpacing = homeTitleSpacing(HomeStyle.HOME_A, -0.065f).em,
+            fontFamily = homeTitleFamily(HomeStyle.HOME_A),
             modifier =
                 Modifier
                     .offset(x = area.metrics.dp(22f), y = area.metrics.dp(PETALS_NAME_TOP))

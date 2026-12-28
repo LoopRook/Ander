@@ -14,6 +14,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.home_load_item_failed
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
@@ -40,6 +41,7 @@ fun AlbumMenu(
     onHideFromLibrary: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     loadSongs: suspend () -> List<SongItem> = { loadMediaItemSongs(album) },
+    additionalActions: List<PlayerMenuAction> = emptyList(), // MetroLoop: T155 sorting and searching inside the album
 ) {
     var loadingPlaylistSongs by remember(album.id) { mutableStateOf(false) }
     val addToPlaylist = LocalPlaylistAdder.current
@@ -96,6 +98,7 @@ fun AlbumMenu(
             onHideFromLibrary = onHideFromLibrary,
             onExport = onExport,
             onGoToArtist = onGoToArtist,
+            additionalActions = additionalActions,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs && !download.isConfirming() }) {
         MediaMenuSheetContent(model)

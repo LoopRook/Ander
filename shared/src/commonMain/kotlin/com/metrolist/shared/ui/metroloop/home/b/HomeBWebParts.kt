@@ -86,9 +86,11 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_web_trail_now
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_trail_since
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_whole_song
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.sound.ClipPhase
 import com.metrolist.shared.ui.metroloop.home.sound.TrailArtist
 import com.metrolist.shared.ui.metroloop.home.sound.WebTrail
@@ -301,9 +303,10 @@ internal fun HomeBWebHero(
     traversalBase: Float,
 ) {
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     val nameStyle =
         TextStyle(
-            fontFamily = family,
+            fontFamily = titleFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (WEB_HERO_NAME_MAX_SP * metrics.scale).sp,
             letterSpacing = (-0.05).em,
@@ -477,7 +480,7 @@ internal fun HomeBWebHero(
         Text(
             text = artist.title,
             color = WebPanelInk,
-            fontFamily = family,
+            fontFamily = titleFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (layout.nameSp * metrics.scale).sp,
             lineHeight = (layout.nameSp * WEB_HERO_NAME_LINE * metrics.scale).sp,
@@ -616,9 +619,10 @@ internal fun HomeBWebSuggestionPanel(
     onClick: (ArtistItem) -> Unit,
 ) {
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     val nameStyle =
         TextStyle(
-            fontFamily = family,
+            fontFamily = titleFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (WEB_SUGGESTION_NAME_MAX_SP * metrics.scale).sp,
             letterSpacing = (-0.05).em,
@@ -702,7 +706,7 @@ internal fun HomeBWebSuggestionPanel(
             Text(
                 text = artist.title,
                 color = if (dark) WebPanelDarkInk else WebPanelInk,
-                fontFamily = family,
+                fontFamily = titleFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = (content.nameSp * metrics.scale).sp,
                 lineHeight = (content.nameSp * WEB_SUGGESTION_NAME_LINE * metrics.scale).sp,

@@ -36,6 +36,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.albumTotalDuration
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.menu.artistLinksText
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.navigation.AlbumArtworkRole
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.albumArtworkTransition
@@ -68,7 +69,7 @@ fun AlbumHeader(
         Text(
             text = album.title,
             modifier = titleModifier,
-            style = MaterialTheme.typography.headlineMediumEmphasized,
+            style = MaterialTheme.typography.headlineMediumEmphasized.inPageTitleFont(), // MetroLoop: T153
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -109,7 +110,7 @@ fun AlbumHeader(
 }
 
 @Composable
-private fun AlbumHeaderArtwork(
+internal fun AlbumHeaderArtwork(
     album: AlbumItem,
     modifier: Modifier,
     cornerRadius: Dp,
@@ -123,7 +124,7 @@ private fun AlbumHeaderArtwork(
 }
 
 @Composable
-private fun albumMetadataText(
+internal fun albumMetadataText(
     album: AlbumItem,
     songs: List<SongItem>,
 ): String {

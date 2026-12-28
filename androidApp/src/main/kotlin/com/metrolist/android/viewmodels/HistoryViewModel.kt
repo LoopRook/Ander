@@ -9,6 +9,9 @@ import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.metroloop.page.HistoryDay
+import com.metrolist.shared.ui.metroloop.page.HistoryMark
+import com.metrolist.shared.ui.metroloop.page.historyDays
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +22,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 data class HistoryUiState(
     val entries: List<HistoryEntry> = emptyList(),
@@ -34,6 +41,9 @@ data class HistoryUiState(
     val isDeleting: Boolean = false,
     val canDeleteRemote: Boolean = false,
     val error: HistoryError? = null,
+    // MetroLoop: T155 Mural and Slate: the days, and the songs read so far of each; null while they do not apply
+    val days: List<HistoryDay>? = null,
+    val daySongs: Map<String, List<HistoryEntryUi>> = emptyMap(),
 )
 
 enum class HistoryError { LOAD, DELETE }
@@ -46,6 +56,8 @@ class HistoryViewModel internal constructor(
     private val sync: suspend () -> Boolean,
     private val canDeleteRemote: () -> Boolean,
     private val applicationScope: CoroutineScope,
+    private val readOutline: suspend (Int?) -> List<HistoryMark> = { emptyList() }, // MetroLoop: T155
+    private val now: () -> Long = System::currentTimeMillis, // MetroLoop: T155
 ) : ViewModel() {
     constructor(repository: PlayHistoryRepository, applicationScope: CoroutineScope) : this(
         repository::getHistoryPage,
@@ -55,6 +67,7 @@ class HistoryViewModel internal constructor(
         repository::syncFromYouTubeHistory,
         { GlobalYouTubeRepository.instance.isHistorySyncEnabled() },
         applicationScope,
+        { limit -> repository.getHistoryOutline(limit).map { HistoryMark(it.artists, it.playedAt, it.thumbnailUrl) } }, // MetroLoop: T155
     )
 
     private val _uiState = MutableStateFlow(HistoryUiState())
@@ -64,6 +77,12 @@ class HistoryViewModel internal constructor(
     private var selectionJob: Job? = null
     private val pageSize = 100
     private var failedDeletion: Pair<Set<Long>, Boolean>? = null
+
+    // MetroLoop: T155 how many songs of each day the page shows; only read while the page is drawn in Mural or Slate
+    private var showsDays = false
+    private val dayLimits = mutableMapOf<String, Int>()
+    private var dayLimitsDate: LocalDate? = null
+    private var dayJob: Job? = null
 
     init {
         loadHistory()
@@ -82,35 +101,110 @@ class HistoryViewModel internal constructor(
     ) {
         // Offset pages can overlap when playback inserts a newer history row.
         val uniqueEntries = entries.distinctBy(HistoryEntry::id)
-        val rows =
-            withContext(Dispatchers.Default) {
-                uniqueEntries.map { entry ->
-                    HistoryEntryUi(
-                        entry.id.toString(),
-                        entry.songId,
-                        entry.title,
-                        entry.artists,
-                        entry.album,
-                        entry.thumbnailUrl,
-                        entry.playedAt,
-                        entry.remoteFeedbackToken,
-                        entry.playTimeMs,
-                        entry.remoteDateLabel,
-                        entry.remoteOrder,
-                        hasEstimatedDate = entry.source == "YOUTUBE" && entry.playTimeMs == null,
-                    )
+        val rows = withContext(Dispatchers.Default) { uniqueEntries.map { it.toUi() } }
+
+        fun show(days: Pair<List<HistoryDay>, Map<String, List<HistoryEntryUi>>>?) {
+            _uiState.value =
+                _uiState.value.copy(
+                    days = days?.first,
+                    daySongs = days?.second.orEmpty(),
+                    entries = uniqueEntries,
+                    displayedEntries = uniqueEntries,
+                    uiEntries = rows,
+                    uiDisplayedEntries = rows,
+                    hasMore = hasMore,
+                    isLoading = false,
+                )
+        }
+        // MetroLoop: T155 reading a long history takes a while, so an empty page starts with its newest days
+        if (_uiState.value.days == null) readDays(OUTLINE_FIRST)?.let(::show)
+        show(readDays())
+    }
+
+    private fun HistoryEntry.toUi() =
+        HistoryEntryUi(
+            id.toString(),
+            songId,
+            title,
+            artists,
+            album,
+            thumbnailUrl,
+            playedAt,
+            remoteFeedbackToken,
+            playTimeMs,
+            remoteDateLabel,
+            remoteOrder,
+            hasEstimatedDate = source == "YOUTUBE" && playTimeMs == null,
+        )
+
+    // MetroLoop: T155 the days with the songs shown of each, only for the whole history, newest first; with [limit], the days
+    // that are complete within that many songs, or null where that leaves none or is everything anyway
+    private suspend fun readDays(limit: Int? = null): Pair<List<HistoryDay>, Map<String, List<HistoryEntryUi>>>? {
+        val state = _uiState.value
+        if (!showsDays || !state.showsWholeHistory) return null
+        val marks = readOutline(limit)
+        if (limit != null && marks.size < limit) return null
+        val nowMs = now()
+        val zone = TimeZoneContext.System.currentTimeZone()
+        val found = withContext(Dispatchers.Default) { historyDays(marks, nowMs, zone) }
+        val days = if (limit == null) found else found.dropLast(1)
+        if (limit != null && days.isEmpty()) return null
+        // "Today" is another day after midnight. A day that is open keeps its first songs, so it is never left empty.
+        val today = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(zone).date
+        if (today != dayLimitsDate) {
+            dayLimits.keys.toList().forEach { dayLimits[it] = HISTORY_DAY_FIRST }
+            dayLimitsDate = today
+        }
+        days.firstOrNull()?.let { newest -> dayLimits.getOrPut(newest.key) { HISTORY_DAY_FIRST } }
+        return days to days.mapNotNull { day -> dayLimits[day.key]?.let { day.key to readDay(day, it) } }.toMap()
+    }
+
+    private suspend fun readDay(
+        day: HistoryDay,
+        limit: Int,
+    ): List<HistoryEntryUi> =
+        readPage(minOf(limit, day.count), day.start, "", HistorySortMode.DATE_LISTENED, SortDirection.DESCENDING).map { it.toUi() }
+
+    /** MetroLoop: T155 the page is drawn with days ([shown]) or as Metrolist's one list. */
+    fun setShowsDays(shown: Boolean) {
+        if (showsDays == shown) return
+        showsDays = shown
+        if (shown && !_uiState.value.isLoading) reload()
+    }
+
+    /** MetroLoop: T155 shows up to [limit] songs of [day]. */
+    fun showDay(
+        day: HistoryDay,
+        limit: Int,
+    ) {
+        dayLimits[day.key] = limit
+        val previous = dayJob
+        dayJob =
+            viewModelScope.launch {
+                previous?.join()
+                try {
+                    val songs = readDay(day, limit)
+                    _uiState.value = _uiState.value.copy(daySongs = _uiState.value.daySongs + (day.key to songs))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    _uiState.value = _uiState.value.copy(error = HistoryError.LOAD)
                 }
             }
-        _uiState.value =
-            _uiState.value.copy(
-                entries = uniqueEntries,
-                displayedEntries = uniqueEntries,
-                uiEntries = rows,
-                uiDisplayedEntries = rows,
-                hasMore = hasMore,
-                isLoading = false,
-            )
     }
+
+    /** MetroLoop: T155 every song of [day], for playing it; [andOn] goes on with the days before it, as a tap on a song does. */
+    suspend fun songsFrom(
+        day: HistoryDay,
+        andOn: Boolean,
+    ): List<HistoryEntryUi> =
+        readPage(
+            if (andOn) maxOf(pageSize, day.count) else day.count,
+            day.start,
+            "",
+            HistorySortMode.DATE_LISTENED,
+            SortDirection.DESCENDING,
+        ).map { it.toUi() }
 
     private fun reload(syncRemote: Boolean = false) {
         loadJob?.cancel()
@@ -271,3 +365,12 @@ class HistoryViewModel internal constructor(
         }
     }
 }
+
+/** MetroLoop: T155 how many songs of the newest day, or of a day just opened, stand on the page. */
+const val HISTORY_DAY_FIRST = 4
+
+/** MetroLoop: T155 how many songs are looked at for the days that show first. */
+internal const val OUTLINE_FIRST = 500
+
+private val HistoryUiState.showsWholeHistory: Boolean
+    get() = query.isBlank() && sortMode == HistorySortMode.DATE_LISTENED && sortDirection == SortDirection.DESCENDING

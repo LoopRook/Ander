@@ -84,6 +84,9 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.menu.rememberMediaDownloadAction
+import com.metrolist.android.ui.metroloop.OpenedPageSearch
+import com.metrolist.android.ui.metroloop.openedPageBottom
 import com.metrolist.android.ui.utils.downloadAllWithToast
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.utils.readPlaylistCover
@@ -109,6 +112,7 @@ import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.logo
+import com.metrolist.shared.generated.resources.metroloop_page_search_in
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.no_new_playlist_suggestions
 import com.metrolist.shared.generated.resources.playlist_cover_update_failed
@@ -165,10 +169,15 @@ import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.components.withoutAiLabeled
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.mixingMenuActions
+import com.metrolist.shared.ui.metroloop.page.CollectionPage
+import com.metrolist.shared.ui.metroloop.page.CollectionPageGround
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.rememberPageKit
 import com.metrolist.shared.ui.mixing.TransitionDiscardGuard
 import com.metrolist.shared.ui.mixing.TransitionEditor
 import com.metrolist.shared.ui.mixing.TransitionEditorTarget
 import com.metrolist.shared.ui.mixing.TransitionPreviewHost
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
@@ -206,6 +215,7 @@ fun PlaylistScreen(
     onBackClick: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
+    route: Any = Screen.Playlist(playlistId), // MetroLoop: T155 how the bottom bar finds this page's search
 ) {
     val sharePlaylistText = stringResource(Res.string.share_playlist)
 
@@ -722,6 +732,28 @@ fun PlaylistScreen(
         }
     }
 
+    // MetroLoop: T155 Mural and Slate: the cover leads and the search is in the bottom bar
+    val pageLook = openedPageLook()
+    val pagePlaylist = playlistInfo ?: preview
+    val collectionPage =
+        pageLook?.let { look ->
+            val download =
+                playlistInfo?.let { info ->
+                    rememberMediaDownloadAction(info, {}, { viewModel.withAllSongs { downloadSongs(it, playlistId) } })
+                }
+            download?.confirmationDialog {}
+            CollectionPage(
+                kit =
+                    rememberPageKit(
+                        look,
+                        pagePlaylist?.customThumbnail ?: pagePlaylist?.thumbnail ?: songs.firstOrNull()?.previewThumbnailUrl,
+                    ),
+                onBack = onBackClick,
+                isDownloaded = download?.isDownloaded == true,
+                onDownload = download?.invoke,
+            )
+        }
+
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val isTopBarCollapsed by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.5f } }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -764,7 +796,7 @@ fun PlaylistScreen(
         topBar = {
             if (selection.active) {
                 selectionBar()
-            } else {
+            } else if (collectionPage == null || pagePlaylist == null) {
                 TopAppBar(
                     title = {
                         if (isTopBarCollapsed) {
@@ -818,237 +850,250 @@ fun PlaylistScreen(
                     ) { Text(stringResource(Res.string.retry)) }
                 }
             } else {
-                PlaylistContent(
-                    selectionActive = selection.active,
-                    playlist = playlistInfo ?: preview,
-                    loadingHeader =
-                        if (playlistInfo == null && preview == null) {
-                            { CollectionLoadingPlaceholder() }
-                        } else {
-                            null
-                        },
-                    emptyContent = if (playlistInfo == null) ({ CollectionSongsLoadingPlaceholder() }) else null,
-                    artworkSongs = songs,
-                    durationSongs =
-                        durationSongs
-                            .takeIf {
-                                page?.let { !it.isOffline }
-                                    ?: (hasCompleteStoredSnapshot || playlistInfo?.isLocal == true || playlistInfo?.id == "liked")
-                            }.orEmpty(),
-                    hasMoreSongs = page?.hasMore == true,
-                    hiddenSongCount = (playlistTrackCount - songs.size).coerceAtLeast(0),
-                    onEdit = null,
-                    previewThumbnail = thumbnailHint ?: preview?.thumbnail,
-                    paginationContent =
-                        if (page?.hasMore == true || (page == null && errorMessage != null)) {
-                            {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                    if (isLoadingMore) {
-                                        ContainedLoadingIndicator()
-                                    } else if (errorMessage != null) {
-                                        TextButton(
-                                            onClick = {
-                                                if (page == null) {
-                                                    viewModel.loadPlaylist(forceRefresh = true)
-                                                } else {
-                                                    viewModel.loadMore(Int.MAX_VALUE, retry = true)
-                                                }
-                                            },
-                                            shapes = ButtonDefaults.shapes(),
-                                        ) {
-                                            Text(stringResource(Res.string.retry))
+                CollectionPageGround(collectionPage) {
+                    PlaylistContent(
+                        selectionActive = selection.active,
+                        playlist = playlistInfo ?: preview,
+                        loadingHeader =
+                            if (playlistInfo == null && preview == null) {
+                                { CollectionLoadingPlaceholder() }
+                            } else {
+                                null
+                            },
+                        emptyContent = if (playlistInfo == null) ({ CollectionSongsLoadingPlaceholder() }) else null,
+                        artworkSongs = songs,
+                        durationSongs =
+                            durationSongs
+                                .takeIf {
+                                    page?.let { !it.isOffline }
+                                        ?: (hasCompleteStoredSnapshot || playlistInfo?.isLocal == true || playlistInfo?.id == "liked")
+                                }.orEmpty(),
+                        hasMoreSongs = page?.hasMore == true,
+                        hiddenSongCount = (playlistTrackCount - songs.size).coerceAtLeast(0),
+                        onEdit = null,
+                        previewThumbnail = thumbnailHint ?: preview?.thumbnail,
+                        paginationContent =
+                            if (page?.hasMore == true || (page == null && errorMessage != null)) {
+                                {
+                                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                        if (isLoadingMore) {
+                                            ContainedLoadingIndicator()
+                                        } else if (errorMessage != null) {
+                                            TextButton(
+                                                onClick = {
+                                                    if (page == null) {
+                                                        viewModel.loadPlaylist(forceRefresh = true)
+                                                    } else {
+                                                        viewModel.loadMore(Int.MAX_VALUE, retry = true)
+                                                    }
+                                                },
+                                                shapes = ButtonDefaults.shapes(),
+                                            ) {
+                                                Text(stringResource(Res.string.retry))
+                                            }
                                         }
                                     }
                                 }
+                            } else {
+                                null
+                            },
+                        songs = displayedSongs,
+                        preparedSongKeys = presentation.keys,
+                        text = playlistContentText(),
+                        onPlayAll = { playPlaylist() },
+                        onShuffle = ::shuffleAll,
+                        onTrackClick = { _, index ->
+                            if (index >= displayedSongs.size) {
+                                val suggestionIndex = index - displayedSongs.size
+                                playerConnection?.playQueue(displayedSuggestions, suggestionIndex, suggestionsTitle)
+                            } else if (selection.active) {
+                                selection.toggle(occurrenceKey(displayedSongs[index]))
+                            } else {
+                                playPlaylist(index)
                             }
-                        } else {
-                            null
                         },
-                    songs = displayedSongs,
-                    preparedSongKeys = presentation.keys,
-                    text = playlistContentText(),
-                    onPlayAll = { playPlaylist() },
-                    onShuffle = ::shuffleAll,
-                    onTrackClick = { _, index ->
-                        if (index >= displayedSongs.size) {
-                            val suggestionIndex = index - displayedSongs.size
-                            playerConnection?.playQueue(displayedSuggestions, suggestionIndex, suggestionsTitle)
-                        } else if (selection.active) {
-                            selection.toggle(occurrenceKey(displayedSongs[index]))
-                        } else {
-                            playPlaylist(index)
-                        }
-                    },
-                    onTrackMenuClick = { song, index ->
-                        selectedSongForMenu = song to playlistId.takeIf { index < displayedSongs.size }
-                    },
-                    onTrackLongClick = { song ->
-                        if (!reorderMode) selection.selectRange(occurrenceKey(song), displayedSongs.map(::occurrenceKey))
-                    },
-                    listState = listState,
-                    contentPadding =
-                        PaddingValues(
-                            top = paddingValues.calculateTopPadding(),
-                            bottom =
-                                paddingValues.calculateBottomPadding() +
-                                    miniPlayerInset,
-                        ),
-                    currentSongId = currentSong?.id,
-                    currentQueueItemId = currentSong?.originalQueueItemId,
-                    currentSongOccurrenceKey = currentSong?.playlistOccurrenceIdentity(),
-                    isPlaying = isPlaying,
-                    suggestions = displayedSuggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
-                    onAddSuggestion = if (showRecommendations) ({ song -> viewModel.addSong(song) }) else null,
-                    isAddingSuggestion = operationState.inProgressSongIds.isNotEmpty(),
-                    suggestionFooter =
-                        if (showRecommendations &&
-                            (nextSuggestions.isNotEmpty() || remoteSuggestions?.canReload == true || suggestionsLoadFailed)
-                        ) {
-                            {
-                                TextButton(
-                                    enabled = !refreshingSuggestions,
-                                    onClick = {
-                                        if (suggestionsLoadFailed && nextSuggestions.isEmpty()) {
-                                            refreshingSuggestions = true
-                                            suggestionsRetry++
-                                        } else if (nextSuggestions.isNotEmpty()) {
-                                            shownSuggestionIds = seenSuggestionIds
-                                            refreshedSuggestions = nextSuggestions
-                                        } else {
-                                            val previous = remoteSuggestions
-                                            refreshedSuggestions = displayedSuggestions
-                                            refreshingSuggestions = true
-                                            coroutineScope.launch {
-                                                try {
-                                                    val next = viewModel.getPlaylistSuggestions(previous)
-                                                    remoteSuggestions = next
-                                                    val batch =
-                                                        playlistRecommendationBatch(
-                                                            next?.songs.orEmpty(),
-                                                            durationSongs,
-                                                            seenSuggestionIds,
-                                                        )
-                                                    if (batch.isEmpty()) {
-                                                        snackbarHostState.showSnackbar(noNewSuggestions)
-                                                    } else {
-                                                        shownSuggestionIds = seenSuggestionIds
-                                                        refreshedSuggestions = batch
+                        onTrackMenuClick = { song, index ->
+                            selectedSongForMenu = song to playlistId.takeIf { index < displayedSongs.size }
+                        },
+                        onTrackLongClick = { song ->
+                            if (!reorderMode) selection.selectRange(occurrenceKey(song), displayedSongs.map(::occurrenceKey))
+                        },
+                        listState = listState,
+                        contentPadding =
+                            PaddingValues(
+                                top = paddingValues.calculateTopPadding(),
+                                bottom =
+                                    paddingValues.calculateBottomPadding() +
+                                        if (collectionPage == null) miniPlayerInset else openedPageBottom(searches = true),
+                            ),
+                        currentSongId = currentSong?.id,
+                        currentQueueItemId = currentSong?.originalQueueItemId,
+                        currentSongOccurrenceKey = currentSong?.playlistOccurrenceIdentity(),
+                        isPlaying = isPlaying,
+                        suggestions = displayedSuggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
+                        onAddSuggestion = if (showRecommendations) ({ song -> viewModel.addSong(song) }) else null,
+                        isAddingSuggestion = operationState.inProgressSongIds.isNotEmpty(),
+                        suggestionFooter =
+                            if (showRecommendations &&
+                                (nextSuggestions.isNotEmpty() || remoteSuggestions?.canReload == true || suggestionsLoadFailed)
+                            ) {
+                                {
+                                    TextButton(
+                                        enabled = !refreshingSuggestions,
+                                        onClick = {
+                                            if (suggestionsLoadFailed && nextSuggestions.isEmpty()) {
+                                                refreshingSuggestions = true
+                                                suggestionsRetry++
+                                            } else if (nextSuggestions.isNotEmpty()) {
+                                                shownSuggestionIds = seenSuggestionIds
+                                                refreshedSuggestions = nextSuggestions
+                                            } else {
+                                                val previous = remoteSuggestions
+                                                refreshedSuggestions = displayedSuggestions
+                                                refreshingSuggestions = true
+                                                coroutineScope.launch {
+                                                    try {
+                                                        val next = viewModel.getPlaylistSuggestions(previous)
+                                                        remoteSuggestions = next
+                                                        val batch =
+                                                            playlistRecommendationBatch(
+                                                                next?.songs.orEmpty(),
+                                                                durationSongs,
+                                                                seenSuggestionIds,
+                                                            )
+                                                        if (batch.isEmpty()) {
+                                                            snackbarHostState.showSnackbar(noNewSuggestions)
+                                                        } else {
+                                                            shownSuggestionIds = seenSuggestionIds
+                                                            refreshedSuggestions = batch
+                                                        }
+                                                    } catch (e: CancellationException) {
+                                                        throw e
+                                                    } catch (_: Exception) {
+                                                        snackbarHostState.showSnackbar(errorOccurredText)
+                                                    } finally {
+                                                        refreshingSuggestions = false
                                                     }
-                                                } catch (e: CancellationException) {
-                                                    throw e
-                                                } catch (_: Exception) {
-                                                    snackbarHostState.showSnackbar(errorOccurredText)
-                                                } finally {
-                                                    refreshingSuggestions = false
                                                 }
                                             }
-                                        }
-                                    },
-                                ) { Text(stringResource(Res.string.refresh)) }
-                            }
-                        } else {
-                            null
-                        },
-                    downloadedSongIds = downloadedSongIds,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = { searchQuery = it },
-                    onEditTransition =
-                        mixingOrigin?.takeIf { mixedPlaylistId != null && !selection.active }?.let { origin ->
-                            { from, to -> editingTransition = listOf(origin, from.id, to.id, occurrenceKey(from), occurrenceKey(to)) }
-                        },
-                    canMix = playlistInfo != null,
-                    reorderMode = reorderMode,
-                    onArtistClick = onArtistClick,
-                    onReorder = { from, to -> viewModel.moveDisplayedSong(from, to, selectedSongs) },
-                    onReorderFinished = viewModel::commitPendingReorder,
-                    isFavorite = isFavorite,
-                    onFavorite =
-                        if (!isLocalPlaylist && !isEditablePlaylist &&
-                            playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED", "LM")
-                        ) {
-                            { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
-                        } else {
-                            null
-                        },
-                    onMoreOptions = { showMenu = true },
-                    onAddSong = if (isEditablePlaylist) ({ showAddSongSheet = true }) else null,
-                    orderControls = {
-                        PlaylistOrderControls(
-                            text = playlistOrderControlsText(),
-                            sort = sortType,
-                            sortDirection = sortDirection,
-                            reorderMode = reorderMode,
-                            canReorder = isEditablePlaylist,
-                            onSortChange = {
-                                Settings.shared.setPlaylistSongSorting(
-                                    "playlist:$playlistId",
-                                    SavedPlaylistSongSorting(it, it.directionOnSelection(sortDirection)),
-                                )
-                            },
-                            onSortDirectionChange = {
-                                Settings.shared.setPlaylistSongSorting(
-                                    "playlist:$playlistId",
-                                    SavedPlaylistSongSorting(sortType, it),
-                                )
-                            },
-                            onReorderModeChange = {
-                                searchQuery = ""
-                                val enabled = it
-                                if (enabled && page?.hasMore == true) {
-                                    viewModel.withAllSongs { Settings.shared.playlistEditLock = false }
-                                } else {
-                                    Settings.shared.playlistEditLock = !enabled
+                                        },
+                                    ) { Text(stringResource(Res.string.refresh)) }
                                 }
+                            } else {
+                                null
                             },
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        )
-                    },
-                    trackTrailingContent =
-                        if (selection.active) {
-                            { song, _ ->
-                                val key = occurrenceKey(song)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = selection.isSelected(key),
-                                        onCheckedChange = { selection.toggle(key) },
+                        downloadedSongIds = downloadedSongIds,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        onEditTransition =
+                            mixingOrigin?.takeIf { mixedPlaylistId != null && !selection.active }?.let { origin ->
+                                { from, to -> editingTransition = listOf(origin, from.id, to.id, occurrenceKey(from), occurrenceKey(to)) }
+                            },
+                        canMix = playlistInfo != null,
+                        reorderMode = reorderMode,
+                        onArtistClick = onArtistClick,
+                        onReorder = { from, to -> viewModel.moveDisplayedSong(from, to, selectedSongs) },
+                        onReorderFinished = viewModel::commitPendingReorder,
+                        isFavorite = isFavorite,
+                        onFavorite =
+                            if (!isLocalPlaylist && !isEditablePlaylist &&
+                                playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED", "LM")
+                            ) {
+                                { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
+                            } else {
+                                null
+                            },
+                        onMoreOptions = { showMenu = true },
+                        onAddSong = if (isEditablePlaylist) ({ showAddSongSheet = true }) else null,
+                        orderControls = {
+                            PlaylistOrderControls(
+                                text = playlistOrderControlsText(),
+                                sort = sortType,
+                                sortDirection = sortDirection,
+                                reorderMode = reorderMode,
+                                canReorder = isEditablePlaylist,
+                                onSortChange = {
+                                    Settings.shared.setPlaylistSongSorting(
+                                        "playlist:$playlistId",
+                                        SavedPlaylistSongSorting(it, it.directionOnSelection(sortDirection)),
                                     )
-                                }
-                            }
-                        } else {
-                            { song, _ ->
-                                IconButton(
-                                    modifier = Modifier.navigationPopupSource(),
-                                    onClick = { selectedSongForMenu = song to playlistId },
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Default.MoreVert,
-                                        contentDescription = stringResource(Res.string.more),
+                                },
+                                onSortDirectionChange = {
+                                    Settings.shared.setPlaylistSongSorting(
+                                        "playlist:$playlistId",
+                                        SavedPlaylistSongSorting(sortType, it),
                                     )
-                                }
-                            }
+                                },
+                                onReorderModeChange = {
+                                    searchQuery = ""
+                                    val enabled = it
+                                    if (enabled && page?.hasMore == true) {
+                                        viewModel.withAllSongs { Settings.shared.playlistEditLock = false }
+                                    } else {
+                                        Settings.shared.playlistEditLock = !enabled
+                                    }
+                                },
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            )
                         },
-                    trackContainer = { song, isSuggestion, content ->
-                        val queuePlaylistId = playlistId.takeUnless { isSuggestion }
-                        val canRemove =
-                            !isSuggestion && isEditablePlaylist && !reorderMode && Settings.shared.swipeToRemoveSong
-                        SwipeGestureHandler(
-                            onSwipeLeft = {
-                                if (canRemove) {
-                                    viewModel.removeSong(song)
-                                } else {
-                                    playerConnection?.addToQueue(song.fromPlaylist(queuePlaylistId))
+                        trackTrailingContent =
+                            if (selection.active) {
+                                { song, _ ->
+                                    val key = occurrenceKey(song)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = selection.isSelected(key),
+                                            onCheckedChange = { selection.toggle(key) },
+                                        )
+                                    }
+                                }
+                            } else {
+                                { song, _ ->
+                                    IconButton(
+                                        modifier = Modifier.navigationPopupSource(),
+                                        onClick = { selectedSongForMenu = song to playlistId },
+                                        shapes = IconButtonDefaults.shapes(),
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.Default.MoreVert,
+                                            contentDescription = stringResource(Res.string.more),
+                                        )
+                                    }
                                 }
                             },
-                            onSwipeRight = { playerConnection?.addToQueue(song.fromPlaylist(queuePlaylistId), playNext = true) },
-                            enabled =
-                                playerConnection != null && !reorderMode && !selection.active && (canRemove || Settings.shared.swipeToSong),
-                            removeOnSwipeLeft = canRemove,
-                            enableSwipeRight = Settings.shared.swipeToSong,
-                            content = content,
+                        trackContainer = { song, isSuggestion, content ->
+                            val queuePlaylistId = playlistId.takeUnless { isSuggestion }
+                            val canRemove =
+                                !isSuggestion && isEditablePlaylist && !reorderMode && Settings.shared.swipeToRemoveSong
+                            SwipeGestureHandler(
+                                onSwipeLeft = {
+                                    if (canRemove) {
+                                        viewModel.removeSong(song)
+                                    } else {
+                                        playerConnection?.addToQueue(song.fromPlaylist(queuePlaylistId))
+                                    }
+                                },
+                                onSwipeRight = { playerConnection?.addToQueue(song.fromPlaylist(queuePlaylistId), playNext = true) },
+                                enabled =
+                                    playerConnection != null && !reorderMode && !selection.active &&
+                                        (canRemove || Settings.shared.swipeToSong),
+                                removeOnSwipeLeft = canRemove,
+                                enableSwipeRight = Settings.shared.swipeToSong,
+                                content = content,
+                            )
+                        },
+                    )
+                    if (pageLook != null) {
+                        OpenedPageSearch(
+                            look = pageLook,
+                            place = route,
+                            hint = stringResource(Res.string.metroloop_page_search_in, pagePlaylist?.title.orEmpty()),
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            shown = !selection.active && !reorderMode,
                         )
-                    },
-                )
+                    }
+                }
             }
 
             if ((isLoading || (searchQuery.isNotBlank() && isLoadingMore)) && playlistInfo != null) {

@@ -334,6 +334,17 @@ internal fun darkTopA(
         darkenUntilReadable(mixSrgb(cover, TintDarkA, share), InkALight, TEXT_CONTRAST)
     }
 
+/** T155: the top of a Mural page led by a [cover] of its own, mixed as on Home. The owner's own background stays as it is. */
+internal fun muralTop(
+    look: HomeLook,
+    cover: Color,
+): Color =
+    when {
+        look.isCustom -> look.backgroundTop
+        look.isDark -> darkTopA(cover, COVER_SHARE_TOP_A_DARK)
+        else -> mixSrgb(cover, TintLightA, COVER_SHARE_TOP_A)
+    }
+
 /** How much of the cover style A's Dark theme shows at the top (owner, 2026-12-14: 25%). */
 internal const val COVER_SHARE_TOP_A_DARK = 0.25f
 private const val COVER_WALL_B = 0.62f

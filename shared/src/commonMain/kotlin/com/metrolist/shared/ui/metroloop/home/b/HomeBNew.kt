@@ -68,10 +68,12 @@ import com.metrolist.shared.generated.resources.metroloop_homeb_new_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_new_open_album
 import com.metrolist.shared.generated.resources.metroloop_homeb_new_play_album
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.PressWaits
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.NewRelease
 import com.metrolist.shared.ui.metroloop.home.picks.describe
@@ -169,7 +171,7 @@ fun HomeBNew(
             Text(
                 text = headingText,
                 color = look.ink,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                 fontWeight = FontWeight.Bold,
                 fontSize = (72f * metrics.scale).sp,
                 letterSpacing = (-0.065).em,
@@ -238,6 +240,7 @@ private fun NewReleaseSlab(
     val captionDesc = stringResource(Res.string.metroloop_homeb_new_caption_desc, release.album.title, reason)
     val shadowColor = homeBShadow(look)
     val fontFamily = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
 
@@ -268,7 +271,16 @@ private fun NewReleaseSlab(
         }
     val capInnerWidthPx = with(density) { metrics.dp(CAP_WIDTH - CAP_PAD_X * 2f).roundToPx().coerceAtLeast(1) }
     val fittedTitle =
-        remember(release.album.title, reason, capInnerWidthPx, density.density, density.fontScale, fontFamily, textScale) {
+        remember(
+            release.album.title,
+            reason,
+            capInnerWidthPx,
+            density.density,
+            density.fontScale,
+            fontFamily,
+            titleFamily,
+            textScale,
+        ) {
             val reasonHeightPx =
                 textMeasurer
                     .measure(
@@ -297,7 +309,7 @@ private fun NewReleaseSlab(
                         text = release.album.title,
                         style =
                             TextStyle(
-                                fontFamily = fontFamily,
+                                fontFamily = titleFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = (sp * textScale).sp,
                                 letterSpacing = (-0.045).em,
@@ -307,7 +319,8 @@ private fun NewReleaseSlab(
                         overflow = TextOverflow.Ellipsis,
                         constraints = Constraints(maxWidth = capInnerWidthPx),
                     )
-                TitleMeasure(height = result.size.height.toFloat(), overflow = result.hasVisualOverflow)
+                val splits = splitsAWord(release.album.title, (0 until result.lineCount - 1).map { result.getLineEnd(it) })
+                TitleMeasure(height = result.size.height.toFloat(), overflow = result.hasVisualOverflow || splits)
             }
         }
 
@@ -406,7 +419,7 @@ private fun NewReleaseSlab(
                 Text(
                     text = release.album.title,
                     color = CapTitleInk,
-                    fontFamily = fontFamily,
+                    fontFamily = titleFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = (fittedTitle.sp * textScale).sp,
                     letterSpacing = (-0.045).em,

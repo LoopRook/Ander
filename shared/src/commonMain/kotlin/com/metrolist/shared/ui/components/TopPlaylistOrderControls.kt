@@ -22,6 +22,8 @@ import com.metrolist.shared.generated.resources.top_period_past_week
 import com.metrolist.shared.generated.resources.top_period_past_year
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.TopPlaylistPeriod
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
+import com.metrolist.shared.ui.metroloop.page.PageSort
 import org.jetbrains.compose.resources.stringResource
 
 data class TopPlaylistOrderControlsText(
@@ -52,6 +54,19 @@ fun TopPlaylistOrderControls(
     onSortDirectionChange: (SortDirection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // MetroLoop: T155 one quiet line in Mural and Slate
+    LocalCollectionPage.current?.let { page ->
+        PageSort(
+            page.kit,
+            options = text.periodLabels.keys.toList(),
+            selected = period,
+            label = { text.periodLabels.getValue(it) },
+            onSelect = onPeriodChange,
+            direction = sortDirection,
+            onDirection = onSortDirectionChange,
+        )
+        return
+    }
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = SplitButtonDefaults.MediumContainerHeight),
         verticalAlignment = Alignment.CenterVertically,

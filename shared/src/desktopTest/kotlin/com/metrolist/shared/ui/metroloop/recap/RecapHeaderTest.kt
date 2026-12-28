@@ -105,7 +105,7 @@ class RecapHeaderTest {
                             { 1f },
                             look,
                             style == HomeStyle.HOME_B,
-                            rememberRecapSizes(maxWidth),
+                            rememberRecapSizes(maxWidth, style),
                             music,
                             false,
                             {},

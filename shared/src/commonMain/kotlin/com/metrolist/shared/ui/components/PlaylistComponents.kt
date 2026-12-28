@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +51,7 @@ import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.tv.PointerSelectionContainer
 import com.metrolist.shared.utils.highResolutionArtworkUrl
@@ -93,7 +95,7 @@ fun PlaylistHeader(
     ) {
         PlaylistTitleAndDescription(
             playlist,
-            MaterialTheme.typography.headlineMediumEmphasized,
+            MaterialTheme.typography.headlineMediumEmphasized.inPageTitleFont(), // MetroLoop: T153
             onEdit,
             songCountLabel,
             onAuthorClick,
@@ -104,7 +106,7 @@ fun PlaylistHeader(
 }
 
 @Composable
-private fun PlaylistHeaderArtwork(
+internal fun PlaylistHeaderArtwork(
     playlist: PlaylistItem?,
     cover: DrawableResource?,
     previewThumbnail: String?,
@@ -113,7 +115,7 @@ private fun PlaylistHeaderArtwork(
 ) {
     when {
         cover != null -> {
-            Image(painterResource(cover), null, modifier)
+            Image(painterResource(cover), null, modifier, contentScale = ContentScale.Crop) // MetroLoop: T155 fills Mural's wide card
         }
 
         !playlist?.customThumbnail.isNullOrBlank() -> {

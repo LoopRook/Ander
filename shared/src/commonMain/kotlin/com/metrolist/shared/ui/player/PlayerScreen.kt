@@ -274,6 +274,7 @@ import com.metrolist.shared.ui.components.usesAdaptiveMonochromePlayerControls
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.layout.inStyleTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.player.MetroLoopTopBar // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.metroLoopTitleTransition // MetroLoop: T17 hooks
@@ -3242,7 +3243,7 @@ fun PlayerScreen(
                                                             } else if (usesCanvasThumbnail || compactLyrics) {
                                                                 MaterialTheme.typography.titleMedium
                                                             } else {
-                                                                MaterialTheme.typography.titleLarge
+                                                                MaterialTheme.typography.titleLarge.inStyleTitleFont() // MetroLoop: T153
                                                             },
                                                         fontWeight = mlScene.titleWeight ?: FontWeight.Bold, // MetroLoop: H8
                                                         color = textBackgroundColor,

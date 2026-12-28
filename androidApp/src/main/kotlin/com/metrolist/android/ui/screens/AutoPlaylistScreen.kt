@@ -69,6 +69,9 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.menu.rememberMediaDownloadAction
+import com.metrolist.android.ui.metroloop.OpenedPageSearch
+import com.metrolist.android.ui.metroloop.openedPageBottom
 import com.metrolist.android.utils.displayName
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.viewmodels.AutoPlaylistPresentationInput
@@ -91,6 +94,7 @@ import com.metrolist.shared.generated.resources.episodes_for_later
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.metroloop_page_search_in
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.more_actions
 import com.metrolist.shared.generated.resources.my_top_100
@@ -157,6 +161,12 @@ import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.localizedErrorMessage
+import com.metrolist.shared.ui.metroloop.page.CollectionPage
+import com.metrolist.shared.ui.metroloop.page.CollectionPageGround
+import com.metrolist.shared.ui.metroloop.page.CollectionSizes
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.rememberPageKit
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.collectionFilterBarText
@@ -164,6 +174,7 @@ import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.utils.highResolutionArtworkUrl
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -190,6 +201,7 @@ fun AutoPlaylistScreen(
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     onOpenDownloadQueue: () -> Unit = {},
+    route: Any = Screen.AutoPlaylist(type), // MetroLoop: T155 how the bottom bar finds this page's search
 ) {
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
@@ -765,12 +777,110 @@ fun AutoPlaylistScreen(
     val pullToRefreshState = rememberPullToRefreshState()
     val uploadingDescription = stringResource(Res.string.uploading)
 
+    // MetroLoop: T155 Mural and Slate: the newest song leads and the search is in the bottom bar
+    val pageLook = openedPageLook()
+    val ownDots = pageLook != null
+    val barActions: @Composable () -> Unit = {
+        IconButton(
+            onClick = { editingCover = currentType },
+            modifier = Modifier.tvFocusHighlight(CircleShape),
+            shapes = IconButtonDefaults.shapes(),
+        ) {
+            Icon(MetrolistIcons.Outlined.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
+        }
+        val action =
+            when (currentType) {
+                "liked" -> {
+                    if (ownDots) null else ({ showCollectionMenu = true })
+                }
+
+                "downloaded", "cached" -> {
+                    ({ showClearConfirmation = true })
+                }
+
+                "uploaded" -> {
+                    (
+                        {
+                            uploadLauncher.launchSafely(
+                                context,
+                                arrayOf("audio/*", "application/ogg", "application/octet-stream"),
+                            )
+                        }
+                    )
+                }
+
+                else -> {
+                    null
+                }
+            }
+        if (currentType != "liked" && !ownDots) {
+            IconButton(
+                onClick = { showCollectionMenu = true },
+                modifier = Modifier.tvFocusHighlight(CircleShape),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_actions))
+            }
+        }
+        if (action != null) {
+            IconButton(
+                modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
+                onClick = action,
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                if (currentType == "uploaded" && isUploading) {
+                    LoadingIndicator(
+                        modifier =
+                            Modifier
+                                .size(24.dp)
+                                .semantics { contentDescription = uploadingDescription },
+                    )
+                } else {
+                    Icon(
+                        imageVector =
+                            when (currentType) {
+                                "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
+                                "uploaded" -> MetrolistIcons.Outlined.CloudUpload
+                                else -> MetrolistIcons.Default.MoreVert
+                            },
+                        contentDescription =
+                            when (currentType) {
+                                "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
+                                "uploaded" -> stringResource(Res.string.upload)
+                                else -> stringResource(Res.string.more_actions)
+                            },
+                    )
+                }
+            }
+        }
+    }
+    val collectionPage =
+        pageLook?.let { look ->
+            val download =
+                rememberMediaDownloadAction(
+                    PlaylistItem(id = "auto:$currentType", title = autoPlaylistTitle(currentType), thumbnail = null),
+                    onDismiss = {},
+                    loadSongs = { if (currentType == "cached") orderedCachedSongs() else songs },
+                )
+            download.confirmationDialog {}
+            val newest = songs.firstOrNull()?.thumbnail?.takeIf { collectionCovers[currentType] == null }
+            CollectionPage(
+                kit = rememberPageKit(look, collectionCovers[currentType] ?: newest),
+                onBack = onBackClick,
+                cover = newest?.let(::highResolutionArtworkUrl),
+                isDownloaded = download.isDownloaded,
+                onDownload = download.invoke.takeIf { currentType != "downloaded" && songs.isNotEmpty() },
+                sizes = CollectionSizes.Kept,
+                topActions = { barActions() },
+            )
+        }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (selection.active) {
                 selectionBar()
-            } else {
+            } else if (collectionPage == null) {
                 TopAppBar(
                     title = {},
                     navigationIcon = {
@@ -783,78 +893,7 @@ fun AutoPlaylistScreen(
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = { editingCover = currentType },
-                            modifier = Modifier.tvFocusHighlight(CircleShape),
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(MetrolistIcons.Outlined.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
-                        }
-                        val action =
-                            when (currentType) {
-                                "liked" -> {
-                                    ({ showCollectionMenu = true })
-                                }
-
-                                "downloaded", "cached" -> {
-                                    ({ showClearConfirmation = true })
-                                }
-
-                                "uploaded" -> {
-                                    (
-                                        {
-                                            uploadLauncher.launchSafely(
-                                                context,
-                                                arrayOf("audio/*", "application/ogg", "application/octet-stream"),
-                                            )
-                                        }
-                                    )
-                                }
-
-                                else -> {
-                                    null
-                                }
-                            }
-                        if (currentType != "liked") {
-                            IconButton(
-                                onClick = { showCollectionMenu = true },
-                                modifier = Modifier.tvFocusHighlight(CircleShape),
-                                shapes = IconButtonDefaults.shapes(),
-                            ) {
-                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_actions))
-                            }
-                        }
-                        if (action != null) {
-                            IconButton(
-                                modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
-                                onClick = action,
-                                shapes = IconButtonDefaults.shapes(),
-                            ) {
-                                if (currentType == "uploaded" && isUploading) {
-                                    LoadingIndicator(
-                                        modifier =
-                                            Modifier
-                                                .size(24.dp)
-                                                .semantics { contentDescription = uploadingDescription },
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector =
-                                            when (currentType) {
-                                                "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
-                                                "uploaded" -> MetrolistIcons.Outlined.CloudUpload
-                                                else -> MetrolistIcons.Default.MoreVert
-                                            },
-                                        contentDescription =
-                                            when (currentType) {
-                                                "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
-                                                "uploaded" -> stringResource(Res.string.upload)
-                                                else -> stringResource(Res.string.more_actions)
-                                            },
-                                    )
-                                }
-                            }
-                        }
+                        barActions()
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 )
@@ -886,272 +925,293 @@ fun AutoPlaylistScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
-                PlaylistContent(
-                    selectionActive = selection.active,
-                    onMoreOptions = { showCollectionMenu = true },
-                    playlist =
-                        PlaylistItem(
-                            id = currentType,
-                            title = autoPlaylistTitle(currentType),
-                            thumbnail = collectionCovers[currentType],
-                            customThumbnail = collectionCovers[currentType],
-                        ),
-                    emptyContent =
-                        if (currentType == "downloaded" && downloadFilterState.playlist != null) {
-                            {
-                                if (!downloadFilterState.loading && !downloadFilterState.failed) {
-                                    Text(stringResource(Res.string.search_no_results), modifier = Modifier.padding(16.dp))
+                CollectionPageGround(collectionPage) {
+                    PlaylistContent(
+                        selectionActive = selection.active,
+                        onMoreOptions = { showCollectionMenu = true },
+                        playlist =
+                            PlaylistItem(
+                                id = currentType,
+                                title = autoPlaylistTitle(currentType),
+                                thumbnail = collectionCovers[currentType],
+                                customThumbnail = collectionCovers[currentType],
+                            ),
+                        emptyContent =
+                            if (currentType == "downloaded" && downloadFilterState.playlist != null) {
+                                {
+                                    if (!downloadFilterState.loading && !downloadFilterState.failed) {
+                                        Text(stringResource(Res.string.search_no_results), modifier = Modifier.padding(16.dp))
+                                    }
                                 }
-                            }
-                        } else {
-                            null
-                        },
-                    songs = displayedSongs,
-                    artworkSongs = songs,
-                    downloadedSongIds = downloadedSongIds,
-                    text = playlistContentText(useTrackCount = currentType in setOf("podcasts", "SE")),
-                    onPlayAll = { playDisplayed(shuffle = false) },
-                    onShuffle = { playDisplayed(shuffle = true) },
-                    onTrackClick = { _, index ->
-                        if (selection.active) {
-                            selection.toggle(displayedSongs[index].id)
-                        } else {
-                            val committed = if (currentType == "cached") commitPendingCachedOrder() else null
-                            val song = displayedSongs[index]
-                            val input =
-                                presentationInput()
-                                    .let { if (committed != null) it.copy(cachedCustomOrder = committed) else it }
-                                    .copy(query = "")
-                            val title = autoPlaylistTitle(currentType)
-                            withPlaybackSongs(input) { queue ->
-                                val target = queue.indexOfPlaylistOccurrence(song)
-                                if (target >= 0) playerConnection?.playQueue(queue, target, title, finite = true)
-                            }
-                        }
-                    },
-                    onTrackMenuClick = { song, _ -> selectedMenuSong = song },
-                    onTrackLongClick = { song ->
-                        if (!reorderMode) selection.selectRange(song.id, displayedSongs.map { it.id })
-                    },
-                    trackTrailingContent = { song, _ ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (selection.active) {
-                                Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                             } else {
-                                IconButton(
-                                    modifier = Modifier.navigationPopupSource(),
-                                    onClick = { selectedMenuSong = song },
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
+                                null
+                            },
+                        songs = displayedSongs,
+                        artworkSongs = songs,
+                        downloadedSongIds = downloadedSongIds,
+                        text = playlistContentText(useTrackCount = currentType in setOf("podcasts", "SE")),
+                        onPlayAll = { playDisplayed(shuffle = false) },
+                        onShuffle = { playDisplayed(shuffle = true) },
+                        onTrackClick = { _, index ->
+                            if (selection.active) {
+                                selection.toggle(displayedSongs[index].id)
+                            } else {
+                                val committed = if (currentType == "cached") commitPendingCachedOrder() else null
+                                val song = displayedSongs[index]
+                                val input =
+                                    presentationInput()
+                                        .let { if (committed != null) it.copy(cachedCustomOrder = committed) else it }
+                                        .copy(query = "")
+                                val title = autoPlaylistTitle(currentType)
+                                withPlaybackSongs(input) { queue ->
+                                    val target = queue.indexOfPlaylistOccurrence(song)
+                                    if (target >= 0) playerConnection?.playQueue(queue, target, title, finite = true)
                                 }
                             }
-                        }
-                    },
-                    contentPadding =
-                        PaddingValues(
-                            top = paddingValues.calculateTopPadding(),
-                            bottom = paddingValues.calculateBottomPadding() + miniPlayerInset,
-                        ),
-                    currentSongId = currentSong?.id,
-                    currentQueueItemId = currentSong?.originalQueueItemId,
-                    currentSongOccurrenceKey = if (isLikedCollection) null else currentSong?.playlistOccurrenceIdentity(),
-                    isPlaying = isPlaying,
-                    onArtistClick = onArtistClick,
-                    reorderMode = reorderMode,
-                    onReorder = { fromIndex, toIndex ->
-                        when (currentType) {
-                            "liked" -> {
-                                val from = displayedSongs.getOrNull(fromIndex)
-                                val to = displayedSongs.getOrNull(toIndex)
-                                if (from != null && to != null) {
-                                    SongLikeState.moveLike(from.id, to.id, selectedSongs.mapTo(mutableSetOf()) { it.id })
-                                    songs = BlockedContent.filterSongs(SongLikeState.likedSongs.value)
-                                }
-                            }
-
-                            "cached" -> {
-                                if (collectionQuery.isNotBlank()) return@PlaylistContent
-                                val currentSongs = pendingCachedSongs ?: displayedSongs
-                                val from = currentSongs.getOrNull(fromIndex)
-                                val to = currentSongs.getOrNull(toIndex)
-                                if (from != null && to != null) {
-                                    val selectedIds =
-                                        if (selectedSongs.isEmpty()) emptySet() else selectedSongs.mapTo(mutableSetOf()) { it.id }
-                                    val selectedIndices =
-                                        if (selectedIds.isEmpty()) {
-                                            emptySet()
-                                        } else {
-                                            currentSongs.indices.filterTo(mutableSetOf()) { currentSongs[it].id in selectedIds }
-                                        }
-                                    val movedSongs = currentSongs.moveSelection(fromIndex, toIndex, selectedIndices)
-                                    if (movedSongs !== currentSongs) {
-                                        val baseOrder =
-                                            pendingCachedOrder ?: reconcileCachedCustomOrder(
-                                                if (collectionEntries.isNotEmpty()) {
-                                                    collectionEntries.map { it.songId }
-                                                } else {
-                                                    currentSongs.map { it.id }
-                                                },
-                                                savedCachedOrder,
-                                            )
-                                        val movedOrder = moveCachedSong(baseOrder, from.id, to.id, selectedIds)
-                                        pendingCachedSongs = movedSongs
-                                        pendingCachedOrder = movedOrder
-                                        uncommittedCachedOrder.order = movedOrder
+                        },
+                        onTrackMenuClick = { song, _ -> selectedMenuSong = song },
+                        onTrackLongClick = { song ->
+                            if (!reorderMode) selection.selectRange(song.id, displayedSongs.map { it.id })
+                        },
+                        trackTrailingContent = { song, _ ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (selection.active) {
+                                    Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
+                                } else {
+                                    IconButton(
+                                        modifier = Modifier.navigationPopupSource(),
+                                        onClick = { selectedMenuSong = song },
+                                        shapes = IconButtonDefaults.shapes(),
+                                    ) {
+                                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
                                     }
                                 }
                             }
-                        }
-                    },
-                    onReorderFinished = {
-                        if (currentType == "cached") {
-                            commitPendingCachedOrder()
-                        }
-                    },
-                    searchQuery = collectionQuery,
-                    onSearchQueryChange = { collectionQuery = it },
-                    trackContainer = { song, reordering, content ->
-                        SwipeGestureHandler(
-                            onSwipeLeft = { playerConnection?.addToQueue(song) },
-                            onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
-                            enabled = playerConnection != null && Settings.shared.swipeToSong && !reordering && !selection.active,
-                            content = content,
-                        )
-                    },
-                    cover = libraryCover(currentType).takeIf { collectionCovers[currentType] == null },
-                    aboveOrderControls =
-                        if (currentType == "downloaded") {
-                            {
-                                DownloadQueuePanel(
-                                    manager = songDownloadManager,
-                                    onSeeAll = onOpenDownloadQueue,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                            }
-                        } else {
-                            null
                         },
-                    orderControls = {
-                        when {
-                            isStoredCollection -> {
-                                val isCachedCollection = currentType == "cached"
-                                Column {
-                                    CollectionFilterBar(
-                                        text = collectionFilterBarText(includeManual = isCachedCollection),
-                                        query = collectionQuery,
-                                        onQueryChange = { collectionQuery = it },
-                                        sort = collectionSort,
-                                        onSortChange = { selectedSort ->
-                                            if (isCachedCollection) {
-                                                val committed = commitPendingCachedOrder()
-                                                val currentOrder = committed ?: savedCachedOrder
-                                                if (selectedSort == CollectionSort.MANUAL && currentOrder.isEmpty()) {
-                                                    val unfilteredInput =
-                                                        presentationInput()
-                                                            .let { if (committed != null) it.copy(cachedCustomOrder = committed) else it }
-                                                            .copy(query = "")
-                                                    val latestPrepared = preparedResult
-                                                    val initialSongs =
-                                                        if (collectionQuery.isBlank() &&
-                                                            latestPrepared?.first == unfilteredInput &&
-                                                            latestPrepared.second.isNotEmpty()
-                                                        ) {
-                                                            latestPrepared.second
-                                                        } else {
-                                                            val entriesById = collectionEntries.associateBy(CachedAudioEntity::songId)
-                                                            songs.presentCollection("", collectionSort, collectionDirection) { song ->
-                                                                entriesById[song.id]?.let { entry ->
-                                                                    CollectionMeta(
-                                                                        timestamp = entry.cachedAt,
-                                                                        fileSize = entry.fileSize,
-                                                                        lastAccessed = entry.lastAccessedAt,
-                                                                        playCount = playCounts[song.id] ?: 0,
-                                                                    )
+                        contentPadding =
+                            PaddingValues(
+                                top = paddingValues.calculateTopPadding(),
+                                bottom =
+                                    paddingValues.calculateBottomPadding() +
+                                        if (collectionPage == null) miniPlayerInset else openedPageBottom(searches = true),
+                            ),
+                        currentSongId = currentSong?.id,
+                        currentQueueItemId = currentSong?.originalQueueItemId,
+                        currentSongOccurrenceKey = if (isLikedCollection) null else currentSong?.playlistOccurrenceIdentity(),
+                        isPlaying = isPlaying,
+                        onArtistClick = onArtistClick,
+                        reorderMode = reorderMode,
+                        onReorder = { fromIndex, toIndex ->
+                            when (currentType) {
+                                "liked" -> {
+                                    val from = displayedSongs.getOrNull(fromIndex)
+                                    val to = displayedSongs.getOrNull(toIndex)
+                                    if (from != null && to != null) {
+                                        SongLikeState.moveLike(from.id, to.id, selectedSongs.mapTo(mutableSetOf()) { it.id })
+                                        songs = BlockedContent.filterSongs(SongLikeState.likedSongs.value)
+                                    }
+                                }
+
+                                "cached" -> {
+                                    if (collectionQuery.isNotBlank()) return@PlaylistContent
+                                    val currentSongs = pendingCachedSongs ?: displayedSongs
+                                    val from = currentSongs.getOrNull(fromIndex)
+                                    val to = currentSongs.getOrNull(toIndex)
+                                    if (from != null && to != null) {
+                                        val selectedIds =
+                                            if (selectedSongs.isEmpty()) emptySet() else selectedSongs.mapTo(mutableSetOf()) { it.id }
+                                        val selectedIndices =
+                                            if (selectedIds.isEmpty()) {
+                                                emptySet()
+                                            } else {
+                                                currentSongs.indices.filterTo(mutableSetOf()) { currentSongs[it].id in selectedIds }
+                                            }
+                                        val movedSongs = currentSongs.moveSelection(fromIndex, toIndex, selectedIndices)
+                                        if (movedSongs !== currentSongs) {
+                                            val baseOrder =
+                                                pendingCachedOrder ?: reconcileCachedCustomOrder(
+                                                    if (collectionEntries.isNotEmpty()) {
+                                                        collectionEntries.map { it.songId }
+                                                    } else {
+                                                        currentSongs.map { it.id }
+                                                    },
+                                                    savedCachedOrder,
+                                                )
+                                            val movedOrder = moveCachedSong(baseOrder, from.id, to.id, selectedIds)
+                                            pendingCachedSongs = movedSongs
+                                            pendingCachedOrder = movedOrder
+                                            uncommittedCachedOrder.order = movedOrder
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        onReorderFinished = {
+                            if (currentType == "cached") {
+                                commitPendingCachedOrder()
+                            }
+                        },
+                        searchQuery = collectionQuery,
+                        onSearchQueryChange = { collectionQuery = it },
+                        trackContainer = { song, reordering, content ->
+                            SwipeGestureHandler(
+                                onSwipeLeft = { playerConnection?.addToQueue(song) },
+                                onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
+                                enabled = playerConnection != null && Settings.shared.swipeToSong && !reordering && !selection.active,
+                                content = content,
+                            )
+                        },
+                        cover = libraryCover(currentType).takeIf { collectionCovers[currentType] == null },
+                        aboveOrderControls =
+                            if (currentType == "downloaded") {
+                                {
+                                    DownloadQueuePanel(
+                                        manager = songDownloadManager,
+                                        onSeeAll = onOpenDownloadQueue,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        orderControls = {
+                            when {
+                                isStoredCollection -> {
+                                    val isCachedCollection = currentType == "cached"
+                                    Column {
+                                        CollectionFilterBar(
+                                            text = collectionFilterBarText(includeManual = isCachedCollection),
+                                            query = collectionQuery,
+                                            onQueryChange = { collectionQuery = it },
+                                            sort = collectionSort,
+                                            onSortChange = { selectedSort ->
+                                                if (isCachedCollection) {
+                                                    val committed = commitPendingCachedOrder()
+                                                    val currentOrder = committed ?: savedCachedOrder
+                                                    if (selectedSort == CollectionSort.MANUAL && currentOrder.isEmpty()) {
+                                                        val unfilteredInput =
+                                                            presentationInput()
+                                                                .let {
+                                                                    if (committed !=
+                                                                        null
+                                                                    ) {
+                                                                        it.copy(cachedCustomOrder = committed)
+                                                                    } else {
+                                                                        it
+                                                                    }
+                                                                }.copy(query = "")
+                                                        val latestPrepared = preparedResult
+                                                        val initialSongs =
+                                                            if (collectionQuery.isBlank() &&
+                                                                latestPrepared?.first == unfilteredInput &&
+                                                                latestPrepared.second.isNotEmpty()
+                                                            ) {
+                                                                latestPrepared.second
+                                                            } else {
+                                                                val entriesById = collectionEntries.associateBy(CachedAudioEntity::songId)
+                                                                songs.presentCollection("", collectionSort, collectionDirection) { song ->
+                                                                    entriesById[song.id]?.let { entry ->
+                                                                        CollectionMeta(
+                                                                            timestamp = entry.cachedAt,
+                                                                            fileSize = entry.fileSize,
+                                                                            lastAccessed = entry.lastAccessedAt,
+                                                                            playCount = playCounts[song.id] ?: 0,
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
+                                                        val visibleIds = initialSongs.mapTo(hashSetOf()) { it.id }
+                                                        val hiddenIds =
+                                                            collectionEntries
+                                                                .map { it.songId }
+                                                                .filterNot { it in visibleIds }
+                                                        val initialOrder = (hiddenIds + initialSongs.map { it.id }).distinct()
+                                                        if (initialOrder.isNotEmpty()) {
+                                                            Settings.shared.setCachedSongsOrder(initialOrder)
                                                         }
-                                                    val visibleIds = initialSongs.mapTo(hashSetOf()) { it.id }
-                                                    val hiddenIds =
-                                                        collectionEntries
-                                                            .map { it.songId }
-                                                            .filterNot { it in visibleIds }
-                                                    val initialOrder = (hiddenIds + initialSongs.map { it.id }).distinct()
-                                                    if (initialOrder.isNotEmpty()) {
-                                                        Settings.shared.setCachedSongsOrder(initialOrder)
                                                     }
                                                 }
-                                            }
-                                            collectionSort = selectedSort
-                                            collectionDirection = selectedSort.defaultDirection
-                                            Settings.shared.setPlaylistCollectionSorting(
+                                                collectionSort = selectedSort
+                                                collectionDirection = selectedSort.defaultDirection
+                                                Settings.shared.setPlaylistCollectionSorting(
+                                                    "special:$currentType",
+                                                    SavedPlaylistCollectionSorting(selectedSort, selectedSort.defaultDirection),
+                                                )
+                                            },
+                                            sortDirection = collectionDirection,
+                                            onSortDirectionChange = {
+                                                collectionDirection = it
+                                                Settings.shared.setPlaylistCollectionSorting(
+                                                    "special:$currentType",
+                                                    SavedPlaylistCollectionSorting(collectionSort, it),
+                                                )
+                                            },
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            showSearch = false,
+                                            reorderMode = isCachedCollection && cachedReorderMode,
+                                            canReorder = isCachedCollection && collectionQuery.isBlank(),
+                                            onReorderModeChange = { enabled ->
+                                                if (isCachedCollection) commitPendingCachedOrder()
+                                                if (enabled) collectionQuery = ""
+                                                Settings.shared.playlistEditLock = !enabled
+                                            },
+                                        )
+                                    }
+                                }
+
+                                isTopCollection -> {
+                                    TopPlaylistOrderControls(
+                                        text = topPlaylistOrderControlsText(),
+                                        period = topPeriod,
+                                        sortDirection = topDirection,
+                                        onPeriodChange = { topPeriod = it },
+                                        onSortDirectionChange = { topDirection = it },
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+
+                                isLikedCollection || isUploadedCollection || isPodcastCollection -> {
+                                    PlaylistOrderControls(
+                                        text = playlistOrderControlsText(),
+                                        sort = playlistSort,
+                                        sortDirection = playlistSortDirection,
+                                        reorderMode = isLikedCollection && likedReorderMode,
+                                        canReorder = isLikedCollection,
+                                        onSortChange = {
+                                            playlistSort = it
+                                            playlistSortDirection = it.directionOnSelection(playlistSortDirection)
+                                            Settings.shared.setPlaylistSongSorting(
                                                 "special:$currentType",
-                                                SavedPlaylistCollectionSorting(selectedSort, selectedSort.defaultDirection),
+                                                SavedPlaylistSongSorting(it, playlistSortDirection),
                                             )
                                         },
-                                        sortDirection = collectionDirection,
                                         onSortDirectionChange = {
-                                            collectionDirection = it
-                                            Settings.shared.setPlaylistCollectionSorting(
+                                            playlistSortDirection = it
+                                            Settings.shared.setPlaylistSongSorting(
                                                 "special:$currentType",
-                                                SavedPlaylistCollectionSorting(collectionSort, it),
+                                                SavedPlaylistSongSorting(playlistSort, it),
                                             )
+                                        },
+                                        onReorderModeChange = {
+                                            Settings.shared.playlistEditLock = !it
                                         },
                                         modifier = Modifier.padding(vertical = 8.dp),
-                                        showSearch = false,
-                                        reorderMode = isCachedCollection && cachedReorderMode,
-                                        canReorder = isCachedCollection && collectionQuery.isBlank(),
-                                        onReorderModeChange = { enabled ->
-                                            if (isCachedCollection) commitPendingCachedOrder()
-                                            if (enabled) collectionQuery = ""
-                                            Settings.shared.playlistEditLock = !enabled
-                                        },
                                     )
                                 }
                             }
-
-                            isTopCollection -> {
-                                TopPlaylistOrderControls(
-                                    text = topPlaylistOrderControlsText(),
-                                    period = topPeriod,
-                                    sortDirection = topDirection,
-                                    onPeriodChange = { topPeriod = it },
-                                    onSortDirectionChange = { topDirection = it },
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                            }
-
-                            isLikedCollection || isUploadedCollection || isPodcastCollection -> {
-                                PlaylistOrderControls(
-                                    text = playlistOrderControlsText(),
-                                    sort = playlistSort,
-                                    sortDirection = playlistSortDirection,
-                                    reorderMode = isLikedCollection && likedReorderMode,
-                                    canReorder = isLikedCollection,
-                                    onSortChange = {
-                                        playlistSort = it
-                                        playlistSortDirection = it.directionOnSelection(playlistSortDirection)
-                                        Settings.shared.setPlaylistSongSorting(
-                                            "special:$currentType",
-                                            SavedPlaylistSongSorting(it, playlistSortDirection),
-                                        )
-                                    },
-                                    onSortDirectionChange = {
-                                        playlistSortDirection = it
-                                        Settings.shared.setPlaylistSongSorting(
-                                            "special:$currentType",
-                                            SavedPlaylistSongSorting(playlistSort, it),
-                                        )
-                                    },
-                                    onReorderModeChange = {
-                                        Settings.shared.playlistEditLock = !it
-                                    },
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
+                    if (pageLook != null) {
+                        OpenedPageSearch(
+                            look = pageLook,
+                            place = route,
+                            hint = stringResource(Res.string.metroloop_page_search_in, autoPlaylistTitle(currentType)),
+                            query = collectionQuery,
+                            onQueryChange = { collectionQuery = it },
+                            shown = !selection.active && !reorderMode,
+                        )
+                    }
+                }
 
                 if (isLoading || (isLikedCollection && songs.isEmpty() && isRefreshingLikes && !userRefreshing)) {
                     Box(

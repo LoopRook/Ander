@@ -81,6 +81,7 @@ import com.metrolist.shared.ui.metroloop.home.b.homeBMetrics
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.scrolledPx
 import com.metrolist.shared.ui.metroloop.library.LibraryIconButton
 import com.metrolist.shared.ui.metroloop.library.libraryBackground
@@ -123,13 +124,17 @@ fun ExplorePage(
     modifier: Modifier = Modifier,
 ) {
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(look.style)
     val fontScale = LocalDensity.current.fontScale
     val sideways = LocalAnderHomeSideways.current // MetroLoop: T138
     BoxWithConstraints(modifier.fillMaxSize().libraryBackground(look)) {
         val scale = if (sideways) exploreSidewaysScale(maxWidth.value, maxHeight.value) else maxWidth.value / DESIGN_WIDTH
         val pageWidth = maxWidth
         val leftWidth = if (sideways) exploreSidewaysLeft(maxWidth.value).dp else maxWidth
-        val sizes = remember(scale, fontScale, family) { ExploreScale(scale, fontScale, family) }
+        val sizes =
+            remember(scale, fontScale, family, titleFamily, look.style) {
+                ExploreScale(scale, fontScale, family, titleFamily, look.style)
+            }
         AnimatedContent(
             targetState = ExploreHolder.list,
             transitionSpec = {
@@ -376,6 +381,7 @@ private fun PageTitle(
             .semantics { heading() },
         weight = if (slate) FontWeight.Bold else FontWeight.Black,
         tracking = if (slate) -0.05f else -0.06f,
+        title = true,
         lineHeight = 1.05f,
         maxLines = 2,
     )
@@ -397,6 +403,7 @@ internal fun ExploreHeading(
         modifier.padding(horizontal = sizes.dp(SIDE)).semantics { heading() },
         weight = if (slate) FontWeight.Bold else FontWeight.ExtraBold,
         tracking = if (slate) -0.04f else -0.02f,
+        title = true,
         maxLines = 2,
     )
 }
@@ -611,6 +618,7 @@ private fun SlateLead(
                     Modifier.padding(top = sizes.dp(4f)),
                     weight = FontWeight.Bold,
                     tracking = -0.05f,
+                    title = true,
                     lineHeight = 1f,
                     maxLines = 2,
                 )

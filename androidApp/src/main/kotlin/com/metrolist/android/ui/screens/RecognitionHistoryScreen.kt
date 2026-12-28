@@ -30,6 +30,7 @@ import com.metrolist.shared.generated.resources.recognition_history
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.utils.containsNormalized
 import com.metrolist.shared.utils.normalizeForSearch
 import kotlinx.coroutines.Dispatchers
@@ -57,19 +58,8 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
             }
         }
 
-    SettingsSubScreen(
-        title = stringResource(Res.string.recognition_history),
-        onNavigateBack = onNavigateBack,
-        actions = {
-            IconButton(onClick = { confirmClearHistory = true }, enabled = history.isNotEmpty(), shapes = IconButtonDefaults.shapes()) {
-                Icon(
-                    imageVector = MetrolistIcons.Outlined.Delete,
-                    contentDescription = stringResource(Res.string.clear),
-                )
-            }
-        },
-        contentScrollable = false,
-    ) {
+    // MetroLoop: T155 one list for both, with its own page around it in Mural and Slate
+    val content: @Composable () -> Unit = {
         RecognitionHistoryContent(
             history = history,
             query = query,
@@ -82,7 +72,28 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
                     database.dao().deleteRecognitionHistoryById(entry.id)
                 }
             },
+            onBack = onNavigateBack,
+            onClear = { confirmClearHistory = true },
         )
+    }
+    if (openedPageLook() != null) {
+        content()
+    } else {
+        SettingsSubScreen(
+            title = stringResource(Res.string.recognition_history),
+            onNavigateBack = onNavigateBack,
+            actions = {
+                IconButton(onClick = { confirmClearHistory = true }, enabled = history.isNotEmpty(), shapes = IconButtonDefaults.shapes()) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.Delete,
+                        contentDescription = stringResource(Res.string.clear),
+                    )
+                }
+            },
+            contentScrollable = false,
+        ) {
+            content()
+        }
     }
 
     PopupVisibility(visible = confirmClearHistory) {

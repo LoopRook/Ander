@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.allowsReordering
+import com.metrolist.shared.ui.metroloop.page.CollectionOrder
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
 
 data class PlaylistOrderControlsText(
     val sortLabels: Map<PlaylistSongSort, String>,
@@ -36,6 +38,11 @@ fun PlaylistOrderControls(
     onReorderModeChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // MetroLoop: T155 one quiet line in Mural and Slate
+    LocalCollectionPage.current?.let { page ->
+        CollectionOrder(page, text, sort, sortDirection, reorderMode, canReorder, onSortChange, onSortDirectionChange, onReorderModeChange)
+        return
+    }
     Row(
         modifier =
             modifier

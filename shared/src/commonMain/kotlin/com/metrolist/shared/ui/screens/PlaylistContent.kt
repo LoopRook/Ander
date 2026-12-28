@@ -96,6 +96,15 @@ import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.library.isHeaderRowOnScreen // MetroLoop: T130
+import com.metrolist.shared.ui.metroloop.page.CollectionAddSong
+import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
+import com.metrolist.shared.ui.metroloop.page.OnSheet
+import com.metrolist.shared.ui.metroloop.page.PageHeading
+import com.metrolist.shared.ui.metroloop.page.PlaylistLead
+import com.metrolist.shared.ui.metroloop.page.collectionGround
+import com.metrolist.shared.ui.metroloop.page.collectionPadding
+import com.metrolist.shared.ui.metroloop.page.side
+import com.metrolist.shared.ui.metroloop.page.songs
 import com.metrolist.shared.ui.mixing.MixingTransitionChip
 import com.metrolist.shared.ui.mixing.rememberMixingTransitions
 import com.metrolist.shared.ui.navigation.AdaptivePanes
@@ -228,6 +237,8 @@ fun PlaylistContent(
     /** Shows the Mix toggle in the header, for playlists whose queue can be mixed. */
     canMix: Boolean = false,
 ) {
+    // MetroLoop: T155 Mural and Slate on an upright phone; null is Metrolist's page
+    val page = LocalCollectionPage.current
     val currentSongIdState = rememberUpdatedState(currentSongId)
     val currentQueueItemIdState = rememberUpdatedState(currentQueueItemId)
     val currentSongOccurrenceKeyState = rememberUpdatedState(currentSongOccurrenceKey)
@@ -285,7 +296,7 @@ fun PlaylistContent(
             updateQuery("")
         }
     }
-    NavigationBackHandler(enabled = isSearchOpen, onBack = toggleSearch)
+    NavigationBackHandler(enabled = isSearchOpen && page == null, onBack = toggleSearch)
     val displayedIndices =
         remember(songs, effectiveQuery, onSearchQueryChange == null) {
             if (onSearchQueryChange == null && effectiveQuery.isNotBlank()) {
@@ -464,7 +475,7 @@ fun PlaylistContent(
                         160.dp
                     }
                 LaunchedEffect(isSearchOpen, activeListState, isWide, loadingHeader, displayedSongs.size) {
-                    if (isSearchOpen && !isWide) {
+                    if (isSearchOpen && !isWide && page == null) {
                         activeListState.animateScrollToItem(listOfNotNull(header).size + 1)
                     }
                 }
@@ -723,11 +734,11 @@ fun PlaylistContent(
                                     .desktopArrowScroll(
                                         activeListState,
                                         enabled = reorderableState?.isAnyItemDragging != true,
-                                    ),
-                            contentPadding = contentPadding,
+                                    ).collectionGround(page, activeListState),
+                            contentPadding = collectionPadding(page, contentPadding),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val headerPadding = CollectionHeaderHorizontalPadding
+                            val headerPadding = page.side(CollectionHeaderHorizontalPadding)
                             val controlsModifier =
                                 Modifier.padding(
                                     start = headerPadding,
@@ -747,6 +758,27 @@ fun PlaylistContent(
                             }
 
                             item(key = "header") {
+                                // MetroLoop: T155 the cover leads in Mural and Slate
+                                if (page != null && loadingHeader == null) {
+                                    PlaylistLead(
+                                        page = page,
+                                        playlist = headerPlaylist,
+                                        cover = cover,
+                                        previewThumbnail = previewThumbnail,
+                                        fallbackIcon = fallbackIcon,
+                                        line = songCountLabel,
+                                        searching = effectiveQuery.isNotBlank(),
+                                        onPlay = onPlayAll.takeIf { showPlayback },
+                                        onShuffle = onShuffle.takeIf { showPlayback },
+                                        isFavorite = isFavorite,
+                                        onFavorite = onAddToLibrary,
+                                        onMore = onMoreOptions,
+                                        onAuthorClick = onArtistClick,
+                                        isMixed = isMixed,
+                                        onMixedChange = onMixedChange,
+                                    )
+                                    return@item
+                                }
                                 Box(itemModifier) {
                                     if (loadingHeader != null) {
                                         loadingHeader()
@@ -830,20 +862,24 @@ fun PlaylistContent(
                                 }
                             }
 
+                            if (page != null && onAddSong != null && effectiveQuery.isBlank() && !selectionActive) {
+                                item(key = "add_song", contentType = page.songs("add")) { CollectionAddSong(page, onAddSong) }
+                            }
+
                             if (displayedSongs.isNotEmpty()) {
                                 itemsIndexed(displayedSongs, key = {
                                     index,
                                     _,
                                     ->
                                     songKeys[index]
-                                }, contentType = { _, _ -> "song" }) { index, song ->
+                                }, contentType = { _, _ -> page.songs() }) { index, song ->
                                     PlaylistSongItemRow(
                                         song = song,
                                         index = index,
                                         count = displayedSongs.size,
                                         sourceIndex = displayedIndices?.get(index) ?: index,
                                         itemKey = songKeys[index],
-                                        modifier = itemModifier.padding(horizontal = CollectionHeaderHorizontalPadding),
+                                        modifier = itemModifier.padding(horizontal = page.side(CollectionHeaderHorizontalPadding)),
                                         currentSongId = currentSongIdState,
                                         currentQueueItemId = currentQueueItemIdState,
                                         preferQueueItemId = preferQueueItemIdState,
@@ -870,6 +906,10 @@ fun PlaylistContent(
                             }
                             if (effectiveSuggestions.isNotEmpty() || (suggestionFooter != null && effectiveQuery.isBlank())) {
                                 item(key = "suggestions_title") {
+                                    if (page != null) {
+                                        PageHeading(page.kit, text.suggestions)
+                                        return@item
+                                    }
                                     Box(itemModifier) {
                                         Text(
                                             text = text.suggestions,
@@ -882,7 +922,7 @@ fun PlaylistContent(
                                 itemsIndexed(
                                     effectiveSuggestions,
                                     key = { index, song -> "suggestion_${song.id}_$index" },
-                                    contentType = { _, _ -> "suggestion" },
+                                    contentType = { _, _ -> if (page == null) "suggestion" else OnSheet("suggestions", "suggestion") },
                                 ) { index, song ->
                                     PlaylistSuggestionItemRow(
                                         song = song,
@@ -891,7 +931,7 @@ fun PlaylistContent(
                                         index = index,
                                         count = effectiveSuggestions.size,
                                         offset = displayedSongs.size,
-                                        modifier = itemModifier.padding(horizontal = CollectionHeaderHorizontalPadding),
+                                        modifier = itemModifier.padding(horizontal = page.side(CollectionHeaderHorizontalPadding)),
                                         currentSongId = currentSongIdState,
                                         currentQueueItemId = currentQueueItemIdState,
                                         preferQueueItemId = preferQueueItemIdState,
@@ -912,7 +952,7 @@ fun PlaylistContent(
 
                             item {
                                 // Keep the search row at the top even when results do not fill the viewport.
-                                Spacer(if (isSearchOpen) Modifier.fillParentMaxHeight() else Modifier.height(32.dp))
+                                Spacer(if (isSearchOpen && page == null) Modifier.fillParentMaxHeight() else Modifier.height(32.dp))
                             }
                         }
                         LazyListScrollbar(
@@ -923,7 +963,7 @@ fun PlaylistContent(
                 }
             }
         }
-        if (onAddSong != null) {
+        if (onAddSong != null && page == null) {
             // MetroLoop: T130, the row has its own "+", so the floating button shows only once the row is gone.
             val hasActions = loadingHeader == null && (showPlayback || onAddToLibrary != null)
             // Read in composition: the padding changes with the mini player while the page itself does not move.

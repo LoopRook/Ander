@@ -51,11 +51,13 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_heading
 import com.metrolist.shared.generated.resources.metroloop_homeb_web_similar
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.WEB_PREFETCH_VIEWPORT_FRACTION
 import com.metrolist.shared.ui.metroloop.home.a.rememberFrameTick
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.WebMoveResult
 import com.metrolist.shared.ui.metroloop.home.picks.WebStop
@@ -278,6 +280,7 @@ fun HomeBWeb(
         )
 
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(HomeStyle.HOME_B)
     val factStyle =
         TextStyle(
             fontFamily = family,
@@ -303,7 +306,7 @@ fun HomeBWeb(
                         traversalIndex = HEADING_ORDER
                     },
             color = look.ink,
-            fontFamily = family,
+            fontFamily = titleFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (headingSp * metrics.scale).sp,
             lineHeight = (headingSp * WEB_HEADING_LINE * metrics.scale).sp,

@@ -1,7 +1,7 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
- * T68: the big title is laid out with the real Inter Bold and every letter must lie inside the layout's own box, at the
- * fitted sizes and at 1.3x; its baseline must stay where the mockup's .9 line puts it.
+ * T68: the big title is laid out with the real Rubik Bold (Inter Bold until T153) and every letter must lie inside the
+ * layout's own box, at the fitted sizes and at 1.3x; its baseline must stay where the mockup's .9 line puts it.
  */
 
 package com.metrolist.shared.ui.metroloop.home.b
@@ -31,10 +31,12 @@ class BigTitleTest {
         }
     }
 
-    private val inter: FontFamily by lazy {
-        val dir = File("src/commonMain/composeResources/font")
-        FontFamily(Font("big-title-test-inter-700", File(dir, "inter_bold.ttf").readBytes(), FontWeight.Bold))
+    private fun bold(name: String): FontFamily {
+        val file = File("src/commonMain/composeResources/font/$name.ttf")
+        return FontFamily(Font("big-title-test-$name", file.readBytes(), FontWeight.Bold))
     }
+
+    private val rubik: FontFamily by lazy { bold("rubik_bold") }
 
     private class Laid(
         val height: Float,
@@ -46,6 +48,7 @@ class BigTitleTest {
         lineFactor: Float,
         fontScale: Float,
         style: Boolean,
+        font: FontFamily = rubik,
     ): Laid {
         val density = Density(2.625f, fontScale)
         val measurer = TextMeasurer(createFontFamilyResolver(), density, LayoutDirection.Ltr, 0)
@@ -54,7 +57,7 @@ class BigTitleTest {
                 text = "Podcasts",
                 style =
                     TextStyle(
-                        fontFamily = inter,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = sp.sp,
                         letterSpacing = (-0.06).em,
@@ -67,9 +70,9 @@ class BigTitleTest {
         return Laid(result.size.height.toFloat(), result.getLineBaseline(0))
     }
 
-    // Inter's descender is 0.2415 of its size; the letters of "Podcasts" end on the baseline, but a layout shorter than
+    // Rubik's descender is 0.25 of its size; the letters of "Podcasts" end on the baseline, but a layout shorter than
     // baseline + descent is the box that cuts anything dipping below it.
-    private val descent = 0.2415f
+    private val descent = 0.25f
 
     @Test
     fun theLayoutHoldsTheWholeLineAtEverySizeAndAt1p3x() {
@@ -84,19 +87,19 @@ class BigTitleTest {
 
     @Test
     fun theShortMockupLineWouldNotHoldIt() {
-        // The cause: at .9 the layout ends above where the letters' lowest part does.
+        // The cause, in Inter, which the title was drawn in then: at .9 the layout ends above where its lowest part does.
         val px = 56f * 2.625f
-        val laid = lay(56f, BIG_TITLE_CSS_LINE, 1f, style = false)
-        assertTrue(laid.height < laid.baseline + descent * px, "${laid.height} vs ${laid.baseline}")
+        val laid = lay(56f, BIG_TITLE_CSS_LINE, 1f, style = false, font = bold("inter_bold"))
+        assertTrue(laid.height < laid.baseline + 0.2415f * px, "${laid.height} vs ${laid.baseline}")
     }
 
     @Test
     fun theBaselineStaysWhereTheMockupPutsIt() {
-        // CSS centres Inter's ascent + descent (0.96875 + 0.2412 of the size) in the .9 line: the baseline is 0.8137 down.
+        // CSS centres Rubik's ascent + descent (0.935 + 0.25 of the size) in the .9 line: the baseline is 0.7925 down.
         for (sp in listOf(30f, 56f, 60f)) {
             val px = sp * 2.625f
             val drawn = lay(sp, BIG_TITLE_LINE, 1f, style = true)
-            assertEquals(0.8137f * px, drawn.baseline - bigTitleLift(sp) * 2.625f, 0.012f * px)
+            assertEquals(0.7925f * px, drawn.baseline - bigTitleLift(sp) * 2.625f, 0.012f * px)
         }
     }
 }

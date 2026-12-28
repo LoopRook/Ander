@@ -38,6 +38,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.library.onSheet
 import org.jetbrains.compose.resources.stringResource
@@ -86,8 +87,12 @@ fun MoreToExplore(
     modifier: Modifier = Modifier,
 ) {
     val family = homeFontFamily()
+    val titleFamily = homeTitleFamily(look.style)
     val fontScale = LocalDensity.current.fontScale
-    val sizes = remember(scale, fontScale, family) { ExploreScale(scale, fontScale, family) }
+    val sizes =
+        remember(scale, fontScale, family, titleFamily, look.style) {
+            ExploreScale(scale, fontScale, family, titleFamily, look.style)
+        }
     val heading = stringResource(Res.string.metroloop_explore_more_title)
     val line = stringResource(Res.string.metroloop_explore_more_line)
     val where = stringResource(Res.string.metroloop_explore_more_where)
@@ -128,6 +133,7 @@ fun MoreToExplore(
                         sizes,
                         weight = FontWeight.ExtraBold,
                         tracking = -0.03f,
+                        title = true,
                         lineHeight = 1.1f,
                         maxLines = 4,
                     )
@@ -165,6 +171,7 @@ private fun SlateMore(
             sizes,
             weight = FontWeight.Bold,
             tracking = -0.05f,
+            title = true,
             lineHeight = 1f,
             maxLines = 3,
         )

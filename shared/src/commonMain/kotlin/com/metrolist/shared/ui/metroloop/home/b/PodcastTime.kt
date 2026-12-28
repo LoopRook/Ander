@@ -72,9 +72,11 @@ import com.metrolist.shared.generated.resources.metroloop_podcast_try_15
 import com.metrolist.shared.generated.resources.metroloop_podcast_try_30
 import com.metrolist.shared.generated.resources.metroloop_podcast_try_60
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
+import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.podcasts.Episode
 import com.metrolist.shared.ui.metroloop.home.podcasts.PodcastHomeState
 import com.metrolist.shared.ui.metroloop.home.podcasts.TimeChoice
@@ -239,7 +241,7 @@ private fun TimePanel(
             Text(
                 text = number,
                 color = ink,
-                fontFamily = homeFontFamily(),
+                fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                 fontWeight = FontWeight.Bold,
                 fontSize = numberSp.sp,
                 letterSpacing = (-0.05).em,
@@ -279,6 +281,7 @@ private fun wholeLabelSp(
         lineHeightFactor = LABEL_LINE,
         letterSpacingEm = LABEL_SPACING_EM,
         weight = FontWeight.Medium,
+        family = homeFontFamily(),
     )
 
 @Composable
@@ -322,7 +325,7 @@ private fun ResultCard(
                 Text(
                     text = message,
                     color = PodcastInk,
-                    fontFamily = homeFontFamily(),
+                    fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                     fontWeight = FontWeight.Bold,
                     fontSize = messageSp.sp,
                     letterSpacing = (-0.04).em,
@@ -367,7 +370,7 @@ private fun ResultCard(
                     Text(
                         text = title,
                         color = PodcastInk,
-                        fontFamily = homeFontFamily(),
+                        fontFamily = homeTitleFamily(HomeStyle.HOME_B),
                         fontWeight = FontWeight.Bold,
                         fontSize = sp.sp,
                         letterSpacing = (-0.05).em,
@@ -444,6 +447,7 @@ private fun TryButton(
             maxLines = 1,
             lineHeightFactor = 1.2f,
             letterSpacingEm = -0.02f,
+            family = homeFontFamily(),
         )
     // The drawn panel stays 38 units; the touch target around it is never under 48 dp, as the side's other buttons.
     Box(

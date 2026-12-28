@@ -188,7 +188,7 @@ fun HomeAPage(
                     val drawCard: @Composable () -> Unit = {
                         if (recapCard != null && recapPlace != null) {
                             val top = metrics.dp(recapPlace.top) + statusShift
-                            RecapCardMural(recapCard, rememberRecapSizes(pageWidth), Modifier.offset(y = top))
+                            RecapCardMural(recapCard, rememberRecapSizes(pageWidth, look.style), Modifier.offset(y = top))
                         }
                     }
                     if (!hasMix) drawCard()

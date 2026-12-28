@@ -44,6 +44,7 @@ import com.metrolist.android.playback.DownloadQueueState
 import com.metrolist.android.playback.DownloadRequest
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.isRunnable
+import com.metrolist.android.ui.metroloop.DownloadsPage
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.continue_action
@@ -73,6 +74,7 @@ import com.metrolist.shared.generated.resources.see_all
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -94,34 +96,47 @@ fun DownloadsScreen(
             onCancelAllConfirmationShown()
         }
     }
-    SettingsSubScreen(
-        title = stringResource(Res.string.downloads),
-        onNavigateBack = onNavigateBack,
-        contentScrollable = false,
-        actions = {
-            if (visible.any { it.state.isRunnable }) {
-                IconButton(onClick = manager::pauseAll, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Filled.Pause, stringResource(Res.string.download_pause_all))
+    // MetroLoop: T155 Mural's and Slate's own page
+    val pageLook = openedPageLook()
+    if (pageLook != null) {
+        DownloadsPage(
+            look = pageLook,
+            waiting = visible,
+            done = requests.count { it.state == DownloadQueueState.COMPLETED },
+            manager = manager,
+            onBack = onNavigateBack,
+            onCancelAll = { showCancelAllDialog = true },
+        )
+    } else {
+        SettingsSubScreen(
+            title = stringResource(Res.string.downloads),
+            onNavigateBack = onNavigateBack,
+            contentScrollable = false,
+            actions = {
+                if (visible.any { it.state.isRunnable }) {
+                    IconButton(onClick = manager::pauseAll, shapes = IconButtonDefaults.shapes()) {
+                        Icon(MetrolistIcons.Filled.Pause, stringResource(Res.string.download_pause_all))
+                    }
                 }
-            }
-            if (visible.any { it.state == DownloadQueueState.PAUSED }) {
-                IconButton(onClick = manager::resumeAll, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.download_resume_all))
+                if (visible.any { it.state == DownloadQueueState.PAUSED }) {
+                    IconButton(onClick = manager::resumeAll, shapes = IconButtonDefaults.shapes()) {
+                        Icon(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.download_resume_all))
+                    }
                 }
-            }
-            if (visible.isNotEmpty()) {
-                IconButton(onClick = { showCancelAllDialog = true }, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.Close, stringResource(Res.string.download_cancel_all))
+                if (visible.isNotEmpty()) {
+                    IconButton(onClick = { showCancelAllDialog = true }, shapes = IconButtonDefaults.shapes()) {
+                        Icon(MetrolistIcons.Default.Close, stringResource(Res.string.download_cancel_all))
+                    }
                 }
-            }
-        },
-    ) {
-        if (visible.isEmpty()) {
-            DownloadsEmptyState()
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                items(visible, key = { it.song.id }) { request ->
-                    DownloadQueueRow(request, manager, Modifier.animateItem())
+            },
+        ) {
+            if (visible.isEmpty()) {
+                DownloadsEmptyState()
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                    items(visible, key = { it.song.id }) { request ->
+                        DownloadQueueRow(request, manager, Modifier.animateItem())
+                    }
                 }
             }
         }
@@ -284,34 +299,8 @@ private fun DownloadQueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
             val progress = request.totalBytes?.takeIf { it > 0 }?.let { (request.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
-            val status =
-                when (request.state) {
-                    DownloadQueueState.RUNNING -> {
-                        stringResource(Res.string.downloading)
-                    }
-
-                    DownloadQueueState.QUEUED -> {
-                        stringResource(Res.string.queued)
-                    }
-
-                    DownloadQueueState.PAUSED -> {
-                        stringResource(Res.string.download_paused)
-                    }
-
-                    else -> {
-                        stringResource(
-                            when (request.lastError) {
-                                DownloadFailureCode.STORAGE_FULL.name -> Res.string.download_error_storage_full
-                                DownloadFailureCode.STORAGE_ACCESS.name -> Res.string.download_error_storage_access
-                                DownloadFailureCode.NETWORK.name -> Res.string.download_error_network
-                                DownloadFailureCode.INCOMPLETE.name -> Res.string.download_error_incomplete
-                                else -> Res.string.download_error_generic
-                            },
-                        )
-                    }
-                }
             Text(
-                status,
+                downloadStatusText(request),
                 style = MaterialTheme.typography.bodySmall,
                 color =
                     if (request.state == DownloadQueueState.FAILED) {
@@ -354,6 +343,34 @@ private fun DownloadQueueRow(
         }
     }
 }
+
+@Composable
+internal fun downloadStatusText(request: DownloadRequest): String =
+    when (request.state) {
+        DownloadQueueState.RUNNING -> {
+            stringResource(Res.string.downloading)
+        }
+
+        DownloadQueueState.QUEUED -> {
+            stringResource(Res.string.queued)
+        }
+
+        DownloadQueueState.PAUSED -> {
+            stringResource(Res.string.download_paused)
+        }
+
+        else -> {
+            stringResource(
+                when (request.lastError) {
+                    DownloadFailureCode.STORAGE_FULL.name -> Res.string.download_error_storage_full
+                    DownloadFailureCode.STORAGE_ACCESS.name -> Res.string.download_error_storage_access
+                    DownloadFailureCode.NETWORK.name -> Res.string.download_error_network
+                    DownloadFailureCode.INCOMPLETE.name -> Res.string.download_error_incomplete
+                    else -> Res.string.download_error_generic
+                },
+            )
+        }
+    }
 
 private const val PANEL_ROWS = 3
 

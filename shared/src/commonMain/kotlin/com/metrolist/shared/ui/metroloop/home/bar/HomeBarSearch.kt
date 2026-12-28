@@ -78,7 +78,7 @@ import com.metrolist.shared.ui.metroloop.library.libraryFill
 import com.metrolist.shared.ui.theme.contrastRatio
 import org.jetbrains.compose.resources.stringResource
 
-/** The two pages whose search sits in the bar. */
+/** The two tabs whose search sits in the bar. An opened page (T155) goes by its own route instead. */
 enum class HomeBarSearchPlace { SEARCH, LIBRARY }
 
 /** What the row shows. [text] is what was searched for, empty for the [hint]; a null action hides its button. */
@@ -93,12 +93,12 @@ class HomeBarSearch(
 
 /** The rows the pages ask for. The bar draws the one of the page on screen. */
 object HomeBarSearchHolder {
-    private val rows = mutableStateMapOf<HomeBarSearchPlace, HomeBarSearch>()
+    private val rows = mutableStateMapOf<Any, HomeBarSearch>()
 
-    operator fun get(place: HomeBarSearchPlace?): HomeBarSearch? = place?.let { rows[it] }
+    operator fun get(place: Any?): HomeBarSearch? = place?.let { rows[it] }
 
     operator fun set(
-        place: HomeBarSearchPlace,
+        place: Any,
         row: HomeBarSearch?,
     ) {
         if (row == null) rows.remove(place) else rows[place] = row
@@ -114,7 +114,7 @@ class HomeBarProgress {
 /** Puts this page's search in the bar while it is composed and [shown]. */
 @Composable
 fun SearchInHomeBar(
-    place: HomeBarSearchPlace,
+    place: Any,
     shown: Boolean,
     hint: String,
     text: String,

@@ -1227,6 +1227,39 @@ suspend fun MusicDatabase.visibleHistoryIds(
         }
     }
 
+// MetroLoop: T155 the visible history, newest first, with only what the days of the History page show; all of it without [limit]
+suspend fun MusicDatabase.visibleHistoryOutline(
+    catalogArtistIds: Boolean = false,
+    limit: Int? = null,
+): List<HistoryOutlineRow> =
+    withContext(Dispatchers.Default) {
+        withHistoryStatExclusions {
+            val accountKey = visibleHistoryAccountKey()
+            dao().historyOutlineRows(
+                historyStatsQuery(
+                    "SELECT COALESCE($HISTORY_ARTISTS, '') AS artists, " +
+                        "COALESCE(h.thumbnailUrl, s.thumbnailUrl) AS thumbnailUrl, e.timestamp AS playedAt",
+                    Long.MIN_VALUE,
+                    Long.MAX_VALUE,
+                    catalogArtistIds,
+                    "${latestHistorySongFilter(
+                        null,
+                        null,
+                    )} ORDER BY ${historyOrder(HistorySortMode.DATE_LISTENED, SortDirection.DESCENDING)}" +
+                        limit?.let { " LIMIT $it" }.orEmpty(),
+                    suffixArgs = listOf(accountKey, accountKey),
+                ),
+            )
+        }
+    }
+
+// MetroLoop: T155
+data class HistoryOutlineRow(
+    val artists: String,
+    val thumbnailUrl: String?,
+    val playedAt: Long,
+)
+
 suspend fun MusicDatabase.historyHasRemoteTokens(ids: Set<Long>): Boolean =
     ids.chunked(500).any { dao().historyTokens(it).any(String::isNotBlank) }
 

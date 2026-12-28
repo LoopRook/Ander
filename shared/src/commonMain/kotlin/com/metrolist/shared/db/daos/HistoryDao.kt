@@ -12,6 +12,7 @@ import com.metrolist.shared.db.HistoryArtistCredit
 import com.metrolist.shared.db.HistoryBucket
 import com.metrolist.shared.db.HistoryCatalogNames
 import com.metrolist.shared.db.HistoryOrderRow
+import com.metrolist.shared.db.HistoryOutlineRow
 import com.metrolist.shared.db.HistoryPlay
 import com.metrolist.shared.db.HistorySnapshotCredit
 import com.metrolist.shared.db.HistorySnapshotNames
@@ -215,6 +216,10 @@ interface HistoryDao {
 
     @RawQuery
     suspend fun historyOrderRows(query: RoomRawQuery): List<HistoryOrderRow>
+
+    // MetroLoop: T155
+    @RawQuery
+    suspend fun historyOutlineRows(query: RoomRawQuery): List<HistoryOutlineRow>
 
     @RawQuery
     suspend fun historyIds(query: RoomRawQuery): List<Long>

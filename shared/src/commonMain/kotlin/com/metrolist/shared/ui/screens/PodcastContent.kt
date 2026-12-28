@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -55,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -124,6 +126,14 @@ import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.groupedMenuItemShapes
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.page.PageBackground
+import com.metrolist.shared.ui.metroloop.page.PodcastShowActions
+import com.metrolist.shared.ui.metroloop.page.PodcastShowPage
+import com.metrolist.shared.ui.metroloop.page.PodcastShowState
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.rememberPageKit
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -163,8 +173,12 @@ fun PodcastContent(
     onChannelClick: ((String) -> Unit)? = null,
     detailsInDialog: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
+    // MetroLoop: T155 the search in the bottom bar: the look, the words, what to do when they change
+    pageSearch: @Composable BoxScope.(HomeLook, String, (String) -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val listState = rememberLazyListState()
+    val pageLook = openedPageLook()
+    val ownPage = pageLook != null
     LaunchedEffect(listState, page?.continuation, page?.episodes?.size, isLoading, error) {
         if (page?.continuation == null || isLoading || error != null || onLoadMore == null) return@LaunchedEffect
         snapshotFlow {
@@ -172,7 +186,7 @@ fun PodcastContent(
             layout.visibleItemsInfo
                 .lastOrNull()
                 ?.index
-                ?.let { layout.totalItemsCount == page.episodes.size + 2 && it >= layout.totalItemsCount - 5 } == true
+                ?.let { (ownPage || layout.totalItemsCount == page.episodes.size + 2) && it >= layout.totalItemsCount - 5 } == true
         }.collect { nearEnd -> if (nearEnd) onLoadMore() }
     }
     var searchOpen by remember(page?.podcast?.id) { mutableStateOf(false) }
@@ -207,6 +221,53 @@ fun PodcastContent(
                 onChannelClick?.invoke(it)
             },
         )
+    }
+    // MetroLoop: T155 Mural's and Slate's own page
+    if (pageLook != null) {
+        var oldestFirst by rememberSaveable(page?.podcast?.id) { mutableStateOf(false) }
+        LaunchedEffect(oldestFirst, page?.continuation, isLoading, error) {
+            if (oldestFirst && page?.continuation != null && !isLoading && error == null) onLoadMore?.invoke()
+        }
+        val kit = rememberPageKit(pageLook, page?.podcast?.thumbnail)
+        PageBackground(kit, modifier) {
+            PodcastShowPage(
+                kit = kit,
+                state =
+                    PodcastShowState(
+                        page = page,
+                        loading = isLoading,
+                        saving = isSaving,
+                        error = error,
+                        episodes = episodes,
+                        searching = searchQuery.isNotBlank(),
+                        oldestFirst = oldestFirst,
+                        hasMore = page?.continuation != null && onLoadMore != null,
+                        bottom = contentPadding.calculateBottomPadding(),
+                    ),
+                actions =
+                    PodcastShowActions(
+                        back = onBackClick ?: {},
+                        retry = onRetry,
+                        playLatest = onPlay,
+                        toggleSaved = onToggleSaved,
+                        menu = onPodcastMenuClick,
+                        channel = onChannelClick,
+                        oldestFirst = { oldestFirst = it },
+                        play = onEpisodeClick,
+                        details = { detailsEpisode = it },
+                        toggleEpisodeSaved = onToggleEpisodeSaved,
+                        togglePlayed = onToggleEpisodePlayed,
+                        playNext = onPlayNext,
+                        addToQueue = onAddToQueue,
+                        download = onDownload,
+                        share = onShare,
+                    ),
+                list = listState,
+                facts = { episodeStats(it) },
+            )
+            if (page != null) pageSearch(pageLook, searchQuery) { searchQuery = it }
+        }
+        return
     }
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
@@ -398,8 +459,10 @@ private fun PodcastHeader(
     val title: @Composable () -> Unit = {
         Text(
             page.podcast.title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style =
+                MaterialTheme.typography.titleLarge
+                    .copy(fontWeight = FontWeight.Bold)
+                    .inPageTitleFont(), // MetroLoop: T153
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
