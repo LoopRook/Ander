@@ -215,6 +215,7 @@ import com.metrolist.shared.constants.MetroLoopSongTransitionV2Key // MetroLoop:
 import com.metrolist.shared.constants.MetroLoopTextBlurInKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopTimelineColorsKey // MetroLoop: T33 Timeline colour source key
 import com.metrolist.shared.constants.MetroLoopTimelineOneColorKey // MetroLoop: T38 Timeline picked colour key
+import com.metrolist.shared.constants.MetroLoopVideoLinksKey // MetroLoop: T156
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MixedPlaylistsJsonKey
 import com.metrolist.shared.constants.MonochromePlayerControlsKey
@@ -1372,6 +1373,9 @@ class Settings(
 
     // MetroLoop: T156, true once the likes stuck on top of Liked music were put back by date
     var metroLoopLikedOrderRepaired by preference(MetroLoopLikedOrderRepairedKey, false)
+
+    // MetroLoop: T156, which liked music videos YouTube links to which liked songs, and the ids it was asked about
+    var metroLoopVideoLinksJson by preference(MetroLoopVideoLinksKey, "")
 
     // MetroLoop: Automix (track analysis for smart transitions), off by default
     var metroLoopAutomix by preference(MetroLoopAutomixKey, false)

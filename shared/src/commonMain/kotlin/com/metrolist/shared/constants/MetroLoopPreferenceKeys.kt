@@ -51,3 +51,4 @@ val MetroLoopSampleSecondsKey = "metroloop_sample_seconds" // MetroLoop: T85, se
 val MetroLoopLibraryCoverWidthKey = "metroloop_library_cover_width" // MetroLoop: T133, dp, 0 = never pinched on a wide page
 val MetroLoopHomeTintFollowsAKey = "metroloop_home_tint_follows_a" // MetroLoop: T84 "Colour follows what's playing"
 val MetroLoopLikedOrderRepairedKey = "metroloop_liked_order_repaired" // MetroLoop: T156
+val MetroLoopVideoLinksKey = "metroloop_video_links" // MetroLoop: T156

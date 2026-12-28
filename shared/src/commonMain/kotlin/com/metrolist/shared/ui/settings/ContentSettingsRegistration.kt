@@ -15,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable // MetroLoop: T156
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -33,7 +34,9 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
+@NonRestartableComposable // MetroLoop: T156 what registerLikedDoubles reads has to rebuild the whole registry
 internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSettingsHost) {
+    registerLikedDoubles(host) // MetroLoop: T156 the page its row below opens
     val settings = Settings.shared
     val scope = rememberCoroutineScope()
     val blocklistDescription = stringResource(Res.string.block_ai_slop_artists_desc)
@@ -318,6 +321,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 settings.showCachedPlaylist = it
             }
         }
+        likedDoublesRow(host) // MetroLoop: T156
         group(
             id = "homeSections",
             title = stringResource(Res.string.settings_home_sections),

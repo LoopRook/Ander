@@ -105,6 +105,7 @@ import com.metrolist.shared.settings.SavedPlaylistCollectionSorting
 import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.storage.isAvailableDownload
@@ -557,7 +558,8 @@ internal fun MobileSongCollectionScreen(
                     } else {
                         when (type) {
                             "liked" -> {
-                                SongLikeState.likedSongsFlow.collect {
+                                LikedDoubles.checkInBackground() // MetroLoop: T156
+                                LikedDoubles.shown(SongLikeState.likedSongsFlow).collect {
                                     loadedSongs = it
                                     isLoading = false
                                 }

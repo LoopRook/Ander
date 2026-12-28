@@ -916,6 +916,17 @@ The menus from a long press or the three dots (songs, albums, artists, playlists
 
 `menuLookFor` is the pure rule (tested in `MenuLookTest`): no look for Classic; a dark Mural menu is raised to the panel color so its edge shows on the dark page, and a dark color of the owner's own is lifted a step in its own hue; Slate's small words are moved until they read where the wall is lightest; the heart follows `heartOn` for the surface it stands on.
 
+### T156: Liked order, player colors from a canvas, song and video doubles (upstream hooks)
+
+| File | Tag | What it does |
+|---|---|---|
+| `shared/.../state/SongLikeState.kt` | `// MetroLoop: T156` | `replaceLikesFromRemote`: a song the account's Liked list lacks (a like it hasn't confirmed, a local file, an import) keeps its place beside its neighbors instead of going on top at every sync; only likes made while the list was loading go on top. An import is no longer counted as such a like (`queueVotes(imported)`). `repairLikedOrder`: once per install (`metroLoopLikedOrderRepaired`), likes still waiting for the account go back to the place of their like date. On a conflict keep ours; the rules are in the fork-only `state/LikedOrder.kt`. |
+| `shared/.../ui/player/CanvasLayers.kt` | `// MetroLoop: T156` | A new canvas gives a few of its frames to `CanvasColors` (fork-only), then frame reading stops again. |
+| `shared/.../ui/player/PlayerScreen.kt` | `// MetroLoop: T156` | `colorsUrl`: every player background takes its colors from that small picture of the canvas once it exists, else from the cover. The covers themselves stay the cover. |
+| `shared/.../api/YouTubeRepository.kt` | `// MetroLoop: T156` | `musicVideoLinks`: YouTube's own links between a song and its music video, without taking over votes (`observeVotes = false`). Links that come along with a queue go to `LikedDoubles.learn`. |
+| `androidApp/.../ui/screens/AutoPlaylistScreen.kt`; `desktopApp/.../ui/screens/LocalPlaylistScreen.kt`; `shared/.../ui/mobile/MobileLibrary.kt`, `ui/screens/LibraryContent.kt` | `// MetroLoop: T156` | The Liked list leaves out a music video whose linked song is liked too (`LikedDoubles`, fork-only). Both stay liked. Desktop hands the whole list back after sorting by hand (`withHiddenLikes`). |
+| `shared/.../ui/settings/SettingsRegistrySchema.kt`, `ContentSettingsRegistration.kt`, `SettingsSearch.kt`; the three hosts (`SettingsScreen.kt`, `SettingsOverlay.kt`, `MobileApp.kt`) | `// MetroLoop: T156` | The Tidy doubles page (`LIKED_DOUBLES`, fork-only `LikedDoublesSettingsRegistration.kt`), its row on the Content page, and its songs kept out of the settings search. |
+
 ### T155: Metrolist's opened pages in Mural and Slate (upstream hooks)
 
 All of them ask `openedPageLook()` (fork-only `metroloop/page/PageKit.kt`) and leave Metrolist's page alone where it is null: Classic, tablet, sideways, TV, desktop.
@@ -990,7 +1001,7 @@ Some of these carry no `// MetroLoop:` tag, so grep alone will miss them. Verify
 | `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ArtworkBackgroundShader.kt` | search `MetroLoop: T129` | `LocalArtworkBackdropShown`: `BlurredArtworkBackground(url)` reports when its picture is there, so the song change can wait for it. Null everywhere else. |
 | `shared/src/commonMain/kotlin/com/metrolist/shared/ui/player/FullscreenArtworkBleed.kt` | search `MetroLoop: T129` | `onScrimTone` parameter: with it set the bleed reports the scrim's tone and leaves the scrim out, and the full-bleed host draws it above the song-change effect with `drawFullscreenScrim` (upstream's own scrim code, moved into a function without change). On a conflict take upstream's scrim and move it again. T14a's `sharpLayer` is gone (T129). |
 
-Fork-only files (no tags needed, take ours on conflict): everything under `shared/src/*/kotlin/com/metrolist/shared/ui/metroloop/`, `settings/MetroLoopSettingEnums.kt`, `constants/MetroLoopPreferenceKeys.kt`, `ui/settings/MetroLoopSettingsRegistration.kt`, `ui/settings/MetroLoopHomeSettingsRegistration.kt`, `playback/automix/PlannedMixWindow.kt`, and `composeResources/values/metroloop_strings.xml`, `metroloop.properties` (the branding config) and `update/MetroLoopUpdatePolicy.kt`.
+Fork-only files (no tags needed, take ours on conflict): everything under `shared/src/*/kotlin/com/metrolist/shared/ui/metroloop/`, `settings/MetroLoopSettingEnums.kt`, `constants/MetroLoopPreferenceKeys.kt`, `ui/settings/MetroLoopSettingsRegistration.kt`, `ui/settings/MetroLoopHomeSettingsRegistration.kt`, `playback/automix/PlannedMixWindow.kt`, `state/LikedOrder.kt`, `state/LikedDoubles.kt`, `ui/settings/LikedDoublesSettingsRegistration.kt`, and `composeResources/values/metroloop_strings.xml`, `metroloop.properties` (the branding config) and `update/MetroLoopUpdatePolicy.kt`.
 
 ## Merging upstream Metrolist
 

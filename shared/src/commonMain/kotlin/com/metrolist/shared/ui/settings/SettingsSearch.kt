@@ -375,7 +375,8 @@ internal fun settingsSearchResults(
                                     page.id == SettingsPageId.HIDDEN_HOME_ITEMS ||
                                     page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
                                     page.id == SettingsPageId.BLOCKED_ARTISTS ||
-                                    page.id == SettingsPageId.BLOCKED_SONGS
+                                    page.id == SettingsPageId.BLOCKED_SONGS ||
+                                    page.id == SettingsPageId.LIKED_DOUBLES // MetroLoop: T156
                                 ) {
                                     return@forEach
                                 }

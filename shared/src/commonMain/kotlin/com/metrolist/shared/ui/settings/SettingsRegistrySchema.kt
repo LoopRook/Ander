@@ -75,6 +75,7 @@ enum class SettingsPageId {
     ANDER_PLAYER,
     ANDER_SWIPES,
     ANDER_TEXT,
+    LIKED_DOUBLES, // MetroLoop: T156 Tidy doubles
 }
 
 enum class SettingsChangeEffect {

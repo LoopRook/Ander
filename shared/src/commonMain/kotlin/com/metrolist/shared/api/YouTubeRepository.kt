@@ -104,6 +104,7 @@ import com.metrolist.shared.playlist.playlistMutation
 import com.metrolist.shared.playlist.reconcilePlaylistAttempts
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.LikedDoubles // MetroLoop: T156
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.youTubeLanguage
 import com.metrolist.shared.utils.Logger
@@ -2797,6 +2798,7 @@ class YouTubeRepository(
     ) {
         val counterparts = parseAllMusicVideoCounterparts(body, ::parsePlaylistPanelItem)
         if (counterparts.isEmpty()) return
+        LikedDoubles.learn(counterparts) // MetroLoop: T156
         val nowMs = Clock.System.now().toEpochMilliseconds()
         synchronized(counterpartCacheLock) {
             counterpartCache.entries.removeAll { (key, entry) ->
@@ -2836,6 +2838,7 @@ class YouTubeRepository(
         params: String? = null,
         continuation: String? = null,
         session: InnerTube.SessionSnapshot = innerTube.sessionSnapshot(),
+        observeVotes: Boolean = true, // MetroLoop: T156
     ): JsonObject {
         val voteRevision = SongLikeState.voteObservationRevision()
         val key = NextRequestKey(session, videoId, playlistId, params, continuation)
@@ -2866,7 +2869,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Next request failed with HTTP ${response.status.value}" }
                 val body = response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
                 requireCurrentSession(session)
-                if (session.useLoginForBrowse && innerTube.hasSapCookieAuth(session)) {
+                if (observeVotes && session.useLoginForBrowse && innerTube.hasSapCookieAuth(session)) {
                     reconcileSongVotes(body, voteRevision)
                 }
                 cacheCounterpartsFromNext(session.generation, body)
@@ -2965,6 +2968,13 @@ class YouTubeRepository(
             }
         }
     }
+
+    /**
+     * MetroLoop: T156 YouTube's own links between a song and its music video for [videoId], both ways round. Unlike the calls
+     * around it, it leaves the likes alone: a vote in the answer is not taken over.
+     */
+    internal suspend fun musicVideoLinks(videoId: String): List<MusicVideoCounterpart> =
+        parseAllMusicVideoCounterparts(nextResponse(videoId = videoId, observeVotes = false), ::parsePlaylistPanelItem)
 
     suspend fun startArtistRadio(channelId: String): List<SongItem> {
         return try {
