@@ -197,6 +197,7 @@ import com.metrolist.shared.constants.MetroLoopHomeWallBKey // MetroLoop: T39 ho
 import com.metrolist.shared.constants.MetroLoopImmersiveArtworkKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopLegacyMasterKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopLibraryCoverWidthKey // MetroLoop: T133
+import com.metrolist.shared.constants.MetroLoopLikedOrderRepairedKey // MetroLoop: T156
 import com.metrolist.shared.constants.MetroLoopLiveBackgroundKey // MetroLoop: style key
 import com.metrolist.shared.constants.MetroLoopLiveBackgroundLookKey // MetroLoop: T101 background look key
 import com.metrolist.shared.constants.MetroLoopLyricsBlurKey // MetroLoop: lyrics style key
@@ -1368,6 +1369,9 @@ class Settings(
     // MetroLoop: T84 "Colour follows what's playing": on = the playing song's cover tints Mural while it plays (the Your Mix
     // cover in front otherwise); off = always the Your Mix cover. Not read for Custom.
     var metroLoopHomeTintFollowsA by preference(MetroLoopHomeTintFollowsAKey, true)
+
+    // MetroLoop: T156, true once the likes stuck on top of Liked music were put back by date
+    var metroLoopLikedOrderRepaired by preference(MetroLoopLikedOrderRepairedKey, false)
 
     // MetroLoop: Automix (track analysis for smart transitions), off by default
     var metroLoopAutomix by preference(MetroLoopAutomixKey, false)

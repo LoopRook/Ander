@@ -172,6 +172,7 @@ object SongLikeState {
 
     suspend fun recoverDatabaseLikes(database: MusicDatabase) {
         val settings = Settings.shared
+        repairLikedOrder(database, settings) // MetroLoop: T156
         if (settings.databaseLikesRecoveryVersion >= DATABASE_LIKES_RECOVERY_VERSION) return
         // Runs at startup in unguarded app scopes; a malformed setting must not crash every launch.
         try {
@@ -197,6 +198,48 @@ object SongLikeState {
         } catch (e: Exception) {
             YtLogger.e(TAG, "Database like recovery failed", e)
         }
+    }
+
+    /**
+     * MetroLoop: T156 once per install, puts likes that were stuck on top (the account never confirmed them, so every
+     * sync put them first again) back where their like date belongs. Nothing is liked or unliked.
+     */
+    private suspend fun repairLikedOrder(
+        database: MusicDatabase,
+        settings: Settings,
+    ) {
+        if (settings.metroLoopLikedOrderRepaired) return
+        try {
+            val newestFirst =
+                database
+                    .dao()
+                    .likedSongsByCreateDateAsc()
+                    .first()
+                    .filter { it.song.likedDate != null }
+                    .map { it.song.id }
+                    .asReversed()
+            repairLikedOrder(newestFirst, settings)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "Liked order repair failed", e)
+        }
+    }
+
+    internal fun repairLikedOrder(
+        newestFirst: List<String>,
+        settings: Settings = Settings.shared,
+    ) = remoteSyncGate.withLock {
+        if (Settings.shared !== settings || settings.metroLoopLikedOrderRepaired) return@withLock
+        val waiting = pendingVotes().filterValues { it == SongVote.LIKE }.keys
+        val order = likedSongRecency.value
+        val repaired = placeWaitingLikesByDate(order, waiting, newestFirst)
+        if (repaired != order) {
+            _likedSongRecency.value = repaired
+            if (!settings.likedSongsOrderCustomized) updateLikedSongs(_likedSongsFlow.value.inOrderOf(repaired))
+            saveLikedSongs()
+        }
+        settings.metroLoopLikedOrderRepaired = true
     }
 
     fun refreshFromSettings() =
@@ -235,7 +278,11 @@ object SongLikeState {
         _likedSongRecency.update { recency ->
             val retained = recency.filter { it in ids }
             val retainedIds = retained.toHashSet()
-            ids.filterNot { it in retainedIds } + retained
+            // MetroLoop: T156 only likes made here (added on top) go to the front; others take their place in the list
+            val madeHere = ids.takeWhile { it !in retainedIds }
+            val placed = (madeHere + retained).toHashSet()
+            val atTheEnd = ids.reversed().takeWhile { it !in placed }.asReversed()
+            madeHere + placeByNeighbors(retained, ids - placed - atTheEnd.toSet(), ids.toList()) + atTheEnd
         }
     }
 
@@ -615,27 +662,35 @@ object SongLikeState {
         pending.entries.removeAll { (id, vote) ->
             (vote == SongVote.LIKE && id in remoteIds) || (vote == SongVote.INDIFFERENT && id !in remoteIds)
         }
-        // MetroLoop: T121 read after the account's confirmed likes leave the pending list, so they take the account's place.
-        val locallyLikedIds = pending.filterValues { it == SongVote.LIKE }.keys + activeRefresh?.likedIds.orEmpty()
         savePendingVotes(pending)
         songs.filter { pending[it.id] == null }.forEach { removeDislike(it.id, sync = false) }
-        val pendingLikes = _likedSongsFlow.value.filter { it.isLocal || pending[it.id] == SongVote.LIKE }
-        val reconciledRemote = (pendingLikes + songs.filter { pending[it.id] == null }).distinctBy(SongItem::id)
         val snapshotIds = localSnapshot.mapTo(hashSetOf(), SongItem::id)
+        // MetroLoop: T156 songs the account's list lacks (a like it hasn't confirmed, a local file, an import) keep the
+        // place beside their neighbors. They used to go on top at every sync, and one it never lists stayed there.
+        val pendingLikes = _likedSongsFlow.value.filter { it.isLocal || pending[it.id] == SongVote.LIKE }
+        val addedMeanwhile = _likedSongsFlow.value.filter { !accountChanged && it.id !in snapshotIds }
+        val reconciledRemote =
+            (pendingLikes + songs.filter { pending[it.id] == null }).distinctBy(SongItem::id).let { known ->
+                val order =
+                    placeByNeighbors(
+                        songs.filter { pending[it.id] == null }.map(SongItem::id),
+                        (pendingLikes + addedMeanwhile).map(SongItem::id),
+                        likedSongRecency.value,
+                    )
+                (known + addedMeanwhile).distinctBy(SongItem::id).inOrderOf(order)
+            }
+        // Likes made here while the account's list was loading are the newest: they are the first ones in the order.
+        val likedMeanwhile = activeRefresh?.likedIds
         val concurrentLikes =
             likedSongRecency.value
-                .filter { it !in snapshotIds || it in locallyLikedIds }
+                .takeWhile { if (likedMeanwhile != null) it in likedMeanwhile else it !in snapshotIds }
                 .takeUnless { accountChanged }
                 .orEmpty()
         _likedSongRecency.value =
             if (accountChanged) {
                 reconciledRemote
             } else {
-                reconcileLikedSongsAfterRefresh(
-                    localSnapshot,
-                    _likedSongsFlow.value,
-                    reconciledRemote,
-                )
+                reconciledRemote.filterNot { it.id in snapshotIds && it.id !in likedSongIds.value }
             }.map(SongItem::id)
         val concurrentIds = concurrentLikes.toHashSet()
         _likedSongRecency.update { recency -> concurrentLikes + recency.filterNot { it in concurrentIds } }
@@ -656,7 +711,7 @@ object SongLikeState {
                 }
 
                 else -> {
-                    reconcileLikedSongsAfterRefresh(localSnapshot, _likedSongsFlow.value, reconciledRemote)
+                    reconciledRemote.inOrderOf(likedSongRecency.value) // MetroLoop: T156
                 }
             },
         )
@@ -955,7 +1010,7 @@ object SongLikeState {
             saveLikedSongs()
         }
         val votes = acknowledged.filterNot(SongItem::isLocal).associate { it.id to SongVote.LIKE }
-        if (votes.isNotEmpty()) queueVotes(votes, sync = false)
+        if (votes.isNotEmpty()) queueVotes(votes, sync = false, imported = true) // MetroLoop: T156
     }
 
     fun removeLike(songId: String): Boolean = removeLikes(listOf(songId)) > 0
@@ -1075,6 +1130,7 @@ object SongLikeState {
     private fun queueVotes(
         votes: Map<String, SongVote>,
         sync: Boolean = true,
+        imported: Boolean = false, // MetroLoop: T156 an import is not a like made just now
     ) {
         if (votes.isEmpty()) return
         remoteSyncGate.withLock {
@@ -1085,7 +1141,7 @@ object SongLikeState {
                 votes.forEach { (id, vote) ->
                     if (vote == SongVote.LIKE) {
                         refresh.removedIds.remove(id)
-                        refresh.likedIds.add(id)
+                        if (!imported) refresh.likedIds.add(id)
                     } else {
                         refresh.removedIds.add(id)
                         refresh.likedIds.remove(id)
