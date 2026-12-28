@@ -2018,6 +2018,38 @@ class HomePicksTest {
         }
 
     @Test
+    fun aMoveAfterMidnightWorksOnTheShownPicksAndComingBackMakesTheNewDay() =
+        runTest {
+            configureRealistic()
+            now = LocalDateTime(2026, 12, 10, 23, 50).toInstant(zone)
+            picks.refresh()
+
+            now = LocalDateTime(2026, 12, 11, 0, 14).toInstant(zone)
+            assertEquals(WebMoveResult.MOVED, picks.goTo(ArtistItem("UCdeep1", "Deep 1", null)))
+            assertEquals(
+                "UCdeep1",
+                picks.state.value.web
+                    ?.centre
+                    ?.id,
+            )
+            val shown =
+                picks.state.value.mix
+                    ?.leaderId
+            val other =
+                picks.state.value.leaders
+                    .first { it.id != shown }
+            picks.lead(other.id)
+            assertEquals(
+                other.id,
+                picks.state.value.mix
+                    ?.leaderId,
+            )
+
+            picks.refreshIfNewDay()
+            assertEquals(LocalDate(2026, 12, 11), picks.state.value.day)
+        }
+
+    @Test
     fun aFailedFactsOnANewDayKeepsYesterdaysPicks() =
         runTest {
             configureRealistic()
@@ -2203,6 +2235,7 @@ class HomePicksTest {
     fun aFailedSongDetailsLeavesTheWebUnsettled() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             source.fail = { it.startsWith("details:") }
             picks.refresh()
 
@@ -2235,7 +2268,6 @@ class HomePicksTest {
             assertNotNull(liked)
             val favouriteId = assertNotNull(liked.favouriteId)
             val favouriteName = liked.artist.orEmpty()
-            startAtTheTopArtist()
 
             BlockedContent.blockArtist(favouriteId, favouriteName)
             picks.refresh()
@@ -2407,6 +2439,7 @@ class HomePicksTest {
     fun webTriesNextStartArtistWhenFirstHasNoSimilar() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             source.pages["UCleader1"] =
                 page(
                     ArtistItem("UCleader1", "Leader One", null),
@@ -2439,7 +2472,6 @@ class HomePicksTest {
                     similar = listOf(ArtistItem("UCbackNear", "Back Near", null)),
                 )
 
-            startAtTheTopArtist()
             picks.refresh()
 
             assertNull(picks.state.value.web)
@@ -2450,6 +2482,7 @@ class HomePicksTest {
     fun goToArtistWithNoSimilarKeepsCurrentWebAndReturnsNoSimilar() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             picks.refresh()
             val before = assertNotNull(picks.state.value.web)
             assertEquals("UCleader1", before.centre.id)
@@ -2468,6 +2501,7 @@ class HomePicksTest {
     fun theWebStatePublishesTheArtistsVisitedToday() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             picks.refresh()
             assertEquals(emptyList<String>(), picks.state.value.visited)
 
@@ -2482,7 +2516,6 @@ class HomePicksTest {
             picks.refresh()
             assertEquals(listOf("UCdeep1"), picks.state.value.visited)
         }
-            startAtTheTopArtist()
 
     @Test
     fun prefetchAsksForTheFiveOuterPagesOnce() =
@@ -2501,7 +2534,6 @@ class HomePicksTest {
                 assertEquals(1, source.calls.count { it == "artist:$id" }, "page for $id asked once")
                 assertEquals(1, source.calls.count { it == "details:$id-pop" }, "details for $id asked once")
             }
-            startAtTheTopArtist()
             picks.prefetchWeb()
             runCurrent()
             outer.forEach { id ->

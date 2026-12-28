@@ -442,6 +442,15 @@ class HomePicks(
         }
     }
 
+    /**
+     * For an app that comes back to the front: when the shown picks are from an earlier day, make today's. Until then
+     * they stay fully usable, so an app left open over midnight never has dead taps.
+     */
+    suspend fun refreshIfNewDay() {
+        val shown = _state.value.day ?: return
+        if (shown.toEpochDays() < localDay().toEpochDays()) refresh()
+    }
+
     /** The Try again button: the owner asks, so the thirty-minute pause after a failed request does not hold it back. */
     suspend fun tryAgain() {
         synchronized(memory) { failedAt.clear() }
@@ -453,12 +462,18 @@ class HomePicks(
         if (settings.metroLoopHomeStyle == HomeStyle.METROLIST) return
         withContext(dispatcher) {
             val record = currentRecord() ?: return@withContext
+            if (record.leaders.none { it.id == artistId }) return@withContext
             if (record.day.toEpochDays() < localDay().toEpochDays()) {
+                // Yesterday's page: show the mix it already has and ask for nothing old. Without one, make today's picks.
                 cancelMixRetries()
                 cancelTodayRetries()
+                if (artistId in record.mixes) {
+                    commit { it.copy(leaderId = artistId) }
+                } else {
+                    refresh()
+                }
                 return@withContext
             }
-            if (record.leaders.none { it.id == artistId }) return@withContext
             val ask = askFor(record)
             val epoch = bumpEpoch(EPOCH_MIX)
             val started =
@@ -532,7 +547,6 @@ class HomePicks(
                 var result = WebMoveResult.FAILED
                 try {
                     val record = currentRecord() ?: return@withContext result
-                    if (record.day.toEpochDays() < localDay().toEpochDays()) return@withContext result
                     val ask = askFor(record)
                     ensurePageCache(ask)
                     val epoch = bumpEpoch(EPOCH_WEB)

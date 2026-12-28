@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.android.LocalAppAccountButton
@@ -130,6 +131,11 @@ fun HomeARoute(
         picksSettled = true
         // MetroLoop: T113 Search is read ahead once Home itself is done, so it is there when its tab is tapped.
         if (online && prefetchContext.webPrefetchAllowed()) ExploreHolder.readAhead(prefetchContext)
+    }
+    // MetroLoop: T157 an app left open over midnight makes the new day's picks when it comes back to the front.
+    LifecycleResumeEffect(picks) {
+        HomePicksHolder.launch { picks.refreshIfNewDay() }
+        onPauseOrDispose {}
     }
     // busy covers the whole refresh, including the quiet work after `loading` ends, so the line cannot flash before it is over.
     val busy by picks.busy.collectAsState()
