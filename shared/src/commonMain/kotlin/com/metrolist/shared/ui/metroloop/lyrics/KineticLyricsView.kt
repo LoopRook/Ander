@@ -43,6 +43,7 @@ import com.metrolist.shared.settings.MetroLoopLyricsStyle
 import com.metrolist.shared.settings.MetroLoopToggle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
+import com.metrolist.shared.ui.metroloop.background.LocalCanvasPicture
 import com.metrolist.shared.ui.metroloop.lyrics.core.rememberAtPosition
 import com.metrolist.shared.ui.metroloop.lyrics.kinetic.KineticBlock
 import com.metrolist.shared.ui.metroloop.lyrics.kinetic.KineticStage
@@ -153,7 +154,7 @@ internal fun KineticLyricsView(params: LyricsHostParams) {
     val reducedMotion = rememberReducedMotion() || motionScale == 0f
     val platformBlur = supportsNativeBlur()
     val artworkUrl = uiState.currentSong?.displayThumbnail
-    val palette = rememberKineticPalette(artworkUrl, reducedMotion)
+    val palette = rememberKineticPalette(LocalCanvasPicture.current ?: artworkUrl, reducedMotion)
 
     // Long press shares the line through the same platform action Metrolist's own view uses (null where there is none).
     val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
