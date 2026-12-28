@@ -1301,7 +1301,7 @@ class HomePicks(
         visited: List<String>,
         now: Long,
     ) {
-        val candidates = webStartCandidates(facts)
+        val candidates = webStartCandidates(facts, ask.day)
         if (candidates.isEmpty()) {
             commitWeb(ask, epoch, null, null, settled = true, visited = visited, similar = emptyMap())
             return

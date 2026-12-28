@@ -109,6 +109,11 @@ class HomePicksTest {
             }
         }
 
+    /** The web's start takes turns by date; on this one it is the most played artist. */
+    private fun startAtTheTopArtist() {
+        now = LocalDateTime(2026, 12, 11, 10, 0).toInstant(zone)
+    }
+
     @Test
     fun picksChangeOnceADay() =
         runTest {
@@ -1923,6 +1928,7 @@ class HomePicksTest {
     fun aSecondArtistSharingTheFirstArtistsSongGetsADifferentSample() =
         runTest {
             configureRealistic()
+            startAtTheTopArtist()
             val near = (1..3).map { ArtistItem("UCnear$it", "Near $it", null) }
             val shared = song("shared-hit", "Shared Hit", "UCleader1", "Leader One", duration = 200)
             val leaderOwn = song("leader1-own", "Leader Own", "UCleader1", "Leader One", duration = 200)
@@ -2229,6 +2235,7 @@ class HomePicksTest {
             assertNotNull(liked)
             val favouriteId = assertNotNull(liked.favouriteId)
             val favouriteName = liked.artist.orEmpty()
+            startAtTheTopArtist()
 
             BlockedContent.blockArtist(favouriteId, favouriteName)
             picks.refresh()
@@ -2432,6 +2439,7 @@ class HomePicksTest {
                     similar = listOf(ArtistItem("UCbackNear", "Back Near", null)),
                 )
 
+            startAtTheTopArtist()
             picks.refresh()
 
             assertNull(picks.state.value.web)
@@ -2474,6 +2482,7 @@ class HomePicksTest {
             picks.refresh()
             assertEquals(listOf("UCdeep1"), picks.state.value.visited)
         }
+            startAtTheTopArtist()
 
     @Test
     fun prefetchAsksForTheFiveOuterPagesOnce() =
@@ -2492,6 +2501,7 @@ class HomePicksTest {
                 assertEquals(1, source.calls.count { it == "artist:$id" }, "page for $id asked once")
                 assertEquals(1, source.calls.count { it == "details:$id-pop" }, "details for $id asked once")
             }
+            startAtTheTopArtist()
             picks.prefetchWeb()
             runCurrent()
             outer.forEach { id ->

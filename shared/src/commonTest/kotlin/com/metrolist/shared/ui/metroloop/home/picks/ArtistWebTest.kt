@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.metroloop.home.picks
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -16,16 +17,23 @@ import kotlin.test.assertTrue
 
 class ArtistWebTest {
     @Test
-    fun theWebStartsAtTheMostPlayedArtist() {
+    fun theWebStartChangesDailyAmongTheTopFive() {
         val artists =
             (1..20).map { rank ->
                 KnownArtist("UC$rank", "Artist $rank", null, plays90 = rank, songsPlayed90 = rank / 3, likedSongs = 0)
             } + KnownArtist("", "No page", null, plays90 = 50, songsPlayed90 = 9, likedSongs = 0)
         val facts = ListeningFacts(emptyList(), artists, null)
-        assertEquals("UC20", webStart(facts)?.id)
+        val top = setOf("UC20", "UC19", "UC18", "UC17", "UC16")
+        val days = (10..14).map { webStartCandidates(facts, LocalDate(2026, 12, it)).map { artist -> artist.id } }
+        assertEquals(top, days.map { it.first() }.toSet(), "five days start at each of the top five once")
+        // A failed page falls back to the leader who would be next.
+        days.zipWithNext { today, tomorrow -> assertEquals(today[1], tomorrow[0]) }
+        days.forEach { assertEquals(3, it.toSet().size) }
 
-        assertNull(webStart(ListeningFacts(emptyList(), emptyList(), null)))
-        assertNull(webStart(ListeningFacts(emptyList(), listOf(KnownArtist("", "No page", null, 9, 3, 0)), null)))
+        val two = ListeningFacts(emptyList(), artists.take(2), null)
+        val first = webStartCandidates(two, LocalDate(2026, 12, 10)).map { it.id }
+        assertEquals(first.reversed(), webStartCandidates(two, LocalDate(2026, 12, 11)).map { it.id })
+        assertEquals(emptyList(), webStartCandidates(ListeningFacts(emptyList(), emptyList(), null), LocalDate(2026, 12, 10)))
     }
 
     @Test
