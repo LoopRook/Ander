@@ -2,6 +2,8 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -151,6 +153,8 @@ fun LyricsContrastScrim(
         val contrastBackgrounds = if (lightText) backgrounds else listOf(Color.Black)
         val alpha = lyricsContrastScrimAlpha(textColor, contrastBackgrounds)
         val scrimColor = if (lightText) Color.Black else Color.White
-        if (alpha > 0f) Box(Modifier.fillMaxSize().background(scrimColor.copy(alpha = alpha)))
+        // MetroLoop: T156 over a gradient the shade changes in step with the gradient's own half-second fade, not at once.
+        val shade by animateFloatAsState(alpha, if (artworkUrl == null) tween(500) else snap())
+        if (shade > 0f) Box(Modifier.fillMaxSize().background(scrimColor.copy(alpha = shade)))
     }
 }
