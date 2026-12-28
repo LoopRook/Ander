@@ -184,7 +184,7 @@ internal fun StatisticsPage(
 ) {
     val kit = rememberPageKit(look, state.artists.firstOrNull()?.thumbnailUrl)
     val list = rememberLazyListState()
-    val dates = statisticsDates(state)
+    val dates = statisticsDates(state.period, state.dateRange, state.mode)
     PageBackground(kit) {
         PullToRefresh(state.isLoading, list.canScrollBackward, actions.refresh) {
             PageList(kit, list, bottom, Modifier.alpha(if (state.isLoading && state.hasLoaded) 0.7f else 1f)) {
@@ -210,7 +210,7 @@ internal fun StatisticsPage(
                                 ) { actions.period(period) }
                             },
                         )
-                        DatesLine(kit, statisticsPeriodLine(state), state, actions)
+                        DatesLine(kit, statisticsPeriodLine(state.period, state.dateRange, state.mode), state, actions)
                     }
                 }
                 state.errorMessage?.let { message ->
@@ -455,12 +455,16 @@ private fun Tick(shown: Boolean) {
 }
 
 /** The first and last day the numbers are of; null for everything. */
-internal fun statisticsDates(state: StatisticsUiState): StatisticsDateRange? {
-    state.dateRange?.let { return it }
-    if (state.period == StatisticsPeriod.ALL) return null
-    if (state.mode == StatisticsPeriodMode.CALENDAR) return state.period.calendarRange()
+internal fun statisticsDates(
+    period: StatisticsPeriod,
+    dateRange: StatisticsDateRange?,
+    mode: StatisticsPeriodMode,
+): StatisticsDateRange? {
+    if (dateRange != null) return dateRange
+    if (period == StatisticsPeriod.ALL) return null
+    if (mode == StatisticsPeriodMode.CALENDAR) return period.calendarRange()
     val zone = TimeZoneContext.System.currentTimeZone()
-    val (start, end) = state.period.epochRange()
+    val (start, end) = period.epochRange()
     return StatisticsDateRange(
         Instant.fromEpochMilliseconds(start).toLocalDateTime(zone).date,
         Instant.fromEpochMilliseconds(end).toLocalDateTime(zone).date,
@@ -469,8 +473,12 @@ internal fun statisticsDates(state: StatisticsUiState): StatisticsDateRange? {
 
 /** "Dec 21 to Dec 27", with the year where it is not this one. */
 @Composable
-fun statisticsPeriodLine(state: StatisticsUiState): String {
-    val range = statisticsDates(state) ?: return periodLabel(StatisticsPeriod.ALL)
+fun statisticsPeriodLine(
+    period: StatisticsPeriod,
+    dateRange: StatisticsDateRange?,
+    mode: StatisticsPeriodMode,
+): String {
+    val range = statisticsDates(period, dateRange, mode) ?: return periodLabel(StatisticsPeriod.ALL)
     val from = shortDate(range.start)
     return if (range.start == range.end) from else stringResource(Res.string.metroloop_stats_range, from, shortDate(range.end))
 }

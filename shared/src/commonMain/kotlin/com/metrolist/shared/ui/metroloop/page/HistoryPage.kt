@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -156,6 +157,8 @@ fun HistoryPage(
             modifier = modifier,
         )
     }
+    // Mural: the open day's songs stand on its band, whose color is found once for all of them.
+    val openWash = days?.drop(1)?.firstOrNull { it.key == open && !kit.slate }?.let { dayWash(kit, it) }
     // A day that opens above the panel that was tapped is brought into view.
     KeepOpenDayInView(kit, list, open, state.daySongs)
     PageList(kit, list, state.bottom) {
@@ -214,7 +217,7 @@ fun HistoryPage(
                 if (kit.slate) {
                     slateDays(kit, rest, names, open, state, actions, row) { open = it }
                 } else {
-                    muralDays(kit, rest, names, open, state, actions, row) { open = it }
+                    muralDays(kit, rest, names, open, openWash ?: kit.look.background, state, actions, row) { open = it }
                 }
             }
 
@@ -313,6 +316,7 @@ private fun LazyListScope.muralDays(
     days: List<HistoryDay>,
     names: Map<String, String>,
     open: String?,
+    wash: Color,
     state: HistoryPageState,
     actions: HistoryPageActions,
     row: @Composable (HistoryEntryUi, HistoryDay?, Boolean, Modifier, PageKit) -> Unit,
@@ -329,7 +333,6 @@ private fun LazyListScope.muralDays(
         if (shown) {
             val songs = state.daySongs[day.key].orEmpty()
             itemsIndexed(songs, key = { _, entry -> entry.id }, contentType = { _, _ -> "band_song" }) { _, entry ->
-                val wash = dayWash(kit, day)
                 val onWash =
                     remember(
                         kit,
@@ -339,7 +342,7 @@ private fun LazyListScope.muralDays(
             }
             item(key = "rest_${day.key}", contentType = "band_rest") {
                 val left = day.count - songs.size
-                Box(Modifier.fillMaxWidth().background(dayWash(kit, day)).heightIn(min = 16.dp)) {
+                Box(Modifier.fillMaxWidth().background(wash).heightIn(min = 16.dp)) {
                     if (left > 0 && songs.isNotEmpty()) {
                         PagePill(
                             kit,

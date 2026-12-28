@@ -126,7 +126,8 @@ class PlayHistoryRepository(
         }
 
     // MetroLoop: T155
-    suspend fun getHistoryOutline(): List<HistoryOutlineRow> = database.visibleHistoryOutline(catalogArtistIds = true)
+    suspend fun getHistoryOutline(limit: Int?): List<HistoryOutlineRow> =
+        database.visibleHistoryOutline(catalogArtistIds = true, limit = limit)
 
     suspend fun getHistoryIds(query: String): Set<Long> = database.visibleHistoryIds(query, catalogArtistIds = true)
 

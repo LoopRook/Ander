@@ -22,7 +22,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 data class HistoryUiState(
     val entries: List<HistoryEntry> = emptyList(),
@@ -53,7 +56,8 @@ class HistoryViewModel internal constructor(
     private val sync: suspend () -> Boolean,
     private val canDeleteRemote: () -> Boolean,
     private val applicationScope: CoroutineScope,
-    private val readOutline: suspend () -> List<HistoryMark> = { emptyList() }, // MetroLoop: T155
+    private val readOutline: suspend (Int?) -> List<HistoryMark> = { emptyList() }, // MetroLoop: T155
+    private val now: () -> Long = System::currentTimeMillis, // MetroLoop: T155
 ) : ViewModel() {
     constructor(repository: PlayHistoryRepository, applicationScope: CoroutineScope) : this(
         repository::getHistoryPage,
@@ -63,7 +67,7 @@ class HistoryViewModel internal constructor(
         repository::syncFromYouTubeHistory,
         { GlobalYouTubeRepository.instance.isHistorySyncEnabled() },
         applicationScope,
-        { repository.getHistoryOutline().map { HistoryMark(it.artists, it.playedAt, it.thumbnailUrl) } }, // MetroLoop: T155
+        { limit -> repository.getHistoryOutline(limit).map { HistoryMark(it.artists, it.playedAt, it.thumbnailUrl) } }, // MetroLoop: T155
     )
 
     private val _uiState = MutableStateFlow(HistoryUiState())
@@ -77,6 +81,7 @@ class HistoryViewModel internal constructor(
     // MetroLoop: T155 how many songs of each day the page shows; only read while the page is drawn in Mural or Slate
     private var showsDays = false
     private val dayLimits = mutableMapOf<String, Int>()
+    private var dayLimitsDate: LocalDate? = null
     private var dayJob: Job? = null
 
     init {
@@ -97,18 +102,23 @@ class HistoryViewModel internal constructor(
         // Offset pages can overlap when playback inserts a newer history row.
         val uniqueEntries = entries.distinctBy(HistoryEntry::id)
         val rows = withContext(Dispatchers.Default) { uniqueEntries.map { it.toUi() } }
-        val days = readDays() // MetroLoop: T155
-        _uiState.value =
-            _uiState.value.copy(
-                days = days?.first,
-                daySongs = days?.second.orEmpty(),
-                entries = uniqueEntries,
-                displayedEntries = uniqueEntries,
-                uiEntries = rows,
-                uiDisplayedEntries = rows,
-                hasMore = hasMore,
-                isLoading = false,
-            )
+
+        fun show(days: Pair<List<HistoryDay>, Map<String, List<HistoryEntryUi>>>?) {
+            _uiState.value =
+                _uiState.value.copy(
+                    days = days?.first,
+                    daySongs = days?.second.orEmpty(),
+                    entries = uniqueEntries,
+                    displayedEntries = uniqueEntries,
+                    uiEntries = rows,
+                    uiDisplayedEntries = rows,
+                    hasMore = hasMore,
+                    isLoading = false,
+                )
+        }
+        // MetroLoop: T155 reading a long history takes a while, so an empty page starts with its newest days
+        if (_uiState.value.days == null) readDays(OUTLINE_FIRST)?.let(::show)
+        show(readDays())
     }
 
     private fun HistoryEntry.toUi() =
@@ -127,15 +137,24 @@ class HistoryViewModel internal constructor(
             hasEstimatedDate = source == "YOUTUBE" && playTimeMs == null,
         )
 
-    // MetroLoop: T155 the days with the songs shown of each, only for the whole history, newest first
-    private suspend fun readDays(): Pair<List<HistoryDay>, Map<String, List<HistoryEntryUi>>>? {
+    // MetroLoop: T155 the days with the songs shown of each, only for the whole history, newest first; with [limit], the days
+    // that are complete within that many songs, or null where that leaves none or is everything anyway
+    private suspend fun readDays(limit: Int? = null): Pair<List<HistoryDay>, Map<String, List<HistoryEntryUi>>>? {
         val state = _uiState.value
         if (!showsDays || !state.showsWholeHistory) return null
-        val marks = readOutline()
-        val days =
-            withContext(Dispatchers.Default) {
-                historyDays(marks, System.currentTimeMillis(), TimeZoneContext.System.currentTimeZone())
-            }
+        val marks = readOutline(limit)
+        if (limit != null && marks.size < limit) return null
+        val nowMs = now()
+        val zone = TimeZoneContext.System.currentTimeZone()
+        val found = withContext(Dispatchers.Default) { historyDays(marks, nowMs, zone) }
+        val days = if (limit == null) found else found.dropLast(1)
+        if (limit != null && days.isEmpty()) return null
+        // "Today" is another day after midnight. A day that is open keeps its first songs, so it is never left empty.
+        val today = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(zone).date
+        if (today != dayLimitsDate) {
+            dayLimits.keys.toList().forEach { dayLimits[it] = HISTORY_DAY_FIRST }
+            dayLimitsDate = today
+        }
         days.firstOrNull()?.let { newest -> dayLimits.getOrPut(newest.key) { HISTORY_DAY_FIRST } }
         return days to days.mapNotNull { day -> dayLimits[day.key]?.let { day.key to readDay(day, it) } }.toMap()
     }
@@ -349,6 +368,9 @@ class HistoryViewModel internal constructor(
 
 /** MetroLoop: T155 how many songs of the newest day, or of a day just opened, stand on the page. */
 const val HISTORY_DAY_FIRST = 4
+
+/** MetroLoop: T155 how many songs are looked at for the days that show first. */
+internal const val OUTLINE_FIRST = 500
 
 private val HistoryUiState.showsWholeHistory: Boolean
     get() = query.isBlank() && sortMode == HistorySortMode.DATE_LISTENED && sortDirection == SortDirection.DESCENDING

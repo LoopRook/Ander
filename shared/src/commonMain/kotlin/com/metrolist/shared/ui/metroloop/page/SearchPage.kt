@@ -349,7 +349,7 @@ internal fun SearchResultsPage(
                 }
                 part.more?.let { more ->
                     item(key = "${group}_more", contentType = OnSheet(group, "link")) {
-                        PageLink(kit, stringResource(Res.string.metroloop_page_more_of, part.title.lowercase()), more)
+                        PageLink(kit, stringResource(Res.string.metroloop_page_more_of, part.title), more)
                     }
                 }
             }

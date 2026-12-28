@@ -361,7 +361,7 @@ fun StatisticsScreen(
                     contentPadding = PaddingValues(bottom = bottomContentPadding),
                     onArtistVisible = onArtistVisible,
                     artistLookupGeneration = artistLookupGeneration,
-                    period = statisticsPeriodLine(state), // MetroLoop: T155
+                    period = statisticsPeriodLine(state.period, state.dateRange, state.mode), // MetroLoop: T155
                 )
             } else if (pageLook != null) {
                 // MetroLoop: T155

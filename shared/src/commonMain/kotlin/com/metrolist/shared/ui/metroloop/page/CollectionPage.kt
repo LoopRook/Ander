@@ -40,6 +40,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -342,7 +344,8 @@ internal fun CollectionSongRow(
                         UnavailableSongTaps.tapped()
                     }
                 },
-            ).heightIn(min = if (kit.slate) 66.dp else 64.dp)
+            ).semantics { if (place.selected) selected = true }
+            .heightIn(min = if (kit.slate) 66.dp else 64.dp)
             .padding(start = if (kit.slate) 16.dp else 20.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

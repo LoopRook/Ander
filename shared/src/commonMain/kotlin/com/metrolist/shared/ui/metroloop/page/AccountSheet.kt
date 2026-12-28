@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_login_with_token
 import com.metrolist.shared.generated.resources.account_login_with_token_hint
@@ -78,6 +77,8 @@ class AccountSheetState(
     val name: String?,
     val line: String?,
     val picture: String?,
+    /** The app's version; home-style code never asks the build itself. */
+    val version: String,
 )
 
 /** Everything runs after the sheet has gone. */
@@ -148,7 +149,7 @@ fun AccountSheetContent(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                stringResource(Res.string.account_menu_title, BuildConfig.APP_VERSION),
+                stringResource(Res.string.account_menu_title, state.version),
                 style = kit.text(13f, kit.look.inkSoft),
                 textAlign = TextAlign.Center,
             )

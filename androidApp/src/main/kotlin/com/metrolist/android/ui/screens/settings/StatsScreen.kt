@@ -199,7 +199,7 @@ fun StatsDetailScreen(
         isLoading = uiState.isLoading,
         errorMessage = if (uiState.loadFailed) stringResource(Res.string.statistics_load_failed) else null,
         // MetroLoop: T155
-        period = statisticsPeriodLine(StatisticsUiState(period = uiState.period, dateRange = uiState.dateRange, mode = uiState.mode)),
+        period = statisticsPeriodLine(uiState.period, uiState.dateRange, uiState.mode),
     )
 }
 

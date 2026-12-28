@@ -1227,8 +1227,11 @@ suspend fun MusicDatabase.visibleHistoryIds(
         }
     }
 
-// MetroLoop: T155 the whole visible history, newest first, with only what the days of the History page show
-suspend fun MusicDatabase.visibleHistoryOutline(catalogArtistIds: Boolean = false): List<HistoryOutlineRow> =
+// MetroLoop: T155 the visible history, newest first, with only what the days of the History page show; all of it without [limit]
+suspend fun MusicDatabase.visibleHistoryOutline(
+    catalogArtistIds: Boolean = false,
+    limit: Int? = null,
+): List<HistoryOutlineRow> =
     withContext(Dispatchers.Default) {
         withHistoryStatExclusions {
             val accountKey = visibleHistoryAccountKey()
@@ -1242,7 +1245,8 @@ suspend fun MusicDatabase.visibleHistoryOutline(catalogArtistIds: Boolean = fals
                     "${latestHistorySongFilter(
                         null,
                         null,
-                    )} ORDER BY ${historyOrder(HistorySortMode.DATE_LISTENED, SortDirection.DESCENDING)}",
+                    )} ORDER BY ${historyOrder(HistorySortMode.DATE_LISTENED, SortDirection.DESCENDING)}" +
+                        limit?.let { " LIMIT $it" }.orEmpty(),
                     suffixArgs = listOf(accountKey, accountKey),
                 ),
             )

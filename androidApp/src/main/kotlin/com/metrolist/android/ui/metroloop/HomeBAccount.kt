@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.metrolist.android.ui.menu.MediaMenuBottomSheet
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.devtools_title
@@ -79,6 +80,7 @@ internal fun AccountSheet(
                     name = auth.accountName.takeIf(String::isNotBlank),
                     line = auth.accountChannelHandle.ifBlank { auth.accountEmail }.takeIf(String::isNotBlank),
                     picture = auth.accountThumbnail.takeIf(String::isNotBlank),
+                    version = BuildConfig.APP_VERSION,
                 ),
             actions =
                 AccountSheetActions(
