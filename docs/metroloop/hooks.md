@@ -457,6 +457,7 @@ Hook calls in the body (find them with `git grep -nE "mlScene|mlStyle|ml\." -- s
 | `mlScene.backgroundArtwork(...)` in place of `PlayerBackgroundArtwork(...)` in the BLURRED_ARTWORK branch (T129) | The blurred artwork background changes with the artwork, through the same effect and clock. At rest, and when no transition leads, it is `PlayerBackgroundArtwork` itself. |
 | `mlScene.immersiveArtwork(...)` | The expanded Immersive artwork layer, above the background and behind the controls. |
 | `artworkTransition = mlScene.fullBleedSource(...)` | Classic and the Ander effects on the FULLSCREEN cover. |
+| `mlBlend = rememberPlayerBlend(...)` around `platform.artworkCrossfade(...)`, `canvasLayers.landedSongId`, `canvasAlpha`, and in `CanvasLayers.updateCurrent` the `blendedOut` rule (T158) | A crossfade's end is held until the player shows the new song, so neither the cover nor the background colors fall back to the old song. A moving cover fades out through the crossfade over the still covers, and does not fade out a second time afterwards. |
 | `mlScene.deckInsets(...)` | Immersive keeps the room of the hidden status bar. |
 | `MetroLoopTopBar(...)` and `&& !mlScene.portrait` | MetroLoop top bar; Metrolist's is hidden in the MetroLoop layout. |
 | `mlScene.swipe(...)` plus `slideEnabled`, `onSwipeNavigate`, `fill` | Classic and the Ander effects replace the pane slide. See the note below. |

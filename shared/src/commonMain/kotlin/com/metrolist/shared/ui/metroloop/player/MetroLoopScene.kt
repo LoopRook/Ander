@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -71,6 +72,7 @@ import com.metrolist.shared.ui.metroloop.immersive.fullBleedTransitionSlotAvaila
 import com.metrolist.shared.ui.metroloop.immersive.immersiveCardHidden
 import com.metrolist.shared.ui.metroloop.immersive.immersiveCardTransitionActive
 import com.metrolist.shared.ui.metroloop.immersive.immersivePosterAlpha
+import com.metrolist.shared.ui.metroloop.immersive.rememberSlotThroughBlend
 import com.metrolist.shared.ui.metroloop.immersive.sidewaysArtWidthPx
 import com.metrolist.shared.ui.metroloop.immersive.swipeCompactSlot
 import com.metrolist.shared.ui.metroloop.layout.MetroLoopActionPlan
@@ -93,11 +95,13 @@ import com.metrolist.shared.ui.metroloop.motion.metroLoopBlurIn
 import com.metrolist.shared.ui.metroloop.title.metroLoopTitleTransform
 import com.metrolist.shared.ui.metroloop.transition.ArtworkChangeTracker
 import com.metrolist.shared.ui.metroloop.transition.MetroLoopArtworkTransition
+import com.metrolist.shared.ui.metroloop.transition.PlayerBlend
 import com.metrolist.shared.ui.metroloop.transition.SongChangeBackgroundArtwork
 import com.metrolist.shared.ui.metroloop.transition.SongChangeStage
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionEnabled
 import com.metrolist.shared.ui.metroloop.transition.artworkTransitionSlotAvailable
 import com.metrolist.shared.ui.metroloop.transition.changesWholeScreen
+import com.metrolist.shared.ui.metroloop.transition.posterAlphaInBlend
 import com.metrolist.shared.ui.metroloop.transition.swipeArtworkMode
 import com.metrolist.shared.ui.metroloop.transition.swipeVisualDirection
 import com.metrolist.shared.ui.player.CANVAS_CROSSFADE_DURATION_MS
@@ -302,7 +306,7 @@ internal class MetroLoopScene(
         isArtworkCover: Boolean,
         artworkReady: Boolean,
         positionFlow: StateFlow<Long>,
-        crossfade: PlayerArtworkCrossfade,
+        blend: PlayerBlend, // MetroLoop: T158
         windowSize: IntSize,
         navigationBarBottomPadding: Dp,
         titleTopPx: () -> Float,
@@ -316,11 +320,14 @@ internal class MetroLoopScene(
         val rootHeight = rootHeightPx().let { if (it > 0f) it else windowSize.height.toFloat() }
         val sideWidthPx = if (sideways) sideArtWidthPx(windowSize.width.toFloat(), rootHeight) else null // MetroLoop: T134
         // The poster steps aside once the animation is showing, so it never covers it.
-        val animationShown by animateFloatAsState(
-            if (animatedCoverReady && isArtworkCover) 1f else 0f,
-            tween(CANVAS_CROSSFADE_DURATION_MS),
-            label = "ImmersiveAnimationShown",
-        )
+        // MetroLoop: T158 after a blend the still cover of the new song is on screen, so it starts over from there.
+        val animationShown by key(blend.landedSongId) {
+            animateFloatAsState(
+                if (animatedCoverReady && isArtworkCover) 1f else 0f,
+                tween(CANVAS_CROSSFADE_DURATION_MS),
+                label = "ImmersiveAnimationShown",
+            )
+        }
         MetroLoopImmersiveArtworkLayer(
             immersive = player.immersive,
             source =
@@ -333,7 +340,7 @@ internal class MetroLoopScene(
                     positionFlow = positionFlow,
                 ),
             thumbnailUrl = thumbnailUrl,
-            crossfade = crossfade,
+            crossfade = blend.crossfade,
             artHeightPx =
                 expandedArtHeightPx(
                     titleTopPx = titleTopPx(),
@@ -345,7 +352,11 @@ internal class MetroLoopScene(
             // Only while an animated cover is on screen does the poster step aside. When the song changes to a
             // still the video is gone at once, so the poster is fully there at once, not fading in from nothing.
             // The card beside the queue has the video then, so the poster stands alone while it leaves (T134).
-            posterAlpha = { queueProgress?.let { 1f - it().coerceIn(0f, 1f) } ?: immersivePosterAlpha(isArtworkCover, animationShown) },
+            posterAlpha = {
+                queueProgress?.let { 1f - it().coerceIn(0f, 1f) }
+                    ?: posterAlphaInBlend(immersivePosterAlpha(isArtworkCover, animationShown), blend.leaving())
+            },
+            videoAlpha = { 1f - blend.leaving() },
             meltsIntoCover =
                 !sideways && player.liveBackgroundVisible && style.backgroundLook == LiveBackgroundLook.MIST &&
                     rememberMistShader() != null,
@@ -660,6 +671,7 @@ internal fun MetroLoopPlayer.scene(
     usesFullscreenThumbnail: Boolean,
     usesCanvasThumbnail: Boolean,
     canvasTall: Boolean,
+    blendRunning: Boolean, // MetroLoop: T158
 ): MetroLoopScene {
     val portrait = useMetroLoopPortraitLayout(style.phone, useLandscapeLayout, style.sideways)
     val castAvailable =
@@ -675,18 +687,25 @@ internal fun MetroLoopPlayer.scene(
     val transitionOn = artworkTransitionEnabled(contentActive, uiState.isLyricsVisible)
     // Video or animated cover on the playing, incoming or outgoing song keeps Metrolist's cover fade, for the stock
     // FULLSCREEN layer and for Immersive's expanded art alike.
-    val fullBleedSlot =
+    val slotOpen = { moving: Boolean, changeInvolvesMoving: Boolean ->
         fullBleedTransitionSlotAvailable(
             usesFullBleedArtwork = fullBleedLayerPresent(usesFullscreenThumbnail, immersiveCapable),
             hasArtwork = hasArtwork,
             isLandscape = useLandscapeLayout,
             lyricsVisible = uiState.isLyricsVisible,
             showVideoSurface = showVideoSurface,
-            animatedCoverPresent = movingCover,
+            animatedCoverPresent = moving,
             usesCanvasThumbnail = usesCanvasThumbnail,
             canvasTall = canvasTall,
-            changeInvolvesVideoCover = changeInvolvesMovingCover,
+            changeInvolvesVideoCover = changeInvolvesMoving,
             immersive = immersiveCapable, // MetroLoop: T134
+        )
+    }
+    val fullBleedSlot =
+        rememberSlotThroughBlend(
+            slotOpen = slotOpen(movingCover, changeInvolvesMovingCover),
+            slotOpenForStill = slotOpen(false, false),
+            blendRunning = blendRunning,
         )
     // Metrolist style and motion off keep the stock path, so only Classic and the Ander effects wrap the layer. The swipe gate
     // gets the same enabled input, so the render branch and the slide cannot disagree.

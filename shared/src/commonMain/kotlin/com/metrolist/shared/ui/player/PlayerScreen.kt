@@ -285,6 +285,7 @@ import com.metrolist.shared.ui.metroloop.player.rememberMetroLoopPlayer // Metro
 import com.metrolist.shared.ui.metroloop.player.rememberMetroLoopStyle // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.rememberSideways // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.player.scene // MetroLoop: T17 hooks
+import com.metrolist.shared.ui.metroloop.transition.rememberPlayerBlend // MetroLoop: T158
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -1841,7 +1842,17 @@ fun PlayerScreen(
                     !isFullscreen &&
                     ((useLandscapeLayout && !landscapeLyricsExpanded) || (!uiState.isLyricsVisible && !playerActionsAtBottom)) &&
                     !canvasMinimalUi
-            val artworkCrossfade = if (contentActive) platform.artworkCrossfade(currentSong?.id) else PlayerArtworkCrossfade()
+            // MetroLoop: T158 the blend's end is held until the player shows the new song, and a canvas takes part in the blend.
+            val mlBlend =
+                rememberPlayerBlend(
+                    displayedId = currentSong?.id,
+                    displayedUrl = currentSong?.thumbnail,
+                    crossfade = if (contentActive) platform.artworkCrossfade(currentSong?.id) else PlayerArtworkCrossfade(),
+                )
+            val artworkCrossfade = mlBlend.crossfade
+            val fullBleedArt = usesFullscreenThumbnail || ml.immersiveCapable // MetroLoop: T158
+            canvasLayers.landedSongId = mlBlend.landedSongId.takeIf { fullBleedArt } // MetroLoop: T158
+            val canvasAlpha = Modifier.graphicsLayer { alpha = if (fullBleedArt) 1f - mlBlend.leaving() else 1f } // MetroLoop: T158
             SideEffect { mixing = artworkCrossfade.isMix }
             val crossfadeNextArtworkUrl = artworkCrossfade.nextArtworkUrl
             val artworkCrossfadeProgress = artworkCrossfade.progressProvider
@@ -1916,6 +1927,7 @@ fun PlayerScreen(
                     usesFullscreenThumbnail = usesFullscreenThumbnail,
                     usesCanvasThumbnail = usesCanvasThumbnail,
                     canvasTall = currentCanvasLayer?.tall == true,
+                    blendRunning = mlBlend.running, // MetroLoop: T158
                 )
             // MetroLoop: T134 the Ander player inside the two-column layouts of a phone held sideways; null everywhere else.
             val mlSideways =
@@ -2071,11 +2083,14 @@ fun PlayerScreen(
                                 uiState = uiState,
                                 thumbnailUrl = currentSong?.displayThumbnail,
                                 showVideoSurface = showVideoSurface,
-                                animatedCoverReady = animatedCoverReady,
+                                // MetroLoop: T158 after a blend the old canvas is gone, so only the new one counts.
+                                animatedCoverReady =
+                                    animatedCoverReady &&
+                                        (mlBlend.landedSongId == null || currentCanvasLayer?.key in canvasLayers.ready),
                                 isArtworkCover = isArtworkCover,
                                 artworkReady = displaysPlayingSong && replacementArtworkReady,
                                 positionFlow = viewModel.currentPosition,
-                                crossfade = artworkCrossfade,
+                                blend = mlBlend, // MetroLoop: T158
                                 windowSize = windowSize,
                                 navigationBarBottomPadding = navigationBarBottomPadding,
                                 titleTopPx = { songTitleTopPx },
@@ -2123,7 +2138,7 @@ fun PlayerScreen(
                                                                     onError = { layer ->
                                                                         viewModel.retryMusicVideoCanvas(layer.songId, layer.url)
                                                                     },
-                                                                    modifier = modifier,
+                                                                    modifier = modifier.then(canvasAlpha), // MetroLoop: T158
                                                                     onFrame = onFrame,
                                                                 )
                                                             }
@@ -2174,7 +2189,8 @@ fun PlayerScreen(
                                         }
 
                                         if (canRenderCanvasThumbnail && renderAnimatedCover && !showVideoSurface) {
-                                            Box(Modifier.fillMaxSize()) {
+                                            // MetroLoop: T158 the canvas and its shade leave in a blend.
+                                            Box(Modifier.fillMaxSize().then(canvasAlpha)) {
                                                 canvasLayers.Render(
                                                     current = currentCanvasLayer,
                                                     playing = true,

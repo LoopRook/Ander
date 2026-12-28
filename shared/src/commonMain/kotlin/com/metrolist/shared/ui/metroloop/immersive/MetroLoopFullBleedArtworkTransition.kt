@@ -205,3 +205,24 @@ internal fun rememberVideoCoverChange(
     }
     return state.involvesVideo
 }
+
+private class SlotHolder {
+    var open = false
+}
+
+/**
+ * MetroLoop: T158. The slot for the full-bleed transition, kept through a blend that began on a still cover. Closing it when a
+ * song with a moving cover takes over would mount Metrolist's cover fade on the old cover, which the player still displays, so
+ * the old picture came back. [slotOpen] is the slot as the moving covers decide it, [slotOpenForStill] the same without them.
+ */
+@Composable
+internal fun rememberSlotThroughBlend(
+    slotOpen: Boolean,
+    slotOpenForStill: Boolean,
+    blendRunning: Boolean,
+): Boolean {
+    val previous = remember { SlotHolder() }
+    val open = slotOpen || (previous.open && blendRunning && slotOpenForStill)
+    SideEffect { previous.open = open }
+    return open
+}
