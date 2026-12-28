@@ -85,6 +85,7 @@ internal fun MetroLoopImmersiveArtworkLayer(
     // MetroLoop: T134 set on a phone held sideways: the art is this wide, as tall as the window, and fades toward the deck.
     sideWidthPx: Float? = null,
     modifier: Modifier = Modifier, // MetroLoop: T147 the resting poster moves or fades the whole layer
+    videoAlpha: () -> Float = { 1f }, // MetroLoop: T158 a blend fades the moving cover out over the still ones
 ) {
     val sideways = sideWidthPx != null
     val box =
@@ -132,8 +133,10 @@ internal fun MetroLoopImmersiveArtworkLayer(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
+                    .graphicsLayer {
+                        alpha = videoAlpha()
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }.drawWithContent {
                         drawContent()
                         if (meltsIntoCover) drawMeltFade() else drawFade(ImmersiveFade, ImmersiveSideFade.takeIf { sideways })
                     },

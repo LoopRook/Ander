@@ -43,6 +43,9 @@ internal class CanvasLayers {
     private var active by mutableStateOf<CanvasLayer?>(null)
     private var outgoing by mutableStateOf<CanvasLayer?>(null)
 
+    // MetroLoop: T158 the song on screen when it came in by a blend. The canvas before it has faded out in that blend.
+    var landedSongId: String? = null
+
     val isVisible: Boolean
         get() = active?.key in ready || outgoing?.key in ready
 
@@ -56,10 +59,11 @@ internal class CanvasLayers {
 
     fun updateCurrent(current: CanvasLayer?) {
         if (active?.key != current?.key) {
+            val blendedOut = landedSongId != null && active?.songId != landedSongId // MetroLoop: T158
             if (current == null || current.key in ready) {
-                outgoing = active?.takeIf { it.key in ready }
+                outgoing = active?.takeIf { it.key in ready && !blendedOut }
                 active = current
-            } else if (active?.key?.first != current.key.first) {
+            } else if (blendedOut || active?.key?.first != current.key.first) {
                 active = null
             }
         }

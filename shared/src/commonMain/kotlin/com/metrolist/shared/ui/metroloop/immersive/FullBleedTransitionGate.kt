@@ -131,6 +131,7 @@ internal class FullBleedContrastGate<C : Any> {
  *
  * - still to still: the transition runs.
  * - still to video: the slot is closed from the first composition of the change, so no effect session is started and then aborted.
+ *   Only a blend keeps it open until the player shows the new song ([rememberSlotThroughBlend], T158).
  * - video to still: the slot stays closed through Metrolist's own cover cross-fade ([VIDEO_COVER_FADE_HOLD_MS]), so the
  *   host does not replace that fade with a cut when the displayed song flips.
  * - video to video: Metrolist's cross-fade, as before.
