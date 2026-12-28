@@ -464,11 +464,13 @@ class HomePicks(
             val record = currentRecord() ?: return@withContext
             if (record.leaders.none { it.id == artistId }) return@withContext
             if (record.day.toEpochDays() < localDay().toEpochDays()) {
-                // Yesterday's page: show the mix it already has and ask for nothing old. Without one, make today's picks.
+                // Yesterday's page: show a finished mix and ask for nothing old. Otherwise make today's picks, as nothing
+                // would ever finish an old one.
                 cancelMixRetries()
                 cancelTodayRetries()
-                if (artistId in record.mixes) {
-                    commit { it.copy(leaderId = artistId) }
+                if (artistId in record.mixSettled) {
+                    // Not onto a newer record that a refresh saved meanwhile.
+                    commit { current -> current.takeIf { it.day == record.day }?.copy(leaderId = artistId) }
                 } else {
                     refresh()
                 }
@@ -1329,7 +1331,7 @@ class HomePicks(
                 continue
             }
             val shelf = page.toShelf(centre)
-            val web = webStop(centre, shelf.similar, facts, visited)
+            val web = webStop(centre, shelf.similar, facts, visited, fallback = start != candidates.first())
             if (web.around.isEmpty()) continue
             val sample = sampleFor(shelf.songs, facts, now)
             commitWeb(ask, epoch, web, sample.sample, sample.settled, visited, shelf.similar.associate { it.id to start.name })

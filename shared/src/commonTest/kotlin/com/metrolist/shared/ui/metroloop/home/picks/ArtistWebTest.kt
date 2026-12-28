@@ -37,6 +37,22 @@ class ArtistWebTest {
     }
 
     @Test
+    fun theWebNeverStartsAtTheDaysMixLeader() {
+        // With a single leader both can only be that artist.
+        for (count in 2..5) {
+            val artists = (1..count).map { KnownArtist("UC$it", "Artist $it", null, plays90 = it + 3, songsPlayed90 = 1, likedSongs = 0) }
+            val facts = ListeningFacts(emptyList(), artists, null)
+            for (offset in 0L..60L) {
+                val day = LocalDate.fromEpochDays(LocalDate(2026, 12, 1).toEpochDays() + offset)
+                assertTrue(
+                    webStartCandidates(facts, day).first() != leaderOfTheDay(mixLeaders(facts), day),
+                    "$count leaders on $day",
+                )
+            }
+        }
+    }
+
+    @Test
     fun atMostOneFavouriteAround() {
         val favourites =
             listOf(

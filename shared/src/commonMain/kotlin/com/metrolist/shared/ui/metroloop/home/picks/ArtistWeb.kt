@@ -18,7 +18,7 @@ private const val AROUND_SIZE = 5
 private const val WEB_START_POOL = 5
 
 /** Keeps the day's start artist off the day's mix leader, which [leaderOfTheDay] takes from the same leaders. */
-private const val WEB_START_OFFSET = 2
+private const val WEB_START_OFFSET = 1
 
 /** How many start candidates the web tries when an artist's page has no usable similar artists. */
 internal const val WEB_START_TRIES = 3
@@ -78,6 +78,8 @@ fun webStop(
     similar: List<ArtistItem>,
     facts: ListeningFacts,
     visited: List<String>,
+    /** True when [centre] stands in because the day's own start artist could not be used. */
+    fallback: Boolean = false,
 ): WebStop {
     val seen = visited.toHashSet()
     val leaderIds = mixLeaders(facts).mapTo(HashSet()) { it.id }
@@ -97,11 +99,11 @@ fun webStop(
         around += artist
         if (around.size == AROUND_SIZE) break
     }
-    // "You play them most" is only true when the centre really is the most played artist. A later start candidate (the
-    // first page failed or had no similar artists) and a start at a liked artist are not that.
+    // "You play them most" is for the most played artist's own day. A stand-in (the day's first page failed or had no
+    // similar artists), even the top artist, and a start at a liked artist are not that.
     val maxPlays = facts.artists.maxOfOrNull { it.plays90 } ?: 0
     val centrePlays = facts.artists.firstOrNull { it.id == centre.id }?.plays90 ?: 0
-    val mostPlayed = visited.isEmpty() && centrePlays > 0 && centrePlays == maxPlays
+    val mostPlayed = !fallback && visited.isEmpty() && centrePlays > 0 && centrePlays == maxPlays
     return WebStop(centre, around, mostPlayed)
 }
 
