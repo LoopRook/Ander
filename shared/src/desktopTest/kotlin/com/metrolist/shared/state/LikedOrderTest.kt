@@ -4,6 +4,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -15,6 +16,13 @@ import kotlin.test.assertTrue
 /** T121: a like confirmed by the account keeps the account's place, and likes are fetched when the app comes back. */
 class LikedOrderTest {
     private fun song(id: String) = SongItem(id = id, title = id, artists = emptyList(), album = null, thumbnail = "")
+
+    @Suppress("UNCHECKED_CAST")
+    private fun savedOrder() =
+        SongLikeState::class.java
+            .getDeclaredField("_likedSongRecency")
+            .apply { isAccessible = true }
+            .get(SongLikeState) as MutableStateFlow<List<String>>
 
     private fun pending(): Map<String, String> = Json.decodeFromString(Settings.shared.pendingSongVotesJson.ifBlank { "{}" })
 
@@ -110,6 +118,20 @@ class LikedOrderTest {
         assertEquals(listOf("a", "b", "c"), SongLikeState.likedSongRecency.value)
         assertEquals(listOf("c", "b", "a"), SongLikeState.likedSongs.value.map(SongItem::id))
         assertEquals(listOf("y", "a", "b"), placeWaitingLikesByDate(listOf("y", "a", "b"), setOf("y"), listOf("a", "b")))
+    }
+
+    @Test
+    fun theRepairKeepsEveryLikeWhenTheTwoSavedListsDoNotMatch() {
+        val liked = listOf("x", "a", "m", "b", "n").map(::song)
+        SongLikeState.replaceLikesLocally(liked)
+        Settings.shared.pendingSongVotesJson = Json.encodeToString(mapOf("x" to "LIKE"))
+        // An app start loads the two saved lists as they are. "m" and "n" are missing from the order; "gone" isn't liked.
+        savedOrder().value = listOf("x", "gone", "a", "b")
+        assertEquals(listOf("x", "a", "m", "b", "n"), SongLikeState.likedSongs.value.map(SongItem::id))
+        assertEquals(listOf("x", "gone", "a", "b"), SongLikeState.likedSongRecency.value)
+        SongLikeState.repairLikedOrder(listOf("a", "x", "b"))
+        assertEquals(listOf("a", "x", "m", "b", "n"), SongLikeState.likedSongs.value.map(SongItem::id))
+        assertEquals(mapOf("x" to "LIKE"), pending())
     }
 
     @Test

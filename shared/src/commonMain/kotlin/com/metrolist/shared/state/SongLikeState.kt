@@ -235,8 +235,12 @@ object SongLikeState {
         val order = likedSongRecency.value
         val repaired = placeWaitingLikesByDate(order, waiting, newestFirst)
         if (repaired != order) {
-            _likedSongRecency.value = repaired
-            if (!settings.likedSongsOrderCustomized) updateLikedSongs(_likedSongsFlow.value.inOrderOf(repaired))
+            // The two lists are saved apart. A like the saved order lacks keeps its place in the list, so none is ever dropped.
+            val liked = _likedSongsFlow.value
+            val ids = liked.map(SongItem::id)
+            val complete = placeByNeighbors(repaired, ids, ids)
+            _likedSongRecency.value = complete
+            if (!settings.likedSongsOrderCustomized) updateLikedSongs(liked.inOrderOf(complete))
             saveLikedSongs()
         }
         settings.metroLoopLikedOrderRepaired = true
