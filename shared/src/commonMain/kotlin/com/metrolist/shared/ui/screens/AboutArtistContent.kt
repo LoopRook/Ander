@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -115,6 +116,8 @@ import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.page.AboutArtistPage
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.Logger
@@ -148,6 +151,8 @@ fun AboutArtistContent(
     val data = uiState.lastFmData
     val loading = uiState.isLoading && uiState.lastFmData == null
     val galleryState = rememberCarouselState { galleryPhotos.size }
+    val look = openedPageLook() // MetroLoop: T163 Mural and Slate draw their own page, with a pager for the photos
+    val lookPager = rememberPagerState { galleryPhotos.size }
     val context = LocalPlatformContext.current
     val imageLoader = SingletonImageLoader.get(context)
     val scope = rememberCoroutineScope()
@@ -176,7 +181,9 @@ fun AboutArtistContent(
             scope.launch {
                 val startIndex = galleryPhotos.indexOfFirst { it.url == url }
                 if (startIndex < 0) return@launch
-                if (galleryPhotos.size > 1 && galleryState.currentItem != startIndex) galleryState.animateScrollToItem(startIndex)
+                if (look == null && galleryPhotos.size > 1 && galleryState.currentItem != startIndex) {
+                    galleryState.animateScrollToItem(startIndex)
+                }
                 if (galleryPhotos.none { it.url == url }) return@launch
                 val preview = artistPhotoPreview(imageLoader, context, url)
                 val currentIndex = galleryPhotos.indexOfFirst { it.url == url }
@@ -193,7 +200,7 @@ fun AboutArtistContent(
         photoJob =
             scope.launch {
                 if (galleryPhotos.size > 1) {
-                    galleryState.scrollToItem(viewerPage ?: 0)
+                    if (look == null) galleryState.scrollToItem(viewerPage ?: 0) else lookPager.scrollToPage(viewerPage ?: 0) // T163
                     withFrameNanos { }
                     withFrameNanos { }
                 }
@@ -202,10 +209,23 @@ fun AboutArtistContent(
     }
 
     val prefetched = remember(galleryPhotos) { mutableSetOf<String>() }
-    LaunchedEffect(galleryPhotos, imageLoader, context, galleryInteractive, navigating) {
+    LaunchedEffect(galleryPhotos, imageLoader, context, galleryInteractive, navigating, look == null) {
         if (!galleryInteractive || navigating) return@LaunchedEffect
-        snapshotFlow { galleryPhotos.drop(galleryState.currentItem + 1).take(GALLERY_PREFETCH_COUNT).map(ArtistPhoto::url) }
-            .distinctUntilChanged()
+        snapshotFlow {
+            galleryPhotos
+                .drop(
+                    (
+                        if (look ==
+                            null
+                        ) {
+                            galleryState.currentItem
+                        } else {
+                            lookPager.currentPage
+                        }
+                    ) + 1,
+                ).take(GALLERY_PREFETCH_COUNT)
+                .map(ArtistPhoto::url)
+        }.distinctUntilChanged()
             .collectLatest { urls ->
                 urls.filterNot(prefetched::contains).forEach { url ->
                     if (imageLoader.execute(artistPhotoRequest(context, url)) is SuccessResult) prefetched += url
@@ -525,7 +545,44 @@ fun AboutArtistContent(
             }
         }
         Box(Modifier.fillMaxSize()) {
-            Scaffold(
+            look?.let {
+                AboutArtistPage(
+                    look = it,
+                    name = artistName,
+                    info = info,
+                    data = data,
+                    loading = loading,
+                    failed = uiState.hasError,
+                    photos = galleryPhotos.map(ArtistPhoto::url),
+                    pager = lookPager,
+                    bottom = bottomContentPadding,
+                    interactive = galleryInteractive,
+                    onBack = onBackClick,
+                    onOpenLastFm = ::openLastFm,
+                ) { index, place ->
+                    val url = galleryPhotos.getOrNull(index)?.url ?: return@AboutArtistPage
+                    AnimatedVisibility(visible = !viewerOpen, enter = fadeIn(), exit = fadeOut(), modifier = place) {
+                        ArtistPhotoImage(
+                            url = url,
+                            contentDescription = stringResource(Res.string.artist_photo_content_description, artistName),
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .then(
+                                        if (index == lookPager.currentPage) {
+                                            Modifier.sharedElement(
+                                                rememberSharedContentState(artistPhotoSharedKey(url)),
+                                                animatedVisibilityScope = this,
+                                                boundsTransform = rememberArtistPhotoBoundsTransform(),
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).clickable(enabled = galleryInteractive && photoActions != null) { openPhoto(url) },
+                        )
+                    }
+                }
+            } ?: Scaffold(
                 topBar = {
                     TopAppBar(
                         title = { Text(artistName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
