@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -161,14 +162,20 @@ fun HistoryPage(
     val openWash = days?.drop(1)?.firstOrNull { it.key == open && !kit.slate }?.let { dayWash(kit, it) }
     // A day that opens above the panel that was tapped is brought into view.
     KeepOpenDayInView(kit, list, open, state.daySongs)
-    PageList(kit, list, state.bottom) {
-        item(key = "head", contentType = "head") {
+    val anything = lead != null || scope.groups.values.any { it.isNotEmpty() }
+    // T160: the page's own shapes stand there until the first songs are read, which then fade in over them.
+    var opening by remember { mutableStateOf(true) }
+    val waits = opening && state.loading && !anything && state.error == null
+    if (!waits) SideEffect { opening = false }
+    val arrived = rememberHistoryArrival(waits)
+    PageList(kit, list, state.bottom, Modifier.historyOpening(kit, list, arrived)) {
+        item(key = HISTORY_HEAD, contentType = "head") {
             Column {
                 PageTopRow(kit, actions.back, actions = topActions)
                 PageTitle(kit, stringResource(Res.string.menu_history), Modifier.padding(bottom = 6.dp))
             }
         }
-        if (state.error != null && (lead != null || scope.groups.values.any { it.isNotEmpty() })) {
+        if (state.error != null && anything) {
             item(key = "error", contentType = "error") {
                 Column(Modifier.padding(bottom = 10.dp)) {
                     PageFact(kit, state.error)
@@ -194,9 +201,8 @@ fun HistoryPage(
                 )
             }
         }
-        val anything = lead != null || scope.groups.values.any { it.isNotEmpty() }
         val wholeHistory = days != null || state.sort != HistorySortMode.DATE_LISTENED
-        if (anything || !wholeHistory || state.sort != HistorySortMode.DATE_LISTENED) {
+        if (!waits && (anything || !wholeHistory || state.sort != HistorySortMode.DATE_LISTENED)) {
             item(key = "sort", contentType = "sort") {
                 PageSort(
                     kit,
@@ -219,6 +225,10 @@ fun HistoryPage(
                 } else {
                     muralDays(kit, rest, names, open, openWash ?: kit.look.background, state, actions, row) { open = it }
                 }
+            }
+
+            waits -> {
+                item(key = "waits") { HistoryWaits() }
             }
 
             state.loading && !anything -> {
@@ -400,7 +410,7 @@ private fun MuralDay(
 }
 
 /** One panel of a group in design units on a 411 wide page: its box, its name's size and its picture's side. */
-private class DaySpot(
+internal class DaySpot(
     val x: Float,
     val y: Float,
     val width: Float,
@@ -413,11 +423,11 @@ private class DaySpot(
     val top: Float = 14f,
 )
 
-private const val GROUP_WIDTH = 411f
-private const val GROUP_SIZE = 4
+internal const val DAY_GROUP_WIDTH = 411f
+internal const val DAY_GROUP_SIZE = 4
 
 /** Where one to four days stand. The first is the largest. */
-private fun daySpots(count: Int): List<DaySpot> =
+internal fun daySpots(count: Int): List<DaySpot> =
     when (count) {
         1 -> {
             listOf(DaySpot(12f, 0f, 387f, 150f, 34f, 110f, z = 3f))
@@ -459,7 +469,7 @@ private fun LazyListScope.slateDays(
     row: @Composable (HistoryEntryUi, HistoryDay?, Boolean, Modifier, PageKit) -> Unit,
     onOpen: (String?) -> Unit,
 ) {
-    days.chunked(GROUP_SIZE).forEachIndexed { place, group ->
+    days.chunked(DAY_GROUP_SIZE).forEachIndexed { place, group ->
         val opened = group.firstOrNull { it.key == open }
         if (opened != null) {
             item(key = openKey(opened.key), contentType = OnSheet(opened.key, "open")) {
@@ -541,7 +551,7 @@ private fun SlateDayGroup(
     val spots = daySpots(days.size)
     val dark = remember(kit) { kit.onDarkPanel() }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
-        val unit = maxWidth / GROUP_WIDTH
+        val unit = maxWidth / DAY_GROUP_WIDTH
         Box(Modifier.fillMaxWidth().height(unit * spots.maxOf { it.y + it.height })) {
             days.forEachIndexed { index, day ->
                 val spot = spots[index]

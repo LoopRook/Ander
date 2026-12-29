@@ -20,6 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** T155: the days of the History page in Mural and Slate, as the view model reads them. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,6 +32,13 @@ class HistoryDaysViewModelTest {
 
     /** Reading everything waits for this. */
     private var wholeHistory = CompletableDeferred(Unit)
+
+    /** Reading the hundred rows of the list waits for this. */
+    private var rows = CompletableDeferred(Unit)
+
+    /** What was asked of the history, in order. */
+    private val outlines = CopyOnWriteArrayList<Int?>()
+    private val pages = CopyOnWriteArrayList<Int>()
 
     @Before
     fun useTestMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -51,7 +59,11 @@ class HistoryDaysViewModelTest {
 
     private fun viewModel(scope: CoroutineScope) =
         HistoryViewModel(
-            readPage = { limit, offset, _, _, _ -> plays.drop(offset).take(limit).map(::entry) },
+            readPage = { limit, offset, _, _, _ ->
+                pages += limit
+                if (limit == 100) rows.await()
+                plays.drop(offset).take(limit).map(::entry)
+            },
             readIds = { emptySet() },
             delete = { _, _ -> },
             update = { _, _, _, _ -> },
@@ -59,6 +71,7 @@ class HistoryDaysViewModelTest {
             canDeleteRemote = { false },
             applicationScope = scope,
             readOutline = { limit ->
+                outlines += limit
                 if (limit == null) wholeHistory.await()
                 plays.take(limit ?: plays.size).map { HistoryMark("Ada", it) }
             },
@@ -118,6 +131,50 @@ class HistoryDaysViewModelTest {
             wholeHistory.complete(Unit)
             val all = withTimeout(10_000) { model.uiState.first { it.days?.size == 2 } }
             assertEquals(listOf("TODAY" to 30, "YESTERDAY" to 900), all.days!!.map { it.key to it.count })
+        }
+
+    /** T160 */
+    @Test
+    fun theNewestDayDoesNotWaitForTheListsRows() =
+        runBlocking<Unit> {
+            rows = CompletableDeferred()
+            val model = viewModel(this)
+            model.setShowsDays(true)
+            model.loadHistory()
+            val first = withTimeout(10_000) { model.uiState.first { it.days != null } }
+            assertEquals(HISTORY_DAY_FIRST, first.daySongs["TODAY"]?.size)
+            assertEquals(emptyList<Any>(), first.entries)
+            rows.complete(Unit)
+            assertEquals(100, model.settled(plays.first()).entries.size)
+        }
+
+    /** T160 */
+    @Test
+    fun openingAShortHistoryReadsItOnce() =
+        runBlocking<Unit> {
+            val model = viewModel(this)
+            model.setShowsDays(true)
+            model.loadHistory()
+            model.settled(plays.first())
+            delay(300)
+            assertEquals(listOf<Int?>(OUTLINE_FIRST), outlines.toList())
+            assertEquals(listOf(HISTORY_DAY_FIRST, 100), pages.toList())
+        }
+
+    /** T160 */
+    @Test
+    fun aDayOpenedBeforeTheRowsAreReadKeepsItsSongs() =
+        runBlocking<Unit> {
+            rows = CompletableDeferred()
+            plays = List(20) { now - it * 60_000L } + List(20) { at(day = 15, hour = 20) - it * 60_000L }
+            val model = viewModel(this)
+            model.setShowsDays(true)
+            model.loadHistory()
+            val first = withTimeout(10_000) { model.uiState.first { it.days?.size == 2 } }
+            model.showDay(first.days!![1], 20)
+            withTimeout(10_000) { model.uiState.first { it.daySongs["YESTERDAY"]?.size == 20 } }
+            rows.complete(Unit)
+            assertEquals(20, model.settled(plays.first()).daySongs["YESTERDAY"]?.size)
         }
 
     @Test

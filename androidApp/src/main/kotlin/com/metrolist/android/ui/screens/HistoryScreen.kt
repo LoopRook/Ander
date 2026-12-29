@@ -64,6 +64,9 @@ fun HistoryScreen(
     route: Any = Screen.History, // MetroLoop: T155 how the bottom bar finds this page's search
     viewModel: HistoryViewModel = koinViewModel(),
 ) {
+    // MetroLoop: T155 Mural's and Slate's own page, in place of the bar and the list. Known before the load starts, which it steers.
+    val pageLook = openedPageLook()
+    LaunchedEffect(pageLook != null) { viewModel.setShowsDays(pageLook != null) }
     LaunchedEffect(
         Settings.shared.innerTubeCookie,
         Settings.shared.dataSyncId,
@@ -88,9 +91,6 @@ fun HistoryScreen(
     val context = LocalContext.current
     val unshareableQueue = stringResource(Res.string.device_connect_unshareable_queue)
 
-    // MetroLoop: T155 Mural's and Slate's own page, in place of the bar and the list
-    val pageLook = openedPageLook()
-    LaunchedEffect(pageLook != null) { viewModel.setShowsDays(pageLook != null) }
     val scope = rememberCoroutineScope()
     val playDay = { day: HistoryDay, from: HistoryEntryUi? ->
         scope.launch {
@@ -189,7 +189,9 @@ fun HistoryScreen(
                             hint = stringResource(Res.string.search_history),
                             query = uiState.query,
                             onQueryChange = viewModel::setQuery,
-                            shown = !pageScope.isSelecting && (uiState.entries.isNotEmpty() || uiState.query.isNotEmpty()),
+                            shown =
+                                !pageScope.isSelecting &&
+                                    (!uiState.days.isNullOrEmpty() || uiState.entries.isNotEmpty() || uiState.query.isNotEmpty()),
                         )
                     }
                 }

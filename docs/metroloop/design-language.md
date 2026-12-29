@@ -170,6 +170,7 @@ History, Statistics, albums, artists, playlists, Liked and the other automatic l
 - **A question** (Listen Together) is Mural's dark blue card `#23394B` with the chosen answer white, and Slate's two panels with the chosen one dark, larger and in front.
 - **One big button** (Recognition) is 196: an ink circle in Mural, a dark panel in Slate.
 - Metrolist's own parts inside such a page take its inks through `PageColors`.
+- **Opening** (T160, History): the title and the page's own shapes in quiet grey stand there from the first frame. What was read fades in over them and rises 12, in 320 ms; at once with animations off. The shapes stay still, and they only show on the first load. Code: `HistoryOpening.kt`.
 
 ## The same page in both styles
 
