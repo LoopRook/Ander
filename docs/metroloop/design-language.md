@@ -172,6 +172,22 @@ History, Statistics, albums, artists, playlists, Liked and the other automatic l
 - Metrolist's own parts inside such a page take its inks through `PageColors`.
 - **Opening** (T160, History): the title and the page's own shapes in quiet grey stand there from the first frame. What was read fades in over them and rises 12, in 320 ms; at once with animations off. The shapes stay still, and they only show on the first load. Code: `HistoryOpening.kt`.
 
+## Rarely seen pages (T163)
+
+The parts are in `PageNotes.kt` and `dialog/DialogLook.kt`. Where no look applies (tablet, sideways, TV, computer, the classic Home) Metrolist's own version stays.
+
+- **Nothing to show** (`PageMessage`): a title of 28, one line of 16 and at most one button, at the page's left side. The button is there only when there is something to do. A page that could not be read (`PageFailed`) names what it was about and offers "Try again".
+- **A search without a match** (`PageNoMatch`): one line of 15.5 with what was typed, so the page does not jump.
+- **The page's button** (`PageButton`): at least 52 high, a pill in the ink in Mural, a square panel in Slate. It stands right under the title or the text it belongs to, never in a bar of its own, and is never red.
+- **What matters now** (`NowCard`): the dark blue card `#23394B` in Mural, the dark panel in Slate, with one white button. The playing device and "Keep this private".
+- **Dialogs** (`DialogLook`): every dialog made with the app's own `AlertDialog` gets the panel, the title and two filled buttons; the answer is the darker one. When the words are too long for one row the buttons stand above each other with the answer first. Deleting is not red: the title and the button say what goes. An extra choice is a switch in the dialog.
+- **Connected devices** is a sheet: the playing device leads as the now card, the others are rows.
+- **About an artist:** the photo leads with the name on it, in at most two lines. Swipe for more photos. Genres are one plain line.
+- **An update:** "Ander 9.9.0", one line of facts, the button, then what is new. The same line counts up, and says what went wrong.
+- **Login token:** the token reads "Hidden" until its switch is on.
+- **Sign in and Switch channel:** only the top row is ours, with a small title. Google's page stands in a frame 12 from the sides.
+- **Every tab hidden:** the page says so and opens Settings. The bar keeps only the mini player.
+
 ## The same page in both styles
 
 Keep the content, order and words the same. Change how it is built.
