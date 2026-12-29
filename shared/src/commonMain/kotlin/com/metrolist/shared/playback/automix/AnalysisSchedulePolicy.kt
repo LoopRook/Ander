@@ -82,6 +82,8 @@ class AnalysisSchedulePolicy<T>(
     private val clock: () -> Long,
     private val isEnabled: () -> Boolean,
     private val maxDownloadBacklog: Int = MAX_DOWNLOAD_BACKLOG,
+    // MetroLoop: T161, "Analyze songs on mobile data"
+    private val allowMetered: () -> Boolean = { false },
 ) {
     private class Record(
         var failures: Int = 0,
@@ -272,10 +274,17 @@ class AnalysisSchedulePolicy<T>(
         return existing
     }
 
+    /** Whether a source that fetches data may be read now: connected, and unmetered unless mobile data is allowed. */
+    fun mayStream(
+        connected: Boolean,
+        unmetered: Boolean,
+    ): Boolean = connected && (unmetered || allowMetered())
+
     /**
      * The network changed. [connected] is false when there is none, [unmetered] when the active one is not metered.
      * Releases the tracks that were waiting for it. Returns the running job that must stop because it streams over a
-     * metered or lost network (its [finish] then counts as METERED), or null.
+     * lost network, or a metered one that is not allowed (its [finish] then counts as METERED), or null. Call it again
+     * with the same network when the mobile data switch changes.
      */
     fun networkChanged(
         connected: Boolean,
@@ -283,13 +292,14 @@ class AnalysisSchedulePolicy<T>(
     ): NetworkEffect<T> {
         var pause: AutomixJob<T>? = null
         val active = running
-        if (active != null && !active.local && !(connected && unmetered)) {
+        val allowed = mayStream(connected, unmetered) // MetroLoop: T161
+        if (active != null && !active.local && !allowed) {
             pause = active
             pausedId = active.id
         }
         var released = 0
         if (connected && isEnabled()) {
-            val ready = waiting.values.filter { !it.needsUnmetered || unmetered }
+            val ready = waiting.values.filter { !it.needsUnmetered || allowed }
             for (entry in ready) {
                 waiting.remove(entry.job.id)
                 if (entry.job.kind != AutomixKind.DOWNLOAD && entry.job.id !in wantedIds) continue
