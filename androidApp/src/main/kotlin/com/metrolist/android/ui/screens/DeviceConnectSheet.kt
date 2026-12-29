@@ -27,7 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.menu.MediaMenuBottomSheet
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
@@ -79,7 +79,8 @@ fun PlayerDeviceConnectSheet(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         )
-    AdaptiveModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState) {
+    // MetroLoop: T163 the menus' sheet, so Mural and Slate draw it in their colors
+    MediaMenuBottomSheet(onDismissRequest = onDismissRequest, scrollContent = false, sheetState = sheetState) {
         ConnectedDevicesContent(
             modifier = Modifier.animateSettledContentSize(sheetState),
             devices = castDevices,
