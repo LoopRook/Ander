@@ -312,63 +312,178 @@ html[data-style=b][data-theme=dark] .hm-srow .srw{--srf:#e6e6e4}
 .ap-b .psmall{margin-left:0;color:var(--psoft)}
 .ap-b .lsheet .rm span{color:var(--psoft)}
 
-/* ---------- item pages (album, playlist, artist, profile) inside the phone's page layer */
-.pgs:has(>.apg){background:none!important}
+/* ---------- opened pages (album, playlist, artist, profile, Liked and the other automatic lists), as in Ander 1.1.0 (T155).
+   Mural keeps the page's tint from the cover; Slate shows its wall. */
+.pgs:has(>.ap-b.apg){background:none!important}
 .ap.apg{position:relative;inset:auto;z-index:auto;opacity:1;visibility:inherit;overflow:visible;padding:0;background:none;transition:none}
 .ap-b.apg{color:var(--ink)}
-.apg .pbar{display:flex;align-items:center;height:56px;padding:0 4px}
-.apg .pbar b{flex:1;min-width:0;padding:0 6px;font-size:22px;font-weight:500}
-.apg .pbar .ib svg{width:24px;height:24px}
-.apg .pcov{width:calc(100% - 32px);aspect-ratio:1;margin:12px 16px 0;border-radius:22px;background:#0002}
-.apg .pinfo{margin:16px 16px 0;padding:14px 17px 16px;border-radius:22px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.apg .pinfo b.pt{display:block;font-size:28px;line-height:1.2;font-weight:400;color:color-mix(in srgb,var(--ink) 72%,transparent)}
-.apg .pinfo .pby,.apg .pinfo .pown{display:flex;align-items:center;gap:8px;font-size:22px;line-height:1.3;font-weight:500;color:var(--ink)}
-.apg .pinfo .pown img{width:24px;height:24px;border-radius:50%}
-.apg .pinfo>span:not(.pown){display:block;margin-top:4px;font-size:14.5px;color:var(--soft)}
-.apg .pinfo>span+span:not(.pown){margin-top:10px}
-.apg .pbtns{display:flex;gap:3px;align-items:center;margin:16px}
-.apg .pfill{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:42px;border-radius:21px;background:var(--ink);color:var(--bg);font-size:16px;font-weight:500}
-.apg .pfill svg,.apg .psoft svg{width:22px;height:22px}
-.apg .pround{flex:none;width:42px;height:42px;margin-left:10px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 10%,transparent)}
-.apg .pround svg{width:24px;height:24px}
-.apg .pround.on{background:var(--ink);color:var(--bg)}
-.apg .prw{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:0 4px 0 16px}
-.apg .prw img{width:48px;height:48px;border-radius:8px;flex:none}
-.apg .prw .pn2{width:32px;flex:none;text-align:center;font-size:15px;color:var(--soft)}
-.apg .prw div{flex:1;min-width:0}
-.apg .prw b{display:block;font-size:16px;line-height:1.3;font-weight:500}
-.apg .prw span{display:block;font-size:14px;line-height:1.3;color:var(--soft)}
-.apg .pdots{display:grid;place-items:center;width:48px;flex:none}
-.apg .pdots svg{width:24px;height:24px}
-.apg .ahero{position:relative;height:404px;margin-top:-44px;overflow:hidden}
-.apg .ahero>img{position:absolute;inset:0;width:100%;height:100%}
-.apg .ahero>i{position:absolute;inset:0;background:linear-gradient(#0000004d,transparent 22%,transparent 50%,var(--pagebg,var(--bg)) 96%)}
-.apg .ahero .pbar{position:absolute;left:0;right:0;top:44px;color:#fff}
-.apg .ahero h1{position:absolute;left:16px;right:16px;bottom:6px;margin:0;text-align:center;font-size:40px;line-height:1.1;font-weight:900;letter-spacing:-.03em;color:var(--ink)}
-.apg .asub{margin:6px 16px 0;text-align:center;font-size:15px;color:var(--soft)}
-.apg .abtns{display:flex;gap:4px;margin:14px 16px 0}
-.apg .psoft{flex:1.25;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:12px;background:color-mix(in srgb,var(--ink) 10%,transparent);font-size:16px;font-weight:500}
-.apg .psoft.on svg{transform:rotate(45deg)}
-.apg .abtns .pfill{height:46px;border-radius:12px}
-.apg .psq{flex:none;width:48px;height:46px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 10%,transparent)}
-.apg .psq svg{width:24px;height:24px}
-.apg .ph2{margin:34px 16px 14px;font-size:26px;line-height:1.2;font-weight:500}
-.apg .plat{position:relative;margin:0 16px;padding:16px;border-radius:20px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.apg .plm{display:flex;gap:16px;align-items:flex-start;width:100%}
-.apg .plm img{width:140px;height:140px;border-radius:12px;flex:none}
-.apg .plm b{display:block;font-size:22px;line-height:1.2;font-weight:700}
-.apg .plm span{display:block;margin-top:4px;font-size:16px;color:var(--soft)}
-.apg .pfill.sm{position:absolute;right:16px;bottom:16px;width:auto;padding:0 18px;height:40px;border-radius:20px}
-.apg .pstrip{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:0 16px}
-.apg .pstrip::-webkit-scrollbar{display:none}
-.apg .pcd{flex:none;width:140px}
-.apg .pcd img{width:140px;height:140px;border-radius:12px}
-.apg .pcd.rd img{border-radius:50%}
-.apg .pcd b{display:block;margin-top:8px;font-size:15px;font-weight:500}
-.apg .pcd span{display:block;font-size:13.5px;color:var(--soft)}
-.ph:not(.lt) .ap-a.apg{--pagebg:#0d0d0f}
 .ph .ap.apg,.ph.lt .ap.apg{background:none}
-.ap-b.apg{--pagebg:var(--deep)}
+.apg .gap{flex:1}
+.apg .pbar{display:flex;align-items:center;height:64px;padding:0 10px}
+.apg .pbar .ib,.apg .picons .ib{width:48px;height:48px;display:grid;place-items:center;border-radius:50%}
+.apg .pbar svg,.apg .picons svg{width:24px;height:24px}
+.ap-a.apg .pbar [data-back]{background:var(--panel)}
+.apg .ib.on{color:var(--red,#e0245e)}
+/* the lead */
+.apg .plead{position:relative;margin:4px 12px 0;border-radius:32px;overflow:hidden;background:#0003;color:#fff}
+.apg .plead>img{position:absolute;inset:0;width:100%;height:100%}
+.apg .plead>i{position:absolute;inset:0;background:linear-gradient(transparent 30%,#0000008c 78%,#000000b3)}
+.apg .plt{position:absolute;left:20px;right:104px;bottom:20px}
+.apg .plt .pt{display:block;font-size:40px;line-height:1.02;font-weight:900;letter-spacing:-.04em;overflow-wrap:anywhere}
+.apg .plt .pt.ls1{font-size:34px}.apg .plt .pt.ls2{font-size:28px}
+.apg :is(.plt,.slt) .pwho{display:block;margin-top:10px;font-size:13.5px;font-weight:700}
+.apg :is(.plt,.slt) .pwho button{font-weight:700}
+.apg :is(.plt,.slt) .pfx{display:block;margin-top:6px;font-size:14px;line-height:1.3}
+.apg .plead .pplay{position:absolute;right:18px;bottom:20px;width:64px;height:64px;border-radius:50%;background:#fff;color:#141416;display:grid;place-items:center}
+.apg .pplay svg{width:32px;height:32px}
+.apg .slead{position:relative;margin:4px 10px 26px;color:var(--pink)}
+.apg .slt{position:absolute;left:16px;top:16px;right:16px}
+.apg .slt .pt{display:block;font-size:36px;line-height:1.05;font-weight:700;letter-spacing:-.03em}
+.apg .slt .pt.ls1{font-size:30px}.apg .slt .pt.ls2{font-size:26px}
+.apg .slt .pwho{font-weight:500}.apg .slt .pwho button{font-weight:500}
+.apg .slt :is(.pwho,.pfx){max-width:46%;color:var(--psoft)}
+.apg .slead>img{position:absolute;right:0;bottom:0;width:52%;height:66%}
+.apg .slead .pplay{position:absolute;right:calc(52% - 28px);bottom:-26px;width:56px;height:56px;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px -8px var(--sh)}
+.apg .slead .pplay svg{width:30px;height:30px}
+/* buttons under the lead */
+.apg .picons{display:flex;align-items:center;margin:10px 8px 0}
+.apg .ppills{display:flex;gap:8px;margin:14px 16px 0}
+.apg .ppill{height:44px;padding:0 18px;border-radius:22px;background:var(--panel);font-size:15px;font-weight:700;display:grid;place-items:center}
+.ap-a.apg .ppill[data-sub].on{background:var(--ink);color:var(--bg)}
+.ap-b.apg .ppill{border-radius:2px;color:var(--pink);box-shadow:0 8px 18px -8px var(--sh)}
+.ap-b.apg .ppill[data-sub].on{background:var(--pdark);color:var(--dink)}
+.apg .pkind{margin:8px 20px 0;font-size:14px;color:var(--soft)}
+.apg .psort{display:flex;align-items:center;margin:10px 16px 6px 20px;min-height:44px;font-size:14.5px}
+.apg .psort>span:first-child{display:flex;align-items:center;gap:6px}
+.apg .psort svg{width:20px;height:20px}
+.apg .preo{padding:7px 16px;border-radius:17px;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--soft);font-size:13.5px}
+/* rows: on the page in Mural, on one sheet in Slate */
+.apg .prows{margin-top:6px}
+.apg .psheet{margin:6px 10px 0;padding:2px 0}
+.apg .psheet .prw+.prw,.apg .psheet .padd+.prw{border-top:1px solid #14151714}
+.apg .prw{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:0 4px 0 20px;text-align:left}
+.apg .psheet .prw{padding-left:14px}
+.apg .prw img{width:52px;height:52px;border-radius:15px;flex:none}
+.ap-b.apg .prw img{border-radius:0}
+.apg .prw .pn2{width:22px;flex:none;font-size:15px;color:var(--soft)}
+.ap-b.apg .psheet{color:var(--pink)}
+.ap-b.apg .psheet :is(.prw span,.pn2){color:var(--psoft)}
+.apg .prw div{flex:1;min-width:0}
+.apg .prw b{display:block;font-size:15.5px;line-height:1.3;font-weight:700}
+.apg .prw span{display:block;font-size:13px;line-height:1.3;color:var(--soft)}
+.apg .pdots{display:grid;place-items:center;width:44px;flex:none}
+.apg .pdots svg{width:22px;height:22px}
+.apg .padd{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 20px;font-size:15px;font-weight:500}
+.apg .padd svg{width:24px;height:24px}
+.apg .plat{display:flex;align-items:center;padding-right:4px}
+.apg .plat .prw{flex:1;min-width:0}
+.apg .pplay.sm{flex:none;width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+.apg .pplay.sm svg{width:26px;height:26px}
+.ap-b.apg .pplay.sm{border-radius:0;width:44px;height:44px;background:var(--red);color:#fff}
+.apg .ph2{margin:30px 20px 10px;font-size:22px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.ap-b.apg .ph2{margin-left:16px;font-size:24px;font-weight:700;letter-spacing:-.04em}
+/* three covers that follow (PageThree); artists (pa: phone-b has its own .art) take the flower shapes in Mural */
+.apg .pthree{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 20px}
+.ap-b.apg .pthree{margin:0 16px}
+.apg .p3{min-width:0}
+.apg .p3 img{width:100%;aspect-ratio:1;border-radius:18px}
+.ap-b.apg .p3 img{border-radius:0;box-shadow:0 10px 22px -10px var(--sh)}
+.ap-a.apg .p3.pa img{border-radius:0}
+.ap-a.apg .p3.pa.f0 img{clip-path:url(#aps1)}.ap-a.apg .p3.pa.f1 img{clip-path:url(#aps0)}.ap-a.apg .p3.pa.f2 img{clip-path:url(#aps3)}
+.ap-b.apg .p3.pa img{border-radius:0}
+.apg .p3 b{display:block;margin-top:8px;font-size:14px;font-weight:700}
+.apg .p3 span{display:block;font-size:12.5px;color:var(--soft)}
+.apg .empty{padding:16px 20px;color:var(--soft)}
 .ph.light .ap-b :is(.pfill,.tplay){color:#fff}
 .ph:not(.light) .ap-b :is(.pfill,.tplay){color:#141517}
 .ap-b .lsheet .ib,.ap-b .lsheet .chev{color:var(--pink)}
+
+/* ---------- History and Statistics (opened pages with a title above the lead) */
+.apg .ptitle{margin:0 20px 14px 18px;font-size:60px}
+.ap-b.apg .ptitle{margin:4px 16px 16px;font-size:54px}
+.apg .pyear{height:40px;padding:0 16px;border-radius:20px;background:var(--panel);font-size:14px;font-weight:700;margin-right:4px}
+.ap-b.apg .pyear{border-radius:2px;color:var(--pink);box-shadow:0 8px 18px -8px var(--sh)}
+.apg .pyear.on{background:var(--ink);color:var(--bg)}
+.apg>.chips{margin:0 0 4px}
+.apg .pbig{display:flex;align-items:center;gap:12px;margin:6px 20px 0 18px}
+.apg .pbig b{flex:1;font-size:72px;line-height:1;font-weight:900;letter-spacing:-.05em;white-space:nowrap}
+.apg .pbig .pplay.sm{width:60px;height:60px}
+.apg .pbigl{margin:6px 20px 16px;font-size:15px;color:var(--soft)}
+.apg .sstats{position:relative;height:330px;margin:6px 10px 30px}
+.apg .sstats .pn{position:absolute;padding:14px 16px}
+.apg .sstats b{display:block;font-weight:700;letter-spacing:-.04em;line-height:1}
+.apg .sstats span{display:block;margin-top:8px;font-size:13px;line-height:1.3;color:var(--psoft)}
+.apg .sbig{left:0;right:0;top:0;height:150px}
+.apg .sbig b{font-size:72px}
+.apg .sbig .pplay{position:absolute;right:16px;bottom:-22px;width:52px;height:52px;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px -8px var(--sh)}
+.apg .sbig .pplay svg{width:28px;height:28px}
+.apg .ssm{left:0;top:176px;width:46%;height:130px;z-index:2}
+.apg .ssm b{font-size:44px}
+.apg .sart{left:34%;right:0;top:160px;height:170px;padding-left:calc(12% + 16px)!important}
+.apg .sart b{font-size:24px;max-width:58%}
+.apg .sart span{max-width:62%;color:var(--dsoft)}
+.apg .sart img{position:absolute;right:0;bottom:0;width:40%;height:44%}
+
+/* ---------- the account sheet: Mural's page color with round buttons; Slate's wall with square panels */
+.ap.acs{z-index:31;padding:0;overflow:hidden;background:none;transition:opacity .25s,visibility 0s .25s}
+.ap.acs.on{opacity:1;visibility:visible;transition:opacity .25s}
+.acs .acscrim{position:absolute;inset:0;background:#00000059;cursor:default}
+.acs .acsh{position:absolute;left:0;right:0;bottom:0;padding:10px 0 28px;background:var(--bg);border-radius:32px 32px 0 0;transform:translateY(40px);transition:transform .3s cubic-bezier(.2,1.2,.35,1)}
+.ph:not(.lt) .ap-a.acs .acsh{background:var(--panel)}
+.acs.on .acsh{transform:none}
+.ap-b.acs .acsh{border-radius:2px 2px 0 0;background:linear-gradient(var(--wall2),var(--wall) 60%)}
+.acs .acgrab{display:block;width:36px;height:4px;margin:0 auto 14px;border-radius:2px;background:color-mix(in srgb,var(--ink) 30%,transparent)}
+.acs .achd{display:flex;align-items:center;gap:14px;margin:0 20px 18px}
+.acs .acav{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.ap-b.acs .acav{border-radius:2px;width:72px;height:72px;background:var(--pdark);color:var(--dink)}
+.acs .acav svg{width:30px;height:30px}
+.acs .achd div{min-width:0}
+.acs .achd b{display:block;font-size:20px;font-weight:800}
+.ap-b.acs .achd b{font-size:22px;font-weight:700}
+.acs .achd span{display:block;font-size:13px;color:var(--soft)}
+.acs .acq{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 12px 14px}
+.acs .acq button{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:84px;font-size:13px;text-align:center}
+.acs .acq i{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.ap-b.acs .acq button{justify-content:center;gap:4px;background:var(--panel);color:var(--pink);box-shadow:0 10px 22px -10px var(--sh);border-radius:2px;padding:10px 4px}
+.ap-b.acs .acq i{width:auto;height:auto;background:none}
+.acs .acq svg,.acs .acrows svg{width:24px;height:24px}
+.acs .acrows button{display:flex;align-items:center;gap:16px;width:100%;min-height:56px;padding:0 20px;font-size:16px;font-weight:700}
+.acs .acrows i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.ap-b.acs .acrows{margin:0 12px;background:var(--panel);color:var(--pink);box-shadow:0 10px 22px -10px var(--sh)}
+.ap-b.acs .acrows button{padding:0 14px}
+.ap-b.acs .acrows button+button{border-top:1px solid #14151714}
+.ap-b.acs .acrows i{background:none;width:24px}
+.acs .acver{margin:16px 0 0;text-align:center;font-size:13px;color:var(--soft)}
+.apg .pbig b.lg{font-size:56px}.apg .sbig b.lg{font-size:60px}
+
+/* ---------- Search once the box is open, as in Ander 1.1.0 (T155 SearchPage): the opened pages' pieces */
+.psr{padding-bottom:12px}
+.psr .ph2.first{margin-top:14px}
+.ap-a .psr .ph2{margin-bottom:4px}.ap-b .psr .ph2{margin-bottom:14px}
+.psr .pschips{margin:8px 0 12px}
+.psr .pthree{margin-top:4px}.psr .pthree+.pthree{margin-top:16px}
+.ap-b .psr .psheet .pthree{margin:14px 14px 12px}
+.psr .plat .prw{padding-right:0}
+.psr .prw img.rd{border-radius:50%}.ap-a .psr .prw img.rd[style]{border-radius:0}
+.psr .plink{display:flex;align-items:center;gap:4px;min-height:48px;padding:0 20px;font-size:14.5px;font-weight:700}
+.ap-b .psr .psheet .plink{padding:0 16px}
+.psr .plink svg{width:20px;height:20px}
+.ap-b .psr .psheet :is(.pwd+.pwd,.plat+.plat,.pthree+.plink,.pwd+.plink,.plat+.plink){border-top:1px solid #14151714}
+.psr .pwd{display:flex;align-items:center;min-height:52px;padding-right:4px}
+.psr .pwm{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:52px;padding-left:20px;text-align:left;font-size:15.5px;font-weight:600}
+.ap-b .psr .psheet .pwm{padding-left:16px}
+.psr .pwm svg{width:22px;height:22px;flex:none}
+.psr .pins{width:48px;height:48px;display:grid;place-items:center;flex:none}
+.psr .pins svg{width:22px;height:22px;transform:scaleX(-1)}
+.psr .plead.sl,.psr .slead.sl{cursor:pointer}
+.psr .slead.sl>img{width:150px;height:150px}
+.psr .slead.sl .pplay{right:122px}
+.psr .slead.sl .slt :is(.pwho,.pfx){max-width:calc(100% - 160px)}
+.psr .ppills.sx{margin:12px 20px 12px}
+.ap-b .psr .ppills.sx{margin:2px 16px 12px}
+.ap-a .psr .ppill{background:var(--ink);color:var(--bg)}
+.ap-b .psr .ppill{background:var(--pdark);color:var(--dink)}
+.psr .ppill.on{opacity:.6}
+.ap-b .psr .psheet{color:var(--pink)}
+.ap-b .psr .psheet :is(.prw span,.p3 span){color:var(--psoft)}
+.ap-b .psr .psheet .ib{color:var(--pink)}

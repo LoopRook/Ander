@@ -25,7 +25,8 @@ Then go to http://localhost:8000/
   list with chips in Mural, and a slim list of floating panels with a sort button in Slate.
 - `covers/`: the 20 drawn covers. `python tools/make_covers.py` redraws them.
 - `share.jpg`: the 1200 by 630 picture for link previews. `python tools/make_share.py` redraws it from `tools/share.html`.
-- `fonts/`: Inter, with its licence (`OFL.txt`).
+- `fonts/`: Inter (`OFL.txt`), plus Geologica and Rubik for the phones' titles (`OFL-geologica.txt`, `OFL-rubik.txt`), each with its license.
+- `title-type.js`: sets titles in the style's own typeface, as Ander 1.1.0 does (Mural Geologica, Slate Rubik).
 
 All links are relative, so the folder works under a sub-path such as `/Ander/`.
 The page address in the share tags is `https://looprook.github.io/Ander/`.

@@ -20,3 +20,10 @@ html.bare,html.bare body{pointer-events:none}
 html.bare .stage{padding:0}
 html.bare .ph{border-radius:0;box-shadow:none}
 html.bare #bar{display:none!important}
+
+/* Title typefaces (Ander 1.1.0): Geologica for Mural titles, Rubik for Slate titles. title-type.js picks which text is a title. */
+@font-face{font-family:G;src:url(fonts/geologica_extrabold.ttf);font-weight:800}
+@font-face{font-family:G;src:url(fonts/geologica_black.ttf);font-weight:900}
+@font-face{font-family:R;src:url(fonts/rubik_regular.ttf);font-weight:400}
+@font-face{font-family:R;src:url(fonts/rubik_medium.ttf);font-weight:500}
+@font-face{font-family:R;src:url(fonts/rubik_bold.ttf);font-weight:700}

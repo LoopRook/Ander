@@ -22,6 +22,14 @@
     hist: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
     save: 'M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z',
     heart: 'M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z',
+    download: 'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z',
+    edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+    stats: 'M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z',
+    group: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
+    gear: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+    link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+    logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
+    share: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
     shift: 'M12 8.41 16.59 13H14v6h-4v-6H7.41L12 8.41M12 5.5 4 14h4v7h8v-7h4l-8-8.5z',
     bksp: 'M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H7.07L2.4 12l4.66-7H22v14zm-11.59-2L14 13.41 17.59 17 19 15.59 15.41 12 19 8.41 17.59 7 14 10.59 10.41 7 9 8.41 12.59 12 9 15.59z',
   };
@@ -49,40 +57,95 @@
   /* Mural's band tint and Slate's lead colour */
   const tint = it => D.colour(it.k);
 
-  /* ---------------------------------------------------------------- item pages (upstream album, playlist and artist pages in the look's colours,
-     as in the 1.0 screenshots: big cover, an info panel, Shuffle and Play all; the artist's picture runs under the status bar) */
+  /* ---------------------------------------------------------------- opened pages, as in Ander 1.1.0 (T155, design language "Opened pages"):
+     back and at most three buttons, one lead (Mural: a picture card with the title on it; Slate: a paper panel with the picture in its
+     corner and the red play square on its edge), then rows (on the page in Mural, on one sheet in Slate). Albums, playlists and Liked
+     have no title above the lead, because the lead names them. Playlists and the automatic lists search from a row in the bottom bar. */
   const J = o => esc(JSON.stringify(o));
-  const prow = (k, t, a, len, n) => `<button class="prw" data-ps="${esc(k + '|' + t + '|' + a)}">${n ? `<span class="pn2">${n}</span>` : `<img src="${cov(k)}" alt="" loading="lazy">`}<div><b class="tx">${esc(t)}</b><span class="tx">${esc(a)}${len ? ' \u2022 ' + len : ''}</span></div><i class="pdots" aria-hidden="true">${ic('dots')}</i></button>`;
-  const pcard = (it, round) => `<button class="pcd${round ? ' rd' : ''}" ${it.type === 'artist' ? `data-artist="${it.k}"` : `data-item="${J(it)}"`}><img src="${cov(it.k)}" alt="" loading="lazy"><b class="tx">${esc(it.t)}</b><span class="tx">${esc(round ? 'Artist' : `${it.kind || 'Album'} \u2022 ${it.year || 2026}`)}</span></button>`;
+  const prow = (k, t, a, len, n, rank) => `<button class="prw" data-ps="${esc(k + '|' + t + '|' + a)}">${rank ? `<span class="pn2">${rank}</span>` : ''}${n ? `<span class="pn2">${n}</span>` : `<img src="${cov(k)}" alt="" loading="lazy">`}<div><b class="tx">${esc(t)}</b><span class="tx">${esc(a)}${len ? ' \u2022 ' + len : ''}</span></div><i class="pdots" aria-hidden="true">${ic('dots')}</i></button>`;
   const keysFor = id => { const all = Object.keys(D.C), s = [...String(id)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0; return Array.from({ length: 14 }, (_, i) => all[(s + i * 7) % all.length]); };
   const mins = n => `${Math.round(n * 3.4)} minutes`;
+  /* Statistics by period: invented, and consistent with each other */
+  const STATS = { week: { name: '1 week', when: 'Last 7 days', time: '5h 0m', plays: 288, songs: 144, top: 15 }, month: { name: '1 month', when: 'Last 30 days', time: '21h 40m', plays: '1,214', songs: 502, top: 61 },
+    three: { name: '3 months', when: 'Last 3 months', time: '62h 15m', plays: '3,507', songs: '1,130', top: 170 }, six: { name: '6 months', when: 'Last 6 months', time: '118h 5m', plays: '6,688', songs: '1,904', top: 311 } };
+  const AUTO_NAME = { liked: 'Liked songs', downloaded: 'Downloaded', top100: 'My top 100', cached: 'Cached', uploaded: 'Uploaded', newep: 'New episodes', later: 'Episodes for later' };
+  /* a title on a picture shrinks for long names; the lead is taller when the page is about one thing */
+  const leadSize = t => t.length <= 12 ? '' : t.length <= 18 ? ' ls1' : ' ls2';
   function page(it, look) {
-    const top = (title, light) => `<div class="pbar${light ? ' on-pic' : ''}"><button class="ib" data-back aria-label="Back">${ic('back')}</button><b class="tx">${title ? esc(title) : ''}</b><button class="ib" data-pmenu aria-label="More">${ic('dots')}</button></div>`;
-    const btns = (third, label) => `<div class="pbtns"><button class="pfill" data-shuf>${ic('shuffle')}Shuffle</button><button class="pfill" data-pl>${ic('play')}Play all</button><button class="pround" data-p3 aria-label="${label}">${ic(third)}</button></div>`;
-    let h = '';
+    const A = look === 'a';
+    const ib = (k, label, attr = '') => `<button class="ib" ${attr} aria-label="${label}">${ic(k)}</button>`;
+    const top = right => `<div class="pbar">${ib('back', 'Back', 'data-back')}<span class="gap"></span>${right || ''}</div>`;
+    /* the lead: one item, with its picture, title, one true line and Play */
+    const lead = (k, title, who, facts, h, round) => A
+      ? `<div class="plead" style="height:${h}px"><img class="pcov${round ? ' art' : ''}" src="${cov(k)}" alt=""><i></i><div class="plt"><b class="pt${leadSize(title)}">${esc(title)}</b>${who ? `<span class="pwho">${who}</span>` : ''}${facts ? `<span class="pfx">${facts}</span>` : ''}</div><button class="pplay" data-pl aria-label="Play ${esc(title)}">${ic('play')}</button></div>`
+      : `<div class="slead pn" style="height:${h}px"><div class="slt"><b class="pt${leadSize(title)}">${esc(title)}</b>${who ? `<span class="pwho">${who}</span>` : ''}${facts ? `<span class="pfx">${facts}</span>` : ''}</div><img class="pcov" src="${cov(k)}" alt=""><button class="pplay" data-pl aria-label="Play ${esc(title)}">${ic('play')}</button></div>`;
+    const icons = (list) => `<div class="picons">${list.map(([k, label, a]) => ib(k, label, a)).join('')}<span class="gap"></span>${ib('dots', 'More', 'data-tog')}</div>`;
+    const sheet = rows => A ? `<div class="prows">${rows}</div>` : `<div class="psheet pn">${rows}</div>`;
+    const h2 = t => `<h2 class="ph2">${t}</h2>`;
+    let h = '', search = '';
     if (it.type === 'artist' || it.type === 'profile') {
-      const art = it.type === 'artist', k = it.k, fans = keysFor(k).filter(x => x !== k).slice(0, 8);
-      h = `<div class="ahero"><img src="${cov(k)}" alt=""><i></i>${top('', true)}<h1>${esc(it.t)}</h1></div>` +
-        `<p class="asub">${art ? `${esc(it.subs || '12K subscribers')} \u2022 ${D.plays(k).replace(' plays', '')} monthly audience` : 'Profile'}</p>` +
-        (art ? `<div class="abtns"><button class="psoft" data-sub>${ic('add')}<span>Subscribe</span></button><button class="pfill" data-pl>${ic('play')}Play</button><button class="psq" data-shuf aria-label="Shuffle">${ic('shuffle')}</button><button class="psq" data-radio aria-label="Radio">${ic('list')}</button></div>` +
-          `<h2 class="ph2">Latest release</h2><div class="plat"><button class="plm" data-item="${J(D.album(k, 2026, 'Single'))}"><img src="${cov(k)}" alt=""><div><b>${esc(D.titleOf(k))}</b><span>Single \u2022 2026</span></div></button><button class="pfill sm" data-pl>${ic('play')}Play</button></div>` +
-          `<h2 class="ph2">Top songs</h2>${D.songsOf(k, 5).map((t, i) => prow(k, t, it.t, D.plays(k, i))).join('')}` +
-          `<h2 class="ph2">Albums</h2><div class="pstrip">${[D.album(k, 2024), D.album(fans[0], 2022, 'EP')].map(a => pcard({ ...a, a: it.t })).join('')}</div>` +
-          `<h2 class="ph2">Fans might also like</h2><div class="pstrip">${fans.map(x => pcard(D.ART(x), true)).join('')}</div>`
-          : `<h2 class="ph2">Playlists</h2>${(it.lists || []).map(p => `<button class="prw" data-item="${J(p)}"><img src="${cov(p.k)}" alt=""><div><b class="tx">${esc(p.t)}</b><span class="tx">Playlist \u2022 ${p.n} songs</span></div></button>`).join('') || '<p class="empty">No public playlists yet</p>'}`);
+      const art = it.type === 'artist', k = it.k, fans = keysFor(k).filter(x => x !== k).slice(0, 3);
+      const facts = art ? `${esc(it.subs || '12K subscribers')}, ${D.plays(k).replace(' plays', '')} monthly audience` : 'Profile';
+      h = top(ib('dots', 'More', 'data-tog')) + lead(k, it.t, '', facts, A ? 300 : 236, true);
+      if (art) {
+        const latest = D.album(k, 2026, 'Single');
+        h += `<div class="ppills"><button class="ppill" data-sub><span>Subscribe</span></button><button class="ppill" data-shuf>Shuffle</button><button class="ppill" data-pl>Radio</button></div>` +
+          h2('Latest release') + sheet(`<div class="plat"><button class="prw" data-item="${J(latest)}"><img src="${cov(k)}" alt=""><div><b class="tx">${esc(D.titleOf(k))}</b><span class="tx">2026</span></div></button><button class="pplay sm" data-pl aria-label="Play ${esc(D.titleOf(k))}">${ic('play')}</button><i class="pdots" aria-hidden="true">${ic('dots')}</i></div>`) +
+          h2('Top tracks') + sheet(D.songsOf(k, 5).map((t, i) => prow(k, t, D.titleOf(k), D.plays(k, i))).join('')) +
+          h2('Albums') + `<div class="pthree">${[D.album(k, 2024), D.album(fans[0], 2022, 'EP'), D.album(fans[1], 2020)].map(a => `<button class="p3" data-item="${J({ ...a, a: it.t })}"><img src="${cov(a.k)}" alt="" loading="lazy"><b class="tx">${esc(a.t)}</b><span class="tx">${a.kind || 'Album'} \u2022 ${a.year}</span></button>`).join('')}</div>` +
+          h2('Fans might also like') + `<div class="pthree">${fans.map((x, i) => `<button class="p3 pa f${i}" data-artist="${x}"><img src="${cov(x)}" alt="" loading="lazy"><b class="tx">${esc(D.artistOf(x))}</b><span class="tx">Artist</span></button>`).join('')}</div>`;
+      } else {
+        h += h2('Playlists') + sheet((it.lists || []).map(p => `<button class="prw" data-item="${J(p)}"><img src="${cov(p.k)}" alt=""><div><b class="tx">${esc(p.t)}</b><span class="tx">Playlist \u2022 ${p.n} songs</span></div></button>`).join('') || '<p class="empty">No public playlists yet</p>');
+      }
+    } else if (it.type === 'history') {
+      const ks = keysFor('history'), most = D.artistOf(ks[0]);
+      const ago = i => i < 4 ? `${i + 2}h ago` : i < 7 ? `${i + 4}h ago` : 'Yesterday';
+      search = 'History';
+      h = top(ib('dots', 'More', 'data-tog')) + `<h1 class="ptitle">History</h1>` +
+        lead(ks[0], 'Today', '', `${ks.length + 5} songs, mostly ${esc(most)}`, A ? 236 : 210) +
+        `<div class="psort"><span>Date listened${ic('down')}</span></div>` +
+        sheet(ks.slice(0, 8).map((k, i) => prow(k, D.songsOf(k, 3)[i % 3], D.artistOf(k), ago(i))).join('')) +
+        h2('This week') + sheet(ks.slice(6, 12).map((k, i) => prow(k, D.songsOf(k, 3)[(i + 1) % 3], D.artistOf(k), ['Monday', 'Monday', 'Sunday', 'Saturday', 'Saturday', 'Friday'][i])).join(''));
+    } else if (it.type === 'stats') {
+      const ks = keysFor('stats'), top1 = ks[0], P = STATS[it.range || 'week'];
+      const chips = Object.entries(STATS).map(([k, v]) => `<button class="chip" data-srange="${k}" aria-pressed="${k === (it.range || 'week')}">${v.name}</button>`).join('');
+      h = top(`${ib('share', 'Share', 'data-tog')}<button class="pyear" data-tog>Your year</button>`) + `<h1 class="ptitle">Statistics</h1>` +
+        `<div class="chips">${chips}</div><div class="psort"><span>${P.when}</span></div>` +
+        (A ? `<div class="pbig"><b${P.time.length > 6 ? ' class="lg"' : ''}>${P.time}</b><button class="pplay sm" data-shuf aria-label="Shuffle your top songs">${ic('shuffle')}</button></div><p class="pbigl">${P.plays} plays of ${P.songs} songs</p>` +
+             lead(top1, D.artistOf(top1), '', `Your most played artist, ${P.top} plays`, 240, true)
+           : `<div class="sstats"><div class="pn sbig"><b${P.time.length > 6 ? ' class="lg"' : ''}>${P.time}</b><span>of listening</span><button class="pplay" data-shuf aria-label="Shuffle your top songs">${ic('shuffle')}</button></div>` +
+             `<div class="pn ssm"><b>${P.plays}</b><span>plays of ${P.songs} songs</span></div><div class="pn pdk sart"><b>${esc(D.artistOf(top1))}</b><span>Most played artist, ${P.top} plays</span><img class="pcov" src="${cov(top1)}" alt=""></div></div>`) +
+        h2('Top songs') + sheet(ks.slice(0, 6).map((k, i) => prow(k, D.songsOf(k, 3)[i % 3], D.artistOf(k), `${Math.max(2, P.top - i * 2)} plays`, 0, i + 1)).join(''));
     } else if (it.type === 'album') {
       const n = 8, songs = D.songsOf(it.k, n);
-      h = top(it.t) + `<img class="pcov" src="${cov(it.k)}" alt="">` +
-        `<div class="pinfo"><b class="pt">${esc(it.t)}</b><button class="pby" data-artist="${it.k}">${esc(it.a)}</button><span>${it.year || 2026} \u2022 ${n} songs \u2022 ${mins(n)}</span></div>` +
-        btns('heart', 'Like') + songs.map((t, i) => prow(it.k, t, it.a, D.lengthOf(it.k, i), i + 1)).join('');
+      h = top() + lead(it.k, it.t, `<button class="pby" data-artist="${it.k}">${esc(it.a)}</button>`, `${it.year || 2026} \u2022 ${n} songs \u2022 ${mins(n)}`, A ? 284 : 236) +
+        icons([['shuffle', 'Shuffle', 'data-shuf'], ['heart', 'Like', 'data-tog'], ['download', 'Download', 'data-tog'], ['save', 'Add to queue', 'data-tog']]) +
+        sheet(songs.map((t, i) => prow(it.k, t, it.a, D.lengthOf(it.k, i), i + 1)).join(''));
     } else {
-      const n = it.type === 'auto' ? 12 : Math.min(14, it.n || 12), keys = keysFor(it.id || it.k), by = it.by || 'You';
-      h = top('') + `<img class="pcov" src="${cov(it.k)}" alt="">` +
-        `<div class="pinfo"><b class="pt">${esc(it.t)}</b>${it.type === 'auto' ? '' : `<span class="pown"><img src="${cov(keys[3])}" alt="">${esc(by)}</span>`}<span>${it.type === 'auto' ? 'Auto playlist' : `${D.plays(it.id || it.k).replace(' plays', '')} views`} \u2022 ${n} songs \u2022 ${mins(n)}</span>${it.type === 'auto' ? '' : `<span>Playlist \u2022 ${esc(by)}</span>`}</div>` +
-        btns('add', 'Add to library') + keys.slice(0, n).map((k, i) => prow(k, D.songsOf(k, 3)[i % 3], D.artistOf(k), D.lengthOf(k, i))).join('');
+      const auto = it.type === 'auto', name = auto ? (AUTO_NAME[it.id] || it.t) : it.t;
+      const n = auto ? 12 : Math.min(14, it.n || 12), keys = keysFor(it.id || it.k), by = it.by || 'You';
+      const facts = auto ? `${n} songs \u2022 ${mins(n)}` : `${D.plays(it.id || it.k).replace(' plays', '')} views \u2022 ${n} songs \u2022 ${mins(n)}`;
+      search = name;
+      h = top(auto && it.id === 'liked' ? ib('edit', 'Edit', 'data-tog') : '') + lead(it.k, name, auto ? '' : esc(by), facts, A ? 252 : 220) +
+        icons([['shuffle', 'Shuffle', 'data-shuf'], ['download', 'Download', 'data-tog']]) +
+        (auto ? '' : `<p class="pkind">Playlist \u2022 ${esc(by)}</p>`) +
+        `<div class="psort"><span>${auto ? `Date added${ic('down')}` : 'Playlist order'}</span><span class="gap"></span><span class="preo">Reorder</span></div>` +
+        sheet((by === 'You' && !auto ? `<div class="padd">${ic('add')}<span>Add a song</span></div>` : '') + keys.slice(0, n).map((k, i) => prow(k, D.songsOf(k, 3)[i % 3], D.artistOf(k), D.lengthOf(k, i))).join(''));
     }
-    return `<div class="ap ap-${look} apg">${h}</div>`;
+    return `<div class="ap ap-${look} apg"${search ? ` data-psearch="${esc(search)}" data-plabel="${esc(it.type === 'history' ? 'Search history' : 'Search in ' + search)}"` : ''}>${h}</div>`;
   }
+  /* Statistics: a period button redraws the page in place and keeps what the phone wired to its play buttons */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.apg [data-srange]'); if (!b) return;
+    const pgEl = b.closest('.apg'), look = pgEl.classList.contains('ap-a') ? 'a' : 'b', y = pgEl.parentNode.scrollTop;
+    const tmp = document.createElement('div'); tmp.innerHTML = page({ type: 'stats', range: b.dataset.srange }, look);
+    const fresh = tmp.firstElementChild, oldB = [...pgEl.querySelectorAll('[data-shuf],[data-pl]')], newB = [...fresh.querySelectorAll('[data-shuf],[data-pl]')];
+    newB.forEach((n, i) => { if (oldB[i]) n.onclick = oldB[i].onclick; });
+    pgEl.replaceChildren(...fresh.childNodes); pgEl.parentNode.scrollTop = y;
+    const now = pgEl.querySelector(`[data-srange="${b.dataset.srange}"]`); now && now.focus({ preventScroll: true });
+  });
+  /* buttons on an opened page that only show their state here */
+  document.addEventListener('click', e => { const b = e.target.closest('.apg [data-tog]'); if (b) { const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', on); } });
 
   function make(root, opts) {
     const look = opts.look, A = look === 'a';
@@ -93,8 +156,12 @@
       tab: null,
       open: null, swaps: {}, mood: 0, list: null, ex: 0, // explore
       filter: 'all', albums: 'liked', grid: true, sort: 'Date added', asc: false, lib: 0, // library
-      sq: null, rf: 'all', typing: false, hist: D.RECENT.slice(), tmode: 'all', pchip: null, // search
+      sq: null, rf: 'all', typing: false, hist: D.RECENT.slice(), tmode: 'all', pchip: null, opened: [], // search
     };
+    { /* what the box shows as opened lately the first time: invented albums, artists and playlists */
+      const cat = D.catalog(), nth = (t, i) => cat.filter(x => x.type === t)[i];
+      st.opened = [nth('album', 0), nth('artist', 2), nth('playlist', 0), nth('artist', 5), nth('album', 3), nth('playlist', 2)].filter(Boolean);
+    }
     root.insertAdjacentHTML('beforebegin', SHAPES);
 
     /* ---------------------------------------------------------------- shared pieces */
@@ -193,20 +260,41 @@
     const rrow = (it, tall) => `<div class="rr${tall ? ' tall' : ''}"><button class="rm" data-i="${put(it)}">${pic(it)}<div><b class="tx">${esc(it.t)}</b><span class="tx">${esc(subOf(it))}</span></div></button><button class="ib dots" data-menu="${reg.length - 1}" aria-label="More for ${esc(it.t)}">${ic('dots')}</button></div>`;
     const rcard = (it, wide) => `<button class="rc${wide ? ' wide' : ''}" data-i="${put(it)}">${pic(it)}<b class="tx">${esc(it.t)}</b><span class="tx">${esc(wide ? `${it.a}${B}${it.views}` : subOf(it))}</span></button>`;
     const rhead = (k, t) => `<button class="rh" data-rf="${k}">${t}</button>`;
+    /* Search as in Ander 1.1.0 (T155, SearchPage): once the box is open, what you opened and searched for lately; while you
+       type, what you may mean; the results with the best one leading. Built from the opened pages' pieces: on the page in
+       Mural, on one sheet in Slate; albums, artists, playlists and podcasts stand as three covers, the rest as rows. */
+    const isCover = it => it.type === 'album' || it.type === 'artist' || it.type === 'playlist' || it.type === 'show';
+    const wrapS = h => `<div class="apg ap-${look} psr">${h}</div>`;
+    const onSheet = h => A ? `<div class="prows">${h}</div>` : `<div class="psheet pn">${h}</div>`;
+    const sHead = (t, first) => `<h2 class="ph2${first ? ' first' : ''}">${esc(t)}</h2>`;
+    const sLink = (t, attr, arrow = true) => `<button class="plink" ${attr}>${esc(t)}${arrow ? ic('right') : ''}</button>`;
+    const sRow = (it, dots = true) => `<div class="plat"><button class="prw" data-i="${put(it)}">${pic(it)}<div><b class="tx">${esc(it.t)}</b><span class="tx">${esc(subOf(it))}</span></div></button>${dots ? `<button class="ib pdots" data-menu="${reg.length - 1}" aria-label="More for ${esc(it.t)}">${ic('dots')}</button>` : ''}</div>`;
+    const sThree = items => chunk(items, 3).map(r => `<div class="pthree">${r.map(it => `<button class="p3${it.type === 'artist' ? ' pa f' + (shapeOf(it.k) % 3) : ''}" data-i="${put(it)}"><img src="${cov(it.k)}" alt="" loading="lazy"><b class="tx">${esc(it.t)}</b>${line(it) ? `<span class="tx">${esc(line(it))}</span>` : ''}</button>`).join('')}</div>`).join('');
+    const sWords = (icon, w) => `<div class="pwd"><button class="pwm" data-sq="${esc(w)}">${ic(icon)}<span class="tx">${esc(w)}</span></button><button class="ib pins" data-fill="${esc(w)}" aria-label="Use search text: ${esc(w)}">${ic('fill')}</button></div>`;
+    const sLead = (it, label) => {
+      const t = esc(it.t), fx = esc(`${KIND[it.type]}${B}${it.type === 'artist' ? it.subs : line(it)}`), pi = put(it);
+      const play = `<button class="pplay" data-play="${pi}" aria-label="${label} ${t}">${ic(label === 'Shuffle' ? 'shuffle' : 'play')}</button>`;
+      return A ? `<div class="plead sl" data-i="${pi}" role="button" tabindex="0" aria-label="${t}" style="height:230px"><img class="pcov" src="${cov(it.k)}" alt=""><i></i><div class="plt"><b class="pt${leadSize(it.t)}">${t}</b><span class="pfx">${fx}</span></div>${play}</div>`
+        : `<div class="slead pn sl" data-i="${pi}" role="button" tabindex="0" aria-label="${t}" style="height:210px"><div class="slt"><b class="pt${leadSize(it.t)}">${t}</b><span class="pfx">${fx}</span></div><img class="pcov" src="${cov(it.k)}" alt="">${play}</div>`;
+    };
     function resultsPage() {
       const r = results(), f = st.rf;
-      const chips = `<div class="rchips" role="tablist" aria-label="Show only">${RF.map(([k, t]) => `<button class="rchip" role="tab" data-rf="${k}" aria-selected="${k === f}">${t}</button>`).join('')}</div>`;
+      const chips = `<div class="chips pschips" role="tablist" aria-label="Show only">${RF.map(([k, t]) => `<button class="chip" role="tab" data-rf="${k}" aria-selected="${k === f}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>`;
       if (f !== 'all') {
-        const L = r[f].items, name = RF.find(x => x[0] === f)[1].toLowerCase();
-        return chips + (L.length ? `<div class="rlist">${L.map(it => rrow(it)).join('')}</div>` : `<p class="empty">No ${name} for \u201c${esc(st.sq)}\u201d</p>`);
+        const L = r[f].items;
+        return wrapS(chips + (L.length ? onSheet(L.every(isCover) ? sThree(L) : L.map(x => sRow(x)).join('')) : '<p class="empty">No results found</p>'));
       }
-      const top = r.top, pl = top.type === 'song' || top.type === 'video' || top.type === 'episode';
-      const card = `<h2 class="rh0">Top results</h2><div class="tcard" style="--k:${tint(top)}"><div class="tr"><button class="tm" data-i="${put(top)}">${pic(top)}<div><b>${esc(top.t)}</b><span class="tx">${esc(KIND[top.type])} \u00b7 ${esc(top.type === 'artist' ? top.subs : line(top))}</span></div></button><button class="ib dots" data-menu="${reg.length - 1}" aria-label="More for ${esc(top.t)}">${ic('dots')}</button></div>` +
-        `<div class="tb"><button class="tplay" data-play="${put(top)}">${ic('play')}Play</button><button class="tsave" data-saved="${esc(top.t)}">${ic(top.type === 'artist' ? 'add' : 'save')}${top.type === 'artist' ? 'Subscribe' : pl ? 'Add to playlist' : 'Save'}</button></div></div>`;
-      const strip = (k, t, wide) => r[k].items.length ? rhead(k, t) + `<div class="rstrip">${r[k].items.slice(0, 8).map(it => rcard(it, wide)).join('')}</div>` : '';
-      const rows = (k, t, n = 3) => r[k].items.length ? rhead(k, t) + r[k].items.slice(0, n).map(it => rrow(it, k === 'tracks')).join('') : '';
-      return chips + card + rows('tracks', 'Tracks', 4) + strip('videos', 'Videos', true) + strip('albums', 'Albums') + rows('artists', 'Artists') +
-        strip('community', 'Community playlists') + strip('featured', 'Featured playlists') + strip('podcasts', 'Podcasts') + rows('episodes', 'Episodes') + rows('profiles', 'Profiles');
+      const top = r.top, tr = r.tracks.items.filter(x => x !== top);
+      const extra = top.type === 'artist' ? `<button class="ppill" data-play="${put(top)}">Mix</button>`
+        : top.type === 'song' || top.type === 'show' ? `<button class="ppill" data-saved="${esc(top.t)}">Save</button>` : '';
+      const part = (k, t, n) => {
+        const L = (k === 'tracks' ? tr.slice(2) : r[k].items.filter(x => x !== top)).slice(0, n); if (!L.length) return '';
+        return sHead(t) + onSheet((L.every(isCover) ? sThree(L) : L.map(x => sRow(x)).join('')) + (r[k].items.length > n ? sLink(`More ${t}`, `data-rf="${k}"`) : ''));
+      };
+      return wrapS(chips + sLead(top, top.type === 'artist' ? 'Shuffle' : 'Play') + (extra ? `<div class="ppills sx">${extra}</div>` : '') +
+        (tr.length ? onSheet(tr.slice(0, 2).map(x => sRow(x)).join('')) : '') +
+        part('tracks', 'Tracks', 4) + part('videos', 'Videos', 3) + part('albums', 'Albums', 3) + part('artists', 'Artists', 3) + part('community', 'Community playlists', 3) +
+        part('featured', 'Featured playlists', 3) + part('podcasts', 'Podcasts', 3) + part('episodes', 'Episodes', 3) + part('profiles', 'Profiles', 3));
     }
 
     /* ---------------------------------------------------------------- Search: typing (the field floats above the keyboard) */
@@ -218,25 +306,38 @@
         `<div class="kr"><button class="ky fn${caps ? ' on' : ''}" data-shift tabindex="-1" aria-label="Shift">${layout === 'abc' ? ic('shift') : ''}</button>${[...k[2]].map(c => key(c)).join('')}<button class="ky fn" data-del tabindex="-1" aria-label="Delete">${ic('bksp')}</button></div>` +
         `<div class="kr"><button class="ky fn wd" data-lay tabindex="-1">${layout === 'abc' ? '123' : 'ABC'}</button>${key(',')}<button class="ky spc" data-k=" " tabindex="-1" aria-label="Space"></button>${key('.')}<button class="ky fn wd go" data-go tabindex="-1" aria-label="Search">${ic('search')}</button></div>`;
     }
+    /* the open playlist or automatic list that searches from the bar (data-psearch), or null */
+    function openPageEl() { const ph = opts.phone || document; const p = opts.pageOpen && opts.pageOpen() && ph.querySelector('#pg .pgs > .apg[data-psearch]'); return p || null; }
+    function openPageName() { const p = openPageEl(); return p ? p.dataset.psearch : null; }
+    function openPageLabel() { const p = openPageEl(); return p ? p.dataset.plabel || 'Search in ' + p.dataset.psearch : ''; }
     function libMatches(q) {
       const n = q.trim().toLowerCase(); if (!n) return [];
       const pool = [...D.MINE, ...D.catalog().filter(x => x.type === 'song').slice(0, 60)];
       return pool.filter(x => (x.t + ' ' + (x.a || '') + ' ' + (x.by || '')).toLowerCase().includes(n)).slice(0, 30);
     }
     function typingList(q) {
+      if (st.tmode === 'page') {
+        const p = openPageEl(), n = q.trim().toLowerCase();
+        const rows = p ? [...p.querySelectorAll('.prw[data-ps]')] : [];
+        const m = n ? rows.filter(r => r.textContent.toLowerCase().includes(n)) : rows;
+        return m.length ? `<div class="apg ap-${look} pmatch">${m.map(r => r.outerHTML).join('')}</div>` : `<p class="empty">No songs here match \u201c${esc(q.trim())}\u201d</p>`;
+      }
       if (st.tmode === 'lib') {
         if (!q.trim()) return `<p class="empty">Search your songs, albums, artists and playlists</p>`;
         const m = libMatches(q);
         return m.length ? `<h2 class="sh">In your library</h2><div class="rlist">${m.map(it => rrow(it)).join('')}</div>` : `<p class="empty">Nothing in your library matches \u201c${esc(q.trim())}\u201d</p>`;
       }
-      if (!q.trim()) {
-        if (!st.hist.length) return `<p class="empty">Search for songs, artists, podcasts and more</p>`;
-        return `<h2 class="sh">Recent searches</h2><div class="sgrp">${st.hist.map(h => `<div class="sg"><button class="sgm" data-sq="${esc(h)}"><i>${ic('hist')}</i><span class="tx">${esc(h)}</span></button><button class="ib" data-forget="${esc(h)}" aria-label="Remove ${esc(h)}">${ic('close')}</button></div>`).join('')}</div>`;
+      if (!q.trim()) {  /* SearchIdlePage: up to nine covers opened lately, then the recent searches; holding one removes it */
+        let h = '';
+        if (st.opened.length) h += sHead('Opened lately', true) + onSheet(sThree(st.opened.slice(0, 9)) + sLink('Clear', 'data-oclear', false));
+        if (st.hist.length) h += sHead('Recent searches', !st.opened.length) + onSheet(st.hist.map(w => sWords('hist', w)).join('') + sLink('Clear', 'data-hclear', false));
+        return h ? wrapS(h) : '<p class="empty">Start typing to search YouTube Music</p>';
       }
+      /* SearchTypingPage: what you may mean, then a few things it may be (no dots; holding one opens its menu) */
       const sug = D.suggest(q), r = D.search(q, opts.shows || []);
       const rec = [r.top, ...r.tracks.items.slice(0, 2)].filter((x, i, a) => a.indexOf(x) === i);
-      return `<h2 class="sh">Suggestions</h2><div class="sgrp">${sug.map(h => `<div class="sg"><button class="sgm" data-sq="${esc(h)}"><i>${ic('search')}</i><span class="tx">${esc(h)}</span></button><button class="ib" data-fill="${esc(h)}" aria-label="Put ${esc(h)} in the box">${ic('fill')}</button></div>`).join('')}</div>` +
-        `<h2 class="sh">Recommended</h2><div class="rlist">${rec.map(it => rrow(it)).join('')}</div>`;
+      return wrapS((sug.length ? sHead('Suggestions', true) + onSheet(sug.map(w => sWords('search', w)).join('')) : '') +
+        (rec.length ? sHead('Maybe one of these', !sug.length) + onSheet(rec.map(x => sRow(x, false)).join('')) : ''));
     }
     function openTyping(mode = 'all') {
       if (sk) return;
@@ -244,14 +345,14 @@
       sk = document.createElement('div');
       sk.className = `ap ap-${look} sk on`;
       sk.setAttribute('role', 'dialog'); sk.setAttribute('aria-label', 'Search');
-      sk.innerHTML = `<div class="skp"></div><div class="skf"><button class="ib" data-skback aria-label="Back">${ic('back')}</button><input type="search" inputmode="none" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="${mode === 'lib' ? 'Search your library' : 'Songs, artists, podcasts'}" aria-label="${mode === 'lib' ? 'Search your library' : 'Search'}"><button class="ib" data-skclear aria-label="Clear">${ic('close')}</button></div><div class="kbd" aria-hidden="true">${keyboard()}</div>`;
+      sk.innerHTML = `<div class="skp"></div><div class="skf"><button class="ib" data-skback aria-label="Back">${ic('back')}</button><input type="search" inputmode="none" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="${mode === 'page' ? esc(openPageLabel()) : mode === 'lib' ? 'Search your library' : 'Songs, artists, podcasts'}" aria-label="${mode === 'page' ? esc(openPageLabel()) : mode === 'lib' ? 'Search your library' : 'Search'}"><button class="ib" data-skclear aria-label="Clear">${ic('close')}</button></div><div class="kbd" aria-hidden="true">${keyboard()}</div>`;
       (opts.phone || root.parentNode).append(sk);
       const inp = sk.querySelector('input');
-      inp.value = mode === 'lib' ? '' : (st.sq || '');
+      inp.value = mode === 'lib' || mode === 'page' ? '' : (st.sq || '');
       const list = () => { const v = inp.value; reg = reg.slice(0, keepReg()); sk.querySelector('.skp').innerHTML = typingList(v); sk.querySelector('[data-skclear]').hidden = !v; };
       inp.addEventListener('input', list);
       inp.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { e.preventDefault(); if (st.tmode === 'lib') inp.blur(); else commit(inp.value); }
+        if (e.key === 'Enter') { e.preventDefault(); if (st.tmode === 'lib' || st.tmode === 'page') inp.blur(); else commit(inp.value); }
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTyping(true); }
       });
       sk.addEventListener('pointerdown', e => { if (e.target.closest('.kbd,[data-skclear],[data-fill]')) e.preventDefault(); }); // the drawn keys keep the box focused
@@ -262,11 +363,13 @@
         if (t.closest('[data-del]')) { const a = inp.selectionStart, b = inp.selectionEnd; if (a === b && a > 0) inp.setRangeText('', a - 1, a, 'end'); else if (a !== b) inp.setRangeText('', a, b, 'end'); return list(); }
         if (t.closest('[data-shift]')) { caps = !caps; return redrawKeys(); }
         if (t.closest('[data-lay]')) { layout = layout === 'abc' ? 'num' : 'abc'; caps = false; return redrawKeys(); }
-        if (t.closest('[data-go]')) return st.tmode === 'lib' ? undefined : commit(inp.value);
+        if (t.closest('[data-go]')) return st.tmode === 'lib' || st.tmode === 'page' ? undefined : commit(inp.value);
         if (t.closest('[data-skback]')) return closeTyping(true);
         if (t.closest('[data-skclear]')) { inp.value = ''; inp.focus(); return list(); }
         const fl = t.closest('[data-fill]');
         if (fl) { inp.value = fl.dataset.fill + ' '; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return list(); }
+        if (t.closest('[data-oclear]')) { st.opened = []; return list(); }
+        if (t.closest('[data-hclear]')) { st.hist = []; return list(); }
         const fg = t.closest('[data-forget]');
         if (fg) { st.hist = st.hist.filter(h => h !== fg.dataset.forget); return list(); }
         const sq = t.closest('[data-sq]');
@@ -274,7 +377,12 @@
         const m = t.closest('[data-menu]');
         if (m) return menu(reg[+m.dataset.menu]);
         const it = t.closest('[data-i]');
-        if (it) { const x = reg[+it.dataset.i]; if (st.tmode === 'lib') closeTyping(false); else commit(inp.value, true); return openItem(x, it.querySelector('img')); }
+        if (it) { const x = reg[+it.dataset.i]; if (st.tmode === 'lib' || !inp.value.trim()) closeTyping(false); else commit(inp.value, true); return openItem(x, it.querySelector('img')); }
+      });
+      sk.addEventListener('contextmenu', e => {  // holding a recent search removes it; holding a row opens its menu
+        const w = !inp.value.trim() && e.target.closest('.pwd [data-sq]'), it = e.target.closest('.prw[data-i]');
+        if (w) { e.preventDefault(); st.hist = st.hist.filter(h => h !== w.dataset.sq); toast(`Removed \u201c${w.dataset.sq}\u201d from recent searches`); return list(); }
+        if (it) { e.preventDefault(); menu(reg[+it.dataset.i]); }
       });
       const redrawKeys = () => { sk.querySelector('.kbd').innerHTML = keyboard(); };
       list();
@@ -286,7 +394,7 @@
       if (!sk) return;
       const el = sk; sk = null; st.typing = false;
       el.classList.remove('on'); setTimeout(() => el.remove(), 230);
-      if (toExplore && st.tab === 'search' && st.sq !== null) { st.sq = null; draw(); root.scrollTop = st.ex; }
+      if (toExplore && st.tmode !== 'page' && st.tab === 'search' && st.sq !== null) { st.sq = null; draw(); root.scrollTop = st.ex; }
       paintRow();
       const b = opts.srow && opts.srow.querySelector('button'); b && b.focus({ preventScroll: true });
     }
@@ -303,11 +411,13 @@
     /* the row in the bar: a box to tap on Explore and Library, the search itself on results */
     function paintRow() {
       const row = opts.srow; if (!row) return;
-      const on = st.tab === 'search' || (st.tab === 'lib' && st.filter !== 'podcast');
-      opts.searchRow && opts.searchRow(on && !st.typing && !(opts.pageOpen && opts.pageOpen()));
+      const pgName = openPageName();
+      const on = pgName !== null || (!(opts.pageOpen && opts.pageOpen()) && (st.tab === 'search' || (st.tab === 'lib' && st.filter !== 'podcast')));
+      opts.searchRow && opts.searchRow(on && !st.typing);
       if (!on) return;
       row.className = 'hm-srow srw-' + look;
-      row.innerHTML = st.tab === 'search' && st.sq !== null
+      row.innerHTML = pgName !== null ? `<div class="srw"><button class="sb" data-sopen aria-label="${esc(openPageLabel())}">${ic('search')}<span class="tx">${esc(openPageLabel())}</span></button></div>`
+        : st.tab === 'search' && st.sq !== null
         ? `<div class="srw"><button class="si" data-sback aria-label="Back to Explore">${ic('back')}</button><button class="sx tx" data-sopen aria-label="Change the search: ${esc(st.sq)}">${esc(st.sq)}</button><button class="si" data-sclear aria-label="Clear the search">${ic('close')}</button></div>`
         : st.tab === 'lib' ? `<div class="srw"><button class="sb" data-sopen aria-label="Search your library">${ic('search')}<span class="tx">Search your library</span></button></div>`
         : `<div class="srw"><button class="sb" data-sopen aria-label="Search songs, artists, podcasts">${ic('search')}<span class="tx">Songs, artists, podcasts</span></button><button class="si" data-mic aria-label="Search by voice">${ic('mic')}</button></div>`;
@@ -317,7 +427,7 @@
       if (t.closest('[data-mic]')) return toast('In the app this listens and searches by voice');
       if (t.closest('[data-sback]')) { st.sq = null; draw(); root.scrollTop = st.ex; return paintRow(); }
       if (t.closest('[data-sclear]')) { st.sq = ''; openTyping(); return; }
-      if (t.closest('[data-sopen]')) openTyping(st.tab === 'lib' ? 'lib' : 'all');
+      if (t.closest('[data-sopen]')) openTyping(openPageName() !== null ? 'page' : st.tab === 'lib' ? 'lib' : 'all');
     });
     /* the dots beside a result: the app's menu, said in one line here */
     function menu(it) {
@@ -325,6 +435,7 @@
       toast(`${it.t}: ${say}`);
     }
     function openItem(it, img) {
+      if (st.tab === 'search' || st.typing) st.opened = [it, ...st.opened.filter(x => !(x.type === it.type && x.k === it.k && x.t === it.t))].slice(0, 9);
       if (it.type === 'song' || it.type === 'video' || it.type === 'episode') return opts.play && opts.play(it, img);
       return opts.open && opts.open(it);
     }
@@ -516,14 +627,14 @@
     root.addEventListener('click', e => {
       const t = e.target;
       const pb = t.closest('[data-play]');
-      if (pb) { e.stopPropagation(); const it = reg[+pb.dataset.play]; const img = pb.closest('.lcard,.stk,.slead,.tcard')?.querySelector('img'); return opts.play && opts.play(it, img); }
+      if (pb) { e.stopPropagation(); const it = reg[+pb.dataset.play]; const img = pb.closest('.lcard,.stk,.slead,.plead,.tcard,.plat')?.querySelector('img'); return opts.play && opts.play(it, img); }
       const rf = t.closest('[data-rf]');
-      if (rf) { if (st.rf !== rf.dataset.rf) { st.rf = rf.dataset.rf; chipSwap('.rchips', () => draw(), `.rchip[data-rf="${st.rf}"]`); } return; }
+      if (rf) { if (st.rf !== rf.dataset.rf) { st.rf = rf.dataset.rf; chipSwap('.pschips', () => draw(), `.chip[data-rf="${st.rf}"]`); } return; }
       const mn = t.closest('[data-menu]');
       if (mn) return menu(reg[+mn.dataset.menu]);
       const sv = t.closest('[data-saved]');
       if (sv) { const on = sv.classList.toggle('on'); return toast(on ? `Saved ${sv.dataset.saved} to your library` : `Removed ${sv.dataset.saved} from your library`); }
-      const ri = t.closest('.rm[data-i],.rc[data-i],.tm[data-i]');
+      const ri = t.closest('.rm[data-i],.rc[data-i],.tm[data-i],.psr [data-i]');
       if (ri) return openItem(reg[+ri.dataset.i], ri.querySelector('img'));
       const way = t.closest('[data-way]');
       if (way) { st.open = st.open === way.dataset.way ? null : way.dataset.way; return refreshWays(); }
@@ -581,7 +692,38 @@
       setTimeout(() => addEventListener('pointerdown', function off(e) { if (!m.contains(e.target)) { m.remove(); removeEventListener('pointerdown', off, true); } }, true));
     }
 
+    /* the account sheet (T155): four places as buttons, the rest as rows; History and Statistics open as pages */
+    let acs = null;
+    function account(on) {
+      if (!on) { if (acs) { const el = acs; acs = null; el.classList.remove('on'); setTimeout(() => el.remove(), 260); } return; }
+      if (acs) return;
+      acs = document.createElement('div'); acs.className = `ap ap-${look} acs`;
+      acs.innerHTML = `<button class="acscrim" data-acclose aria-label="Close"></button><div class="acsh" role="dialog" aria-label="Account"><i class="acgrab"></i>` +
+        `<div class="achd"><span class="acav">${ic('group')}</span><div><b class="tx">Your account</b><span class="tx">Signed in with YouTube Music</span><span class="tx">Switch channel</span></div></div>` +
+        `<div class="acq">${[['hist', 'History', 'history'], ['stats', 'Statistics', 'stats'], ['mic', 'Recognition', 'rec'], ['group', 'Listen Together', 'lt']].map(([i, t, k]) => `<button data-acgo="${k}"><i>${ic(i)}</i><span>${t}</span></button>`).join('')}</div>` +
+        `<div class="acrows">${[['link', 'Integrations'], ['gear', 'Settings'], ['logout', 'Log out']].map(([i, t]) => `<button data-acrow="${t}"><i>${ic(i)}</i><span>${t}</span></button>`).join('')}</div>` +
+        `<p class="acver">Ander 1.1.0</p></div>`;
+      (opts.phone || root.parentNode).append(acs);
+      requestAnimationFrame(() => { acs.classList.add('on'); const f = acs.querySelector('[data-acgo]'); f && f.focus({ preventScroll: true }); });
+      acs.addEventListener('click', e => {
+        const t = e.target;
+        if (t.closest('[data-acclose]')) return account(false);
+        const g = t.closest('[data-acgo]');
+        if (g) {
+          const k = g.dataset.acgo;
+          if (k === 'history' || k === 'stats') { account(false); const ks = keysFor(k); return opts.open && opts.open({ type: k, k: ks[0], t: k === 'history' ? 'History' : 'Statistics' }); }
+          return toast(k === 'rec' ? 'In the app this listens and tells you what is playing' : 'In the app this listens along with friends');
+        }
+        const r = t.closest('[data-acrow]');
+        if (r) toast(r.dataset.acrow === 'Log out' ? 'Log out stays in the app' : `In the app this opens ${r.dataset.acrow}`);
+      });
+      acs.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); account(false); } });
+    }
+    if (opts.phone) opts.phone.addEventListener('click', e => { if (e.target.closest('[data-acct]')) account(true); });
+
     return {
+      account,
+      get accountOpen() { return !!acs; },
       show(tab) {
         if (st.tab !== tab) { if (st.tab === 'search') st.ex = root.scrollTop; else if (st.tab === 'lib') st.lib = root.scrollTop; }
         st.tab = tab; draw(); root.classList.add('on');
@@ -597,6 +739,7 @@
       },
       /* Back inside the tab; false when there is nothing to go back from */
       back() {
+        if (acs) { account(false); return true; }
         const sm = root.querySelector('.smenu'); if (sm) { sm.remove(); return true; }
         if (sk) { closeTyping(true); return true; }
         if (st.tab === 'search' && st.sq !== null) { st.sq = null; draw(); root.scrollTop = st.ex; paintRow(); return true; }
