@@ -258,7 +258,7 @@ fun PagePoints(
     val style = kit.text(16f, kit.sheet.ink, line = 1.45f)
     points.forEachIndexed { index, point ->
         Row(Modifier.fillMaxWidth().padding(top = if (index == 0) 0.dp else 9.dp)) {
-            Text(marks?.getOrNull(index) ?: "\u2022", style = style, modifier = Modifier.widthIn(min = 18.dp))
+            Text(marks?.getOrNull(index) ?: "\u2022", style = style, modifier = Modifier.widthIn(min = 18.dp).padding(end = 4.dp))
             Text(point, style = style, modifier = Modifier.weight(1f))
         }
     }

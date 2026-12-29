@@ -104,7 +104,7 @@ fun TokenLoginPage(
                 }
             }
             item(key = "save") {
-                Column(Modifier.padding(start = kit.headSide, end = kit.headSide, top = 24.dp)) {
+                Column(Modifier.padding(start = kit.headSide, end = kit.headSide, top = if (kit.slate) 14.dp else 28.dp)) {
                     PageButton(
                         kit,
                         stringResource(if (saving) Res.string.token_login_saving else Res.string.save_changes),
@@ -180,7 +180,7 @@ private fun TokenField(
             ).padding(horizontal = 18.dp, vertical = 14.dp)
     if (!shown) {
         Box(place.heightIn(min = 24.dp), contentAlignment = Alignment.CenterStart) {
-            Text(stringResource(Res.string.metroloop_token_hidden), style = kit.text(16f, kit.listSoft))
+            Text(stringResource(Res.string.metroloop_token_hidden), style = kit.text(16f, ink))
         }
         return
     }
