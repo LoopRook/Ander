@@ -84,9 +84,7 @@ class HistoryViewModel internal constructor(
     private var dayLimitsDate: LocalDate? = null
     private var dayJob: Job? = null
 
-    init {
-        loadHistory()
-    }
+    // MetroLoop: T160 the screen asks for the first load. One started here as well was thrown away, and the real one waited for it.
 
     fun loadHistory() = reload(syncRemote = true)
 
@@ -98,16 +96,20 @@ class HistoryViewModel internal constructor(
     private suspend fun publish(
         entries: List<HistoryEntry>,
         hasMore: Boolean,
+        early: DaysRead? = null, // MetroLoop: T160 the days already on the page
     ) {
         // Offset pages can overlap when playback inserts a newer history row.
         val uniqueEntries = entries.distinctBy(HistoryEntry::id)
         val rows = withContext(Dispatchers.Default) { uniqueEntries.map { it.toUi() } }
 
-        fun show(days: Pair<List<HistoryDay>, Map<String, List<HistoryEntryUi>>>?) {
+        fun show(
+            days: List<HistoryDay>?,
+            songs: Map<String, List<HistoryEntryUi>>,
+        ) {
             _uiState.value =
                 _uiState.value.copy(
-                    days = days?.first,
-                    daySongs = days?.second.orEmpty(),
+                    days = days,
+                    daySongs = songs,
                     entries = uniqueEntries,
                     displayedEntries = uniqueEntries,
                     uiEntries = rows,
@@ -116,9 +118,9 @@ class HistoryViewModel internal constructor(
                     isLoading = false,
                 )
         }
-        // MetroLoop: T155 reading a long history takes a while, so an empty page starts with its newest days
-        if (_uiState.value.days == null) readDays(OUTLINE_FIRST)?.let(::show)
-        show(readDays())
+        // MetroLoop: T160 a day opened since then keeps its songs, and a short history is not read a second time
+        if (early != null) show(_uiState.value.days, _uiState.value.daySongs)
+        if (early?.whole != true) readDays().let { show(it?.days, it?.songs.orEmpty()) }
     }
 
     private fun HistoryEntry.toUi() =
@@ -138,17 +140,17 @@ class HistoryViewModel internal constructor(
         )
 
     // MetroLoop: T155 the days with the songs shown of each, only for the whole history, newest first; with [limit], the days
-    // that are complete within that many songs, or null where that leaves none or is everything anyway
-    private suspend fun readDays(limit: Int? = null): Pair<List<HistoryDay>, Map<String, List<HistoryEntryUi>>>? {
+    // that are complete within that many songs, or null where that leaves none
+    private suspend fun readDays(limit: Int? = null): DaysRead? {
         val state = _uiState.value
         if (!showsDays || !state.showsWholeHistory) return null
         val marks = readOutline(limit)
-        if (limit != null && marks.size < limit) return null
+        val whole = limit == null || marks.size < limit
         val nowMs = now()
         val zone = TimeZoneContext.System.currentTimeZone()
         val found = withContext(Dispatchers.Default) { historyDays(marks, nowMs, zone) }
-        val days = if (limit == null) found else found.dropLast(1)
-        if (limit != null && days.isEmpty()) return null
+        val days = if (whole) found else found.dropLast(1)
+        if (!whole && days.isEmpty()) return null
         // "Today" is another day after midnight. A day that is open keeps its first songs, so it is never left empty.
         val today = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(zone).date
         if (today != dayLimitsDate) {
@@ -156,8 +158,15 @@ class HistoryViewModel internal constructor(
             dayLimitsDate = today
         }
         days.firstOrNull()?.let { newest -> dayLimits.getOrPut(newest.key) { HISTORY_DAY_FIRST } }
-        return days to days.mapNotNull { day -> dayLimits[day.key]?.let { day.key to readDay(day, it) } }.toMap()
+        return DaysRead(days, days.mapNotNull { day -> dayLimits[day.key]?.let { day.key to readDay(day, it) } }.toMap(), whole)
     }
+
+    private class DaysRead(
+        val days: List<HistoryDay>,
+        val songs: Map<String, List<HistoryEntryUi>>,
+        /** Every day is in it. */
+        val whole: Boolean,
+    )
 
     private suspend fun readDay(
         day: HistoryDay,
@@ -215,8 +224,11 @@ class HistoryViewModel internal constructor(
         loadJob =
             viewModelScope.launch {
                 try {
+                    // MetroLoop: T160 an empty page starts with its newest days; the rows are only for selecting and the other orders
+                    val early = if (state.days == null) readDays(OUTLINE_FIRST) else null
+                    if (early != null) _uiState.value = _uiState.value.copy(days = early.days, daySongs = early.songs)
                     val local = page(state)
-                    publish(local, local.size == pageSize)
+                    publish(local, local.size == pageSize, early)
                     _uiState.value = _uiState.value.copy(canDeleteRemote = canDeleteRemote())
                     if (syncRemote) {
                         val synced =
