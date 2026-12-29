@@ -16,6 +16,8 @@ Ander plays music from YouTube Music on Android. It's free and open source, with
 
 Ander runs on Android 7.0 and newer. It isn't on the Play Store. Once it's installed, it checks here for new releases and offers you each update. To check the file, compare it with `SHA256SUMS` on the release.
 
+Or **[get it with Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/LoopRook/Ander)**: Obtainium installs Ander from this page and tells you when there's a new release.
+
 ## Home
 
 <table>
