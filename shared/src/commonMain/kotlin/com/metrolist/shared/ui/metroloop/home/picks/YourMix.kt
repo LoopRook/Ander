@@ -15,10 +15,13 @@ internal const val LEADER_LIMIT = 9
 /** With this many lead artists the day is complete, and nobody is added until tomorrow. */
 internal const val ENOUGH_LEADERS = 5
 private const val MIX_SIZE = 30
-private const val GROUP_SIZE = 10
+internal const val GROUP_SIZE = 10
 
 /** The most known songs the leader may have, top-ups included. */
 private const val LEADER_SONG_LIMIT = 15
+
+/** How many songs' radios may be asked for an artist without one. */
+private const val RADIO_SEEDS = 2
 
 /** Up to nine artists, the most played first, then the most liked, then anyone played at all. */
 fun mixLeaders(facts: ListeningFacts): List<KnownArtist> = rankedLeaders(facts.artists) // MetroLoop: T164
@@ -205,6 +208,16 @@ internal fun drawLeaderSongs(
     songs: List<KnownSong>,
     date: LocalDate,
 ): List<KnownSong> = weightedPick(songs, LEADER_SONG_LIMIT, picksRandom(date, "mix-leader"))
+
+/** MetroLoop: T164. The known songs whose radio stands in today for an artist who has none, the first one first. */
+internal fun radioSeeds(
+    leader: KnownArtist,
+    facts: ListeningFacts,
+    date: LocalDate,
+): List<String> {
+    val songs = facts.songs.filter { !it.song.isUnavailable && isLeaderSong(it.song, leader) }
+    return weightedPick(songs, RADIO_SEEDS, picksRandom(date, "radio-seed")).map { it.song.id }
+}
 
 /** Weighted by how much the owner has played a song, and whether they liked it. */
 private fun weightedPick(

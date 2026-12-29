@@ -168,6 +168,8 @@ internal data class SavedPicks(
     val mixSettled: Set<String> = emptySet(),
     /** How many radio answers each leader has had today; kept for the day so a restart cannot ask more than three. */
     val mixTries: Map<String, Int> = emptyMap(),
+    /** MetroLoop: T164. How often each leader's radio request failed today. That is no answer, so it is asked again all day. */
+    val mixFails: Map<String, Int> = emptyMap(),
     /** How many times each Today kind has run today, so an empty one is retried but not forever. */
     val todayTries: Map<String, Int> = emptyMap(),
     val today: List<TodayPick> = emptyList(),
@@ -185,6 +187,9 @@ internal data class SavedPicks(
     val previousToday: List<TodayPick> = emptyList(),
 ) {
     fun mixOf(leaderId: String?): YourMix? = leaderId?.let(mixes::get)
+
+    /** MetroLoop: T164. The mix can be played: it is finished, or its radio failed so often that the known songs will do for now. */
+    fun mixReady(leaderId: String?): Boolean = leaderId != null && (leaderId in mixSettled || (mixFails[leaderId] ?: 0) >= MAX_MIX_TRIES)
 }
 
 private class Parted<T>(
@@ -1156,8 +1161,9 @@ class HomePicks(
     }
 
     /**
-     * Asks for [leader]'s radio, builds the mix and saves it. A failed answer leaves the mix unsettled for a retry after
-     * the cool-off; after [MAX_MIX_TRIES] tries the history-only mix is settled and shown with its real count.
+     * Asks for [leader]'s radio, builds the mix and saves it. Without songs the mix stays unsettled for a retry after the
+     * cool-off; after [MAX_MIX_TRIES] empty answers the history-only mix is settled and shown with its real count. A request
+     * that failed is no answer: it is tried again all day, and after as many failures the mix can be played meanwhile.
      */
     private suspend fun fetchMix(
         ask: Ask,
@@ -1172,7 +1178,7 @@ class HomePicks(
             if (tried >= MAX_MIX_TRIES) {
                 RadioAnswer(emptyList(), good = false, tries = tried)
             } else {
-                radioFor(ask, leader.id, now, force)
+                radioFor(ask, leader, facts, now, force)
             }
         val openerId = currentRecord()?.takeIf { it.day == ask.day }?.openers?.get(leader.id) // MetroLoop: T164
         val mix = buildMix(leader, leaders, facts, radio.songs, ask.day, offline = false, openerId = openerId)
@@ -1771,7 +1777,7 @@ class HomePicks(
                 visited = saved.visited,
                 sample = saved.sample,
                 loading = loading,
-                mixSettled = saved.leaderId?.let { it in saved.mixSettled } == true,
+                mixSettled = saved.mixReady(saved.leaderId), // MetroLoop: T164
             )
         // T137: a change made while offline must not bring in the day before; it may not be playable now.
         val offline = synchronized(memory) { offlineShown && !refreshing }
@@ -2138,6 +2144,16 @@ class HomePicks(
         return tries
     }
 
+    private suspend fun countMixFail(
+        ask: Ask,
+        id: String,
+    ) {
+        commit { current ->
+            if (!askMatches(current, ask)) return@commit null
+            current.copy(mixFails = current.mixFails + (id to (current.mixFails[id] ?: 0) + 1))
+        }
+    }
+
     private fun cancelMixRetries() {
         synchronized(memory) {
             mixRetries.values.forEach { it.cancel() }
@@ -2448,10 +2464,12 @@ class HomePicks(
 
     private suspend fun radioFor(
         ask: Ask,
-        id: String,
+        leader: KnownArtist,
+        facts: ListeningFacts,
         now: Long,
         force: Boolean = false,
     ): RadioAnswer {
+        val id = leader.id
         val key = "radio:$id"
         if (!force && cooling(key, now)) return RadioAnswer(emptyList(), good = false, tries = mixTries(id))
         val mine = CompletableDeferred<RadioAnswer>()
@@ -2461,11 +2479,15 @@ class HomePicks(
             }
         if (shared !== mine) return shared.await()
         try {
-            val result = answering { request { source.artistRadio(id) } }
-            val tries = countMixTry(ask, id)
+            // MetroLoop: T164 an artist without a radio gets the radio of a song of theirs.
+            val result =
+                answering { request { source.artistRadio(id) } }
+                    .map(::playable)
+                    .let { own -> if (own.isSuccess && own.getOrThrow().isEmpty()) songRadios(leader, facts, ask.day) else own }
+            val tries = if (result.isSuccess) countMixTry(ask, id) else mixTries(id).also { countMixFail(ask, id) }
             if (force) synchronized(memory) { lastForcedAt[id] = now }
-            val songs = result.getOrNull().orEmpty().let(::playable)
-            val good = result.isSuccess && songs.isNotEmpty()
+            val songs = result.getOrNull().orEmpty()
+            val good = songs.isNotEmpty()
             if (good) clearFailure(key) else recordFailure(key, now)
             return RadioAnswer(songs, good, tries).also { mine.complete(it) }
         } catch (e: Throwable) {
@@ -2474,6 +2496,27 @@ class HomePicks(
         } finally {
             synchronized(memory) { if (radioCalls[id] === mine) radioCalls.remove(id) }
         }
+    }
+
+    /**
+     * MetroLoop: T164. New songs from the radio of one known song by [leader]; a second song is asked only when the first gives
+     * too few. A failure only when nothing came and a request failed.
+     */
+    private suspend fun songRadios(
+        leader: KnownArtist,
+        facts: ListeningFacts,
+        day: LocalDate,
+    ): Result<List<SongItem>> {
+        val found = LinkedHashMap<String, SongItem>()
+        var failure: Throwable? = null
+        for (seed in radioSeeds(leader, facts, day)) {
+            answering { request { source.songRadio(seed) } }
+                .onSuccess { songs -> playable(songs).filterNot(facts::knows).forEach { if (it.id !in found) found[it.id] = it } }
+                .onFailure { failure = it }
+            if (found.size >= GROUP_SIZE) break
+        }
+        val failed = failure
+        return if (found.isEmpty() && failed != null) Result.failure(failed) else Result.success(found.values.toList())
     }
 
     private suspend fun homeSections(now: Long): Result<List<HomeSection>> {

@@ -3334,6 +3334,97 @@ class HomePicksTest {
             assertCardShowsToday(picks.state.value)
         }
 
+    private fun songRadioCalls() = source.calls.filter { it.startsWith("songradio:") }
+
+    @Test
+    fun anArtistWithoutARadioGetsNewSongsFromTheirSongs() =
+        runTest {
+            configureRealistic()
+            val facts = richFacts()
+            val dayLeader = assertNotNull(leaderOfTheDay(mixLeaders(facts), LocalDate(2026, 12, 10)))
+            source.radios[dayLeader.id] = emptyList()
+            // Half of each answer is known already, in any artist's radio.
+            source.songRadioAnswer =
+                { seed ->
+                    facts.songs.take(10).map { it.song } +
+                        (1..12).map { song("$seed-new$it", "New $seed $it", "UCnew", "New Artist") }
+                }
+            picks.refresh()
+
+            val mix = savedPicks().mixes.getValue(dayLeader.id)
+            assertEquals(10, mix.newToYou)
+            assertEquals(
+                mix.songs.size,
+                mix.songs
+                    .map { it.id }
+                    .toSet()
+                    .size,
+            )
+            assertTrue(dayLeader.id in savedPicks().mixSettled, "one answer is enough")
+            val seed = songRadioCalls().single().removePrefix("songradio:")
+            assertTrue(seed.startsWith("${dayLeader.id}-s"), "the song is theirs")
+        }
+
+    @Test
+    fun aSecondSongIsAskedWhenTheFirstGivesTooFew() =
+        runTest {
+            configureRealistic()
+            source.radios["UCleader1"] = emptyList()
+            source.songRadioAnswer = { seed -> (1..6).map { song("$seed-new$it", "New $seed $it", "UCnew", "New Artist") } }
+            val seeds = HashSet<String>()
+            repeat(3) {
+                source.calls.clear()
+                picks.refresh()
+                assertEquals(2, songRadioCalls().toSet().size)
+                assertEquals(10, savedPicks().mixes.getValue("UCleader1").newToYou)
+                seeds += songRadioCalls().first()
+                now += 1.days
+            }
+            assertTrue(seeds.size > 1, "another day starts from another song")
+        }
+
+    @Test
+    fun aFailedRadioIsNeverStoredAsNoNewSongs() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            val dayLeader = assertNotNull(leaderOfTheDay(mixLeaders(richFacts()), LocalDate(2026, 12, 10)))
+            source.fail = { it.startsWith("radio:") }
+            timed.refresh()
+            assertFalse(timed.state.value.mixSettled)
+            repeat(4) {
+                now += 31.minutes
+                advanceTimeBy(31.minutes)
+                runCurrent()
+            }
+            assertFalse(dayLeader.id in savedPicks().mixSettled, "a bad connection does not finish the day")
+            assertTrue(timed.state.value.mixSettled, "the known songs can be played meanwhile")
+            assertTrue(songRadioCalls().isEmpty(), "a failure is not an artist without a radio")
+
+            source.fail = { false }
+            now += 31.minutes
+            advanceTimeBy(31.minutes)
+            runCurrent()
+            assertTrue(dayLeader.id in savedPicks().mixSettled)
+            assertEquals(10, savedPicks().mixes.getValue(dayLeader.id).newToYou)
+        }
+
+    @Test
+    fun aFailedSongRadioIsAskedAgain() =
+        timedTest { timed, _ ->
+            configureRealistic()
+            source.radios["UCleader1"] = emptyList()
+            source.songRadioAnswer = { seed -> (1..12).map { song("$seed-new$it", "New $seed $it", "UCnew", "New Artist") } }
+            source.fail = { it.startsWith("songradio:") }
+            timed.refresh()
+            assertFalse("UCleader1" in savedPicks().mixSettled)
+            assertNull(savedPicks().mixTries["UCleader1"], "a failure is no answer")
+            source.fail = { false }
+            now += 31.minutes
+            advanceTimeBy(31.minutes)
+            runCurrent()
+            assertEquals(10, savedPicks().mixes.getValue("UCleader1").newToYou)
+        }
+
     private fun otherFacts(): ListeningFacts {
         val value = song("other-known", "Other Song", "UCother", "Other Leader")
         return ListeningFacts(
@@ -3406,6 +3497,7 @@ class HomePicksTest {
         var releaseList: List<AlbumItem> = emptyList()
         val pages = HashMap<String, ArtistPageResult>()
         val radios = HashMap<String, List<SongItem>>()
+        var songRadioAnswer: (String) -> List<SongItem> = { emptyList() }
         val albumLists = HashMap<String, List<SongItem>>()
         val detailSongs = HashMap<String, SongItem>()
         var fail: (String) -> Boolean = { false }
@@ -3444,6 +3536,8 @@ class HomePicksTest {
         override suspend fun artist(id: String): ArtistPageResult = call("artist:$id") { pages[id] ?: ArtistPageResult(emptyMap()) }
 
         override suspend fun artistRadio(id: String): List<SongItem> = call("radio:$id") { radios[id].orEmpty() }
+
+        override suspend fun songRadio(id: String): List<SongItem> = call("songradio:$id") { songRadioAnswer(id) }
 
         override suspend fun album(id: String): List<SongItem> = call("album:$id") { albumLists[id].orEmpty() }
 
