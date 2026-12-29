@@ -103,6 +103,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.page.CollectionPage
 import com.metrolist.shared.ui.metroloop.page.CollectionPageGround
 import com.metrolist.shared.ui.metroloop.page.CollectionSizes
+import com.metrolist.shared.ui.metroloop.page.FailedPage
 import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.metroloop.page.rememberPageKit
 import com.metrolist.shared.ui.navigation.Screen
@@ -296,6 +297,7 @@ fun AlbumScreen(
         )
     }
 
+    val failedLook = pageLook.takeIf { error != null && albumInfo == null } // MetroLoop: T163
     Scaffold(
         snackbarHost = {
             SnackbarHost(
@@ -309,7 +311,7 @@ fun AlbumScreen(
         topBar = {
             if (selection.active) {
                 selectionBar()
-            } else if (page == null || pageAlbum == null) {
+            } else if ((page == null || pageAlbum == null) && failedLook == null) {
                 TopAppBar(
                     title = {
                         Text(
@@ -355,6 +357,10 @@ fun AlbumScreen(
                     CollectionLoadingPlaceholder(
                         modifier = Modifier.padding(top = paddingValues.calculateTopPadding()),
                     )
+                }
+
+                failedLook != null -> {
+                    FailedPage(failedLook, preview?.title, openedPageBottom(searches = false), onBackClick) { viewModel.shared.refresh() }
                 }
 
                 error != null && albumInfo == null -> {

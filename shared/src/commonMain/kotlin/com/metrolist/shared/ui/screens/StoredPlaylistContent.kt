@@ -43,6 +43,7 @@ import com.metrolist.shared.generated.resources.clear_collection_confirm
 import com.metrolist.shared.generated.resources.confirm_clear_collection
 import com.metrolist.shared.generated.resources.confirm_delete_stored_audio
 import com.metrolist.shared.generated.resources.menu
+import com.metrolist.shared.generated.resources.metroloop_no_song_match
 import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_from_device_desc
 import com.metrolist.shared.generated.resources.remove_selected_count
@@ -77,6 +78,10 @@ import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
+import com.metrolist.shared.ui.metroloop.page.PageNoMatch
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.rememberPageKit
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.listState
@@ -531,7 +536,12 @@ fun StoredPlaylistContent(
                 CollectionSongsLoadingPlaceholder()
             } else if (downloadFilterState?.playlist != null) {
                 if (!downloadFilterState.loading && !downloadFilterState.failed) {
-                    Text(stringResource(Res.string.search_no_results), modifier = Modifier.padding(16.dp))
+                    val nothing = stringResource(Res.string.search_no_results)
+                    openedPageLook()?.let { look ->
+                        // MetroLoop: T163
+                        val text = if (query.isBlank()) nothing else stringResource(Res.string.metroloop_no_song_match, query.trim())
+                        PageNoMatch(rememberPageKit(look), text)
+                    } ?: Text(nothing, modifier = Modifier.padding(16.dp))
                 }
             } else {
                 emptyContent()
@@ -581,14 +591,13 @@ fun StoredPlaylistContent(
             },
             text = { Text(stringResource(Res.string.confirm_delete_stored_audio)) },
             confirmButton = {
-                Button(
+                DialogActionButton(
                     onClick = {
                         onRemoveSongs?.invoke(removalIds)
                         selection.exit()
                         pendingRemoval = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shapes = ButtonDefaults.shapes(),
+                    color = MaterialTheme.colorScheme.error,
                 ) { Text(stringResource(Res.string.remove)) }
             },
             dismissButton = {
@@ -605,14 +614,13 @@ fun StoredPlaylistContent(
             title = { Text(stringResource(Res.string.clear_collection_confirm, title)) },
             text = { Text(stringResource(Res.string.confirm_clear_collection)) },
             confirmButton = {
-                Button(
+                DialogActionButton(
                     onClick = {
                         onClearCollection?.invoke()
                         selection.exit()
                         confirmClear = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shapes = ButtonDefaults.shapes(),
+                    color = MaterialTheme.colorScheme.error,
                 ) { Text(stringResource(Res.string.clear)) }
             },
             dismissButton = {

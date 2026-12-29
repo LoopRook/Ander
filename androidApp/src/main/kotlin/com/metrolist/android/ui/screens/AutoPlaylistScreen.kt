@@ -88,12 +88,18 @@ import com.metrolist.shared.db.synchronizeUploadedSongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cached_playlist
+import com.metrolist.shared.generated.resources.cached_songs_empty
+import com.metrolist.shared.generated.resources.cached_songs_empty_hint
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.downloaded_songs_empty
 import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.episodes_for_later
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.liked_songs_empty
+import com.metrolist.shared.generated.resources.metroloop_downloaded_empty_line
+import com.metrolist.shared.generated.resources.metroloop_liked_empty_line
 import com.metrolist.shared.generated.resources.metroloop_page_search_in
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.more_actions
@@ -111,10 +117,14 @@ import com.metrolist.shared.generated.resources.stored_remove_all_downloads_titl
 import com.metrolist.shared.generated.resources.stored_remove_all_message
 import com.metrolist.shared.generated.resources.stored_remove_selected_message
 import com.metrolist.shared.generated.resources.stored_remove_selected_title
+import com.metrolist.shared.generated.resources.top_playlist_empty
+import com.metrolist.shared.generated.resources.top_playlist_empty_hint
 import com.metrolist.shared.generated.resources.upload
 import com.metrolist.shared.generated.resources.upload_failed
 import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.generated.resources.uploaded_song_to_youtube_music
+import com.metrolist.shared.generated.resources.uploaded_songs_empty
+import com.metrolist.shared.generated.resources.uploaded_songs_empty_hint
 import com.metrolist.shared.generated.resources.uploading
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.CollectionMeta
@@ -162,6 +172,7 @@ import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.localizedErrorMessage
+import com.metrolist.shared.ui.metroloop.page.CollectionEmpty
 import com.metrolist.shared.ui.metroloop.page.CollectionPage
 import com.metrolist.shared.ui.metroloop.page.CollectionPageGround
 import com.metrolist.shared.ui.metroloop.page.CollectionSizes
@@ -188,6 +199,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -946,6 +958,11 @@ fun AutoPlaylistScreen(
                                         Text(stringResource(Res.string.search_no_results), modifier = Modifier.padding(16.dp))
                                     }
                                 }
+                            } else if (collectionPage != null && !isLoading && !(isLikedCollection && isRefreshingLikes)) {
+                                emptyCollectionWords(currentType)?.let { (title, line) ->
+                                    // MetroLoop: T163
+                                    { CollectionEmpty(stringResource(title), stringResource(line)) }
+                                }
                             } else {
                                 null
                             },
@@ -1413,4 +1430,15 @@ fun AutoPlaylistScreen(
 private fun Context.contentLength(uri: Uri): Long? =
     contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0).takeIf { it >= 0L } else null
+    }
+
+/** MetroLoop: T163 what Mural and Slate say where one of these lists has no songs yet. */
+private fun emptyCollectionWords(type: String): Pair<StringResource, StringResource>? =
+    when (type) {
+        "liked" -> Res.string.liked_songs_empty to Res.string.metroloop_liked_empty_line
+        "top100" -> Res.string.top_playlist_empty to Res.string.top_playlist_empty_hint
+        "downloaded" -> Res.string.downloaded_songs_empty to Res.string.metroloop_downloaded_empty_line
+        "cached" -> Res.string.cached_songs_empty to Res.string.cached_songs_empty_hint
+        "uploaded" -> Res.string.uploaded_songs_empty to Res.string.uploaded_songs_empty_hint
+        else -> null
     }

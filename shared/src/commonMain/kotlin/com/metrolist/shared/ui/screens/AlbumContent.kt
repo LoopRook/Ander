@@ -68,6 +68,7 @@ import com.metrolist.shared.ui.components.rememberItemPlayback
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.metroloop.page.AlbumLead
 import com.metrolist.shared.ui.metroloop.page.CollectionAlbums
+import com.metrolist.shared.ui.metroloop.page.CollectionNoMatch
 import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
 import com.metrolist.shared.ui.metroloop.page.OnSheet
 import com.metrolist.shared.ui.metroloop.page.PageHeading
@@ -578,6 +579,10 @@ fun AlbumContent(
                             }
 
                             if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank()) {
+                                if (page != null) { // MetroLoop: T163
+                                    item(key = "search_no_results") { CollectionNoMatch(page, effectiveQuery) }
+                                    return@DragScrollableColumn
+                                }
                                 item(key = "search_no_results") {
                                     Box(
                                         modifier = itemModifier.padding(vertical = 32.dp),

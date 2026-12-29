@@ -56,13 +56,13 @@ import androidx.compose.ui.zIndex
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.history_empty
-import com.metrolist.shared.generated.resources.history_no_search_results
 import com.metrolist.shared.generated.resources.history_sort_date_listened
 import com.metrolist.shared.generated.resources.history_sort_listening_time
 import com.metrolist.shared.generated.resources.last_week
 import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.metroloop_explore_closed
 import com.metrolist.shared.generated.resources.metroloop_explore_open
+import com.metrolist.shared.generated.resources.metroloop_no_song_match
 import com.metrolist.shared.generated.resources.metroloop_page_empty_history_line
 import com.metrolist.shared.generated.resources.metroloop_page_more
 import com.metrolist.shared.generated.resources.metroloop_page_mostly
@@ -81,8 +81,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAiLabeled
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.LocalPressMotion
-import com.metrolist.shared.ui.metroloop.home.HomeEmptyNotice
-import com.metrolist.shared.ui.metroloop.home.HomeEmptyNoticeView
 import com.metrolist.shared.ui.metroloop.home.HomeLoadingSign
 import com.metrolist.shared.ui.metroloop.home.a.podcastAWash
 import com.metrolist.shared.ui.metroloop.home.b.homeBPanel
@@ -106,6 +104,7 @@ class HistoryPageState(
     val bottom: Dp,
     /** How many songs an opened day starts with. */
     val firstSongs: Int,
+    val query: String = "",
 )
 
 class HistoryPageActions(
@@ -255,17 +254,17 @@ private fun HistoryNotice(
     actions: HistoryPageActions,
 ) {
     if (searched && state.error == null) {
-        PageFact(kit, stringResource(Res.string.history_no_search_results), Modifier.padding(top = 8.dp))
+        PageNoMatch(kit, stringResource(Res.string.metroloop_no_song_match, state.query.trim()))
         return
     }
-    HomeEmptyNoticeView(
-        if (state.error != null) HomeEmptyNotice.FAILED else HomeEmptyNotice.NOTHING,
-        kit.look,
-        1f,
-        Modifier.padding(top = 20.dp),
-        onRetry = actions.retry,
-        title = state.error ?: stringResource(Res.string.history_empty),
-        line = if (state.error != null) null else stringResource(Res.string.metroloop_page_empty_history_line),
+    if (state.error != null) {
+        PageFailed(kit, stringResource(Res.string.menu_history), onRetry = actions.retry)
+        return
+    }
+    PageMessage(
+        kit,
+        title = stringResource(Res.string.history_empty),
+        line = stringResource(Res.string.metroloop_page_empty_history_line),
     )
 }
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.metroloop_page_more_of
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_load_more_failed
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -302,7 +303,7 @@ internal fun SearchResultsPage(
                 item(key = "loading") { PageLoading() }
                 return@PageList
             }
-            state.error?.let { item(key = "error") { PageNotice(kit, it, stringResource(Res.string.retry), actions.retry) } }
+            if (state.error != null) item(key = "error") { PageFailed(kit, stringResource(Res.string.search), onRetry = actions.retry) }
             state.nothing?.let {
                 item(key = "nothing") { PageNotice(kit, it) }
                 return@PageList

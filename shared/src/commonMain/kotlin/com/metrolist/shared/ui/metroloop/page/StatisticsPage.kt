@@ -215,6 +215,11 @@ internal fun StatisticsPage(
                 }
                 state.errorMessage?.let { message ->
                     item(key = "error", contentType = "error") {
+                        val retry = actions.refresh
+                        if (!state.hasLoaded && retry != null) {
+                            PageFailed(kit, stringResource(Res.string.statistics), onRetry = retry)
+                            return@item
+                        }
                         Column(Modifier.padding(bottom = 12.dp)) {
                             PageFact(kit, message)
                             actions.refresh?.let {

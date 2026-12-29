@@ -36,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
@@ -169,8 +168,10 @@ import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.components.withoutAiLabeled
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.mixingMenuActions
+import com.metrolist.shared.ui.metroloop.dialog.DialogTextField
 import com.metrolist.shared.ui.metroloop.page.CollectionPage
 import com.metrolist.shared.ui.metroloop.page.CollectionPageGround
+import com.metrolist.shared.ui.metroloop.page.FailedPage
 import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.metroloop.page.rememberPageKit
 import com.metrolist.shared.ui.mixing.TransitionDiscardGuard
@@ -784,6 +785,7 @@ fun PlaylistScreen(
         )
     }
 
+    val failedLook = openedPageLook().takeIf { playlistInfo == null && !isLoading && errorMessage != null } // MetroLoop: T163
     Scaffold(
         modifier = Modifier.imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
@@ -796,7 +798,7 @@ fun PlaylistScreen(
         topBar = {
             if (selection.active) {
                 selectionBar()
-            } else if (collectionPage == null || pagePlaylist == null) {
+            } else if ((collectionPage == null || pagePlaylist == null) && failedLook == null) {
                 TopAppBar(
                     title = {
                         if (isTopBarCollapsed) {
@@ -841,6 +843,8 @@ fun PlaylistScreen(
         Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
             if (playlistInfo == null && preview == null && (isLoading || errorMessage == null)) {
                 CollectionLoadingPlaceholder(Modifier.padding(top = paddingValues.calculateTopPadding()))
+            } else if (failedLook != null) {
+                FailedPage(failedLook, preview?.title, openedPageBottom(searches = false), onBackClick) { viewModel.loadPlaylist() }
             } else if (playlistInfo == null && !isLoading && errorMessage != null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(errorMessage ?: stringResource(Res.string.error_unknown))
@@ -1359,14 +1363,14 @@ fun PlaylistScreen(
                             }
                         }
                         if (canEditSingle) {
-                            OutlinedTextField(
+                            DialogTextField(
                                 state = draftName,
-                                label = { Text(stringResource(Res.string.playlist_name)) },
+                                label = stringResource(Res.string.playlist_name),
                                 lineLimits = TextFieldLineLimits.SingleLine,
                             )
-                            OutlinedTextField(
+                            DialogTextField(
                                 state = draftDescription,
-                                label = { Text(stringResource(Res.string.description)) },
+                                label = stringResource(Res.string.description),
                                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
                             )
                         }
