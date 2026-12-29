@@ -200,10 +200,13 @@ import com.metrolist.android.ui.components.calculateNavigationContentInset
 import com.metrolist.android.ui.components.shouldUseDesktopCaption
 import com.metrolist.android.ui.components.shouldUseDesktopMiniPlayer
 import com.metrolist.android.ui.metroloop.AccountSheet
+import com.metrolist.android.ui.metroloop.FollowHiddenTabs
+import com.metrolist.android.ui.metroloop.HiddenTabsPage
 import com.metrolist.android.ui.metroloop.HomeARoute // MetroLoop: T59
 import com.metrolist.android.ui.metroloop.HomeBRoute // MetroLoop: T49
 import com.metrolist.android.ui.metroloop.HomeBSlots // MetroLoop: T49
 import com.metrolist.android.ui.metroloop.SheetMove // MetroLoop: T99
+import com.metrolist.android.ui.metroloop.everyTabHidden
 import com.metrolist.android.ui.metroloop.rememberHomeBAccountExtras // MetroLoop: T49
 import com.metrolist.android.ui.metroloop.sheetMoveForSong // MetroLoop: T99
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
@@ -366,6 +369,8 @@ import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.menu.settingsPage
 import com.metrolist.shared.ui.metroloop.anderfx.metroLoopBloomOverlay // MetroLoop: player morph
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
+import com.metrolist.shared.ui.metroloop.dialog.DialogButtonGroup
 import com.metrolist.shared.ui.metroloop.home.HomeCoverTint // MetroLoop: T83
 import com.metrolist.shared.ui.metroloop.home.HomeLookTheme // MetroLoop: T39
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways // MetroLoop: T138
@@ -446,6 +451,7 @@ import com.metrolist.shared.ui.player.LocalPlayerPlatformOrNull // MetroLoop: T1
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
+import com.metrolist.shared.ui.settings.ProvideSettingsLook
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -1070,7 +1076,9 @@ fun MetrolistApp(
         SideEffect { tabsFolding.onPage(isTopLevel = topLevelPageShowsTabs, pageKey = foldPageKey) }
         // MetroLoop: T138 sideways the results above the keyboard take the rail's place too
         val sidewaysTyping = sidewaysOn && isImeVisible && currentRoute == Screen.Search
-        val shouldShowNavigationBar = if (homeBarActive) tabsFolding.tabsShown else topLevelPageShowsTabs && !sidewaysTyping
+        val tabsHidden = homeBarActive && everyTabHidden() // MetroLoop: T163 the page says so, there is no tab to draw
+        if (homeBarActive) FollowHiddenTabs(navigator, currentRoute) // MetroLoop: T163
+        val shouldShowNavigationBar = if (homeBarActive) tabsFolding.tabsShown && !tabsHidden else topLevelPageShowsTabs && !sidewaysTyping
         // MetroLoop: T42 Home stays reachable while the tabs are folded: in the bar, or beside a deep page's back arrow
         val homeButtonInBar =
             homeBarActive && !topLevelPageShowsTabs && !shouldHideMiniPlayerForIme &&
@@ -1080,7 +1088,7 @@ fun MetrolistApp(
                         openedPageTabs == OpenedPageTabs.SHRINK_ON_SCROLL
                 )
         val homeBesideBack =
-            homeBarActive && !shouldHideMiniPlayerForIme &&
+            homeBarActive && !tabsHidden && !shouldHideMiniPlayerForIme &&
                 homeButtonPlace(
                     choice = openedPageTabs,
                     isTopLevel = topLevelPageShowsTabs,
@@ -1109,6 +1117,7 @@ fun MetrolistApp(
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens &&
                 !(homeOwnLook?.style in homeForkStyles && currentRoute == Screen.Home) && // MetroLoop: T49, T59, T138
+                !(tabsHidden && currentRoute == Screen.EasterEgg) && // MetroLoop: T163 the page has the account circle itself
                 !(homeLook?.style in homeForkStyles && currentRoute == Screen.Library) // MetroLoop: T108, T133 sideways too
 
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
@@ -2789,18 +2798,18 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
             title = { Text(stringResource(Res.string.listen_together_guest_choice_title)) },
             text = { Text(stringResource(Res.string.listen_together_guest_choice_message)) },
             confirmButton = {
-                Button(
+                DialogActionButton(
                     onClick = {
                         AndroidListenTogetherManager.suggestTrack(pending.song)
                         request = null
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.listen_together_guest_queue))
                 }
             },
             dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DialogButtonGroup({ Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { it() } }) {
+                    // MetroLoop: T163
                     TextButton(onClick = { request = null }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.cancel))
                     }
@@ -3284,6 +3293,11 @@ fun getEntryProvider(
         }
 
         entry<Screen.EasterEgg>(metadata = navTabMetadata) {
+            openedPageLook()?.let { look ->
+                // MetroLoop: T163
+                HiddenTabsPage(look, onOpenSettings = { navigator.navigate(Screen.Settings) })
+                return@entry
+            }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(Res.string.mysterious_fourth_tab_description))
             }
@@ -3580,7 +3594,7 @@ fun getEntryProvider(
         }
 
         entry<Screen.PlaylistImport>(metadata = navTabMetadata) {
-            PlaylistImportScreen(onNavigateBack = { navigator.goBack() })
+            ProvideSettingsLook { PlaylistImportScreen(onNavigateBack = { navigator.goBack() }) } // MetroLoop: T163
         }
 
         entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
@@ -3647,10 +3661,13 @@ fun getEntryProvider(
         }
 
         entry<Screen.Devtools>(metadata = navTabMetadata) {
-            DevtoolsSettingsScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToPlaybackBenchmark = { navigator.navigate(Screen.PlaybackBenchmark) },
-            )
+            ProvideSettingsLook {
+                // MetroLoop: T163
+                DevtoolsSettingsScreen(
+                    onNavigateBack = { navigator.goBack() },
+                    onNavigateToPlaybackBenchmark = { navigator.navigate(Screen.PlaybackBenchmark) },
+                )
+            }
         }
         entry<Screen.PlaybackBenchmark>(metadata = navTabMetadata) {
             PlaybackBenchmarkSettingsScreen(onNavigateBack = { navigator.goBack() })

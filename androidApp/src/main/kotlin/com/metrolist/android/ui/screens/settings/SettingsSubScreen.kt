@@ -73,6 +73,7 @@ import com.metrolist.shared.ui.settings.SettingsLookHeading
 import com.metrolist.shared.ui.settings.SettingsLookIcon
 import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.rememberSettingsPageScrollBehavior
+import com.metrolist.shared.ui.settings.settingsBackButtonColors
 import com.metrolist.shared.ui.settings.settingsLookMetrics
 import com.metrolist.shared.ui.settings.settingsLookRow
 import com.metrolist.shared.ui.settings.settingsLookRowShape
@@ -109,7 +110,11 @@ fun SettingsSubScreen(
                 TopAppBar(
                     title = {},
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            shapes = IconButtonDefaults.shapes(),
+                            colors = settingsBackButtonColors(), // MetroLoop: T163
+                        ) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
@@ -123,7 +128,11 @@ fun SettingsSubScreen(
                 CollapsingTopAppBar(
                     title = title,
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            shapes = IconButtonDefaults.shapes(),
+                            colors = settingsBackButtonColors(), // MetroLoop: T163
+                        ) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
