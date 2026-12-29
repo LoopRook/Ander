@@ -2104,6 +2104,10 @@ class MusicService :
                 }
             }
         }
+        // MetroLoop: T161, allowing or forbidding mobile data takes effect on the queued and running analysis at once
+        serviceScope.launch {
+            snapshotFlow { Settings.shared.automixMobileData }.collect { automixAnalysis.onMobileDataChanged() }
+        }
         serviceScope.launch(Dispatchers.IO) {
             PlaybackNetworkStateStore.state.first { it.connected }
             streamResolver.prewarm()

@@ -77,9 +77,10 @@ import java.util.concurrent.Executors
  *   with more than one decoder and one DSP loop.
  * - **A skip cancels the running analysis** unless it is for a track that is still the current or next one. A
  *   download-backlog analysis is also cancelled (and queued again, from the start) so the track change gets the quiet CPU.
- * - **Wi-Fi only for streams.** A source that fetches data (a stream, or a `content://` document from a cloud
- *   provider) runs only on an unmetered network. It is checked before opening, again every few blocks, and when the
- *   network changes; a track that was stopped by a metered network waits and is queued again when Wi-Fi returns.
+ * - **Wi-Fi only for streams, unless mobile data is allowed.** A source that fetches data (a stream, or a
+ *   `content://` document from a cloud provider) runs only on an unmetered network, or on any connected one while
+ *   [allowMetered] says so. It is checked before opening, again every few blocks, and when the network or the switch
+ *   changes; a track that was stopped by a metered network waits and is queued again when it may run.
  * - Everything is gated by `Settings.metroLoopAutomix` (off by default); turning it off drops the queue and
  *   stops the running analysis at its next block.
  *
@@ -94,9 +95,12 @@ class AutomixAnalysisScheduler(
     private val isUnmetered: () -> Boolean = { context.isActiveNetworkUnmetered() },
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val analyzer: TrackAnalyzer = TrackAnalyzer(),
+    // MetroLoop: T161, "Analyze songs on mobile data"
+    allowMetered: () -> Boolean = { false },
+    private val isConnected: () -> Boolean = { context.hasActiveNetwork() },
 ) {
     private val lock = Any()
-    private val policy = AnalysisSchedulePolicy<SongItem>(clock, isEnabled)
+    private val policy = AnalysisSchedulePolicy<SongItem>(clock, isEnabled, allowMetered = allowMetered)
     private var runningTask: Job? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var worker: Job? = null
@@ -204,10 +208,25 @@ class AutomixAnalysisScheduler(
         connected: Boolean,
         unmetered: Boolean,
     ) {
+        synchronized(lock) {
+            if (lastNetwork == (connected to unmetered)) return
+            lastNetwork = connected to unmetered
+        }
+        applyNetwork(connected, unmetered)
+    }
+
+    /** MetroLoop: T161, the mobile data switch changed: releases waiting streams, or stops the running one. */
+    fun onMobileDataChanged() {
+        val (connected, unmetered) = synchronized(lock) { lastNetwork } ?: return
+        applyNetwork(connected, unmetered)
+    }
+
+    private fun applyNetwork(
+        connected: Boolean,
+        unmetered: Boolean,
+    ) {
         val released =
             synchronized(lock) {
-                if (lastNetwork == (connected to unmetered)) return
-                lastNetwork = connected to unmetered
                 val effect = policy.networkChanged(connected, unmetered)
                 if (effect.pause != null) {
                     Timber.tag(TAG).d("pause analysis id=%s (network connected=%s unmetered=%s)", effect.pause?.id, connected, unmetered)
@@ -348,7 +367,7 @@ class AutomixAnalysisScheduler(
         }
         // The policy decision comes before anything is opened: a cloud provider can block on open.
         val needsNetwork = (debugRemoteContent && kind == "content") || AutomixSourcePolicy.needsNetwork(resource.url, localAuthorities)
-        if (needsNetwork && !isUnmetered()) return AnalysisOutcome.Metered
+        if (needsNetwork && !mayStream()) return AnalysisOutcome.Metered
         val input = openInput(resource, kind, needsNetwork)
         Timber.tag(TAG).d("start id=%s kind=%s src=%s", trackId, label, input.kind)
         val heapBefore = usedHeapKb()
@@ -475,7 +494,7 @@ class AutomixAnalysisScheduler(
         try {
             val guard: () -> Unit = {
                 if (respectSetting && !isEnabled()) throw CancellationException("Automix switched off")
-                if (respectSetting && input.isNetwork && !isUnmetered()) throw MeteredInterrupt()
+                if (respectSetting && input.isNetwork && !mayStream()) throw MeteredInterrupt()
             }
             val pcm = GateSource(prefetch ?: source, source.sampleRate, job, guard)
             val analysis = analyzer.analyze(trackId, pcm, durationMs)
@@ -505,6 +524,9 @@ class AutomixAnalysisScheduler(
             (prefetch ?: source).close()
         }
     }
+
+    // MetroLoop: T161
+    private fun mayStream(): Boolean = policy.mayStream(isConnected(), isUnmetered())
 
     /** The network turned metered under a stream that is being analysed. */
     private class MeteredInterrupt : Exception("Metered network")
@@ -790,6 +812,9 @@ private fun Context.isActiveNetworkUnmetered(): Boolean {
     val capabilities = manager.getNetworkCapabilities(network) ?: return false
     return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
 }
+
+// MetroLoop: T161
+private fun Context.hasActiveNetwork(): Boolean = getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
 
 /** What the player service reports to the scheduler: the playing and next song, whether it plays, and the Automix switch. */
 internal data class AutomixTracks(

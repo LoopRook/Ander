@@ -96,6 +96,7 @@ fun appModule(beforeDatabaseOpen: () -> Unit) =
                 store = get(),
                 scope = get(),
                 isEnabled = { Settings.shared.metroLoopAutomix },
+                allowMetered = { Settings.shared.automixMobileData }, // MetroLoop: T161, Metrolist's preference
             )
         }
 

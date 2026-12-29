@@ -1,5 +1,7 @@
 package com.metrolist.shared.playback.automix
 
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,7 +13,9 @@ import kotlin.test.assertTrue
 class AnalysisSchedulePolicyTest {
     private var now = 1_000L
     private var enabled = true
-    private val policy = AnalysisSchedulePolicy<String>(clock = { now }, isEnabled = { enabled })
+    private val settings = Settings(MapSettings()) // MetroLoop: T161, Metrolist's own mobile data switch
+    private val policy =
+        AnalysisSchedulePolicy<String>(clock = { now }, isEnabled = { enabled }, allowMetered = { settings.automixMobileData })
 
     private fun track(id: String) = AutomixTrack(id, "song-$id")
 
@@ -360,6 +364,39 @@ class AnalysisSchedulePolicyTest {
         assertEquals(1, policy.pendingIds.count { it == "d" })
         policy.networkChanged(connected = true, unmetered = true)
         assertEquals(1, policy.pendingIds.count { it == "d" })
+    }
+
+    // ---- "Analyze songs on mobile data" (MetroLoop: T161) ------------------------------------------------------------
+
+    @Test
+    fun aMeteredNetworkMayStreamOnlyWithTheSwitchOnAndNeverWhenOffline() {
+        assertFalse(policy.mayStream(connected = true, unmetered = false))
+        assertTrue(policy.mayStream(connected = true, unmetered = true))
+        settings.automixMobileData = true
+        assertTrue(policy.mayStream(connected = true, unmetered = false))
+        assertFalse(policy.mayStream(connected = false, unmetered = false))
+    }
+
+    @Test
+    fun withTheSwitchOnAStreamKeepsRunningWhenTheNetworkTurnsMetered() {
+        settings.automixMobileData = true
+        queue(playing("a")) { false }
+        assertNotNull(policy.take())
+        assertNull(policy.networkChanged(connected = true, unmetered = false).pause)
+    }
+
+    @Test
+    fun turningTheSwitchOnReleasesAWaitingStreamAndTurningItOffPausesIt() {
+        queue(playing("a")) { false }
+        policy.finish(assertNotNull(policy.take()), AutomixOutcome.METERED)
+        assertEquals(0, policy.networkChanged(connected = true, unmetered = false).released)
+        settings.automixMobileData = true
+        assertEquals(1, policy.networkChanged(connected = true, unmetered = false).released)
+        val running = assertNotNull(policy.take())
+        settings.automixMobileData = false
+        assertSame(running, policy.networkChanged(connected = true, unmetered = false).pause)
+        policy.finish(running, AutomixOutcome.CANCELLED)
+        assertEquals(1, policy.waitingCount)
     }
 
     // ---- the Automix switch ------------------------------------------------------------------------------------

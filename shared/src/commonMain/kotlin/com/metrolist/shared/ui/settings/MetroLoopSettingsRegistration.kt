@@ -333,6 +333,15 @@ internal fun SettingsGroupRegistryBuilder.metroLoopBetweenSongsRow(
             host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
         }
     }
+    // MetroLoop: T161, Metrolist's preference, so one switch even if its Mix (off since T150) comes back
+    switch(
+        id = "automixMobileData", // keeps Metrolist's row id
+        title = stringResource(Res.string.metroloop_analyze_mobile_data),
+        description = stringResource(Res.string.metroloop_analyze_mobile_data_desc),
+        checked = settings.automixMobileData,
+    ) {
+        settings.automixMobileData = it
+    }
 }
 
 @Composable
