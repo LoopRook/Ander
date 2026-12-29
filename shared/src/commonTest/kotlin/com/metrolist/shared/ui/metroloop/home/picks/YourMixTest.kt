@@ -37,14 +37,13 @@ class YourMixTest {
     }
 
     @Test
-    fun leaderChangesDailyThroughTheTopFive() {
-        val leaders = desiredArtists("A", "B", "C", "D", "E", "F")
-        val first = leaderOfTheDay(leaders, day)
-        val start = leaders.indexOfFirst { it.id == first?.id }
-        val expected = (0 until 5).map { leaders[(start + it) % 5].name }
-        assertEquals(expected, (0 until 5).map { leaderOfTheDay(leaders, day.plus(it, DateTimeUnit.DAY))?.name })
-        assertEquals(first, leaderOfTheDay(leaders, day.plus(5, DateTimeUnit.DAY)))
-        assertNotEquals(first, leaderOfTheDay(leaders, day.plus(1, DateTimeUnit.DAY)))
+    fun everyLeaderHasADayBeforeOneComesRound() {
+        val leaders = desiredArtists("A", "B", "C", "D", "E", "F", "G", "H", "I")
+        val days = (0 until 18).map { leaderOfTheDay(leaders, day.plus(it, DateTimeUnit.DAY))?.name }
+        assertEquals(leaders.map { it.name }.toSet(), days.take(9).toSet())
+        assertEquals(days.take(9), days.drop(9))
+        // A play that swaps two places in the list must not give the same leader twice in a row.
+        assertEquals(days.first(), leaderOfTheDay(leaders.reversed(), day)?.name)
         assertEquals("A", leaderOfTheDay(desiredArtists("A"), day)?.name)
     }
 

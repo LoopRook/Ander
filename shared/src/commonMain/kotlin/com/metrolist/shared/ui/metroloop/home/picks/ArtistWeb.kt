@@ -17,7 +17,7 @@ private const val AROUND_SIZE = 5
 /** The web's start takes turns among this many leaders, one a day. */
 private const val WEB_START_POOL = 5
 
-/** Keeps the day's start artist off the day's mix leader, which [leaderOfTheDay] takes from the same leaders. */
+/** Which of them starts on which day. The day's mix leader is skipped, see [webStartCandidates]. */
 private const val WEB_START_OFFSET = 1
 
 /** How many start candidates the web tries when an artist's page has no usable similar artists. */
@@ -62,10 +62,17 @@ fun webStartCandidates(
     day: LocalDate,
     limit: Int = WEB_START_TRIES,
 ): List<KnownArtist> {
-    val pool = mixLeaders(facts).take(WEB_START_POOL)
+    val leaders = mixLeaders(facts)
+    val pool = leaders.take(WEB_START_POOL)
     if (pool.isEmpty()) return emptyList()
     val first = (day.toEpochDays() + WEB_START_OFFSET).mod(pool.size.toLong()).toInt()
-    return List(minOf(limit.coerceAtLeast(0), pool.size)) { pool[(first + it) % pool.size] }
+    val turns = List(pool.size) { pool[(first + it) % pool.size] }
+    // MetroLoop: T164 the day's mix leader stands in last, so the web and the mix do not start at the same artist. Tomorrow's
+    // artist is not taken for it while there is another one, or the web would start there two days running.
+    val mixLeader = leaderOfTheDay(leaders, day)
+    val free = turns.filter { it.id != mixLeader?.id }
+    val ordered = if (turns.first().id == mixLeader?.id && free.size >= 3) listOf(free[1], free[0]) + free.drop(2) else free
+    return (ordered + turns.filter { it.id == mixLeader?.id }).take(limit.coerceAtLeast(0))
 }
 
 /**

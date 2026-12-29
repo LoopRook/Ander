@@ -249,7 +249,7 @@ class HomePicksTest {
             val facts = richFacts()
             val leaders = mixLeaders(facts)
             val dayLeader = assertNotNull(leaderOfTheDay(leaders, LocalDate(2026, 12, 10)))
-            val preparedFirst = leaders.first { it.id != dayLeader.id }
+            val preparedFirst = leadersOfTheDay(leaders, LocalDate(2026, 12, 10))[1]
             val gate = gate("radio:${preparedFirst.id}")
             val job = launch { picks.refresh() }
             runCurrent()
@@ -272,7 +272,7 @@ class HomePicksTest {
             val today = LocalDate(2026, 12, 10)
             val leaders = mixLeaders(facts)
             val dayLeader = assertNotNull(leaderOfTheDay(leaders, today))
-            val preparedFirst = leaders.first { it.id != dayLeader.id }
+            val preparedFirst = leadersOfTheDay(leaders, today)[1]
             val usedByVisibleParts =
                 deeperArtistsToday(facts, today)
                     .mapTo(HashSet()) { it.id }
@@ -334,7 +334,7 @@ class HomePicksTest {
             val facts = richFacts()
             val leaders = mixLeaders(facts)
             val dayLeader = assertNotNull(leaderOfTheDay(leaders, LocalDate(2026, 12, 10)))
-            val target = leaders.first { it.id != dayLeader.id }
+            val target = leadersOfTheDay(leaders, LocalDate(2026, 12, 10))[1]
             val later = leaders.filter { it.id != dayLeader.id && it.id != target.id }
             val gate = gate("radio:${target.id}")
             val job = launch { picks.refresh() }
@@ -416,7 +416,7 @@ class HomePicksTest {
             configureRealistic()
             val dayLeader = assertNotNull(leaderOfTheDay(mixLeaders(richFacts()), LocalDate(2026, 12, 10)))
             val leaders = mixLeaders(richFacts())
-            val target = leaders.first { it.id != dayLeader.id }
+            val target = leadersOfTheDay(leaders, LocalDate(2026, 12, 10))[1]
             val later = leaders.filter { it.id != dayLeader.id && it.id != target.id }
             val gate = gate("radio:${target.id}")
             val job = launch { picks.refresh() }
@@ -3235,6 +3235,104 @@ class HomePicksTest {
         }
         return ListeningFacts(songs, artists, now.toEpochMilliseconds() - 30L * DAY_MS)
     }
+
+    /** [richFacts] where every song has its own cover and every artist a photo. */
+    private fun coveredFacts(extraLeaderPlays: Int = 0): ListeningFacts {
+        val facts = factsOf(extraLeaderPlays)
+        return ListeningFacts(
+            songs =
+                facts.songs.mapIndexed { index, known ->
+                    known.copy(
+                        song = known.song.copy(thumbnail = "https://covers.test/${known.song.id}"),
+                        plays = known.plays + if (extraLeaderPlays > 0) index % 3 else 0,
+                    )
+                },
+            artists = facts.artists.map { it.copy(thumbnail = "https://photos.test/${it.id}") },
+            coveredSince = facts.coveredSince,
+        )
+    }
+
+    private fun assertCardShowsToday(state: HomePicksState) {
+        val mix = assertNotNull(state.mix)
+        val covers = state.leaders.map { assertNotNull(it.thumbnail) }
+        state.leaders.forEach {
+            assertTrue(
+                it.thumbnail.orEmpty().startsWith("https://covers.test/${it.id}-s"),
+                "${it.id} shows its own song",
+            )
+        }
+        assertEquals(covers.size, covers.toSet().size)
+        assertEquals(mix.leaderId, state.leaders.first().id)
+        assertEquals(mix.songs.first().thumbnail, covers.first(), "the lead picture is the opening song's cover")
+    }
+
+    @Test
+    fun theMixCardShowsSongCoversThatChangeEveryDay() =
+        runTest {
+            configureRealistic()
+            source.factsValue = coveredFacts()
+            val led = ArrayList<String>()
+            val shown = ArrayList<List<String>>()
+            repeat(9) {
+                picks.refresh()
+                assertCardShowsToday(picks.state.value)
+                led += assertNotNull(picks.state.value.mix).leaderId
+                shown +=
+                    picks.state.value.leaders
+                        .take(5)
+                        .map { it.id }
+                now += 1.days
+            }
+            assertEquals(9, led.toSet().size, "every leader has a day")
+            shown.zipWithNext { today, tomorrow -> assertTrue(today.toSet() != tomorrow.toSet(), "other artists the next day") }
+        }
+
+    @Test
+    fun theMixCardStaysTheSameWhenTheMixIsMadeAgainLater() =
+        runTest {
+            configureRealistic()
+            source.factsValue = coveredFacts()
+            source.fail = { it.startsWith("radio:") }
+            picks.refresh()
+            val leaders = picks.state.value.leaders
+            assertCardShowsToday(picks.state.value)
+
+            source.factsValue = coveredFacts(extraLeaderPlays = 40)
+            source.fail = { false }
+            now += 31.minutes
+            picks.refresh()
+            assertTrue(picks.state.value.mixSettled, "the mix was made again")
+            assertEquals(leaders, picks.state.value.leaders)
+            assertCardShowsToday(picks.state.value)
+        }
+
+    @Test
+    fun aDaySavedBeforeTheMixCardGetsItsCoversTheSameDay() =
+        runTest {
+            configureRealistic()
+            val facts = coveredFacts()
+            source.factsValue = facts
+            val opener = facts.songs.first { it.song.id == "UCleader2-s7" }.song
+            settings.metroloopHomePicksJson =
+                homePicksJson.encodeToString(
+                    SavedPicks(
+                        day = LocalDate(2026, 12, 10),
+                        account = "account-a",
+                        language = "de-DE",
+                        leaders = mixLeaders(facts),
+                        leaderId = "UCleader2",
+                        mixes = mapOf("UCleader2" to YourMix("UCleader2", listOf(opener), emptySet())),
+                        mixSettled = setOf("UCleader2"),
+                        made = setOf("leaders"),
+                    ),
+                )
+            picks = newPicks()
+            picks.refresh()
+            val mix = assertNotNull(picks.state.value.mix)
+            assertEquals("UCleader2", mix.leaderId)
+            assertEquals(listOf(opener), mix.songs)
+            assertCardShowsToday(picks.state.value)
+        }
 
     private fun otherFacts(): ListeningFacts {
         val value = song("other-known", "Other Song", "UCother", "Other Leader")

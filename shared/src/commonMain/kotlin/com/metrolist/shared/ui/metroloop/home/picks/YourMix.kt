@@ -11,7 +11,9 @@ import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 internal const val LEADER_LIMIT = 9
-internal const val LEADER_DAYS = 5
+
+/** With this many lead artists the day is complete, and nobody is added until tomorrow. */
+internal const val ENOUGH_LEADERS = 5
 private const val MIX_SIZE = 30
 private const val GROUP_SIZE = 10
 
@@ -19,9 +21,12 @@ private const val GROUP_SIZE = 10
 private const val LEADER_SONG_LIMIT = 15
 
 /** Up to nine artists, the most played first, then the most liked, then anyone played at all. */
-fun mixLeaders(facts: ListeningFacts): List<KnownArtist> {
+fun mixLeaders(facts: ListeningFacts): List<KnownArtist> = rankedLeaders(facts.artists) // MetroLoop: T164
+
+/** [mixLeaders] from any list of artists, such as the saved leaders, which are kept in the order of the card. */
+internal fun rankedLeaders(artists: List<KnownArtist>): List<KnownArtist> {
     // An artist without a real ID has no page to open, so they can lead nothing.
-    val openable = facts.artists.filter { it.id.startsWith("UC") }
+    val openable = artists.filter { it.id.startsWith("UC") }
     val byPlays =
         compareByDescending<KnownArtist> { it.plays90 }
             .thenByDescending { it.likedSongs }
@@ -54,15 +59,16 @@ fun mixLeaders(facts: ListeningFacts): List<KnownArtist> {
     return leaders
 }
 
-/** The leader moves through the top five by day number, so the first one comes round again on day six. */
+/**
+ * MetroLoop: T164. Every leader has a day, by day number, before the first one comes round again. The turns go by ID: by plays, two
+ * artists swapping places overnight would give the same leader twice in a row.
+ */
 fun leaderOfTheDay(
     leaders: List<KnownArtist>,
     date: LocalDate,
 ): KnownArtist? {
     if (leaders.isEmpty()) return null
-    val count = minOf(LEADER_DAYS, leaders.size)
-    val days = date.toEpochDays()
-    return leaders[(((days % count) + count) % count).toInt()]
+    return leaders.sortedBy { it.id }[date.toEpochDays().mod(leaders.size)]
 }
 
 @Serializable
@@ -78,7 +84,7 @@ data class YourMix(
 /**
  * About thirty songs: ten the leader is known by, ten by the other leaders, ten never played. A short group is
  * topped up from new songs first, then from the leader, who never has more than fifteen, then from the others.
- * Offline, only downloaded songs are used and [fresh] is ignored.
+ * Offline, only downloaded songs are used and [fresh] is ignored. It opens with [openerId] when that song can be used.
  */
 fun buildMix(
     leader: KnownArtist,
@@ -87,6 +93,7 @@ fun buildMix(
     fresh: List<SongItem>,
     date: LocalDate,
     offline: Boolean,
+    openerId: String? = null, // MetroLoop: T164
 ): YourMix {
     val known =
         facts.songs
@@ -113,7 +120,10 @@ fun buildMix(
     }
 
     val leaderPool = known.filter { isLeaderSong(it.song, leader) }
-    val leaderSongs = weightedPick(leaderPool, LEADER_SONG_LIMIT, picksRandom(date, "mix-leader"))
+    val drawnSongs = drawLeaderSongs(leaderPool, date)
+    // MetroLoop: T164 the song whose cover is on the card.
+    val opening = openerId?.let { id -> leaderPool.firstOrNull { id in it.ids } }
+    val leaderSongs = if (opening == null) drawnSongs else (listOf(opening) + (drawnSongs - opening)).take(LEADER_SONG_LIMIT)
     val leaderDraw = leaderSongs.take(GROUP_SIZE)
     leaderDraw.forEach { choose(it.song, it.ids) }
 
@@ -189,6 +199,12 @@ private fun spaceArtists(
 
 private fun SongItem.firstArtistKey(): String? =
     artists.firstOrNull()?.let { artist -> artist.id?.takeIf { it.isNotBlank() } ?: cleanedArtistName(artist.name) }
+
+/** The leader's own songs of the day, the opening one first. */
+internal fun drawLeaderSongs(
+    songs: List<KnownSong>,
+    date: LocalDate,
+): List<KnownSong> = weightedPick(songs, LEADER_SONG_LIMIT, picksRandom(date, "mix-leader"))
 
 /** Weighted by how much the owner has played a song, and whether they liked it. */
 private fun weightedPick(
