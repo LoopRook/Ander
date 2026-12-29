@@ -1,7 +1,8 @@
 /*
  * MetroLoop (Metrolist fork), GPL-3.0.
  * T160: how the History page opens. While the first songs are read, the page's own shapes stand under the title: the newest
- * day's card, the sort line, four rows and the days before. The songs then fade in over them and rise a little. The shapes
+ * day's card, the sort line, four rows and the days before. The songs then fade in over them and rise a little. Slate's
+ * paper stays under the songs until they are nearly there, or the wall would show through both halves of the fade. The shapes
  * are only drawn, so they add nothing to compose and never take a touch.
  */
 
@@ -45,6 +46,13 @@ internal const val HISTORY_HEAD = "head"
 
 private const val ROWS = 4
 private const val BAR_ALPHA = 0.08f
+private const val BAND_ALPHA = 0.04f
+
+/** The part of the way at which Slate's paper starts to make way for the real panels. */
+private const val PAPER_UNTIL = 0.75f
+
+/** The button for the rest of the day, under its rows. */
+private val More = 64.dp
 private val Rise = 12.dp
 
 /** 0 while the page [waits], then up to 1 as its songs arrive; at once where the phone's animations are off. */
@@ -87,12 +95,14 @@ internal fun Modifier.historyOpening(
         val top = head?.let { (it.offset + it.size - layout.viewportStartOffset).toFloat() } ?: 0f
         clipRect(bottom = top) { this@drawWithContent.drawContent() }
         clipRect(top = top) {
+            if (kit.slate) faded(((1f - part) / (1f - PAPER_UNTIL)).coerceAtMost(1f)) { mirrored { slatePaper(kit, top) } }
             faded(part) { translate(top = Rise.toPx() * (1f - part)) { this@drawWithContent.drawContent() } }
-            faded(1f - part) {
-                scale(if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, 1f) { if (kit.slate) slateShapes(kit, top) else muralShapes(kit, top) }
-            }
+            faded(1f - part) { mirrored { if (kit.slate) slateShapes(kit, top) else muralShapes(kit, top) } }
         }
     }
+
+private inline fun DrawScope.mirrored(draw: DrawScope.() -> Unit) =
+    scale(if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, 1f) { draw() }
 
 private inline fun DrawScope.faded(
     alpha: Float,
@@ -132,6 +142,7 @@ private fun DrawScope.rowShapes(
         box(color, words, top + (rowHeight / 2 - 16.dp).toPx(), room * NAMES[row], 13.dp, line)
         box(color, words, top + (rowHeight / 2 + 6.dp).toPx(), room * LINES[row], 10.dp, line)
     }
+    box(color, start, y + (rowHeight * ROWS + 8.dp).toPx(), 96.dp.toPx(), 48.dp, if (kit.slate) 2.dp else 24.dp)
 }
 
 private val NAMES = listOf(0.72f, 0.54f, 0.84f, 0.62f)
@@ -147,7 +158,30 @@ private fun DrawScope.muralShapes(
     box(bar, kit.headSide, sort + 17.dp.toPx(), 104.dp.toPx(), 14.dp, 6.dp)
     val rows = sort + 48.dp.toPx()
     rowShapes(kit, bar, rows, kit.side, 64.dp)
-    drawRect(bar, Offset(0f, rows + (64.dp * ROWS + 24.dp).toPx()), Size(size.width, size.height))
+    val bands = rows + (64.dp * ROWS + More + 24.dp).toPx()
+    drawRect(kit.look.ink.copy(alpha = BAND_ALPHA), Offset(0f, bands), Size(size.width, size.height))
+}
+
+/** Where Slate's sort line, rows and group of days start, from the top of the lead panel. The play square hangs 14 below it. */
+private val SlateSort = 182.dp
+private val SlateRows = SlateSort + 56.dp
+private val SlateDays = SlateRows + 66.dp * ROWS + More + 24.dp
+
+private fun DrawScope.slatePaper(
+    kit: PageKit,
+    top: Float,
+) {
+    drawSheet(kit.look, top, top + 168.dp.toPx())
+    val edge = PAGE_SHEET_EDGE.toPx()
+    drawSheet(kit.look, top + SlateRows.toPx() - edge, top + (SlateDays - 24.dp).toPx() + edge)
+    val unit = size.width / DAY_GROUP_WIDTH
+    daySpots(DAY_GROUP_SIZE).sortedBy { it.z }.forEach { spot ->
+        drawRect(
+            if (spot.dark) kit.look.panelDark else kit.look.panel,
+            Offset(unit * spot.x, top + SlateDays.toPx() + unit * spot.y),
+            Size(unit * spot.width, unit * spot.height),
+        )
+    }
 }
 
 private fun DrawScope.slateShapes(
@@ -155,26 +189,10 @@ private fun DrawScope.slateShapes(
     top: Float,
 ) {
     val bar = kit.sheet.ink.copy(alpha = BAR_ALPHA)
-    drawSheet(kit.look, top, top + 168.dp.toPx())
     val picture = 168.dp.toPx()
     drawRect(bar, Offset(size.width - 12.dp.toPx() - picture, top), Size(picture, picture))
     box(bar, 28.dp, top + 24.dp.toPx(), 120.dp.toPx(), 30.dp, 2.dp)
     box(bar, 28.dp, top + 72.dp.toPx(), 92.dp.toPx(), 12.dp, 2.dp)
-    // The panel's play square hangs 14 below it.
-    val sort = top + 182.dp.toPx()
-    box(kit.look.ink.copy(alpha = BAR_ALPHA), kit.headSide, sort + 17.dp.toPx(), 104.dp.toPx(), 14.dp, 2.dp)
-    val rows = sort + 56.dp.toPx()
-    val end = rows + (66.dp * ROWS).toPx()
-    val edge = PAGE_SHEET_EDGE.toPx()
-    drawSheet(kit.look, rows - edge, end + edge)
-    rowShapes(kit, bar, rows, kit.side, 66.dp)
-    val unit = size.width / DAY_GROUP_WIDTH
-    val group = end + 24.dp.toPx()
-    daySpots(DAY_GROUP_SIZE).sortedBy { it.z }.forEach { spot ->
-        drawRect(
-            if (spot.dark) kit.look.panelDark else kit.look.panel,
-            Offset(unit * spot.x, group + unit * spot.y),
-            Size(unit * spot.width, unit * spot.height),
-        )
-    }
+    box(kit.look.ink.copy(alpha = BAR_ALPHA), kit.headSide, top + (SlateSort + 17.dp).toPx(), 104.dp.toPx(), 14.dp, 2.dp)
+    rowShapes(kit, bar, top + SlateRows.toPx(), kit.side, 66.dp)
 }
