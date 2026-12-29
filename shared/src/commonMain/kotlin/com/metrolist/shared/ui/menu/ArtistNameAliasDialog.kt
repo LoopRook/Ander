@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +21,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.metroloop.dialog.DialogTextField
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -35,9 +35,9 @@ fun ArtistNameAliasDialog(
         title = { Text(stringResource(Res.string.edit_artist)) },
         text = {
             Column {
-                OutlinedTextField(
+                DialogTextField(
                     state = name,
-                    label = { Text(stringResource(Res.string.artist_name)) },
+                    label = stringResource(Res.string.artist_name),
                     lineLimits = TextFieldLineLimits.SingleLine,
                 )
                 TextButton(

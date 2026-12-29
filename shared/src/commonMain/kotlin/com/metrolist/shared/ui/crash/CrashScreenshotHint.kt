@@ -15,6 +15,7 @@ import com.metrolist.shared.generated.resources.crash_screenshot_description
 import com.metrolist.shared.generated.resources.crash_screenshot_title
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.metroloop.dialog.DialogButtonGroup
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -42,7 +43,8 @@ private fun CrashScreenshotDialog(
             title = { Text(stringResource(Res.string.crash_screenshot_title)) },
             text = { Text(stringResource(Res.string.crash_screenshot_description)) },
             confirmButton = {
-                Column {
+                DialogButtonGroup({ Column { it() } }) {
+                    // MetroLoop: T163
                     if (onCopy != null) {
                         TextButton(onClick = {
                             onDismiss()

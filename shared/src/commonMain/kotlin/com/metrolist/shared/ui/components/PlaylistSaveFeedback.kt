@@ -47,6 +47,7 @@ import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.DuplicateChoice
 import com.metrolist.shared.playlist.PlaylistSaves
+import com.metrolist.shared.ui.metroloop.dialog.DialogButtonGroup
 import com.metrolist.shared.ui.utils.setText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.getAndUpdate
@@ -91,7 +92,8 @@ class PlaylistDuplicatePrompt {
                 TextButton(onClick = { current.answer.complete(DuplicateChoice.Add) }) { Text(stringResource(Res.string.add_anyway)) }
             },
             dismissButton = {
-                Row {
+                DialogButtonGroup {
+                    // MetroLoop: T163
                     TextButton(onClick = { current.answer.complete(DuplicateChoice.SkipAll) }) { Text(stringResource(Res.string.skip_all)) }
                     TextButton(onClick = { current.answer.complete(DuplicateChoice.Skip) }) { Text(stringResource(Res.string.skip)) }
                 }

@@ -192,6 +192,7 @@ import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.components.sliders.rememberWavePhase
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
 import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -334,7 +335,7 @@ fun RecognitionScreen(
             title = { Text(stringResource(Res.string.recognition_microphone_permission_not_granted)) },
             text = { Text(stringResource(Res.string.recognition_microphone_permission_description)) },
             confirmButton = {
-                Button(onClick = {
+                DialogActionButton(onClick = {
                     showPermissionDialog = false
                     if (canRequestAgain) {
                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -343,7 +344,7 @@ fun RecognitionScreen(
                             Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
                         )
                     }
-                }, shapes = ButtonDefaults.shapes()) {
+                }) {
                     Text(stringResource(if (canRequestAgain) Res.string.try_again else Res.string.shortcut_open_settings))
                 }
             },

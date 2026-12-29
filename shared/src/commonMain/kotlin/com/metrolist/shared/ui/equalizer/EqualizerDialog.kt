@@ -78,6 +78,7 @@ import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogButtonGroup
 import com.metrolist.shared.ui.utils.toPolygonShape
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -380,7 +381,8 @@ internal fun ConfirmEqualizerProfileChange(
             ) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = {
-            Row {
+            DialogButtonGroup {
+                // MetroLoop: T163
                 TextButton(onClick = {
                     onDismiss()
                     action()

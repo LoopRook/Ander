@@ -21,6 +21,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.metroloop.dialog.DialogTextField
+import com.metrolist.shared.ui.metroloop.dialog.LocalDialogLook
 
 /** On TV, the arrow keys leave this field and the keyboard opens only when OK is pressed. */
 @Composable
@@ -31,6 +33,10 @@ fun TvTextField(
     enabled: Boolean = true,
     lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
 ) {
+    if (LocalDialogLook.current != null) { // MetroLoop: T163
+        DialogTextField(state, label, modifier, enabled, lineLimits = lineLimits)
+        return
+    }
     val isTv = LocalIsTv.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current

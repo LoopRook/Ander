@@ -24,6 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.metroloop.dialog.DialogPickRow
+import com.metrolist.shared.ui.metroloop.dialog.LocalDialogLook
 
 @Composable
 fun AccountPickerList(
@@ -38,6 +40,18 @@ fun AccountPickerList(
     ) {
         accounts.forEach { account ->
             val isSelected = selectedAccount == account
+            LocalDialogLook.current?.let { look ->
+                // MetroLoop: T163
+                DialogPickRow(
+                    look = look,
+                    title = account.displayName,
+                    lines = listOfNotNull(account.channelHandle, account.byline),
+                    picture = account.thumbnailUrl,
+                    selected = isSelected,
+                    onClick = { onAccountSelected(account) },
+                )
+                return@forEach
+            }
             AccountPickerItem(
                 account = account,
                 isSelected = isSelected,

@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.shared.ui.metroloop.dialog.DialogLookContent
+import com.metrolist.shared.ui.metroloop.dialog.dialogLook
 import com.metrolist.shared.ui.theme.currentAppearanceLocals
 import androidx.compose.material3.AlertDialog as MaterialAlertDialog
 import androidx.compose.material3.BasicAlertDialog as MaterialBasicAlertDialog
@@ -51,6 +53,11 @@ fun AlertDialog(
     properties: DialogProperties = DialogProperties(),
     outlineActions: Boolean = true,
 ) {
+    dialogLook()?.let { look ->
+        // MetroLoop: T163 Mural and Slate draw their own
+        DialogLookContent(look, onDismissRequest, confirmButton, dismissButton, title, text, modifier, properties)
+        return
+    }
     val appearanceLocals = currentAppearanceLocals()
     val scaled = { slot: @Composable () -> Unit -> @Composable { CompositionLocalProvider(*appearanceLocals, content = slot) } }
     // Material buttons only draw a faint focus layer; outline the focused action for remotes and keyboards.

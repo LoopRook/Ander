@@ -777,4 +777,69 @@ to you</item>
     <string name="metroloop_doubles_confirm">%1$s: %2$s by %3$s. It leaves your liked songs here and on your YouTube Music account. What you don't pick stays liked.</string>
     <!-- Read aloud on the button; %1$s is Music video, Album version or Song; %2$s the song's name -->
     <string name="metroloop_doubles_unlike_spoken">Unlike %1$s: %2$s</string>
+    <!-- T163 the rarely seen pages of Mural and Slate -->
+    <!-- Translators: Under the title "Choose a YouTube channel": the account has more than one channel. -->
+    <string name="metroloop_channel_more_than_one">This Google account has more than one.</string>
+    <!-- Translators: Title of a page that could not be read. -->
+    <string name="metroloop_page_did_not_load">This page didn\u0027t load</string>
+    <!-- Translators: Title of a page that could not be read. %1$s is the name of the artist, album or playlist. -->
+    <string name="metroloop_did_not_load">%1$s didn\u0027t load</string>
+    <!-- Translators: Under the title of a page that could not be read. -->
+    <string name="metroloop_check_connection">Check your connection and try again.</string>
+    <!-- Translators: Small line above the name of the speaker or TV that plays the music. -->
+    <string name="metroloop_devices_playing_on">Playing on</string>
+    <string name="metroloop_devices_none_title">No devices found</string>
+    <!-- Translators: Under the title "No devices found". -->
+    <string name="metroloop_devices_none_line">Turn on a speaker or TV on the same Wi-Fi.</string>
+    <string name="metroloop_devices_pair">Pair a new device</string>
+    <!-- Translators: Under "Pair a new device". Integrations is the name of a page in Settings. -->
+    <string name="metroloop_devices_pair_line">Opens Integrations in Settings</string>
+    <!-- Translators: Which photo of an artist is shown, for example "Photo 1 of 5". -->
+    <string name="metroloop_photo_count">Photo %1$d of %2$d</string>
+    <!-- Translators: %1$s is a list of genres, %2$s is the text "Photo 1 of 5". -->
+    <string name="metroloop_genres_and_photo">%1$s. %2$s</string>
+    <string name="metroloop_biography">Biography</string>
+    <string name="metroloop_downloads_empty">No downloads in progress</string>
+    <!-- Translators: Under the title "No downloads in progress". -->
+    <string name="metroloop_downloads_empty_line">Songs you save for offline show up here while they download.</string>
+    <!-- Translators: %1$s is what was typed in the search. -->
+    <string name="metroloop_no_liked_match">No liked songs match &quot;%1$s&quot;.</string>
+    <!-- Translators: %1$s is what was typed in the search. -->
+    <string name="metroloop_no_song_match">No songs match &quot;%1$s&quot;.</string>
+    <!-- Translators: %1$s is what was typed in the search. -->
+    <string name="metroloop_no_episode_match">No episodes match &quot;%1$s&quot;.</string>
+    <!-- Translators: %1$s is what was typed in the search. -->
+    <string name="metroloop_no_match">Nothing matches &quot;%1$s&quot;.</string>
+    <!-- Translators: Under the title "No liked songs". -->
+    <string name="metroloop_liked_empty_line">Tap the heart on a song and it shows up here.</string>
+    <!-- Translators: Under the title "No downloaded songs". -->
+    <string name="metroloop_downloaded_empty_line">Tap Download on a song and it plays here without a connection.</string>
+    <!-- Translators: Title of the only page left when every tab at the bottom is turned off. -->
+    <string name="metroloop_tabs_hidden">Every tab is hidden</string>
+    <!-- Translators: Under the title "Every tab is hidden". -->
+    <string name="metroloop_tabs_hidden_line">Home, Search and Library are turned off. Turn one back on in Settings.</string>
+    <string name="metroloop_tabs_open_settings">Open Settings</string>
+    <!-- Translators: Title of an app update. %1$s is its version, for example 9.9.0. -->
+    <string name="metroloop_update_name">Ander %1$s</string>
+    <!-- Translators: About an app update. %1$s is its size and date, for example "41 MB, March 3", %2$s is the text "You have 9.8.0". -->
+    <string name="metroloop_update_facts">%1$s. %2$s</string>
+    <!-- Translators: %1$s is the version of the app on this phone. -->
+    <string name="metroloop_update_you_have">You have %1$s</string>
+    <!-- Translators: How much of an update is downloaded, for example "18 of 41 MB". -->
+    <string name="metroloop_update_so_far">%1$s of %2$s</string>
+    <!-- Translators: Title of the card above the login token. -->
+    <string name="metroloop_token_private">Keep this private</string>
+    <string name="metroloop_token_private_line">Anyone who has this token can use your account.</string>
+    <!-- Translators: Closes the card "Keep this private". -->
+    <string name="metroloop_token_got_it">Got it</string>
+    <!-- Translators: Stands where the login token is until "Show token" is turned on. -->
+    <string name="metroloop_token_hidden">Hidden</string>
+    <!-- Translators: Heading above the steps to use a login token. -->
+    <string name="metroloop_token_how">How it works</string>
+    <!-- Translators: %1$s is the name of the switch "Show token". -->
+    <string name="metroloop_token_step_copy">On a phone where you are signed in, open this page, turn on %1$s and copy all of it.</string>
+    <!-- Translators: %1$s is the name of the switch "Show token". -->
+    <string name="metroloop_token_step_paste">Here, turn on %1$s, paste it over the old one and save.</string>
+    <!-- Translators: Small title above the page where another YouTube channel is picked. -->
+    <string name="metroloop_switch_channel">Switch channel</string>
 </resources>

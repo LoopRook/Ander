@@ -67,6 +67,8 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
+import com.metrolist.shared.ui.metroloop.dialog.LocalDialogLook
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -134,10 +136,9 @@ fun LyricsSearchDialog(
                     onSearch = submitSearch,
                 )
             } else {
-                Button(
+                DialogActionButton(
                     onClick = submitSearch,
                     enabled = title.text.isNotBlank(),
-                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.tvFocusHighlight(),
                 ) {
                     Text(stringResource(Res.string.search))
@@ -199,6 +200,12 @@ private fun LyricsSearchOnlineActions(
     val onlineLabel = stringResource(Res.string.search_online)
     val shortOnlineLabel = stringResource(Res.string.search_online_short)
     val searchLabel = stringResource(Res.string.search)
+    if (LocalDialogLook.current != null) { // MetroLoop: T163
+        DialogActionButton(onSearch, enabled = enabled) { Text(searchLabel) }
+        DialogActionButton(onSearchOnline, enabled = enabled) { Text(onlineLabel) }
+        DialogActionButton(onCancel) { Text(cancelLabel) }
+        return
+    }
     val textStyle = MaterialTheme.typography.labelLarge
     val textMeasurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {

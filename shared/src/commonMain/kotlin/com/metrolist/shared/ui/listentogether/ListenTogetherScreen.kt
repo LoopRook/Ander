@@ -267,6 +267,8 @@ import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogButtonGroup
+import com.metrolist.shared.ui.metroloop.dialog.DialogTextField
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.home.inSectionTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.page.OnSheet
@@ -477,7 +479,8 @@ fun ListenTogetherScreen(
                 }
             },
             dismissButton = {
-                Row {
+                DialogButtonGroup {
+                    // MetroLoop: T163
                     TextButton(
                         onClick = manager::cancelQueueImport,
                         shapes = ButtonDefaults.shapes(),
@@ -786,14 +789,14 @@ fun ListenTogetherServerScreen(
             title = { Text(stringResource(Res.string.listen_together_edit_server)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    DialogTextField(
                         state = name,
-                        label = { Text(stringResource(Res.string.listen_together_server_name)) },
+                        label = stringResource(Res.string.listen_together_server_name),
                         lineLimits = TextFieldLineLimits.SingleLine,
                     )
-                    OutlinedTextField(
+                    DialogTextField(
                         state = operator,
-                        label = { Text(stringResource(Res.string.listen_together_server_maintainer)) },
+                        label = stringResource(Res.string.listen_together_server_maintainer),
                         lineLimits = TextFieldLineLimits.SingleLine,
                     )
                 }

@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -119,6 +118,10 @@ import com.metrolist.shared.ui.components.isAiLabeled
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.MediaMenuSheet
 import com.metrolist.shared.ui.menu.historySelectionMenuModel
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
+import com.metrolist.shared.ui.metroloop.dialog.DialogSwitchRow
+import com.metrolist.shared.ui.metroloop.dialog.DialogTextField
+import com.metrolist.shared.ui.metroloop.dialog.dialogFieldsScroll
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.widthBreakpoint
@@ -619,35 +622,29 @@ fun EditHistoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.edit)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
-                OutlinedTextField(
+            Column(Modifier.dialogFieldsScroll(), verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
+                // MetroLoop: T163
+                DialogTextField(
                     state = title,
-                    label = { Text(stringResource(Res.string.title)) },
+                    label = stringResource(Res.string.title),
                     isError = showValidationErrors && title.text.isBlank(),
-                    supportingText =
-                        if (showValidationErrors &&
-                            title.text.isBlank()
-                        ) {
-                            ({ Text(stringResource(Res.string.required)) })
-                        } else {
-                            null
-                        },
+                    supportingText = stringResource(Res.string.required).takeIf { showValidationErrors && title.text.isBlank() },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                DialogTextField(
                     state = artists,
-                    label = { Text(stringResource(Res.string.artists)) },
+                    label = stringResource(Res.string.artists),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                DialogTextField(
                     state = album,
-                    label = { Text(stringResource(Res.string.album)) },
+                    label = stringResource(Res.string.album),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            Button(
+            DialogActionButton(
                 onClick = {
                     if (title.text.isBlank()) {
                         showValidationErrors = true
@@ -662,7 +659,6 @@ fun EditHistoryDialog(
                         )
                     }
                 },
-                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
@@ -687,10 +683,9 @@ fun DeleteHistoryDialog(
             }
         },
         confirmButton = {
-            Button(
+            DialogActionButton(
                 onClick = { onDelete(alsoRemote) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                shapes = ButtonDefaults.shapes(),
+                color = MaterialTheme.colorScheme.error,
             ) { Text(stringResource(Res.string.delete)) }
         },
         dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
@@ -715,10 +710,9 @@ private fun BulkDeleteHistoryDialog(
             }
         },
         confirmButton = {
-            Button(
+            DialogActionButton(
                 onClick = { onDelete(alsoRemote) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                shapes = ButtonDefaults.shapes(),
+                color = MaterialTheme.colorScheme.error,
             ) { Text(stringResource(Res.string.delete)) }
         },
         dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
@@ -732,6 +726,8 @@ private fun RemoteDeleteOption(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     if (canDeleteRemote) {
+        // MetroLoop: T163
+        if (DialogSwitchRow(stringResource(Res.string.history_also_delete_from_youtube), checked, onCheckedChange)) return
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked, onCheckedChange)
             Spacer(Modifier.width(MdSpacing.xxs))
