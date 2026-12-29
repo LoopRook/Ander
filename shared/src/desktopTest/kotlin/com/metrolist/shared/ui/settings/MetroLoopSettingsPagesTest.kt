@@ -13,6 +13,7 @@ import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.scrobble.ScrobbleProvider
+import com.metrolist.shared.settings.BetweenSongs
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.settings.HomeThemeChoice
 import com.metrolist.shared.settings.MetroLoopDevice
@@ -23,6 +24,7 @@ import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.applyMetroLoopStyle
 import com.metrolist.shared.settings.isOverriddenByMetroLoop
+import com.metrolist.shared.settings.metroLoopBetweenSongs
 import com.metrolist.shared.settings.metroLoopStyleOptions
 import com.metrolist.shared.ui.metroloop.home.HomeLookInput
 import com.metrolist.shared.ui.metroloop.home.LocalAnderHomeSideways
@@ -655,6 +657,38 @@ class MetroLoopSettingsPagesTest {
         assertEquals(listOf("ANDER_PLAYER", "PLAYER_ARTWORK"), registry.settingsPageStack(SettingsPageId.PLAYER_ARTWORK))
         assertEquals(listOf("ANDER_PLAYER", "ANDER_SWIPES"), registry.settingsPageStack(SettingsPageId.ANDER_SWIPES))
         assertEquals(listOf("APPEARANCE"), registry.settingsPageStack(SettingsPageId.APPEARANCE))
+    }
+
+    /**
+     * T161: one mobile data row, ours in place of Metrolist's Mix row, under Between songs whatever is chosen
+     * there. It starts off and search finds it once.
+     */
+    @Test
+    fun oneMobileDataRowShowsWhateverPlaysBetweenSongsAndSearchFindsItOnce() {
+        val row = "automixMobileData"
+        for (style in HomeStyle.entries) {
+            for (between in BetweenSongs.entries) {
+                Settings.shared.metroLoopHomeStyle = style
+                Settings.shared.metroLoopBetweenSongs = between
+                val registry = sorted()
+                val name = "$style $between"
+                assertEquals(1, registry.rows().count { it == row }, name)
+                val items = assertNotNull(registry[SettingsPageId.PLAYER]).groups.flatMap { it.items }
+                val ids = items.map { it.id }
+                assertTrue(ids.indexOf(row) > ids.indexOf("crossfadeEnabled"), "$name: $ids")
+                val item = items.single { it.id == row }
+                assertEquals("Analyze songs on mobile data", item.title, name)
+                assertEquals(false, item.checked, name)
+                for (query in listOf("analyze songs", "mobile data", "downloaded songs")) {
+                    val found = settingsSearchResults(registry, query, false).count { it.item?.id == row }
+                    assertEquals(1, found, "$name: $query")
+                }
+                assertTrue(
+                    settingsSearchResults(registry, "data for mix", false).none { it.item != null },
+                    "$name: Metrolist's row is still there",
+                )
+            }
+        }
     }
 
     /** What a Metrolist update may bring: a row in a group we know, a new group, a new page on the front. */

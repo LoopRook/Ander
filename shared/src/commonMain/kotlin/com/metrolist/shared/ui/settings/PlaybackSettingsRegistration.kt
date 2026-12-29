@@ -269,7 +269,9 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 )
             }
             // Desktop networks are never reported as mobile data.
-            if (Automix.isSupported && host.platform != SettingsPlatform.DESKTOP) {
+            if (Automix.isSupported && host.platform != SettingsPlatform.DESKTOP &&
+                host.platform != SettingsPlatform.ANDROID // MetroLoop: T161, ours is under Between songs
+            ) {
                 switch(
                     id = "automixMobileData",
                     title = stringResource(Res.string.automix_mobile_data),
