@@ -60,10 +60,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import com.metrolist.android.ui.metroloop.SignInFailed
+import com.metrolist.android.ui.metroloop.SignInTopRow
+import com.metrolist.android.ui.metroloop.signInFrame
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AccountDiscoveryAction
@@ -83,8 +87,11 @@ import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.login_webview_unavailable
+import com.metrolist.shared.generated.resources.metroloop_channel_more_than_one
+import com.metrolist.shared.generated.resources.metroloop_switch_channel
 import com.metrolist.shared.generated.resources.page_load_failed_with_error
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.sign_in_on_tv
 import com.metrolist.shared.generated.resources.sign_in_to_youtube_music
 import com.metrolist.shared.generated.resources.switch_youtube_channel
@@ -97,6 +104,12 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
+import com.metrolist.shared.ui.metroloop.dialog.DialogButtonGroup
+import com.metrolist.shared.ui.metroloop.dialog.LocalDialogLook
+import com.metrolist.shared.ui.metroloop.library.libraryBackground
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
+import com.metrolist.shared.ui.metroloop.page.rememberPageKit
 import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.BlockScreenshots
@@ -439,34 +452,53 @@ fun LoginScreen(
         }
     }
 
+    // MetroLoop: T163 in Mural and Slate the top row is the page's own and Google's page stands in a frame
+    val pageKit = openedPageLook()?.let { rememberPageKit(it) }
     Scaffold(
+        modifier = Modifier.libraryBackground(pageKit?.look),
+        containerColor = if (pageKit != null) Color.Transparent else MaterialTheme.colorScheme.background,
+        contentColor = pageKit?.look?.ink ?: MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(if (isSwitchingChannel) Res.string.switch_youtube_channel else Res.string.sign_in_to_youtube_music),
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                    }
-                },
-                actions = {
-                    // Single-page navigation into YouTube Music may never finish a page load, so let the user finish sign-in.
-                    if (loginStage == LoginStage.BrowsingAccounts || (loginStage == LoginStage.Authenticating && onYouTubeMusic)) {
-                        TextButton(
-                            onClick = { onPageFinishedForLogin(webViewRef?.url, completeSignIn = true) },
-                            enabled = !isLoading,
-                            shapes = ButtonDefaults.shapes(),
-                        ) { Text(stringResource(Res.string.complete_sign_in)) }
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-            )
+            if (pageKit != null) {
+                val finishable = loginStage == LoginStage.BrowsingAccounts || (loginStage == LoginStage.Authenticating && onYouTubeMusic)
+                SignInTopRow(
+                    kit = pageKit,
+                    title = stringResource(if (isSwitchingChannel) Res.string.metroloop_switch_channel else Res.string.sign_in),
+                    onBack = onNavigateBack,
+                    finish = if (finishable) stringResource(Res.string.complete_sign_in) else null,
+                    finishEnabled = !isLoading,
+                    onFinish = { onPageFinishedForLogin(webViewRef?.url, completeSignIn = true) },
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        Text(
+                            stringResource(
+                                if (isSwitchingChannel) Res.string.switch_youtube_channel else Res.string.sign_in_to_youtube_music,
+                            ),
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                        }
+                    },
+                    actions = {
+                        // Single-page navigation into YouTube Music may never finish a page load, so let the user finish sign-in.
+                        if (loginStage == LoginStage.BrowsingAccounts || (loginStage == LoginStage.Authenticating && onYouTubeMusic)) {
+                            TextButton(
+                                onClick = { onPageFinishedForLogin(webViewRef?.url, completeSignIn = true) },
+                                enabled = !isLoading,
+                                shapes = ButtonDefaults.shapes(),
+                            ) { Text(stringResource(Res.string.complete_sign_in)) }
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                )
+            }
         },
         bottomBar = {
             if (loginStage == LoginStage.BrowsingAccounts) {
@@ -481,7 +513,8 @@ fun LoginScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
+                    .padding(paddingValues)
+                    .then(pageKit?.let { Modifier.signInFrame(it) } ?: Modifier), // MetroLoop: T163
         ) {
             if (tvWarningAccepted && (errorMessage == null || webViewRef != null)) {
                 AndroidView(
@@ -645,7 +678,8 @@ fun LoginScreen(
                     title = { Text(stringResource(Res.string.sign_in_on_tv)) },
                     text = { Text(stringResource(Res.string.tv_sign_in_warning)) },
                     dismissButton = {
-                        Row {
+                        DialogButtonGroup {
+                            // MetroLoop: T163
                             TextButton(
                                 onClick = onNavigateToTokenLogin,
                                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
@@ -659,13 +693,12 @@ fun LoginScreen(
                         }
                     },
                     confirmButton = {
-                        Button(
+                        DialogActionButton(
                             onClick = { tvWarningAccepted = true },
                             modifier =
                                 Modifier.tvFocusHighlight(
                                     RoundedCornerShape(100.dp),
                                 ),
-                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.continue_action)) }
                     },
                 )
@@ -678,6 +711,15 @@ fun LoginScreen(
             }
 
             errorMessage?.let { error ->
+                val retry = {
+                    errorMessage = null
+                    loginStage = LoginStage.Authenticating
+                    webViewRef?.reload()
+                }
+                if (pageKit != null) { // MetroLoop: T163
+                    SignInFailed(pageKit, error) { retry() }
+                    return@let
+                }
                 Column(
                     modifier =
                         Modifier
@@ -691,11 +733,7 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                     Button(
-                        onClick = {
-                            errorMessage = null
-                            loginStage = LoginStage.Authenticating
-                            webViewRef?.reload()
-                        },
+                        onClick = { retry() },
                         modifier = Modifier.padding(top = 16.dp),
                         shapes = ButtonDefaults.shapes(),
                     ) {
@@ -715,7 +753,15 @@ fun LoginScreen(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
                             ) {
                                 Text(
-                                    text = stringResource(Res.string.choose_youtube_channel_description),
+                                    text =
+                                        stringResource(
+                                            // MetroLoop: T163
+                                            if (LocalDialogLook.current != null) {
+                                                Res.string.metroloop_channel_more_than_one
+                                            } else {
+                                                Res.string.choose_youtube_channel_description
+                                            },
+                                        ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -732,9 +778,9 @@ fun LoginScreen(
                             }
                         },
                         confirmButton = {
-                            Button(
+                            DialogActionButton(
                                 onClick = {
-                                    val account = selectedAccount ?: return@Button
+                                    val account = selectedAccount ?: return@DialogActionButton
                                     if (account.isSelected || account.selectionDataSyncId("") != null) {
                                         loginStage = LoginStage.Completing
                                         coroutineScope.launch {
@@ -761,7 +807,6 @@ fun LoginScreen(
                                         loginStage = LoginStage.Authenticating
                                     }
                                 },
-                                shapes = ButtonDefaults.shapes(),
                             ) {
                                 Text(stringResource(Res.string.continue_action))
                             }

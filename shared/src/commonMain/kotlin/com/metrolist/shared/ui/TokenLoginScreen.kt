@@ -91,6 +91,9 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.page.TokenLoginPage
+import com.metrolist.shared.ui.metroloop.page.TokenResult
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -426,7 +429,72 @@ fun TokenLoginScreen(
         }
     }
 
+    fun save() {
+        focusManager.clearFocus()
+        val parsed = parseToken(tokenText.text.toString())
+        if (!hasAuthCookie(parsed.cookie)) {
+            showResult(invalidToken, true)
+        } else {
+            val credentials =
+                parsed.resolveCredentials(
+                    existingCookie = saved.cookie,
+                    existingVisitorData = saved.visitorData,
+                    existingDataSyncId = saved.dataSyncId,
+                    existingAuthUser = saved.authUser,
+                    existingAccountInfo = saved.accountInfo,
+                )
+            isSaving = true
+            result = null
+            resultIsError = false
+            scope.launch {
+                try {
+                    val validated =
+                        withTimeoutOrNull(10_000L) {
+                            authManager.validateAndSaveCredentials(
+                                cookie = credentials.cookie,
+                                visitorData = credentials.visitorData,
+                                dataSyncId = credentials.dataSyncId,
+                                authUser = credentials.authUser,
+                            )
+                        } == true
+                    if (validated) {
+                        saved = authManager.tokenLoginCredentials()
+                        tokenText.setTextAndPlaceCursorAtEnd(saved.toTokenText())
+                        onCredentialsSaved(saved)
+                    }
+                    showResult(if (validated) savedMessage else failedMessage, !validated)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    showResult(failedMessage, true)
+                } finally {
+                    isSaving = false
+                }
+            }
+        }
+    }
+
     BlockScreenshots()
+    openedPageLook()?.let { look ->
+        // MetroLoop: T163
+        TokenLoginPage(
+            look = look,
+            token = tokenText,
+            shown = showToken,
+            onShownChange = {
+                focusManager.clearFocus()
+                showToken = it
+            },
+            saving = isSaving,
+            result = result?.let { TokenResult(it, resultIsError) },
+            warned = Settings.shared.tokenLoginWarningDismissed,
+            onWarned = { Settings.shared.tokenLoginWarningDismissed = true },
+            onSave = ::save,
+            onBack = onNavigateBack,
+            bottom = bottomContentPadding,
+        )
+        return
+    }
     RequestTvFocus(showTokenFocus)
 
     Scaffold(
@@ -562,50 +630,7 @@ fun TokenLoginScreen(
                             }
                         }
                         Button(
-                            onClick = {
-                                focusManager.clearFocus()
-                                val parsed = parseToken(tokenText.text.toString())
-                                if (!hasAuthCookie(parsed.cookie)) {
-                                    showResult(invalidToken, true)
-                                } else {
-                                    val credentials =
-                                        parsed.resolveCredentials(
-                                            existingCookie = saved.cookie,
-                                            existingVisitorData = saved.visitorData,
-                                            existingDataSyncId = saved.dataSyncId,
-                                            existingAuthUser = saved.authUser,
-                                            existingAccountInfo = saved.accountInfo,
-                                        )
-                                    isSaving = true
-                                    result = null
-                                    resultIsError = false
-                                    scope.launch {
-                                        try {
-                                            val validated =
-                                                withTimeoutOrNull(10_000L) {
-                                                    authManager.validateAndSaveCredentials(
-                                                        cookie = credentials.cookie,
-                                                        visitorData = credentials.visitorData,
-                                                        dataSyncId = credentials.dataSyncId,
-                                                        authUser = credentials.authUser,
-                                                    )
-                                                } == true
-                                            if (validated) {
-                                                saved = authManager.tokenLoginCredentials()
-                                                tokenText.setTextAndPlaceCursorAtEnd(saved.toTokenText())
-                                                onCredentialsSaved(saved)
-                                            }
-                                            showResult(if (validated) savedMessage else failedMessage, !validated)
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (_: Exception) {
-                                            showResult(failedMessage, true)
-                                        } finally {
-                                            isSaving = false
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = ::save,
                             enabled = !isSaving,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).tvFocusHighlight(),
                             shapes =
