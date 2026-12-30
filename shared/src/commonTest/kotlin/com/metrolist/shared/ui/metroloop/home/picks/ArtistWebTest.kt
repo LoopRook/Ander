@@ -24,10 +24,21 @@ class ArtistWebTest {
             } + KnownArtist("", "No page", null, plays90 = 50, songsPlayed90 = 9, likedSongs = 0)
         val facts = ListeningFacts(emptyList(), artists, null)
         val top = setOf("UC20", "UC19", "UC18", "UC17", "UC16")
-        val days = (10..14).map { webStartCandidates(facts, LocalDate(2026, 12, it)).map { artist -> artist.id } }
-        assertEquals(top, days.map { it.first() }.toSet(), "five days start at each of the top five once")
-        // A failed page falls back to the leader who would be next.
-        days.zipWithNext { today, tomorrow -> assertEquals(today[1], tomorrow[0]) }
+        val dates = (1..31).map { LocalDate(2026, 12, it) }
+        val days = dates.map { webStartCandidates(facts, it).map { artist -> artist.id } }
+        val leading = dates.map { leaderOfTheDay(mixLeaders(facts), it)?.id }
+        assertEquals(top, days.map { it.first() }.toSet(), "the days start at each of the top five")
+        days.zipWithNext { today, tomorrow -> assertTrue(today[0] != tomorrow[0], "never the same start two days running") }
+        // A failed page falls back to the leader who would be next, unless the mix has one of them that day.
+        days.indices
+            .filter { it + 1 < days.size && leading[it] !in top && leading[it + 1] !in top }
+            .also {
+                assertTrue(
+                    it.isNotEmpty(),
+                )
+            }.forEach {
+                assertEquals(days[it][1], days[it + 1][0])
+            }
         days.forEach { assertEquals(3, it.toSet().size) }
 
         val two = ListeningFacts(emptyList(), artists.take(2), null)
@@ -39,7 +50,7 @@ class ArtistWebTest {
     @Test
     fun theWebNeverStartsAtTheDaysMixLeader() {
         // With a single leader both can only be that artist.
-        for (count in 2..5) {
+        for (count in 2..12) {
             val artists = (1..count).map { KnownArtist("UC$it", "Artist $it", null, plays90 = it + 3, songsPlayed90 = 1, likedSongs = 0) }
             val facts = ListeningFacts(emptyList(), artists, null)
             for (offset in 0L..60L) {

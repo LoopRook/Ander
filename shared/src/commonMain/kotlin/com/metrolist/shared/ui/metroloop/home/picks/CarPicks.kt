@@ -23,7 +23,7 @@ internal fun SavedPicks.carPicks(): CarPicks = CarPicks(mix = carMix()?.songs.or
 /** The mix of the day once it is settled; before that the last one that was. */
 internal fun SavedPicks.carMix(): YourMix? {
     val own = mixOf(leaderId)?.takeIf { it.songs.isNotEmpty() }
-    return own?.takeIf { leaderId in mixSettled } ?: previousMix?.takeIf { it.songs.isNotEmpty() } ?: own
+    return own?.takeIf { mixReady(leaderId) } ?: previousMix?.takeIf { it.songs.isNotEmpty() } ?: own
 }
 
 /** One pick per kind. A kind answered today is today's own answer, also when that is nothing; the others are the last ones. */

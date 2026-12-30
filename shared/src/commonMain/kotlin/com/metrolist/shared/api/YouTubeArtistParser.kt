@@ -35,6 +35,9 @@ internal object YouTubeArtistParser {
         return (navigation["watchEndpoint"] ?: navigation["watchPlaylistEndpoint"])?.jsonObject
     }
 
+    /** MetroLoop: T164 a page without any header is an error answer, not an artist without a radio. */
+    fun hasArtistHeader(response: BrowseResponse): Boolean = artistHeader(response) != null
+
     private fun artistHeader(response: BrowseResponse): JsonObject? {
         val header = response.header
         val responsiveHeader =

@@ -86,14 +86,17 @@ import com.metrolist.shared.settings.HomeMixLook
 import com.metrolist.shared.settings.HomeStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.MixCoverPainter
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_HEIGHT
 import com.metrolist.shared.ui.metroloop.home.SIDEWAYS_FIXED_WIDTH
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.home.mixCoverUrl
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.HomePicksState
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.rememberMixCoverContent
 import com.metrolist.shared.ui.metroloop.home.sidewaysFixedSp
 import com.metrolist.shared.ui.metroloop.home.sidewaysTextFactor
 import com.metrolist.shared.ui.metroloop.home.sidewaysTouch
@@ -673,12 +676,14 @@ private fun MixCover(
         if (noPicture) {
             HomeBMissingCover(artist.name, look, CoverShape, leadSize, Modifier.fillMaxSize())
         } else if (cubes) {
-            MixCubeCover(artist.thumbnail, look, cubeSides, motion, cubeAmount, front, shadow, ppu) { loadFailed = true }
+            MixCubeCover(mixCoverUrl(artist.thumbnail), look, cubeSides, motion, cubeAmount, front, shadow, ppu) { loadFailed = true }
         } else {
+            val url = mixCoverUrl(artist.thumbnail) // MetroLoop: T164
             HomeBCoverImage(
-                url = artist.thumbnail.orEmpty(),
+                url = url,
                 modifier = Modifier.fillMaxSize(),
                 contentDescription = null,
+                content = rememberMixCoverContent(url),
                 saturation = if (back) BACK_SATURATION else 1f,
                 onError = { loadFailed = true },
             )
@@ -748,7 +753,7 @@ internal const val CUBE_LABEL_DROP = 30f
 /** The Canvas a cover draws on in the Cubes look: the flat cover when it leads, a cube when it is a front one. */
 @Composable
 private fun MixCubeCover(
-    url: String?,
+    url: String,
     look: HomeLook,
     sides: HomeCubeSides,
     motion: CoverMotion,
@@ -773,6 +778,9 @@ private fun MixCubeCover(
     LaunchedEffect(painterState) {
         if (painterState is AsyncImagePainter.State.Error) onError()
     }
+    // MetroLoop: T164 a cube draws the whole image on a square face, so a video's wide frame is cut to its middle square first.
+    val content = rememberMixCoverContent(url)
+    val cover = remember(painter, content) { content?.let { MixCoverPainter(painter, it) } }
     // The colour is only read for a cover that has been a front one.
     var wantsColour by remember { mutableStateOf(false) }
     if (cubeFront) wantsColour = true
@@ -789,10 +797,10 @@ private fun MixCubeCover(
             drawCubeFloor(tools, amount, size.width / 2f, size.height / 2f + 56f * k * ppu, 50f * k * ppu)
         }
         if (amount <= 0.001f && turn == 0f) {
-            with(painter) { draw(size) }
+            cover?.let { with(it) { draw(size) } }
         } else {
             cubeFacesInto(scratch, MIX_LEAD_SIZE * ppu, CUBE_TILT_X * amount, turn, PERSPECTIVE * MIX_LEAD_SIZE / extent * ppu, sides)
-            drawCube(scratch, tools, sides, painter, colour, amount)
+            drawCube(scratch, tools, sides, cover, colour, amount)
         }
     }
 }

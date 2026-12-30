@@ -163,9 +163,13 @@ internal data class SavedPicks(
     val leaders: List<KnownArtist> = emptyList(),
     val leaderId: String? = null,
     val mixes: Map<String, YourMix> = emptyMap(),
+    /** MetroLoop: T164. The song whose cover each leader has on the card, which their mix opens with (see MixCard.kt). */
+    val openers: Map<String, String> = emptyMap(),
     val mixSettled: Set<String> = emptySet(),
     /** How many radio answers each leader has had today; kept for the day so a restart cannot ask more than three. */
     val mixTries: Map<String, Int> = emptyMap(),
+    /** MetroLoop: T164. How often each leader's radio request failed today. That is no answer, so it is asked again all day. */
+    val mixFails: Map<String, Int> = emptyMap(),
     /** How many times each Today kind has run today, so an empty one is retried but not forever. */
     val todayTries: Map<String, Int> = emptyMap(),
     val today: List<TodayPick> = emptyList(),
@@ -183,6 +187,9 @@ internal data class SavedPicks(
     val previousToday: List<TodayPick> = emptyList(),
 ) {
     fun mixOf(leaderId: String?): YourMix? = leaderId?.let(mixes::get)
+
+    /** MetroLoop: T164. The mix can be played: it is finished, or its radio failed so often that the known songs will do for now. */
+    fun mixReady(leaderId: String?): Boolean = leaderId != null && (leaderId in mixSettled || (mixFails[leaderId] ?: 0) >= MAX_MIX_TRIES)
 }
 
 private class Parted<T>(
@@ -489,7 +496,8 @@ class HomePicks(
             val facts = readFreshFacts(ask.account, ask.language, clock.now().toEpochMilliseconds()) ?: return@withContext
             val leader = started.leaders.first { it.id == artistId }
             if (!source.online()) {
-                val mix = buildMix(leader, started.leaders, facts, emptyList(), ask.day, offline = true)
+                val mix =
+                    buildMix(leader, started.leaders, facts, emptyList(), ask.day, offline = true, openerId = started.openers[artistId])
                 commitMix(ask, epoch, artistId, mix, settled = false)
                 // The saved day stays unfinished for the radio, but offline the downloaded mix is all there is: play it.
                 stateLock.withLock {
@@ -1001,9 +1009,11 @@ class HomePicks(
         commit { current ->
             if (!askMatches(current, ask)) return@commit null
             if (MADE_LEADERS !in current.made) {
-                return@commit current.copy(leaders = mixLeaders(facts), made = current.made + MADE_LEADERS)
+                // MetroLoop: T164 leaders are only made again after a block: the ones still there keep their place.
+                val leaders = withNewLeaders(current.leaders, facts)
+                return@commit current.copy(leaders = leaders, made = current.made + MADE_LEADERS).withMixCard(facts)
             }
-            val grown = grownLeaders(current, facts) ?: return@commit null
+            val grown = grownLeaders(current, facts) ?: return@commit current.withMixCard(facts).takeIf { it != current } // MetroLoop: T164
             reopened = PickKind.entries.filter { kind -> current.today.none { it.kind == kind } }
             val names = reopened.map { it.name }
             var made = current.made - reopened.map(::madeKey).toSet()
@@ -1011,14 +1021,15 @@ class HomePicks(
             if (current.used.isEmpty()) made = made - MADE_USED
             // Without lead artists the mix was YouTube's own list; the first one who is really played replaces it.
             val fromYouTube = current.leaders.isEmpty()
-            current.copy(
-                leaders = grown,
-                leaderId = if (fromYouTube) null else current.leaderId,
-                mixes = if (fromYouTube) emptyMap() else current.mixes,
-                mixSettled = if (fromYouTube) emptySet() else current.mixSettled,
-                todayTries = current.todayTries - names.toSet(),
-                made = made,
-            )
+            current
+                .copy(
+                    leaders = grown,
+                    leaderId = if (fromYouTube) null else current.leaderId,
+                    mixes = if (fromYouTube) emptyMap() else current.mixes,
+                    mixSettled = if (fromYouTube) emptySet() else current.mixSettled,
+                    todayTries = current.todayTries - names.toSet(),
+                    made = made,
+                ).withMixCard(facts) // MetroLoop: T164
         }
         if (reopened.isNotEmpty()) synchronized(memory) { reopened.forEach { todayAttempts.remove(it.name) } }
     }
@@ -1031,11 +1042,18 @@ class HomePicks(
         current: SavedPicks,
         facts: ListeningFacts,
     ): List<KnownArtist>? {
-        if (current.leaders.size >= LEADER_DAYS) return null
-        val known = current.leaders.mapTo(HashSet()) { it.id }
+        if (current.leaders.size >= ENOUGH_LEADERS) return null
+        return withNewLeaders(current.leaders, facts).takeIf { it.size > current.leaders.size }
+    }
+
+    /** The saved ones keep their place, so the chosen leader and the order on the page do not jump. */
+    private fun withNewLeaders(
+        saved: List<KnownArtist>,
+        facts: ListeningFacts,
+    ): List<KnownArtist> {
+        val known = saved.mapTo(HashSet()) { it.id }
         val added = mixLeaders(facts).filter { it.id !in known && !isBlockedArtist(it.name, it.id) }
-        // The saved ones keep their place, so the chosen leader and the order on the page do not jump.
-        return (current.leaders + added).take(LEADER_LIMIT).takeIf { added.isNotEmpty() }
+        return (saved + added).take(LEADER_LIMIT)
     }
 
     /** Fills missing thumbnails on today's saved leaders and web from [facts] without any network call. */
@@ -1143,8 +1161,9 @@ class HomePicks(
     }
 
     /**
-     * Asks for [leader]'s radio, builds the mix and saves it. A failed answer leaves the mix unsettled for a retry after
-     * the cool-off; after [MAX_MIX_TRIES] tries the history-only mix is settled and shown with its real count.
+     * Asks for [leader]'s radio, builds the mix and saves it. Without songs the mix stays unsettled for a retry after the
+     * cool-off; after [MAX_MIX_TRIES] empty answers the history-only mix is settled and shown with its real count. A request
+     * that failed is no answer: it is tried again all day, and after as many failures the mix can be played meanwhile.
      */
     private suspend fun fetchMix(
         ask: Ask,
@@ -1159,9 +1178,10 @@ class HomePicks(
             if (tried >= MAX_MIX_TRIES) {
                 RadioAnswer(emptyList(), good = false, tries = tried)
             } else {
-                radioFor(ask, leader.id, now, force)
+                radioFor(ask, leader, facts, now, force)
             }
-        val mix = buildMix(leader, leaders, facts, radio.songs, ask.day, offline = false)
+        val openerId = currentRecord()?.takeIf { it.day == ask.day }?.openers?.get(leader.id) // MetroLoop: T164
+        val mix = buildMix(leader, leaders, facts, radio.songs, ask.day, offline = false, openerId = openerId)
         val settled = radio.good || radio.tries >= MAX_MIX_TRIES
         if (currentRecord()?.leaderId == leader.id) {
             commitMix(ask, epoch(EPOCH_MIX), leader.id, mix, settled)
@@ -1213,7 +1233,16 @@ class HomePicks(
 
                 PickKind.SOMEWHERE_NEAR -> {
                     val current = currentRecord()
-                    somewhereNearTask(facts, current?.leaders.orEmpty(), current?.let(::chosenLeader), ask, hidden, ask.day, now, similar)
+                    somewhereNearTask(
+                        facts,
+                        rankedLeaders(current?.leaders.orEmpty()),
+                        current?.let(::chosenLeader),
+                        ask,
+                        hidden,
+                        ask.day,
+                        now,
+                        similar,
+                    )
                 }
 
                 PickKind.COME_BACK -> {
@@ -1695,6 +1724,7 @@ class HomePicks(
             leaders = leaders,
             leaderId = leaderId,
             mixes = mixes,
+            openers = saved.openers.filterKeys { it in leaderIds }, // MetroLoop: T164
             mixSettled = saved.mixSettled.intersect(keepSettled),
             today = keptToday,
             used = playable(saved.used),
@@ -1747,7 +1777,7 @@ class HomePicks(
                 visited = saved.visited,
                 sample = saved.sample,
                 loading = loading,
-                mixSettled = saved.leaderId?.let { it in saved.mixSettled } == true,
+                mixSettled = saved.mixReady(saved.leaderId), // MetroLoop: T164
             )
         // T137: a change made while offline must not bring in the day before; it may not be playable now.
         val offline = synchronized(memory) { offlineShown && !refreshing }
@@ -2114,6 +2144,16 @@ class HomePicks(
         return tries
     }
 
+    private suspend fun countMixFail(
+        ask: Ask,
+        id: String,
+    ) {
+        commit { current ->
+            if (!askMatches(current, ask)) return@commit null
+            current.copy(mixFails = current.mixFails + (id to (current.mixFails[id] ?: 0) + 1))
+        }
+    }
+
     private fun cancelMixRetries() {
         synchronized(memory) {
             mixRetries.values.forEach { it.cancel() }
@@ -2424,10 +2464,12 @@ class HomePicks(
 
     private suspend fun radioFor(
         ask: Ask,
-        id: String,
+        leader: KnownArtist,
+        facts: ListeningFacts,
         now: Long,
         force: Boolean = false,
     ): RadioAnswer {
+        val id = leader.id
         val key = "radio:$id"
         if (!force && cooling(key, now)) return RadioAnswer(emptyList(), good = false, tries = mixTries(id))
         val mine = CompletableDeferred<RadioAnswer>()
@@ -2437,11 +2479,15 @@ class HomePicks(
             }
         if (shared !== mine) return shared.await()
         try {
-            val result = answering { request { source.artistRadio(id) } }
-            val tries = countMixTry(ask, id)
+            // MetroLoop: T164 an artist without a radio gets the radio of a song of theirs.
+            val result =
+                answering { request { source.artistRadio(id) } }
+                    .map(::playable)
+                    .let { own -> if (own.isSuccess && own.getOrThrow().isEmpty()) songRadios(leader, facts, ask.day) else own }
+            val tries = if (result.isSuccess) countMixTry(ask, id) else mixTries(id).also { countMixFail(ask, id) }
             if (force) synchronized(memory) { lastForcedAt[id] = now }
-            val songs = result.getOrNull().orEmpty().let(::playable)
-            val good = result.isSuccess && songs.isNotEmpty()
+            val songs = result.getOrNull().orEmpty()
+            val good = songs.isNotEmpty()
             if (good) clearFailure(key) else recordFailure(key, now)
             return RadioAnswer(songs, good, tries).also { mine.complete(it) }
         } catch (e: Throwable) {
@@ -2450,6 +2496,27 @@ class HomePicks(
         } finally {
             synchronized(memory) { if (radioCalls[id] === mine) radioCalls.remove(id) }
         }
+    }
+
+    /**
+     * MetroLoop: T164. New songs from the radio of one known song by [leader]; a second song is asked only when the first gives
+     * too few. A failure only when nothing came and a request failed.
+     */
+    private suspend fun songRadios(
+        leader: KnownArtist,
+        facts: ListeningFacts,
+        day: LocalDate,
+    ): Result<List<SongItem>> {
+        val found = LinkedHashMap<String, SongItem>()
+        var failure: Throwable? = null
+        for (seed in radioSeeds(leader, facts, day)) {
+            answering { request { source.songRadio(seed) } }
+                .onSuccess { songs -> playable(songs).filterNot(facts::knows).forEach { if (it.id !in found) found[it.id] = it } }
+                .onFailure { failure = it }
+            if (found.size >= GROUP_SIZE) break
+        }
+        val failed = failure
+        return if (found.isEmpty() && failed != null) Result.failure(failed) else Result.success(found.values.toList())
     }
 
     private suspend fun homeSections(now: Long): Result<List<HomeSection>> {
@@ -2603,7 +2670,7 @@ class HomePicks(
         val mix =
             when {
                 kept != null && kept.songs.isNotEmpty() -> kept
-                leader != null -> buildMix(leader, leaders, facts, emptyList(), today, offline = true)
+                leader != null -> buildMix(leader, leaders, facts, emptyList(), today, offline = true, openerId = saved.openers[leader.id])
                 else -> kept
             }
         val picks = saved.today.filter { downloadedPick(it.item, facts) }

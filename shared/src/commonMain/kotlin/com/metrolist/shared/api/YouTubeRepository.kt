@@ -2985,29 +2985,33 @@ class YouTubeRepository(
         return checkNotNull(parseAlbumVideoLinks(body)) { "The album page has no tracks" }
     }
 
-    suspend fun startArtistRadio(channelId: String): List<SongItem> {
-        return try {
-            val session = innerTube.sessionSnapshot()
-            val artistResponse =
-                innerTube
-                    .browse(YouTubeClient.WEB_REMIX, browseId = channelId, setLogin = true)
-                    .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            requireCurrentSession(session)
-            val endpoint = YouTubeArtistParser.parseArtistRadioEndpoint(artistResponse) ?: return emptyList()
-            val playlistId = endpoint["playlistId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank) ?: return emptyList()
-            val response =
-                nextResponse(
-                    videoId = endpoint["videoId"]?.jsonPrimitive?.contentOrNull,
-                    playlistId = playlistId,
-                    params = endpoint["params"]?.jsonPrimitive?.contentOrNull,
-                )
-            requireCurrentSession(session)
-            BlockedContent.filterSongs(parseRadioResponse(response), BlockedContent.feedSnapshot())
+    suspend fun startArtistRadio(channelId: String): List<SongItem> =
+        try {
+            artistRadioOrThrow(channelId)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             emptyList()
         }
+
+    /** MetroLoop: T164 empty only when the artist's page really has no radio (a plain uploader's channel); a failed request throws. */
+    internal suspend fun artistRadioOrThrow(channelId: String): List<SongItem> {
+        val session = innerTube.sessionSnapshot()
+        val pageResponse = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = channelId, setLogin = true)
+        check(pageResponse.status.isSuccess()) { "Artist request failed with HTTP ${pageResponse.status.value}" }
+        val artistResponse = pageResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+        requireCurrentSession(session)
+        check(YouTubeArtistParser.hasArtistHeader(artistResponse)) { "Not an artist page" }
+        val endpoint = YouTubeArtistParser.parseArtistRadioEndpoint(artistResponse) ?: return emptyList()
+        val playlistId = endpoint["playlistId"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank) ?: return emptyList()
+        val response =
+            nextResponse(
+                videoId = endpoint["videoId"]?.jsonPrimitive?.contentOrNull,
+                playlistId = playlistId,
+                params = endpoint["params"]?.jsonPrimitive?.contentOrNull,
+            )
+        requireCurrentSession(session)
+        return BlockedContent.filterSongs(parseRadioResponse(response), BlockedContent.feedSnapshot())
     }
 
     suspend fun getSongMetadata(videoId: String): SongItem? = getSongsMetadata(listOf(videoId)).firstOrNull()

@@ -40,8 +40,11 @@ interface HomePicksSource {
     /** An artist page. Throws when the page is a stored copy or empty, so the caller can try again later. */
     suspend fun artist(id: String): ArtistPageResult
 
-    /** The leader's radio, in order of fit. */
+    /** The leader's radio, in order of fit. Empty when the artist has none. */
     suspend fun artistRadio(id: String): List<SongItem>
+
+    /** MetroLoop: T164. The radio of one song, in order of fit. */
+    suspend fun songRadio(id: String): List<SongItem>
 
     /** The album's full list, unfiltered, so the caller can check every song the owner knows. */
     suspend fun album(id: String): List<SongItem>
@@ -104,7 +107,15 @@ class YouTubeHomePicksSource(
         return page
     }
 
-    override suspend fun artistRadio(id: String): List<SongItem> = youtube.startArtistRadio(id)
+    override suspend fun artistRadio(id: String): List<SongItem> {
+        check(online()) { "Offline" }
+        return youtube.artistRadioOrThrow(id) // MetroLoop: T164
+    }
+
+    override suspend fun songRadio(id: String): List<SongItem> {
+        check(online()) { "Offline" }
+        return youtube.startRadio(id)
+    }
 
     override suspend fun album(id: String): List<SongItem> {
         check(online()) { "Offline" }
