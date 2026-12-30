@@ -128,7 +128,9 @@ internal fun detectLetterbox(
     if (imageWidth <= 0 || imageHeight <= 0 || gridWidth <= 0 || gridHeight <= 0 || grid.size < gridWidth * gridHeight) {
         return ArtworkContent.Full
     }
-    if (abs(imageWidth - imageHeight) <= LETTERBOX_ASPECT_TOLERANCE * imageWidth) return ArtworkContent.Full
+    val aspect = imageWidth.toFloat() / imageHeight
+    val whole = ArtworkContent(0f, 0f, 1f, 1f, sourceAspect = aspect) // MetroLoop: T166 the shape is known without bars too
+    if (abs(imageWidth - imageHeight) <= LETTERBOX_ASPECT_TOLERANCE * imageWidth) return whole
     val rowLimit = floor(gridHeight * LETTERBOX_SCAN_FRACTION).toInt()
     val columnLimit = floor(gridWidth * LETTERBOX_SCAN_FRACTION).toInt()
     val rowNeed = ceil(gridWidth * LETTERBOX_BLACK_SHARE).toInt()
@@ -163,7 +165,7 @@ internal fun detectLetterbox(
         left = 0
         right = 0
     }
-    if (top + bottom + left + right == 0) return ArtworkContent.Full
+    if (top + bottom + left + right == 0) return whole
     if (top > 0) top++
     if (bottom > 0) bottom++
     if (left > 0) left++
@@ -173,7 +175,7 @@ internal fun detectLetterbox(
         top = top / gridHeight.toFloat(),
         right = 1f - right / gridWidth.toFloat(),
         bottom = 1f - bottom / gridHeight.toFloat(),
-        sourceAspect = imageWidth.toFloat() / imageHeight,
+        sourceAspect = aspect,
     )
 }
 
