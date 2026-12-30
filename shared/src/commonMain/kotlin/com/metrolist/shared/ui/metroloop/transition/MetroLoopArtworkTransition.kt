@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -290,7 +291,7 @@ private fun ClassicArtwork(
     DisposableEffect(stage) { onDispose { pending.change?.let(stage::end) } }
     AnimatedContent(
         targetState = frame,
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
         contentKey = { it.generation },
         transitionSpec = { classicArtworkTransform(direction) },
         label = "metroLoopClassicArtwork",

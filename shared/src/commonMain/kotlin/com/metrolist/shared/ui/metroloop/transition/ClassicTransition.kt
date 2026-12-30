@@ -54,5 +54,7 @@ fun classicArtworkTransform(dir: Int): ContentTransform {
                     animationSpec = tween(260, easing = FastOutSlowInEasing),
                     targetScale = 0.95f,
                 ),
+        // T166: a size of its own would trail a frame that changes shape and push the cover off its middle.
+        sizeTransform = null,
     )
 }
