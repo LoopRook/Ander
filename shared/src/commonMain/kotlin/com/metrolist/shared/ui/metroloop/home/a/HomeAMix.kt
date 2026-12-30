@@ -102,9 +102,11 @@ import com.metrolist.shared.ui.metroloop.home.b.rememberCoverColour
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
 import com.metrolist.shared.ui.metroloop.home.homeTitleSpacing
+import com.metrolist.shared.ui.metroloop.home.mixCoverUrl
 import com.metrolist.shared.ui.metroloop.home.mixStartIndex
 import com.metrolist.shared.ui.metroloop.home.mixStarterSongs
 import com.metrolist.shared.ui.metroloop.home.picks.KnownArtist
+import com.metrolist.shared.ui.metroloop.home.rememberMixCoverContent
 import com.metrolist.shared.ui.metroloop.home.sidewaysTouch
 import com.metrolist.shared.ui.metroloop.home.starterCover
 import kotlinx.coroutines.delay
@@ -365,10 +367,12 @@ private fun MixACover(
             if (noPicture) {
                 HomeBMissingCover(artist.name, look, RectangleShape, boxDp, Modifier.fillMaxSize())
             } else {
+                val url = mixCoverUrl(artist.thumbnail) // MetroLoop: T164
                 HomeBCoverImage(
-                    url = artist.thumbnail.orEmpty(),
+                    url = url,
                     modifier = Modifier.fillMaxSize(),
                     contentDescription = null,
+                    content = rememberMixCoverContent(url),
                     onError = { loadFailed = true },
                 )
             }

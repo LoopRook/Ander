@@ -39,8 +39,10 @@ import coil3.size.Scale
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.metroloop.explore.isSlate
 import com.metrolist.shared.ui.metroloop.home.HomeLook
+import com.metrolist.shared.ui.metroloop.home.MixCoverPainter
 import com.metrolist.shared.ui.metroloop.home.homeFontFamily
 import com.metrolist.shared.ui.metroloop.home.homeTitleFamily
+import com.metrolist.shared.ui.metroloop.immersive.ArtworkContent
 
 private const val INITIAL_SIZE_FRACTION = 0.42f
 private val LightPanelSoftInk = Color(0x99141517)
@@ -98,6 +100,8 @@ internal fun HomeBCoverImage(
     saturation: Float = 1f,
     /** The size to load for a picture whose box grows: the loader asks only once, at the first size it sees. */
     loadSize: Dp? = null,
+    /** MetroLoop: T164 the part of the image to show; while it is null the picture is still loading. */
+    content: ArtworkContent? = ArtworkContent.Full,
     onError: () -> Unit,
 ) {
     val context = LocalPlatformContext.current
@@ -129,14 +133,15 @@ internal fun HomeBCoverImage(
     Box(
         modifier = (if (shape != null) modifier.clip(shape) else modifier).then(sizeResolver),
     ) {
-        if (state !is AsyncImagePainter.State.Success) {
+        if (state !is AsyncImagePainter.State.Success || content == null) {
             ImageLoadingPlaceholder(
                 modifier = Modifier.fillMaxSize(),
                 animated = state !is AsyncImagePainter.State.Error,
             )
         }
+        if (content == null) return@Box
         Image(
-            painter = painter,
+            painter = if (content.isFull) painter else remember(painter, content) { MixCoverPainter(painter, content) },
             contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
