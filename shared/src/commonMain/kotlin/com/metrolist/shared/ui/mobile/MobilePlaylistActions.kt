@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +58,7 @@ import com.metrolist.shared.ui.components.PlaylistChooser
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.rememberModalSheetState
+import com.metrolist.shared.ui.metroloop.dialog.DialogTextField
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
@@ -176,9 +176,9 @@ internal fun MobilePlaylistActions(
             title = { Text(stringResource(Res.string.create_playlist)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    DialogTextField(
                         state = workflow.name,
-                        label = { Text(stringResource(Res.string.playlist_name)) },
+                        label = stringResource(Res.string.playlist_name),
                         lineLimits = TextFieldLineLimits.SingleLine,
                         enabled = !workflow.busy,
                     )

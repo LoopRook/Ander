@@ -68,6 +68,10 @@ import com.metrolist.shared.generated.resources.scrobble_connecting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.menu.DefaultDevice
+import com.metrolist.shared.ui.metroloop.menu.DevicesLookContent
+import com.metrolist.shared.ui.metroloop.menu.LocalMenuLook
+import com.metrolist.shared.ui.metroloop.menu.PlayingDevice
 import com.metrolist.shared.ui.utils.toPolygonShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -95,6 +99,52 @@ fun ConnectedDevicesContent(
     val availablePeers = peers.filterNot { it.id == activePeer?.id }
     val empty = activeCast == null && activePeer == null && availableCast.isEmpty() && availablePeers.isEmpty()
     val connectingLabel = stringResource(Res.string.scrobble_connecting)
+    LocalMenuLook.current?.let { look ->
+        // MetroLoop: T163
+        val busy = castState.status == CastConnectionStatus.CONNECTING
+        val peerKind = stringResource(Res.string.app_name)
+        DevicesLookContent(
+            look = look,
+            playing =
+                listOfNotNull(
+                    activeCast?.let { PlayingDevice(it.name, protocolName(it.protocol), busy, onDisconnectCast) },
+                    activePeer?.let { PlayingDevice(it.name, peerKind, false) { deviceState?.localDeviceId?.let(onTransferTo) } },
+                ),
+            available =
+                availableCast.map { device ->
+                    PlayerMenuAction(
+                        icon = MetrolistIcons.Outlined.Cast,
+                        title = device.name,
+                        description = protocolName(device.protocol),
+                        enabled = !busy,
+                    ) { onDeviceClick(device) }
+                } +
+                    availablePeers.map { peer ->
+                        PlayerMenuAction(
+                            icon = MetrolistIcons.Outlined.Devices,
+                            title = peer.name,
+                            description = peerKind,
+                            enabled = !castState.isConnected && !busy,
+                        ) { onTransferTo(peer.id) }
+                    },
+            paired = deviceState?.pairedDevices.orEmpty().map { DefaultDevice(it.deviceId, it.deviceName) },
+            onClose = onClose,
+            modifier = modifier,
+            closeModifier = closeButtonModifier,
+            enable =
+                onEnableDeviceConnect?.takeIf { deviceState?.enabled == false }?.let {
+                    val label = if (permissionRequired) Res.string.device_connect_grant_permission else Res.string.device_connect_enable
+                    stringResource(label) to it
+                },
+            onOpenIntegrations = onOpenIntegrations.takeIf { deviceState != null },
+        ) {
+            castState.error
+                ?.takeIf { Settings.shared.castEnabled }
+                ?.let { Text(stringResource(it.stringResource), color = MaterialTheme.colorScheme.error) }
+            if (syncState.error != null || syncState.controllerIds.isNotEmpty()) DeviceConnectPlaybackStatus(syncState)
+        }
+        return
+    }
     Column(
         modifier.fillMaxWidth().verticalScrollWithDrag(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

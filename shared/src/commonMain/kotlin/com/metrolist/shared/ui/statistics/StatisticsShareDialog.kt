@@ -45,6 +45,7 @@ import com.metrolist.shared.generated.resources.statistics_top_artists
 import com.metrolist.shared.generated.resources.statistics_top_tracks
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
 import com.metrolist.shared.ui.screens.StatisticsUiState
 import com.metrolist.shared.ui.screens.hasMeasuredPlayTime
 import com.metrolist.shared.ui.screens.statisticsArtworkShape
@@ -215,11 +216,10 @@ internal fun StatisticsShareDialog(
             }
         },
         confirmButton = {
-            Button(
+            DialogActionButton(
                 enabled = bitmap != null && !busy,
-                shapes = ButtonDefaults.shapes(),
                 onClick = {
-                    val image = bitmap ?: return@Button
+                    val image = bitmap ?: return@DialogActionButton
                     busy = true
                     failed = false
                     scope.launch {

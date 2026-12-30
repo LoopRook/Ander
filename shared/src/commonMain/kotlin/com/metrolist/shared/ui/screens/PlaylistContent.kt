@@ -97,6 +97,7 @@ import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.library.isHeaderRowOnScreen // MetroLoop: T130
 import com.metrolist.shared.ui.metroloop.page.CollectionAddSong
+import com.metrolist.shared.ui.metroloop.page.CollectionNoMatch
 import com.metrolist.shared.ui.metroloop.page.LocalCollectionPage
 import com.metrolist.shared.ui.metroloop.page.OnSheet
 import com.metrolist.shared.ui.metroloop.page.PageHeading
@@ -845,6 +846,17 @@ fun PlaylistContent(
                             }
 
                             if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank() && paginationContent == null) {
+                                if (page != null) { // MetroLoop: T163
+                                    item(key = "search_no_results") {
+                                        CollectionNoMatch(
+                                            page,
+                                            effectiveQuery,
+                                            liked =
+                                                playlist?.id == "liked",
+                                        )
+                                    }
+                                    return@DragScrollableColumn
+                                }
                                 item(key = "search_no_results") {
                                     Box(itemModifier.padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                                         Text(

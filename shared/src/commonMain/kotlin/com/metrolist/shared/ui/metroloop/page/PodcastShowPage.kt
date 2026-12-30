@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -34,6 +35,7 @@ import com.metrolist.shared.generated.resources.episode_actions
 import com.metrolist.shared.generated.resources.mark_as_played
 import com.metrolist.shared.generated.resources.mark_as_unplayed
 import com.metrolist.shared.generated.resources.metroloop_homea_carry_on_show
+import com.metrolist.shared.generated.resources.metroloop_no_episode_match
 import com.metrolist.shared.generated.resources.metroloop_page_episode_about
 import com.metrolist.shared.generated.resources.metroloop_page_newest_first
 import com.metrolist.shared.generated.resources.metroloop_page_oldest_first
@@ -46,11 +48,9 @@ import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.save_episode
 import com.metrolist.shared.generated.resources.saved
-import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
-import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.ui.components.ExpandableText
@@ -69,12 +69,15 @@ class PodcastShowState(
     val error: String?,
     /** The episodes the search leaves, newest first. */
     val episodes: List<EpisodeItem>,
-    val searching: Boolean,
+    /** What is searched for; blank while nothing is. */
+    val query: String,
     val oldestFirst: Boolean,
     /** Whether the rest of the episodes is still to come. */
     val hasMore: Boolean,
     val bottom: Dp,
-)
+) {
+    val searching: Boolean get() = query.isNotBlank()
+}
 
 class PodcastShowActions(
     val back: () -> Unit,
@@ -123,7 +126,7 @@ fun PodcastShowPage(
                 if (state.loading) {
                     PageLoading()
                 } else {
-                    PageNotice(kit, stringResource(Res.string.unable_to_load_podcast), stringResource(Res.string.retry), actions.retry)
+                    PageFailed(kit, name = null, onRetry = actions.retry)
                 }
             }
             return@PageList
@@ -173,7 +176,7 @@ fun PodcastShowPage(
         val waitsForOldest = state.oldestFirst && state.hasMore && state.error == null
         if (!waitsForOldest) {
             if (state.episodes.isEmpty() && state.searching && !state.hasMore) {
-                item(key = "nothing") { PageNotice(kit, stringResource(Res.string.search_no_results)) }
+                item(key = "nothing") { PageNoMatch(kit, stringResource(Res.string.metroloop_no_episode_match, state.query)) }
             }
             itemsIndexed(
                 if (state.oldestFirst) state.episodes.asReversed() else state.episodes,
@@ -339,8 +342,9 @@ fun PageProgress(
     kit: PageKit,
     progress: Float,
     modifier: Modifier = Modifier,
+    /** The page's own ink where no sheet lies under it. */
+    ink: Color = kit.sheet.ink,
 ) {
-    val ink = kit.sheet.ink
     Box(
         modifier
             .fillMaxWidth()

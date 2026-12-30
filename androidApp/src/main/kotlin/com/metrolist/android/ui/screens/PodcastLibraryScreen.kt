@@ -80,6 +80,7 @@ import com.metrolist.shared.generated.resources.filter_channels
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.filter_episodes
 import com.metrolist.shared.generated.resources.library_empty
+import com.metrolist.shared.generated.resources.metroloop_no_episode_match
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.new_episodes
 import com.metrolist.shared.generated.resources.no_downloaded_episodes
@@ -112,6 +113,7 @@ import com.metrolist.shared.ui.menu.groupedMenuItemShapes
 import com.metrolist.shared.ui.metroloop.home.fadeUnderClock
 import com.metrolist.shared.ui.metroloop.home.scrolledPx
 import com.metrolist.shared.ui.metroloop.library.LibraryFieldOnSheet // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryNote
 import com.metrolist.shared.ui.metroloop.library.libraryLabelSide // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryLook // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.libraryRowColor // MetroLoop: T108
@@ -344,10 +346,15 @@ internal fun PodcastLibraryScreen(
                         EmptyPodcastLibrary(
                             stringResource(
                                 if (activeDownloadedSearchQuery.trim().isNotEmpty()) {
-                                    Res.string.search_no_results
+                                    if (libraryLook() != null) { // MetroLoop: T163
+                                        Res.string.metroloop_no_episode_match
+                                    } else {
+                                        Res.string.search_no_results
+                                    }
                                 } else {
                                     Res.string.no_downloaded_episodes
                                 },
+                                activeDownloadedSearchQuery.trim(),
                             ),
                         )
                     }
@@ -809,6 +816,11 @@ private fun PodcastLibraryEpisodeRow(
 
 @Composable
 private fun EmptyPodcastLibrary(text: String) {
+    libraryLook()?.let { look ->
+        // MetroLoop: T163
+        LibraryNote(look, text)
+        return
+    }
     Box(Modifier.fillMaxWidth().padding(horizontal = libraryLabelSide(), vertical = 48.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

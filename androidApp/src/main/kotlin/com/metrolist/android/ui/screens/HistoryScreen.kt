@@ -165,6 +165,7 @@ fun HistoryScreen(
                                     error = error,
                                     bottom = openedPageBottom(searches = true),
                                     firstSongs = HISTORY_DAY_FIRST,
+                                    query = uiState.query,
                                 ),
                             scope = pageScope,
                             actions =

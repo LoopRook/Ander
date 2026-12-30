@@ -106,7 +106,7 @@ fun BrowsePage(
             }
             when {
                 state.error != null && sections.isEmpty() -> {
-                    item(key = "error") { PageNotice(kit, state.error, stringResource(Res.string.retry), actions.retry) }
+                    item(key = "error") { PageFailed(kit, name, onRetry = actions.retry) }
                 }
 
                 state.loading && sections.isEmpty() -> {

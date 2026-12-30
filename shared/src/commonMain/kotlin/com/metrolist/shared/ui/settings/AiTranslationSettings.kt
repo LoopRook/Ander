@@ -59,6 +59,8 @@ import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.metroloop.dialog.DialogLookPanel
+import com.metrolist.shared.ui.metroloop.dialog.dialogLook
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
@@ -111,16 +113,18 @@ private fun AiDialog(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    BasicAlertDialog(onDismissRequest = onDismiss) {
-        // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
-        SettingsSheetTheme(LocalSettingsLook.current) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh), // MetroLoop: T124 the style's panel
-                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-            ) { content() }
+    dialogLook()?.let { DialogLookPanel(it, onDismiss, padding = 0.dp, content = { content() }) }
+        ?: BasicAlertDialog(onDismissRequest = onDismiss) {
+            // T163
+            // MetroLoop: T124 on Slate's light panel the content takes the sheet's colours, so it reads in every theme.
+            SettingsSheetTheme(LocalSettingsLook.current) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = settingsDialogColor(MaterialTheme.colorScheme.surfaceContainerHigh), // MetroLoop: T124 the style's panel
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                ) { content() }
+            }
         }
-    }
 }
 
 @Composable

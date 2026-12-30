@@ -191,6 +191,7 @@ import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.page.ArtistPage
 import com.metrolist.shared.ui.metroloop.page.ArtistPageActions
 import com.metrolist.shared.ui.metroloop.page.ArtistPageState
+import com.metrolist.shared.ui.metroloop.page.FailedPage
 import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
@@ -273,6 +274,12 @@ fun ArtistScreen(
             CollectionPreviews.artist(artistId) ?: ArtistItem(artistId, initialArtistName.orEmpty(), null)
         }
     val state = listState ?: rememberLazyListState()
+    val failedLook = openedPageLook().takeIf { artist == null && !isLoading } // MetroLoop: T163
+    if (failedLook != null) {
+        FailedPage(failedLook, initialArtist.title, contentPadding.calculateBottomPadding(), onBackClick, onRefresh)
+        overlay()
+        return
+    }
     Box(modifier.fillMaxSize()) {
         ArtistScreenLayout(
             isLoading = isLoading,

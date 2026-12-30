@@ -25,8 +25,8 @@ import com.metrolist.shared.generated.resources.download_pause_all
 import com.metrolist.shared.generated.resources.download_queue_pending
 import com.metrolist.shared.generated.resources.download_resume_all
 import com.metrolist.shared.generated.resources.downloads
-import com.metrolist.shared.generated.resources.downloads_empty
-import com.metrolist.shared.generated.resources.downloads_empty_hint
+import com.metrolist.shared.generated.resources.metroloop_downloads_empty
+import com.metrolist.shared.generated.resources.metroloop_downloads_empty_line
 import com.metrolist.shared.generated.resources.metroloop_page_downloads_done
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.remove
@@ -36,10 +36,10 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.page.OnSheet
 import com.metrolist.shared.ui.metroloop.page.PageBackground
 import com.metrolist.shared.ui.metroloop.page.PageFact
-import com.metrolist.shared.ui.metroloop.page.PageHeading
 import com.metrolist.shared.ui.metroloop.page.PageIconButton
 import com.metrolist.shared.ui.metroloop.page.PageKit
 import com.metrolist.shared.ui.metroloop.page.PageList
+import com.metrolist.shared.ui.metroloop.page.PageMessage
 import com.metrolist.shared.ui.metroloop.page.PageProgress
 import com.metrolist.shared.ui.metroloop.page.PageRow
 import com.metrolist.shared.ui.metroloop.page.PageTitle
@@ -81,8 +81,13 @@ internal fun DownloadsPage(
             }
             item(key = "title", contentType = "title") { PageTitle(kit, stringResource(Res.string.downloads)) }
             if (waiting.isEmpty()) {
-                item(key = "empty") { PageHeading(kit, stringResource(Res.string.downloads_empty), top = 12.dp) }
-                item(key = "empty_hint") { PageFact(kit, stringResource(Res.string.downloads_empty_hint)) }
+                item(key = "empty") {
+                    PageMessage(
+                        kit,
+                        title = stringResource(Res.string.metroloop_downloads_empty),
+                        line = stringResource(Res.string.metroloop_downloads_empty_line),
+                    )
+                }
                 return@PageList
             }
             item(key = "count", contentType = "fact") {

@@ -59,6 +59,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.extensions.findActivity
+import com.metrolist.android.ui.metroloop.UpdatePage
+import com.metrolist.android.ui.metroloop.UpdatePageActions
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
@@ -150,6 +152,7 @@ import com.metrolist.shared.generated.resources.updates_title
 import com.metrolist.shared.generated.resources.updates_version
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.metroloop.home.inPageTitleFont // MetroLoop: T153
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
 import com.metrolist.shared.ui.update.GitHubMarkdown
@@ -510,6 +513,26 @@ fun UpdateDetailsScreen(
 
     val current = state
     val release = current.release
+    // MetroLoop: T163 the crash screen keeps its own plain page
+    val pageLook = if (crashRecovery || LocalSettingsPageHasTopBar.current) null else openedPageLook()
+    if (pageLook != null) {
+        UpdatePage(
+            look = pageLook,
+            state = current,
+            release = release,
+            installerError = installerError,
+            actions =
+                UpdatePageActions(
+                    check = { scope.launch { AppUpdateManager.check(context) } },
+                    download = { scope.launch { AppUpdateManager.download(context, it) } },
+                    downloadUnchecked = { scope.launch { AppUpdateManager.download(context, it, skipVerification = true) } },
+                    cancel = AppUpdateManager::cancelDownload,
+                    install = ::install,
+                ),
+            onBack = onNavigateBack,
+        )
+        return
+    }
     val downloading = current is AppUpdateState.Downloading
     val installing = (current as? AppUpdateState.Downloaded)?.installing == true
     val title =

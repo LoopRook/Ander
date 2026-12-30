@@ -135,6 +135,7 @@ import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
 import com.metrolist.shared.ui.settings.LocalSettingsLook
 import com.metrolist.shared.ui.settings.SettingsSheetTheme
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
@@ -609,12 +610,11 @@ fun StorageSettingsScreen(
                 title = { Text(stringResource(Res.string.folder_import_find)) },
                 text = { Text(stringResource(Res.string.folder_import_offer_message)) },
                 confirmButton = {
-                    Button(
+                    DialogActionButton(
                         onClick = {
                             showFolderImportOffer = false
                             startFolderImport()
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.folder_import_start)) }
                 },
                 dismissButton = {

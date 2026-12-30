@@ -158,9 +158,11 @@ import com.metrolist.shared.ui.metroloop.library.AnderLibraryCells // MetroLoop:
 import com.metrolist.shared.ui.metroloop.library.LIBRARY_COLUMNS // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryCell // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryCellContent // MetroLoop: T108
+import com.metrolist.shared.ui.metroloop.library.LibraryFailed
 import com.metrolist.shared.ui.metroloop.library.LibraryFieldOnSheet // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.library.LibraryFrame // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryIconButton // MetroLoop: T133
+import com.metrolist.shared.ui.metroloop.library.LibraryNoMatch
 import com.metrolist.shared.ui.metroloop.library.LibrarySortRow // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.LibraryTop // MetroLoop: T108
 import com.metrolist.shared.ui.metroloop.library.albumChoices // MetroLoop: T108
@@ -705,6 +707,10 @@ fun LibraryContent(
                         }
                         if (!isLoading && error) {
                             item(key = "library_error", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
+                                if (libraryLook != null) { // MetroLoop: T163
+                                    LibraryFailed(libraryLook, onRetry)
+                                    return@item
+                                }
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                     shape = MaterialTheme.shapes.extraLarge,
@@ -755,6 +761,10 @@ fun LibraryContent(
                         }
                         if (searchedItems.isEmpty() && (libraryLook != null || searchedAutoPlaylists.isEmpty()) && !error) { // T108
                             item(key = "library_empty", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
+                                if (libraryLook != null && !isLoading && searchQuery.isNotBlank()) { // MetroLoop: T163
+                                    LibraryNoMatch(libraryLook, searchQuery)
+                                    return@item
+                                }
                                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                                     if (isLoading) {
                                         Column(

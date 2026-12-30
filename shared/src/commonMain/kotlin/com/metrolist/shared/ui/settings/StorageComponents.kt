@@ -63,6 +63,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
@@ -371,7 +372,7 @@ fun StorageConfirmationDialog(
             onDismissRequest = onDismiss,
             title = { Text(title) },
             text = { Text(message) },
-            confirmButton = { Button(onClick = onConfirm, shapes = ButtonDefaults.shapes()) { Text(confirmLabel) } },
+            confirmButton = { DialogActionButton(onClick = onConfirm) { Text(confirmLabel) } },
             dismissButton = {
                 OutlinedButton(
                     onClick = onDismiss,

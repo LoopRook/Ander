@@ -239,7 +239,7 @@ fun PodcastContent(
                         saving = isSaving,
                         error = error,
                         episodes = episodes,
-                        searching = searchQuery.isNotBlank(),
+                        query = searchQuery.trim(),
                         oldestFirst = oldestFirst,
                         hasMore = page?.continuation != null && onLoadMore != null,
                         bottom = contentPadding.calculateBottomPadding(),

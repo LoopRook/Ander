@@ -126,6 +126,7 @@ import com.metrolist.shared.ui.metroloop.home.readableInk // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.home.softInk // MetroLoop: T133
 import com.metrolist.shared.ui.metroloop.layout.LocalMiniPlayerDock // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.layout.paneBottomInset // MetroLoop: T134
+import com.metrolist.shared.ui.metroloop.page.openedPageLook
 import com.metrolist.shared.ui.navigation.AdaptivePanes
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
@@ -535,6 +536,13 @@ private fun CompactSettingsDetail(
     onRefresh: (() -> Unit)? = null,
     platform: SettingsPlatform? = null,
 ) {
+    // MetroLoop: T163 the update page of Mural and Slate has its own Back and its own title
+    if (page.id == SettingsPageId.UPDATE_DETAILS && openedPageLook() != null) {
+        CompositionLocalProvider(LocalSettingsPageBottomPadding provides bottomContentPadding) {
+            pageContent(page.id, onBack, onNavigate)
+        }
+        return
+    }
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()

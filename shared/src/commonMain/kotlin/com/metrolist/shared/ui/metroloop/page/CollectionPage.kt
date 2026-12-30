@@ -51,6 +51,8 @@ import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.add_a_song
 import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.metroloop_no_liked_match
+import com.metrolist.shared.generated.resources.metroloop_no_song_match
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.remove_download
@@ -536,4 +538,24 @@ fun SongListHead(
         onFavorite = null,
         onMore = null,
     )
+}
+
+/** T163: the search left no song: one plain line where the songs stood. */
+@Composable
+fun CollectionNoMatch(
+    page: CollectionPage,
+    query: String,
+    liked: Boolean = false,
+) {
+    val words = if (liked) Res.string.metroloop_no_liked_match else Res.string.metroloop_no_song_match
+    PageNoMatch(page.kit, stringResource(words, query.trim()))
+}
+
+/** T163: a list of songs with nothing in it yet, in Mural and Slate; nothing elsewhere. */
+@Composable
+fun CollectionEmpty(
+    title: String,
+    line: String,
+) {
+    LocalCollectionPage.current?.let { PageMessage(it.kit, title, line) }
 }

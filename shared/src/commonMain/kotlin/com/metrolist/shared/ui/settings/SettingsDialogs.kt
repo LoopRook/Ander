@@ -45,10 +45,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
+import com.metrolist.shared.ui.metroloop.dialog.DialogLookButtons
+import com.metrolist.shared.ui.metroloop.dialog.DialogLookPanel
+import com.metrolist.shared.ui.metroloop.dialog.LocalDialogLook
+import com.metrolist.shared.ui.metroloop.dialog.dialogLook
+import com.metrolist.shared.ui.metroloop.dialog.dialogTitleStyle
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import kotlinx.coroutines.cancel
 import org.jetbrains.compose.resources.stringResource
@@ -61,7 +69,7 @@ internal fun SettingsDialogSurface(
 ) {
     // MetroLoop: T124 Mural: a white card with corners 32; Slate: a square sheet with the sheet's colours.
     val look = LocalSettingsLook.current
-    BasicAlertDialog(onDismissRequest = onDismiss) {
+    dialogLook()?.let { DialogLookPanel(it, onDismiss, content = { content() }) } ?: BasicAlertDialog(onDismissRequest = onDismiss) {
         SettingsSheetTheme(look) {
             Surface(
                 modifier = Modifier.widthIn(min = 280.dp, max = 560.dp),
@@ -85,10 +93,10 @@ internal fun SettingsSliderDialog(
     var value by remember(item.id, initial) { mutableStateOf(initial) }
     SettingsDialogSurface(onDismiss) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.settingsDialogPadding(), // MetroLoop: T163
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(item.title, style = MaterialTheme.typography.headlineSmall)
+            SettingsDialogTitle(item.title) // MetroLoop: T163
             Text(
                 item.sliderValueFormatter?.invoke(value) ?: value.roundToInt().toString(),
                 style = MaterialTheme.typography.headlineSmall,
@@ -114,8 +122,8 @@ internal fun SettingsSliderDialog(
                     },
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            SettingsDialogButtons(onDismiss) {
+                // MetroLoop: T163
                 TextButton(
                     onClick = {
                         item.onSliderChanged?.invoke(value)
@@ -140,10 +148,10 @@ internal fun SettingsTextDialog(
     var secretVisible by remember(item.id) { mutableStateOf(false) }
     SettingsDialogSurface(onDismiss) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.settingsDialogPadding(), // MetroLoop: T163
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(item.title, style = MaterialTheme.typography.headlineSmall)
+            SettingsDialogTitle(item.title) // MetroLoop: T163
             if (item.secret) {
                 OutlinedSecureTextField(
                     state = textFieldState,
@@ -180,8 +188,8 @@ internal fun SettingsTextDialog(
                         },
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            SettingsDialogButtons(onDismiss) {
+                // MetroLoop: T163
                 TextButton(
                     enabled = error == null,
                     onClick = {
@@ -224,31 +232,62 @@ internal fun SettingsConfirmDialog(
 ) {
     SettingsDialogSurface(onDismiss) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.settingsDialogPadding(), // MetroLoop: T163
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmallEmphasized)
+            SettingsDialogTitle(title, MaterialTheme.typography.headlineSmallEmphasized) // MetroLoop: T163
             message?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodyLarge)
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.cancel))
-                }
-                Button(
+            SettingsDialogButtons(onDismiss, 8.dp) {
+                // MetroLoop: T163
+                DialogActionButton(
                     onClick = {
                         onConfirm()
                         onDismiss()
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(confirmLabel)
                 }
             }
+        }
+    }
+}
+
+/** MetroLoop: T163 the drawn dialog brings its own room around the content. */
+@Composable
+private fun Modifier.settingsDialogPadding(): Modifier = if (LocalDialogLook.current != null) this else padding(24.dp)
+
+/** MetroLoop: T163 the style's dialog title in Mural and Slate. */
+@Composable
+private fun SettingsDialogTitle(
+    title: String,
+    classic: TextStyle = MaterialTheme.typography.headlineSmall,
+) {
+    Text(title, style = LocalDialogLook.current?.let { dialogTitleStyle(it) } ?: classic)
+}
+
+/** MetroLoop: T163 Cancel and [confirm]: equal buttons in Mural and Slate, else at the end of the row. */
+@Composable
+private fun SettingsDialogButtons(
+    onDismiss: () -> Unit,
+    classicGap: Dp = 0.dp,
+    confirm: @Composable () -> Unit,
+) {
+    val cancel = @Composable {
+        TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+    }
+    val look = LocalDialogLook.current
+    if (look != null) {
+        DialogLookButtons(look, cancel, confirm, top = 4.dp)
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(classicGap, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            cancel()
+            confirm()
         }
     }
 }

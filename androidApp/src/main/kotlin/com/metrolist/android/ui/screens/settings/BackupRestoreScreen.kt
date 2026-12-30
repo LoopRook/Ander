@@ -215,6 +215,7 @@ import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
+import com.metrolist.shared.ui.metroloop.dialog.DialogActionButton
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.settings.LocalSettingsLook
 import com.metrolist.shared.ui.settings.SettingsSheetTheme
@@ -1031,7 +1032,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                Button(
+                DialogActionButton(
                     modifier = Modifier.navigationPopupSource(),
                     enabled = inputDialogValue.text.isNotBlank(),
                     onClick = {
@@ -1041,7 +1042,6 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         returnToImportInput = { showInputDialog = true }
                         callback?.invoke(value)
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_start))
                 }
@@ -1343,12 +1343,11 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                Button(
+                DialogActionButton(
                     onClick = {
                         errorDetails = null
                         clearRetainedPreparationResult()
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.close))
                 }

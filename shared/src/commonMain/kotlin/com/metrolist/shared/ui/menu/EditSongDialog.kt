@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +27,8 @@ import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.title
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.metroloop.dialog.DialogTextField
+import com.metrolist.shared.ui.metroloop.dialog.dialogFieldsScroll
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -61,17 +62,18 @@ fun EditSongDialog(
         onDismissRequest = editor::dismiss,
         title = { Text(stringResource(Res.string.edit_song)) },
         text = {
-            Column {
-                OutlinedTextField(
+            Column(Modifier.dialogFieldsScroll()) {
+                // MetroLoop: T163
+                DialogTextField(
                     state = editor.title,
-                    label = { Text(stringResource(Res.string.title)) },
+                    label = stringResource(Res.string.title),
                     lineLimits = TextFieldLineLimits.SingleLine,
                     enabled = !editor.busy,
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                DialogTextField(
                     state = editor.artist,
-                    label = { Text(stringResource(Res.string.artist)) },
+                    label = stringResource(Res.string.artist),
                     lineLimits = TextFieldLineLimits.SingleLine,
                     enabled = !editor.busy,
                 )

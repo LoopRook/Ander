@@ -45,9 +45,9 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.listening
+import com.metrolist.shared.generated.resources.metroloop_no_song_match
 import com.metrolist.shared.generated.resources.metroloop_page_all_found
 import com.metrolist.shared.generated.resources.metroloop_page_found_before
-import com.metrolist.shared.generated.resources.no_matches
 import com.metrolist.shared.generated.resources.no_recognized_songs_hint
 import com.metrolist.shared.generated.resources.no_recognized_songs_yet
 import com.metrolist.shared.generated.resources.recognition
@@ -59,12 +59,13 @@ import com.metrolist.shared.ui.metroloop.home.HomeLook
 import com.metrolist.shared.ui.metroloop.page.OnSheet
 import com.metrolist.shared.ui.metroloop.page.PageBackground
 import com.metrolist.shared.ui.metroloop.page.PageColors
-import com.metrolist.shared.ui.metroloop.page.PageFact
 import com.metrolist.shared.ui.metroloop.page.PageHeading
 import com.metrolist.shared.ui.metroloop.page.PageIconButton
 import com.metrolist.shared.ui.metroloop.page.PageKit
 import com.metrolist.shared.ui.metroloop.page.PageLink
 import com.metrolist.shared.ui.metroloop.page.PageList
+import com.metrolist.shared.ui.metroloop.page.PageMessage
+import com.metrolist.shared.ui.metroloop.page.PageNoMatch
 import com.metrolist.shared.ui.metroloop.page.PageRow
 import com.metrolist.shared.ui.metroloop.page.PageTitle
 import com.metrolist.shared.ui.metroloop.page.PageTopRow
@@ -264,13 +265,16 @@ internal fun RecognitionHistoryPage(
             item(key = "title", contentType = "title") { PageTitle(kit, stringResource(Res.string.recognition_history)) }
             if (days.isEmpty()) {
                 item(key = "empty") {
-                    PageHeading(
-                        kit,
-                        stringResource(if (query.isNotBlank()) Res.string.no_matches else Res.string.no_recognized_songs_yet),
-                        top = 12.dp,
-                    )
+                    if (query.isNotBlank()) {
+                        PageNoMatch(kit, stringResource(Res.string.metroloop_no_song_match, query.trim()))
+                    } else {
+                        PageMessage(
+                            kit,
+                            title = stringResource(Res.string.no_recognized_songs_yet),
+                            line = stringResource(Res.string.no_recognized_songs_hint),
+                        )
+                    }
                 }
-                if (query.isBlank()) item(key = "empty_hint") { PageFact(kit, stringResource(Res.string.no_recognized_songs_hint)) }
             }
             days.forEach { (day, entries) ->
                 item(key = "day_$day", contentType = "heading") { PageHeading(kit, day) }
