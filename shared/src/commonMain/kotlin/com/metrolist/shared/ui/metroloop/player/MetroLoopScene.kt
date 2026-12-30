@@ -234,7 +234,17 @@ internal class MetroLoopScene(
 
     /** Immersive and the MetroLoop layout set the cover card's modifiers: bottom fade, and never seen with Immersive. */
     val cardModifier: Modifier
-        get() = Modifier.metroLoopArtworkBottomFade(portrait).immersiveCardHidden(player.immersiveCapable)
+        get() = Modifier.metroLoopArtworkBottomFade(portrait && styleCover == null).immersiveCardHidden(player.immersiveCapable)
+
+    /** MetroLoop: T166 the cover as Mural and Slate lay it out; null keeps the card with the soft lower edge. */
+    val styleCover: StyleCover? get() = player.styleCover?.takeIf { portrait }
+
+    /** MetroLoop: T166 [styleCover] while the cover itself is on screen, so its name stands on it and not below. */
+    fun styleCoverShown(
+        showVideoSurface: Boolean,
+        artworkBesideTitle: Boolean,
+        videoCollapsed: Boolean,
+    ): StyleCover? = styleCover?.takeIf { !showVideoSurface && !artworkBesideTitle && !videoCollapsed }
 
     /** The MetroLoop title style (used in the MetroLoop layout only) and its weight; null keeps Metrolist's weight. */
     val titleStyle: TextStyle @Composable get() = metroLoopTitleTextStyle()
@@ -256,8 +266,14 @@ internal class MetroLoopScene(
         visible: Boolean,
         occluded: Boolean,
         sheetProgress: () -> Float,
+        lyricsOpen: Boolean, // MetroLoop: T166
     ) {
         if (player.lyricsBackdropCovers) return
+        // MetroLoop: T166 without the moving background the style's own page shows, in the player and behind its lyrics.
+        if (!player.liveBackgroundVisible) {
+            player.styleCover?.Page()
+            return
+        }
         MetroLoopLiveBackground(
             stage = backgroundStage,
             artworkUrl = artworkUrl,
@@ -272,6 +288,7 @@ internal class MetroLoopScene(
             artHeightPx = { player.immersive.artHeightPx.floatValue },
             artShown = { if (player.immersiveCapable && !sideways) player.immersive.progress.value else 0f },
         )
+        player.styleCover?.takeIf { it.pageColors }?.MistPage(lyricsOpen) // MetroLoop: T166
     }
 
     /** T129: Metrolist's blurred artwork background, changing with the artwork. */
@@ -480,6 +497,8 @@ internal class MetroLoopScene(
         alone: Boolean = false, // MetroLoop: T134 no full-bleed art is out, whatever Immersive says
     ) {
         val albumArtDescription = stringResource(Res.string.album_art)
+        val styled = styleCover // MetroLoop: T166 every pane shows its whole cover in its own shape
+        styled?.ForgetWhenGone()
         MetroLoopArtworkTransition(
             stage = stage,
             tracker = tracker,
@@ -491,7 +510,12 @@ internal class MetroLoopScene(
             artworkReady = artworkReady,
             crossfade = crossfade,
             positionFlow = positionFlow,
+            onVisibleArtworkUrl = { styled?.state?.visibleUrl = it }, // MetroLoop: T166
             cover = { url, coverModifier ->
+                if (styled != null) {
+                    StyleCoverPane(url, styled.shape, coverModifier, albumArtDescription)
+                    return@MetroLoopArtworkTransition
+                }
                 CrossfadeArtwork(
                     animate = LocalPlayerContentActive.current,
                     currentUrl = url,
@@ -503,6 +527,10 @@ internal class MetroLoopScene(
                 )
             },
             metrolist = {
+                if (styled != null) {
+                    styled.MetrolistPanes(artworkUrl, crossfade)
+                    return@MetroLoopArtworkTransition
+                }
                 CrossfadeArtwork(
                     animate = LocalPlayerContentActive.current,
                     currentUrl = artworkUrl,

@@ -280,11 +280,21 @@ import com.metrolist.shared.ui.metroloop.background.LocalCanvasPicture // MetroL
 import com.metrolist.shared.ui.metroloop.layout.inStyleTitleFont // MetroLoop: T153
 import com.metrolist.shared.ui.metroloop.lyrics.rememberLyricsStyleHost // MetroLoop: lyrics style
 import com.metrolist.shared.ui.metroloop.player.MetroLoopTopBar // MetroLoop: T17 hooks
+import com.metrolist.shared.ui.metroloop.player.Name // MetroLoop: T166
+import com.metrolist.shared.ui.metroloop.player.StyleCoverKind // MetroLoop: T166
+import com.metrolist.shared.ui.metroloop.player.StyleCoverPane // MetroLoop: T166
+import com.metrolist.shared.ui.metroloop.player.bleedToEdges // MetroLoop: T166
+import com.metrolist.shared.ui.metroloop.player.frame // MetroLoop: T166
+import com.metrolist.shared.ui.metroloop.player.framePosition // MetroLoop: T166
+import com.metrolist.shared.ui.metroloop.player.insideBleed // MetroLoop: T166
 import com.metrolist.shared.ui.metroloop.player.metroLoopTitleTransition // MetroLoop: T17 hooks
+import com.metrolist.shared.ui.metroloop.player.nameRoom // MetroLoop: T166
+import com.metrolist.shared.ui.metroloop.player.neighbourFrame // MetroLoop: T166
 import com.metrolist.shared.ui.metroloop.player.rememberMetroLoopPlayer // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.rememberMetroLoopStyle // MetroLoop: T17 hooks
 import com.metrolist.shared.ui.metroloop.player.rememberSideways // MetroLoop: T134
 import com.metrolist.shared.ui.metroloop.player.scene // MetroLoop: T17 hooks
+import com.metrolist.shared.ui.metroloop.player.titleRow // MetroLoop: T166
 import com.metrolist.shared.ui.metroloop.transition.rememberPlayerBlend // MetroLoop: T158
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.settings.SettingsPageId
@@ -1373,8 +1383,11 @@ fun PlayerScreen(
             prefersTallCover,
         ) { if (artworkAllowedOnNetwork) canvasLayers.select(currentSong, platform, preferTall = prefersTallCover) else null }
     val canRenderCanvasThumbnail =
-        Settings.shared.isCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC
-    val isArtworkCover = currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC
+        Settings.shared.isCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC &&
+            !mlStyle.styleCover // MetroLoop: T166 a canvas plays inside the cover's frame, like an Apple cover
+    val isArtworkCover =
+        currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC ||
+            (mlStyle.styleCover && currentCanvasLayer != null && Settings.shared.isCanvasEnabled) // MetroLoop: T166
     val renderAnimatedCover = artworkAllowedOnNetwork && canvasLayers.shouldRender(currentCanvasLayer, playerContentState)
     // A blend shows both still covers, so the animated one makes room and stops decoding.
     var mixing by remember { mutableStateOf(false) }
@@ -1411,6 +1424,7 @@ fun PlayerScreen(
             isArtworkCover = isArtworkCover,
             displayedSongHasMovingCover = currentCanvasLayer != null,
             hasArtwork = currentSong?.displayThumbnail != null,
+            artworkUrl = currentSong?.displayThumbnail, // MetroLoop: T166
         )
     LaunchedEffect(currentSong?.id, uiState.nextCanvasSongId, uiState.previousCanvasSongId) {
         canvasLayers.failed =
@@ -1456,7 +1470,7 @@ fun PlayerScreen(
             LocalPlayerDarkThemeColorScheme.current ?: playerAppColorScheme
         } else {
             playerAppColorScheme
-        }
+        }.let { ml.colorScheme(it) } // MetroLoop: T166
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playPauseFocusRequester = remember { FocusRequester() }
     val showControlsInFullscreen = !Settings.shared.lyricsHideStatusBarInFullscreen
@@ -2017,7 +2031,7 @@ fun PlayerScreen(
 
                     if (isPlayerContentVisible && !isFullscreen) {
                         Box(Modifier.fillMaxSize()) {
-                            if (ml.liveBackgroundVisible || ml.lyricsBackdropCovers) { // MetroLoop: T13 mesh, T31 lyrics backdrop
+                            if (ml.drawsBackground) { // MetroLoop: T13 mesh, T31 lyrics backdrop, T166 the style's page
                                 mlScene.background(
                                     artworkUrl = colorsUrl, // MetroLoop: T156
                                     crossfade = artworkCrossfade,
@@ -2025,6 +2039,7 @@ fun PlayerScreen(
                                     visible = isScreenVisible && !queueCoversPlayer,
                                     occluded = showVideoSurface,
                                     sheetProgress = { bottomSheetState.progress },
+                                    lyricsOpen = uiState.isLyricsVisible, // MetroLoop: T166
                                 )
                             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
                                 // MetroLoop: T129 PlayerBackgroundArtwork, led by the artwork's song change.
@@ -2428,6 +2443,15 @@ fun PlayerScreen(
                             }
                             // MetroLoop: T14b with Immersive the hidden status bar keeps the room it had, so the deck does not jump.
                             val deckInsets = mlScene.deckInsets(statusBarTopPadding)
+                            // MetroLoop: T166 the cover with its name on it, in Mural and Slate with Immersive off.
+                            val mlCover =
+                                mlScene.styleCoverShown(
+                                    showVideoSurface = showVideoSurface,
+                                    artworkBesideTitle = artworkBesideTitle,
+                                    videoCollapsed =
+                                        isVideoModeActive && videoPlaybackResource?.hasVideo == true && bottomSheetState.isCollapsed,
+                                )
+                            val mlTitleRow = mlScene.styleCover.titleRow(nameOnCover = mlCover != null && !uiState.isLyricsVisible)
                             Column(
                                 modifier =
                                     Modifier
@@ -2453,9 +2477,13 @@ fun PlayerScreen(
                                     transitionSpec = {
                                         fadeIn(animationSpec = tween(400, delayMillis = 90))
                                             .togetherWith(fadeOut(animationSpec = tween(400)))
+                                            .using(SizeTransform(clip = mlScene.styleCover == null)) // MetroLoop: T166
                                     },
                                     label = "lyricsToggle",
-                                    modifier = Modifier.weight(1f),
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .then(if (mlScene.styleCover != null) Modifier.bleedToEdges() else Modifier), // MetroLoop: T166
                                 ) { showLyrics ->
                                     if (showLyrics) {
                                         LyricsViewWithPosition(
@@ -2471,10 +2499,16 @@ fun PlayerScreen(
                                             isCasting = castState.isConnected,
                                             isBuffering = castState.isBuffering,
                                             hostDrawsStyles = rememberLyricsStyleHost(), // MetroLoop: lyrics style
+                                            // MetroLoop: T166
+                                            modifier = if (mlScene.styleCover != null) Modifier.insideBleed() else Modifier,
                                         )
                                     } else {
                                         Column(
-                                            modifier = Modifier.fillMaxSize(),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    // MetroLoop: T166
+                                                    .then(if (mlScene.styleCover != null) Modifier.insideBleed() else Modifier),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
                                             // MetroLoop: H8 MetroLoop top bar; cast and the audio/video switch move into the player menu.
@@ -3006,16 +3040,19 @@ fun PlayerScreen(
                                                                             activeLyricsHeight.toDp()
                                                                         }
                                                                     Modifier.leaveVerticalSpace(
-                                                                        maxOf(minActiveLyricsHeight, measuredHeight + 16.dp),
+                                                                        maxOf(minActiveLyricsHeight, measuredHeight + 16.dp) +
+                                                                            mlCover.nameRoom(), // MetroLoop: T166
                                                                     )
                                                                 } else {
                                                                     // MetroLoop: T14b the box fills the slot while Immersive art is expanded.
                                                                     Modifier.weight(
                                                                         1f,
-                                                                        fill = mlSwipe.boxFillsSlot,
+                                                                        // MetroLoop: T166
+                                                                        fill = mlSwipe.boxFillsSlot || mlCover?.kind == StyleCoverKind.BLUR,
                                                                     )
                                                                 },
-                                                            ).graphicsLayer {
+                                                            ).onSizeChanged { mlCover?.state?.boxHeight = it.height } // MetroLoop: T166
+                                                            .graphicsLayer {
                                                                 if (activeLyricsFillHeight) {
                                                                     val direction = if (activeLyricsAboveArtwork) -1f else 1f
                                                                     val centeringOffset = activeLyricsBlockHeight / 2f
@@ -3048,6 +3085,13 @@ fun PlayerScreen(
                                                         )
                                                     },
                                                     adjacentArtwork = { url, artworkModifier, songPreview ->
+                                                        if (mlCover != null) { // MetroLoop: T166 the neighbour is whole too
+                                                            Box(mlCover.framePosition().then(mlCover.neighbourFrame(url))) {
+                                                                StyleCoverPane(url, mlCover.shape, artworkModifier.fillMaxSize())
+                                                                songPreview()
+                                                            }
+                                                            return@ArtworkSwipeBox
+                                                        }
                                                         Box(
                                                             modifier =
                                                                 if (usesFullscreenThumbnail || usesCanvasThumbnail) {
@@ -3075,7 +3119,7 @@ fun PlayerScreen(
                                                         !usesFullscreenThumbnail &&
                                                         !usesCanvasThumbnail &&
                                                         !artworkBesideTitle &&
-                                                        currentSong?.displayThumbnail != null &&
+                                                        (currentSong?.displayThumbnail != null || mlCover != null) && // MetroLoop: T166
                                                         !(
                                                             isVideoModeActive &&
                                                                 videoPlaybackResource?.hasVideo == true &&
@@ -3085,7 +3129,7 @@ fun PlayerScreen(
                                                         with(sharedTransitionScope) {
                                                             Box(
                                                                 modifier =
-                                                                    Modifier
+                                                                    (mlCover?.framePosition() ?: Modifier) // MetroLoop: T166
                                                                         .sharedElement(
                                                                             sharedContentState =
                                                                                 rememberSharedContentState(
@@ -3093,15 +3137,24 @@ fun PlayerScreen(
                                                                                 ),
                                                                             animatedVisibilityScope = this@AnimatedContent,
                                                                             boundsTransform = albumArtBoundsTransform,
-                                                                            clipInOverlayDuringTransition = OverlayClip(albumArtShape),
-                                                                        ).aspectRatio(1f)
-                                                                        .clip(albumArtShape)
-                                                                        .then(mlScene.cardModifier), // MetroLoop: H6, T14
+                                                                            // MetroLoop: T166
+                                                                            clipInOverlayDuringTransition =
+                                                                                OverlayClip(mlCover?.shape ?: albumArtShape),
+                                                                        ).then(
+                                                                            // MetroLoop: T166 the whole cover in its own shape
+                                                                            mlCover?.frame(
+                                                                                artworkUrl = currentSong?.displayThumbnail,
+                                                                                squarePicture =
+                                                                                    animatedCoverReady &&
+                                                                                        currentCanvasLayer?.source ==
+                                                                                        CanvasContentSource.APPLE_MUSIC,
+                                                                            ) ?: Modifier.aspectRatio(1f).clip(albumArtShape),
+                                                                        ).then(mlScene.cardModifier), // MetroLoop: H6, T14
                                                             ) {
                                                                 // MetroLoop: Classic and the Ander effects song-change transition; Metrolist's art is unchanged.
                                                                 mlScene.artworkCard(
                                                                     uiState = uiState,
-                                                                    artworkUrl = currentSong.displayThumbnail,
+                                                                    artworkUrl = currentSong?.displayThumbnail,
                                                                     artworkReady = displaysPlayingSong && replacementArtworkReady,
                                                                     crossfade = artworkCrossfade,
                                                                     positionFlow = viewModel.currentPosition,
@@ -3125,6 +3178,32 @@ fun PlayerScreen(
                                                     }
                                                 }
 
+                                                // MetroLoop: T166 the song's name on the cover's card or paper, or right under the cover over Mist.
+                                                mlCover?.Name(
+                                                    song = currentSong,
+                                                    scene = mlScene,
+                                                    textColor = textBackgroundColor,
+                                                    shift = {
+                                                        if (activeLyricsFillHeight) {
+                                                            val direction = if (activeLyricsAboveArtwork) -1f else 1f
+                                                            direction * (1f - activeLyricsSpace) * activeLyricsBlockHeight / 2f
+                                                        } else {
+                                                            0f
+                                                        }
+                                                    },
+                                                    onNavigateToAlbum = onNavigateToAlbum,
+                                                    onNavigateToArtist = onNavigateToArtist,
+                                                ) {
+                                                    mlScene.titleActions(
+                                                        isLyricsVisible = false,
+                                                        like = mlScene.like(isLiked, toggleDisplayedLike),
+                                                        isLyricsExpanded = false,
+                                                        onToggleLyricsExpanded = {},
+                                                        onShowLyricsMenu = {},
+                                                        onShowPlayerMenu = { showPlayerMenu = true },
+                                                    )
+                                                }
+
                                                 if (!activeLyricsAboveArtwork) placeActiveLyrics()
                                             }
                                         }
@@ -3146,7 +3225,7 @@ fun PlayerScreen(
 
                                 Spacer(
                                     modifier =
-                                        Modifier.height(
+                                        mlTitleRow.height( // MetroLoop: T166
                                             if (compactLyrics) {
                                                 4.dp
                                             } else if (showLyricsOffsetEditor ||
@@ -3162,7 +3241,7 @@ fun PlayerScreen(
                                 Row(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = mlTitleRow.fillMaxWidth(), // MetroLoop: T166
                                 ) {
                                     Row(
                                         modifier = Modifier.weight(1f),

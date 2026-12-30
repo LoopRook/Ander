@@ -7,6 +7,7 @@
 
 package com.metrolist.shared.ui.metroloop.player
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -21,6 +22,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.metroloop.ResolvedStyle
 import com.metrolist.shared.ui.metroloop.SongTransitionKind
+import com.metrolist.shared.ui.metroloop.home.toColorScheme
 import com.metrolist.shared.ui.metroloop.immersive.MetroLoopImmersive
 import com.metrolist.shared.ui.metroloop.immersive.immersiveHidesStatusBar
 import com.metrolist.shared.ui.metroloop.immersive.movingCoverShown
@@ -37,6 +39,7 @@ import com.metrolist.shared.ui.metroloop.motionEnabled
 import com.metrolist.shared.ui.metroloop.rememberResolvedStyle
 import com.metrolist.shared.ui.player.CanvasLayers
 import com.metrolist.shared.ui.player.PlayerPlatform
+import com.metrolist.shared.ui.theme.LocalPlayerDarkThemeColorScheme
 import com.metrolist.shared.ui.theme.rememberReducedMotion
 import com.metrolist.shared.viewmodels.PlayerViewModel
 
@@ -67,6 +70,8 @@ internal data class MetroLoopStyle(
     val sideways: Boolean,
     /** MetroLoop: T134 a phone held sideways with the two-column player, whatever the layout option says. */
     val twoColumns: Boolean,
+    /** MetroLoop: T166 Mural and Slate lay out the cover themselves while Immersive is off. */
+    val styleCover: Boolean = false,
 ) {
     /** The artwork card's own corner shape in the MetroLoop layout, or null so Metrolist keeps its shape. */
     val artworkShape get() = metroLoopArtworkShape(phone)
@@ -111,6 +116,14 @@ internal fun rememberMetroLoopStyle(
         motionEnabled = motionEnabled,
         sideways = isLandscape,
         twoColumns = twoColumns,
+        styleCover =
+            styleCoverApplies(
+                phone = phone,
+                landscape = isLandscape,
+                homeStyle = Settings.shared.metroLoopHomeStyle,
+                immersiveArtwork = style.immersiveArtwork,
+                thumbnailStyle = Settings.shared.playerThumbnailStyle,
+            ),
     )
 }
 
@@ -129,6 +142,8 @@ internal class MetroLoopPlayer(
     val changeInvolvesMovingCover: Boolean,
     /** The Live Background mesh replaces the background style chain. */
     val liveBackgroundVisible: Boolean,
+    /** MetroLoop: T166 the cover as Mural and Slate lay it out, or null where the player keeps its own. */
+    val styleCover: StyleCover? = null,
 ) {
     val immersiveCapable get() = style.immersiveCapable
 
@@ -138,7 +153,26 @@ internal class MetroLoopPlayer(
      * the static blurred artwork, which also keeps the text light.
      */
     fun backgroundStyle(chosen: PlayerBackgroundStyle): PlayerBackgroundStyle =
-        if (liveBackgroundVisible || immersiveCapable) PlayerBackgroundStyle.BLURRED_ARTWORK else chosen
+        when {
+            styleCover?.pageColors == true -> PlayerBackgroundStyle.SOLID
+
+            // MetroLoop: T166 the style's page, never a dark backdrop
+            liveBackgroundVisible || immersiveCapable -> PlayerBackgroundStyle.BLURRED_ARTWORK
+
+            else -> chosen
+        }
+
+    /** MetroLoop: T166 the controls take the style's colors on its own page, and stay light over a dark lyrics backdrop. */
+    @Composable
+    fun colorScheme(stock: ColorScheme): ColorScheme {
+        val look = styleCover?.takeIf { it.pageColors }?.look ?: return stock
+        val dark = LocalPlayerDarkThemeColorScheme.current
+        if (lyricsBackdropLight && !look.isDark) return dark ?: stock
+        return remember(look, stock) { look.toColorScheme(stock) }
+    }
+
+    /** MetroLoop: T166 the player draws the background here, not Metrolist's chain. */
+    val drawsBackground: Boolean get() = liveBackgroundVisible || lyricsBackdropCovers || styleCover?.pageColors == true
 
     /**
      * T31: a lyrics style's dark backdrop is on screen and at least half opaque, on the way in or out. The player's text, controls and
@@ -173,6 +207,7 @@ internal fun rememberMetroLoopPlayer(
     isArtworkCover: Boolean,
     displayedSongHasMovingCover: Boolean,
     hasArtwork: Boolean,
+    artworkUrl: String?, // MetroLoop: T166
 ): MetroLoopPlayer {
     val playingCanvasLayer =
         remember(
@@ -215,8 +250,9 @@ internal fun rememberMetroLoopPlayer(
     )
     val meshCoveredByArtwork = !uiState.isLyricsVisible && ((usesFullscreenThumbnail && hasArtwork) || usesCanvasThumbnail)
     val liveBackgroundVisible = style.style.liveBackground && !meshCoveredByArtwork
+    val styleCover = rememberStyleCover(style.styleCover, liveBackgroundVisible, style, artworkUrl) // MetroLoop: T166
     // Remembered by its inputs, so the instance only changes when one of them does and the hooks that take it can skip.
-    return remember(style, immersive, immersiveLayerVisible, movingCover, changeInvolvesMovingCover, liveBackgroundVisible) {
+    return remember(style, immersive, immersiveLayerVisible, movingCover, changeInvolvesMovingCover, liveBackgroundVisible, styleCover) {
         MetroLoopPlayer(
             style = style,
             immersive = immersive,
@@ -224,6 +260,7 @@ internal fun rememberMetroLoopPlayer(
             movingCover = movingCover,
             changeInvolvesMovingCover = changeInvolvesMovingCover,
             liveBackgroundVisible = liveBackgroundVisible,
+            styleCover = styleCover,
         )
     }
 }

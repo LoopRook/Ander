@@ -146,6 +146,25 @@ New with T147 (owner, 2026-12-24), and the first time the player follows the Hom
 - It drifts at most 5 dp over minutes to spare the screen, with animations off too; the change itself is then instant.
 - The classic Home gets Mural's poster, with its song in Inter. A song name never breaks inside a word unless it is too long at the smallest size.
 
+## Player cover (T166)
+
+The upright player on a phone with Immersive artwork off (owner, 2026-12-29). The whole cover is always visible and a wide video picture keeps its own shape, without black bars. The name stands with the cover, not above the progress line. Code: `ui/metroloop/player/StyleCover.kt`; the rules are in `StyleCoverPlan.kt`.
+
+| | Mural | Slate |
+|---|---|---|
+| Cover | Corners 20, 24 from the screen's sides | Square, 14 off the middle, 4 narrower than the room, shadow 14 |
+| Around it | One card, corners 32, 12 around the cover: 78% cover color and 22% `#121212`, darkened until white reads at 5.6:1 | A white sheet from half the cover's height with the name on it, and a dark sheet further back that shows 28 past the cover |
+| Song | Geologica ExtraBold 800, 40 down to 28, then it slides | Rubik Regular 400, 38 down to 28, then it slides |
+| Artist | Inter Medium 17, white at 87% | Inter Medium 17, the sheet's soft ink |
+| Height for the name | 92 | 84 |
+| A new shape | 500 ms with a slight overshoot | 400 ms, no bounce |
+
+- **Behind it:** Live Background on shows the moving background. Off shows the style's own page, as on Home, also behind the lyrics; Metrolist's player background setting has no say there.
+- **Mist** is the full blurred cover in both styles: the cover alone, 24 from the sides, the name (78 high) under it on its own blur, and the page's color laid over the blur so text and controls read in the light and the dark theme.
+- Moving covers and canvases play inside the cover's frame. A song without a cover gets a quiet square with a note.
+- A low window shrinks the cover first; buttons keep their size.
+- Sideways, tablets, TV, a video on screen and windows under 600 high keep their own layouts.
+
 ## Custom
 
 The owner of the phone picks the colours; the app moves a picked colour lighter or darker only as far as it needs to read.
