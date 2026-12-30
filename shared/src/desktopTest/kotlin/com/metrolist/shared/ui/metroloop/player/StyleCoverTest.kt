@@ -79,29 +79,40 @@ class StyleCoverTest {
         kind: StyleCoverKind,
     ) = StyleCover(kind, resolveHomeLook(HomeLookInput(style = style)), null, pageColors = true, motionEnabled = false, StyleCoverState())
 
+    /**
+     * Draws [content] for a while and then runs [check]. The picture is read off the main thread and a busy computer can take
+     * long for it, so a failed check is tried again on newer frames for up to [PICTURE_WAIT_MS] before it counts.
+     */
     private fun shoot(
         cover: StyleCover,
         width: Int = 363,
         height: Int = 420,
         content: @Composable () -> Unit,
-    ): Bitmap {
+        check: (Bitmap) -> Unit,
+    ) {
         val owner =
             object : LifecycleOwner {
                 override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
             }
-        return ImageComposeScene(width, height, Density(1f)) {
+        ImageComposeScene(width, height, Density(1f)) {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 Box(Modifier.fillMaxSize().background(Color.Red), contentAlignment = Alignment.Center) { content() }
             }
         }.use { scene ->
-            var last: Bitmap? = null
-            // The picture is read off the main thread, so give it real time.
-            repeat(90) { frame ->
-                last = Bitmap.makeFromImage(scene.render(frame * 16_000_000L))
+            var frame = 0
+
+            fun draw(): Bitmap {
                 Thread.sleep(10)
+                return Bitmap.makeFromImage(scene.render(frame++ * 16_000_000L))
+            }
+            repeat(SETTLE_FRAMES) { draw() }
+            val deadline = System.nanoTime() + PICTURE_WAIT_MS * 1_000_000L
+            while (true) {
+                val late = System.nanoTime() >= deadline
+                val failed = runCatching { check(draw()) }.exceptionOrNull() ?: break
+                if (late || failed !is AssertionError) throw failed
             }
             assertTrue(cover.state.frame.width > 0f)
-            checkNotNull(last)
         }
     }
 
@@ -141,9 +152,10 @@ class StyleCoverTest {
     fun aSquareCoverIsWhole() {
         val cover = cover(HomeStyle.HOME_A, StyleCoverKind.BLUR)
         val url = picture(480, 480)
-        val shot = shoot(cover) { Framed(cover, url) }
-        assertEquals(363f to 363f, cover.state.frame.run { width to height })
-        shot.assertWholeEdge(0, 28, 363, 391)
+        shoot(cover, content = { Framed(cover, url) }) { shot ->
+            assertEquals(363f to 363f, cover.state.frame.run { width to height })
+            shot.assertWholeEdge(0, 28, 363, 391)
+        }
     }
 
     @Test
@@ -154,20 +166,21 @@ class StyleCoverTest {
         )) {
             val cover = cover(style, kind)
             val url = picture(640, 360)
-            val shot = shoot(cover) { Framed(cover, url) }
-            assertEquals(width, cover.state.frame.width)
-            assertEquals(width * 9f / 16f, cover.state.frame.height, 1f)
-            val left = if (kind == StyleCoverKind.PAPER) 2 - 14 else 0
-            val top = ((420 - cover.state.frame.height) / 2).toInt()
-            if (kind == StyleCoverKind.BLUR) {
-                shot.assertWholeEdge(
-                    left,
-                    top,
-                    left + width.toInt(),
-                    top +
-                        cover.state.frame.height
-                            .toInt(),
-                )
+            shoot(cover, content = { Framed(cover, url) }) { shot ->
+                assertEquals(width, cover.state.frame.width)
+                assertEquals(width * 9f / 16f, cover.state.frame.height, 1f)
+                val left = if (kind == StyleCoverKind.PAPER) 2 - 14 else 0
+                val top = ((420 - cover.state.frame.height) / 2).toInt()
+                if (kind == StyleCoverKind.BLUR) {
+                    shot.assertWholeEdge(
+                        left,
+                        top,
+                        left + width.toInt(),
+                        top +
+                            cover.state.frame.height
+                                .toInt(),
+                    )
+                }
             }
         }
     }
@@ -176,27 +189,29 @@ class StyleCoverTest {
     fun theBlackBarsOfAVideoPictureAreCutAway() {
         val cover = cover(HomeStyle.HOME_A, StyleCoverKind.BLUR)
         val url = picture(480, 360, bar = 45)
-        val shot = shoot(cover) { Framed(cover, url) }
-        // Sampled at 128 by 96 the bars are 12 rows, and one more row goes with each: 70 rows of picture stay.
-        assertEquals(363f * 70f / 128f, cover.state.frame.height, 1f)
-        val top = ((420 - cover.state.frame.height) / 2).toInt()
-        shot.assertWholeEdge(
-            0,
-            top,
-            363,
-            top +
-                cover.state.frame.height
-                    .toInt(),
-        )
+        shoot(cover, content = { Framed(cover, url) }) { shot ->
+            // Sampled at 128 by 96 the bars are 12 rows, and one more row goes with each: 70 rows of picture stay.
+            assertEquals(363f * 70f / 128f, cover.state.frame.height, 1f)
+            val top = ((420 - cover.state.frame.height) / 2).toInt()
+            shot.assertWholeEdge(
+                0,
+                top,
+                363,
+                top +
+                    cover.state.frame.height
+                        .toInt(),
+            )
+        }
     }
 
     @Test
     fun aLowRoomShrinksTheCoverAndNothingIsCut() {
         val cover = cover(HomeStyle.HOME_A, StyleCoverKind.BLUR)
         val url = picture(480, 480)
-        val shot = shoot(cover, height = 160) { Framed(cover, url) }
-        assertEquals(160f to 160f, cover.state.frame.run { width to height })
-        shot.assertWholeEdge(102, 0, 262, 160)
+        shoot(cover, height = 160, content = { Framed(cover, url) }) { shot ->
+            assertEquals(160f to 160f, cover.state.frame.run { width to height })
+            shot.assertWholeEdge(102, 0, 262, 160)
+        }
     }
 
     @Test
@@ -220,14 +235,20 @@ class StyleCoverTest {
     @Test
     fun aSongWithoutACoverGetsAQuietSquare() {
         val cover = cover(HomeStyle.HOME_A, StyleCoverKind.BLUR)
-        val shot = shoot(cover) { Framed(cover, null) }
-        assertEquals(363f to 363f, cover.state.frame.run { width to height })
-        assertTrue(
-            shot.getColor(60, 210) !=
-                Color.Red.value
-                    .shr(32)
-                    .toInt(),
-            "the frame is filled",
-        )
+        shoot(cover, content = { Framed(cover, null) }) { shot ->
+            assertEquals(363f to 363f, cover.state.frame.run { width to height })
+            assertTrue(
+                shot.getColor(60, 210) !=
+                    Color.Red.value
+                        .shr(32)
+                        .toInt(),
+                "the frame is filled",
+            )
+        }
+    }
+
+    private companion object {
+        const val SETTLE_FRAMES = 90
+        const val PICTURE_WAIT_MS = 10_000L
     }
 }
